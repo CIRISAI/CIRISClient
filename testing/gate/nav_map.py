@@ -551,6 +551,7 @@ def shell_card(text: str | None = None) -> dict:
         raise ValueError(f"{SHELL_CARD.name} §2.11: rule 2 names no three cards — the parser is wrong, not the card")
     first_card = dict(zip(("chats", "people", "files"), m.groups()))
     dest_tag, entries, group_row, chat_row, proposed = {}, {}, None, None, {}
+    chat_rows: dict[str, str] = {}
     for line in rules.splitlines():
         if not line.startswith("| ") or "`" not in line:
             continue
@@ -567,8 +568,14 @@ def shell_card(text: str | None = None) -> dict:
             entries.setdefault(where.lower(), []).append({"name": what, "tag": tag, "named": what.lower()})
         elif where == "People":
             group_row = {"tag": tag, "named": [n.strip().lower() for n in named.split(";")]}
-        elif where == "Chats":
+        elif where == "Chats" and what.lower() == "a conversation":
             chat_row = {"tag": tag}
+        elif where == "Chats":
+            # A row of its own on the Chats list (notes to self, the AI assistant): named by its §2.7 surface.
+            m_s = re.match(r"(\w+) \(CSD-\d+\)", named)
+            if not m_s:
+                raise ValueError(f"{SHELL_CARD.name} §2.11: `Chats: {what}` names no surface — the parser is wrong, not the card")
+            chat_rows[m_s.group(1)] = tag
     if tuple(dest_tag) != DESTINATION_NAMES:
         raise ValueError(f"{SHELL_CARD.name} §2.11: the destinations read are {list(dest_tag)}, not {list(DESTINATION_NAMES)}")
     if not entries.get("more") or not entries.get("me") or group_row is None or chat_row is None:
@@ -612,6 +619,7 @@ def shell_card(text: str | None = None) -> dict:
     np = re.search(r"\*\*Not placed today, and placed by this card\.\*\*(.*?)\n\n", text, re.S)
     rows_in_chats = re.findall(r"`Screen\.(\w+)`", np.group(1)) if np else []
     return {"destination_tag": dest_tag, "entries": entries, "group_row": group_row, "chat_row": chat_row,
+            "chat_rows": chat_rows,
             "first_card": first_card, "first_screen": {d: _card_screen(c) for d, c in first_card.items()},
             "placed": placed, "rows_in_chats": rows_in_chats, "drawn_on": drawn_on, "opens_on": opens_on,
             "proposed": proposed}
@@ -674,7 +682,8 @@ def build_destinations(has_agent: bool = True) -> dict[str, dict]:
             if d["first_card"][dest] in p["cards"][:1]:
                 pass                                            # the destination's first page: its card's list
             elif dest == "chats":
-                chain.append((d["chat_row"]["tag"], is_proposed(d["chat_row"]["tag"])))  # a row of the Chats list
+                row = d["chat_rows"].get(surface, d["chat_row"]["tag"])   # its own row (notes, the assistant), else a
+                chain.append((row, is_proposed(row)))                     # conversation's row of the Chats list
             elif dest == "people" and p["entry"] in d["group_row"]["named"]:
                 chain.append((d["group_row"]["tag"], is_proposed(d["group_row"]["tag"])))  # the group's row on People
             elif dest == "people" and p["entry"] == "contacts":

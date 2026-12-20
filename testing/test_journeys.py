@@ -386,20 +386,24 @@ CHATS_KT = SHELL_KT.parent / "ui" / "screens" / "ChatsScreen.kt"
 
 
 def _chats_rows_drawn(src: str | None = None) -> set:
-    """The row tags of CSD-149 section 2.11 that the Chats list draws: a conversation's row, keyed by its room."""
+    """The row tags of CSD-149 section 2.11 that the Chats list draws: a conversation's row, keyed by its room; notes
+    to self's open act, keyed by its room (`self` without one); and the AI assistant's open act."""
     src = CHATS_KT.read_text(encoding="utf-8") if src is None else src
     keyed = set(re.findall(r'testable\("(row_community_chats_room)\.\$\w+"', src))
-    return {f"{t}.<room>" for t in keyed}
+    keyed |= set(re.findall(r'tag = "(btn_community_chats_open_note)\.\$key"', src))
+    plain = set(re.findall(r'tag = "(btn_community_chats_open_agent)"', src))
+    return {f"{t}.<room>" for t in keyed} | plain
 
 
 def test_the_chats_row_check_goes_red_when_the_list_stops_drawing_the_row():
     src = CHATS_KT.read_text(encoding="utf-8")
-    assert _chats_rows_drawn(src) == {"row_community_chats_room.<room>"}
+    assert _chats_rows_drawn(src) == {"row_community_chats_room.<room>", "btn_community_chats_open_note.<room>",
+                                      "btn_community_chats_open_agent"}
     planted = src.replace('testable("row_community_chats_room.$key"', 'testable("row_chats_room.$key"', 1)
     assert planted != src
     card = nav_map.shell_card()
     assert card["proposed"]["row_community_chats_room.<room>"] is False        # the card says the list draws it
-    assert _chats_rows_drawn(planted) == set()                                 # and the planted list does not
+    assert "row_community_chats_room.<room>" not in _chats_rows_drawn(planted)  # and the planted list does not
 
 
 def test_the_shell_check_goes_red_on_a_misplaced_card():

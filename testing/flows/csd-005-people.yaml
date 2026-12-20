@@ -9,10 +9,10 @@ description: >-
   ContactCodeViewModelTest pins it. The flow drives the list, the search, the
   add card, the receipt with its five facts, and the row with no trust chip,
   because a 0.6 node sends no trust state for a contact (CIRISClient#372).
-# Floor: contacts_list, input_contacts_search, card_contacts_add,
+# Floor: state_contacts_list__populated, input_contacts_search, card_contacts_add,
 # input_contacts_add_key, btn_contacts_add_submit, btn_contacts_add_open,
-# contacts_add_refusal, contacts_add_already, contacts_empty, contacts_loading,
-# contacts_error, contacts_row_*, contacts_row_trust_*,
+# contacts_add_refusal, contacts_add_already, state_contacts_list__empty, state_contacts_list__loading,
+# state_contacts_list__error, contacts_row_*, contacts_row_trust_*,
 # btn_receipt_*, btn_scan_contact_code and btn_contact_code_open are literals in
 # ui/screens/PeopleSupport.kt (PeopleTags) at 0.5.225; sheet_receipt and the
 # five receipt_* tags are in ui/primitives/ReceiptSheet.kt.
@@ -65,10 +65,10 @@ steps:
       # Sign-in read the list before the two-node fixture added a contact;
       # refresh is what a person does next.
       - click: btn_contacts_refresh
-      - wait: contacts_list
+      - wait: state_contacts_list__populated
         wait_ms: 5000
     expect:
-      visible: [contacts_list, input_contacts_search]
+      visible: [state_contacts_list__populated, input_contacts_search]
 
   - step_id: a_row_carries_its_hamburger_and_no_invented_trust
     title: The seeded contact's row has a hamburger, and no trust chip the node did not send
@@ -85,7 +85,7 @@ steps:
       drawn: change the flow with the card.
     requires:
       screen: Contacts
-      visible: [contacts_list]
+      visible: [state_contacts_list__populated]
     expect:
       state: populated
       visible: ["contacts_row_${PEER_KEY_ID}", "btn_receipt_${PEER_KEY_ID}"]
@@ -94,7 +94,7 @@ steps:
   - step_id: every_row_has_a_hamburger
     title: Every contact row carries a hamburger, because it is a claim
     requires:
-      visible: [contacts_list]
+      visible: [state_contacts_list__populated]
     expect:
       count: {of: "btn_receipt_*", min: 1}
 
@@ -126,7 +126,7 @@ steps:
     expect:
       screen: Contacts
       absent: [sheet_receipt]
-      visible: [contacts_list]
+      visible: [state_contacts_list__populated]
 
   - step_id: search_that_matches_nothing_is_empty_not_error
     title: A search no contact matches renders the empty state
@@ -134,8 +134,8 @@ steps:
       - input: {input_contacts_search: "zz-no-such-contact-zz"}
     expect:
       screen: Contacts
-      visible: [contacts_empty]
-      absent: [contacts_error]
+      visible: [state_contacts_list__empty]
+      absent: [state_contacts_list__error]
 
   - step_id: clearing_the_search_restores_the_list
     title: Clearing the search brings the list back
@@ -143,8 +143,8 @@ steps:
       - input: {input_contacts_search: ""}
     expect:
       screen: Contacts
-      visible: [contacts_list]
-      absent: [contacts_empty]
+      visible: [state_contacts_list__populated]
+      absent: [state_contacts_list__empty]
 
   - step_id: add_contact_is_still_offered_with_a_contact_listed
     title: With a contact already listed, Add contact is in the header
@@ -157,12 +157,12 @@ steps:
       node, CIRISServer#775).
     requires:
       screen: Contacts
-      visible: [contacts_list]
+      visible: [state_contacts_list__populated]
     expect:
       state: populated
       count: {of: "contacts_row_*", min: 1}
       visible: [btn_contacts_add_open]
-      absent: [card_contacts_add, contacts_empty]
+      absent: [card_contacts_add, state_contacts_list__empty]
 
   - step_id: the_add_card_opens_for_a_pasted_code
     title: Add contact opens the card over the populated list, and it takes a pasted code
@@ -170,7 +170,7 @@ steps:
       The populated list is the PREVIOUS step's assertion (a contact row listed
       with the action offered). It is not re-asserted visible here: on a phone
       the open card fills the viewport and the list sits below it, so
-      `contacts_list` is composed but off screen — the Android leg of run
+      `state_contacts_list__populated` is composed but off screen — the Android leg of run
       39151935379 failed on exactly that, for a layout, not a defect.
     do:
       - click: btn_contacts_add_open

@@ -17,10 +17,10 @@ cleanup:
   - click: btn_sign_out_cancel
     when: sheet_sign_out
 
-# THE OLD GRID'S DOOR (CIRISClient#547). My things is drawn only on the grid, which the app draws only under the
-# test-mode CIRIS_VARIANT_SHELL=circles; the destinations shell reaches sign-out as CSD-037's and Settings'
-# btn_logout (Me > ID, Me > preferences), which do not confirm. The runner refuses this flow, by name, on an app that
-# draws the destinations shell. It goes with the grid in phase 2, or moves with the confirm if Me gets one.
+# A DRAFT SINCE 0.6.16 (CIRISClient#547): its door, My things, is drawn only on the old grid (the test-mode
+# CIRIS_VARIANT_SHELL=circles), and the suite counts a refused flow as an error. The same act in the destinations
+# shell, Me > ID's btn_logout with the same confirm, is testing/flows/csd-037-sign-out-from-me.yaml. This file goes
+# with the grid in phase 2 (0.6.17).
 shell: circles
 steps:
   - step_id: my_things_offers_sign_out

@@ -1105,7 +1105,32 @@ def test_a_flow_that_names_the_old_grid_is_refused_on_the_destinations_shell_and
         _spec(tmp_path, GOOD.replace("    flow: thing\n", "    flow: thing\n    shell: grid\n"))
 
 
-def test_the_seeded_flows_that_name_a_shell_are_the_grid_only_doors_and_the_chats_list():
+def test_no_seeded_flow_names_the_old_grid():
     named = {s.flow: s.shell for s in run_flows.load_flows([FLOWS]) if s.shell}
-    assert named == {"csd_037_sign_out_from_my_things": "circles", "csd_101_household_members": "circles",
-                     "csd_102_two_person_chat": "circles", "csd_110_two_person_chat": "destinations"}
+    # The suite counts a refused flow as an error, so no seeded flow names the old grid: its doors are drafts
+    # (testing/flows/drafts, CIRISClient#547), and the destinations shell's own flows say so.
+    assert named == {"csd_037_sign_out_from_me": "destinations", "csd_110_two_person_chat": "destinations"}
+
+
+def test_a_hop_that_names_one_kind_of_row_presses_the_one_drawn():
+    """CSD-149 section 2.11: notes to self is its own row of Chats, `btn_community_chats_open_note.<room>`, whose key
+    is the notes room when the node names one and `self` when not. The runner presses the one drawn row of that kind,
+    and names the rows when there is none or more than one (run 50577760219: csd_008 waited for a conversation's row)."""
+    from testing.gate import nav_map
+    assert nav_map.build_destinations(has_agent=False)["Notes"]["chain"] == [
+        "destination_chats", "btn_community_chats_open_note.<room>"]
+    assert nav_map.build_destinations(has_agent=True)["Interact"]["chain"] == [
+        "destination_chats", "btn_community_chats_open_agent"]
+
+    class E:
+        def __init__(self, t): self.test_tag = t
+
+    class H:
+        def __init__(self, tags): self.tags, self.clicked = tags, []
+        async def get_elements(self): return [E(t) for t in self.tags]
+
+    one = H(["btn_community_chats_open_note.self", "btn_community_chats_open_pair.k"])
+    assert asyncio.run(run_flows._one_row(one, "btn_community_chats_open_note.", 0)) == "btn_community_chats_open_note.self"
+    two = H(["row_community_chats_room.a", "row_community_chats_room.b"])
+    assert "2 rows" in asyncio.run(run_flows._one_row(two, "row_community_chats_room.", 0))
+    assert "no row" in asyncio.run(run_flows._one_row(H([]), "btn_community_chats_open_note.", 0))

@@ -646,9 +646,14 @@ The same on `compact` and `wide` (§2.1, 3).
 | Me: preferences | `nav_me_preferences` | preferences | drawn |
 | People: a group's page | `row_contacts_group.<group>` | the group's page; the household's page; the community's page; the affiliation's page | drawn |
 | Chats: a conversation | `row_community_chats_room.<room>` | a row of CSD-110's list | drawn |
+| Chats: notes to self | `btn_community_chats_open_note.<room>` | Notes (CSD-008), its row of CSD-110's list | drawn |
+| Chats: the AI assistant | `btn_community_chats_open_agent` | Interact (CSD-010), its row of CSD-110's list | drawn |
 
-A conversation's row on Chats is CSD-110's, and its list draws it
-(CIRISClient#382), with the act that opens it on the row
+Notes to self and the AI assistant's conversation have a row each of their own
+on the same list, opened by its own act (CSD-110 §2.0): a plan names that act,
+not a conversation's row. A tag with `<room>` in it is the one row of that kind
+on the list; a runner presses the one it finds. A conversation's row on Chats
+is CSD-110's, and its list draws it (CIRISClient#382), with the act that opens it on the row
 (`btn_community_chats_open_pair.<room>`, `btn_community_chats_open_room.<room>`).
 
 A group's row on People is CSD-005's, and CSD-005's model draws it (§6.3, 10,
