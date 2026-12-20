@@ -251,6 +251,10 @@ def _client_tag_strings() -> tuple[set[str], set[str]]:
                 literals.add(body)
             elif "_" in body.rstrip("_"):
                 prefixes.add(body)
+        # The CSD/5 form of a per-item tag, `<name>.<key>` (`"row_community_chats_room.$key"`): its head, dot and all.
+        for body in re.findall(r'"([a-z][a-z0-9_]*\.)\$', text):
+            if "_" in body:
+                prefixes.add(body)
     _add_tag_prefix_tags(texts, literals, prefixes)
     _add_transcript_tags(src, prefixes)
     return literals, prefixes
@@ -333,6 +337,8 @@ def client_carries(tag: str, literals: set[str], prefixes: set[str]) -> bool:
     ("msg_agent_0", True),               # "msg_${role}_$ordinal" ChatTranscriptTags.kt
     ("msg_error_0", True),
     ("msg_wizard_0", False),             # not a role transcriptRole has
+    ("row_community_chats_room.${ROOM_ID}", True),   # "row_community_chats_room.$key" ChatsScreen.kt
+    ("row_no_such_room.${ROOM_ID}", False),
 ])
 def test_the_client_tag_check_sees_interpolated_tags_and_nothing_else(tag, carried):
     assert client_carries(tag, *_client_tag_strings()) is carried
@@ -918,11 +924,14 @@ def test_the_real_nav_map_reaches_the_seeded_flows_first_screens():
 def test_under_the_destinations_shell_the_runner_walks_that_shells_presses():
     """An app that says it draws the destinations shell (`/state` variants) has none of the grid's tags, so the
     runner walks CSD-149 section 2.11's: Me, then My devices, to the devices page (CIRISClient#544). A screen
-    behind a tag nothing draws yet has no hop there. Today's grid is the default and its hops do not move."""
-    grid, _ = run_flows.nav_hops(has_agent=False)
-    assert grid == run_flows.nav_hops(has_agent=False, shell="control")[0]
+    behind a tag nothing draws yet has no hop there. The destinations shell is the default (CIRISClient#547): no
+    variant, `control` and `destinations` walk it; `circles`, the old grid a test-mode run can still ask for, walks
+    the grid's."""
+    dest, _ = run_flows.nav_hops(has_agent=False)
+    assert dest == run_flows.nav_hops(has_agent=False, shell="control")[0]
+    assert dest == run_flows.nav_hops(has_agent=False, shell="destinations")[0]
+    grid, _ = run_flows.nav_hops(has_agent=False, shell="circles")
     assert grid["MyDevices"][0] == "btn_my_things"
-    dest, _ = run_flows.nav_hops(has_agent=False, shell="destinations")
     assert dest["MyDevices"] == ["destination_me", "nav_me_devices"]
     assert dest["Contacts"] == ["destination_people"]
     assert not any(t.startswith(("circle_", "tab_", "btn_my_things")) for chain in dest.values() for t in chain)
@@ -1072,3 +1081,31 @@ def test_a_step_cannot_pass_under_a_host_overlay(tmp_path):
     out = _run(_spec(tmp_path), _OverlaidHelper("Thing", {"thing_list": ""}))
     assert not run_flows.leg_ok([out])
     assert "overlay covers the app" in out.detail
+
+
+# ── a flow whose door is one shell's (CIRISClient#547) ─────────────────────────────────────────────────────────────
+
+def test_a_flow_that_names_the_old_grid_is_refused_on_the_destinations_shell_and_runs_on_the_grid(tmp_path):
+    """`shell: circles` is a flow whose door only the old grid draws (My things, the Rules hub, Family's People tab).
+    The app draws the destinations shell by default, so the runner refuses it there, by name and not as a pass; on a
+    leg given CIRIS_VARIANT_SHELL=circles it runs. A flow that names no shell runs on either."""
+    spec = _spec(tmp_path, GOOD.replace("    flow: thing\n", "    flow: thing\n    shell: circles\n"))
+    assert spec.shell == "circles"
+    for drawn in ("control", "destinations"):
+        out = asyncio.run(run_flows.run_one(spec, FakeHelper("Thing", {"thing_list": ""}), client_version="0.5.224",
+                                            start_timeout=0, shell=drawn))
+        assert out.status == run_flows.REFUSED and "CIRIS_VARIANT_SHELL=circles" in out.detail, out.detail
+        assert run_flows.HARNESS_STATUS[out.status] == "skip"
+    out = asyncio.run(run_flows.run_one(spec, FakeHelper("Thing", {"thing_list": ""}), client_version="0.5.224",
+                                        start_timeout=0, shell="circles"))
+    assert out.status == run_flows.PASS, out.detail
+    plain = _spec(tmp_path)
+    assert plain.shell is None and run_flows.shell_refusal(plain, "control") is None
+    with pytest.raises(SpecError, match="shell"):
+        _spec(tmp_path, GOOD.replace("    flow: thing\n", "    flow: thing\n    shell: grid\n"))
+
+
+def test_the_seeded_flows_that_name_a_shell_are_the_grid_only_doors_and_the_chats_list():
+    named = {s.flow: s.shell for s in run_flows.load_flows([FLOWS]) if s.shell}
+    assert named == {"csd_037_sign_out_from_my_things": "circles", "csd_101_household_members": "circles",
+                     "csd_102_two_person_chat": "circles", "csd_110_two_person_chat": "destinations"}

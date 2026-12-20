@@ -80,7 +80,12 @@ ATTACH_TYPES = {
 _SENTINEL = re.compile(r"^CIRIS-ATTACH-[0-9A-F]{8}$")
 #: LOCAL DELTA (VENDORED.md): `csd` names the CSD a flow tests, so the runner can
 #: read that CSD's `shows:` (for `relation` field ids) and `states:` (for `state:`).
-_FLOW_KEYS = {"flow", "title", "description", "client", "steps", "csd", "fixture", "cleanup"}
+_FLOW_KEYS = {"flow", "title", "description", "client", "steps", "csd", "fixture", "cleanup", "shell"}
+
+#: LOCAL DELTA: the shells a flow may name with `shell:` (CIRISClient#547). The app draws CSD-149's destinations shell;
+#: `circles` is the old grid, drawn only under the test-mode CIRIS_VARIANT_SHELL=circles. A flow whose door is the
+#: grid's alone says `shell: circles`, and the runner refuses it, by name, on an app that draws the other shell.
+SHELLS = ("circles", "destinations")
 
 #: LOCAL DELTA: fixtures a flow may ask for with `fixture:`. A flow pays for a
 #: fixture only when it names one; `two_node` stands a second ciris-server up
@@ -340,6 +345,8 @@ class FlowSpec:
     #: failed for its reason on every desktop leg (2026-09-29). Only the flow
     #: knows what it opened; the runner guarantees the closing runs.
     cleanup: List[Action] = field(default_factory=list)
+    #: LOCAL DELTA: the shell this flow's door is in (`shell: circles`), or None for a flow that runs in either.
+    shell: Optional[str] = None
 
     def variables(self) -> List[str]:
         """Every `${NAME}` the flow names, sorted."""
@@ -383,6 +390,10 @@ class FlowSpec:
         if fixture is not None and fixture not in FIXTURES:
             raise SpecError(f"{path}: `fixture: {fixture!r}` is not one of {sorted(FIXTURES)}")
         spec.fixture = fixture
+        shell = raw.get("shell")
+        if shell is not None and shell not in SHELLS:
+            raise SpecError(f"{path}: `shell: {shell!r}` is not one of {list(SHELLS)}")
+        spec.shell = shell
         cleanup_raw = raw.get("cleanup") or []
         if not isinstance(cleanup_raw, list):
             raise SpecError(f"{path}: `cleanup` is a list of actions ({' / '.join(_VERBS)})")

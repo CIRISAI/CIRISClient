@@ -82,7 +82,8 @@ private fun refusalLine(reasonId: String?, detail: String?): String =
 
 /**
  * CHATS (CSD-110): every conversation the person is in, in one list. Drawn under the destinations shell only
- * (`CIRIS_VARIANT_SHELL=destinations`, CIRISClient#382); the grid keeps [CommunityChatsScreen].
+ * (CIRISClient#382), every app's shell since CIRISClient#547; the old grid (`CIRIS_VARIANT_SHELL=circles`, test mode
+ * only) keeps [CommunityChatsScreen].
  *
  * A chat between two people, a room of any other size, notes to self and, where one is attached, the AI assistant's
  * conversation are rows of the one list. Each row draws its circle, whatever filter is picked. Each read is drawn in

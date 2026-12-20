@@ -173,11 +173,12 @@ bring-up per leg and one session.
   not flow-only is `cannot-start` with "no nav hop for Screen.X"; a flow-only
   screen (pre-login, wizards, leaves) is waited for, not walked to. Hops
   between later steps are the flow's own `do:` clicks.
-  An app that reports the destinations shell (`/state`
-  `variants.CIRIS_VARIANT_SHELL: destinations`, arm B of an A/B) is walked by
-  that shell's presses, CSD-149 §2.11's (`nav_map.build_destinations`): the
-  destination, then the entry or row. A screen behind a tag nothing draws yet
-  has no hop there.
+  The app draws CSD-149's destinations shell by default (CIRISClient#547), so
+  the runner walks that shell's presses, CSD-149 §2.11's (`nav_map.hops_for`,
+  from `nav_map.build_destinations`): the destination, then the entry or row.
+  A screen behind a tag nothing draws yet has no hop there. An app that reports
+  the old grid (`/state` `variants.CIRIS_VARIANT_SHELL: circles`, test mode
+  only) is walked by the grid's circle, tab and row, as below.
 - **The hop is always walked, and every circle and tab hop is verified.** Being
   on the screen already says nothing about which circle it is shown in
   (Contacts sits in every circle's People tab), and the last flow left the

@@ -17,6 +17,11 @@ cleanup:
   - click: btn_sign_out_cancel
     when: sheet_sign_out
 
+# THE OLD GRID'S DOOR (CIRISClient#547). My things is drawn only on the grid, which the app draws only under the
+# test-mode CIRIS_VARIANT_SHELL=circles; the destinations shell reaches sign-out as CSD-037's and Settings'
+# btn_logout (Me > ID, Me > preferences), which do not confirm. The runner refuses this flow, by name, on an app that
+# draws the destinations shell. It goes with the grid in phase 2, or moves with the confirm if Me gets one.
+shell: circles
 steps:
   - step_id: my_things_offers_sign_out
     title: My things, on a node-only install, offers Sign out

@@ -519,9 +519,10 @@ owned is the journey's `owned_by:` (else the leg's target); a still may also fol
 manifest's `destinations` is the directory. What the engine's journey does not do (as `task_run.py` did not): arm the
 case proxy, cycles, `replay`.
 
-Arm B of the UX refactor (CSD-149's destinations shell) rides the same seam: the engine asks the `shell` part with no
-variant, so the part reads `CIRIS_VARIANT_SHELL` itself (`destinations`: nav_map.opening_destinations,
-hops_destinations). What the engine does not take is a journey whose PATH differs by variant: a destination has one
+The UX refactor (CSD-149's destinations shell, the app's default since CIRISClient#547) rides the same seam: the
+engine asks the `shell` part with no variant, so the part reads `CIRIS_VARIANT_SHELL` itself (absent, `control` or
+`destinations`: nav_map.opening_destinations, hops_destinations; `circles`, the old grid a test-mode run can still ask
+for: nav_map.opening, hops_from). What the engine does not take is a journey whose PATH differs by variant: a destination has one
 `path:` and refuses an unknown member, so the chat as a person does it under that shell is a second journey,
 `chat_with_person_destinations`. A `variants: {<name>: {path: [...]}}` member, chosen by the leg's variant, would
 let one journey carry both arms; that is a request to CIRISHarness, not code here.

@@ -24,7 +24,9 @@ from testing.gate import host_adapters, nav_map, task_seed
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNS = ROOT / "testing" / "gate" / "harness_runs"
-SHELL = host_adapters._Shell()
+#: The old grid (arm A, the recorded "before" of CIRISClient#385): drawn only under the test-mode
+#: CIRIS_VARIANT_SHELL=circles since CIRISClient#547, and planned here under that variant.
+SHELL = host_adapters._Shell(nav_map.GRID)
 
 
 @pytest.fixture(scope="module")
@@ -265,11 +267,17 @@ def test_arm_b_s_chat_is_the_same_task_as_arm_a_s(j):
 
 
 def test_the_variant_comes_from_the_environment_and_a_misspelt_one_is_an_error(monkeypatch):
+    """The destinations shell is the default (CIRISClient#547): no variant, `control` and `destinations` plan it, and
+    `circles` plans the old grid."""
     shell = host_adapters._Shell()
     monkeypatch.delenv(nav_map.VARIANT_ENV, raising=False)
-    assert shell.variant() == "control" and shell.opening(False) == nav_map.opening(has_agent=False)
+    assert shell.variant() == "destinations" and shell.opening(False) == nav_map.opening_destinations()
+    monkeypatch.setenv(nav_map.VARIANT_ENV, "control")
+    assert shell.variant() == "destinations" and shell.opening(False)["screen"] == "CommunityChats"
     monkeypatch.setenv(nav_map.VARIANT_ENV, "destinations")
     assert shell.variant() == "destinations" and shell.opening(False)["screen"] == "CommunityChats"
+    monkeypatch.setenv(nav_map.VARIANT_ENV, "circles")
+    assert shell.variant() == "circles" and shell.opening(False) == nav_map.opening(has_agent=False)
     monkeypatch.setenv(nav_map.VARIANT_ENV, "destinatons")
     with pytest.raises(ValueError, match="destinatons"):
         shell.opening(False)

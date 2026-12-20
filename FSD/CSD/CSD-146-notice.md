@@ -10,9 +10,9 @@ stage: building
 owner: CIRISClient
 ```
 
-> **What is built.** `notice_stop`, under `CIRIS_VARIANT_SHELL=destinations` only, in the
-> destinations shell's place for the notice (CIRISClient#543). The grid of circles and tabs
-> (arm A) draws no notice and is unchanged. The other three kinds are declared in §2.1 with
+> **What is built.** `notice_stop`, in the destinations shell's place for the notice
+> (CIRISClient#543), which every app draws since CIRISClient#547. The old grid of circles
+> and tabs, drawn only under the test-mode `CIRIS_VARIANT_SHELL=circles`, draws no notice. The other three kinds are declared in §2.1 with
 > what each would read; none is drawn (§2.1, §6.3).
 
 ## 1. Mission (why)
@@ -182,7 +182,7 @@ error:     {tag: "notice_stop", renders: "the read failed or was refused: no not
 
 ## 4. Flow (how)
 
-1. The destinations shell is drawn (`CIRIS_VARIANT_SHELL=destinations`) with an AI
+1. The destinations shell is drawn (every app's shell since CIRISClient#547) with an AI
    assistant attached: the notice reads the conditions, then again every 10 seconds
    while the shell is drawn.
 2. The answer lists `stopped_by_owner`: `notice_stop` is drawn, with Resume when the
@@ -211,8 +211,9 @@ the PR that builds this.
 ### 6.1 What the code does today
 
 * `NoticePlace.kt` draws `notice_stop` in the destinations shell's place for the
-  notice, under the variant only, from row 1, with Resume through rows 2 and 3.
-* The grid (arm A, the default) draws no notice.
+  notice, from row 1, with Resume through rows 2 and 3.
+* The old grid (`CIRIS_VARIANT_SHELL=circles`, test mode only, until phase 2 of
+  CIRISClient#547) draws no notice.
 * The halt and the ring are drawn by their own screens and banner, as before.
 
 ```yaml csd:code_gaps
@@ -241,7 +242,7 @@ the PR that builds this.
   open_while: 'notice.stop.not_resumed'
 - id: notice-grid-draws-none
   card: 'the notice is on every screen'
-  code: 'the notice is drawn in the destinations shell only (CIRIS_VARIANT_SHELL=destinations); today''s grid has no place for it'
+  code: 'the notice is drawn in the destinations shell only; the old grid, drawn under the test-mode CIRIS_VARIANT_SHELL=circles until phase 2 of CIRISClient#547 deletes it, has no place for it'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/shell/CirclesShell.kt
   open_while: 'fun CirclesShell\('
   blocked_on: 'CIRISClient#385'

@@ -1625,7 +1625,7 @@ fun CIRISApp(
         ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel(apiClient, "affiliations") { nodeRoutes.value }
     }
     // The Chats list of the destinations shell (CSD-110, CIRISClient#382): every conversation, read in separate
-    // reads. Made here and asked only when that list is drawn, which is under CIRIS_VARIANT_SHELL=destinations.
+    // reads. Made here and asked only when that list is drawn, which is the destinations shell's (every app's since CIRISClient#547).
     val chatsViewModel: ai.ciris.mobile.shared.viewmodels.ChatsViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.ChatsViewModel(
             object : ai.ciris.mobile.shared.viewmodels.ChatsApi {
@@ -3342,7 +3342,7 @@ fun CIRISApp(
                 // room was opened from, read at open time, not at back time.
                 val chatsTab = currentScreen
                 // Under the destinations shell the Chats destination is the one list of every conversation
-                // (CSD-110, CIRISClient#382). The grid below it is the default and draws what it always drew.
+                // (CSD-110, CIRISClient#382), every app's since CIRISClient#547. The grid below it (CIRIS_VARIANT_SHELL=circles, test mode) draws what it always drew.
                 if (shellIsDestinations()) ai.ciris.mobile.shared.ui.screens.ChatsScreen(
                     viewModel = chatsViewModel,
                     founding = communityViewModel,
@@ -3526,8 +3526,15 @@ fun CIRISApp(
             )
             // ── Communities and affiliations (CSD-103): People and Chats ──
             // Under the destinations shell the page is one group's, the one whose row on People opened it (CSD-103 §1).
-            Screen.CommunityRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(communityViewModel, group = groupPage.takeIf { shellIsDestinations() })
-            Screen.AffiliationsRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(affiliationsViewModel, group = groupPage.takeIf { shellIsDestinations() })
+            // The group itself (its rule, Leave, Moderation; CSD-102, CSD-065) is on the same page (CIRISClient#547).
+            Screen.CommunityRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(
+                communityViewModel, group = groupPage.takeIf { shellIsDestinations() },
+                onOpenModeration = { id -> moderationCommunity = id; currentScreen = Screen.Moderation },
+            )
+            Screen.AffiliationsRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(
+                affiliationsViewModel, group = groupPage.takeIf { shellIsDestinations() },
+                onOpenModeration = { id -> moderationCommunity = id; currentScreen = Screen.Moderation },
+            )
             // Households (CSD-101): the roster on Family › People.
             Screen.HouseholdMembers -> ai.ciris.mobile.shared.ui.screens.HouseholdMembersScreen(
                 viewModel = householdsViewModel,
@@ -3579,7 +3586,10 @@ fun CIRISApp(
                     securityRow = requireSignInRow,
                     onLogout = {
                         PlatformLogger.i("CIRISApp", "[onLogout] User initiated logout")
-                        signOut.now()
+                        // The destinations shell has no My things: its sign-out (Me › ID, Me › preferences) asks the
+                        // same three-fact confirm My things did before signing out (CIRISClient#547). The grid keeps
+                        // its one tap here, with the confirm on My things.
+                        if (shellIsDestinations()) signOut.ask() else signOut.now()
                     },
                     onResetSetup = {
                         PlatformLogger.i("CIRISApp", "[onResetSetup] Setup reset — restarting runtime via signal")
@@ -3860,7 +3870,10 @@ fun CIRISApp(
                     // same path Settings' onLogout takes, not a second one.
                     onLogout = {
                         PlatformLogger.i("CIRISApp", "[onLogout] User initiated logout from My Identity")
-                        signOut.now()
+                        // The destinations shell has no My things: its sign-out (Me › ID, Me › preferences) asks the
+                        // same three-fact confirm My things did before signing out (CIRISClient#547). The grid keeps
+                        // its one tap here, with the confirm on My things.
+                        if (shellIsDestinations()) signOut.ask() else signOut.now()
                     },
                     signInMethod = settingsViewModel.signInMethod.collectAsState().value,
                     securityRow = requireSignInRow,
@@ -3962,7 +3975,7 @@ fun CIRISApp(
                     }
                 )
             }
-            // The destinations shell's own page (CIRISClient#543): drawn only under CIRIS_VARIANT_SHELL=destinations.
+            // The destinations shell's own page (CIRISClient#543), every app's shell since CIRISClient#547.
             is Screen.MePage -> {
                 ai.ciris.mobile.shared.ui.shell.DestinationPage(
                     destination = ShellDestination.ME,
@@ -5099,7 +5112,7 @@ fun CIRISApp(
                 apiClient = apiClient,
                 onIssueClick = { url -> uriHandler.openUri(url) },
             )
-            // The destinations shell's own page (CIRISClient#543): drawn only under CIRIS_VARIANT_SHELL=destinations.
+            // The destinations shell's own page (CIRISClient#543), every app's shell since CIRISClient#547.
             is Screen.MorePage -> {
                 ai.ciris.mobile.shared.ui.shell.DestinationPage(
                     destination = ShellDestination.MORE,
@@ -6441,9 +6454,9 @@ fun CIRISApp(
             if (!showSidebar) {
                 mainScreenContent(androidx.compose.ui.Modifier.fillMaxSize())
             } else if (shellIsDestinations()) {
-                // ─── The destinations shell (CSD-149, CIRISClient#543), under CIRIS_VARIANT_SHELL=destinations ───
+                // ─── The destinations shell (CSD-149, CIRISClient#543): every app's shell (CIRISClient#547) ───
                 // Five destinations, the stop in the top bar, today's screens placed by §2.7 (destinationOf). The
-                // grid below is the default and is not changed by this branch.
+                // grid below is drawn only under the test-mode CIRIS_VARIANT_SHELL=circles, until phase 2 deletes it.
                 ai.ciris.mobile.shared.ui.shell.DestinationsShell(
                     screen = currentScreen,
                     hasAgent = hasAgentNow,
@@ -7456,7 +7469,7 @@ internal sealed class Screen {
     data class Instrument(val id: String) : Screen()
     /**
      * The destinations shell's Me (CSD-149 §2.2, CIRISClient#543): its entries, or with [entry] the list of the cards
-     * that entry holds. Drawn only under `CIRIS_VARIANT_SHELL=destinations`; nothing on today's grid opens it.
+     * that entry holds. Drawn by the destinations shell; nothing on the old grid opens it.
      */
     data class MePage(val entry: String? = null) : Screen()
     /** The destinations shell's More: its six rows, or with [row] the list of the cards that row holds. */

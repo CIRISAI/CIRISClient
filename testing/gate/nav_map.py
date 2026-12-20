@@ -488,23 +488,30 @@ def structure() -> dict:
 # PREDICTION, and a plan made from it says so. The card is the one source; nothing here restates a placement. A card
 # row the parser cannot place is an error, never a guess.
 #
-# The variant is chosen the way the harness's A/B chooses arm B (`ab_variant: CIRIS_VARIANT_<NAME>=<value>`): the
-# environment variable CIRIS_VARIANT_SHELL=destinations, or an argument that says so. Absent, or `control`, is today.
+# THE DESTINATIONS SHELL IS THE DEFAULT (CIRISClient#547): the app draws it on every platform, in and out of test mode,
+# and a variant absent, `control` or `destinations` plans it. The old grid is drawn only when a test-mode run asks for
+# it with CIRIS_VARIANT_SHELL=circles (the harness's `ab_variant` form, or the environment), which is how the recorded
+# arm-A runs of CIRISClient#385 (`ux_before_*`) still run as recordings. The grid goes in phase 2 of #547.
 
 CARDS = Path(__file__).resolve().parents[2] / "FSD" / "CSD"
 SHELL_CARD = CARDS / "CSD-149-shell.md"
 VARIANT_ENV = "CIRIS_VARIANT_SHELL"
-GRID, DESTINATIONS = "control", "destinations"
+GRID, DESTINATIONS = "circles", "destinations"
+#: The harness's word for a variant not given (UxVariants.CONTROL): the app's default, the destinations shell.
+CONTROL = "control"
 VARIANTS = (GRID, DESTINATIONS)
 #: The five destinations, in the frame's order (CSD-149 §2.2); the model's `destination` local, first value first.
 DESTINATION_NAMES = ("chats", "people", "files", "me", "more")
 
 
 def variant(name: str | None = None, env: dict | None = None) -> str:
-    """`destinations` or `control`: the argument when one is given, else CIRIS_VARIANT_SHELL. Anything else is an
-    error: a misspelt variant read as today's shell would plan arm A and call it arm B."""
+    """`destinations` or `circles`: the argument when one is given, else CIRIS_VARIANT_SHELL. Absent or `control` is
+    the app's default, `destinations` (CIRISClient#547). Anything else is an error: a misspelt variant read as the
+    default would plan one shell and call it the other."""
     said = name if name is not None else (os.environ if env is None else env).get(VARIANT_ENV, "")
-    said = (said or "").strip().lower() or GRID
+    said = (said or "").strip().lower() or DESTINATIONS
+    if said == CONTROL:
+        said = DESTINATIONS
     if said not in VARIANTS:
         raise ValueError(f"{VARIANT_ENV}={said!r}: the shell variants are {list(VARIANTS)}")
     return said
@@ -698,6 +705,21 @@ def build_destinations(has_agent: bool = True) -> dict[str, dict]:
     return out
 
 
+def hops_for(has_agent: bool = True, shell: str | None = None) -> dict[str, list[str]]:
+    """Screen -> the tags a person presses from anywhere, under the shell the app draws: the destinations shell by
+    default (CSD-149 §2.11, build_destinations; a hop through a tag nothing draws yet is left out), the old grid under
+    `circles` (build). `shell` as nav_map.variant takes it; None reads CIRIS_VARIANT_SHELL. The one place the flows,
+    the case plans, the atlas and the host's navigator ask (CIRISClient#547)."""
+    if variant(shell) == DESTINATIONS:
+        return {sc: list(v["chain"]) for sc, v in build_destinations(has_agent=has_agent).items() if not any(v["proposed"])}
+    return build(has_agent=has_agent)
+
+
+#: A tag that is drawn only once the signed-in shell is: the destinations shell's Chats, or the grid's My things and a
+#: circle. What a tool waits for after signing in.
+SIGNED_IN_TAGS = frozenset({"destination_chats", MY_THINGS, "circle_local_community"})
+
+
 def opening_destinations() -> dict[str, str]:
     """Where the app opens under the destinations shell: Chats (CSD-149 §2.2, the model's `destination` starts there),
     on the first page of Chats, the same with an agent and without."""
@@ -750,8 +772,8 @@ def main(argv: list[str]) -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--screen", help="print the hop for one screen, or for a card (CSD-094): the screen its acts are on")
     ap.add_argument("--node", action="store_true", help="the node build (no agent-only surfaces)")
-    ap.add_argument("--variant", choices=VARIANTS, help=f"the shell: today's ({GRID}) or CSD-149's ({DESTINATIONS}); "
-                    f"default: {VARIANT_ENV}, else {GRID}")
+    ap.add_argument("--variant", choices=VARIANTS, help=f"the shell: CSD-149's ({DESTINATIONS}, the default) or the old "
+                    f"grid ({GRID}, test mode only); default: {VARIANT_ENV}, else {DESTINATIONS}")
     args = ap.parse_args(argv)
 
     if variant(args.variant) == DESTINATIONS:

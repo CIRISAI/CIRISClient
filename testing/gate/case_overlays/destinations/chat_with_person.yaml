@@ -1,3 +1,7 @@
+# SINCE CIRISClient#547 (0.6.16) THE DESTINATIONS SHELL IS THE APP'S DEFAULT. "Arm B" and "under
+# CIRIS_VARIANT_SHELL=destinations" below now describe what every app draws with no variant; "today's" path and arm A
+# are the old grid, which the app draws only under the test-mode CIRIS_VARIANT_SHELL=circles (the ux_before_* specs).
+#
 # THE TASK "find a chat with a person, and send a message": acceptance task 3 of the UX refactor (CIRISClient#385,
 # docs/ux-refactor-brief.md "Task 3"). A JOURNEY, planned from the cards by the engine (ciris_harness.journey): where
 # the app opens, what the person presses to reach the screen, and each card on the way, in the cards' own acts.

@@ -13,13 +13,13 @@ the function that needs it, so registering costs nothing and a part the run neve
                owner, in test mode only; never sent to the node, and the CI label on the network record stays
   record       capture_parts.record: desktop the readback at a fixed rate into ffmpeg, Android `screenrecord` in
                180 s segments, iOS `simctl io recordVideo`
-  navigator    nav_map.build + run_flows.navigate through flow_helper.SyncFlowHelper, the way the flows reach a screen
+  navigator    nav_map.hops_for + run_flows.navigate through flow_helper.SyncFlowHelper, the way the flows reach a screen
   failure      session_fixture.SessionUnavailable: what run_flows.sign_in and the five-platform legs catch
   node_reader  the engine's own (card_drive.HttpNodeReader): the CIRIS node's routes need nothing of this repo's
   platform     platform_host.ClientPlatform: the five platform legs (bringup.py's plans, run_platform.walk) behind
                the engine's platform port (ciris_harness.platform_leg), for the reusable workflow's platform job
   shell        a journey's shell (ciris_harness.journey): where a signed-in app opens and the presses to a screen,
-               nav_map's; today's shell, or CSD-149's destinations shell with CIRIS_VARIANT_SHELL=destinations
+               nav_map's; CSD-149's destinations shell, or the old grid with CIRIS_VARIANT_SHELL=circles
   seed         what a journey starts from: task_seed.py's peer, contact, chat and group
   facts        what is true of the device (ciris_harness.facts): `device.on_device` from the app's /state
                `onDeviceModel`, so a phone plans a phone's first run
@@ -96,12 +96,13 @@ def record(device: str, drv, path: str):
 
 
 def navigator(has_agent: bool = False):
-    """Reach a card's screen with the nav map the flows use (`nav_map.build`), the way case_flows does."""
+    """Reach a card's screen with the nav map the flows use (`nav_map.hops_for`: the destinations shell, or the old
+    grid under CIRIS_VARIANT_SHELL=circles), the way case_flows does."""
     def go(drv, other: dict):
         from testing.gate import nav_map, run_flows  # noqa: PLC0415
         from testing.gate.flow_helper import SyncFlowHelper  # noqa: PLC0415
         target = other.get("screen")
-        hops = nav_map.build(has_agent=has_agent)
+        hops = nav_map.hops_for(has_agent=has_agent)
         if target not in hops:
             return f"the nav map has no way to {target}"
         return asyncio.run(run_flows.navigate(SyncFlowHelper(drv), target, hops[target]))
@@ -156,17 +157,17 @@ class _Shell:
     """How a person moves about the shell, for a journey (ciris_harness.journey): where a signed-in app opens, and
     the presses that reach a screen from a place, both read by nav_map; and where the app stands, from its /state.
 
-    WHICH SHELL. Today's (nav_map.build, read from the client's own source), or, with CIRIS_VARIANT_SHELL=destinations
-    in the environment, CSD-149's destinations shell (nav_map.build_destinations, read from that card's §2.7 and
-    §2.11). The engine asks this part `opening(has_agent)` and `hops(place, screen, has_agent, window)` and passes no
-    variant, so the variant is read here, at each call, the way the harness gives it: `ab_variant:
-    CIRIS_VARIANT_SHELL=destinations` is exported on a B leg, and `CIRIS_VARIANT_SHELL=destinations ciris-harness plan
-    <journey>` plans arm B at a desk. A misspelt variant is an error (nav_map.variant), never today's shell.
+    WHICH SHELL. CSD-149's destinations shell, the app's default since CIRISClient#547 (nav_map.build_destinations,
+    read from that card's §2.7 and §2.11), or, with CIRIS_VARIANT_SHELL=circles in the environment, the old grid a
+    test-mode run can still ask for (nav_map.build, read from the client's own source). The engine asks this part
+    `opening(has_agent)` and `hops(place, screen, has_agent, window)` and passes no variant, so the variant is read
+    here, at each call, the way the harness gives it: `ab_variant: CIRIS_VARIANT_SHELL=circles` is exported on a leg
+    that records the grid, and `CIRIS_VARIANT_SHELL=circles ciris-harness plan <journey>` plans the grid at a desk. A
+    misspelt variant is an error (nav_map.variant), never the default.
 
-    The app draws arm B's frame under the same variant (CIRISClient#543): it opens on Chats and `/state` says
-    `destination: chats` with circle and tab empty, the opening named here, so a B leg starts where its plan does. A hop
-    through a tag CSD-149 §2.11 still marks proposed (a conversation's row, a group's row: their cards draw them) is a
-    prediction until it is drawn.
+    The app opens on Chats and `/state` says `destination: chats` with circle and tab empty, the opening named here,
+    so a leg starts where its plan does. A hop through a tag CSD-149 §2.11 still marks proposed is a prediction until
+    it is drawn.
     """
 
     def __init__(self, variant: str | None = None):

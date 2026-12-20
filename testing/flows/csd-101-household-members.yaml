@@ -18,6 +18,11 @@ description: >-
 # (the three steps this file carried until then, in git history).
 client: ">=0.5.225"
 
+# THE OLD GRID'S DOOR (CIRISClient#547). The household roster is reached only from Family > People on the grid,
+# drawn only under the test-mode CIRIS_VARIANT_SHELL=circles: in the destinations shell a household is a group's page
+# (CSD-103 gap `households-on-this-page`), and GET /v1/communities lists none, so People draws no household row. The
+# runner refuses this flow, by name, on an app that draws the destinations shell.
+shell: circles
 steps:
   - step_id: the_roster_says_households_are_not_on_this_node
     title: The roster names the gate, and offers nothing that needs a household
