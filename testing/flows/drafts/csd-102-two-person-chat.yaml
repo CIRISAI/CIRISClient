@@ -22,11 +22,11 @@ client: ">0.6.14"
 # ${ROOM_ID} is the two-person chat the fixture founded and the leg accepted.
 fixture: two_node
 
-# THE OLD GRID'S DOOR (CIRISClient#547). "Your communities" is the Rules hub's list, drawn only on the grid (the
-# test-mode CIRIS_VARIANT_SHELL=circles). The destinations shell has no such list: People's Groups section lists every
-# room the node does not call a pair (CSD-005 section 2), and a two-person chat is a row of Chats, which
-# csd-110-two-person-chat.yaml drives. The runner refuses this flow, by name, on an app that draws the destinations
-# shell.
+# A DRAFT SINCE 0.6.16 (CIRISClient#547): "Your communities" is the Rules hub's list, drawn only on the old grid
+# (the test-mode CIRIS_VARIANT_SHELL=circles), and the suite counts a refused flow as an error. The destinations shell
+# has no such list: People's Groups section lists every room the node does not call a pair (CSD-005 section 2), and
+# the two-person chat is a row of Chats, which testing/flows/csd-110-two-person-chat.yaml drives. It goes with the
+# grid in phase 2.
 shell: circles
 steps:
   - step_id: the_chat_is_not_one_of_your_communities

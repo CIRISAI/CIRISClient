@@ -212,6 +212,22 @@ async def _surface_circles(helper, tag: str, tries: int = 3) -> None:
         await asyncio.sleep(0.5)
 
 
+async def _one_row(helper, head: str, timeout: float) -> str:
+    """The one drawn tag that starts with `head`, waited for; else why not."""
+    deadline = time.monotonic() + timeout
+    seen: list[str] = []
+    while True:
+        seen = sorted({e.test_tag for e in await helper.get_elements() if e.test_tag.startswith(head)})
+        if len(seen) == 1:
+            return seen[0]
+        if time.monotonic() >= deadline:
+            break
+        await asyncio.sleep(0.5)
+    if not seen:
+        return f"no row tagged {head}<...> appeared"
+    return f"{len(seen)} rows tagged {head}<...> ({', '.join(seen)}), and a hop names one"
+
+
 async def navigate(helper, screen: str, chain: Sequence[str], *, hop_timeout: float = 20.0,
                    arrive_timeout: float = 20.0) -> Optional[str]:
     """Walk `chain` (nav_map's derived hop) to `screen`. None on arrival, else
@@ -228,6 +244,13 @@ async def navigate(helper, screen: str, chain: Sequence[str], *, hop_timeout: fl
         where = f"hop {i} of {len(chain)} ({' -> '.join(chain)})"
         if tag.startswith("circle_"):
             await _surface_circles(helper, tag)
+        if "<" in tag:
+            # A tag of one kind of row (CSD-149 §2.11, `btn_community_chats_open_note.<room>`): the one drawn row
+            # with that head. None, or more than one, is a reason, named; a runner never guesses between rows.
+            got = await _one_row(helper, tag.split("<", 1)[0], hop_timeout)
+            if not got.startswith(tag.split("<", 1)[0]):
+                return f"navigation to Screen.{screen}: {got}, {where}"
+            tag = got
         if not await helper.wait_for_element(tag, timeout=int(hop_timeout * 1000)):
             return (f"navigation to Screen.{screen}: hop tag {tag!r} never appeared, {where}; "
                     f"on {await helper.get_screen()!r}; on screen and drivable now: "

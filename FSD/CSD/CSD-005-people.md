@@ -243,11 +243,19 @@ while the last add's outcome is showing, so a first add from the forced card
 does not vanish with its "Open chat" the moment the list stops being empty.
 
 ```yaml csd:states
-populated: {tag: contacts_list}
-empty:     {tag: contacts_empty, renders: "No contacts yet (or: No contacts match “q”), drawn for every list the node answered empty (L3: an answered empty is drawn as empty, never as nothing). Over an empty, unsearched list the add card (card_contacts_add) is drawn BESIDE it, under it, because that list has exactly one useful next move; a list holding only pending rows is populated, not empty"}
-loading:   {tag: contacts_loading, renders: "the frame with a progress affordance and NO sentence"}
-error:     {tag: contacts_error, renders: "a read that failed (no answer, a 5xx, or a 404 with no reason id): 'This node didn't answer for your contacts' with Retry (btn_contacts_list_retry). A refusal: the node's reason by its id. Never the empty state, never the add card by itself, and no version of any server"}
+populated: {tag: state_contacts_list__populated}
+empty:     {tag: state_contacts_list__empty, renders: "No contacts yet (or: No contacts match “q”), drawn for every list the node answered empty (L3: an answered empty is drawn as empty, never as nothing). Over an empty, unsearched list the add card (card_contacts_add) is drawn BESIDE it, under it, because that list has exactly one useful next move; a list holding only pending rows is populated, not empty"}
+loading:   {tag: state_contacts_list__loading, renders: "the frame with a progress affordance and NO sentence"}
+error:     {tag: state_contacts_list__error, renders: "a read that failed (no answer, a 5xx, or a 404 with no reason id): 'This node didn't answer for your contacts' with Retry (btn_contacts_list_retry). A refusal: the node's reason by its id. Never the empty state, never the add card by itself, and no version of any server"}
 ```
+
+**The tags are the destination's** (CIRISClient#547): People is drawn by the
+destinations shell, every app's shell since 0.6.16, and it draws the names §2.1's
+`list` block derives (`state_contacts_list__<state>`, `PeopleTags.LIST_*`); a
+refusal there is `state_contacts_list__refused`, beside `error`. The old grid,
+drawn only under the test-mode `CIRIS_VARIANT_SHELL=circles`, still draws the
+`was:` names (`contacts_list`, `contacts_empty`, `contacts_loading`,
+`contacts_error`); the flows drive the destination's.
 
 `error` and `empty` cannot look alike: `StateBlock` gives error the `danger`
 tone, the `error` glyph, a hairline box and an uppercase label, and empty the
@@ -783,8 +791,10 @@ write, its refusal line and its two Actions are in the gated blocks above.
 
 **Old tags.** Every tag this screen draws is under a `was:` in the blocks above,
 or in the draft fence for the two sheets the code puts in front of one-step writes.
-Nothing is renamed with this card: the flows (`testing/flows/csd-005-people.yaml`)
-and CIRISAgent's five-platform gate drive the old names.
+The list's four state tags are the derived ones in the flows
+(`testing/flows/people.yaml`, `csd-005-people.yaml`), because the destination draws
+them (CIRISClient#547); every other tag keeps its old name, and CIRISAgent's
+five-platform gate drives the old names on its own client tree.
 `python3 packaging/check_csd5.py --tags CSD-005` prints old to derived. A refusal on
 the list and a read that failed are both drawn under `contacts_error`: the refusal
 with the node's reason, the failed read with its retry (`btn_contacts_list_retry`).

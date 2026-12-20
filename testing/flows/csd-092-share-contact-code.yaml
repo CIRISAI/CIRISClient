@@ -115,7 +115,7 @@ steps:
   - step_id: close_the_card
     title: The card closes and People is unchanged beneath it
     description: >-
-      Beneath the card a bare node shows the add card, not `contacts_list`
+      Beneath the card a bare node shows the add card, not `state_contacts_list__populated`
       (people.yaml), so what is asserted is that the card is gone and the header
       button that opened it is still there.
     do:
