@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 
 /**
  * **First run** (CIRISClient#384): You · Secure · Private · Your agent (only when present) · Review and
@@ -51,7 +52,10 @@ fun SetupWizard(
             sources.adapters?.let { viewModel.loadAvailableAdapters(it) }
         }
     }
-    Box(modifier.fillMaxSize()) {
+    // The wizard fills the window before any shell exists, so it takes the status bar's inset itself: on an
+    // iPhone its headings were drawn under the clock and the island (CIRISAgent run 50667551922, ios stills
+    // you_step, agent_step; client 0.6.17). Zero on a desktop.
+    Box(modifier.fillMaxSize().statusBarsPadding()) {
         when (s.step) {
             WizardStep.YOU -> YouStep(s, env)
             WizardStep.SECURE -> SecureStep(s, env)

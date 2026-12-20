@@ -4840,7 +4840,7 @@
         "add_device.copy_share_paste",
         "add_device.desktop_webcam_scan"
       ],
-      "capabilities_note": "changed over 0.6.17, one fix: the owner's automatic approval of the signed template's base link at the end of setup is sent to its answer even when the screen that asked is gone, and a look that was cancelled before an outcome no longer blocks the next one. On Android with 0.6.17 the app opened 22 ms into the approval in one of two first runs: the request never left, the once guard was already set, and the identity stayed unanchored with nothing to press (CIRISAgent run 50665573472, android leg). No route, wire shape, feature, tag, key or text changed.",
+      "capabilities_note": "changed over 0.6.17, two fixes: the owner's automatic approval of the signed template's base link at the end of setup is sent to its answer even when the screen that asked is gone, and a look that was cancelled before an outcome no longer blocks the next one. On Android with 0.6.17 the app opened 22 ms into the approval in one of two first runs: the request never left, the once guard was already set, and the identity stayed unanchored with nothing to press (CIRISAgent run 50665573472, android leg). The setup wizard takes the status bar's inset: on an iPhone with 0.6.17 its headings were drawn under the clock and the island (CIRISAgent run 50667551922, ios stills); not seen on an iPhone with this build. No route, wire shape, feature, tag, key or text changed.",
       "spec_source": {
         "repo": "CIRISAI/CIRISServer",
         "release": null,
