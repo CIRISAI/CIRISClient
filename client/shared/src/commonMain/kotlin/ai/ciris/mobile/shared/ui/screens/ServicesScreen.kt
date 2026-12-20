@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
@@ -123,6 +124,8 @@ fun ServicesScreen(
             }
         } else {
             LazyColumn(
+                // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                state = rememberTestableLazyListState(name = "services_list"),
                 modifier = modifier
                     .fillMaxSize()
                     .padding(paddingValues)

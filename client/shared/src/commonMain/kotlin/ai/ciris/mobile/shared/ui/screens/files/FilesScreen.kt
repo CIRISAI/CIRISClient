@@ -1,5 +1,7 @@
 package ai.ciris.mobile.shared.ui.screens.files
 
+import ai.ciris.mobile.shared.platform.testableVerticalScroll
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.ui.primitives.FieldRow
 import ai.ciris.mobile.shared.viewmodels.FileActState
 import ai.ciris.mobile.shared.viewmodels.FileDetailsState
@@ -404,6 +406,8 @@ fun FilesScreen(
                         },
                     )
                     is FilesState.Listed -> LazyColumn(
+                        // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                        state = rememberTestableLazyListState(name = "files_list"),
                         // Valued as CSD-007's `list` StateBlock (`was: {root: files_list}`): a run reads the state here.
                         modifier = Modifier.fillMaxSize().testable(FilesTags.LIST, "populated"),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
@@ -780,7 +784,7 @@ private fun FileView(open: OpenState, policy: PolicySource, onClose: () -> Unit,
         // "Save a copy" and Close below the sheet's visible edge, with no way to
         // reach them (2026-11-18, Windows, a 49 KB text file in a room).
         Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+            modifier = Modifier.fillMaxWidth().testableVerticalScroll(name = "file_view").padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             when (open) {

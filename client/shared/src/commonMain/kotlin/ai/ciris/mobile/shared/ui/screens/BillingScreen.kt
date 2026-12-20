@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -235,6 +236,8 @@ fun BillingScreen(
                     }
                 } else {
                     LazyColumn(
+                        // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                        state = rememberTestableLazyListState(name = "billing_list"),
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),

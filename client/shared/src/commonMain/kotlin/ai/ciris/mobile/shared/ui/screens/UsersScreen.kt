@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.api.models.APIRole
 import ai.ciris.api.models.UserDetail
 import ai.ciris.api.models.UserSummary
@@ -227,6 +228,8 @@ fun UsersScreen(
                     }
                 } else {
                     LazyColumn(
+                        // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                        state = rememberTestableLazyListState(name = "users_list"),
                         modifier = Modifier.fillMaxSize().testable("users_list"),
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)

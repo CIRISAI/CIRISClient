@@ -1,5 +1,8 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
+import ai.ciris.mobile.shared.platform.testableVerticalScroll
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
@@ -237,7 +240,7 @@ fun ChatScreen(
 
     // The transcript is OLDEST FIRST, so the newest row is the last one — that
     // is what a reader entering a conversation wants under their thumb.
-    val listState = rememberLazyListState()
+    val listState = rememberTestableLazyListState(name = "chat_list")
     // The keyboard coming up shrinks the transcript from below; bring the
     // newest message back above the composer when it does (CIRISClient#186).
     val keyboardUp = imeOpen()
@@ -693,9 +696,15 @@ fun ChatScreen(
                         }
                     }
                     // What the node did not take, held at the end of the conversation (CIRISClient#371).
-                    unsent.forEach { u ->
-                        // No "Try again" once the node said this person is out of the room: the answer is final.
-                        UnsentRow(u, canRetry = !u.final && roomGone == null, onRetry = { viewModel.retryUnsent(u.id) }, onRemove = { viewModel.removeUnsent(u.id) })
+                    // Bounded and scrolled: every unsent row is one more row of composer, and
+                    // enough of them pushed the field and Send off a phone (check_scroll_reach.py).
+                    if (unsent.isNotEmpty()) {
+                        Column(Modifier.fillMaxWidth().heightIn(max = 160.dp).testableVerticalScroll(name = "chat_unsent")) {
+                            unsent.forEach { u ->
+                                // No "Try again" once the node said this person is out of the room: the answer is final.
+                                UnsentRow(u, canRetry = !u.final && roomGone == null, onRetry = { viewModel.retryUnsent(u.id) }, onRemove = { viewModel.removeUnsent(u.id) })
+                            }
+                        }
                     }
                     rememberTextInputDriver("input_chat_body", draft, enabled = !sending, onValueChange = viewModel::setDraft)
                     // ONE predicate for the button, the robot and the reason line below the row.
