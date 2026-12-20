@@ -3586,7 +3586,10 @@ fun CIRISApp(
                     securityRow = requireSignInRow,
                     onLogout = {
                         PlatformLogger.i("CIRISApp", "[onLogout] User initiated logout")
-                        signOut.now()
+                        // The destinations shell has no My things: its sign-out (Me › ID, Me › preferences) asks the
+                        // same three-fact confirm My things did before signing out (CIRISClient#547). The grid keeps
+                        // its one tap here, with the confirm on My things.
+                        if (shellIsDestinations()) signOut.ask() else signOut.now()
                     },
                     onResetSetup = {
                         PlatformLogger.i("CIRISApp", "[onResetSetup] Setup reset — restarting runtime via signal")
@@ -3867,7 +3870,10 @@ fun CIRISApp(
                     // same path Settings' onLogout takes, not a second one.
                     onLogout = {
                         PlatformLogger.i("CIRISApp", "[onLogout] User initiated logout from My Identity")
-                        signOut.now()
+                        // The destinations shell has no My things: its sign-out (Me › ID, Me › preferences) asks the
+                        // same three-fact confirm My things did before signing out (CIRISClient#547). The grid keeps
+                        // its one tap here, with the confirm on My things.
+                        if (shellIsDestinations()) signOut.ask() else signOut.now()
                     },
                     signInMethod = settingsViewModel.signInMethod.collectAsState().value,
                     securityRow = requireSignInRow,

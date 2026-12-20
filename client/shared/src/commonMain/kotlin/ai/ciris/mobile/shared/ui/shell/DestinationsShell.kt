@@ -315,7 +315,10 @@ internal fun DestinationPage(
     onOpen: (Screen) -> Unit,
 ) {
     if (entry != null) {
-        SurfaceList(entry.cards(hasAgent), tag = "screen_${destination.id}_${entry.id}", onOpen = { onOpen(surfaceToScreen(it)) })
+        SurfaceList(
+            entry.cards(hasAgent), tag = "screen_${destination.id}_${entry.id}", onOpen = { onOpen(surfaceToScreen(it)) },
+            footer = if (entry == ShellEntry.MORE_DEVICE) ({ AppVersionLine() }) else null,
+        )
         return
     }
     val t = CirisTheme.tokens
@@ -338,5 +341,23 @@ internal fun DestinationPage(
                 onClick = { onOpen(openEntry(e, hasAgent)) },
             )
         }
+    }
+}
+
+/**
+ * Which version of the app this device runs, on More › this device (CIRISClient#547): the line My things carries as
+ * `shell_version`, here `txt_app_version`, so a person asked "which version are you on" can answer in either shell.
+ */
+@Composable
+internal fun AppVersionLine() {
+    val t = CirisTheme.tokens
+    val version = "v" + ai.ciris.mobile.shared.models.CLIENT_VERSION
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(localizedString("mobile.settings_version"), style = CirisTheme.type.body, color = t.dim)
+        Text(version, style = CirisTheme.type.signed, color = t.mute, modifier = Modifier.testable("txt_app_version", version))
     }
 }

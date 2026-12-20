@@ -795,16 +795,20 @@ each list reads (the cards in §2.7).
   (`ux_before_*`) still run. Every gap below is a fact about that code, which a
   release build still carries; each closes when phase 2 of CIRISClient#547
   (0.6.17) deletes it, or with its own issue.
-* **Still not reached in this shell** (phase 1's report, CIRISClient#547). The
-  household's page (CSD-100, CSD-101): `GET /v1/communities` lists no household
-  and a 0.6 node founds none (CSD-103 gap `households-on-this-page`), so on a
-  0.5 node a household is reached only on the old grid. Moderation's Everyone
-  form: §2.7 places it under More, rules, and More's rules row holds Accord,
-  ProvisionAccordHolder and Constitutional only, because a card names one
-  surface and CSD-065 is placed first on the group's page (§2.8, open question
-  1); Moderation is reached from a group's page and from a message in a chat.
-  The self hub and the Local community hub have no row by §2.8's decision. The
-  app's version, which My things showed, has no place in this shell.
+* **Sign-out and the version, in this shell** (CIRISClient#547). My things'
+  confirm is the shell's too: `btn_logout` on Me › ID (CSD-037) and Me ›
+  preferences (CSD-022) opens `sheet_sign_out`, the same three facts, before
+  anything is signed out. The app's version is on More › this device, under
+  its own tag, `txt_app_version`.
+* **Still not reached in this shell** (phase 1's report, CIRISClient#547;
+  each is declared, not silent). The household's page (CSD-100, CSD-101):
+  `GET /v1/communities` lists no household and a 0.6 node founds none, so it is
+  reached only on the old grid, for the retired 0.5 mesh (CSD-103 gap
+  `households-on-this-page`). Moderation's Everyone form, which §2.7 places
+  under More, rules: not served yet (CIRISServer#1035), and More's rules row
+  does not hold it (gap `shell-moderation-everyone` below; §2.8, open question
+  1). Moderation is reached from a group's page and from a message in a chat.
+  The self hub and the Local community hub have no row by §2.8's decision.
 
 ```yaml csd:code_gaps
 - id: shell-circle-first
@@ -855,6 +859,12 @@ each list reads (the cards in §2.7).
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/*.kt
   open_until: 'waiting_for_you'
   blocked_on: 'CIRISClient#385'
+- id: shell-moderation-everyone
+  card: 'Moderation''s Everyone form is under More, rules (section 2.7); its group form is on the group''s page'
+  code: 'More''s rules row holds Accord, ProvisionAccordHolder and Constitutional only, so Moderation is reached from a group''s page and from a message in a chat, never in its Everyone form; the node does not serve that form yet'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ShellDestination.kt
+  open_while: 'listOf\(NavSurface\.Accord, NavSurface\.ProvisionAccordHolder, NavSurface\.Constitutional\)'
+  blocked_on: 'CIRISServer#1035'
 - id: rail-can-be-put-away
   card: 'on a wide window the rail is always there: it cannot be put away (section 6.3, 7, decided 2026-12-14)'
   code: 'the rail has a toggle that hides it'

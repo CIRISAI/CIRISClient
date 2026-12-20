@@ -79,7 +79,14 @@ fun InstrumentPage(
  * while sitting one flick below the fold for a person.
  */
 @Composable
-internal fun SurfaceList(surfaces: List<NavSurface>, tag: String, onOpen: (NavSurface) -> Unit, badges: Map<NavSurface, Int> = emptyMap()) {
+internal fun SurfaceList(
+    surfaces: List<NavSurface>,
+    tag: String,
+    onOpen: (NavSurface) -> Unit,
+    badges: Map<NavSurface, Int> = emptyMap(),
+    /** Drawn under the rows, inside the list's own scroll (this device's version, CIRISClient#547). */
+    footer: (@Composable () -> Unit)? = null,
+) {
     val t = CirisTheme.tokens
     Column(
         modifier = Modifier
@@ -102,6 +109,7 @@ internal fun SurfaceList(surfaces: List<NavSurface>, tag: String, onOpen: (NavSu
                 leading = { Icon(s.icon, contentDescription = null, tint = t.dim, modifier = Modifier.size(20.dp)) },
             )
         }
+        footer?.invoke()
     }
 }
 

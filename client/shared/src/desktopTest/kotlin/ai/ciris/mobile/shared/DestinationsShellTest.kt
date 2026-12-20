@@ -130,6 +130,29 @@ class DestinationsShellTest {
     }
 
     @Test
+    fun thisDevicesPageSaysWhichVersionTheAppIs() {
+        // My things carried the version; the destinations shell has no My things (CIRISClient#547), so More › this
+        // device says it, and no other entry's list does.
+        fun drawn(entry: ShellEntry): Map<String, String?> {
+            val got = mutableMapOf<String, String?>()
+            TestAutomation.configure(
+                onRegister = { tag, _, _, _, _, text -> got[tag] = text },
+                onUnregister = { got.remove(it) }, onSetScreen = {}, onClear = { got.clear() }, isEnabled = { true },
+            )
+            try {
+                ImageComposeScene(width = 1200, height = 1600) {
+                    ai.ciris.mobile.shared.ui.shell.DestinationPage(entry.destination, entry, hasAgent = true, onOpen = {})
+                }.use { it.render().close(); it.render().close(); return got.toMap() }
+            } finally {
+                TestAutomation.configure(onRegister = { _, _, _, _, _, _ -> }, onUnregister = {}, onSetScreen = {}, onClear = {}, isEnabled = { false })
+            }
+        }
+        val dev = drawn(ShellEntry.MORE_DEVICE)
+        assertEquals("v" + ai.ciris.mobile.shared.models.CLIENT_VERSION, dev["txt_app_version"], "drawn: ${dev.keys}")
+        assertFalse("txt_app_version" in drawn(ShellEntry.MORE_AGENT))
+    }
+
+    @Test
     fun theTopBarNamesTheOpenedThingOnce() {
         // CSD-149 §2.1, 1. Run 50469585585's still read "Me", "My devices" and "My devices" again.
         val page = frame(Screen.MyDevices)
