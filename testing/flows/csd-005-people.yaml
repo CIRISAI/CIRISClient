@@ -248,8 +248,14 @@ steps:
       (${PEER_KEY_ID}); pasting that key resolves to the listed contact on the
       person key, with no request and no pending row, and no line names a urn.
     do:
+      # On a phone the last refusal's line and the Groups section push the card's field under the fold (Android, run
+      # 50586938405): Close the line first, then bring the field and Add on screen before typing.
+      - click: btn_contacts_result_dismiss          # the line the previous step asserted
+      - scroll_to: btn_contacts_add_submit
       - input: {input_contacts_add_key: "${PEER_KEY_ID}"}
       - click: btn_contacts_add_submit
+      - wait: txt_contacts_add_answered
+        wait_ms: 5000
     expect:
       # The one outcome line (CSD-005 `add_answered`, was contacts_add_already / contacts_add_pending): its words say
       # which answer, "Already in your contacts", never the pending line's "isn't a contact yet".
