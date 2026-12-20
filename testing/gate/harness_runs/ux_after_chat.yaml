@@ -9,7 +9,9 @@
 #        -f capture=stills -f duration_minutes=25
 #
 # Under CIRIS_VARIANT_SHELL=circles (the old grid, test mode only) the chat is not a row of a list the app opens on,
-# so this journey has no path there; the grid's measured path is ux_before_chat's.
+# so this journey has no path there; the grid's measured path is ux_before_chat's. The A/B of the task
+# (CIRISClient#546, docs/ux-baseline/ab.md) paired arm A of ux_before_chat's dispatch with arm B of this one's, on
+# one commit and one server.
 #
 # Locally, on a desktop (docs/ux-baseline/predicted.md has the lines): the app with its own CIRIS_HOME, CIRIS_NODE_URL and CIRIS_TEST_PORT; `python -m ciris_harness run new_id`, then
 # `python -m ciris_harness run chat_with_person_destinations --spec ux_after_chat --capture stills`.
@@ -21,9 +23,13 @@ duration_minutes: 25
 pace: {step_s: 1.0, end_s: 3.0}
 devices:
   app: {destination: chat_with_person_destinations}
+# THE STILLS ARE READ AS ux_before_*'s ARE (CIRISClient#546): the same minimum floor and the same masks on a moment
+# both arms take, so `ab compare` over arm A's leg of the before spec and arm B's leg of this one reads the two
+# screens by the same rule. A moment named the same in both specs is the same moment of the task.
+stills_floor: {minimum: 0.0025}
 stills:
   # CSD-110's `rooms` answered: Chats, as the app opens on it, with the chat's row, its circle and the filter.
   - {name: chats, device: app, after: CSD-110.rooms, caption: "where the app opens: Chats, with the chat's row"}
   # CSD-091's `room` answered: the chat, open on the message already in it, before anything is typed.
-  - {name: chat_open, device: app, after: CSD-091.room, caption: "the chat with that person, open"}
-  - {name: sent, device: app, caption: "the message sent, in the chat"}
+  - {name: chat_open, device: app, after: CSD-091.room, mask: [{tag: "txt_provenance_message_*", why: "the message's time, to the millisecond"}], caption: "the chat with that person, open"}
+  - {name: sent, device: app, mask: [{tag: "txt_provenance_message_*", why: "the message's time, to the millisecond"}], caption: "the message sent, in the chat"}

@@ -1,0 +1,31 @@
+# Acceptance task 3 (CIRISClient#385) under CSD-149's destinations shell, with an AI assistant set up: the same journey
+# as ux_after_chat.yaml (`chat_with_person_destinations`), on an app whose owner set up the assistant in the first run.
+# It is arm B of the "with an agent" rows of docs/ux-baseline/predicted.md; arm A is ux_before_chat_agent.yaml. Under
+# the shell the app opens on Chats whether or not an assistant is attached, so the plan is the node spec's three steps
+# of the person's, with the assistant's conversation read before the person looks (CSD-110).
+#
+#     gh workflow run harness-five-platform.yml -f spec=ux_after_chat_agent -f model=mock:llm -f platforms=linux \
+#        -f capture=stills -f duration_minutes=30
+#
+# The destinations shell is the app's default since CIRISClient#547, so this runs with no variant. The A/B of the
+# task (CIRISClient#546, docs/ux-baseline/ab.md) ran it on client 6bf646da under CIRIS_VARIANT_SHELL=destinations and
+# paired its arm B with arm A of ux_before_chat_agent's dispatch, on CIRISServer v0.7.1. What a with-AI leg does is said
+# in ux_before_chat_agent.yaml.
+harness_run: 1
+run: ux_after_chat_agent
+says: "task 3 under the destinations shell, with the AI assistant set up: the app opens on Chats, the chat with that person is a row, and the message is sent from it"
+components: {server: pin, client: pin, agent: pin}
+duration_minutes: 30
+pace: {step_s: 1.0, end_s: 3.0}
+devices:
+  app: {destination: chat_with_person_destinations}
+# THE STILLS ARE READ AS ux_before_*'s ARE (CIRISClient#546): the same minimum floor and the same masks on a moment
+# both arms take, so `ab compare` over arm A's leg of the before spec and arm B's leg of this one reads the two
+# screens by the same rule. A moment named the same in both specs is the same moment of the task.
+stills_floor: {minimum: 0.0025}
+stills:
+  # CSD-110's `rooms` answered: Chats, as the app opens on it, with the chat's row, its circle and the filter.
+  - {name: chats, device: app, after: CSD-110.rooms, caption: "where the app opens: Chats, with the chat's row"}
+  # CSD-091's `room` answered: the chat, open on the message already in it, before anything is typed.
+  - {name: chat_open, device: app, after: CSD-091.room, mask: [{tag: "txt_provenance_message_*", why: "the message's time, to the millisecond"}], caption: "the chat with that person, open"}
+  - {name: sent, device: app, mask: [{tag: "txt_provenance_message_*", why: "the message's time, to the millisecond"}], caption: "the message sent, in the chat"}

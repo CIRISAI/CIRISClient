@@ -1,0 +1,30 @@
+# Acceptance task 4 (CIRISClient#385) under CSD-149's destinations shell, with an AI assistant set up: the same journey
+# as ux_after_group.yaml (`group_member_invited_destinations`), on an app whose owner set up the assistant in the first
+# run. It is arm B of the "with an agent" rows of docs/ux-baseline/predicted.md; arm A is ux_before_group_agent.yaml.
+# Under the shell the app opens on Chats with or without an assistant, so the plan is the node spec's six steps.
+#
+#     gh workflow run harness-five-platform.yml -f spec=ux_after_group_agent -f model=mock:llm -f platforms=linux \
+#        -f capture=stills -f duration_minutes=30
+#
+# The destinations shell is the app's default since CIRISClient#547, so this runs with no variant. The A/B of the
+# task (CIRISClient#546, docs/ux-baseline/ab.md) ran it on client 6bf646da under CIRIS_VARIANT_SHELL=destinations and
+# paired its arm B with arm A of ux_before_group_agent's dispatch, on CIRISServer v0.7.1. What a with-AI leg does is said
+# in ux_before_group_agent.yaml.
+harness_run: 1
+run: ux_after_group_agent
+says: "task 4 under the destinations shell, with the AI assistant set up: People, the group's row, and on the group's page invite a contact"
+components: {server: pin, client: pin, agent: pin}
+duration_minutes: 30
+pace: {step_s: 1.0, end_s: 3.0}
+devices:
+  app: {destination: group_member_invited_destinations}
+# THE STILLS ARE READ AS ux_before_*'s ARE (CIRISClient#546): the same minimum floor and the same masks on a moment
+# both arms take, so `ab compare` over arm A's leg of the before spec and arm B's leg of this one reads the two
+# screens by the same rule. A moment named the same in both specs is the same moment of the task.
+stills_floor: {minimum: 0.0025}
+stills:
+  - {name: people, device: app, after: CSD-005.groups, mask: [{tag: "contacts_row_*", why: "a contact's row: its key id is minted each run"}], caption: "People: the groups above the contacts"}
+  - {name: members, device: app, after: CSD-103.group, mask: [{tag: "row_community_member_*", why: "a member's row: its key id is minted each run"}], caption: "the group's page: its members"}
+  - {name: picker, device: app, after: CSD-103.contacts, mask: [{tag: "row_community_add_contact_*", why: "a contact's row: its key id is minted each run"}, {tag: "row_community_member_*", why: "a member's row: its key id is minted each run"}], caption: "Invite someone: the contacts to pick from"}
+  - {name: confirm, device: app, after: CSD-103.add_submit_invite, mask: [{tag: "row_community_add_contact_*", why: "a contact's row: its key id is minted each run"}, {tag: "row_community_member_*", why: "a member's row: its key id is minted each run"}], caption: "the invitation, before it is confirmed"}
+  - {name: invited, device: app, mask: [{tag: "row_community_member_*", why: "a member's row: its key id is minted each run"}, {tag: "txt_community_roster_invited", why: "the invite's deadline, to the minute"}], caption: "the invitation sent"}

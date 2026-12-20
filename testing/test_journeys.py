@@ -214,6 +214,36 @@ def test_arm_b_s_own_group_journey_walks_people_s_card_to_the_group_s_row(j, has
     assert "CSD-005" not in p.not_asked()
 
 
+# Arm B's specs (CIRISClient#546): each still lands on the moment its caption names under the shell, with or without
+# an AI assistant, and a moment both arms of a task take carries the same masks, so `ab compare` reads it by one rule.
+CHAT_STILLS_B = {"chats": "CSD-110 rooms answered", "chat_open": "CSD-091 room answered", "sent": "end"}
+GROUP_STILLS_B = {"people": "CSD-005 groups answered", **GROUP_STILLS}
+
+
+@pytest.mark.parametrize("spec, before, name, has_agent, want", [
+    ("ux_after_chat", "ux_before_chat", "chat_with_person_destinations", False, CHAT_STILLS_B),
+    ("ux_after_chat_agent", "ux_before_chat", "chat_with_person_destinations", True, CHAT_STILLS_B),
+    ("ux_after_group", "ux_before_group", "group_member_invited_destinations", False, GROUP_STILLS_B),
+    ("ux_after_group_agent", "ux_before_group", "group_member_invited_destinations", True, GROUP_STILLS_B),
+])
+@pytest.mark.parametrize("window", ["wide", "compact"])
+def test_arm_b_s_specs_take_their_stills_on_the_moments_and_masks_arm_a_takes(j, spec, before, name, has_agent,
+                                                                              want, window):
+    doc, a = run_spec.load(RUNS / f"{spec}.yaml"), run_spec.load(RUNS / f"{before}.yaml")
+    assert doc["devices"] == {"app": {"destination": name}} and doc["stills_floor"] == a["stills_floor"]
+    p = _plan_b(j, name, has_agent, window)
+    got = {}
+    for s in doc["stills"]:
+        after = s.get("after", "end")
+        hit = next((st for st in p.steps if stills.after_matches(after, st)), None)
+        got[s["name"]] = "end" if after == "end" else f"{hit.card} {hit.label.split(' (')[0]}"
+    assert got == want
+    masks_a = {s["name"]: s.get("mask") for s in a["stills"]}
+    for s in doc["stills"]:
+        if s["name"] in masks_a:
+            assert s.get("mask") == masks_a[s["name"]], s["name"]
+
+
 #: Task 2's own steps on the approving device, after the navigation: Add a device (CSD-094 `device_open`), the
 #: request's Approve (`device_approve_open`), and Approve on the sheet (docs/ux-baseline/predicted.md, Task 2).
 TASK_2_OWN_STEPS = 3

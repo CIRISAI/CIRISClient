@@ -5,6 +5,27 @@
 > `CIRIS_VARIANT_SHELL=destinations` below as the default (it still selects the same shell), and give
 > `CIRIS_VARIANT_SHELL=circles` to plan or run arm A. The numbers below were taken before the switch.
 
+## Measured in the A/B (CIRISClient#546)
+
+Both arms on one build (client `6bf646da`, ciris-harness v0.14.0); runs, seconds, stills and pairing are in
+[ab.md](ab.md). Each row gives the person's steps and how many of them are navigation, with the prediction from the
+sections below in brackets.
+
+| Task | Mode | Platforms | Pairs completed | Arm A, measured (predicted) | Arm B, measured (predicted) |
+|---|---|---|---|---|---|
+| 1 setup | device only | Linux, Android | 3 of 3 each | 9, 0 (10, 0) | 9, 0 (10, 0) |
+| 2 add a device, the approving desktop | device only | Linux owner, Android phone | 1 of 7 (CIRISServer#1029) | 6, 3 (6, 3) | 5, 2 (5, 2) |
+| 3 chat | device only | Linux; Android | 3 of 3; 3 of 4 | 3, 0 (3, 0) | 3, 0 (3, 0) |
+| 3 chat | with an AI assistant | Linux | 3 of 3 | 4, 1 (4, 1) | 3, 0 (3, 0) |
+| 4 group | device only | Linux; Android | 3 of 3; 3 of 3 | 6, 2 (6, 2) | 6, 1 (6, 2) |
+| 4 group | with an AI assistant | Linux | 3 of 4 | 7, 3 (7, 3) | 6, 1 (6, 2) |
+
+- Task 1: 9 is the engine's count of `new_id`'s plan, and 10 is the README's count of the recording. Both arms are
+  9.
+- Task 4, arm B: the planned rows count the group's row as a shell press. B's journey counts it as People's own act
+  (`open_group`), so its navigation is 1. The person's steps are the same 6.
+- Not measured: iOS, Windows, and Android with an AI assistant (#210).
+
 The UX refactor's four acceptance tasks (CIRISClient#385) in two arms. Arm A is today's app, the grid of circles
 and tabs. Arm B is the shell CSD-149 describes: five destinations, the app opening on Chats.
 
