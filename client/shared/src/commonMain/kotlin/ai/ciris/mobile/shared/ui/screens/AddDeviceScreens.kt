@@ -193,7 +193,20 @@ fun AddThisDeviceSection(
     CardShell(modifier = modifier, tag = AddDeviceTags.CARD, accent = t.brand) {
         Text(localizedString("mobile.add_device_title"), style = type.title, color = t.ink)
         Spacer(Modifier.height(4.dp))
-        Text(localizedString("mobile.add_device_desc"), style = type.body, color = t.dim)
+        // The other device's path is built from the labels that device draws (CSD-149 §2.11: Me, My devices), never
+        // written into the sentence: a translated sentence that names a menu drifts from the menu (0.6.16 said
+        // "My things › Devices & keys", a path the destinations shell does not have).
+        Text(
+            localizedString(
+                "mobile.add_device_desc",
+                mapOf(
+                    "me" to localizedString("nav.destination.me"),
+                    "my_devices" to localizedString("nav.surface.my_devices"),
+                    "accept" to localizedString("mobile.approve_device_open"),
+                ),
+            ),
+            style = type.body, color = t.dim,
+        )
 
         Spacer(Modifier.height(12.dp))
         Text(localizedString("mobile.add_device_name_label"), style = type.label, color = t.dim)

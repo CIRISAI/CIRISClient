@@ -257,7 +257,7 @@ fun AddFederationIdScreen(
                 showTraceOptIn = false,
             )
             Text(
-                text = localizedString("mobile.add_fedid_traces_elsewhere"),
+                text = localizedString("mobile.add_fedid_traces_elsewhere", mapOf("me" to localizedString("nav.destination.me"), "data" to localizedString("nav.surface.data"))),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testable("txt_fedid_traces_elsewhere"),

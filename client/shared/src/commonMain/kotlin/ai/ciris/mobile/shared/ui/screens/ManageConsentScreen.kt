@@ -243,7 +243,7 @@ fun ManageConsentScreen(
             // ── reasoning-traces opt-in pointer (CSD-039 owns the write) ─────
             PointerCard(
                 title = localizedString("mobile.announce_decision_trace_title"),
-                desc = localizedString("mobile.manage_consent_traces_elsewhere"),
+                desc = localizedString("mobile.manage_consent_traces_elsewhere", mapOf("me" to localizedString("nav.destination.me"), "data" to localizedString("nav.surface.data"))),
                 button = localizedString("mobile.manage_consent_open_data"),
                 tag = "btn_open_data_sharing",
                 onClick = onOpenDataSharing,
