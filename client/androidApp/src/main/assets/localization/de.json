@@ -300,6 +300,7 @@
       "node_code_missing": "die ROOT-Erstübernahme muss die Identität dieses Knotens festlegen: geben Sie `node_code` (CIRIS-V1-...) oder `key_id` + `pubkey_ed25519_base64` an",
       "owner_binding_missing": "die ROOT-Erstübernahme muss ein vollständiges `owner_binding` enthalten (das vom Benutzer signierte delegates_to: Envelope + Signaturen + key_id + Pubkeys)",
       "owner_binding_rejected": "Dieser Knoten hat das Owner-Binding abgelehnt, daher wurde er nicht beansprucht.",
+      "owned_by_another": "Dieses Gerät gehört bereits jemand anderem. Nur sein Eigentümer kann es beanspruchen.",
       "store_unavailable": "Dieser Knoten konnte seinen Speicher nicht erreichen, daher wurde nichts beansprucht. Versuchen Sie es in Kürze erneut.",
       "wrong_node": "der angegebene NodeCode stimmt nicht mit der Identität dieses Knotens überein — möglicherweise haben Sie den falschen Knoten erreicht"
     },

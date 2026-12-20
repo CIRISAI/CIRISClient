@@ -300,6 +300,7 @@
       "node_code_missing": "የመጀመሪያ-ጊዜ ROOT ጥያቄ የዚህን ኖድ ማንነት መቸንከር አለበት፦ `node_code` (CIRIS-V1-...) ወይም `key_id` + `pubkey_ed25519_base64` ያቅርቡ",
       "owner_binding_missing": "የመጀመሪያ-ጊዜ ROOT ጥያቄ ሙሉ `owner_binding` መያዝ አለበት (በተጠቃሚ የተፈረመ delegates_to: ጥቅል + ፊርማዎች + key_id + pubkeys)",
       "owner_binding_rejected": "ይህ ኖድ የባለቤት ማሰሪያውን ከልክሏል፣ ስለዚህ አልተያዘም።",
+      "owned_by_another": "ይህ መሣሪያ አስቀድሞ የሌላ ሰው ነው። ባለቤቱ ብቻ ሊይዘው ይችላል።",
       "store_unavailable": "ይህ ኖድ ማከማቻውን ማግኘት አልቻለም፣ ስለዚህ ምንም አልተያዘም። በቅርቡ እንደገና ይሞክሩ።",
       "wrong_node": "የቀረበው NodeCode ከዚህ ኖድ ማንነት ጋር አይዛመድም — የተሳሳተ ኖድ ላይ ደርሰው ይሆናል"
     },

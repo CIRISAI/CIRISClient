@@ -300,6 +300,7 @@
       "node_code_missing": "la revendication ROOT de premier démarrage doit fixer l'identité de ce nœud : fournissez `node_code` (CIRIS-V1-...) ou `key_id` + `pubkey_ed25519_base64`",
       "owner_binding_missing": "la revendication ROOT de premier démarrage doit contenir un `owner_binding` complet (l'enveloppe delegates_to: signée par l'utilisateur + signatures + key_id + clés publiques)",
       "owner_binding_rejected": "Ce nœud a refusé la liaison de propriétaire : il n'a donc pas été revendiqué.",
+      "owned_by_another": "Cet appareil appartient déjà à quelqu'un d'autre. Seul son propriétaire peut le revendiquer.",
       "store_unavailable": "Ce nœud n'a pas pu joindre son magasin, rien n'a donc été revendiqué. Réessayez dans un instant.",
       "wrong_node": "le NodeCode fourni ne correspond pas à l'identité de ce nœud — vous avez peut-être atteint le mauvais nœud"
     },

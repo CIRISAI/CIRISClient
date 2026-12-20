@@ -300,6 +300,7 @@
       "node_code_missing": "da'awar ROOT ta farkon amfani dole ta ƙayyade shaidar wannan node: ba da `node_code` (CIRIS-V1-...) ko `key_id` + `pubkey_ed25519_base64`",
       "owner_binding_missing": "da'awar ROOT ta farkon amfani dole ta ƙunshi cikakken `owner_binding` (envelope na delegates_to da mai amfani ya sa hannu a kai + sa hannu + key_id + pubkeys)",
       "owner_binding_rejected": "Wannan node ya ƙi owner binding, don haka ba a yi da'awarsa ba.",
+      "owned_by_another": "Wannan na'ura tana ga wani mutum dabam tuni. Mai ita kaɗai ne zai iya mallake ta.",
       "store_unavailable": "Wannan node bai iya isa ga ma'ajiyarsa ba, don haka ba a yi da'awar komai ba. Sake gwadawa ba da daɗewa ba.",
       "wrong_node": "NodeCode da aka bayar bai dace da shaidar wannan node ba — mai yiwuwa kun isa node mara daidai"
     },

@@ -300,6 +300,7 @@
       "node_code_missing": "ilk çalıştırma ROOT sahiplenmesi bu düğümün kimliğini sabitlemelidir: `node_code` (CIRIS-V1-...) veya `key_id` + `pubkey_ed25519_base64` sağlayın",
       "owner_binding_missing": "ilk çalıştırma ROOT sahiplenmesi eksiksiz bir `owner_binding` içermelidir (kullanıcı tarafından imzalanmış delegates_to: zarf + imzalar + key_id + pubkeys)",
       "owner_binding_rejected": "Bu düğüm sahiplik bağlamasını reddetti, bu nedenle sahiplenilmedi.",
+      "owned_by_another": "Bu cihaz zaten başka birine ait. Onu yalnızca sahibi sahiplenebilir.",
       "store_unavailable": "Bu düğüm deposuna ulaşamadı, bu nedenle hiçbir şey sahiplenilmedi. Kısa süre sonra tekrar deneyin.",
       "wrong_node": "sağlanan NodeCode bu düğümün kimliğiyle eşleşmiyor — yanlış düğüme erişmiş olabilirsiniz"
     },

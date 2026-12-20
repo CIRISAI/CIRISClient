@@ -300,6 +300,7 @@
       "node_code_missing": "la reclamación ROOT de primer arranque debe fijar la identidad de este nodo: proporciona `node_code` (CIRIS-V1-...) o `key_id` + `pubkey_ed25519_base64`",
       "owner_binding_missing": "la reclamación ROOT de primer arranque debe incluir un `owner_binding` completo (el envelope delegates_to firmado por el usuario + firmas + key_id + pubkeys)",
       "owner_binding_rejected": "Este nodo rechazó la vinculación de propietario, así que no fue reclamado.",
+      "owned_by_another": "Este dispositivo ya pertenece a otra persona. Solo su propietario puede reclamarlo.",
       "store_unavailable": "Este nodo no pudo acceder a su almacén, así que no se reclamó nada. Inténtalo de nuevo en breve.",
       "wrong_node": "el NodeCode proporcionado no coincide con la identidad de este nodo — puede que hayas llegado al nodo equivocado"
     },

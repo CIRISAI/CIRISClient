@@ -300,6 +300,7 @@
       "node_code_missing": "dai la ROOT la matumizi ya kwanza lazima libainishe utambulisho wa nodi hii: toa `node_code` (CIRIS-V1-...) au `key_id` + `pubkey_ed25519_base64`",
       "owner_binding_missing": "dai la ROOT la matumizi ya kwanza lazima libebe `owner_binding` kamili (bahasha ya delegates_to iliyotiwa saini na mtumiaji + saini + key_id + pubkeys)",
       "owner_binding_rejected": "Nodi hii ilikataa kiunganisho cha umiliki, kwa hivyo haikudaiwa.",
+      "owned_by_another": "Kifaa hiki tayari ni cha mtu mwingine. Ni mmiliki wake pekee anayeweza kukidai.",
       "store_unavailable": "Nodi hii haikuweza kufikia hifadhi yake, kwa hivyo hakuna kilichodaiwa. Jaribu tena baadaye kidogo.",
       "wrong_node": "NodeCode uliyotoa haufanani na utambulisho wa nodi hii — huenda umefika kwenye nodi isiyo sahihi"
     },

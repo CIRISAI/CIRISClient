@@ -300,6 +300,7 @@
       "node_code_missing": "klaim ROOT saat pertama kali dijalankan harus menetapkan identitas node ini: sertakan `node_code` (CIRIS-V1-...) atau `key_id` + `pubkey_ed25519_base64`",
       "owner_binding_missing": "klaim ROOT saat pertama kali dijalankan harus menyertakan `owner_binding` yang lengkap (envelope delegates_to yang ditandatangani pengguna + tanda tangan + key_id + pubkeys)",
       "owner_binding_rejected": "Node ini menolak owner binding tersebut, sehingga tidak diklaim.",
+      "owned_by_another": "Perangkat ini sudah menjadi milik orang lain. Hanya pemiliknya yang dapat mengklaimnya.",
       "store_unavailable": "Node ini tidak dapat mengakses penyimpanannya, sehingga tidak ada yang diklaim. Coba lagi sebentar lagi.",
       "wrong_node": "NodeCode yang diberikan tidak cocok dengan identitas node ini — Anda mungkin telah mencapai node yang salah"
     },

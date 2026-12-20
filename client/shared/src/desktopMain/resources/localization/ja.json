@@ -300,6 +300,7 @@
       "node_code_missing": "初回起動時の ROOT 所有権取得には、このノードのアイデンティティを固定する必要があります：`node_code`（CIRIS-V1-...）、または `key_id` と `pubkey_ed25519_base64` を指定してください",
       "owner_binding_missing": "初回起動時の ROOT 所有権取得には、完全な `owner_binding`（ユーザーが署名した delegates_to: エンベロープ + 署名 + key_id + 公開鍵）が必要です",
       "owner_binding_rejected": "このノードは所有者バインディングを拒否したため、所有権は取得されませんでした。",
+      "owned_by_another": "このデバイスはすでに他の人のものです。クレームできるのは所有者のみです。",
       "store_unavailable": "このノードはストアに接続できなかったため、何も取得されませんでした。しばらくしてから再試行してください。",
       "wrong_node": "指定された NodeCode はこのノードのアイデンティティと一致しません — 誤ったノードに接続している可能性があります"
     },

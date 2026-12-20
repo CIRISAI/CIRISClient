@@ -300,6 +300,7 @@
       "node_code_missing": "首次运行的 ROOT 认领必须锁定此节点的身份：请提供 `node_code`（CIRIS-V1-...）或 `key_id` + `pubkey_ed25519_base64`",
       "owner_binding_missing": "首次运行的 ROOT 认领必须携带完整的 `owner_binding`（用户签名的 delegates_to：封套 + 签名 + key_id + 公钥）",
       "owner_binding_rejected": "此节点拒绝了所有者绑定，因此未被认领。",
+      "owned_by_another": "此设备已属于他人。只有其所有者才能认领它。",
       "store_unavailable": "此节点无法访问其存储，因此未认领任何内容。请稍后重试。",
       "wrong_node": "提供的 NodeCode 与此节点的身份不匹配——您可能连接到了错误的节点"
     },

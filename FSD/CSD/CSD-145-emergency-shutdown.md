@@ -353,8 +353,12 @@ platforms it has run. **CSD/5:** the gated blocks of §2.3 (flow `stop`,
   `POST /v1/system/shutdown` to the folded assistant rather than serving a `/v1/system/shutdown`
   of its own, and if the re-read's `GET /v1/system/health`, which the node serves itself, says
   the assistant stopped (`data.agent.reachable: false`) where the assistant's own port used to
-  refuse the connection. Neither is measured; until a 0.7.4 node answers both, the stop on an
-  install with an AI assistant is not claimed.
+  refuse the connection. Read from the v0.7.4 source (`8b61556b`), both hold: the node serves
+  only `/v1/system/local-shutdown` (`src/local_shutdown.rs`), so `/v1/system/shutdown` is
+  forwarded, and its health writes `{"folded": true, "reachable": false}` when the folded
+  assistant does not answer (`src/health.rs`). Read is not run: until a live 0.7.4 install
+  stops and re-reads through the node, the stop on an install with an AI assistant is not
+  claimed.
 * **Phones (CIRISAgent's gate).** On Android and iOS the runtime is embedded and
   the process does not end; what `/v1/system/shutdown` does there, and therefore
   what the re-read will see, is unmeasured. Until a phone leg runs, only desktop
