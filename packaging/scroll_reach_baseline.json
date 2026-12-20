@@ -1,0 +1,13 @@
+{
+  "about": "Findings of packaging/check_scroll_reach.py that are known and argued. Each needs a why; an entry no longer found fails the gate, so this list only shrinks.",
+  "findings": [
+    {
+      "key": "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InteractScreen.kt::InteractScreen::unscrolled::forEach",
+      "why": "The system warning banners above the AI assistant's transcript (systemWarnings.forEach). A handful of fixed kinds (no LLM provider, ...), each one line, and the transcript under them is its own drivable LazyColumn. Moving them into the transcript would put them at its top, far from where a person is reading. Open: if the warning list grows, bound it like the chat's unsent rows (heightIn + testableVerticalScroll)."
+    },
+    {
+      "key": "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/files/FilesScreen.kt::FileView::bare-scroll::verticalScroll(rememberScrollState())",
+      "why": "The text preview's own 360 dp box, NESTED inside the file sheet's drivable `file_view` scroll. Registered, it would be the newest scrollable that can move, and an unnamed /scroll meant for the sheet's Save a copy and Close (the 2026-11-18 Windows defect) would move the preview instead. A person scrolls it by touch; the sheet stays the harness's."
+    }
+  ]
+}

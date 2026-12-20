@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.api.DeferralData
 import ai.ciris.mobile.shared.api.WAStatusData
 import ai.ciris.mobile.shared.approvals.ApprovalKind
@@ -176,6 +177,8 @@ fun WiseAuthorityScreen(
         }
     ) { paddingValues ->
         LazyColumn(
+            // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+            state = rememberTestableLazyListState(name = "wise_authority_list"),
             modifier = modifier
                 .fillMaxSize()
                 .padding(paddingValues)

@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.calls.media.withSuppliedMedia
 import ai.ciris.mobile.shared.calls.personKeyOf
 import ai.ciris.mobile.shared.localization.localizedString
@@ -169,7 +170,7 @@ fun CallScreen(
        Column(Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp)
-                .verticalScroll(rememberScrollState()).testable("call_screen"),
+                .testableVerticalScroll(name = "call_screen").testable("call_screen"),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (val s = state) {
@@ -242,7 +243,7 @@ fun CallScreen(
             Column(
                 modifier = Modifier.fillMaxWidth().heightIn(max = CALL_SHARE_MAX_HEIGHT)
                     .padding(horizontal = 16.dp, vertical = 4.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .testableVerticalScroll(name = "call_share"),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) { ShareControls(call) }
         }

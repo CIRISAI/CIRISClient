@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.EdgeHalfReading
 import ai.ciris.mobile.shared.models.IngestReading
@@ -135,6 +136,8 @@ fun SystemScreen(
         // exact collapse #369 exists to prevent. The spinner is now an item
         // among items, and the band is always the first thing on the screen.
         LazyColumn(
+            // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+            state = rememberTestableLazyListState(name = "system_list"),
             modifier = modifier
                 .fillMaxSize()
                 .padding(paddingValues),

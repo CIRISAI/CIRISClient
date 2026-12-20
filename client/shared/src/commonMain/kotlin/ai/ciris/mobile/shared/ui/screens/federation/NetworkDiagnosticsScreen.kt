@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens.federation
 
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.FederationChannel
@@ -168,6 +169,8 @@ fun NetworkDiagnosticsScreen(
                 }
             } else {
                 LazyColumn(
+                    // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                    state = rememberTestableLazyListState(name = "network_diagnostics_list"),
                     modifier = Modifier
                         .weight(1f, fill = true)
                         .fillMaxWidth()
