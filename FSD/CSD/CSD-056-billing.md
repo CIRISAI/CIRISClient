@@ -187,8 +187,9 @@ snackbar. `purchase_options` (`billing.py:135`) is not in `CreditStatusData`
 (`CIRISApiClientProtocol.kt:275`); the displayed balance adds paid, free and
 daily-free together (`BillingViewModel.kt:189`); "credits" / "CIRIS Credits"
 are English literals (`BillingScreen.kt:154, 278`). `verifyGooglePlayPurchase`
-runs on a client pinned to `http://localhost:8080`
-(`androidApp/.../MainActivity.kt:268-277`), so a purchase is credited to the
+runs on a client pinned to this device's node, `http://127.0.0.1:4243`, which
+forwards it to the local assistant (CIRISServer#1041, server 0.7.4;
+`androidApp/.../MainActivity.kt`, `initBilling`), so a purchase is credited to the
 local agent whichever host the person is signed into.
 
 **One upstream ask (CIRISAgent, not yet filed).** With no credit provider configured the agent answers

@@ -300,6 +300,7 @@
       "node_code_missing": "يجب أن تثبّت مطالبة ROOT للتشغيل الأول هوية هذه العقدة: قدّم `node_code` (CIRIS-V1-...) أو `key_id` + `pubkey_ed25519_base64`",
       "owner_binding_missing": "يجب أن تحمل مطالبة ROOT للتشغيل الأول `owner_binding` كاملاً (مغلف delegates_to: الموقَّع من المستخدم + التوقيعات + key_id + المفاتيح العامة)",
       "owner_binding_rejected": "رفضت هذه العقدة ربط المالك، فلم تتم مطالبتها.",
+      "owned_by_another": "هذا الجهاز له مالك بالفعل. لا يمكن لغير مالكه المطالبة به.",
       "store_unavailable": "تعذّر على هذه العقدة الوصول إلى مخزنها، فلم يُطالَب بأي شيء. حاول مجددًا بعد قليل.",
       "wrong_node": "لا يتطابق NodeCode المقدَّم مع هوية هذه العقدة — قد تكون وصلت إلى العقدة الخطأ"
     },
@@ -4947,6 +4948,7 @@
     "status_agent_ready_timeout": "لا يزال مساعد الذكاء الاصطناعي في طور البدء؛ سنتابع على أي حال",
     "reset_still_running": "حُذِفت البيانات المحلية. لا يزال CIRIS عند {address} يعمل بحالته السابقة — أعد تشغيله لإتمام إعادة الضبط.",
     "version_mismatch_banner": "يشغّل هذا الجهاز CIRIS v{server}؛ بينما بُنِي التطبيق للإصدار v{client}. يُنصَح بالتحديث.",
+    "node_too_old_for_app": "يحتاج هذا التطبيق إلى إصدار أحدث من CIRIS على هذا الجهاز. حدّث CIRIS هنا، ثم افتح التطبيق مرة أخرى.",
     "startup_runtime_ready": "CIRIS جاهز",
     "consent_partnership_submitted": "أُرسِل طلب الشراكة الخاص بك للمراجعة.",
     "consent_partnership_declined": "رُفض طلب الشراكة الخاص بك.",

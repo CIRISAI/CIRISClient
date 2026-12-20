@@ -355,6 +355,7 @@
       "node_code_missing": "first-run ROOT claim must pin this node's identity: supply `node_code` (CIRIS-V1-...) or `key_id` + `pubkey_ed25519_base64`",
       "owner_binding_missing": "first-run ROOT claim must carry a complete `owner_binding` (the user-signed delegates_to: envelope + signatures + key_id + pubkeys)",
       "owner_binding_rejected": "This node refused the owner binding, so it wasn't claimed.",
+      "owned_by_another": "This device already belongs to someone else. Only its owner can claim it.",
       "store_unavailable": "This node couldn't reach its store, so nothing was claimed. Try again shortly.",
       "wrong_node": "supplied NodeCode does not match this node's identity — you may have reached the wrong node"
     },
@@ -5090,6 +5091,7 @@
     "status_agent_ready_timeout": "The AI assistant is still starting; continuing anyway",
     "reset_still_running": "Local data erased. CIRIS at {address} is still running with its previous state — restart it to finish the reset.",
     "version_mismatch_banner": "This device runs CIRIS v{server}; the app was built for v{client}. Update recommended.",
+    "node_too_old_for_app": "This app needs a newer CIRIS on this device. Update CIRIS here, then open the app again.",
     "startup_runtime_ready": "CIRIS is ready",
     "consent_partnership_submitted": "Your partnership request is sent for review.",
     "consent_partnership_declined": "Your partnership request was declined.",

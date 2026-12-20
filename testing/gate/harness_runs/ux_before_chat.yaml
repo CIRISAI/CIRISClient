@@ -4,7 +4,7 @@
 # (CIRISHarness docs/reference.md, "Journeys").
 #
 #     gh workflow run harness-five-platform.yml -f spec=ux_before_chat -f platforms="linux android" \
-#        -f capture=clips -f server_version=v0.7.3 -f duration_minutes=25
+#        -f capture=clips -f server_version=v0.7.4 -f duration_minutes=25
 #
 # WHAT A LEG DOES. The device's destination is a journey, so the leg first runs the first run that makes the app
 # owned (the journey's `owned_by:`, `new_id` on a device with no agent), unfilmed, with its own record

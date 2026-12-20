@@ -300,6 +300,7 @@
       "node_code_missing": "पहली-बार के ROOT दावे में इस नोड की पहचान तय होना अनिवार्य है: `node_code` (CIRIS-V1-...) दें या `key_id` + `pubkey_ed25519_base64` दें",
       "owner_binding_missing": "पहली-बार के ROOT दावे में एक पूर्ण `owner_binding` होना अनिवार्य है (उपयोगकर्ता द्वारा हस्ताक्षरित delegates_to: envelope + signatures + key_id + pubkeys)",
       "owner_binding_rejected": "इस नोड ने स्वामी बाइंडिंग अस्वीकार कर दी, इसलिए इसका दावा नहीं किया गया।",
+      "owned_by_another": "यह डिवाइस पहले से ही किसी और का है। इसे केवल इसका स्वामी ही क्लेम कर सकता है।",
       "store_unavailable": "यह नोड अपने स्टोर तक नहीं पहुँच सका, इसलिए कुछ भी दावा नहीं किया गया। थोड़ी देर में फिर से प्रयास करें।",
       "wrong_node": "दिया गया NodeCode इस नोड की पहचान से मेल नहीं खाता — हो सकता है आप गलत नोड तक पहुँच गए हों"
     },
@@ -4947,6 +4948,7 @@
     "status_agent_ready_timeout": "AI सहायक अभी भी शुरू हो रहा है; फिर भी आगे बढ़ा जा रहा है",
     "reset_still_running": "स्थानीय डेटा मिटा दिया गया। {address} पर CIRIS अभी भी अपनी पिछली स्थिति के साथ चल रहा है — रीसेट पूरा करने के लिए इसे पुनः आरंभ करें।",
     "version_mismatch_banner": "यह डिवाइस CIRIS v{server} चला रहा है; ऐप v{client} के लिए बना है। अपडेट की सलाह दी जाती है।",
+    "node_too_old_for_app": "इस ऐप को इस डिवाइस पर नए CIRIS की आवश्यकता है। यहाँ CIRIS अपडेट करें, फिर ऐप को दोबारा खोलें।",
     "startup_runtime_ready": "CIRIS तैयार है",
     "consent_partnership_submitted": "आपका साझेदारी अनुरोध समीक्षा के लिए भेज दिया गया है।",
     "consent_partnership_declined": "आपका साझेदारी अनुरोध अस्वीकार कर दिया गया।",

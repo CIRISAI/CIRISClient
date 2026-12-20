@@ -37,12 +37,11 @@ class LocalNodeResolutionTest {
     }
 
     @Test
-    fun androids_node_is_8080_which_the_old_constant_could_never_express() {
-        // Android's in-process ciris-server answers on :8080. Under a constant
-        // pinned to :4243, every federation call site named a port nothing on
-        // the device was listening on.
+    fun an_address_on_the_assistants_port_is_its_node() {
+        // :8080 is the AI assistant's port. The app sends nothing there: the local node
+        // is the assistant's node on the same host (CIRISServer#1041; server 0.7.4).
         CIRISApiClient.setLocalNodeUrl("http://localhost:8080")
-        assertEquals("http://localhost:8080", CIRISApiClient.LOCAL_NODE_URL)
+        assertEquals("http://localhost:4243", CIRISApiClient.LOCAL_NODE_URL)
     }
 
     @Test

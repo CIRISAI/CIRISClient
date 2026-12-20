@@ -68,7 +68,9 @@ data class NodeProfile(
          * ServerConnectionViewModel does so the same node never produces two
          * profiles.
          */
+        // An address on the AI assistant's :8080 is its node (CIRISServer#1041): one id for both,
+        // so a profile saved before the move is the node the client now talks to.
         fun idFor(baseUrl: String): String =
-            baseUrl.trim().trimEnd('/').lowercase()
+            ai.ciris.mobile.shared.platform.NodeRoutes.baseFor(baseUrl).lowercase()
     }
 }

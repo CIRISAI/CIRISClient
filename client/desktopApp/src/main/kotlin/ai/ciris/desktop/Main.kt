@@ -118,8 +118,9 @@ fun main() {
     // A custom port is honoured verbatim through CIRIS_NODE_URL, which is the
     // documented way to move the node. CIRIS_API_URL no longer reaches this
     // value at all — one name, one meaning.
-    val nodeUrl = System.getenv("CIRIS_NODE_URL")
-        ?: ai.ciris.mobile.shared.api.CIRISApiClient.DEFAULT_LOCAL_NODE_URL
+    // ONE BASE, THE NODE (CIRISServer#1041; server 0.7.4): an address on the AI assistant's :8080 —
+    // what CIRISAgent's launcher sets — becomes its node on the same host, :4243.
+    val nodeUrl = ai.ciris.mobile.shared.platform.NodeRoutes.baseFromEnv { System.getenv(it) }
 
     // WHICH local node this is (CIRISClient#26). Every federation call site —
     // mintUserIdentity, upgradeOwnerToFedId, announceOwnership, getSelfKeyRecord
@@ -284,7 +285,10 @@ fun main() {
                     // starts on the node, and syncBackendFrom moves it to the
                     // brain at runtime if — and only if — one answers. The
                     // gate's bare-node desktops therefore change nothing.
-                    apiBaseUrl = System.getenv("CIRIS_API_URL") ?: nodeUrl,
+                    // ONE BASE, THE NODE (CIRISServer#1041; server 0.7.4): CIRIS_API_URL is no longer
+                    // read for routes. The node forwards the AI assistant's routes; an address on the
+                    // assistant's :8080 becomes its node on the same host (NodeRoutes).
+                    apiBaseUrl = nodeUrl,
                     nodeBaseUrl = nodeUrl,
                     pythonRuntime = pythonRuntime,
                     secureStorage = createSecureStorage(),

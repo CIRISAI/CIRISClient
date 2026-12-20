@@ -7,14 +7,14 @@ Stage 1 of [`TEXT_REFERENCES.md`](TEXT_REFERENCES.md). Every key is a row in
 searching source, so they are evidence, not proof: `unclaimed` means a key to read,
 not a key to delete.
 
-Agent usage recorded at CIRISAgent `8af6ca29c`. CI carries it forward.
+Agent usage recorded at CIRISAgent `dd42d3a43`. CI carries it forward.
 
-**6515 keys in 29 languages.**
+**6517 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 5370 |
-| server | 392 |
+| client | 5371 |
+| server | 393 |
 | agent | 28 |
 | unclaimed | 725 |
 

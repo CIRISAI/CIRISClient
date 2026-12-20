@@ -221,7 +221,7 @@ class WipeForgetsNodeTest {
     }
 
     private companion object {
-        const val WIPED_URL = "http://10.0.0.1:8080"
+        const val WIPED_URL = "http://10.0.0.1:4243"
         const val WIPED_KEY = "ciris-canonical-1-wiped"
         const val DEAD_LOCAL = "http://127.0.0.1:9"
     }

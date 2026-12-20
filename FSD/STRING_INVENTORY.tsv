@@ -286,6 +286,7 @@ auth.claim.no_pending_session	server	client,server	literal	-	-	-	-
 auth.claim.node_code_invalid	server	client,server	literal	-	-	-	-
 auth.claim.node_code_missing	server	server	-	-	-	-	-
 auth.claim.not_armed	server	client,server	literal	-	-	-	-
+auth.claim.owned_by_another	server	server	-	-	-	-	-
 auth.claim.owner_binding_missing	server	server	-	-	-	-	-
 auth.claim.owner_binding_rejected	server	server	-	-	-	-	-
 auth.claim.pin_invalid	server	client,server	literal	-	-	-	-
@@ -3874,6 +3875,7 @@ mobile.node_switcher_active_suffix	client	client	literal	-	-	-	-
 mobile.node_switcher_add	client	client	literal	-	-	-	-
 mobile.node_switcher_add_claim	client	client	literal	-	-	-	-
 mobile.node_switcher_choose	client	client	literal	-	-	-	-
+mobile.node_too_old_for_app	client	client	literal	-	-	-	-
 mobile.notes_act_delete	client	client	literal	-	187	differs:8	-
 mobile.notes_act_edit	client	client	literal	-	189	differs:5	-
 mobile.notes_delete_done	client	client	literal	-	-	-	-

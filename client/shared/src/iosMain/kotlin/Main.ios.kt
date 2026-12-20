@@ -22,7 +22,7 @@ fun MainViewController(): UIViewController = ComposeUIViewController {
     ai.ciris.mobile.shared.platform.CrashRecorder.install()
     CIRISApp(
         accessToken = "",  // Empty initially, will be populated after login
-        apiBaseUrl = "http://127.0.0.1:8080"  // Local Python brain (node read API defaults to :4243)
+        apiBaseUrl = "http://127.0.0.1:4243"  // Not read for routes: every route goes to the node (CIRISServer#1041)
     )
 }
 
@@ -72,7 +72,7 @@ fun MainViewControllerWithAuth(
         NSLog("[Main.ios][INFO] ComposeUIViewController content lambda executing, passing callback to CIRISApp")
         CIRISApp(
             accessToken = "",
-            apiBaseUrl = "http://127.0.0.1:8080",
+            apiBaseUrl = "http://127.0.0.1:4243",
             googleSignInCallback = callback
         )
     }
@@ -220,7 +220,7 @@ fun MainViewControllerWithAuthAndStore(
         NSLog("[Main.ios][INFO] ComposeUIViewController content lambda executing with auth, store, and attestation callbacks")
         CIRISApp(
             accessToken = "",
-            apiBaseUrl = "http://127.0.0.1:8080",
+            apiBaseUrl = "http://127.0.0.1:4243",
             googleSignInCallback = signInCallback,
             purchaseLauncher = purchaseLauncher,
             deviceAttestationCallback = attestationCallback

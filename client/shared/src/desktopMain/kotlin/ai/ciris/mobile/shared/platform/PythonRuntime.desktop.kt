@@ -48,14 +48,25 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
         // backend this runtime attaches to. Probing only :4243 here launched a second ciris-server in the
         // person's real home beside the node the app was told to use (found driving two desktop apps
         // against two loopback nodes, 2026-12-10).
-        val envUrl = System.getenv("CIRIS_API_URL") ?: System.getenv("CIRIS_NODE_URL")
-        println("[PythonRuntime.desktop] backend URL from env (CIRIS_API_URL, else CIRIS_NODE_URL): $envUrl")
+        // ONE BASE, THE NODE (CIRISServer#1041; server 0.7.4): CIRIS_NODE_URL first, and an address on
+        // the AI assistant's :8080 becomes its node on the same host. Nothing is asked of :8080.
+        val envUrl = ai.ciris.mobile.shared.platform.NodeRoutes.baseFromEnv { System.getenv(it) }
+        println("[PythonRuntime.desktop] backend URL (CIRIS_NODE_URL as the node; CIRIS_API_URL not read): $envUrl")
         // NODE VENDOR DRIFT #15 (restored after the 2.9.28 re-vendor dropped it):
         // default to the ciris-server read API — node base :4242 → API :4243.
         // The re-vendor put back the agent's :8080, which points the whole
         // startup gate at a Python agent this build never launches.
-        envUrl ?: "http://127.0.0.1:4243"
+        envUrl
     }
+    /**
+     * An AI assistant was named (the launcher sets its :8080): its node is the assistant's to start
+     * and stop. This runtime attaches to it and waits for it; it never launches a node beside it,
+     * which would be a second node in the same home.
+     */
+    private val assistantInstall: Boolean =
+        listOf("CIRIS_NODE_URL", "CIRIS_API_URL").any { name ->
+            System.getenv(name)?.let { ai.ciris.mobile.shared.platform.NodeRoutes.namesAssistant(it) } == true
+        }
     private var _initialized = false
     private var _serverStarted = false
     @Volatile
@@ -129,7 +140,10 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
                 launchServerProcess()
                 _ownership = BackendOwnership.LAUNCHED
             }
-            ExistingServerState.NOT_RUNNING -> {
+            ExistingServerState.NOT_RUNNING -> if (assistantInstall) {
+                println("[PythonRuntime.desktop] The AI assistant's node at $serverUrl is not answering yet — waiting for it, not launching a node beside it")
+                _ownership = BackendOwnership.ATTACHED
+            } else {
                 println("[PythonRuntime.desktop] No server detected, launching backend...")
                 launchServerProcess()
                 _ownership = BackendOwnership.LAUNCHED

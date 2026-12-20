@@ -338,19 +338,16 @@ fun interface PurchaseResultCallback {
 fun CIRISApp(
     accessToken: String,
     /**
-     * The **Python brain** (the cognitive/agent API). Everything the shared
-     * [CIRISApiClient] addresses by default lives here: `/v1/agent`, `/v1/memory`,
-     * `/v1/telemetry`, `/v1/system`, and the wizard's `/v1/setup/status` +
-     * `/v1/setup/complete`.
+     * NOT READ FOR ROUTES (CIRISServer#1041; server 0.7.4). Kept so every host still compiles.
+     * The app sends every route, the AI assistant's included, to the node's read API at
+     * [nodeBaseUrl]; the node forwards to a folded assistant what it does not serve itself.
      */
-    apiBaseUrl: String = "http://127.0.0.1:8080",
+    @Suppress("UNUSED_PARAMETER")
+    apiBaseUrl: String = "http://127.0.0.1:4243",
     /**
-     * The **ciris-server node** read API (node base :4242 → HTTP :4243). The
-     * substrate surface — `/v1/federation`, `/v1/self`, `/v1/accord`, `/v1/health`,
-     * `/v1/setup/root`, `/v1/setup/owned-nodes`, `/v1/setup/claim-remote`,
-     * `/v1/self/upgrade-owner` — is served natively here and is NEVER proxied from
-     * the brain. 8080 never fronts 4243, so a single base URL cannot address both:
-     * conflating them is what produced the 2.9.13 first-run loop (FSD §0.1).
+     * The **ciris-server node** read API (node base :4242 → HTTP :4243): the ONE base every route
+     * goes to (CIRISServer#1041). An address on the AI assistant's port names the assistant, and
+     * [ai.ciris.mobile.shared.platform.NodeRoutes.baseFor] turns it into its node on the same host.
      */
     nodeBaseUrl: String = CIRISApiClient.LOCAL_NODE_URL,
     pythonRuntime: PythonRuntime = createPythonRuntime(),
@@ -373,7 +370,20 @@ fun CIRISApp(
     // again, while every `viewModel { X(apiClient) }` below is kept by the Activity's store with the client it
     // was built on. The new composition then renewed the stored session on ITS client (the node revokes the one
     // it renews), and every kept view model went on polling with the revoked one until the process ended.
-    val apiClient = viewModel { ApiClientHolder(CIRISApiClient(apiBaseUrl, accessToken)) }.client
+    val apiClient = viewModel { ApiClientHolder(CIRISApiClient(nodeBaseUrl, accessToken)) }.client
+
+    // ONE BASE FOR EVERY ROUTE: THE NODE'S READ API (CIRISServer#1041; the owner's decision of
+    // 2026-12-19, server 0.7.4). Calls, chat, rooms, contacts, files, the call socket, the ring
+    // stream, sign-in and the AI assistant's own routes all go to the node, which forwards to a
+    // folded assistant what it does not serve. CIRISAgent's launcher names the assistant's :8080
+    // as the node too; NodeRoutes turns that into the node on the same host. Read through this
+    // State, never the parameter.
+    val nodeRoutes = androidx.compose.runtime.rememberUpdatedState(
+        ai.ciris.mobile.shared.platform.NodeRoutes.baseFor(nodeBaseUrl)
+    )
+    // An install with an AI assistant: the launcher named it. The node's merged health says so
+    // too once it is read (clientMode, below); either is enough to require the forwarding feature.
+    val assistantNamed = remember(nodeBaseUrl) { ai.ciris.mobile.shared.platform.NodeRoutes.namesAssistant(nodeBaseUrl) }
 
     // WHICH BACKEND IS SERVING, read from the home's `.env` (CIRISClient#43).
     //
@@ -547,9 +557,9 @@ fun CIRISApp(
     // than defaulted to NODE, because undetermined (a folded brain that is not
     // answering) is a distinct state the client must retry out of, and a
     // harness that cannot see it cannot catch a client that latches.
-    LaunchedEffect(clientMode, nodeBaseUrl) {
+    LaunchedEffect(clientMode, nodeRoutes.value) {
         ai.ciris.mobile.shared.testing.TestAutomationState.clientMode = clientMode?.name ?: "unset"
-        ai.ciris.mobile.shared.testing.TestAutomationState.nodeUrl = nodeBaseUrl
+        ai.ciris.mobile.shared.testing.TestAutomationState.nodeUrl = nodeRoutes.value
     }
 
 
@@ -1052,7 +1062,7 @@ fun CIRISApp(
     // Google; iOS with Apple. Names the credential in the credits sentences.
     val billingProvider = if (isIOS()) "Apple" else "Google"
     val billingViewModel: BillingViewModel = viewModel {
-        BillingViewModel(apiClient, apiBaseUrl, billingProvider)
+        BillingViewModel(apiClient, nodeRoutes.value, billingProvider)
     }
 
     // THE ANSWER NOBODY COLLECTED (CIRISClient#59). TokenManager reaches the
@@ -1139,7 +1149,7 @@ fun CIRISApp(
                         }
                     } else {
                         val nonce = newAppNonce()
-                        val signInUrl = apiClient.oauthBrowserLoginUrl("google", nonce, nodeBaseUrl)
+                        val signInUrl = apiClient.oauthBrowserLoginUrl("google", nonce, nodeRoutes.value)
                         platformLog(TAG, "[INFO][billing] opening browser for a fresh billing token: $signInUrl")
                         if (!openUrlInBrowser(signInUrl)) {
                             platformLog(TAG, "[WARN][billing] no browser accepted the sign-in URL; open it by hand: $signInUrl")
@@ -1147,7 +1157,7 @@ fun CIRISApp(
                         refreshBillingCredentialFromBrowser(
                             signIn = {
                                 collectBrowserSignIn(
-                                    poll = { n, allowUnbound -> apiClient.pollOAuthHandoff(n, nodeBaseUrl, allowUnbound = allowUnbound) },
+                                    poll = { n, allowUnbound -> apiClient.pollOAuthHandoff(n, nodeRoutes.value, allowUnbound = allowUnbound) },
                                     nonce = nonce,
                                     log = { platformLog(TAG, "[INFO][billing] $it") },
                                 )
@@ -1176,7 +1186,7 @@ fun CIRISApp(
         SessionsViewModel(apiClient)
     }
     val adaptersViewModel: AdaptersViewModel = viewModel {
-        AdaptersViewModel(apiClient, apiBaseUrl)
+        AdaptersViewModel(apiClient, nodeRoutes.value)
     }
     val wiseAuthorityViewModel: WiseAuthorityViewModel = viewModel {
         // secureStorage persists the notification dedupe set, so restarting the
@@ -1286,9 +1296,10 @@ fun CIRISApp(
     }
     val switched = hasSwitchedNode
     val effectiveNodeUrl = if (switched) {
-        nodeSwitcherViewModel.activeProfile?.baseUrl?.takeIf { it.isNotBlank() } ?: nodeBaseUrl
+        nodeSwitcherViewModel.activeProfile?.baseUrl?.takeIf { it.isNotBlank() }
+            ?.let { ai.ciris.mobile.shared.platform.NodeRoutes.baseFor(it) } ?: nodeRoutes.value
     } else {
-        nodeBaseUrl
+        nodeRoutes.value
     }
 
     // A phone pointed at a node on another machine keeps sign-in as it was
@@ -1345,6 +1356,23 @@ fun CIRISApp(
     // node URL changes, and a `viewModel { }` lambda is built once: one that read it directly would
     // keep the FIRST node's edition after a switch and send a 0.5 request to a 0.6 node.
     val capsNow = androidx.compose.runtime.rememberUpdatedState(nodeCapabilities)
+    // THE REQUIREMENT, BY FEATURE (CIRISServer#1041; server 0.7.4). Every route goes to the node, so on
+    // an install with an AI assistant the node must forward the assistant's routes. One whose node
+    // does not is refused below, before anything is drawn, rather than half-working.
+    val agentRoutesGate = ai.ciris.mobile.shared.platform.NodeRoutes.gate(
+        assistantInstalled = (assistantNamed && !switched) || clientMode?.isAgent == true || brainPresent == true,
+        caps = nodeCapabilities,
+    )
+    LaunchedEffect(agentRoutesGate) {
+        if (agentRoutesGate == ai.ciris.mobile.shared.platform.NodeRoutes.Gate.NODE_TOO_OLD) {
+            platformLog(
+                TAG,
+                "[WARN][node-too-old] ${nodeRoutes.value} does not name " +
+                    "${ai.ciris.mobile.shared.models.capability.Capability.NODE_FORWARDS_AGENT_ROUTES} on an install " +
+                    "with an AI assistant: node v${nodeVersion ?: "unknown"}, app v${ai.ciris.mobile.shared.models.CLIENT_VERSION}",
+            )
+        }
+    }
     val setupHasAgent = brainPresent == true
     val setupViewModel: SetupViewModel =
         viewModel(key = "setup-$setupHasAgent") {
@@ -1465,7 +1493,7 @@ fun CIRISApp(
         // nodeBaseUrl, not the api base: the federation warnings this screen
         // surfaces are the NODE's (CIRISServer#490), and a folded agent's brain
         // answers on a different port.
-        ai.ciris.mobile.shared.viewmodels.IdentityManagementViewModel(apiClient, nodeBaseUrl)
+        ai.ciris.mobile.shared.viewmodels.IdentityManagementViewModel(apiClient, { nodeRoutes.value })
     }
     // Removing a contact is a NODE route signed with the person's pen. On a
     // with-AI install apiClient.baseUrl is the agent, which does not proxy it
@@ -1576,7 +1604,7 @@ fun CIRISApp(
     // cleared with the session like the contacts above.
     val householdsViewModel: ai.ciris.mobile.shared.viewmodels.HouseholdsViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.HouseholdsViewModel(
-            ai.ciris.mobile.shared.api.ClientHouseholds(apiClient, nodeBaseUrl),
+            ai.ciris.mobile.shared.api.ClientHouseholds(apiClient, { nodeRoutes.value }),
             edition = { capsNow.value.edition },
             unreachable = { capsNow.value.unreachable },
         )
@@ -1591,21 +1619,21 @@ fun CIRISApp(
     // Local community has no rooms of its own: it is not available yet (CSD-102 section 1), and
     // every room, whoever founded it, is under Communities.
     val communityViewModel: ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel = viewModel(key = "communities-community") {
-        ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel(apiClient, "community") { nodeBaseUrl }
+        ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel(apiClient, "community") { nodeRoutes.value }
     }
     val affiliationsViewModel: ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel = viewModel(key = "communities-affiliations") {
-        ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel(apiClient, "affiliations") { nodeBaseUrl }
+        ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel(apiClient, "affiliations") { nodeRoutes.value }
     }
     // The Chats list of the destinations shell (CSD-110, CIRISClient#382): every conversation, read in separate
     // reads. Made here and asked only when that list is drawn, which is under CIRIS_VARIANT_SHELL=destinations.
     val chatsViewModel: ai.ciris.mobile.shared.viewmodels.ChatsViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.ChatsViewModel(
             object : ai.ciris.mobile.shared.viewmodels.ChatsApi {
-                override suspend fun rooms() = apiClient.listCommunities(nodeBaseUrl).communities
+                override suspend fun rooms() = apiClient.listCommunities(nodeRoutes.value).communities
                 override suspend fun notes() = drive.readNotes()
                 override suspend fun agentHistory() { apiClient.getMessages(1) }
-                override suspend fun contacts() = apiClient.listContacts(nodeBaseUrl).contacts
-                override suspend fun startChat(keyId: String) = apiClient.startChat(keyId, nodeBaseUrl)
+                override suspend fun contacts() = apiClient.listContacts(nodeRoutes.value).contacts
+                override suspend fun startChat(keyId: String) = apiClient.startChat(keyId, nodeRoutes.value)
             },
             hasAgent = { clientMode?.isAgent ?: false },
         )
@@ -1615,7 +1643,7 @@ fun CIRISApp(
     // an answer given on one is gone from the others. Node-owned, owner-gated.
     val invitationsViewModel: ai.ciris.mobile.shared.viewmodels.InvitationsViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.InvitationsViewModel(
-            ai.ciris.mobile.shared.api.ClientMembershipInvites(apiClient, nodeBaseUrl),
+            ai.ciris.mobile.shared.api.ClientMembershipInvites(apiClient, { nodeRoutes.value }),
         )
     }
     LaunchedEffect(currentAccessToken) {
@@ -2127,8 +2155,8 @@ fun CIRISApp(
             startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_checking_setup"))
 
             isFirstRun = checkFirstRunStatus(
-                apiBaseUrl = apiBaseUrl,
-                nodeBaseUrl = nodeBaseUrl,
+                apiBaseUrl = nodeRoutes.value,
+                nodeBaseUrl = nodeRoutes.value,
                 maxRetries = 60,  // Wait up to 30 seconds (60 * 500ms)
                 onStatusUpdate = { status ->
                     startupViewModel.setStatus(status)
@@ -2533,6 +2561,10 @@ fun CIRISApp(
         LocalLocalization provides localizationManager
     ) {
         CirisTheme(ground = ground, accent = selectedColorTheme) {
+            if (agentRoutesGate == ai.ciris.mobile.shared.platform.NodeRoutes.Gate.NODE_TOO_OLD) {
+                ai.ciris.mobile.shared.ui.screens.NodeTooOldForAppScreen()
+                return@CirisTheme
+            }
             // ─── 2.9.4 — Epistemic Commons sidebar shell ─────────────────────
             // Pre-login screens (Startup/Login/Setup/ServerConnection) have no
             // shell and fill the window. After login the circles shell is the
@@ -3823,7 +3855,7 @@ fun CIRISApp(
                     // resolves against this node, so what arrives here is always
                     // an openable URL.
                     onOpenRepair = { url -> uriHandler.openUri(url) },
-                    nodeBaseUrl = nodeBaseUrl,
+                    nodeBaseUrl = nodeRoutes.value,
                     // Sign-out lives here on every build (CIRISClient#51) — the
                     // same path Settings' onLogout takes, not a second one.
                     onLogout = {
@@ -5126,11 +5158,11 @@ fun CIRISApp(
                 // predicate (GET /v1/auth/signin-state, CSD-081, CIRISClient#110).
                 var signinState by remember { mutableStateOf<ai.ciris.mobile.shared.models.SigninState?>(null) }
                 LaunchedEffect(Unit) {
-                    signinState = apiClient.getSigninState(nodeBaseUrl)
+                    signinState = apiClient.getSigninState(nodeRoutes.value)
                 }
                 LaunchedEffect(Unit) {
                     val providerId = if (isIOS()) "apple" else "google"
-                    runCatching { apiClient.getOAuthProviders(nodeBaseUrl) }
+                    runCatching { apiClient.getOAuthProviders(nodeRoutes.value) }
                         .onSuccess { providers ->
                             googleOAuthAvailable = isIOS() || providers.any { it.equals(providerId, ignoreCase = true) }
                             platformLog(TAG, "[INFO][OAuthProviders] available=$providers gate=$providerId enabled=$googleOAuthAvailable")
@@ -5157,7 +5189,7 @@ fun CIRISApp(
                     // gates nothing (FSD §5); ownership routing uses
                     // /v1/setup/owned-nodes. /v1/auth is node-native, so ask the
                     // NODE, not the brain.
-                    runCatching { apiClient.getOwnerHint(nodeBaseUrl) }
+                    runCatching { apiClient.getOwnerHint(nodeRoutes.value) }
                         .onSuccess { hint ->
                             ownerHint = hint
                             if (hint != null) {
@@ -5207,8 +5239,8 @@ fun CIRISApp(
 
                                         // Check if setup is already complete
                                         coroutineScope.launch {
-                                            platformLog(TAG, "[INFO] Checking setup status at $apiBaseUrl...")
-                                            val setupRequired = checkFirstRunStatus(apiBaseUrl, nodeBaseUrl) // No retries needed here - server is up
+                                            platformLog(TAG, "[INFO] Checking setup status at ${nodeRoutes.value}...")
+                                            val setupRequired = checkFirstRunStatus(nodeRoutes.value, nodeRoutes.value) // No retries needed here - server is up
                                             platformLog(TAG, "[INFO] Setup required check result: $setupRequired")
 
                                             if (setupRequired == false) {
@@ -5403,7 +5435,7 @@ fun CIRISApp(
                         loginErrorMessage = null
                         loginStatusMessage = LocalizationHelper.getString("auth.browser_signin.waiting")
                         val nonce = newAppNonce()
-                        val signInUrl = apiClient.oauthBrowserLoginUrl("google", nonce, nodeBaseUrl)
+                        val signInUrl = apiClient.oauthBrowserLoginUrl("google", nonce, nodeRoutes.value)
                         // Log the URL we hand the browser. A sign-in completed in
                         // some OTHER tab — one opened earlier at the plain
                         // /login URL — carries no app_nonce, parks nothing, and
@@ -5426,7 +5458,7 @@ fun CIRISApp(
                             // NOT YET, a `reason_id` is STOP (CIRISClient#57), a
                             // stray tab is accepted after ~20s.
                             val result = collectBrowserSignIn(
-                                poll = { n, allowUnbound -> apiClient.pollOAuthHandoff(n, nodeBaseUrl, allowUnbound = allowUnbound) },
+                                poll = { n, allowUnbound -> apiClient.pollOAuthHandoff(n, nodeRoutes.value, allowUnbound = allowUnbound) },
                                 nonce = nonce,
                                 log = { platformLog(TAG, "[INFO][onGoogleSignIn] $it") },
                             )

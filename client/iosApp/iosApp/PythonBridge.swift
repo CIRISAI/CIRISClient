@@ -8,7 +8,8 @@ import Compression
 
     private static var isInitialized = false
     private static var runtimeThread: Thread?
-    private static var serverPort: Int = 8080
+    // The node's read API: the app sends nothing to the AI assistant's :8080 (CIRISServer#1041).
+    private static var serverPort: Int = 4243
     private static var extractedResourcesPath: String?
 
     /// Extract resources only (for async UI updates)

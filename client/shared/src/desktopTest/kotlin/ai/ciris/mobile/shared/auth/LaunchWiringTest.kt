@@ -47,7 +47,7 @@ class LaunchWiringTest {
     fun theClientIsKeptWithTheViewModelsThatHoldIt() {
         // A `remember` is rebuilt by an Activity recreated for a configuration change; the view models are not.
         assertTrue(
-            "val apiClient = viewModel { ApiClientHolder(CIRISApiClient(apiBaseUrl, accessToken)) }.client" in code,
+            "val apiClient = viewModel { ApiClientHolder(CIRISApiClient(nodeBaseUrl, accessToken)) }.client" in code,
             "the app's client is not kept in the view model store",
         )
         assertFalse(Regex("""remember\s*\{\s*CIRISApiClient\(""").containsMatchIn(code), "a client built in a remember does not survive a recreated screen")

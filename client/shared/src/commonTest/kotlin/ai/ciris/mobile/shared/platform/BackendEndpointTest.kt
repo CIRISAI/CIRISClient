@@ -23,8 +23,9 @@ class BackendEndpointTest {
         assertEquals("/v1/system/health", e.healthPath)
         // Android must say `localhost` (WebView Same-Origin Policy); iOS says
         // 127.0.0.1. The host belongs to the caller, so both are expressible.
-        assertEquals("http://localhost:8080/v1/system/health", e.healthUrl("localhost"))
-        assertEquals("http://127.0.0.1:8080/v1/system/health", e.healthUrl("127.0.0.1"))
+        // Asked of its node on the same host, never of :8080 (CIRISServer#1041; server 0.7.4).
+        assertEquals("http://localhost:4243/v1/system/health", e.healthUrl("localhost"))
+        assertEquals("http://127.0.0.1:4243/v1/system/health", e.healthUrl("127.0.0.1"))
     }
 
     @Test

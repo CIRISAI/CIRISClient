@@ -118,6 +118,14 @@ object Capability {
      * never a version string.
      */
     const val CHAT_CALL_DEVICES = "chat:call:devices"
+
+    /**
+     * The node forwards every route it does not serve to a folded AI assistant, streamed,
+     * WebSockets included (CIRISServer 0.7.4; CIRISServer#1041). A FEATURE, as [CHAT_CALL]. The
+     * app sends every route to the node, so on an install with an AI assistant a node without it
+     * is refused ([ai.ciris.mobile.shared.platform.NodeRoutes.gate]); a node-only install needs none.
+     */
+    const val NODE_FORWARDS_AGENT_ROUTES = "node:forwards-agent-routes"
 }
 
 /**

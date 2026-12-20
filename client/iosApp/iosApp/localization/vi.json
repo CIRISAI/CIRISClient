@@ -300,6 +300,7 @@
       "node_code_missing": "yêu cầu xác lập quyền ROOT lần đầu phải cố định danh tính của nút này: cung cấp `node_code` (CIRIS-V1-...) hoặc `key_id` + `pubkey_ed25519_base64`",
       "owner_binding_missing": "yêu cầu xác lập quyền ROOT lần đầu phải kèm theo một `owner_binding` đầy đủ (gói delegates_to: được người dùng ký + các chữ ký + key_id + các khóa công khai)",
       "owner_binding_rejected": "Nút này đã từ chối liên kết chủ sở hữu, nên quyền sở hữu không được xác lập.",
+      "owned_by_another": "Thiết bị này đã thuộc về người khác. Chỉ chủ sở hữu của nó mới có thể xác lập quyền sở hữu.",
       "store_unavailable": "Nút này không thể truy cập kho lưu trữ của nó, nên không có gì được xác lập. Hãy thử lại sau ít lâu.",
       "wrong_node": "NodeCode được cung cấp không khớp với danh tính của nút này — có thể bạn đã kết nối sai nút"
     },
@@ -4947,6 +4948,7 @@
     "status_agent_ready_timeout": "Trợ lý AI vẫn đang khởi động; vẫn tiếp tục",
     "reset_still_running": "Đã xóa dữ liệu cục bộ. CIRIS tại {address} vẫn đang chạy với trạng thái trước đó — hãy khởi động lại để hoàn tất việc đặt lại.",
     "version_mismatch_banner": "Thiết bị này đang chạy CIRIS v{server}; ứng dụng được xây dựng cho v{client}. Khuyến nghị cập nhật.",
+    "node_too_old_for_app": "Ứng dụng này cần một phiên bản CIRIS mới hơn trên thiết bị này. Hãy cập nhật CIRIS tại đây, rồi mở lại ứng dụng.",
     "startup_runtime_ready": "CIRIS đã sẵn sàng",
     "consent_partnership_submitted": "Yêu cầu hợp tác của bạn đã được gửi để xem xét.",
     "consent_partnership_declined": "Yêu cầu hợp tác của bạn đã bị từ chối.",
