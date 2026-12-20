@@ -488,23 +488,30 @@ def structure() -> dict:
 # PREDICTION, and a plan made from it says so. The card is the one source; nothing here restates a placement. A card
 # row the parser cannot place is an error, never a guess.
 #
-# The variant is chosen the way the harness's A/B chooses arm B (`ab_variant: CIRIS_VARIANT_<NAME>=<value>`): the
-# environment variable CIRIS_VARIANT_SHELL=destinations, or an argument that says so. Absent, or `control`, is today.
+# THE DESTINATIONS SHELL IS THE DEFAULT (CIRISClient#547): the app draws it on every platform, in and out of test mode,
+# and a variant absent, `control` or `destinations` plans it. The old grid is drawn only when a test-mode run asks for
+# it with CIRIS_VARIANT_SHELL=circles (the harness's `ab_variant` form, or the environment), which is how the recorded
+# arm-A runs of CIRISClient#385 (`ux_before_*`) still run as recordings. The grid goes in phase 2 of #547.
 
 CARDS = Path(__file__).resolve().parents[2] / "FSD" / "CSD"
 SHELL_CARD = CARDS / "CSD-149-shell.md"
 VARIANT_ENV = "CIRIS_VARIANT_SHELL"
-GRID, DESTINATIONS = "control", "destinations"
+GRID, DESTINATIONS = "circles", "destinations"
+#: The harness's word for a variant not given (UxVariants.CONTROL): the app's default, the destinations shell.
+CONTROL = "control"
 VARIANTS = (GRID, DESTINATIONS)
 #: The five destinations, in the frame's order (CSD-149 §2.2); the model's `destination` local, first value first.
 DESTINATION_NAMES = ("chats", "people", "files", "me", "more")
 
 
 def variant(name: str | None = None, env: dict | None = None) -> str:
-    """`destinations` or `control`: the argument when one is given, else CIRIS_VARIANT_SHELL. Anything else is an
-    error: a misspelt variant read as today's shell would plan arm A and call it arm B."""
+    """`destinations` or `circles`: the argument when one is given, else CIRIS_VARIANT_SHELL. Absent or `control` is
+    the app's default, `destinations` (CIRISClient#547). Anything else is an error: a misspelt variant read as the
+    default would plan one shell and call it the other."""
     said = name if name is not None else (os.environ if env is None else env).get(VARIANT_ENV, "")
-    said = (said or "").strip().lower() or GRID
+    said = (said or "").strip().lower() or DESTINATIONS
+    if said == CONTROL:
+        said = DESTINATIONS
     if said not in VARIANTS:
         raise ValueError(f"{VARIANT_ENV}={said!r}: the shell variants are {list(VARIANTS)}")
     return said
@@ -544,6 +551,7 @@ def shell_card(text: str | None = None) -> dict:
         raise ValueError(f"{SHELL_CARD.name} §2.11: rule 2 names no three cards — the parser is wrong, not the card")
     first_card = dict(zip(("chats", "people", "files"), m.groups()))
     dest_tag, entries, group_row, chat_row, proposed = {}, {}, None, None, {}
+    chat_rows: dict[str, str] = {}
     for line in rules.splitlines():
         if not line.startswith("| ") or "`" not in line:
             continue
@@ -560,8 +568,14 @@ def shell_card(text: str | None = None) -> dict:
             entries.setdefault(where.lower(), []).append({"name": what, "tag": tag, "named": what.lower()})
         elif where == "People":
             group_row = {"tag": tag, "named": [n.strip().lower() for n in named.split(";")]}
-        elif where == "Chats":
+        elif where == "Chats" and what.lower() == "a conversation":
             chat_row = {"tag": tag}
+        elif where == "Chats":
+            # A row of its own on the Chats list (notes to self, the AI assistant): named by its §2.7 surface.
+            m_s = re.match(r"(\w+) \(CSD-\d+\)", named)
+            if not m_s:
+                raise ValueError(f"{SHELL_CARD.name} §2.11: `Chats: {what}` names no surface — the parser is wrong, not the card")
+            chat_rows[m_s.group(1)] = tag
     if tuple(dest_tag) != DESTINATION_NAMES:
         raise ValueError(f"{SHELL_CARD.name} §2.11: the destinations read are {list(dest_tag)}, not {list(DESTINATION_NAMES)}")
     if not entries.get("more") or not entries.get("me") or group_row is None or chat_row is None:
@@ -605,6 +619,7 @@ def shell_card(text: str | None = None) -> dict:
     np = re.search(r"\*\*Not placed today, and placed by this card\.\*\*(.*?)\n\n", text, re.S)
     rows_in_chats = re.findall(r"`Screen\.(\w+)`", np.group(1)) if np else []
     return {"destination_tag": dest_tag, "entries": entries, "group_row": group_row, "chat_row": chat_row,
+            "chat_rows": chat_rows,
             "first_card": first_card, "first_screen": {d: _card_screen(c) for d, c in first_card.items()},
             "placed": placed, "rows_in_chats": rows_in_chats, "drawn_on": drawn_on, "opens_on": opens_on,
             "proposed": proposed}
@@ -667,7 +682,8 @@ def build_destinations(has_agent: bool = True) -> dict[str, dict]:
             if d["first_card"][dest] in p["cards"][:1]:
                 pass                                            # the destination's first page: its card's list
             elif dest == "chats":
-                chain.append((d["chat_row"]["tag"], is_proposed(d["chat_row"]["tag"])))  # a row of the Chats list
+                row = d["chat_rows"].get(surface, d["chat_row"]["tag"])   # its own row (notes, the assistant), else a
+                chain.append((row, is_proposed(row)))                     # conversation's row of the Chats list
             elif dest == "people" and p["entry"] in d["group_row"]["named"]:
                 chain.append((d["group_row"]["tag"], is_proposed(d["group_row"]["tag"])))  # the group's row on People
             elif dest == "people" and p["entry"] == "contacts":
@@ -696,6 +712,21 @@ def build_destinations(has_agent: bool = True) -> dict[str, dict]:
                                              d["proposed"].get(d["chat_row"]["tag"], True)],
                                 "destination": "chats", "surface": None})
     return out
+
+
+def hops_for(has_agent: bool = True, shell: str | None = None) -> dict[str, list[str]]:
+    """Screen -> the tags a person presses from anywhere, under the shell the app draws: the destinations shell by
+    default (CSD-149 §2.11, build_destinations; a hop through a tag nothing draws yet is left out), the old grid under
+    `circles` (build). `shell` as nav_map.variant takes it; None reads CIRIS_VARIANT_SHELL. The one place the flows,
+    the case plans, the atlas and the host's navigator ask (CIRISClient#547)."""
+    if variant(shell) == DESTINATIONS:
+        return {sc: list(v["chain"]) for sc, v in build_destinations(has_agent=has_agent).items() if not any(v["proposed"])}
+    return build(has_agent=has_agent)
+
+
+#: A tag that is drawn only once the signed-in shell is: the destinations shell's Chats, or the grid's My things and a
+#: circle. What a tool waits for after signing in.
+SIGNED_IN_TAGS = frozenset({"destination_chats", MY_THINGS, "circle_local_community"})
 
 
 def opening_destinations() -> dict[str, str]:
@@ -750,8 +781,8 @@ def main(argv: list[str]) -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--screen", help="print the hop for one screen, or for a card (CSD-094): the screen its acts are on")
     ap.add_argument("--node", action="store_true", help="the node build (no agent-only surfaces)")
-    ap.add_argument("--variant", choices=VARIANTS, help=f"the shell: today's ({GRID}) or CSD-149's ({DESTINATIONS}); "
-                    f"default: {VARIANT_ENV}, else {GRID}")
+    ap.add_argument("--variant", choices=VARIANTS, help=f"the shell: CSD-149's ({DESTINATIONS}, the default) or the old "
+                    f"grid ({GRID}, test mode only); default: {VARIANT_ENV}, else {DESTINATIONS}")
     args = ap.parse_args(argv)
 
     if variant(args.variant) == DESTINATIONS:

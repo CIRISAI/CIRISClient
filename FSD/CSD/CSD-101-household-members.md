@@ -3,7 +3,7 @@
 **CSD**: CSD-101 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: the plan's B5 Family; CIRISServer 0.5.216 (`/v1/families/{id}/members`)
 **Pairs with**: CSD-100 (the household itself, in the Family hub on Family › Rules) · CSD-005 (People: where a person becomes a contact first)
 **Under the destinations shell**: a group's members and invitations are on the one page every kind of group uses, CSD-103 (the client lead's decision of 2026-12-14, CSD-149 §6.3, 5; CIRISClient#383), which takes one group and draws that group (the client lead, 2026-12-18, CSD-149 §6.3, 11). This card cites it and owns no member list of its own there; the page is reached from the group's row on People (CSD-005 §2, CSD-149 §2.11) and from a chat's details (CSD-103 §1).
-**Flow**: `testing/flows/csd-101-household-members.yaml` (floor `>=0.5.225`)
+**Flow**: `testing/flows/drafts/csd-101-household-members.yaml` (floor `>=0.5.225`), a draft since 0.6.16: its door, Family › People, is on the old grid only (CIRISClient#547), and no household is reachable in the destinations shell (CSD-103 gap `households-on-this-page`)
 
 ```yaml csd:stage
 stage: testable
@@ -190,7 +190,7 @@ Unaffected: remove, role changes, and re-adding someone already active (still
 
 ## 4. Flow (how)
 
-`testing/flows/csd-101-household-members.yaml`. Sign in as the owner of a
+`testing/flows/drafts/csd-101-household-members.yaml`. Sign in as the owner of a
 node ≥ 0.5.216 who has formed a household (CSD-100's flow leaves one); open
 Family › People › Household.
 
@@ -207,7 +207,7 @@ with either a `btn_household_member_pick_*` per contact or
 
 ## 5. QA plan
 
-**`testable`.** The flow (`testing/flows/csd-101-household-members.yaml`, floor `>=0.5.225`) passed on all five legs in five-platform run 36775704425 (node v0.5.217). `x_private:membership_invitation` is confirmed by persist v52 and the invites routes in CIRISServer 0.5.218 (CSD-106). The flow's steps drive only tags that are the same whether the button reads Add someone or Invite someone (`btn_household_member_add_open` opens `card_household_member_add`) and confirm no add, so neither the direct add nor the invitation is driven by it; the invite, pending rows and inbox are driven by CSD-106's draft flow (floor `unreleased`). The matrix's node has no household, so the first step accepts the roster's empty shape and the populated roster is gated on `household_members_list`: on a bare node the roster composes empty and points to the hub, and the populated roster and the add card skip as designed.
+**`testable`.** The flow (`testing/flows/drafts/csd-101-household-members.yaml` since 0.6.16, floor `>=0.5.225`) passed on all five legs in five-platform run 36775704425 (node v0.5.217). `x_private:membership_invitation` is confirmed by persist v52 and the invites routes in CIRISServer 0.5.218 (CSD-106). The flow's steps drive only tags that are the same whether the button reads Add someone or Invite someone (`btn_household_member_add_open` opens `card_household_member_add`) and confirm no add, so neither the direct add nor the invitation is driven by it; the invite, pending rows and inbox are driven by CSD-106's draft flow (floor `unreleased`). The matrix's node has no household, so the first step accepts the roster's empty shape and the populated roster is gated on `household_members_list`: on a bare node the roster composes empty and points to the hub, and the populated roster and the add card skip as designed.
 
 **Platforms.** All five.
 

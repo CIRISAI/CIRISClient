@@ -936,7 +936,8 @@ class NodeSwitcherViewModel(
      */
     internal suspend fun anchorAfterRemoteClaim(targetBaseUrl: String, claimedWaId: String?) {
         val here = apiClient.baseUrl.trim().trimEnd('/')
-        if (here != targetBaseUrl.trim().trimEnd('/')) {
+        // The claimed address as the client would reach it: :8080 names that assistant's node (CIRISServer#1041).
+        if (here != ai.ciris.mobile.shared.platform.NodeRoutes.baseFor(targetBaseUrl)) {
             PlatformLogger.i(TAG, "[claimAnchor] no session on the claimed node; left to the normal review")
             return
         }

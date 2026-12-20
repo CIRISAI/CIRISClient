@@ -115,6 +115,10 @@ python3 packaging/check_no_raw_ids.py
 python3 packaging/gen_string_inventory.py --self-test
 python3 packaging/gen_string_inventory.py --server-src "$EMITTERS" --check
 python3 client/tools/check_ui_drivable.py
+# Every screen body scrolls on every branch, in a container /scroll can drive (heuristic; 0.6.15's
+# People over an empty list). Ratchet: packaging/scroll_reach_baseline.json.
+python3 packaging/check_scroll_reach.py --self-test
+python3 packaging/check_scroll_reach.py
 # CSD/5 without TLC: the model check needs a JVM and a jar, and stays build.yml's.
 python3 packaging/check_csd5.py --self-test
 python3 packaging/check_csd5.py

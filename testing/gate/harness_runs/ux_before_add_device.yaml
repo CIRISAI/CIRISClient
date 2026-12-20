@@ -1,3 +1,9 @@
+# SINCE CIRISClient#547 (0.6.16) THE APP DRAWS CSD-149'S DESTINATIONS SHELL. The grid this spec records is drawn
+# only under the test-mode variant CIRIS_VARIANT_SHELL=circles, so it runs as a recording with that variant: in CI as
+# an A/B whose arm B is the grid (`-f ab_variant=CIRIS_VARIANT_SHELL=circles`; read arm B's record), and on this Mac
+# with the variant in the environment (`CIRIS_VARIANT_SHELL=circles ciris-harness plan ...`, or local_ios
+# `--variant CIRIS_VARIANT_SHELL=circles`). Without it the app opens on Chats and the shell part plans that shell.
+#
 # The UX refactor's acceptance task "add a second device", on the app as it is (CIRISClient#385, "Acceptance";
 # docs/ux-refactor-brief.md). A scene: a desktop makes a CIRIS ID, then a phone is added to it. The cards plan every
 # step (destination `new_id` on the desktop; destination and conversation `add_device` on the phone, approver

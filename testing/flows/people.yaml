@@ -29,23 +29,23 @@ steps:
         wait_ms: 5000
     expect:
       screen: Contacts
-      visible: [contacts_empty, input_contacts_search, card_contacts_add, input_contacts_add_key,
+      visible: [state_contacts_list__empty, input_contacts_search, card_contacts_add, input_contacts_add_key,
                 btn_contacts_add_submit, btn_contacts_refresh, btn_contacts_add_open]
       # AN ANSWERED EMPTY LIST IS DRAWN AS EMPTY (CSD-005 csd:states `empty`, L3):
-      # `contacts_empty` above the add card, never nothing. The header's Add
+      # `state_contacts_list__empty` above the add card, never nothing. The header's Add
       # contact is there too, as on every list (CIRISClient#187); and a node
       # that answered is neither loading nor in error.
-      absent: [contacts_list, contacts_loading, contacts_error]
+      absent: [state_contacts_list__populated, state_contacts_list__loading, state_contacts_list__error]
 
   - step_id: search_no_match
     title: A search nothing matches is the empty state, not an error
     description: >-
-      `state: empty` is checked against CSD-005's `states:` block: contacts_empty
+      `state: empty` is checked against CSD-005's `states:` block: state_contacts_list__empty
       on screen, and the populated, loading and error tags all absent — so an
       error cannot pass for "no matches".
     do:
       - input: {input_contacts_search: "zz-no-such-contact"}
-      - wait: contacts_empty
+      - wait: state_contacts_list__empty
         wait_ms: 2500
     expect:
       state: empty
@@ -60,5 +60,5 @@ steps:
     expect:
       screen: Contacts
       # Back to the unsearched empty list: the empty state AND the add card (as on landing).
-      visible: [contacts_empty, card_contacts_add]
-      absent: [contacts_error]
+      visible: [state_contacts_list__empty, card_contacts_add]
+      absent: [state_contacts_list__error]

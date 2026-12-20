@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens.federation
 
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
@@ -125,6 +126,8 @@ fun NetworkInterfacesScreen(
                 }
                 else -> {
                     LazyColumn(
+                        // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                        state = rememberTestableLazyListState(name = "network_interfaces_list"),
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),

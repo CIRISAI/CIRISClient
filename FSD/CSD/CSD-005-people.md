@@ -45,10 +45,11 @@ screen: Contacts
 lead's decision of 2026-12-14, CSD-149 §6.3, 5): the People destination opens
 on it. It holds two sections, **Groups** above **Contacts** (the client lead,
 2026-12-18, CSD-149 §6.3, 10, as recommended). A chat with a person also opens
-from its row on Chats (CSD-110); the row's Open chat here stays. The app draws
-this under `CIRIS_VARIANT_SHELL=destinations` (test mode only; CIRISClient#383,
-`PeopleDestination.kt`). Without the variant today's placement below holds, and
-the screen draws contacts only (gap `people-group-rows`).
+from its row on Chats (CSD-110); the row's Open chat here stays. Every app draws
+this (CIRISClient#383, `PeopleDestination.kt`; the destinations shell is the
+default since CIRISClient#547). Under the test-mode `CIRIS_VARIANT_SHELL=circles`
+the old grid's placement below holds, and the screen draws contacts only (gap
+`people-group-rows`).
 
 **Groups: one row per group the person is in, each opening that group's page.**
 The section is the same read CSD-103 makes, `GET /v1/communities`, and a row
@@ -242,11 +243,19 @@ while the last add's outcome is showing, so a first add from the forced card
 does not vanish with its "Open chat" the moment the list stops being empty.
 
 ```yaml csd:states
-populated: {tag: contacts_list}
-empty:     {tag: contacts_empty, renders: "No contacts yet (or: No contacts match “q”), drawn for every list the node answered empty (L3: an answered empty is drawn as empty, never as nothing). Over an empty, unsearched list the add card (card_contacts_add) is drawn BESIDE it, under it, because that list has exactly one useful next move; a list holding only pending rows is populated, not empty"}
-loading:   {tag: contacts_loading, renders: "the frame with a progress affordance and NO sentence"}
-error:     {tag: contacts_error, renders: "a read that failed (no answer, a 5xx, or a 404 with no reason id): 'This node didn't answer for your contacts' with Retry (btn_contacts_list_retry). A refusal: the node's reason by its id. Never the empty state, never the add card by itself, and no version of any server"}
+populated: {tag: state_contacts_list__populated}
+empty:     {tag: state_contacts_list__empty, renders: "No contacts yet (or: No contacts match “q”), drawn for every list the node answered empty (L3: an answered empty is drawn as empty, never as nothing). Over an empty, unsearched list the add card (card_contacts_add) is drawn BESIDE it, under it, because that list has exactly one useful next move; a list holding only pending rows is populated, not empty"}
+loading:   {tag: state_contacts_list__loading, renders: "the frame with a progress affordance and NO sentence"}
+error:     {tag: state_contacts_list__error, renders: "a read that failed (no answer, a 5xx, or a 404 with no reason id): 'This node didn't answer for your contacts' with Retry (btn_contacts_list_retry). A refusal: the node's reason by its id. Never the empty state, never the add card by itself, and no version of any server"}
 ```
+
+**The tags are the destination's** (CIRISClient#547): People is drawn by the
+destinations shell, every app's shell since 0.6.16, and it draws the names §2.1's
+`list` block derives (`state_contacts_list__<state>`, `PeopleTags.LIST_*`); a
+refusal there is `state_contacts_list__refused`, beside `error`. The old grid,
+drawn only under the test-mode `CIRIS_VARIANT_SHELL=circles`, still draws the
+`was:` names (`contacts_list`, `contacts_empty`, `contacts_loading`,
+`contacts_error`); the flows drive the destination's.
 
 `error` and `empty` cannot look alike: `StateBlock` gives error the `danger`
 tone, the `error` glyph, a hairline box and an uppercase label, and empty the
@@ -782,8 +791,10 @@ write, its refusal line and its two Actions are in the gated blocks above.
 
 **Old tags.** Every tag this screen draws is under a `was:` in the blocks above,
 or in the draft fence for the two sheets the code puts in front of one-step writes.
-Nothing is renamed with this card: the flows (`testing/flows/csd-005-people.yaml`)
-and CIRISAgent's five-platform gate drive the old names.
+The list's four state tags are the derived ones in the flows
+(`testing/flows/people.yaml`, `csd-005-people.yaml`), because the destination draws
+them (CIRISClient#547); every other tag keeps its old name, and CIRISAgent's
+five-platform gate drives the old names on its own client tree.
 `python3 packaging/check_csd5.py --tags CSD-005` prints old to derived. A refusal on
 the list and a read that failed are both drawn under `contacts_error`: the refusal
 with the node's reason, the failed read with its retry (`btn_contacts_list_retry`).
@@ -816,7 +827,7 @@ gate's scan does not read. The model's name for it is `scan_contacts_code_paste_
 | a pasted code on a separate node | same route, end to end | CIRISServer | **0.5.218**: `AddContactRequest.key_id` takes a fedcode and resolves it through `ciris_edge::contact::resolve` (`src/contacts_chat.rs`) |
 | name a contact (this person's own label) | `PUT /v1/contacts/{key_id}/name {display_name: string or null}` → `{key_id, display_name, alias, given_name}`; owner session; 400 `names.not_a_name`, 400 `names.not_a_person`, 503 `names.store_unavailable` | CIRISServer `src/names.rs` (0.6.7) | **live** (CIRISClient#380): `api/CIRISApiClient.kt` `putContactName`, `ContactsViewModel.saveRename` (`ContactCodeViewModelTest.renamingAContact…`). Offered only on a row that carries `display_name`. Not driven on a node yet |
 | remove a contact | `DELETE /v1/contacts/{key_id}`, signed by the person, never the node; the response lists `remaining_grants` | CIRISServer | **0.5.218** (`src/contacts_chat.rs` router `"/v1/contacts/{key_id}"` → `remove_contact`). The client side is live: `btn_receipt_act_remove_{keyId}` on the receipt sheet behind a ConfirmSheet (`contacts_remove_confirm` / `contacts_remove_cancel`), at the node URL (`ConsentWithdrawApi`). **Grants the node wrote before the person re-signed them cannot be withdrawn and stay live.** Each one in `remaining_grants` renders as a row in `contacts_remove_remaining` reading "Still active: written by this node before you signed your contacts, so it can't be withdrawn here", and the contact is NOT reported as removed while any remain; `contacts_remove_done` says "Removed" only when `remaining_grants` is empty. A 404 with no reason id is no answer: the line says it isn't known whether they were removed (`contacts_remove_refusal`, "not known" wording) and the list is read again |
-| the groups this person is in (the Groups section, under the destinations shell) | `GET /v1/communities` at the node URL | CIRISServer (CSD-103 §3.2 A1) | **read** under `CIRIS_VARIANT_SHELL=destinations`: `ContactsViewModel.loadGroups`, every room the node does not call a pair. `GET /v1/notes` is read after it for `self_rooms` only (§2) |
+| the groups this person is in (the Groups section, under the destinations shell) | `GET /v1/communities` at the node URL | CIRISServer (CSD-103 §3.2 A1) | **read** in the destinations shell (every app's since CIRISClient#547): `ContactsViewModel.loadGroups`, every room the node does not call a pair. `GET /v1/notes` is read after it for `self_rooms` only (§2) |
 | found a group ("New group", under the destinations shell) | `POST /v1/communities` | CIRISServer (`create_community`; CSD-102 §3) | CSD-102's write, drawn here as its founding card (`CommunitiesViewModel.create`): one action with a door on People, on Chats (CSD-110) and on the circle's hub (CSD-102). A private room; no public option is sent or offered |
 | the group just founded | `GET /v1/communities/{community_id}` | CIRISServer | `CommunitiesViewModel.select`, after the founding answers; People then reads the groups again |
 | scan a code | `QrScanAction` primitive, `btn_scan_contact_code` | CIRISClient | **live**: `ui/primitives/QrScanAction.kt`; it fills `input_contacts_add_key` and never submits. Paste does not depend on it |
@@ -1077,7 +1088,7 @@ commit that closes it.
 ```yaml csd:code_gaps
 - id: people-group-rows
   card: 'People draws a Groups section above the contacts, one row per room the node does not call a pair (GET /v1/communities, the read CSD-103 makes), each with its pill and opening that group''s page, CSD-103; the room the notes answer names in `self_rooms` is never a group row, and where the notes read did not answer it is a group of one with the notes line (section 2; the client lead, 2026-12-18)'
-  code: 'drawn only under the destinations shell (CIRIS_VARIANT_SHELL=destinations, test mode): the app hands the screen a PeopleDestination there and nowhere else. Today''s grid, which is what a person gets, reads no groups and no notes and lists contacts only; a group''s members are reached through a circle''s People tab. It closes when the destinations shell is the shell'
+  code: 'drawn in the destinations shell, every app''s since CIRISClient#547: the app hands the screen a PeopleDestination there and nowhere else. The old grid, drawn only under the test-mode CIRIS_VARIANT_SHELL=circles, reads no groups and no notes and lists contacts only; a group''s members are reached through a circle''s People tab. It closes when the grid is deleted (phase 2 of #547)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'val peopleDestination = if \(shellIsDestinations\(\)'
   blocked_on: 'CIRISClient#385'
@@ -1107,7 +1118,7 @@ commit that closes it.
   card: 'a re-read in flight draws loading and a failed re-read draws error, never the previous list'
   code: 'loading is drawn only over a list with no rows (the first read, and any read of an empty list), and a failed or refused re-read keeps the previous rows under the error banner; held codes stay drawn under a failed read too'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
-  open_while: 'if \(loading && listEmptyNow\)'
+  open_while: 'if \(listEmptyNow\) \{\s+if \(loading\) \{'
 - id: poll-keeps-answer
   card: 'the 10 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the list empties on every quiet read, and a failed one would draw the list''s error state. The model also polls only a list with rows; the code polls an answered empty list too'
   code: 'ContactsViewModel.poll keeps the rows and the invitations, never sets loading, and a failed or refused quiet read changes nothing on screen. The code is right for a timed read; the model cannot say so (CSD5 §6, raised with CIRISConstitution for CSD-094''s 3 s read)'

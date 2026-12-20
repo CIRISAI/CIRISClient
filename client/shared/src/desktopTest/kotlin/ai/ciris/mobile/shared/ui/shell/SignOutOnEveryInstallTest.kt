@@ -165,4 +165,16 @@ class SignOutOnEveryInstallTest {
             assertFalse("settingsViewModel.logout" in body, "${m.groupValues[1]} carries its own logout — a second sign-out path:$body")
         }
     }
+
+    /**
+     * The destinations shell has no My things (CIRISClient#547), so its sign-out controls, Settings' and My
+     * Identity's `btn_logout` (Me › preferences, Me › ID), open the same confirm before anything is signed out.
+     */
+    @Test
+    fun theDestinationsShellsSignOutAsksTheConfirmFirst() {
+        val src = app()
+        val asks = Regex("""onLogout = \{([\s\S]*?)\n\s*\},""").findAll(src).map { it.groupValues[1] }
+            .filter { "if (shellIsDestinations()) signOut.ask() else signOut.now()" in it }.count()
+        assertEquals(2, asks, "Settings' and My Identity's sign-out must ask the confirm under the destinations shell")
+    }
 }

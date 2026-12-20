@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens.federation
 
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.FederationContentResponse
@@ -211,6 +212,8 @@ private fun PeerPickerStep(vm: NetworkContentViewModel, loading: Boolean) {
             }
             else -> {
                 LazyColumn(
+                    // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                    state = rememberTestableLazyListState(name = "peer_picker_step_list"),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),

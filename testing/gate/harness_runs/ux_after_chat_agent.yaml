@@ -5,11 +5,12 @@
 # of the person's, with the assistant's conversation read before the person looks (CSD-110).
 #
 #     gh workflow run harness-five-platform.yml -f spec=ux_after_chat_agent -f model=mock:llm -f platforms=linux \
-#        -f ab_variant=CIRIS_VARIANT_SHELL=destinations -f capture=stills -f server_version=v0.7.1 -f duration_minutes=30
+#        -f capture=stills -f duration_minutes=30
 #
-# The with-AI legs stay on CIRISServer v0.7.1 until an AI assistant release pins later (#546). Arm A of this dispatch
-# is expected to fail at CSD-110, as in ux_after_chat.yaml; the A/B pairs arm A of ux_before_chat_agent's dispatch with
-# arm B of this one (docs/ux-baseline/ab.md). What a with-AI leg does is said in ux_before_chat_agent.yaml.
+# The destinations shell is the app's default since CIRISClient#547, so this runs with no variant. The A/B of the
+# task (CIRISClient#546, docs/ux-baseline/ab.md) ran it on client 6bf646da under CIRIS_VARIANT_SHELL=destinations and
+# paired its arm B with arm A of ux_before_chat_agent's dispatch, on CIRISServer v0.7.1. What a with-AI leg does is said
+# in ux_before_chat_agent.yaml.
 harness_run: 1
 run: ux_after_chat_agent
 says: "task 3 under the destinations shell, with the AI assistant set up: the app opens on Chats, the chat with that person is a row, and the message is sent from it"

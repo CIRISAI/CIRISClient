@@ -15,7 +15,8 @@ import kotlin.test.assertTrue
 
 /**
  * THE DESTINATIONS SHELL (CSD-149, CIRISClient#543): what each press opens, where back goes, and that the frame is
- * drawn only under `CIRIS_VARIANT_SHELL=destinations`, read where the shell is drawn. That arm B's presses are the ones
+ * the default (CIRISClient#547), the grid drawn only under the test-mode `CIRIS_VARIANT_SHELL=circles`, read where the
+ * shell is drawn. That arm B's presses are the ones
  * the harness plans is held from the other side, against the card, by testing/test_journeys.py.
  */
 class DestinationsShellTest {
@@ -26,16 +27,21 @@ class DestinationsShellTest {
     }
 
     @Test
-    fun theShellIsDrawnOnlyWhenArmBSaysSoInTestMode() {
-        assertFalse(shellIsDestinations(), "no variant: the grid")
+    fun theShellIsTheDefaultAndTheGridIsDrawnOnlyWhenATestModeRunAsksForIt() {
+        assertTrue(shellIsDestinations(), "no variant: the destinations shell (CIRISClient#547)")
+        UxVariants.load(emptyMap(), testMode = false)
+        assertTrue(shellIsDestinations(), "a person's app draws the destinations shell")
         UxVariants.load(mapOf("CIRIS_VARIANT_SHELL" to "destinations"), testMode = true)
         assertTrue(shellIsDestinations())
         assertEquals("destinations", UxVariants.reported()["CIRIS_VARIANT_SHELL"])
-        UxVariants.load(mapOf("CIRIS_VARIANT_SHELL" to "destinations"), testMode = false)
-        assertFalse(shellIsDestinations(), "outside test mode a person's app is never arm B")
-        UxVariants.load(mapOf("CIRIS_VARIANT_SHELL" to "destination"), testMode = true)
-        assertFalse(shellIsDestinations(), "a misspelt value is the grid, and /state reports what was given")
-        assertEquals("destination", UxVariants.reported()["CIRIS_VARIANT_SHELL"])
+        UxVariants.load(mapOf("CIRIS_VARIANT_SHELL" to "circles"), testMode = true)
+        assertFalse(shellIsDestinations(), "the recorded arm A: the grid, in test mode")
+        assertEquals("circles", UxVariants.reported()["CIRIS_VARIANT_SHELL"])
+        UxVariants.load(mapOf("CIRIS_VARIANT_SHELL" to "circles"), testMode = false)
+        assertTrue(shellIsDestinations(), "outside test mode a person's app is never put back on the grid")
+        UxVariants.load(mapOf("CIRIS_VARIANT_SHELL" to "circle"), testMode = true)
+        assertTrue(shellIsDestinations(), "a misspelt value is the default, and /state reports what was given")
+        assertEquals("circle", UxVariants.reported()["CIRIS_VARIANT_SHELL"])
     }
 
     @Test
@@ -121,6 +127,29 @@ class DestinationsShellTest {
         } finally {
             TestAutomation.configure(onRegister = { _, _, _, _, _, _ -> }, onUnregister = {}, onSetScreen = {}, onClear = {}, isEnabled = { false })
         }
+    }
+
+    @Test
+    fun thisDevicesPageSaysWhichVersionTheAppIs() {
+        // My things carried the version; the destinations shell has no My things (CIRISClient#547), so More › this
+        // device says it, and no other entry's list does.
+        fun drawn(entry: ShellEntry): Map<String, String?> {
+            val got = mutableMapOf<String, String?>()
+            TestAutomation.configure(
+                onRegister = { tag, _, _, _, _, text -> got[tag] = text },
+                onUnregister = { got.remove(it) }, onSetScreen = {}, onClear = { got.clear() }, isEnabled = { true },
+            )
+            try {
+                ImageComposeScene(width = 1200, height = 1600) {
+                    ai.ciris.mobile.shared.ui.shell.DestinationPage(entry.destination, entry, hasAgent = true, onOpen = {})
+                }.use { it.render().close(); it.render().close(); return got.toMap() }
+            } finally {
+                TestAutomation.configure(onRegister = { _, _, _, _, _, _ -> }, onUnregister = {}, onSetScreen = {}, onClear = {}, isEnabled = { false })
+            }
+        }
+        val dev = drawn(ShellEntry.MORE_DEVICE)
+        assertEquals("v" + ai.ciris.mobile.shared.models.CLIENT_VERSION, dev["txt_app_version"], "drawn: ${dev.keys}")
+        assertFalse("txt_app_version" in drawn(ShellEntry.MORE_AGENT))
     }
 
     @Test

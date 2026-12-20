@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.api.SOPMetadataData
 import ai.ciris.mobile.shared.api.TicketData
 import ai.ciris.mobile.shared.api.TicketStatsData
@@ -143,23 +144,6 @@ fun TicketsScreen(
                 TicketStatsRow(stats = stats)
             }
 
-            // SOP Profiles section
-            if (state.sopMetadata.isNotEmpty()) {
-                SOPProfilesSection(
-                    sopMetadata = state.sopMetadata,
-                    onCreateTicket = onShowCreateDialog
-                )
-            }
-
-            // Filters section
-            if (showFilters) {
-                TicketFiltersSection(
-                    filter = state.filter,
-                    supportedSops = state.supportedSops,
-                    onFilterChange = onFilterChange
-                )
-            }
-
             // Error message
             state.error?.let { error ->
                 Card(
@@ -181,10 +165,33 @@ fun TicketsScreen(
 
             // Tickets list
             LazyColumn(
+                // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                state = rememberTestableLazyListState(name = "tickets_list"),
                 modifier = Modifier.fillMaxSize().testable("tickets_list"),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // The SOP profiles (one row per SOP the node supports) and the filters
+                // are the list's first items, not blocks above it: above a list that
+                // takes what is left they left a phone's list no height, with nothing
+                // to scroll (the #427 pattern; check_scroll_reach.py).
+                if (state.sopMetadata.isNotEmpty()) {
+                    item(key = "sop_profiles") {
+                        SOPProfilesSection(
+                            sopMetadata = state.sopMetadata,
+                            onCreateTicket = onShowCreateDialog
+                        )
+                    }
+                }
+                if (showFilters) {
+                    item(key = "filters") {
+                        TicketFiltersSection(
+                            filter = state.filter,
+                            supportedSops = state.supportedSops,
+                            onFilterChange = onFilterChange
+                        )
+                    }
+                }
                 if (state.isLoading && state.tickets.isEmpty()) {
                     item {
                         Box(

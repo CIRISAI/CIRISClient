@@ -300,6 +300,7 @@
       "node_code_missing": "首次运行的 ROOT 认领必须锁定此节点的身份：请提供 `node_code`（CIRIS-V1-...）或 `key_id` + `pubkey_ed25519_base64`",
       "owner_binding_missing": "首次运行的 ROOT 认领必须携带完整的 `owner_binding`（用户签名的 delegates_to：封套 + 签名 + key_id + 公钥）",
       "owner_binding_rejected": "此节点拒绝了所有者绑定，因此未被认领。",
+      "owned_by_another": "此设备已属于他人。只有其所有者才能认领它。",
       "store_unavailable": "此节点无法访问其存储，因此未认领任何内容。请稍后重试。",
       "wrong_node": "提供的 NodeCode 与此节点的身份不匹配——您可能连接到了错误的节点"
     },
@@ -4947,6 +4948,7 @@
     "status_agent_ready_timeout": "AI 助手仍在启动中；将继续执行",
     "reset_still_running": "本地数据已清除。位于 {address} 的 CIRIS 仍以先前状态运行 — 请重启以完成重置。",
     "version_mismatch_banner": "本设备正在运行 CIRIS v{server}；本应用是为 v{client} 构建的。建议更新。",
+    "node_too_old_for_app": "本应用需要此设备上运行更新版本的 CIRIS。请在此处更新 CIRIS，然后重新打开应用。",
     "startup_runtime_ready": "CIRIS 已就绪",
     "consent_partnership_submitted": "您的合作请求已提交审核。",
     "consent_partnership_declined": "您的合作请求已被拒绝。",

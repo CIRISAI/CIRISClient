@@ -664,7 +664,8 @@ private fun CommunityDetailCard(
     affiliations: Boolean,
     busy: Boolean,
     pending: CommunityPendingChange?,
-    onClose: () -> Unit,
+    /** Null on one group's page, which is that group's and has nothing to close back to (CSD-103 §1). */
+    onClose: (() -> Unit)?,
     onChangeRole: (key: String, role: String) -> Unit,
     onLeave: () -> Unit,
     onDissolve: () -> Unit,
@@ -811,7 +812,7 @@ private fun CommunityDetailCard(
                 }
             }
         }
-        CirisTextButton(s("community_detail_close"), tag = CommunityTags.DETAIL_CLOSE, onClick = onClose)
+        if (onClose != null) CirisTextButton(s("community_detail_close"), tag = CommunityTags.DETAIL_CLOSE, onClick = onClose)
     }
 }
 
@@ -960,6 +961,60 @@ private fun CosignCard(
 // ═════════════════════════════════════════════════════════════════════════════
 
 /**
+ * One group's own part of its page (CSD-102, drawn on CSD-103's page): the single-room read, with the group's rule,
+ * roles, moderators, Moderation, Leave and, where served, Dissolve; and the held change and the co-signature cards a
+ * governed room needs. The same cards the Rules hub draws for the room picked there, for this one group.
+ */
+@Composable
+private fun GroupItself(
+    viewModel: CommunitiesViewModel,
+    group: String,
+    contacts: List<Contact>,
+    busy: Boolean,
+    pending: CommunityPendingChange?,
+    onOpenModeration: ((communityId: String) -> Unit)?,
+) {
+    val detail by viewModel.detail.collectAsState()
+    val cosignature by viewModel.cosignature.collectAsState()
+    val edition = viewModel.edition.collectAsState().value
+    val governed = CommunitiesViewModel.governanceServed(edition, viewModel.notIn06.collectAsState().value)
+    LaunchedEffect(group) { viewModel.select(group) }
+    CommunityDetailCard(
+        communityId = group,
+        read = detail,
+        contacts = contacts,
+        affiliations = viewModel.tier == CommunityRoom.TIER_AFFILIATIONS,
+        busy = busy,
+        pending = pending,
+        onClose = null,
+        onChangeRole = { key, role -> viewModel.changeRole(group, key, role) },
+        onLeave = { viewModel.leave(group) },
+        onDissolve = { viewModel.dissolve(group) },
+        onOpenModeration = onOpenModeration?.let { open -> { open(group) } },
+        editionTwo = edition == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2,
+        governedServed = governed,
+    )
+    if (governed) pending?.let { p ->
+        PendingChangeCard(
+            change = p,
+            contacts = contacts,
+            busy = busy,
+            onAddSignature = { text -> viewModel.addSignature(group, text) },
+            onAssemble = { viewModel.assemble(group) },
+            onDiscard = { viewModel.discardPending(group) },
+        )
+    }
+    if (governed && detail is CommunityDetailRead.Loaded) {
+        CosignCard(
+            busy = busy,
+            cosignature = cosignature,
+            onCosign = { text -> viewModel.cosign(group, text) },
+            onDone = { viewModel.clearCosignature() },
+        )
+    }
+}
+
+/**
  * The roster of every room at this tier, as the fold has it NOW. It is not
  * the group book (CIRISServer#650): who admitted each member, and what
  * changed when, are not served, and this card does not reconstruct them.
@@ -974,6 +1029,11 @@ fun CommunityRosterScreen(
      * and Remove. Null is today's roster, every room of the tier in its own section (gap `one-group-per-page`).
      */
     group: String? = null,
+    /**
+     * Moderation (CSD-065) for this group, from the group itself on its page (CSD-103 §1, CSD-149 §2.7): handed the
+     * group's id, which Moderation's picker preselects. Only on one group's page.
+     */
+    onOpenModeration: ((communityId: String) -> Unit)? = null,
 ) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
@@ -1209,6 +1269,11 @@ fun CommunityRosterScreen(
             }
         }
         }
+        // THE GROUP ITSELF, on its one page (CSD-103 §1; CSD-149 §2.7, "the group's one page"): its rule, its roles and
+        // moderators, the change its rule is holding, Moderation, and Leave, each CSD-102's, under the members. Under
+        // the destinations shell this page is the only door to them (CIRISClient#547); the grid's Rules hub keeps its
+        // own copy until the grid goes.
+        if (group != null && rooms.isNotEmpty()) GroupItself(viewModel, group, contacts, busy, pending[group], onOpenModeration)
     }
 
     removing?.let { (room, m) ->

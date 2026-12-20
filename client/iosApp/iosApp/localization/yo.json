@@ -300,6 +300,7 @@
       "node_code_missing": "Ìbéèrè ROOT àkọ́kọ́ gbọ́dọ̀ dá ìdánimọ̀ nódù yìí mọ̀: pèsè `node_code` (CIRIS-V1-...) tàbí `key_id` + `pubkey_ed25519_base64`.",
       "owner_binding_missing": "Ìbéèrè ROOT àkọ́kọ́ gbọ́dọ̀ gbé `owner_binding` tí ó pé (delegates_to: envelope tí olùlo fọwọ́ sí + àwọn ìfọwọ́sí + key_id + àwọn pubkey).",
       "owner_binding_rejected": "Nódù yìí kọ̀ ìdè-ìní náà, nítorí náà a kò gba ẹ̀tọ́ ìní rẹ̀.",
+      "owned_by_another": "Ẹ̀rọ yìí ti jẹ́ ti ẹlòmíràn tẹ́lẹ̀. Olóhun rẹ̀ nìkan ni ó lè gbà á.",
       "store_unavailable": "Nódù yìí kò lè dé ibi ìpamọ́ rẹ̀, nítorí náà a kò gba ẹ̀tọ́ ìní kankan. Gbìyànjú lẹ́ẹ̀kansi láìpẹ́.",
       "wrong_node": "NodeCode tí a pèsè kò bá ìdánimọ̀ nódù yìí mu — ó ṣeé ṣe kí o ti dé ọ̀dọ̀ nódù tí kò tọ́."
     },
@@ -4947,6 +4948,7 @@
     "status_agent_ready_timeout": "Olùrànlọ́wọ́ AI náà ṣì ń bẹ̀rẹ̀; a ń tẹ̀síwájú bẹ́ẹ̀",
     "reset_still_running": "A ti pa dátà àdúgbò rẹ́. CIRIS ní {address} ṣì ń ṣiṣẹ́ pẹ̀lú ipò rẹ̀ tẹ́lẹ̀ — tún un bẹ̀rẹ̀ láti parí àtúntò náà.",
     "version_mismatch_banner": "Ẹ̀rọ yìí ń lo CIRIS v{server}; a kọ app náà fún v{client}. A gbani nímọ̀ràn láti ṣe ìmúdójúìwọ̀n.",
+    "node_too_old_for_app": "App yìí nílò CIRIS tí ó tuntun jù lórí ẹ̀rọ yìí. Ṣe ìmúdójúìwọ̀n CIRIS níhìín, lẹ́yìn náà tún ṣí app náà.",
     "startup_runtime_ready": "CIRIS ti ṣetán",
     "consent_partnership_submitted": "A ti rán ìbéèrè àjọṣepọ̀ rẹ lọ fún àyẹ̀wò.",
     "consent_partnership_declined": "A kọ ìbéèrè àjọṣepọ̀ rẹ.",

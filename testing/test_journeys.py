@@ -24,7 +24,9 @@ from testing.gate import host_adapters, nav_map, task_seed
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNS = ROOT / "testing" / "gate" / "harness_runs"
-SHELL = host_adapters._Shell()
+#: The old grid (arm A, the recorded "before" of CIRISClient#385): drawn only under the test-mode
+#: CIRIS_VARIANT_SHELL=circles since CIRISClient#547, and planned here under that variant.
+SHELL = host_adapters._Shell(nav_map.GRID)
 
 
 @pytest.fixture(scope="module")
@@ -295,11 +297,17 @@ def test_arm_b_s_chat_is_the_same_task_as_arm_a_s(j):
 
 
 def test_the_variant_comes_from_the_environment_and_a_misspelt_one_is_an_error(monkeypatch):
+    """The destinations shell is the default (CIRISClient#547): no variant, `control` and `destinations` plan it, and
+    `circles` plans the old grid."""
     shell = host_adapters._Shell()
     monkeypatch.delenv(nav_map.VARIANT_ENV, raising=False)
-    assert shell.variant() == "control" and shell.opening(False) == nav_map.opening(has_agent=False)
+    assert shell.variant() == "destinations" and shell.opening(False) == nav_map.opening_destinations()
+    monkeypatch.setenv(nav_map.VARIANT_ENV, "control")
+    assert shell.variant() == "destinations" and shell.opening(False)["screen"] == "CommunityChats"
     monkeypatch.setenv(nav_map.VARIANT_ENV, "destinations")
     assert shell.variant() == "destinations" and shell.opening(False)["screen"] == "CommunityChats"
+    monkeypatch.setenv(nav_map.VARIANT_ENV, "circles")
+    assert shell.variant() == "circles" and shell.opening(False) == nav_map.opening(has_agent=False)
     monkeypatch.setenv(nav_map.VARIANT_ENV, "destinatons")
     with pytest.raises(ValueError, match="destinatons"):
         shell.opening(False)
@@ -408,20 +416,24 @@ CHATS_KT = SHELL_KT.parent / "ui" / "screens" / "ChatsScreen.kt"
 
 
 def _chats_rows_drawn(src: str | None = None) -> set:
-    """The row tags of CSD-149 section 2.11 that the Chats list draws: a conversation's row, keyed by its room."""
+    """The row tags of CSD-149 section 2.11 that the Chats list draws: a conversation's row, keyed by its room; notes
+    to self's open act, keyed by its room (`self` without one); and the AI assistant's open act."""
     src = CHATS_KT.read_text(encoding="utf-8") if src is None else src
     keyed = set(re.findall(r'testable\("(row_community_chats_room)\.\$\w+"', src))
-    return {f"{t}.<room>" for t in keyed}
+    keyed |= set(re.findall(r'tag = "(btn_community_chats_open_note)\.\$key"', src))
+    plain = set(re.findall(r'tag = "(btn_community_chats_open_agent)"', src))
+    return {f"{t}.<room>" for t in keyed} | plain
 
 
 def test_the_chats_row_check_goes_red_when_the_list_stops_drawing_the_row():
     src = CHATS_KT.read_text(encoding="utf-8")
-    assert _chats_rows_drawn(src) == {"row_community_chats_room.<room>"}
+    assert _chats_rows_drawn(src) == {"row_community_chats_room.<room>", "btn_community_chats_open_note.<room>",
+                                      "btn_community_chats_open_agent"}
     planted = src.replace('testable("row_community_chats_room.$key"', 'testable("row_chats_room.$key"', 1)
     assert planted != src
     card = nav_map.shell_card()
     assert card["proposed"]["row_community_chats_room.<room>"] is False        # the card says the list draws it
-    assert _chats_rows_drawn(planted) == set()                                 # and the planted list does not
+    assert "row_community_chats_room.<room>" not in _chats_rows_drawn(planted)  # and the planted list does not
 
 
 def test_the_shell_check_goes_red_on_a_misplaced_card():

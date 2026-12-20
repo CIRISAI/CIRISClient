@@ -4,11 +4,12 @@
 # Under the shell the app opens on Chats with or without an assistant, so the plan is the node spec's six steps.
 #
 #     gh workflow run harness-five-platform.yml -f spec=ux_after_group_agent -f model=mock:llm -f platforms=linux \
-#        -f ab_variant=CIRIS_VARIANT_SHELL=destinations -f capture=stills -f server_version=v0.7.1 -f duration_minutes=30
+#        -f capture=stills -f duration_minutes=30
 #
-# The with-AI legs stay on CIRISServer v0.7.1 until an AI assistant release pins later (#546). Arm A of this dispatch
-# stops at its first press, as in ux_after_group.yaml; the A/B pairs arm A of ux_before_group_agent's dispatch with
-# arm B of this one (docs/ux-baseline/ab.md). What a with-AI leg does is said in ux_before_group_agent.yaml.
+# The destinations shell is the app's default since CIRISClient#547, so this runs with no variant. The A/B of the
+# task (CIRISClient#546, docs/ux-baseline/ab.md) ran it on client 6bf646da under CIRIS_VARIANT_SHELL=destinations and
+# paired its arm B with arm A of ux_before_group_agent's dispatch, on CIRISServer v0.7.1. What a with-AI leg does is said
+# in ux_before_group_agent.yaml.
 harness_run: 1
 run: ux_after_group_agent
 says: "task 4 under the destinations shell, with the AI assistant set up: People, the group's row, and on the group's page invite a contact"

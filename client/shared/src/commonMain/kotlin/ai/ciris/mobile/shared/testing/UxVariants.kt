@@ -28,13 +28,16 @@ object UxVariants {
     const val DEMO = "DEMO"
 
     /**
-     * THE SHELL (CSD-149, CIRISClient#543): [SHELL_DESTINATIONS] draws the destinations shell (Chats, People, Files, Me,
-     * More) in place of today's grid of circles and tabs; any other value is the grid. Read through
-     * `shellIsDestinations()` where the shell is drawn, never kept from the first frame: iOS loads the variants in a
-     * LaunchedEffect, after CIRISApp's first composition, and [values] is not Compose state.
+     * THE SHELL (CSD-149, CIRISClient#543, #547). The destinations shell (Chats, People, Files, Me, More) is what
+     * every person's app draws, in and out of test mode: [CONTROL] and [SHELL_DESTINATIONS] both draw it.
+     * [SHELL_CIRCLES], taken in test mode only like every variant, draws the old grid of circles and tabs, so the
+     * recorded arm-A runs of CIRISClient#385 (`ux_before_*`) can still be run as recordings; the grid's code goes in
+     * phase 2 of #547. Read through `shellIsDestinations()` where the shell is drawn, never kept from the first frame:
+     * iOS loads the variants in a LaunchedEffect, after CIRISApp's first composition, and [values] is not Compose state.
      */
     const val SHELL = "SHELL"
     const val SHELL_DESTINATIONS = "destinations"
+    const val SHELL_CIRCLES = "circles"
 
     /** The variants this build knows; each is reported, as [CONTROL] when not given. */
     val KNOWN: List<String> = listOf(DEMO, SHELL)

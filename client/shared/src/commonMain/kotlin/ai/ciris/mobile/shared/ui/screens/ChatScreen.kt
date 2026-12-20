@@ -1,5 +1,8 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
+import ai.ciris.mobile.shared.platform.testableVerticalScroll
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
@@ -57,6 +60,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -231,7 +240,7 @@ fun ChatScreen(
 
     // The transcript is OLDEST FIRST, so the newest row is the last one — that
     // is what a reader entering a conversation wants under their thumb.
-    val listState = rememberLazyListState()
+    val listState = rememberTestableLazyListState(name = "chat_list")
     // The keyboard coming up shrinks the transcript from below; bring the
     // newest message back above the composer when it does (CIRISClient#186).
     val keyboardUp = imeOpen()
@@ -509,90 +518,134 @@ fun ChatScreen(
                         )
                     }
 
-                    else -> LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize().testable("chat_transcript"),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        items(timeline, key = { it.key }) { row ->
-                            if (row is ai.ciris.mobile.shared.viewmodels.RoomRow.FileAdded) {
-                                FileAddedRow(
-                                    row = row,
-                                    names = roomNames,
-                                    // Only a room with a panel can open a file. A withheld
-                                    // file goes through Reveal first, as a message does;
-                                    // opening it directly is refused by the node.
-                                    onOpen = if (roomFiles == null) null else ({
-                                        val m = row.entry.moderation
-                                        if (m != null && m.withheld && !m.revealed) revealing = m
-                                        else { openingAttachment = it; filesOpen = true }
-                                    }),
-                                )
-                                return@items
-                            }
-                            val msg = (row as ai.ciris.mobile.shared.viewmodels.RoomRow.Message).message
-                            // TWO AXES, ONE BRANCH (CIRISClient#37). The decision
-                            // lives in presentationOf so it can be enumerated and
-                            // tested without composing anything; this is only its
-                            // rendering. A system note is placed IN the transcript,
-                            // in order — it is part of the conversation's story,
-                            // and a toast would lose when it happened.
-                            if (msg.isSystemEntry) {
-                                SystemNoteRow(msg)
-                                return@items
-                            }
-                            // A call's opening row has no words: it is a line in the
-                            // story, saying who started a call and when.
-                            if (msg.isCallRow) {
-                                CallNoteRow(msg, roomNames)
-                                return@items
-                            }
-                            if (msg.isWordless) return@items
-                            MessageRow(
-                                message = msg,
-                                names = roomNames,
-                                hideHistory = onEdition2,
-                                detailsOpen = detailsFor == msg.attestationId,
-                                // Only a room with a panel can open what a message carries.
-                                onOpenAttachment = if (roomFiles == null) null else ({ openingAttachment = it; filesOpen = true }),
-                                onReveal = { revealing = it },
-                                extraOps = chatFileOps(msg, custody, whereLabel) + chatReasonOps(
-                                    message = msg,
-                                    edition2 = onEdition2,
-                                    withdrawAs = withdrawAsLabels,
-                                    recantAs = recantAsLabels,
-                                    onRevise = { op, r -> viewModel.revise(msg, op, r) },
-                                ) + chatModerationOps(
-                                    message = msg,
-                                    isModerator = isModerator(viewerDuties, messages),
-                                    onModerate = onModerateItem,
-                                    labels = moderationLabels,
-                                    edition2 = onEdition2,
-                                    onFlag = { m, c -> flagging = m to c },
-                                    isReviewer = holdsDuty("review", viewerDuties, messages),
-                                    onAppeal = { m, g -> appealing = m to g },
-                                    onRule = { m, o -> ruling = m to o },
-                                    // The flag may sit on an earlier version of an edited message: the node's view names it.
-                                    onClearFlag = { m -> viewModel.clearFlag(m.moderation?.itemAttestationId ?: m.attestationId) },
-                                ),
-                                onOp = { op ->
-                                    // Replace / Withdraw / Recant are enabled
-                                    // only where the node's `viewer_ops` lists
-                                    // them (the author, a live row).
-                                    when (op) {
-                                        AttOp.ViewDetails -> detailsFor =
-                                            if (detailsFor == msg.attestationId) null else msg.attestationId
-                                        AttOp.History -> viewModel.openHistory(msg)
-                                        AttOp.Supersede -> viewModel.startEdit(msg)
-                                        // One step each (the owner, 2026-12-02): the signer keeps their
-                                        // own copy, which is the way back. What it did is said after.
-                                        AttOp.Withdraw -> viewModel.revise(msg, "withdraw")
-                                        AttOp.Recant -> viewModel.revise(msg, "recant")
-                                        else -> Unit
-                                    }
+                    // Selectable across messages (CIRISClient#586): drag over several and copy, or select
+                    // all. Select-all then copy gives the whole conversation, not only the rows on screen
+                    // (ChatTranscriptCopy.kt): the list composes the visible rows only.
+                    else -> {
+                        val localization = ai.ciris.mobile.shared.localization.LocalLocalization.current
+                        val copyKeys = remember { TranscriptCopyKeys() }
+                        val copyAll: () -> Unit = {
+                            val tr: (String, Map<String, String>) -> String = { k, p -> localization?.getString(k, p) ?: k }
+                            val text = transcriptCopyText(
+                                transcriptCopyLines(timeline, roomNames, tr) { row ->
+                                    // driveEntryTitle's rule, outside composition.
+                                    row.entry.filename?.takeIf { it.isNotBlank() }
+                                        ?: tr(if (row.entry.nameUnread) "mobile.files_name_unread" else "mobile.files_untitled", emptyMap())
                                 },
                             )
+                            ai.ciris.mobile.shared.platform.copyToClipboard(text)
+                        }
+                        androidx.compose.foundation.text.selection.SelectionContainer(
+                            modifier = Modifier.fillMaxSize()
+                                .onPreviewKeyEvent { e ->
+                                    if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                    val letter = when (e.key) {
+                                        androidx.compose.ui.input.key.Key.A -> 'a'
+                                        androidx.compose.ui.input.key.Key.C -> 'c'
+                                        androidx.compose.ui.input.key.Key.CtrlLeft, androidx.compose.ui.input.key.Key.CtrlRight,
+                                        androidx.compose.ui.input.key.Key.MetaLeft, androidx.compose.ui.input.key.Key.MetaRight -> null
+                                        else -> '?'
+                                    }
+                                    when (copyKeys.keyDown(e.isCtrlPressed || e.isMetaPressed, letter)) {
+                                        TranscriptCopyKeys.Act.COPY_ALL -> { copyAll(); true }
+                                        TranscriptCopyKeys.Act.NONE -> false
+                                    }
+                                }
+                                .pointerInput(copyKeys) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                            if (ev.type == androidx.compose.ui.input.pointer.PointerEventType.Press) copyKeys.pointerPressed()
+                                        }
+                                    }
+                                },
+                        ) {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier.fillMaxSize().testable("chat_transcript"),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                items(timeline, key = { it.key }) { row ->
+                                    if (row is ai.ciris.mobile.shared.viewmodels.RoomRow.FileAdded) {
+                                        FileAddedRow(
+                                            row = row,
+                                            names = roomNames,
+                                            // Only a room with a panel can open a file. A withheld
+                                            // file goes through Reveal first, as a message does;
+                                            // opening it directly is refused by the node.
+                                            onOpen = if (roomFiles == null) null else ({
+                                                val m = row.entry.moderation
+                                                if (m != null && m.withheld && !m.revealed) revealing = m
+                                                else { openingAttachment = it; filesOpen = true }
+                                            }),
+                                        )
+                                        return@items
+                                    }
+                                    val msg = (row as ai.ciris.mobile.shared.viewmodels.RoomRow.Message).message
+                                    // TWO AXES, ONE BRANCH (CIRISClient#37). The decision
+                                    // lives in presentationOf so it can be enumerated and
+                                    // tested without composing anything; this is only its
+                                    // rendering. A system note is placed IN the transcript,
+                                    // in order — it is part of the conversation's story,
+                                    // and a toast would lose when it happened.
+                                    if (msg.isSystemEntry) {
+                                        SystemNoteRow(msg)
+                                        return@items
+                                    }
+                                    // A call's opening row has no words: it is a line in the
+                                    // story, saying who started a call and when.
+                                    if (msg.isCallRow) {
+                                        CallNoteRow(msg, roomNames)
+                                        return@items
+                                    }
+                                    if (msg.isWordless) return@items
+                                    MessageRow(
+                                        message = msg,
+                                        names = roomNames,
+                                        hideHistory = onEdition2,
+                                        detailsOpen = detailsFor == msg.attestationId,
+                                        // Only a room with a panel can open what a message carries.
+                                        onOpenAttachment = if (roomFiles == null) null else ({ openingAttachment = it; filesOpen = true }),
+                                        onReveal = { revealing = it },
+                                        extraOps = chatFileOps(msg, custody, whereLabel) + chatReasonOps(
+                                            message = msg,
+                                            edition2 = onEdition2,
+                                            withdrawAs = withdrawAsLabels,
+                                            recantAs = recantAsLabels,
+                                            onRevise = { op, r -> viewModel.revise(msg, op, r) },
+                                        ) + chatModerationOps(
+                                            message = msg,
+                                            isModerator = isModerator(viewerDuties, messages),
+                                            onModerate = onModerateItem,
+                                            labels = moderationLabels,
+                                            edition2 = onEdition2,
+                                            onFlag = { m, c -> flagging = m to c },
+                                            isReviewer = holdsDuty("review", viewerDuties, messages),
+                                            onAppeal = { m, g -> appealing = m to g },
+                                            onRule = { m, o -> ruling = m to o },
+                                            // The flag may sit on an earlier version of an edited message: the node's view names it.
+                                            onClearFlag = { m -> viewModel.clearFlag(m.moderation?.itemAttestationId ?: m.attestationId) },
+                                        ),
+                                        onOp = { op ->
+                                            // Replace / Withdraw / Recant are enabled
+                                            // only where the node's `viewer_ops` lists
+                                            // them (the author, a live row).
+                                            when (op) {
+                                                AttOp.ViewDetails -> detailsFor =
+                                                    if (detailsFor == msg.attestationId) null else msg.attestationId
+                                                AttOp.History -> viewModel.openHistory(msg)
+                                                AttOp.Supersede -> viewModel.startEdit(msg)
+                                                // One step each (the owner, 2026-12-02): the signer keeps their
+                                                // own copy, which is the way back. What it did is said after.
+                                                AttOp.Withdraw -> viewModel.revise(msg, "withdraw")
+                                                AttOp.Recant -> viewModel.revise(msg, "recant")
+                                                else -> Unit
+                                            }
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -643,9 +696,15 @@ fun ChatScreen(
                         }
                     }
                     // What the node did not take, held at the end of the conversation (CIRISClient#371).
-                    unsent.forEach { u ->
-                        // No "Try again" once the node said this person is out of the room: the answer is final.
-                        UnsentRow(u, canRetry = !u.final && roomGone == null, onRetry = { viewModel.retryUnsent(u.id) }, onRemove = { viewModel.removeUnsent(u.id) })
+                    // Bounded and scrolled: every unsent row is one more row of composer, and
+                    // enough of them pushed the field and Send off a phone (check_scroll_reach.py).
+                    if (unsent.isNotEmpty()) {
+                        Column(Modifier.fillMaxWidth().heightIn(max = 160.dp).testableVerticalScroll(name = "chat_unsent")) {
+                            unsent.forEach { u ->
+                                // No "Try again" once the node said this person is out of the room: the answer is final.
+                                UnsentRow(u, canRetry = !u.final && roomGone == null, onRetry = { viewModel.retryUnsent(u.id) }, onRemove = { viewModel.removeUnsent(u.id) })
+                            }
+                        }
                     }
                     rememberTextInputDriver("input_chat_body", draft, enabled = !sending, onValueChange = viewModel::setDraft)
                     // ONE predicate for the button, the robot and the reason line below the row.

@@ -17,6 +17,11 @@ cleanup:
   - click: btn_sign_out_cancel
     when: sheet_sign_out
 
+# A DRAFT SINCE 0.6.16 (CIRISClient#547): its door, My things, is drawn only on the old grid (the test-mode
+# CIRIS_VARIANT_SHELL=circles), and the suite counts a refused flow as an error. The same act in the destinations
+# shell, Me > ID's btn_logout with the same confirm, is testing/flows/csd-037-sign-out-from-me.yaml. This file goes
+# with the grid in phase 2 (0.6.17).
+shell: circles
 steps:
   - step_id: my_things_offers_sign_out
     title: My things, on a node-only install, offers Sign out

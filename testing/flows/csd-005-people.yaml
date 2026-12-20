@@ -9,10 +9,10 @@ description: >-
   ContactCodeViewModelTest pins it. The flow drives the list, the search, the
   add card, the receipt with its five facts, and the row with no trust chip,
   because a 0.6 node sends no trust state for a contact (CIRISClient#372).
-# Floor: contacts_list, input_contacts_search, card_contacts_add,
+# Floor: state_contacts_list__populated, input_contacts_search, card_contacts_add,
 # input_contacts_add_key, btn_contacts_add_submit, btn_contacts_add_open,
-# contacts_add_refusal, contacts_add_already, contacts_empty, contacts_loading,
-# contacts_error, contacts_row_*, contacts_row_trust_*,
+# txt_contacts_add_refusal, txt_contacts_add_answered (the one outcome line, CSD-005 section 2.1), state_contacts_list__empty, state_contacts_list__loading,
+# state_contacts_list__error, contacts_row_*, contacts_row_trust_*,
 # btn_receipt_*, btn_scan_contact_code and btn_contact_code_open are literals in
 # ui/screens/PeopleSupport.kt (PeopleTags) at 0.5.225; sheet_receipt and the
 # five receipt_* tags are in ui/primitives/ReceiptSheet.kt.
@@ -45,7 +45,10 @@ fixture: two_node
 cleanup:
   - click: btn_contact_code_close
   - input: {input_contacts_add_key: ""}
-    when: contacts_add_refusal
+    when: txt_contacts_add_refusal
+  # The destinations shell's one outcome line has one Close (CSD-005 `result_dismiss`; CIRISClient#547).
+  - click: btn_contacts_result_dismiss
+    when: btn_contacts_result_dismiss
   - click: btn_contacts_add_dismiss
     when: btn_contacts_add_dismiss
   - click: btn_contacts_add_open
@@ -65,10 +68,10 @@ steps:
       # Sign-in read the list before the two-node fixture added a contact;
       # refresh is what a person does next.
       - click: btn_contacts_refresh
-      - wait: contacts_list
+      - wait: state_contacts_list__populated
         wait_ms: 5000
     expect:
-      visible: [contacts_list, input_contacts_search]
+      visible: [state_contacts_list__populated, input_contacts_search]
 
   - step_id: a_row_carries_its_hamburger_and_no_invented_trust
     title: The seeded contact's row has a hamburger, and no trust chip the node did not send
@@ -85,7 +88,7 @@ steps:
       drawn: change the flow with the card.
     requires:
       screen: Contacts
-      visible: [contacts_list]
+      visible: [state_contacts_list__populated]
     expect:
       state: populated
       visible: ["contacts_row_${PEER_KEY_ID}", "btn_receipt_${PEER_KEY_ID}"]
@@ -94,7 +97,7 @@ steps:
   - step_id: every_row_has_a_hamburger
     title: Every contact row carries a hamburger, because it is a claim
     requires:
-      visible: [contacts_list]
+      visible: [state_contacts_list__populated]
     expect:
       count: {of: "btn_receipt_*", min: 1}
 
@@ -126,7 +129,7 @@ steps:
     expect:
       screen: Contacts
       absent: [sheet_receipt]
-      visible: [contacts_list]
+      visible: [state_contacts_list__populated]
 
   - step_id: search_that_matches_nothing_is_empty_not_error
     title: A search no contact matches renders the empty state
@@ -134,8 +137,8 @@ steps:
       - input: {input_contacts_search: "zz-no-such-contact-zz"}
     expect:
       screen: Contacts
-      visible: [contacts_empty]
-      absent: [contacts_error]
+      visible: [state_contacts_list__empty]
+      absent: [state_contacts_list__error]
 
   - step_id: clearing_the_search_restores_the_list
     title: Clearing the search brings the list back
@@ -143,8 +146,8 @@ steps:
       - input: {input_contacts_search: ""}
     expect:
       screen: Contacts
-      visible: [contacts_list]
-      absent: [contacts_empty]
+      visible: [state_contacts_list__populated]
+      absent: [state_contacts_list__empty]
 
   - step_id: add_contact_is_still_offered_with_a_contact_listed
     title: With a contact already listed, Add contact is in the header
@@ -157,12 +160,12 @@ steps:
       node, CIRISServer#775).
     requires:
       screen: Contacts
-      visible: [contacts_list]
+      visible: [state_contacts_list__populated]
     expect:
       state: populated
       count: {of: "contacts_row_*", min: 1}
       visible: [btn_contacts_add_open]
-      absent: [card_contacts_add, contacts_empty]
+      absent: [card_contacts_add, state_contacts_list__empty]
 
   - step_id: the_add_card_opens_for_a_pasted_code
     title: Add contact opens the card over the populated list, and it takes a pasted code
@@ -170,7 +173,7 @@ steps:
       The populated list is the PREVIOUS step's assertion (a contact row listed
       with the action offered). It is not re-asserted visible here: on a phone
       the open card fills the viewport and the list sits below it, so
-      `contacts_list` is composed but off screen — the Android leg of run
+      `state_contacts_list__populated` is composed but off screen — the Android leg of run
       39151935379 failed on exactly that, for a layout, not a defect.
     do:
       - click: btn_contacts_add_open
@@ -198,14 +201,16 @@ steps:
       CSD-005 §3.1, "every refusal the add can answer": 0.6 takes a V4 contact
       code or node code and refuses everything else by id (a pre-V4 code is 400
       `contacts.code_without_pqc_commitment`; a string that is no code at all
-      is 404 `contacts.unknown_fed_id`). Either way the card shows the refusal
-      and never "already in your contacts".
+      is 404 `contacts.unknown_fed_id`). Either way the outcome line shows the refusal
+      (`txt_contacts_add_refusal`, CSD-005 `add_refusal`) and never an answer.
     do:
       - input: {input_contacts_add_key: "CIRIS-V1-AAAA-BBBB-CCCC-DDDD"}
       - click: btn_contacts_add_submit
+      - wait: txt_contacts_add_refusal
+        wait_ms: 5000
     expect:
-      visible: [contacts_add_refusal]
-      absent: [contacts_add_already]
+      visible: [txt_contacts_add_refusal]
+      absent: [txt_contacts_add_answered]
 
   - step_id: a_code_from_a_newer_ciris_says_update
     title: A code in a format newer than this CIRIS says to update, not that it came through broken
@@ -216,12 +221,18 @@ steps:
       CIRIS to add this contact." (`mobile.contacts_code_newer`), because a
       person told the code "didn't come through whole" pastes it again forever.
     do:
+      # Close the previous step's line first, so the line waited for is this submit's answer and not the last one
+      # (Android, run 50589543801, read the newer-format line under the checksum's step).
+      - click: btn_contacts_result_dismiss
+      - scroll_to: btn_contacts_add_submit
       - input: {input_contacts_add_key: "CIRIS-V5-AAAA-BBBB-CCCC-DDDD"}
       - click: btn_contacts_add_submit
+      - wait: txt_contacts_add_refusal
+        wait_ms: 5000
     expect:
-      visible: [contacts_add_refusal]
-      absent: [contacts_add_already]
-      text: {contacts_add_refusal: "newer version of CIRIS"}
+      visible: [txt_contacts_add_refusal]
+      absent: [txt_contacts_add_answered]
+      text: {txt_contacts_add_refusal: "newer version of CIRIS"}
 
   - step_id: a_truncated_code_keeps_its_line
     title: A V4 code whose checksum fails still says it did not come through whole
@@ -230,11 +241,17 @@ steps:
       the code was cut or changed on the way, and the node's
       `contacts.malformed_code` line stands.
     do:
+      # Close the previous step's line first, so the line waited for is this submit's answer and not the last one
+      # (Android, run 50589543801, read the newer-format line under the checksum's step).
+      - click: btn_contacts_result_dismiss
+      - scroll_to: btn_contacts_add_submit
       - input: {input_contacts_add_key: "CIRIS-V4-AAAA-BBBB-CCCC-DDDD"}
       - click: btn_contacts_add_submit
+      - wait: txt_contacts_add_refusal
+        wait_ms: 5000
     expect:
-      visible: [contacts_add_refusal]
-      text: {contacts_add_refusal: "come through whole"}
+      visible: [txt_contacts_add_refusal]
+      text: {txt_contacts_add_refusal: "come through whole"}
 
   - step_id: an_existing_contact_added_by_federation_id_is_that_contact
     title: Adding a listed person by their federation ID is "already in your contacts", not a second pending row
@@ -245,11 +262,20 @@ steps:
       (${PEER_KEY_ID}); pasting that key resolves to the listed contact on the
       person key, with no request and no pending row, and no line names a urn.
     do:
+      # On a phone the last refusal's line and the Groups section push the card's field under the fold (Android, run
+      # 50586938405): Close the line first, then bring the field and Add on screen before typing.
+      - click: btn_contacts_result_dismiss          # the line the previous step asserted
+      - scroll_to: btn_contacts_add_submit
       - input: {input_contacts_add_key: "${PEER_KEY_ID}"}
       - click: btn_contacts_add_submit
+      - wait: txt_contacts_add_answered
+        wait_ms: 5000
     expect:
-      visible: [contacts_add_already]
-      absent: [contacts_add_refusal, contacts_add_pending]
+      # The one outcome line (CSD-005 `add_answered`, was contacts_add_already / contacts_add_pending): its words say
+      # which answer, "Already in your contacts", never the pending line's "isn't a contact yet".
+      visible: [txt_contacts_add_answered]
+      absent: [txt_contacts_add_refusal]
+      text: {txt_contacts_add_answered: "Already in your contacts"}
 
   - step_id: the_code_card_is_reachable_from_the_header
     title: Share my contact code opens from the People header

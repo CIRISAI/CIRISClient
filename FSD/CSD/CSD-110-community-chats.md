@@ -1,9 +1,9 @@
 # CSD-110 — Chats (every conversation the person is in, the first page of the app)
 
 **CSD**: CSD-110 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the route-coverage gate (#111); rewritten 2026-12-14 as the Chats list by the client lead's decision on CSD-149 §6.3, 5 (CIRISClient#385, #382)
-**Covers**: under the destinations shell (CSD-149), the list the Chats destination opens on, which is where the app opens: `ChatsScreen` (`ui/screens/ChatsScreen.kt`) over `ChatsViewModel`, drawn for `Screen.CommunityChats` only under `CIRIS_VARIANT_SHELL=destinations` (CIRISClient#382). The default build still draws the grid's screen for `Screen.CommunityChats` and its sibling `Screen.AffiliationsChats`: one composable, `CommunityChatsScreen` (`ui/screens/CommunitiesScreens.kt`), over the tier's `CommunitiesViewModel`, the rooms of one tier. Both files are this card's; §6 declares where the default build is behind it.
+**Covers**: under the destinations shell (CSD-149), the list the Chats destination opens on, which is where the app opens: `ChatsScreen` (`ui/screens/ChatsScreen.kt`) over `ChatsViewModel`, drawn for `Screen.CommunityChats` in the destinations shell (CIRISClient#382), which every app draws since CIRISClient#547 (CSD-149 §2.7). The old grid, drawn only under the test-mode `CIRIS_VARIANT_SHELL=circles` until phase 2 deletes it, still draws its own screen for `Screen.CommunityChats` and its sibling `Screen.AffiliationsChats`: one composable, `CommunityChatsScreen` (`ui/screens/CommunitiesScreens.kt`), over the tier's `CommunitiesViewModel`, the rooms of one tier. Both files are this card's; §6 declares where the grid is behind it.
 **Reads with**: CSD-149 (the frame it is drawn in, and the rule of §2.4 it follows), CSD-091 (the chat a row opens), CSD-008 (notes to self, a row here), CSD-010 (the agent's conversation, a row here), CSD-106 and CSD-109 (invitations and contact requests, under Waiting for you), CSD-094 (a device asking to join, under Waiting for you), CSD-005 (the people New chat picks from), CSD-103 (who is in each room), CSD-102 (founding a group)
-**Flow**: none of its own yet. Arm B of `chat_with_person` walks this card (the journey `chat_with_person_destinations`: `CIRIS_VARIANT_SHELL=destinations ciris-harness plan chat_with_person_destinations --mode node`); its runs are in `docs/ux-baseline/predicted.md`
+**Flow**: none of its own yet. Arm B of `chat_with_person` walks this card (the journey `chat_with_person_destinations`: `ciris-harness plan chat_with_person_destinations --mode node`, the default shell since CIRISClient#547); its runs are in `docs/ux-baseline/predicted.md`
 
 ```yaml csd:stage
 stage: building
@@ -11,11 +11,11 @@ day_one: true
 owner: CIRISClient
 ```
 
-> **The list is built behind a test-mode variant; the default build is behind
-> this card on purpose.** Under `CIRIS_VARIANT_SHELL=destinations` the merged
-> list, its filter, its pills and New chat are drawn (`ChatsScreen.kt`).
-> Waiting for you is not built in either. Without the variant the app draws
-> the rooms of one tier, as before. §6 declares each difference, and each gap
+> **The list is what every app draws** (CIRISClient#547, the destinations shell
+> made the default, CSD-149 §2.7): the merged list, its filter, its pills and
+> New chat (`ChatsScreen.kt`). Waiting for you is not built in either shell.
+> The old grid, drawn only under the test-mode `CIRIS_VARIANT_SHELL=circles`
+> until phase 2 deletes it, draws the rooms of one tier, as before. §6 declares each difference, and each gap
 > stays open until the destinations shell is the default (CSD-149 §6.1).
 
 ## 1. Mission (why)
@@ -390,7 +390,7 @@ from `CommunityTags` constants and builders, and each old tag is claimed under
 | `txt_community_chats_two_people.<room>`, `txt_community_chats_room_people.<room>` | the row's meta line (`chatPeople`), drawn with no tag of its own |
 | every other instance | not drawn by the default build (§6) |
 
-`ChatsScreen.kt`, the list under the variant, draws the derived tags as they
+`ChatsScreen.kt`, the list in the destinations shell, draws the derived tags as they
 are, keyed by the room's id (its last part), the notes room's, or the person's
 key (`.$key`, claimed under `was:`). A block's own tag carries its state as its
 value (`state_community_chats_rooms` says `populated`), and the state's own tag
@@ -621,7 +621,7 @@ instances:
 
 ```yaml csd:acts
 acts:
-  # The list asks by itself when it opens (`LaunchedEffect`) and, under the variant, again every 10 s while it is on
+  # The list asks by itself when it opens (`LaunchedEffect`) and again every 10 s while it is on
   # screen (`ChatsViewModel.poll`, People's interval); the Kotlin also offers the press. The model writes all three as
   # this press. NOTE: the model's `ask` drops the old answer, so as modelled a read empties the list; the quiet 10 s
   # read keeps the rows, and one that fails changes nothing (gap `poll-keeps-answer`; a model limit, CSD5 section 6,
@@ -822,7 +822,7 @@ the merged list, the filter, Waiting for you and New chat (§6).
 3. A room of more than two opens by its id, never through `POST /v1/chat`
    (`UserChatViewModelTest` pins the chat side).
 
-**The list (under the variant).** `ChatsListTest` (desktopTest) holds, on the
+**The list.** `ChatsListTest` (desktopTest) holds, on the
 pure `ChatsList` and on `ChatsViewModel` over a fake node: a chat of two, a
 room and the notes row are rows of one list in order of title, and the notes
 room is never a second row; the AI assistant's row only where one is attached
@@ -851,11 +851,11 @@ the node's. Answering a waiting thing — its card's.
 ## 6. Delta: card vs code
 
 Every place the code does not do what this card says. The list this card
-describes is drawn under `CIRIS_VARIANT_SHELL=destinations` (`ChatsScreen.kt`,
-CIRISClient#382); the default build draws the rooms list of one tier. A gap
-whose pattern is the default build's code stays open until the destinations
-shell is the default and that code is deleted (CSD-149 §6.1): closing it under
-a test-mode variant would claim something a release build does not do. Each
+describes is drawn by the destinations shell (`ChatsScreen.kt`, CIRISClient#382),
+every app's shell since CIRISClient#547; the old grid, drawn only under the
+test-mode `CIRIS_VARIANT_SHELL=circles`, draws the rooms list of one tier. A gap
+whose pattern is the grid's code stays open until that code is deleted (phase 2
+of #547; CSD-149 §6.1): a release build still carries it. Each
 entry says which build it is about.
 
 ### 6.1 Where this card and CSD-149 differ
@@ -900,54 +900,54 @@ the circle alone, because the row's title is the group's name. Both are proposed
   open_while: 'body = s\("community_read_failed_body"\),'
 - id: poll-keeps-answer
   card: 'a re-read is pending until the node answers, and each read is drawn in its own state while it is (CSD/5 L3)'
-  code: 'under the variant the list reads itself again every 10 s with the rows kept while the read is out, and a quiet read that fails changes nothing: a list that went stale says so only at the next read the person asks for'
+  code: 'the list reads itself again every 10 s with the rows kept while the read is out, and a quiet read that fails changes nothing: a list that went stale says so only at the next read the person asks for'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ChatsViewModel.kt
   open_while: 'private fun <T> quiet\('
 - id: chats-one-list
   card: 'one list of every conversation the person is in, across circles, and the app opens on it (CSD-149 section 2.2)'
-  code: 'under CIRIS_VARIANT_SHELL=destinations ChatsScreen.kt draws it; the default build does not: its screen lists the rooms of one tier and is placed in the Chats tab of Communities and affiliations only'
+  code: 'ChatsScreen.kt draws it in the destinations shell, which every app draws since CIRISClient#547; the old grid, drawn only under the test-mode CIRIS_VARIANT_SHELL=circles until phase 2 deletes it, does not: its screen lists the rooms of one tier and is placed in the Chats tab of Communities and affiliations only'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/CirclesNav.kt
   open_while: 'Placement\(NavSurface\.CommunityChats, Tab\.CHATS'
   blocked_on: 'CIRISClient#382'
 - id: chats-self-room-listed
   card: 'the room the notes answer names in self_rooms is the notes-to-self row, drawn once; it is never also drawn as a room (section 2.0)'
-  code: 'under CIRIS_VARIANT_SHELL=destinations ChatsScreen.kt draws it; the default build does not: its rooms list reads no notes answer, so on a 0.6 node the notes room is listed as a community of one (roomsFor, CIRISServer#1027)'
+  code: 'ChatsScreen.kt draws it in the destinations shell, which every app draws since CIRISClient#547; the old grid, drawn only under the test-mode CIRIS_VARIANT_SHELL=circles until phase 2 deletes it, does not: its rooms list reads no notes answer, so on a 0.6 node the notes room is listed as a community of one (roomsFor, CIRISServer#1027)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
   open_until: 'selfRooms'
   blocked_on: 'CIRISClient#382'
 - id: chats-notes-and-agent-are-rows
   card: 'notes to self (one row whenever the notes read answered, with no notes too) and the AI assistant''s conversation are rows of this list (section 2.0)'
-  code: 'under CIRIS_VARIANT_SHELL=destinations ChatsScreen.kt draws it; the default build does not: there Notes and Interact are reached only as screens of their own, placed in the Chats tab of Just me'
+  code: 'ChatsScreen.kt draws it in the destinations shell, which every app draws since CIRISClient#547; the old grid, drawn only under the test-mode CIRIS_VARIANT_SHELL=circles until phase 2 deletes it, does not: there Notes and Interact are reached only as screens of their own, placed in the Chats tab of Just me'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/CirclesNav.kt
   open_while: 'Placement\(NavSurface\.Notes, Tab\.CHATS'
   blocked_on: 'CIRISClient#382'
 - id: chats-scope-pill
   card: 'every row draws its circle as a ScopePill, with its group, whatever filter is picked'
-  code: 'under CIRIS_VARIANT_SHELL=destinations ChatsScreen.kt draws it; the default build does not: its room row draws its name and its count of people, and no row carries a circle'
+  code: 'ChatsScreen.kt draws it in the destinations shell, which every app draws since CIRISClient#547; the old grid, drawn only under the test-mode CIRIS_VARIANT_SHELL=circles until phase 2 deletes it, does not: its room row draws its name and its count of people, and no row carries a circle'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
   open_until: 'scope_community_chats_'
   blocked_on: 'CIRISClient#385'
 - id: chats-circle-filter
   card: 'a filter row above the list, All then one per circle, local: it asks nothing and sends nothing'
-  code: 'under CIRIS_VARIANT_SHELL=destinations ChatsScreen.kt draws it; the default build does not: there the circle is chosen before the list, in the shell''s bar, and the list has no filter'
+  code: 'ChatsScreen.kt draws it in the destinations shell, which every app draws since CIRISClient#547; the old grid, drawn only under the test-mode CIRIS_VARIANT_SHELL=circles until phase 2 deletes it, does not: there the circle is chosen before the list, in the shell''s bar, and the list has no filter'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
   open_until: 'opt_community_chats_filter'
   blocked_on: 'CIRISClient#385'
 - id: chats-newest-first
   card: 'one order for every row, a chat between two people in it like any other, with the rule stated above the rows: by name while no node serves a last-message time, newest first with the row''s time once one does (section 2.0)'
-  code: 'under CIRIS_VARIANT_SHELL=destinations ChatsScreen.kt draws it; the default build does not: it lists the communities first under "Your communities", then the chats between two people under "People", each by name, and states no rule'
+  code: 'ChatsScreen.kt draws it in the destinations shell, which every app draws since CIRISClient#547; the old grid, drawn only under the test-mode CIRIS_VARIANT_SHELL=circles until phase 2 deletes it, does not: it lists the communities first under "Your communities", then the chats between two people under "People", each by name, and states no rule'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
   open_while: 'compareBy<CommunityRoom> \{ it\.isTwoPersonChat \}'
   blocked_on: 'CIRISClient#382'
 - id: chats-empty-from-one-read
   card: 'one sentence for nothing, drawn only when every read behind the list answered with nothing, naming the filter'
-  code: 'under CIRIS_VARIANT_SHELL=destinations ChatsScreen.kt draws it; the default build does not: there the rooms read alone draws community_empty ("You are not in any community yet")'
+  code: 'ChatsScreen.kt draws it in the destinations shell, which every app draws since CIRISClient#547; the old grid, drawn only under the test-mode CIRIS_VARIANT_SHELL=circles until phase 2 deletes it, does not: there the rooms read alone draws community_empty ("You are not in any community yet")'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
   open_while: 'emptyMessage = s\("community_empty\$tierKey"\)'
   blocked_on: 'CIRISClient#382'
 - id: chats-waiting-above
   card: 'Waiting for you above the list: invitations, contact requests and devices asking to join, each with its pill, a count only when every read answered'
-  code: 'not built in either build. The community inbox (CSD-106) is drawn at the top of the list with Accept and Decline on the row: every room''s invitations under the variant, one tier''s in the default build. No section, no pills, no count; an invitation to a two-person chat (answered on People, with the contact), an invitation to a household, contact requests and devices are not drawn here, and the list asks neither GET /v1/self/add-device nor a count'
+  code: 'not built in either build. The community inbox (CSD-106) is drawn at the top of the list with Accept and Decline on the row: every room''s invitations in the destinations shell, one tier''s on the old grid (CIRIS_VARIANT_SHELL=circles). No section, no pills, no count; an invitation to a two-person chat (answered on People, with the contact), an invitation to a household, contact requests and devices are not drawn here, and the list asks neither GET /v1/self/add-device nor a count'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
   open_while: 'InvitationsInbox\(inv, InboxInvite\.KIND_COMMUNITY'
   blocked_on: 'CIRISClient#385'
@@ -959,13 +959,13 @@ the circle alone, because the row's title is the group's name. Both are proposed
   blocked_on: 'CIRISClient#385'
 - id: chats-new-chat
   card: 'New chat on the list: pick a person; an existing conversation opens, a new one meets the sheet'
-  code: 'under CIRIS_VARIANT_SHELL=destinations ChatsScreen.kt draws it; the default build does not: there a chat with a person starts only from that person''s row on People (CSD-005 Open chat)'
+  code: 'ChatsScreen.kt draws it in the destinations shell, which every app draws since CIRISClient#547; the old grid, drawn only under the test-mode CIRIS_VARIANT_SHELL=circles until phase 2 deletes it, does not: there a chat with a person starts only from that person''s row on People (CSD-005 Open chat)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
   open_until: 'btn_community_chats_new_chat'
   blocked_on: 'CIRISClient#382'
 - id: chats-start-without-sheet
   card: 'starting a chat with a new person meets a sheet that says who will see it, before POST /v1/chat founds it (the ruling on CIRISConstitution#278)'
-  code: 'New chat on the variant''s list founds it from the sheet''s confirm. Every other way in still founds it with no sheet: the chat screen sends POST /v1/chat when it opens (People''s Open chat, and again after the sheet, where the node answers with the room that exists)'
+  code: 'New chat on the list founds it from the sheet''s confirm. Every other way in still founds it with no sheet: the chat screen sends POST /v1/chat when it opens (People''s Open chat, and again after the sheet, where the node answers with the room that exists)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/UserChatViewModel.kt
   open_while: 'callTyped\("startChat"\)'
   blocked_on: 'CIRISClient#385'

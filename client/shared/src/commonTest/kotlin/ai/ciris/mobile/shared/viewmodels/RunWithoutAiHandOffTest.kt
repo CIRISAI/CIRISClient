@@ -39,7 +39,10 @@ import kotlin.test.assertTrue
  */
 class RunWithoutAiHandOffTest {
 
-    private val pin = "http://127.0.0.1:8080"
+    // An operator's pin on a custom port. It was the launcher's :8080 (the agent); since CIRISServer#1041
+    // an address on the assistant's port IS its node (:4243), so that pin no longer differs from the
+    // hand-off and #52's rule is held here with a pin that still does.
+    private val pin = "http://127.0.0.1:4343"
     private val node = "http://$LOOPBACK_HOST:4243"
     private val made = mutableListOf<SetupViewModel>()
     private lateinit var api: CIRISApiClient
@@ -171,5 +174,14 @@ class RunWithoutAiHandOffTest {
         assertEquals(pin, CIRISApiClient.reconcileLocalNode { false })
         assertEquals(pin, CIRISApiClient.LOCAL_NODE_URL, "nothing has been learnt")
         assertEquals(node, CIRISApiClient.handOffUrl)
+    }
+
+    @Test
+    fun theLaunchersPinOnTheAssistantIsAlreadyTheNode() = runBlocking {
+        // CIRISServer#1041: the launcher's CIRIS_NODE_URL=:8080 is the node on :4243 from the start,
+        // so a run-without-AI hand-off has nothing to move.
+        CIRISApiClient.setLocalNodeUrl("http://127.0.0.1:8080", explicit = true)
+        assertEquals(node, CIRISApiClient.LOCAL_NODE_URL)
+        assertEquals(node, CIRISApiClient("http://127.0.0.1:8080", null).baseUrl)
     }
 }

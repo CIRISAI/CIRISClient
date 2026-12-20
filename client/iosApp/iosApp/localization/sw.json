@@ -300,6 +300,7 @@
       "node_code_missing": "dai la ROOT la matumizi ya kwanza lazima libainishe utambulisho wa nodi hii: toa `node_code` (CIRIS-V1-...) au `key_id` + `pubkey_ed25519_base64`",
       "owner_binding_missing": "dai la ROOT la matumizi ya kwanza lazima libebe `owner_binding` kamili (bahasha ya delegates_to iliyotiwa saini na mtumiaji + saini + key_id + pubkeys)",
       "owner_binding_rejected": "Nodi hii ilikataa kiunganisho cha umiliki, kwa hivyo haikudaiwa.",
+      "owned_by_another": "Kifaa hiki tayari ni cha mtu mwingine. Ni mmiliki wake pekee anayeweza kukidai.",
       "store_unavailable": "Nodi hii haikuweza kufikia hifadhi yake, kwa hivyo hakuna kilichodaiwa. Jaribu tena baadaye kidogo.",
       "wrong_node": "NodeCode uliyotoa haufanani na utambulisho wa nodi hii — huenda umefika kwenye nodi isiyo sahihi"
     },
@@ -4947,6 +4948,7 @@
     "status_agent_ready_timeout": "Msaidizi wa AI bado anaanza; inaendelea hata hivyo",
     "reset_still_running": "Data ya ndani imefutwa. CIRIS katika {address} bado inaendeshwa na hali yake ya awali — ianzishe upya ili kukamilisha kuweka upya.",
     "version_mismatch_banner": "Kifaa hiki kinaendesha CIRIS v{server}; programu ilijengwa kwa ajili ya v{client}. Usasishaji unapendekezwa.",
+    "node_too_old_for_app": "Programu hii inahitaji CIRIS mpya zaidi kwenye kifaa hiki. Sasisha CIRIS hapa, kisha ufungue programu tena.",
     "startup_runtime_ready": "CIRIS iko tayari",
     "consent_partnership_submitted": "Ombi lako la ushirikiano limetumwa kwa ajili ya mapitio.",
     "consent_partnership_declined": "Ombi lako la ushirikiano limekataliwa.",

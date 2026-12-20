@@ -286,7 +286,7 @@ leaves out that the offer to force is drawn by the code only after `self.release
 ```yaml csd:code_gaps
 - id: add-is-the-grids-press
   card: 'the model draws `add` in every state: a press on this page that leaves for CSD-094''s card (section 2.1). That is today''s grid. Under the destinations shell the page has no such press: CSD-094''s card is drawn on it and "Add a device" is that card''s `device_open` (section 2, decided 2026-12-18)'
-  code: 'under CIRIS_VARIANT_SHELL=destinations the page draws CSD-094''s card and CSD-095''s held changes and no btn_my_devices_add; on the grid it draws btn_my_devices_add, which opens Screen.IdentityManagement. The model''s `add` goes, and CSD-094 is composed on this page in the model, when the destinations shell is the default'
+  code: 'in the destinations shell (every app''s since CIRISClient#547) the page draws CSD-094''s card and CSD-095''s held changes and no btn_my_devices_add; on the old grid (CIRIS_VARIANT_SHELL=circles, test mode only) it draws btn_my_devices_add, which opens Screen.IdentityManagement. The model''s `add` goes, and CSD-094 is composed on this page in the model, when the grid is deleted (phase 2 of #547)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MyDevicesScreen.kt
   open_while: 'DevicesPagePart\.ADD_LINK in parts'
   blocked_on: 'CIRISClient#385'

@@ -10,11 +10,12 @@ description: >-
   NOT asserted: the row's line ("Two people") and which heading it is under.
   The headings carry no tag, and what a row's tag says to the tree has not been
   read on a running app.
-# Floor: btn_community_chats_refresh is a literal in CommunityTags
-# (ui/screens/CommunitiesScreens.kt) and the row is CommunityTags.chatRow
-# ("community_chat_row_" + the room's id). Tied to the client that carries the
-# rule, so the two flows run on the same builds.
-client: ">0.6.14"
+# Floor: btn_community_chats_refresh and the row's tag (`row_community_chats_room.` + the room's key,
+# CommunityTags.slug) are ChatsScreen.kt's (ui/screens/ChatsScreen.kt), the Chats list every app draws since
+# CIRISClient#547. The old grid's list (CommunityChatsScreen, the test-mode CIRIS_VARIANT_SHELL=circles) tags its rows
+# `community_chat_row_<id>`, and this flow is refused there by its shell.
+client: ">0.6.15"
+shell: destinations
 # ${ROOM_ID} is the two-person chat the fixture founded and the leg accepted.
 fixture: two_node
 
@@ -22,15 +23,14 @@ steps:
   - step_id: the_chat_is_on_chats
     title: Chats lists the chat with the other person
     description: >-
-      Entry: circle_global_communities -> tab_chats (derived by nav_map). The
-      list the screen read at sign-in can predate the fixture's chat, so the
-      step refreshes first.
+      Entry: none; the app opens on Chats (CSD-149 section 2.11, derived by
+      nav_map). The list the screen read at sign-in can predate the fixture's
+      chat, so the step refreshes first.
     requires:
       screen: CommunityChats
     do:
       - click: btn_community_chats_refresh
-      - wait: "community_chat_row_${ROOM_ID}"
+      - wait: "row_community_chats_room.${ROOM_ID}"
         wait_ms: 5000
     expect:
-      state: populated
-      visible: ["community_chat_row_${ROOM_ID}"]
+      visible: ["row_community_chats_room.${ROOM_ID}"]

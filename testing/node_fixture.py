@@ -112,9 +112,30 @@ CONFIGURED_SETUP = {
 # The health envelope is left exactly as the real node reports it: this is a
 # genuinely bare node that has simply completed its wizard.
 NODE_REWRITES = {"/v1/setup/status": CONFIGURED_SETUP}
+
+
+@dataclass(frozen=True)
+class ListAppend:
+    """A rewrite that adds values to a list member instead of replacing members."""
+
+    member: str
+    values: tuple
+
+
+# A node with an answering assistant names this feature (CIRISServer 0.7.4,
+# #1041): it forwards every route it does not serve to the assistant. The app
+# sends every route to the node, and on an install with an AI assistant it
+# refuses a node that does not name the feature (`NodeRoutes.agentRoutesGate`,
+# `screen_node_too_old_for_app`). The real node behind the facade is bare, so
+# it does not name it; an agent corner that folds a brain onto health and
+# leaves the feature out presents an agent install on an older node, and the
+# correct client verdict for that is the refusal, not a start. An agent
+# presents all three, or it is not a 0.7.4 agent.
+FORWARDS_AGENT_ROUTES = ListAppend("features", ("node:forwards-agent-routes",))
 AGENT_REWRITES = {
     "/v1/system/health": BRAIN_MERGE,
     "/v1/setup/status": CONFIGURED_SETUP,
+    "/v1/federation/conformance": FORWARDS_AGENT_ROUTES,
 }
 # Folded, CONFIGURED, and not answering yet.
 #
@@ -317,7 +338,14 @@ class _FacadeHandler(BaseHTTPRequestHandler):
             try:
                 doc = json.loads(payload)
                 data = doc.get("data")
-                if isinstance(data, dict):
+                if isinstance(merge, ListAppend):
+                    # Both envelopes exist: bare, and `{"data": ...}` (CapabilityWire.parse).
+                    root = data if isinstance(data, dict) else doc
+                    have = root.get(merge.member)
+                    have = list(have) if isinstance(have, list) else []
+                    root[merge.member] = have + [v for v in merge.values if v not in have]
+                    payload = json.dumps(doc).encode()
+                elif isinstance(data, dict):
                     data.update(merge)
                     payload = json.dumps(doc).encode()
             except (json.JSONDecodeError, AttributeError):

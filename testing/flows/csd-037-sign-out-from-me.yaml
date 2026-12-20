@@ -1,0 +1,64 @@
+csd: CSD-037
+flow: csd_037_sign_out_from_me
+title: Me › ID offers Sign out, confirms first, and signs back in
+description: >-
+  CSD-037 §3 in the destinations shell (CIRISClient#547), every app's shell
+  since 0.6.16. There is no My things there: sign-out is `btn_logout` on the
+  ID entry's page (Me › ID, Screen.IdentityManagement), on every install. It
+  opens the same ConfirmSheet My things did (`sheet_sign_out`, three facts),
+  and only the confirm signs out, through SignOut, the one sign-out, landing
+  on Login. The flow then signs back in the way the third fact says, so it
+  leaves the session as it found it for the flows after it.
+  NOT asserted: that the node revoked the token (CSD-022 §3's logout route);
+  the client's half is pinned by SignOutOnEveryInstallTest.
+# Floor: the confirm in front of btn_logout ships in 0.6.16 (CIRISClient#593); btn_logout, sheet_sign_out and its
+# facts are literals in IdentityManagementScreen.kt and ui/shell/SignOutConfirm.kt (ConfirmSheet, tagPrefix sign_out).
+client: ">=0.6.16"
+shell: destinations
+cleanup:
+  - click: btn_sign_out_cancel
+    when: sheet_sign_out
+
+steps:
+  - step_id: sign_out_asks_first
+    title: Sign out on Me › ID opens the confirm with its three facts, and signs nothing out yet
+    requires:
+      screen: IdentityManagement
+    do:
+      - click: btn_logout
+      - wait: sheet_sign_out
+        wait_ms: 5000
+    expect:
+      visible: [sheet_sign_out, sign_out_fact_1, sign_out_fact_2, sign_out_fact_3,
+                btn_sign_out_confirm, btn_sign_out_cancel]
+      absent: [btn_local_login, btn_login_submit]
+
+  - step_id: confirming_signs_out_to_login
+    title: Confirm signs out and lands on Login
+    do:
+      - click: btn_sign_out_confirm
+      - wait: btn_local_login
+        wait_ms: 5000
+    expect:
+      screen: Login
+      visible: [btn_local_login]
+      absent: [sheet_sign_out]
+
+  - step_id: signing_back_in_the_same_way
+    title: Signing back in the same way lands on Chats again
+    description: >-
+      The harness's own owner (run_platform's --username/--password defaults,
+      which the matrix never overrides). This is the third fact, driven. The
+      app opens on Chats (CSD-149 section 2.2).
+    do:
+      - click: btn_local_login
+      - wait: input_username
+        wait_ms: 5000
+      - input: {input_username: "qaadmin"}
+      - input: {input_password: "QaAdmin!2345"}
+      - click: btn_login_submit
+      - wait: btn_community_chats_new_chat
+        wait_ms: 15000
+    expect:
+      screen: CommunityChats
+      absent: [btn_local_login, btn_login_submit]

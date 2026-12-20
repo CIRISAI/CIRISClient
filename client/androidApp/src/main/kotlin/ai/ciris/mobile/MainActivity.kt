@@ -300,8 +300,10 @@ class MainActivity : ComponentActivity() {
         // ciris-server answers on :8080, not the :4243 the constant used to
         // hardcode — so every federation call site named a port nothing here
         // listens on. Declared before the client exists.
-        CIRISApiClient.setLocalNodeUrl("http://localhost:8080")
-        apiClient = CIRISApiClient("http://localhost:8080")
+        // ONE BASE, THE NODE (CIRISServer#1041; server 0.7.4): the node forwards the AI assistant's
+        // routes, billing included. Nothing is sent to :8080.
+        CIRISApiClient.setLocalNodeUrl("http://127.0.0.1:4243")
+        apiClient = CIRISApiClient("http://127.0.0.1:4243")
 
         billingManager = BillingManager(
             context = this,
@@ -504,7 +506,7 @@ class MainActivity : ComponentActivity() {
 
     private suspend fun checkServerOnce(): Boolean = withContext(Dispatchers.IO) {
         try {
-            val url = URL("http://localhost:8080/v1/system/health")
+            val url = URL("http://127.0.0.1:4243/v1/system/health")
             val connection = url.openConnection() as HttpURLConnection
             connection.connectTimeout = 2000
             connection.readTimeout = 2000

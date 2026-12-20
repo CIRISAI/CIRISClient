@@ -18,6 +18,12 @@ description: >-
 # (the three steps this file carried until then, in git history).
 client: ">=0.5.225"
 
+# A DRAFT SINCE 0.6.16 (CIRISClient#547): the household roster is reached only from Family > People on the old grid
+# (the test-mode CIRIS_VARIANT_SHELL=circles), and the suite counts a refused flow as an error. In the destinations
+# shell a household is a group's page (CSD-103 gap `households-on-this-page`), and GET /v1/communities lists none, so
+# no household is reachable there; households are declared unreachable for the retired 0.5 mesh. It goes with the
+# grid in phase 2, or comes back when a node serves households.
+shell: circles
 steps:
   - step_id: the_roster_says_households_are_not_on_this_node
     title: The roster names the gate, and offers nothing that needs a household

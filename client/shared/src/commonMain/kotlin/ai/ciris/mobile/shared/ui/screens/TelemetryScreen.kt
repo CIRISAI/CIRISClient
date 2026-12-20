@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.AuthType
 import ai.ciris.mobile.shared.models.ExportDestination
@@ -129,7 +130,7 @@ fun TelemetryScreen(
             )
         }
     ) { paddingValues ->
-        val listState = rememberLazyListState()
+        val listState = rememberTestableLazyListState(name = "telemetry_list")
 
         Box(
             modifier = modifier

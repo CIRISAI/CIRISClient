@@ -1,8 +1,8 @@
 """A run spec's iOS leg on THIS Mac's simulator, through the same engine and the same app recipe as the CI leg.
 
     python3 -m testing.gate.local_ios capture_all --capture clips
-    python3 -m testing.gate.local_ios ux_before_chat --capture clips --server v0.6.13
-    python3 -m testing.gate.local_ios capture_all --variant CIRIS_VARIANT_SHELL=destinations --keep-simulator
+    python3 -m testing.gate.local_ios ux_before_chat --capture clips --server v0.6.13 --variant CIRIS_VARIANT_SHELL=circles
+    python3 -m testing.gate.local_ios capture_all --keep-simulator
     python3 -m testing.gate.local_ios --build-only
 
 WHY (the owner, 2026-12-14: "Use a local simulator for ios"). GitHub's hosted macOS runners are scarce, and nobody

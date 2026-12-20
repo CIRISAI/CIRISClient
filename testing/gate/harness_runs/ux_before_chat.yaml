@@ -1,10 +1,16 @@
+# SINCE CIRISClient#547 (0.6.16) THE APP DRAWS CSD-149'S DESTINATIONS SHELL. The grid this spec records is drawn
+# only under the test-mode variant CIRIS_VARIANT_SHELL=circles, so it runs as a recording with that variant: in CI as
+# an A/B whose arm B is the grid (`-f ab_variant=CIRIS_VARIANT_SHELL=circles`; read arm B's record), and on this Mac
+# with the variant in the environment (`CIRIS_VARIANT_SHELL=circles ciris-harness plan ...`, or local_ios
+# `--variant CIRIS_VARIANT_SHELL=circles`). Without it the app opens on Chats and the shell part plans that shell.
+#
 # The "before" of acceptance task 3 (CIRISClient#385): a person finds their chat with a person and sends a message,
 # on the app as it is, on a real node, filmed. The task is the journey `chat_with_person`
 # (testing/gate/case_overlays/destinations/chat_with_person.yaml), planned and driven by the engine
 # (CIRISHarness docs/reference.md, "Journeys").
 #
 #     gh workflow run harness-five-platform.yml -f spec=ux_before_chat -f platforms="linux android" \
-#        -f capture=clips -f server_version=v0.7.3 -f duration_minutes=25
+#        -f capture=clips -f server_version=v0.7.4 -f duration_minutes=25
 #
 # WHAT A LEG DOES. The device's destination is a journey, so the leg first runs the first run that makes the app
 # owned (the journey's `owned_by:`, `new_id` on a device with no agent), unfilmed, with its own record

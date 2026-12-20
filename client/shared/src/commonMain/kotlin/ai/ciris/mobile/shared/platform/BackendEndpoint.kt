@@ -38,7 +38,11 @@ data class BackendEndpoint(
      * would have silently broken the other, so the port and the path are shared
      * and the host stays where the constraint lives.
      */
-    fun baseUrl(host: String): String = "http://$host:$port"
+    /**
+     * Where this backend is reached: always the node (CIRISServer#1041; server 0.7.4). The AI
+     * assistant's endpoint names its port, and its node on the same host is what the app asks.
+     */
+    fun baseUrl(host: String): String = NodeRoutes.baseFor("http://$host:$port")
 
     fun healthUrl(host: String): String = baseUrl(host) + healthPath
 }
@@ -301,6 +305,7 @@ suspend fun syncBackendFrom(
      * the answer to come from an agent — a node that happens to be listening
      * says `role = "fabric-node"` and does not count.
      */
+    @Suppress("UNUSED_PARAMETER")
     agentAnswers: suspend (String) -> Boolean = { url ->
         runCatching { apiClient.getNodeHealth(url) }
             .map { it.role != "fabric-node" }
@@ -326,25 +331,11 @@ suspend fun syncBackendFrom(
             if (apiClient.baseUrl != url) apiClient.updateBaseUrl(url)
         }
         AGENT_ENDPOINT -> {
-            // THE OTHER HALF OF THE SWITCH (CIRISClient#54). This branch used to
-            // be absent: the function re-pointed the client TOWARD the node and
-            // never toward the brain. On a with-AI install with no CIRIS_NODE_URL
-            // the client therefore lived on Main.kt's :4243 default for good,
-            // and every brain-only route — add provider, list-models,
-            // /v1/system/llm — 404ed against a node that serves none of them.
-            //
-            // PROBE-GATED, NOT ASSUMED. The gate's desktops run a bare node with
-            // no .env, which resolves to AGENT here too; moving them to :8080
-            // unconditionally would aim them at a dead port. So the brain has
-            // to answer first. Nothing on :8080 means nothing changes, and the
-            // gate keeps reporting clientMode=NODE at :4243 exactly as before.
-            val url = endpoint.baseUrl(LOOPBACK_HOST)
-            if (apiClient.baseUrl in loopbackDefaults &&
-                apiClient.baseUrl != url &&
-                agentAnswers(url)
-            ) {
-                apiClient.updateBaseUrl(url)
-            }
+            // NEVER TOWARD THE ASSISTANT (CIRISServer#1041; server 0.7.4). This branch used to move the
+            // client to the AI assistant's :8080 when a brain answered there (CIRISClient#54), because
+            // its routes lived only there. The node now forwards every route it does not serve to a
+            // folded assistant, so the client stays on the node, every route included, and nothing is
+            // probed on :8080. [agentAnswers] is no longer asked.
         }
     }
     return endpoint

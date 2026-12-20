@@ -1,9 +1,15 @@
+# SINCE CIRISClient#547 (0.6.16) THE APP DRAWS CSD-149'S DESTINATIONS SHELL. The grid this spec records is drawn
+# only under the test-mode variant CIRIS_VARIANT_SHELL=circles, so it runs as a recording with that variant: in CI as
+# an A/B whose arm B is the grid (`-f ab_variant=CIRIS_VARIANT_SHELL=circles`; read arm B's record), and on this Mac
+# with the variant in the environment (`CIRIS_VARIANT_SHELL=circles ciris-harness plan ...`, or local_ios
+# `--variant CIRIS_VARIANT_SHELL=circles`). Without it the app opens on Chats and the shell part plans that shell.
+#
 # The "before" of acceptance task 4 (CIRISClient#385): a person adds someone to a group, on the app as it is, on a
 # real node, filmed. The task is the journey `group_member_invited`
 # (testing/gate/case_overlays/destinations/group_member_invited.yaml), planned and driven by the engine.
 #
 #     gh workflow run harness-five-platform.yml -f spec=ux_before_group -f platforms="linux android" \
-#        -f capture=clips -f server_version=v0.7.3 -f duration_minutes=25
+#        -f capture=clips -f server_version=v0.7.4 -f duration_minutes=25
 #
 # What a leg does, and why the stills name acts and answers, are said once, in ux_before_chat.yaml.
 # A PHONE RUNS IT WITH THE AGENT SET UP, ON THE MOCK MODEL (the client lead, 2026-12-14). The phone apps carry the
