@@ -206,6 +206,8 @@ steps:
     do:
       - input: {input_contacts_add_key: "CIRIS-V1-AAAA-BBBB-CCCC-DDDD"}
       - click: btn_contacts_add_submit
+      - wait: txt_contacts_add_refusal
+        wait_ms: 5000
     expect:
       visible: [txt_contacts_add_refusal]
       absent: [txt_contacts_add_answered]
@@ -219,8 +221,14 @@ steps:
       CIRIS to add this contact." (`mobile.contacts_code_newer`), because a
       person told the code "didn't come through whole" pastes it again forever.
     do:
+      # Close the previous step's line first, so the line waited for is this submit's answer and not the last one
+      # (Android, run 50589543801, read the newer-format line under the checksum's step).
+      - click: btn_contacts_result_dismiss
+      - scroll_to: btn_contacts_add_submit
       - input: {input_contacts_add_key: "CIRIS-V5-AAAA-BBBB-CCCC-DDDD"}
       - click: btn_contacts_add_submit
+      - wait: txt_contacts_add_refusal
+        wait_ms: 5000
     expect:
       visible: [txt_contacts_add_refusal]
       absent: [txt_contacts_add_answered]
@@ -233,8 +241,14 @@ steps:
       the code was cut or changed on the way, and the node's
       `contacts.malformed_code` line stands.
     do:
+      # Close the previous step's line first, so the line waited for is this submit's answer and not the last one
+      # (Android, run 50589543801, read the newer-format line under the checksum's step).
+      - click: btn_contacts_result_dismiss
+      - scroll_to: btn_contacts_add_submit
       - input: {input_contacts_add_key: "CIRIS-V4-AAAA-BBBB-CCCC-DDDD"}
       - click: btn_contacts_add_submit
+      - wait: txt_contacts_add_refusal
+        wait_ms: 5000
     expect:
       visible: [txt_contacts_add_refusal]
       text: {txt_contacts_add_refusal: "come through whole"}
