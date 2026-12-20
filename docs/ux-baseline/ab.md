@@ -37,7 +37,7 @@ arm B is the same build with the variant.
   - With an AI assistant: B takes 6 steps against 7 and 1 navigation against 3, with 1.04 s (41%) less of the
     steps' own seconds.
 - **Two defects found in arm B,** both with evidence below:
-  - On a phone, the two-person chat's row on Chats draws no name.
+  - On a phone, the two-person chat's row on Chats draws no name (fixed in 0.6.16, CIRISClient#593).
   - The new phone's add-a-device wizard sends the person to "My things › Devices & keys", a path the destinations
     shell does not have.
 
@@ -196,6 +196,9 @@ The plan of the whole scene (the owner's own first run, the phone's wizard, the 
   - The likely cause is in `ItemRow` (`client/shared/.../ui/primitives/ItemRow.kt`). The trailing pill is measured
     before the weighted column. Inside the column, the chips are measured before the title, which has
     `weight(1f, fill = false)`. So a long circle label plus a chip leaves the title no width.
+  - **Fixed in 0.6.16** (CIRISClient#593): `ItemRow` keeps half the row, at least 120 dp, for the text, and chips
+    wrap under the title. `ItemRowNarrowTest` fails on the measured commit `6bf646da` and passes on the fix. The
+    stills here are of `6bf646da`, before the fix.
 
 ## Task 4: add someone to a group
 
