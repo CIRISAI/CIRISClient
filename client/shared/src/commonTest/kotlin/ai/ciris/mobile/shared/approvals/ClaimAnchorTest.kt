@@ -6,6 +6,9 @@ import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.api.ResolveDeferralData
 import ai.ciris.mobile.shared.api.TicketData
 import ai.ciris.mobile.shared.api.WAStatusData
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -54,6 +57,8 @@ class ClaimAnchorTest {
         val resolves = mutableListOf<List<Any?>>()
         var reads = 0
         var onResolve: () -> Unit = {}
+        /** Runs inside the write, before it is recorded: a test holds the request open here. */
+        var whileResolving: suspend () -> Unit = {}
         var answer: () -> IdentityResolveData = { IdentityResolveData("d1", true, null, "req", "res") }
         override suspend fun fetchWAStatus() = WAStatusData(true, 1, 0, 0, 0.0, null)
         override suspend fun fetchDeferrals(): List<DeferralData> = emptyList()
@@ -66,6 +71,7 @@ class ClaimAnchorTest {
             error("the plain resolve is never used for a base link")
         override suspend fun resolveIdentityDeferral(deferralId: String, resolution: String, guidance: String, subject: ResolveSubject?): IdentityResolveData {
             onResolve()
+            whileResolving()
             resolves += listOf(deferralId, resolution, guidance, subject)
             return answer()
         }
@@ -90,6 +96,29 @@ class ClaimAnchorTest {
         val api = api(pending, anchored)
         assertEquals(ClaimAnchorResult.Anchored("default", "3.0", digestA), anchor(api).run("http://n1"))
         assertEquals(listOf<List<Any?>>(listOf("d-base", "approve", "", ResolveSubject.BaseLinkDigest(digestA))), api.resolves)
+    }
+
+    /**
+     * The wizard's scope ended 22 ms into the write on Android (client 0.6.17): the request never left, the once
+     * guard was set, and every later look said AlreadyRan. The write goes to its answer, and the next look is free.
+     */
+    @Test
+    fun aCallerCancelledDuringTheWriteStillSendsItAndTheNextLookMayApprove() = runBlocking<Unit> {
+        val first = api(pending)
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        first.whileResolving = { entered.complete(Unit); release.await() }
+        val job = launch(Dispatchers.Default) { anchor(first).run("http://n9") }
+        entered.await()
+        job.cancel()
+        release.complete(Unit)
+        job.join()
+        assertTrue(job.isCancelled)
+        assertEquals(1, first.resolves.size, "the approval was sent to its answer although its caller was cancelled")
+        // The next owner session on the same node and digest: still pending there, so it approves; not AlreadyRan.
+        val second = api(pending, anchored)
+        assertEquals(ClaimAnchorResult.Anchored("default", "3.0", digestA), anchor(second).run("http://n9"))
+        assertEquals(1, second.resolves.size)
     }
 
     // csd-case: CSD-147 anchor_result=failed @CSD-083(mode=agent)

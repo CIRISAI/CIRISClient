@@ -4,7 +4,9 @@ import ai.ciris.mobile.shared.api.DeferralData
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -100,15 +102,27 @@ class ClaimAnchor(
             return ClaimAnchorResult.Ambiguous
         }
         val (deferral, proposal) = eligible.single()
-        if (!written.add("$nodeKey|${proposal.digest}")) return ClaimAnchorResult.AlreadyRan
+        val once = "$nodeKey|${proposal.digest}"
+        if (!written.add(once)) return ClaimAnchorResult.AlreadyRan
         val id = deferral.deferralId
         // The write below sends THIS proposal's digest, the one drawn: the digest the agent filed as
         // proposed_base_link.manifest_digest on this deferral, never one computed here.
         onApproving?.invoke(label(proposal.name, proposal.version, proposal.digest), proposal.digest)
         return try {
-            val r = api.resolveIdentityDeferral(id, "approve", "", ResolveSubject.BaseLinkDigest(proposal.digest))
+            // THE WRITE OUTLIVES ITS CALLER. The wizard's scope ends when the app opens after setup, and on
+            // Android that landed 22 ms after this call began: the request never left, the once guard was
+            // already set, and every later look answered AlreadyRan, so the identity stayed unanchored with
+            // nothing to press (CIRISAgent run 50665573472, android; client 0.6.17). The approval is the
+            // owner's and automatic, so it is sent to its answer whatever happens to the screen that asked.
+            val r = withContext(NonCancellable) {
+                api.resolveIdentityDeferral(id, "approve", "", ResolveSubject.BaseLinkDigest(proposal.digest))
+            }
             if (r.success) verified(proposal) else settle(id, proposal)
         } catch (e: CancellationException) {
+            // Cancelled with no outcome reported: let the next owner session look again ([BaseLinkFold]).
+            // It reads the list first, so an approval that did land is seen as anchored and nothing is
+            // written twice; one that did not is still pending and is approved then.
+            written.remove(once)
             throw e
         } catch (e: NodeRefusal) {
             val status = e.statusCode
