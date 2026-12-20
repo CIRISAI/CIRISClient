@@ -11,7 +11,7 @@ description: >-
   because a 0.6 node sends no trust state for a contact (CIRISClient#372).
 # Floor: state_contacts_list__populated, input_contacts_search, card_contacts_add,
 # input_contacts_add_key, btn_contacts_add_submit, btn_contacts_add_open,
-# contacts_add_refusal, contacts_add_already, state_contacts_list__empty, state_contacts_list__loading,
+# txt_contacts_add_refusal, txt_contacts_add_answered (the one outcome line, CSD-005 section 2.1), state_contacts_list__empty, state_contacts_list__loading,
 # state_contacts_list__error, contacts_row_*, contacts_row_trust_*,
 # btn_receipt_*, btn_scan_contact_code and btn_contact_code_open are literals in
 # ui/screens/PeopleSupport.kt (PeopleTags) at 0.5.225; sheet_receipt and the
@@ -45,7 +45,10 @@ fixture: two_node
 cleanup:
   - click: btn_contact_code_close
   - input: {input_contacts_add_key: ""}
-    when: contacts_add_refusal
+    when: txt_contacts_add_refusal
+  # The destinations shell's one outcome line has one Close (CSD-005 `result_dismiss`; CIRISClient#547).
+  - click: btn_contacts_result_dismiss
+    when: btn_contacts_result_dismiss
   - click: btn_contacts_add_dismiss
     when: btn_contacts_add_dismiss
   - click: btn_contacts_add_open
@@ -198,14 +201,14 @@ steps:
       CSD-005 §3.1, "every refusal the add can answer": 0.6 takes a V4 contact
       code or node code and refuses everything else by id (a pre-V4 code is 400
       `contacts.code_without_pqc_commitment`; a string that is no code at all
-      is 404 `contacts.unknown_fed_id`). Either way the card shows the refusal
-      and never "already in your contacts".
+      is 404 `contacts.unknown_fed_id`). Either way the outcome line shows the refusal
+      (`txt_contacts_add_refusal`, CSD-005 `add_refusal`) and never an answer.
     do:
       - input: {input_contacts_add_key: "CIRIS-V1-AAAA-BBBB-CCCC-DDDD"}
       - click: btn_contacts_add_submit
     expect:
-      visible: [contacts_add_refusal]
-      absent: [contacts_add_already]
+      visible: [txt_contacts_add_refusal]
+      absent: [txt_contacts_add_answered]
 
   - step_id: a_code_from_a_newer_ciris_says_update
     title: A code in a format newer than this CIRIS says to update, not that it came through broken
@@ -219,9 +222,9 @@ steps:
       - input: {input_contacts_add_key: "CIRIS-V5-AAAA-BBBB-CCCC-DDDD"}
       - click: btn_contacts_add_submit
     expect:
-      visible: [contacts_add_refusal]
-      absent: [contacts_add_already]
-      text: {contacts_add_refusal: "newer version of CIRIS"}
+      visible: [txt_contacts_add_refusal]
+      absent: [txt_contacts_add_answered]
+      text: {txt_contacts_add_refusal: "newer version of CIRIS"}
 
   - step_id: a_truncated_code_keeps_its_line
     title: A V4 code whose checksum fails still says it did not come through whole
@@ -233,8 +236,8 @@ steps:
       - input: {input_contacts_add_key: "CIRIS-V4-AAAA-BBBB-CCCC-DDDD"}
       - click: btn_contacts_add_submit
     expect:
-      visible: [contacts_add_refusal]
-      text: {contacts_add_refusal: "come through whole"}
+      visible: [txt_contacts_add_refusal]
+      text: {txt_contacts_add_refusal: "come through whole"}
 
   - step_id: an_existing_contact_added_by_federation_id_is_that_contact
     title: Adding a listed person by their federation ID is "already in your contacts", not a second pending row
@@ -248,8 +251,11 @@ steps:
       - input: {input_contacts_add_key: "${PEER_KEY_ID}"}
       - click: btn_contacts_add_submit
     expect:
-      visible: [contacts_add_already]
-      absent: [contacts_add_refusal, contacts_add_pending]
+      # The one outcome line (CSD-005 `add_answered`, was contacts_add_already / contacts_add_pending): its words say
+      # which answer, "Already in your contacts", never the pending line's "isn't a contact yet".
+      visible: [txt_contacts_add_answered]
+      absent: [txt_contacts_add_refusal]
+      text: {txt_contacts_add_answered: "Already in your contacts"}
 
   - step_id: the_code_card_is_reachable_from_the_header
     title: Share my contact code opens from the People header
