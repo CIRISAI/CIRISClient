@@ -544,7 +544,9 @@ class AddDeviceSetupTest {
 
     @Test
     fun aCancelAfterTheSeatSaysThereIsNothingToCancel() = runBlocking {
-        val node = ScriptedNode().apply { cancelAnswer = { throw refusal(409, "add_device.already_owned") } }
+        // CIRISServer v0.7.5 `cancel_join`: the DELETE answers 200 with the Progress unchanged once the
+        // request has ended. There is no 409 `add_device.already_owned`; `seated` is the "nothing to cancel".
+        val node = ScriptedNode().apply { cancelAnswer = { progress("applied") } }
         val vm = vm(node)
         vm.asked()
         vm.until("requested") { it.addDevice.phase == AddDevicePhase.REQUESTED }
@@ -553,7 +555,31 @@ class AddDeviceSetupTest {
 
         assertEquals(AddDeviceCancelOutcome.ALREADY_APPLIED, s.addDevice.cancelOutcome)
         assertEquals(AddDevicePhase.APPLIED, s.addDevice.phase)
+        assertEquals(null, s.addDevice.cancelError, "a 200 is not a refusal")
     }
+
+    @Test
+    fun aCancelAfterADenialShowsTheDenialNotAWithdrawal() = runBlocking {
+        val node = ScriptedNode().apply { cancelAnswer = { progress("denied") } }
+        val vm = vm(node)
+        vm.asked()
+        vm.until("requested") { it.addDevice.phase == AddDevicePhase.REQUESTED }
+
+        askCancel(vm)
+        val s = vm.until("cancel settled on the denial") { !it.addDevice.cancelling && it.addDevice.phase == AddDevicePhase.DENIED }
+        assertEquals(null, s.addDevice.cancelOutcome, "nothing was withdrawn")
+    }
+
+    @Test
+    fun aCancelWithNoRequestHeldIsWithdrawn() {
+        // A node holding no request answers the empty Progress (`state: ""`).
+        assertEquals(null, AddDeviceFlow.cancelAnswer(progress("")))
+        assertEquals(null, AddDeviceFlow.cancelAnswer(progress("cancelled")))
+        assertEquals(AddDevicePhase.APPLIED, AddDeviceFlow.cancelAnswer(progress("applied")))
+        assertEquals(AddDevicePhase.EXPIRED, AddDeviceFlow.cancelAnswer(progress("expired")))
+    }
+
+    private fun askCancel(vm: SetupViewModel) = vm.askCancelAddDevice()
 
     @Test
     fun aBareNotFoundOnCancelIsNotAnsweredAndKeepsTheRequestLive() = runBlocking {

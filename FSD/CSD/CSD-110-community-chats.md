@@ -126,7 +126,10 @@ row does not say what the room is (CIRISServer#1027). Its group page, with its
 rule, its members and Leave, is CSD-103's, the one page of every group
 (CSD-149 §6.3, 5). A person reaches it from the chat's details (CSD-091) and
 from the group's row on People (CSD-005), not from this list: a row here opens
-the conversation.
+the conversation. **Leave is on every row's conversation** (CSD-091 `leave`,
+`btn_chat_leave`): a two-person chat, a group's room, a community's and an
+affiliation's alike, because a person can always leave a room (the owner's
+ruling, CIRISServer#1071).
 
 **Notes to self is one row, and its room is not a second one.** The row is drawn
 whenever `GET /v1/notes` answered, with no notes too: it is how a person writes

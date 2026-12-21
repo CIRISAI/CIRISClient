@@ -98,7 +98,7 @@ adapters.weather.response_fields	unclaimed	-	-	-	-	-	-
 adapters.weather.tool_alerts_desc	unclaimed	-	-	-	-	-	-
 adapters.weather.tool_current_desc	unclaimed	-	-	-	-	-	-
 adapters.weather.tool_forecast_desc	unclaimed	-	-	-	-	-	-
-add_device.already_owned	client	client	literal	-	9	differs:9	-
+add_device.already_owned	unclaimed	-	-	-	9	differs:9	-
 add_device.apply_failed	unclaimed	-	-	-	-	-	-
 add_device.approval_held	unclaimed	-	-	-	-	-	-
 add_device.approve_failed	unclaimed	-	-	-	-	-	-
@@ -1973,6 +1973,7 @@ mobile.chat_file_added_unread	client	client	literal	-	-	-	-
 mobile.chat_file_added_you	client	client	literal	-	-	-	-
 mobile.chat_flag_author	client	client	dynamic	-	167	same	-
 mobile.chat_input_hint	client	client	literal	-	-	-	-
+mobile.chat_leave_unknown	client	client	literal	-	-	-	-
 mobile.chat_length_counter	client	client	literal	-	-	-	-
 mobile.chat_moderate_author	client	client	literal	-	168	same	-
 mobile.chat_moderation_not_on_this_node	client	client	literal	-	159	differs:13	-
@@ -2188,7 +2189,7 @@ mobile.common_save	client	client	literal	-	197	differs:7	-
 mobile.common_send	client	client	dynamic	-	173	differs:3	-
 mobile.common_try_again	client	client	literal	-	147	differs:13	-
 mobile.common_yes	client	client	literal	-	-	-	-
-mobile.community_act_failed	client	client	dynamic	-	-	-	-
+mobile.community_act_failed	client	client	literal	-	-	-	-
 mobile.community_add_body	client	client	dynamic	-	-	-	-
 mobile.community_add_contacts_failed	client	client	dynamic	-	-	-	-
 mobile.community_add_contacts_loading	client	client	dynamic	-	-	-	-
@@ -2256,7 +2257,7 @@ mobile.community_empty_affiliations	client	client	dynamic	-	-	-	-
 mobile.community_found_node_rule	client	client	dynamic	-	-	-	-
 mobile.community_governed_pending	client	client	dynamic	-	-	-	-
 mobile.community_group_book_unavailable	client	client	dynamic	-	-	-	-
-mobile.community_leave	client	client	dynamic	-	88	differs:13	-
+mobile.community_leave	client	client	literal	-	88	differs:13	-
 mobile.community_limit_widened_reads	client	client	dynamic	-	-	-	-
 mobile.community_list_store_unavailable	client	client	dynamic	-	-	-	-
 mobile.community_member_late	client	client	dynamic	-	-	-	-
@@ -4179,6 +4180,7 @@ mobile.screen_task_scheduler	client	client	literal	-	-	-	-
 mobile.screen_tickets	client	client	literal	-	-	-	-
 mobile.screen_trust_security	client	client	literal	-	-	-	-
 mobile.screen_users	client	client	literal	-	303	differs:6	-
+mobile.self_standing_not_on_this_node	client	client	literal	-	-	-	-
 mobile.server_connect_button	client	client	literal	connect	139	differs:4	-
 mobile.server_connection_title	client	client	literal	connect	-	-	-
 mobile.server_current	client	client	literal	connect	129	differs:5	-

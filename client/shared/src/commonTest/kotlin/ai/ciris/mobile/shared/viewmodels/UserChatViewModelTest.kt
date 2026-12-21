@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import ai.ciris.mobile.shared.ui.screens.chatLeaveOffered
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -73,6 +74,15 @@ private class FakeChat(
         sendRefusals.removeFirstOrNull()?.let { throw it }
         return SendChatMessageResult(attestationId = "att-2", communityId = communityId)
     }
+
+    val leaveCalls = mutableListOf<Pair<String, String>>()
+    /** What the leave throws, if anything: a refusal, or a dropped connection. */
+    var leaveThrows: Exception? = null
+
+    override suspend fun leave(nodeUrl: String, communityId: String) {
+        leaveCalls += nodeUrl to communityId
+        leaveThrows?.let { throw it }
+    }
 }
 
 /**
@@ -130,6 +140,72 @@ class UserChatViewModelTest {
         vm.send()
         assertEquals(3, chat.sendCalls.size, "two not-yets, then the one that lands")
         assertEquals("", vm.draft.value, "it landed, so the draft is cleared")
+    }
+
+    // CSD-091 `leave`: a person can always leave a room (the owner's ruling, CIRISServer#1071), a
+    // two-person chat as much as a room of more. One step, at the node the room was opened on.
+    // csd-case: CSD-091 leave=done
+    @Test
+    fun leaveIsOfferedOnEveryRoomAndLeavesATwoPersonChatAndARoomAlike() {
+        assertTrue(chatLeaveOffered(canLeave = true, roomResolved = true, roomGone = null), "a resolved room offers Leave")
+        assertFalse(chatLeaveOffered(canLeave = true, roomResolved = false, roomGone = null), "not before the room is resolved")
+        assertFalse(chatLeaveOffered(canLeave = true, roomResolved = true, roomGone = "community.left"), "not once the person is out")
+        assertFalse(chatLeaveOffered(canLeave = false, roomResolved = true, roomGone = null), "not the chat beside a call")
+
+        val pairChat = FakeChat()
+        val pair = vm(pairChat)
+        pair.enter(PAIR, "peer-1")
+        pair.leaveRoom()
+        assertEquals(listOf(NODE_URL to PAIR), pairChat.leaveCalls, "a two-person chat is left by its room id, at the node")
+        assertEquals(PAIR, pair.left.value)
+
+        val roomChat = FakeChat()
+        val room = vm(roomChat)
+        room.enterRoom(ROOM, name = "Garden club", memberCount = 5)
+        room.leaveRoom()
+        assertEquals(listOf(NODE_URL to ROOM), roomChat.leaveCalls)
+        assertEquals(ROOM, room.left.value)
+        assertEquals(false, room.leaving.value)
+    }
+
+    // csd-case: CSD-091 leave=refused
+    @Test
+    fun aRefusedLeaveIsDrawnByItsIdAndTheScreenStays() {
+        val chat = FakeChat().apply { leaveThrows = NodeRefusal(reasonId = "community.pair_room_fixed", detail = "a pair room is fixed", statusCode = 409) }
+        val vm = vm(chat)
+        vm.enter(PAIR, "peer-1")
+        vm.leaveRoom()
+        assertNull(vm.left.value, "refused: still in the room")
+        assertEquals("community.pair_room_fixed", vm.refusalReasonId.value)
+        assertEquals("a pair room is fixed", vm.refusalDetail.value)
+    }
+
+    // csd-case: CSD-091 leave=failed
+    @Test
+    fun aLeaveWithNoAnswerIsNotARefusalAndTheRoomIsReadAgain() {
+        val chat = FakeChat().apply { leaveThrows = RuntimeException("timeout") }
+        val vm = vm(chat)
+        vm.enterRoom(ROOM, name = "", memberCount = 3)
+        val readsBefore = chat.transcriptCalls.size
+        vm.leaveRoom()
+        assertNull(vm.left.value)
+        assertNull(vm.refusalReasonId.value, "no answer is never drawn as a refusal")
+        assertEquals(LEAVE_UNKNOWN, vm.reviseNote.value)
+        assertTrue(chat.transcriptCalls.size > readsBefore, "the room is read again")
+    }
+
+    // CSD-091: the app never sends an empty message, so the card keys no `chat.empty_message`.
+    @Test
+    fun anEmptyOrBlankDraftIsNeverSent() {
+        val chat = FakeChat()
+        val vm = vm(chat)
+        vm.enterRoom(ROOM, name = "", memberCount = 3)
+        for (blank in listOf("", " ", "\n\t  ")) {
+            vm.setDraft(blank)
+            vm.send()
+        }
+        assertTrue(chat.sendCalls.isEmpty(), "a blank draft with nothing attached asks the node nothing")
+        assertEquals(null, vm.refusalReasonId.value)
     }
 
     // A SEND THE NODE REFUSES STAYS IN THE CONVERSATION AS NOT SENT (CIRISClient#371). The field report:

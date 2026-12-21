@@ -214,7 +214,7 @@ registry family.
 populated: {tag: chat_transcript, renders: "the LazyColumn, oldest first, scrolled to the newest row — that is what a reader entering a conversation wants under their thumb"}
 empty:     {tag: chat_empty, renders: "for a pair: 'No messages yet. What you send here is a signed attestation in this two-person community…'; for a room of more than two: '…to everyone on this room's roster — its members can read it, and nobody else.' Rendered ONLY when no refusal is up, so an unstarted conversation and a refused read are two observations"}
 loading:   {tag: chat_loading, renders: "a bare progress affordance; `transcriptLoaded` tells 'empty' from 'not asked yet'"}
-error:     {tag: chat_refusal, renders: "the node's typed `reason_id`, localized, in an error container above the transcript, with the node's English detail beneath it, and NO `chat_empty` under it. `chat.not_a_contact`, `chat.not_a_member`, `chat.message_too_large` and `chat.empty_message` each name a different next move and would otherwise all be red text"}
+error:     {tag: chat_refusal, renders: "the node's typed `reason_id`, localized, in an error container above the transcript, with the node's English detail beneath it, and NO `chat_empty` under it. `chat.not_a_contact`, `chat.not_a_member` and `chat.message_too_large` each name a different next move and would otherwise all be red text. `chat.not_a_member` is 0.7.7: pending (CIRISServer): until a node sends it, the node's own detail is drawn under the generic line. There is no `chat.empty_message` here: the composer never sends an empty message (Send is disabled on a blank draft with nothing attached, and `send()` returns without asking the node)"}
 waiting:   {tag: chat_pair_waiting, renders: "a pair room between its two steps (0.5.218): who it waits on and what happens next, as a StateBlock (the HOLD glyph; SYNC while joining), never `chat_empty` and never `chat_refusal`. No composer, no retry button — every waiting phase clears when the OTHER side's row arrives — and the screen asks the node again every 15 s (`recheck`, POST /v1/chat, idempotent); the top bar's refresh asks now"}
 ```
 
@@ -517,6 +517,18 @@ writes:
   # menu item and so its own press; a 0.6 node reads none, and the screen sends none.
   withdraw: {via: {verb: POST, path: "/v1/chat/{community_id}/messages/{attestation_id}/{op}"}, sends: [], row: {family: "chat:*", verb: withdraw, scope: community}, confirm: false}
   recant:   {via: {verb: POST, path: "/v1/chat/{community_id}/messages/{attestation_id}/{op}"}, sends: [], row: {family: "chat:*", verb: recant, scope: community}, confirm: false}
+  # POST /v1/communities/{id}/leave: this person's own resignation, membership:{stage} attest at stage
+  # resignation. The pinned cell is confirm false there (CC 4.5.13: a way out), as CSD-102's leave.
+  # Every room the app lists, a two-person chat included: a person can always leave a room (the owner's
+  # ruling, CIRISServer#1071), so no last-founder refusal is keyed.
+  leave:
+    via: {verb: POST, path: "/v1/communities/{community_id}/leave"}
+    sends: []
+    row: {family: "membership:{stage}", verb: attest, scope: community}
+    entered_at: community
+    stage: resignation
+    confirm: false
+    observed_by: room
 defs:
   answered:  "room = ok and not room.refused"
   open_room: "answered and room.phase = open"
@@ -657,6 +669,17 @@ acts:
         on_refused: [{set: {write_refused: true}}]
         on_fail: [{set: {revise_note: true}}, {ask: room}]
   - {id: revise_note_dismiss, present: revise_note, effect: [{set: {revise_note: false}}]}
+  # Leave the room: one step (L6), on every room once it is read, not once the node said the person is out
+  # (`room_gone`). Applied: back to the list the room was opened from. Refused: the node's reason, by id.
+  # No answer: not known whether it went through; the note says so (mobile.chat_leave_unknown) and the room
+  # is read again, which answers `community.left` if it did. Not offered on the chat beside a call (CSD-134).
+  - id: leave
+    present: "room = ok and not room_gone"
+    effect:
+      - issue: leave
+        on_ok: [{leave: true}]
+        on_refused: [{set: {write_refused: true}}]
+        on_fail: [{set: {revise_note: true}}, {ask: room}]
   # CSD-065 §2.4: see one withheld row. The sheet and its route are CSD-065's; 0.6: pending (CIRISServer).
   - {id: reveal, per: message, present: "populated and room.extras", effect: [{set: {revealing: true}}], was: "btn_moderation_reveal_${message.attestationId}"}
   - {id: reveal_close, present: revealing, effect: [{set: {revealing: false}}]}
@@ -836,7 +859,10 @@ below.
   `community.not_found`. Read from source only; ask CIRISServer or drive it.
 * **Where the person is not in the room,** 0.6 answers 404 `community.not_found` for a
   room it does not hold and for one it holds without this person seated; it has no
-  `chat.not_a_member`. The sentence for `community.not_found` is in the bundle.
+  `chat.not_a_member` yet: that id is **0.7.7: pending (CIRISServer)**, and the card
+  keeps it. Until a node sends it, the refusal is drawn with the node's own detail
+  (`refusalDetail`) under the id it did send. The sentence for `community.not_found`
+  is in the bundle.
 * **There is no contact test on 0.6.** `POST /v1/chat` does not refuse
   `chat.not_a_contact`; the room is founded and the invitation sent. §1's "the node
   refuses a chat with a non-contact by name" is a 0.5 sentence.
@@ -995,6 +1021,7 @@ formal model (pinned in `packaging/model/`) and held to it by
 | the transcript | `GET /v1/chat/{community_id}/messages` at the node URL | CIRISServer (`src/contacts_chat.rs:3789`) | live — oldest first, structural composers already folded into each row's `status`; for a room, `handshake` beside it, never as a refusal |
 | a row whose body did not open | `unopened_reason` (token) + `unopened_detail` on the transcript row | CIRISServer | **0.5.218** (CIRISServer#602): `UNOPENED_REASONS` at `src/contacts_chat.rs:3004-3012`, a test pins every edge arm lands in it. On 0.5.217 the same field carried edge's `Display` text; the client reads both (§2) |
 | send | `POST /v1/chat/{community_id}/messages` at the node URL | CIRISServer (`src/contacts_chat.rs:3789`) | live — a `chat:message:v1` `scores` attestation, `attestation_upsert_local` + `attestation_promote(community)`; for a room, sealed to the fold under the room's DEK with no pair handshake gating it (`:3363` on `integ/0.5.218`) |
+| leave | `POST /v1/communities/{community_id}/leave` at the node URL (CSD-102's route; `leaveCommunity`, through `ChatApi.leave`) | CIRISServer (`leave_community`) | live; a 0.5 node refuses a pair room `community.pair_room_fixed`, drawn by its id. Sent from `btn_chat_leave` on every room, one step |
 | a message's history | `GET /v1/chat/{community_id}/messages/{attestation_id}/history` → `{chain: [{attestation_id, op: post\|supersede\|withdraw\|recant, attesting_key_id, author, asserted_at, body?, reason?}]}`, oldest first | CIRISServer | **agreed, unreleased** (CIRISPersist#1155, edge `chat::ComposerReason`); not in 0.7.5, and CIRISAgent 3.0.13 does not serve it to a with-AI node. 0.6: pending (CIRISServer). Called by History (`getChatMessageHistory`, `api/ChatApi.kt`); a bare 404 is an older node, shown as the row's own record marked incomplete, never as a one-row history |
 | replace, withdraw, recant one's own message | `POST /v1/chat/{community_id}/messages/{attestation_id}/{supersede\|withdraw\|recant}` — `{body}` for supersede, optional `{reason}` code for withdraw (`unspecified`, `sent_in_error`, `privacy`, `outdated`) and recant (`unspecified`, `incorrect`) | CIRISServer | **agreed, unreleased**. The node signs as the author with the person key it holds and resolves any id in the chain to its head. Refusals `chat.not_author`, `chat.message_not_found`, `chat.message_not_live`, `chat.message_too_large`, `chat.reason_invalid`. Enabled only where the transcript row's `viewer_ops` lists the op (author-only, live-only); absent `viewer_ops` is an older node (`reviseChatMessage`, `api/ChatApi.kt`) |
 | the 16 KB ceiling | `MAX_MESSAGE_BYTES` (`src/contacts_chat.rs:146`) | CIRISServer | live — mirrored in the client at `ChatScreen.kt:72`, and it is a MIRROR: two constants, one number |
@@ -1031,6 +1058,7 @@ on a read and `community.delegate_may_not_author` on a write.
 | open a pair room | `POST /v1/chat {key_id}` → `state`, `proposal_id`, `member_key_ids` | **served, a different shape.** `POST /v1/chat {key_id, introduction?: [hex string], dry_run?: bool}`. Founder or re-invite → `{community_id, community_name, member_key_ids: [this person's room key], cohort_scope: "community", freshly_created, already_member, invitation_refused: null \| {reason_id, error}, invitation_id}`; no `state`, no `proposal_id`. Accept (the other person's invitation is held) → `{state: "accepted", community_id, community_name, cohort_scope, freshly_created: false, already_member: false, reply_id, invitation_id: null, invitation_refused: null, awaiting}`. Dry run → `{dry_run: true, state: would_found \| would_invite \| would_accept \| already_member, would_found, would_invite, would_accept, already_member, community_id \| null}`, nothing written. Refusals: 400 `chat.with_self` (this person's key, or the node's), 400 `community.malformed`, 403 `community.author_signer_unavailable`, 403 `community.delegate_may_not_author`, and the room layer's own (an accept returns its `membership.*` refusals as they are; founding can refuse 503 `community.undecided` or `chat.room_keys_unavailable`). A refused invitation is a 200 with `invitation_refused.reason_id` (`membership.invitee_has_no_binding_key`, 409 inside, until persist 62.0.3's `person_rows`, CIRISServer#921). **No `chat.not_a_contact`:** there is no contact test |
 | the transcript | `GET /v1/chat/{id}/messages` → `messages`, `total`, `ready`, `handshake`, `viewer_duties`, `accepts_attachments`, `converges_on_its_own` | **served, a different shape.** `{community_id, cohort_scope: "community", kind: "room", messages, total, ready: true, epoch, withdraw_effect: {message, file}}`. No `handshake`, `viewer_duties`, `accepts_attachments` or `converges_on_its_own`. Each entry: `attestation_id`, `attesting_key_id` (= `attested_key_id`), `author`, `attestation_type` (`scores`, or `supersedes` on an edited head), `status` (`live`, `withdrawn`, `recanted`; never `superseded`: an edit is its head, with `edits` naming the row it replaces), `status_attestation_id`, `viewer_ops` (`supersede`, `withdraw`, `recant` on this person's own live row, `[]` otherwise), `body` (null for a reaction, a withdrawn or recanted row, and a row that did not open; `""` for a message that carries a file), `unopened_reason` (`no_body`, `malformed_body`, `key_not_held`, `open_failed`; only on a live row), `content_type: "text/plain"`, `asserted_at`, `mine`, `kind` (always `"message"`), `author_kind` (`voice` in a private room, `person` in a public one), `relation` (`self` or `other`), `author_duties`, `reply_to`, `reaction` (the emoji), `file` (`{name, mime, size, sha256}`), and **`dimension`** on every entry (`chat:message:v1` here). Oldest first by the row's signed instant. Refusals: 404 `community.not_found` (no such room, or this person is not seated in it) |
 | send | `POST /v1/chat/{id}/messages {body, content_type?, attachment_attestation_id?}` | **served, a different shape.** `{body?, content_type?: "text/plain", reply_to?: row id (64 hex), reaction?: emoji, file?: {name, mime?, format?, data_base64}}`; `attachment_attestation_id` is not read. Answer `{attestation_id, community_id, cohort_scope, message: <an entry above> \| null, fully_readable, excluded_key_ids}`. Refusals: 400 `chat.message_size` (empty, or over 16 KiB: the same ceiling as 0.5, `MAX_TEXT_BYTES`; **there is no `chat.empty_message` or `chat.message_too_large`**), 415 `chat.unsupported_content_type`, 400 `community.malformed` (a reaction without `reply_to`, or a `reply_to` that is not 64 hex), 503 `community.undecided`, 503 `chat.room_keys_unavailable`, 413 `chat.file_too_large_inline` (a file in a message is at most 48 KiB), 400 `community.malformed`, 404 `community.not_found`, 403 `community.author_signer_unavailable`, 403 `community.delegate_may_not_author`, and the room layer's own (`chat.write_failed` 502, `chat.store_unavailable` 503, `chat.epoch_closed` 409). A message's `attestation_id` after an edit is its head's |
+| leave | `POST /v1/communities/{id}/leave` | **served** (CSD-102 §3): 200 `{community_id, op: "leave", attestation_id}`. No last-founder and no pair-room check: a person can always leave a room (the owner's ruling, CIRISServer#1071), and the client keys no `community.last_founder`. After it, the room's reads answer 404 `community.left` |
 | replace, withdraw, recant | `POST …/messages/{id}/{supersede\|withdraw\|recant}` with `{body}` or `{reason}` | **served, a different shape.** `{body}` for `supersede` (a non-empty body, else 400 `community.malformed`; no 16 KiB check on this route; 400 `community.malformed` too when the id is not a row id); `withdraw` and `recant` read no member: **a `reason` is dropped.** Answer `{attestation_id, community_id, op, supersedes \| withdraws \| recants: <the row id sent>}`. Refusals: 404 `chat.message_not_found`, 403 `chat.not_the_author`, 404 `chat.unknown_revision_op`, 404 `community.not_found`. There is no `chat.message_not_live`, `chat.not_author`, `chat.reason_invalid` or `chat.message_too_large` on this route. |
 | a message's history | `GET …/messages/{id}/history` | **retired on 0.6, not ported** (the server owner, 2026-12-04; REV6). No route; the path matches the revise route's, which takes POST only, so a GET is answered 405 (read from the router, not run). The row is `0.6: pending (CIRISServer)` only in the sense that nothing replaces it: the screen does not draw the History control on edition 2 |
 | a moderator's flag, clear, appeal, ruling, a viewer's reveal | `POST /v1/chat/{room}/items/{id}/{flag\|clear\|reconsider\|rule\|reveal}` | **0.6: pending (CIRISServer).** Not mounted, "not day one" (the server owner, 2026-12-04); whether it returns for 0.6.0 is not stated (open question 5). The screen does not draw the moderation items on edition 2: a control for a route that is not mounted is hidden, not shown greyed |

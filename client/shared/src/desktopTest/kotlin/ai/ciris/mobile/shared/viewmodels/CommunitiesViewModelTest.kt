@@ -298,7 +298,7 @@ class CommunitiesViewModelTest {
         val (node, _) = serving(mapOf(
             "GET /v1/communities" to (200 to """{"communities":[$room],"total":1}"""),
             "DELETE /v1/communities/chat:room:v1:abc/members/k-bo" to (502 to """{"error":"x","reason_id":"chat.write_failed"}"""),
-            "DELETE /v1/communities/chat:room:v1:abc/members/k-ann" to (409 to """{"error":"x","reason_id":"community.last_founder"}"""),
+            "DELETE /v1/communities/chat:room:v1:abc/members/k-ann" to (409 to """{"error":"x","reason_id":"community.pair_room_fixed"}"""),
         ))
         try {
             runBlocking {
@@ -307,7 +307,7 @@ class CommunitiesViewModelTest {
                 awaitThat("the 502 settles") { !vm.busy.value && vm.refusal.value != null }
                 assertEquals(false, vm.refusal.value!!.answered)
                 vm.removeMember("chat:room:v1:abc", "k-ann")
-                awaitThat("the 409 settles") { !vm.busy.value && vm.refusal.value?.reasonId == "community.last_founder" }
+                awaitThat("the 409 settles") { !vm.busy.value && vm.refusal.value?.reasonId == "community.pair_room_fixed" }
                 assertEquals(true, vm.refusal.value!!.answered)
             }
         } finally { node.stop(0) }

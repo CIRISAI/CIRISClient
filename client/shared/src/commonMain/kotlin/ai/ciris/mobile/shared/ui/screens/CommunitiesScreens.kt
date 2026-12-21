@@ -288,6 +288,17 @@ internal fun isOwnRow(room: CommunityRoom, member: CommunityRoomMember, ownerKey
     if (room.myKeyId != null) member.keyId == room.myKeyId
     else ownerKeyId != null && member.keyId == ownerKeyId
 
+/**
+ * The refusal's title. An id with no English is never drawn raw: the id's own sentence, then the generic
+ * line (`mobile.community_act_failed`), with the node's detail beneath it either way. That fallback is
+ * what a 0.6+ node's add refusal draws until it sends `community.not_a_contact` and
+ * `community.already_member` (0.7.7: pending (CIRISServer), CSD-103 §3, CSD-106 R3).
+ */
+internal fun refusalTitle(refusal: CommunityActRefusal, idText: String?, notServed: String, actFailed: String): String =
+    refusal.reasonId?.let { id -> idText?.takeIf { it != id && it.isNotBlank() } }
+        // A bare 404 on a write: this node does not serve that change (not "the node refused").
+        ?: if (refusal.statusCode == 404) notServed else actFailed
+
 /** The node's refusal of an act, by its id, with the node's English under it. */
 @Composable
 internal fun RefusalLine(refusal: CommunityActRefusal?) {
@@ -302,10 +313,12 @@ internal fun RefusalLine(refusal: CommunityActRefusal?) {
     }
     StateBlock(
         ListState.Error(
-            // An id with no English is never drawn raw: the node's own sentence, then the generic line.
-            title = refusal.reasonId?.let { id -> localizedString(id).takeIf { it != id } }
-                // A bare 404 on a write: this node does not serve that change (not "the node refused").
-                ?: if (refusal.statusCode == 404) s("community_write_not_served") else s("community_act_failed"),
+            title = refusalTitle(
+                refusal,
+                idText = refusal.reasonId?.let { localizedString(it) },
+                notServed = s("community_write_not_served"),
+                actFailed = s("community_act_failed"),
+            ),
             detail = refusal.detail?.takeIf { it.isNotBlank() },
         ),
         tag = CommunityTags.REFUSAL,

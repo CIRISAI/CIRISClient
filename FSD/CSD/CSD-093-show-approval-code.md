@@ -100,10 +100,15 @@ live join. The way out is **Cancel this request** (`btn_add_device_cancel`):
 `DELETE /v1/setup/add-device` stops this device's side and tells the other device
 nothing (§2.2), so that device still lists the code until it expires and the person
 must deny it there. Once the other device has confirmed (`seating`) no Cancel is
-offered. Outcomes (`text_add_device_cancel_outcome`): 200, "Request cancelled on this
-device. Your other device is not told…" and the fields unlock; 409
-`add_device.already_owned`, "there is no request left to cancel"; anything else, the
-request stays live and the reason shows (`add_device_cancel_error`); no answer is
+offered. Outcomes (`text_add_device_cancel_outcome`): the node always answers 200 with
+the request's Progress (§6, `cancel_join`). `cancelled`, or the empty Progress of a node
+holding no request, is "Request cancelled on this device. Your other device is not
+told…" and the fields unlock; a request that had already ended comes back unchanged,
+and `seated` is "there is no request left to cancel" (`denied`, `expired`, `failed`
+show as that end). The node has no refusal id for "nothing to cancel": there is no 409
+`add_device.already_owned` (`already_owned` is only a value of `node_owner`). A refusal
+(503 `add_device.no_transport`) keeps the request live and the reason shows
+(`add_device_cancel_error`); no answer is
 `txt_add_device_cancel_unsure` and the wizard re-reads (`txt_add_device_cancel_still_live`
 when the request turns out still open).
 
@@ -226,9 +231,9 @@ other device yet — still trying.', with Cancel, which asks the node nothing) i
 item 1). (3) Next on a blank field: CSD-083 marks the missing code (`you_next_contact`,
 `txt_setup_you_contact_missing`) and does not move; this card's `next` is drawn only once the field
 holds something or a request is out. (4) `waiting_on`, the node's name for what a contact-code dial
-waits on, is not drawn. (5) Which of the two cancel lines a refused cancel draws: 409
-`add_device.already_owned` is 'there is no request left to cancel' (`text_add_device_cancel_outcome`)
-and any other refusal is the reason (`add_device_cancel_error`); the model keeps one value.
+waits on, is not drawn. (5) Which of the two cancel lines a cancel draws: a 200 whose Progress is
+`seated` is 'there is no request left to cancel' (`text_add_device_cancel_outcome`), and a refusal
+is the reason (`add_device_cancel_error`); the model keeps one value.
 
 **The tie to the Kotlin.** `AddDeviceScreens.kt` draws the section from `AddDeviceTags`, and
 `YouStep.kt` (`AddDeviceStep`, CSD-083's) puts it on step 1. The same file draws CSD-094's tags
@@ -371,7 +376,7 @@ instances:
   - {id: failure, primitive: FieldRow, of: join, present: "shown and over", was: txt_add_device_failure}
   - {id: cancel_unsure, primitive: FieldRow, present: "cancel_line = unsure and join != ok", was: txt_add_device_cancel_unsure}
   - {id: cancel_still_live, primitive: FieldRow, present: "cancel_line = unsure and live", was: txt_add_device_cancel_still_live}
-  - {id: cancel_line, primitive: FieldRow, present: "cancel_line in [answered, refused]", was: [text_add_device_cancel_outcome, add_device_cancel_error], was_why: "the cancel's outcome is one line; the code draws an answer (or 409 already_owned) in one tag and another refusal in another, and the model keeps one value (cancel_line)"}
+  - {id: cancel_line, primitive: FieldRow, present: "cancel_line in [answered, refused]", was: [text_add_device_cancel_outcome, add_device_cancel_error], was_why: "the cancel's outcome is one line; the code draws an answer (withdrawn, or `seated`: nothing left to cancel) in one tag and another refusal in another, and the model keeps one value (cancel_line)"}
 ```
 
 ```yaml csd:acts

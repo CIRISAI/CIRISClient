@@ -55,6 +55,12 @@ interface ChatApi {
     suspend fun history(nodeUrl: String, communityId: String, attestationId: String): ChatMessageHistory? = null
 
     /**
+     * `POST {nodeUrl}/v1/communities/{id}/leave`: this person's own resignation from the room. Any room,
+     * a two-person chat included: a person can always leave a room (the owner's ruling, CIRISServer#1071).
+     */
+    suspend fun leave(nodeUrl: String, communityId: String): Unit = throw UnsupportedOperationException("leave")
+
+    /**
      * `POST {nodeUrl}/v1/chat/{id}/messages/{attestationId}/{op}` — `supersede`
      * (with [body]), `withdraw` or `recant` (with an optional [reason] code).
      * Returns the new row's attestation id.
@@ -89,6 +95,9 @@ class ClientChatApi(private val client: CIRISApiClient) : ChatApi {
         client.appealRoomItem(communityId, itemId, grounds, outcome, nodeUrl = nodeUrl)
     override suspend fun history(nodeUrl: String, communityId: String, attestationId: String): ChatMessageHistory? =
         client.getChatMessageHistory(communityId, attestationId, nodeUrl = nodeUrl)
+    override suspend fun leave(nodeUrl: String, communityId: String) {
+        client.leaveCommunity(communityId, nodeUrl)
+    }
     override suspend fun revise(
         nodeUrl: String,
         communityId: String,
