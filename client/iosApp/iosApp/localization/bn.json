@@ -3950,6 +3950,7 @@
     "settings_authentication_unknown": "আপনি এই ডিভাইসে সাইন ইন করেছেন।",
     "settings_sign_in": "সাইন-ইন",
     "identity_revoked_badge": "প্রত্যাহৃত",
+    "identity_not_agreed_badge": "এখনও সম্মত হননি",
     "identity_label_button": "নাম দিন",
     "identity_label_field": "ডিভাইসের নাম",
     "identity_label_hint": "এই নাম শুধু আপনি দেখতে পান। সর্বোচ্চ 64 অক্ষর।",

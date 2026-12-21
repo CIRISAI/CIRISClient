@@ -4234,6 +4234,7 @@
     "settings_authentication_unknown": "आप इस डिवाइस पर साइन इन हैं।",
     "settings_sign_in": "साइन-इन",
     "identity_revoked_badge": "निरस्त",
+    "identity_not_agreed_badge": "अभी तक सहमत नहीं हुआ",
     "identity_label_button": "नाम दें",
     "identity_label_field": "डिवाइस का नाम",
     "identity_label_hint": "यह नाम केवल आप देख सकते हैं। अधिकतम 64 वर्ण।",

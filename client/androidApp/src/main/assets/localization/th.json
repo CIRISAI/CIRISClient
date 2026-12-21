@@ -3633,6 +3633,7 @@
     "settings_authentication_unknown": "คุณลงชื่อเข้าใช้บนอุปกรณ์นี้",
     "settings_sign_in": "ลงชื่อเข้าใช้",
     "identity_revoked_badge": "ถูกเพิกถอน",
+    "identity_not_agreed_badge": "ยังไม่ยอมรับ",
     "identity_label_button": "ตั้งชื่อ",
     "identity_label_field": "ชื่ออุปกรณ์",
     "identity_label_hint": "มีเพียงคุณเท่านั้นที่เห็นชื่อนี้ สูงสุด 64 ตัวอักษร",

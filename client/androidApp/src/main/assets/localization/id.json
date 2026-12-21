@@ -4095,6 +4095,7 @@
     "settings_authentication_unknown": "Anda sudah masuk di perangkat ini.",
     "settings_sign_in": "Masuk",
     "identity_revoked_badge": "Dicabut",
+    "identity_not_agreed_badge": "Belum menyetujui",
     "identity_label_button": "Beri nama",
     "identity_label_field": "Nama perangkat",
     "identity_label_hint": "Hanya Anda yang melihat nama ini. Maksimal 64 karakter.",

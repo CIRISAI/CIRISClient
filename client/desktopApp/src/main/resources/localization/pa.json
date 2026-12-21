@@ -3909,6 +3909,7 @@
     "settings_authentication_unknown": "ਤੁਸੀਂ ਇਸ ਡਿਵਾਈਸ 'ਤੇ ਸਾਈਨ ਇਨ ਹੋ।",
     "settings_sign_in": "ਸਾਈਨ-ਇਨ",
     "identity_revoked_badge": "ਰੱਦ ਕੀਤਾ",
+    "identity_not_agreed_badge": "ਹਾਲੇ ਸਹਿਮਤ ਨਹੀਂ ਹੋਇਆ",
     "identity_label_button": "ਨਾਮ",
     "identity_label_field": "ਡਿਵਾਈਸ ਦਾ ਨਾਮ",
     "identity_label_hint": "ਇਹ ਨਾਮ ਸਿਰਫ਼ ਤੁਸੀਂ ਹੀ ਦੇਖਦੇ ਹੋ। ਵੱਧ ਤੋਂ ਵੱਧ 64 ਅੱਖਰ।",

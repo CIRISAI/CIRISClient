@@ -4151,6 +4151,7 @@
     "settings_authentication_unknown": "شما روی این دستگاه وارد شده‌اید.",
     "settings_sign_in": "ورود",
     "identity_revoked_badge": "ابطال‌شده",
+    "identity_not_agreed_badge": "هنوز موافقت نکرده",
     "identity_label_button": "نام",
     "identity_label_field": "نام دستگاه",
     "identity_label_hint": "فقط شما این نام را می‌بینید. حداکثر 64 نویسه.",

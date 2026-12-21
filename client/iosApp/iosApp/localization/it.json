@@ -4215,6 +4215,7 @@
     "settings_authentication_unknown": "Hai effettuato l'accesso su questo dispositivo.",
     "settings_sign_in": "Accesso",
     "identity_revoked_badge": "Revocato",
+    "identity_not_agreed_badge": "Non ha ancora accettato",
     "identity_label_button": "Nomina",
     "identity_label_field": "Nome del dispositivo",
     "identity_label_hint": "Solo tu vedi questo nome. Massimo 64 caratteri.",

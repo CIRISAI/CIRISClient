@@ -4341,6 +4341,7 @@
     "settings_authentication_unknown": "O ti wọlé lórí ẹ̀rọ yìí.",
     "settings_sign_in": "Ìwọlé",
     "identity_revoked_badge": "A Fagilé",
+    "identity_not_agreed_badge": "Kò tíì fọwọ́ sí i",
     "identity_label_button": "Sọ orúkọ",
     "identity_label_field": "Orúkọ ẹ̀rọ",
     "identity_label_hint": "Ìwọ nìkan ni ó rí orúkọ yìí. Ó lè jẹ́ àmì kíkọ 64 ní gígùn jùlọ.",

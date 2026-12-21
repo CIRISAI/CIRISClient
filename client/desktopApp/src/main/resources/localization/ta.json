@@ -4176,6 +4176,7 @@
     "settings_authentication_unknown": "நீங்கள் இந்த சாதனத்தில் உள்நுழைந்துள்ளீர்கள்.",
     "settings_sign_in": "உள்நுழைவு",
     "identity_revoked_badge": "ரத்து செய்யப்பட்டது",
+    "identity_not_agreed_badge": "இன்னும் ஒப்புக்கொள்ளவில்லை",
     "identity_label_button": "பெயரிடு",
     "identity_label_field": "சாதனத்தின் பெயர்",
     "identity_label_hint": "இந்தப் பெயரை நீங்கள் மட்டுமே காண்பீர்கள். அதிகபட்சம் 64 எழுத்துகள்.",

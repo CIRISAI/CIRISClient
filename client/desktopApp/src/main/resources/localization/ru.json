@@ -4263,6 +4263,7 @@
     "settings_authentication_unknown": "Вы вошли в систему на этом устройстве.",
     "settings_sign_in": "Вход",
     "identity_revoked_badge": "Отозвано",
+    "identity_not_agreed_badge": "Пока нет согласия",
     "identity_label_button": "Назвать",
     "identity_label_field": "Имя устройства",
     "identity_label_hint": "Это имя видите только вы. До 64 символов.",
