@@ -84,7 +84,8 @@ fun StartupScreen(
     val servicesOnline by viewModel.servicesOnline.collectAsState()
     val totalServices by viewModel.totalServices.collectAsState()
     val startedServiceSlots by viewModel.startedServiceSlots.collectAsState()
-    val statusMessage by viewModel.statusMessage.collectAsState()
+    // The heading and the status line, from ONE value: they read one state (StartupViewModel.line).
+    val line by viewModel.line.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
     val startupError by viewModel.startupError.collectAsState()
     val elapsedSeconds by viewModel.elapsedSeconds.collectAsState()
@@ -192,12 +193,12 @@ fun StartupScreen(
                 tintColor = CIRISColors.SignetTeal
             )
 
-            // Phase indicator
+            // Phase indicator: the phase the status line below was said under, never a second source.
             Text(
-                text = phase.displayName,
+                text = line.phase.displayName,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Normal,
-                color = when (phase) {
+                color = when (line.phase) {
                     StartupPhase.FIRST_RUN_SETUP -> CIRISColors.WarningYellow
                     StartupPhase.READY -> CIRISColors.SuccessGreen
                     StartupPhase.ERROR -> CIRISColors.ErrorRed
@@ -326,7 +327,7 @@ fun StartupScreen(
             SelectionContainer {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = statusMessage,
+                        text = line.text,
                         fontSize = 14.sp,
                         color = CIRISColors.TextTertiary,
                         textAlign = TextAlign.Center,

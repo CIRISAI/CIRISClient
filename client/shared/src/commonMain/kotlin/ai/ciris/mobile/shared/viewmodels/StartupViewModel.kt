@@ -48,6 +48,32 @@ class StartupViewModel(
     private val _statusMessage = MutableStateFlow("Initializing...")
     val statusMessage: StateFlow<String> = _statusMessage.asStateFlow()
 
+    /**
+     * The startup screen's heading and its status line, as ONE value.
+     *
+     * They were two flows written at different moments, and the screen drew one
+     * above the other: a first run on Windows, macOS and Android ended on
+     * "LOADING SERVICES" above "CIRIS is ready", because [showReadyAndComplete]
+     * wrote the ready line 1.2 s before it moved the phase. Every line is now
+     * written with the phase it belongs to ([say]), and every phase change
+     * re-stamps the line ([enter]), so the heading and the line read one state.
+     * [phase] still drives routing; this drives only what the screen says.
+     */
+    private val _line = MutableStateFlow(StartupLine(StartupPhase.INITIALIZING, "Initializing..."))
+    val line: StateFlow<StartupLine> = _line.asStateFlow()
+
+    /** Write the status line, under the phase it belongs to (by default the current one). */
+    private fun say(text: String, phase: StartupPhase = _phase.value) {
+        _line.value = StartupLine(phase, text)
+        _statusMessage.value = text
+    }
+
+    /** Move the phase; the line keeps its words and takes the new phase, so the two never disagree. */
+    private fun enter(phase: StartupPhase) {
+        _phase.value = phase
+        _line.value = _line.value.copy(phase = phase)
+    }
+
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
@@ -165,7 +191,7 @@ class StartupViewModel(
                     _startupError.value = StartupError.Raw(e.message ?: "Unknown error during startup")
                     _errorMessage.value = _startupError.value?.detail
                 }
-                _phase.value = StartupPhase.ERROR
+                enter(StartupPhase.ERROR)
             }
         }
     }
@@ -386,8 +412,8 @@ class StartupViewModel(
     private suspend fun initializePython() {
         val ts = Clock.System.now().toEpochMilliseconds() - startTime
         PlatformLogger.w(TAG, "[STARTUP][PYTHON][${ts}ms] === Step 1: initializePython() ===")
-        _phase.value = StartupPhase.LOADING_RUNTIME
-        _statusMessage.value = LocalizationHelper.getString("mobile.status_starting_python")
+        enter(StartupPhase.LOADING_RUNTIME)
+        say(LocalizationHelper.getString("mobile.status_starting_python"))
 
         val result = pythonRuntime.initialize(pythonHomePath)
         val ts2 = Clock.System.now().toEpochMilliseconds() - startTime
@@ -397,7 +423,7 @@ class StartupViewModel(
         }
 
         PlatformLogger.w(TAG, "[STARTUP][PYTHON][${ts2}ms] Step 1 complete: Python initialized (took ${ts2-ts}ms)")
-        _statusMessage.value = "Python ready"
+        say("Python ready")
     }
 
     /**
@@ -414,8 +440,8 @@ class StartupViewModel(
     private suspend fun startFastAPIServer(): Boolean {
         val ts = Clock.System.now().toEpochMilliseconds() - startTime
         PlatformLogger.w(TAG, "[STARTUP][SERVER][${ts}ms] === Step 2: startFastAPIServer() ===")
-        _phase.value = StartupPhase.STARTING_SERVER
-        _statusMessage.value = LocalizationHelper.getString("mobile.status_connecting_ciris")
+        enter(StartupPhase.STARTING_SERVER)
+        say(LocalizationHelper.getString("mobile.status_connecting_ciris"))
 
         // Wire output callback to parse service startup lines
         PlatformLogger.w(TAG, "[STARTUP][CALLBACK][${ts}ms] === WIRING OUTPUT CALLBACK ===")
@@ -504,7 +530,7 @@ class StartupViewModel(
                     status.contains("ready for connections") -> LocalizationHelper.getString("mobile.startup_server_ready")
                     else -> status
                 }
-                _statusMessage.value = localizedStatus
+                say(localizedStatus)
             }
         }
 
@@ -516,7 +542,7 @@ class StartupViewModel(
                     val (completed, total) = prepResult.getOrNull() ?: (0 to 8)
                     if (completed > _prepStepsCompleted.value) {
                         _prepStepsCompleted.value = completed
-                        _statusMessage.value = "Preparing... $completed/$total"
+                        say("Preparing... $completed/$total")
                         PlatformLogger.d(TAG, "[STARTUP][PREP] Polled: $completed/$total")
                     }
                 }
@@ -571,7 +597,7 @@ class StartupViewModel(
             _prepStepsCompleted.value = TOTAL_PREP_STEPS
         }
         PlatformLogger.i(TAG, "[STARTUP][SERVER][${ts2}ms] Final state - verify=${_verifyStepsCompleted.value}, prep=${_prepStepsCompleted.value}, services=${_servicesOnline.value}")
-        _statusMessage.value = "Connected to CIRIS"
+        say("Connected to CIRIS")
         return skipLights
     }
 
@@ -586,7 +612,7 @@ class StartupViewModel(
      */
     private fun readyWithoutLights() {
         _consolidatorStatus.value = null
-        _phase.value = StartupPhase.READY
+        enter(StartupPhase.READY)
         val ts = Clock.System.now().toEpochMilliseconds() - startTime
         PlatformLogger.i(TAG, "[STARTUP][READY][${ts}ms] Phase set to READY over a backend that was already serving")
     }
@@ -626,8 +652,8 @@ class StartupViewModel(
             return
         }
 
-        _phase.value = StartupPhase.LOADING_SERVICES
-        _statusMessage.value = LocalizationHelper.getString("mobile.status_loading_services")
+        enter(StartupPhase.LOADING_SERVICES)
+        say(LocalizationHelper.getString("mobile.status_loading_services"))
 
         var attempts = 0
         val maxAttempts = 300 // 60 seconds max (300 * 200ms)
@@ -652,7 +678,7 @@ class StartupViewModel(
 
                 _servicesOnline.value = online
                 _totalServices.value = total
-                _statusMessage.value = "$online / $total services"
+                say("$online / $total services")
 
                 // All services online - we're done!
                 if (online == total && online > 0) {
@@ -682,8 +708,8 @@ class StartupViewModel(
                     // First-run mode - 10 minimal services ready
                     if (online >= 10 && healthyCount >= 3) {
                         _consolidatorStatus.value = null  // Clear before completing
-                        _phase.value = StartupPhase.READY
-                        _statusMessage.value = "Setup required"
+                        enter(StartupPhase.READY)
+                        say("Setup required")
                         return
                     }
 
@@ -749,10 +775,11 @@ class StartupViewModel(
             _consolidatorStatus.value = null
         }
 
-        _statusMessage.value = LocalizationHelper.getString("mobile.startup_runtime_ready")
+        // Said under READY: the heading reads READY for the pause too, not the phase the wait was in.
+        say(LocalizationHelper.getString("mobile.startup_runtime_ready"), StartupPhase.READY)
         PlatformLogger.i(TAG, "[STARTUP][READY][${ts}ms] Displaying 'Agent Runtime Ready!' for 1.2s")
         delay(1200) // Brief pause to show ready state BEFORE transitioning
-        _phase.value = StartupPhase.READY
+        enter(StartupPhase.READY)
         PlatformLogger.i(TAG, "[STARTUP][READY][${ts}ms + 1200] Phase set to READY")
     }
 
@@ -777,8 +804,8 @@ class StartupViewModel(
      */
     fun setPhase(phase: StartupPhase) {
         val oldPhase = _phase.value
-        _phase.value = phase
-        _statusMessage.value = phase.displayName
+        enter(phase)
+        say(phase.displayName)
         PlatformLogger.i(TAG, "[STARTUP][PHASE] $oldPhase -> $phase (${phase.displayName})")
     }
 
@@ -788,7 +815,7 @@ class StartupViewModel(
      */
     fun setStatus(message: String) {
         PlatformLogger.i(TAG, "[STARTUP][STATUS] $message")
-        _statusMessage.value = message
+        say(message)
     }
 
     /**
@@ -815,14 +842,14 @@ class StartupViewModel(
         }
 
         _prepStepsCompleted.value = step
-        _statusMessage.value = "Preparing environment... $step/$TOTAL_PREP_STEPS"
+        say("Preparing environment... $step/$TOTAL_PREP_STEPS")
         PlatformLogger.i(TAG, "[STARTUP][PREP] Step $step/$TOTAL_PREP_STEPS complete")
 
         // When all prep steps complete
         if (step >= TOTAL_PREP_STEPS) {
             PlatformLogger.i(TAG, "[STARTUP][PREP] All prep steps complete, transitioning to STARTING_SERVER")
             setPhase(StartupPhase.STARTING_SERVER)
-            _statusMessage.value = "Environment ready"
+            say("Environment ready")
         }
     }
 
@@ -849,13 +876,13 @@ class StartupViewModel(
         }
 
         _verifyStepsCompleted.value = step
-        _statusMessage.value = "Verifying integrity... $step/$TOTAL_VERIFY_STEPS"
+        say("Verifying integrity... $step/$TOTAL_VERIFY_STEPS")
         PlatformLogger.i(TAG, "[STARTUP][VERIFY] Step $step/$TOTAL_VERIFY_STEPS complete")
 
         // When all verify steps complete
         if (step >= TOTAL_VERIFY_STEPS) {
             PlatformLogger.i(TAG, "[STARTUP][VERIFY] All verify steps complete - integrity verified")
-            _statusMessage.value = "Platform Attestation Complete"
+            say("Platform Attestation Complete")
         }
     }
 
@@ -892,7 +919,7 @@ class StartupViewModel(
                     _verifyStepsCompleted.value = 5 + _phase2StepsCompleted
                 }
 
-                _statusMessage.value = "Verifying... ${_verifyStepsCompleted.value}/$TOTAL_VERIFY_STEPS"
+                say("Verifying... ${_verifyStepsCompleted.value}/$TOTAL_VERIFY_STEPS")
                 PlatformLogger.d(TAG, "Verify step: ${_verifyStepsCompleted.value}/$TOTAL_VERIFY_STEPS")
             } else if (status == "STARTING" && _verifyStepsCompleted.value == 0) {
                 // First step starting - enter VERIFYING phase
@@ -915,7 +942,7 @@ class StartupViewModel(
         VERIFY_COMPLETE_PATTERN.find(message)?.let { match ->
             val (level, valid, passed, total) = match.destructured
             _verifyStepsCompleted.value = TOTAL_VERIFY_STEPS
-            _statusMessage.value = "Attestation: Level $level ($passed/$total checks)"
+            say("Attestation: Level $level ($passed/$total checks)")
             PlatformLogger.i(TAG, "Attestation complete: level=$level, valid=$valid, checks=$passed/$total")
             return
         }
@@ -924,7 +951,7 @@ class StartupViewModel(
         UNIFIED_ATTESTATION_PATTERN.find(message)?.let { match ->
             val (valid, level, levelPending, passed, total) = match.destructured
             _verifyStepsCompleted.value = TOTAL_VERIFY_STEPS
-            _statusMessage.value = "Attestation: Level $level ($passed/$total checks)"
+            say("Attestation: Level $level ($passed/$total checks)")
             PlatformLogger.i(TAG, "Unified attestation complete: level=$level, valid=$valid, level_pending=$levelPending, checks=$passed/$total")
         }
     }
@@ -954,14 +981,14 @@ class StartupViewModel(
         _startedServiceSlots.value = oldSlots + serviceNum
         _servicesOnline.value = _startedServiceSlots.value.size
 
-        _statusMessage.value = "Starting services... ${_servicesOnline.value}/${_totalServices.value}"
+        say("Starting services... ${_servicesOnline.value}/${_totalServices.value}")
         PlatformLogger.i(TAG, "[STARTUP][SERVICE][${ts}ms] Slot $serviceNum started, total=${_servicesOnline.value}/${_totalServices.value}, slots=${_startedServiceSlots.value}")
 
         // When all services are ready, update status but don't set READY phase directly.
         // waitForServices() handles the READY transition with proper delay.
         if (_servicesOnline.value >= _totalServices.value) {
             PlatformLogger.i(TAG, "[STARTUP][SERVICE][${ts}ms] === ALL ${_totalServices.value} SERVICES STARTED ===")
-            _statusMessage.value = "All ${_totalServices.value} services ready"
+            say("All ${_totalServices.value} services ready")
         }
     }
 
@@ -1044,8 +1071,8 @@ class StartupViewModel(
      * Called when setup wizard completes and we need to show remaining 12 services starting
      */
     fun resetForResume() {
-        _phase.value = StartupPhase.LOADING_SERVICES
-        _statusMessage.value = LocalizationHelper.getString("mobile.status_resuming_services")
+        enter(StartupPhase.LOADING_SERVICES)
+        say(LocalizationHelper.getString("mobile.status_resuming_services"))
         _errorMessage.value = null
         _startupError.value = null
         _hasError.value = false
@@ -1089,6 +1116,9 @@ internal fun skipsStartupLights(
  * Startup phases for UI display
  * Matches android/app/.../MainActivity.kt StartupPhase enum
  */
+/** What the startup screen says: the phase word above, and the line under it, from one value ([StartupViewModel.line]). */
+data class StartupLine(val phase: StartupPhase, val text: String)
+
 enum class StartupPhase(val displayName: String) {
     INITIALIZING("INITIALIZING"),
     LOADING_RUNTIME("LOADING RUNTIME"),
