@@ -1,30 +1,42 @@
-# A BUILD YOU CAN HOLD, WITHOUT WAITING FOR APPLE.
+# A RELEASE CANDIDATE YOU CAN HOLD, WITHOUT CUTTING A RELEASE.
 #
-# `publish.yml` is the release. It is also four hours long, because
-# `ios-xcframework` is two sequential Kotlin/Native release links (~161 min
-# measured) and Kotlin/Native keeps no compiler cache for optimised binaries.
-# That is the right cost for a release and the wrong cost for "does this
-# feature work on a device".
+# `publish.yml` is the release: a tag on `main`, a VERSION, a compat row, PyPI.
+# This workflow builds the same consumable set a five-platform gate run needs
+# (CIRISAgent's harness) and attaches it to a GitHub PRERELEASE tagged
+# `preview-<label>`, so a candidate can be validated on every platform before
+# anything is tagged.
 #
-# So this workflow builds everything that does NOT need a Mac, attaches it to a
-# GitHub prerelease, and uploads NOTHING to PyPI. Linux and Windows desktop
-# wheels, the universal wheel, the web bundle, the Android AAR and the
-# localization bundle — the whole consumable set for a five-platform gate run
-# minus the two Apple targets, in roughly the time the Android AAR takes.
+#   - Linux, Windows and (input `macos`) macOS arm64 + x86_64 desktop wheels,
+#     built by the same steps as publish.yml's `wheel (...)` matrix on the same
+#     runner labels. Those two macOS legs are the ONLY hosted macOS runners this
+#     workflow uses.
+#   - the universal wheel, the web bundle, (input `android`) the Android AAR.
+#   - (input `ios`) the iOS XCFramework, NEVER BUILT HERE. It is restored from
+#     the `xcframework-prebuilt` release by the content key
+#     (`packaging/xcframework_key.py`, which hashes VERSION too), exactly as
+#     publish.yml's `Prebuilt XCFramework` step finds it, on an ubuntu runner.
+#     No prebuilt for the key FAILS that job and names the fix
+#     (`packaging/build_xcframework_local.sh` on an Apple-silicon Mac). There is
+#     no fallback to the multi-hour release link: a preview that quietly took
+#     the scarce macOS runner for four hours would be worse than one that says
+#     what is missing.
+#   - (input `cards`) the cards bundle, built and verified as publish.yml's
+#     release-assets does; the localization bundle; `csd5-export.json`.
 #
 # WHAT IT DELIBERATELY DOES NOT DO
 #
-#   - No macOS wheels and no XCFramework. Those are the point of the omission.
-#     A preview cannot answer an iOS or macOS question; use `publish.yml`.
 #   - No PyPI, no TestPyPI. There is no upload job here at all, and the version
 #     it stamps could not be uploaded even if one were added — see below.
 #   - No VERSION bump, no tag on `main`, no compat-matrix row. A preview is not
 #     a release and must not look like one in the tree.
 #
-# WHY THE VERSION IS STAMPED
+# ONE VERSION STRING, `<v>` = `<VERSION>+preview.g<sha7>`
 #
-# The wheels carry `<VERSION>+preview.g<sha>` — a PEP 440 LOCAL version. Two
-# properties, both load-bearing:
+# The `plan` job computes it once; every job reads it from there. It names
+# EVERY asset (wheels, AAR, XCFramework zip, localization and cards bundles),
+# and it is the version inside the wheels' manifests, the cards bundle's
+# `manifest.json` and `csd5-export.json`. It is a PEP 440 LOCAL version, and
+# two properties of that are load-bearing:
 #
 #   1. PyPI REFUSES local versions. So a preview wheel cannot reach the index
 #      by any accident, misfire or future edit of this file. That is a
@@ -39,8 +51,9 @@
 # local segment at project configuration. So each job builds with the real
 # VERSION and stamps immediately afterwards, before staging — the manifest is
 # written from VERSION at staging time, so manifest and wheel still agree.
-# `CLIENT_VERSION` inside the jar is therefore the base version; the release
-# notes carry the sha, which is the thing you actually need to identify a build.
+# `CLIENT_VERSION` compiled INTO the jar, the AAR and the XCFramework is
+# therefore the base VERSION (the XCFramework's key hashes the base VERSION
+# too); the release notes say so, and carry the sha.
 #
 # Stamping is also after the gates, because `compat/validate.py` and
 # `check_pins.py` legitimately require the tree's real VERSION to match the
@@ -58,6 +71,18 @@ on:
         description: "build the Android AAR (~30 min; untick for a desktop-only cycle)"
         type: boolean
         default: true
+      macos:
+        description: "build the macOS arm64 + x86_64 wheels (two hosted macOS runners)"
+        type: boolean
+        default: true
+      ios:
+        description: "attach the iOS XCFramework from xcframework-prebuilt (never built here; fails if no prebuilt for the key)"
+        type: boolean
+        default: true
+      cards:
+        description: "attach the cards bundle (ciris-client-<v>-cards.zip)"
+        type: boolean
+        default: true
 
 # One preview at a time per ref. They share a release, and two runs would race
 # on its assets — the same reason `release-assets` in publish.yml is serialised.
@@ -66,23 +91,80 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # ── Desktop wheels, Mac excluded ────────────────────────────────────────────
+  # ── The one version string, the tag, and which desktop legs run ─────────────
+  #
+  # Computed ONCE, here, so no two jobs can disagree about `<v>`. The label is
+  # read through `env`, never spliced into a script: it is free text from the
+  # dispatch form.
+  plan:
+    name: plan (version, tag, legs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      base: ${{ steps.p.outputs.base }}
+      version: ${{ steps.p.outputs.version }}
+      label: ${{ steps.p.outputs.label }}
+      tag: ${{ steps.p.outputs.tag }}
+      desktop: ${{ steps.p.outputs.desktop }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        env:
+          LABEL: ${{ inputs.label }}
+          MACOS: ${{ inputs.macos }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          base = open("VERSION").read().strip()
+          # A base that is not MAJOR.MINOR.PATCH is either already stamped or
+          # not a version Gradle would build; neither may be stamped again.
+          if not re.fullmatch(r"\d+\.\d+\.\d+", base):
+              raise SystemExit(f"::error::VERSION is {base!r}, not MAJOR.MINOR.PATCH")
+          sha = os.environ["GITHUB_SHA"]
+          version = f"{base}+preview.g{sha[:7]}"
+          # Tag names are not free-form: keep it to what git and gh accept.
+          label = re.sub(r"[^A-Za-z0-9._-]", "-", os.environ.get("LABEL", "").strip()) or sha[:7]
+          # `preview-preview-0.6.4` was a real tag: the prefix is added once.
+          label = label.removeprefix("preview-") or sha[:7]
+          # The same four legs, runner labels and wheel tags as publish.yml's
+          # `build` matrix; the two macOS legs only when `macos` is ticked.
+          legs = [
+              {"name": "linux-x86_64", "runner": "ubuntu-latest",
+               "platform": "linux-x86_64", "wheel_tag": "manylinux_2_17_x86_64"},
+              {"name": "windows-x86_64", "runner": "windows-latest",
+               "platform": "windows-x86_64", "wheel_tag": "win_amd64"},
+          ]
+          if os.environ.get("MACOS") == "true":
+              legs += [
+                  {"name": "macos-arm64", "runner": "macos-15",
+                   "platform": "darwin-arm64", "wheel_tag": "macosx_11_0_arm64"},
+                  {"name": "macos-x86_64", "runner": "macos-15-intel",
+                   "platform": "darwin-x86_64", "wheel_tag": "macosx_10_9_x86_64"},
+              ]
+          out = {"base": base, "version": version, "label": label,
+                 "tag": f"preview-{label}", "desktop": json.dumps(legs)}
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              for k, v in out.items():
+                  f.write(f"{k}={v}\n")
+          for k, v in out.items():
+              print(f"{k:>8}: {v}")
+          PY
+
+  # ── Desktop wheels: Linux, Windows, and macOS when asked ────────────────────
+  #
+  # The macOS legs are publish.yml's, on its runner labels (macos-15 for arm64,
+  # macos-15-intel for x86_64; the history of both labels is on that matrix).
   build:
     name: wheel (${{ matrix.name }})
+    needs: plan
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 90
+    env:
+      PREVIEW_VERSION: ${{ needs.plan.outputs.version }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: linux-x86_64
-            runner: ubuntu-latest
-            platform: linux-x86_64
-            wheel_tag: manylinux_2_17_x86_64
-          - name: windows-x86_64
-            runner: windows-latest
-            platform: windows-x86_64
-            wheel_tag: win_amd64
+        include: ${{ fromJSON(needs.plan.outputs.desktop) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -148,7 +230,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "$(cat VERSION)+preview.g${GITHUB_SHA:0:7}" > VERSION
+          printf '%s\n' "$PREVIEW_VERSION" > VERSION
           echo "wheel version: $(cat VERSION)"
 
       - name: Stage the jar, stamped with the platform it was built for
@@ -199,12 +281,13 @@ jobs:
           # Not --no-index: ciris-holon (the call-video natives) resolves from PyPI.
           "$PY" -m pip install --quiet dist/*.whl
           mkdir -p verify && cd verify && "$PY" - <<'PY'
+          import os
           import ciris_client as c
           assert "site-packages" in c.__file__, f"resolved the source tree: {c.__file__}"
           m = c.manifest()
           assert not m.get("placeholder"), "placeholder reached the preview path"
           assert m["client_version"] == c.__version__, "version split"
-          assert "+preview." in c.__version__, f"a preview must say so: {c.__version__}"
+          assert c.__version__ == os.environ["PREVIEW_VERSION"], f"not the plan's version: {c.__version__}"
           for a in c.artifacts():
               p = c.artifact_path(a["kind"])
               assert p.exists(), f"{a['kind']} listed but missing at {p}"
@@ -222,14 +305,16 @@ jobs:
 
   # ── The wheel every non-desktop consumer resolves ───────────────────────────
   #
-  # Kept even though no Mac is built: pip resolves on the wheel tag, and without
-  # py3-none-any a preview is UNRESOLVABLE on Android, iOS and anything outside
-  # the two OS tags above (CIRISServer#493). A preview that a consumer cannot
-  # install is not a preview.
+  # pip resolves on the wheel tag, and without py3-none-any a preview is
+  # UNRESOLVABLE on Android, iOS and anything outside the OS tags above
+  # (CIRISServer#493). A preview that a consumer cannot install is not a preview.
   universal:
     name: wheel (universal)
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      PREVIEW_VERSION: ${{ needs.plan.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -240,7 +325,7 @@ jobs:
       - name: Stamp this as a preview
         run: |
           set -euo pipefail
-          echo "$(cat VERSION)+preview.g${GITHUB_SHA:0:7}" > VERSION
+          printf '%s\n' "$PREVIEW_VERSION" > VERSION
 
       - name: Stage the locale bundle, and no OS payload
         run: python3 packaging/stage_artifacts.py --universal
@@ -261,8 +346,11 @@ jobs:
   # ── The web bundle ──────────────────────────────────────────────────────────
   wasm:
     name: wheel (wasm)
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      PREVIEW_VERSION: ${{ needs.plan.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -299,7 +387,7 @@ jobs:
       - name: Stamp this as a preview
         run: |
           set -euo pipefail
-          echo "$(cat VERSION)+preview.g${GITHUB_SHA:0:7}" > VERSION
+          printf '%s\n' "$PREVIEW_VERSION" > VERSION
 
       - name: Stage it
         run: |
@@ -322,14 +410,16 @@ jobs:
 
   # ── Android ─────────────────────────────────────────────────────────────────
   #
-  # Optional, because it is the longest job here by a wide margin and a
-  # desktop-only cycle should not pay for it. iOS has no equivalent switch: it
-  # is simply not built by this workflow.
+  # Optional, because it is the longest Linux job here by a wide margin and a
+  # desktop-only cycle should not pay for it.
   android:
     name: android-aar
     if: inputs.android
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      PREVIEW_VERSION: ${{ needs.plan.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       # libaom's x86_64 assembly (the emulator ABI) is built with nasm; without it
@@ -372,7 +462,7 @@ jobs:
       - name: Stamp this as a preview
         run: |
           set -euo pipefail
-          echo "$(cat VERSION)+preview.g${GITHUB_SHA:0:7}" > VERSION
+          printf '%s\n' "$PREVIEW_VERSION" > VERSION
 
       - name: Stage it
         run: |
@@ -393,6 +483,110 @@ jobs:
           path: mobile/*
           retention-days: 7
 
+  # ── iOS: restored by key, never built ───────────────────────────────────────
+  #
+  # The same lookup as publish.yml's `Prebuilt XCFramework` step: the key from
+  # `packaging/xcframework_key.py` over the UNSTAMPED tree (VERSION is one of
+  # its inputs, and the laptop keyed the base VERSION), the asset
+  # `shared-<key>.xcframework.zip` on the `xcframework-prebuilt` release. The
+  # differences are deliberate: this runs on ubuntu (restoring needs no Mac),
+  # and a miss FAILS instead of building, because the build is the multi-hour
+  # release link this workflow exists to avoid.
+  #
+  # The asset is attached byte for byte, renamed: it is already the zip of the
+  # one `.xcframework` directory that publish.yml's Collect step makes, written
+  # by `build_xcframework_local.sh` the same way.
+  ios:
+    name: ios-xcframework (prebuilt)
+    if: inputs.ios
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PREVIEW_VERSION: ${{ needs.plan.outputs.version }}
+      BASE_VERSION: ${{ needs.plan.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore the prebuilt XCFramework for this tree's key, or fail
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # The key must be taken over the tree as the laptop saw it.
+          [ "$(cat VERSION)" = "$BASE_VERSION" ] || {
+            echo "::error::VERSION is $(cat VERSION), the plan read $BASE_VERSION"; exit 1; }
+          key=$(python3 packaging/xcframework_key.py)
+          asset="shared-${key}.xcframework.zip"
+          echo "key $key -> looking for $asset on the xcframework-prebuilt release"
+          if ! gh release view xcframework-prebuilt --repo "$GITHUB_REPOSITORY" \
+                 --json assets -q '.assets[].name' | grep -qxF "$asset"; then
+            echo "::error title=no prebuilt XCFramework::No $asset on the xcframework-prebuilt release for commit ${GITHUB_SHA:0:7} (VERSION $BASE_VERSION). This workflow never builds the XCFramework. On an Apple-silicon Mac, check out ${GITHUB_SHA} (clean tree), run packaging/build_xcframework_local.sh (it uploads $asset), then re-run this workflow."
+            exit 1
+          fi
+          dl="$RUNNER_TEMP/prebuilt"
+          gh release download xcframework-prebuilt --repo "$GITHUB_REPOSITORY" \
+            --pattern "$asset" --dir "$dl"
+          # ASSERT THE SHAPE BEFORE ATTACHING IT: exactly one top-level
+          # `.xcframework` directory carrying its Info.plist.
+          python3 - "$dl/$asset" <<'PY'
+          import sys, zipfile
+          names = zipfile.ZipFile(sys.argv[1]).namelist()
+          tops = {n.split("/", 1)[0] for n in names}
+          xcf = [t for t in tops if t.endswith(".xcframework")]
+          if len(xcf) != 1 or len(tops) != 1:
+              raise SystemExit(f"::error::{sys.argv[1]} holds {sorted(tops)}, not one .xcframework")
+          if f"{xcf[0]}/Info.plist" not in names:
+              raise SystemExit(f"::error::{xcf[0]} has no Info.plist")
+          print(f"{xcf[0]}: {len(names)} entries")
+          PY
+          mkdir -p ios
+          cp "$dl/$asset" "ios/ciris-client-$PREVIEW_VERSION.xcframework.zip"
+          echo "restored $asset (built locally for key $key) as ciris-client-$PREVIEW_VERSION.xcframework.zip"
+          ls -la ios
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-ios
+          path: ios/*
+          retention-days: 7
+
+  # ── The card runner's inputs ────────────────────────────────────────────────
+  #
+  # publish.yml's release-assets step, with one difference: `--client-version`
+  # writes `<v>` into the bundle's manifest.json (the tree's VERSION is left
+  # alone; it is in the bundle's dirty check), and `--verify` with the same
+  # flag holds the manifest to the version in the asset's name.
+  cards:
+    name: cards bundle
+    if: inputs.cards
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PREVIEW_VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The cards bundle
+        run: |
+          set -euo pipefail
+          mkdir -p cards
+          zip="cards/ciris-client-$PREVIEW_VERSION-cards.zip"
+          python3 packaging/cards_bundle.py --build "$zip" --client-version "$PREVIEW_VERSION"
+          python3 packaging/cards_bundle.py --verify "$zip" --client-version "$PREVIEW_VERSION"
+          python3 - "$zip" <<'PY'
+          import json, os, sys, zipfile
+          m = json.loads(zipfile.ZipFile(sys.argv[1]).read("manifest.json"))
+          assert m["commit"] == os.environ["GITHUB_SHA"], f"bundle names {m['commit']}, built {os.environ['GITHUB_SHA']}"
+          print(f"manifest: client_version {m['client_version']} @ {m['commit'][:12]}, {len(m['files'])} files")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-cards
+          path: cards/*
+          retention-days: 7
+
   # ── One prerelease holding everything that built ────────────────────────────
   preview-release:
     name: attach to the preview release
@@ -400,11 +594,17 @@ jobs:
     # wheel because the Android AAR failed would be this matrix's convenience
     # beating the consumer's — the same reasoning as publish.yml's
     # release-assets, for the same reason.
-    if: always()
-    needs: [build, universal, wasm, android]
+    # The plan is the one exception: without it there is no `<v>` and no tag.
+    if: always() && needs.plan.result == 'success'
+    needs: [plan, build, universal, wasm, android, ios, cards]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      PREVIEW_VERSION: ${{ needs.plan.outputs.version }}
+      BASE_VERSION: ${{ needs.plan.outputs.base }}
+      PREVIEW_TAG: ${{ needs.plan.outputs.tag }}
+      PREVIEW_LABEL: ${{ needs.plan.outputs.label }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -424,21 +624,95 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p assets
-          version="$(cat VERSION)+preview.g${GITHUB_SHA:0:7}"
           python3 packaging/localization_bundle.py \
-            --build "assets/ciris-client-$version-localization.zip"
+            --build "assets/ciris-client-$PREVIEW_VERSION-localization.zip"
 
       # The QA runner reads every gated card's derived tags from this asset, by
       # this exact name. It fails here, not in the runner, when a card fails the gate.
+      # As publish.yml's release-assets makes it, from a tree stamped with `<v>`
+      # first: the export's `client_version` is read from VERSION, and it must
+      # say the same string as every other asset. Nothing after this step
+      # reads VERSION.
       - name: The card export
         run: |
           set -euo pipefail
           python3 -m pip install --quiet pyyaml
+          printf '%s\n' "$PREVIEW_VERSION" > VERSION
           python3 packaging/check_csd5.py --export assets/csd5-export.json
           test -s assets/csd5-export.json
+          python3 -c 'import json,os,sys; v=json.load(open("assets/csd5-export.json"))["client_version"]; sys.exit(0 if v==os.environ["PREVIEW_VERSION"] else f"::error::csd5-export says {v}")'
 
       - name: What built
         run: ls -la assets
+
+      # THE NOTES ARE WRITTEN ON EVERY RUN, create or re-run: they name this
+      # run's commit, `<v>`, the label and every asset, and a re-run that kept
+      # the first run's notes would describe assets it just deleted.
+      - name: Release notes
+        env:
+          R_BUILD: ${{ needs.build.result }}
+          R_UNIVERSAL: ${{ needs.universal.result }}
+          R_WASM: ${{ needs.wasm.result }}
+          R_ANDROID: ${{ needs.android.result }}
+          R_IOS: ${{ needs.ios.result }}
+          R_CARDS: ${{ needs.cards.result }}
+          IN_MACOS: ${{ inputs.macos }}
+          IN_ANDROID: ${{ inputs.android }}
+          IN_IOS: ${{ inputs.ios }}
+          IN_CARDS: ${{ inputs.cards }}
+        run: |
+          python3 - > "$RUNNER_TEMP/notes.md" <<'PY'
+          import os
+          from pathlib import Path
+          e = os.environ
+          v, base, sha, tag = e["PREVIEW_VERSION"], e["BASE_VERSION"], e["GITHUB_SHA"], e["PREVIEW_TAG"]
+          repo = e["GITHUB_REPOSITORY"]
+          files = sorted(p for p in Path("assets").iterdir() if p.is_file())
+
+          def carries(name: str) -> str:
+              if name.endswith(".whl"):
+                  return f"`{v}` (filename, wheel metadata, its manifest); the jar inside reports `{base}`" \
+                      if "wasm" not in name and "none-any" not in name else f"`{v}` (filename, wheel metadata, its manifest)"
+              if name.endswith(".aar"):
+                  return f"`{v}` in the name; `CLIENT_VERSION` inside is `{base}`"
+              if name.endswith(".xcframework.zip"):
+                  return f"`{v}` in the name; `CLIENT_VERSION` inside is `{base}` (prebuilt by content key)"
+              if name.endswith("-cards.zip"):
+                  return f"`{v}` in the name and in its manifest.json `client_version`"
+              if name.endswith("-localization.zip"):
+                  return f"`{v}` in the name (the bundle carries no version)"
+              if name == "csd5-export.json":
+                  return f"`{v}` in its `client_version`"
+              return "?"
+
+          legs = [("desktop wheels (Linux, Windows" + (", macOS arm64 + x86_64" if e["IN_MACOS"] == "true" else "") + ")", e["R_BUILD"]),
+                  ("universal wheel", e["R_UNIVERSAL"]), ("web bundle", e["R_WASM"]),
+                  ("Android AAR", e["R_ANDROID"]), ("iOS XCFramework (prebuilt)", e["R_IOS"]),
+                  ("cards bundle", e["R_CARDS"])]
+          print(f"**Preview build — not a release.** Built from `{sha}` by the `preview` workflow.\n")
+          print("| | |\n|---|---|")
+          print(f"| commit | `{sha}` |")
+          print(f"| version `<v>` | `{v}` (base VERSION `{base}`) |")
+          print(f"| label | `{e['PREVIEW_LABEL']}` (tag `{tag}`) |")
+          print("| on PyPI | **no.** `<v>` carries a PEP 440 local segment, which PyPI refuses by design |")
+          print("\n**Which version each asset carries.** Every asset NAME carries `<v>`. The version compiled "
+                f"INTO the desktop jar, the AAR and the XCFramework (`CLIENT_VERSION`) is the base `{base}`: "
+                "Compose Desktop refuses a local segment, and the XCFramework is keyed on the base VERSION. "
+                "The commit above identifies the build.\n")
+          print("| asset | bytes | carries |\n|---|---:|---|")
+          for p in files:
+              print(f"| `{p.name}` | {p.stat().st_size:,} | {carries(p.name)} |")
+          print("\n**Legs.** Anything not `success` is missing from the table above.\n")
+          print("| leg | result |\n|---|---|")
+          for name, r in legs:
+              print(f"| {name} | {r or 'not run'} |")
+          if e["R_IOS"] == "failure":
+              print("\nThe iOS leg fails when `xcframework-prebuilt` has no asset for this commit's key: run "
+                    "`packaging/build_xcframework_local.sh` on an Apple-silicon Mac at this commit, then re-run.")
+          print(f"\nInstall a wheel directly from this page:\n\n```\npip install "
+                f"https://github.com/{repo}/releases/download/{tag}/<wheel>\n```")
+          PY
+          cat "$RUNNER_TEMP/notes.md"
 
       - name: Publish the prerelease
         env:
@@ -451,13 +725,8 @@ jobs:
             echo "::error::nothing built — refusing to publish an empty preview"
             exit 1
           fi
-
-          label="${{ inputs.label }}"
-          [ -n "$label" ] || label="${GITHUB_SHA:0:7}"
-          # Tag names are not free-form: keep it to what git and gh accept.
-          label=$(printf '%s' "$label" | tr -c 'A-Za-z0-9._-' '-')
-          tag="preview-$label"
-          version="$(cat VERSION)+preview.g${GITHUB_SHA:0:7}"
+          tag="$PREVIEW_TAG"
+          notes="$RUNNER_TEMP/notes.md"
 
           # --target: the release points at the commit that was BUILT. Without
           # it `gh` invents a tag from the default branch, which is how a
@@ -465,29 +734,12 @@ jobs:
           # --prerelease: it must never be the "latest" a consumer resolves.
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release edit "$tag" --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" --prerelease --title "$tag ($version)"
+              --target "$GITHUB_SHA" --prerelease --title "$tag ($PREVIEW_VERSION)" \
+              --notes-file "$notes"
           else
             gh release create "$tag" --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" --prerelease --title "$tag ($version)" \
-              --notes "$(cat <<EOF
-          **Preview build — not a release.** Built from \`$GITHUB_SHA\` by the \`preview\` workflow.
-
-          | | |
-          |---|---|
-          | version | \`$version\` |
-          | has | Linux + Windows desktop wheels, the universal wheel, the web bundle, the localization bundle$( [ "${{ inputs.android }}" = "true" ] && echo ", the Android AAR" ) |
-          | does NOT have | **macOS wheels, the iOS XCFramework** — this workflow builds no Apple targets |
-          | on PyPI | **no.** The version carries a PEP 440 local segment, which PyPI refuses by design |
-
-          Install a wheel directly from this page, e.g.
-
-          \`\`\`
-          pip install https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/<wheel>
-          \`\`\`
-
-          For anything involving macOS or iOS, cut a real release with \`publish.yml\`.
-          EOF
-          )"
+              --target "$GITHUB_SHA" --prerelease --title "$tag ($PREVIEW_VERSION)" \
+              --notes-file "$notes"
           fi
           # A RE-RUN REPLACES THE ASSET SET, it does not add to it. Asset names
           # carry the sha, so `--clobber` only overwrites same-named files and a

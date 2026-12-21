@@ -4,6 +4,8 @@
     python3 packaging/cards_bundle.py --build dist/ciris-client-<v>-cards.zip
     python3 packaging/cards_bundle.py --build out.zip --root <a checkout of a tag>
     python3 packaging/cards_bundle.py --verify ciris-client-<v>-cards.zip
+    python3 packaging/cards_bundle.py --build out.zip --client-version <v>   # a preview: <VERSION>+preview.g<sha>
+    python3 packaging/cards_bundle.py --verify out.zip --client-version <v>  # and the manifest must say <v>
 
 WHY. CIRISServer and CIRISAgent drive this client's UI with CIRISHarness's card first run, and each vendored the
 runner's inputs at a client tag. Vendoring ~30 cards per client bump is the drift those repos are trying to stop, and
@@ -30,6 +32,10 @@ from the zip; planning, covering and the explorer do. Files are listed from git 
 along. The zip is deterministic: sorted entries, fixed timestamps and modes, one compression level; two builds of
 the same tree are byte-identical. A dirty tree is refused unless `--allow-dirty`, because the manifest names a commit
 and a dirty build would not be that commit.
+
+`--client-version` is for preview.yml, whose assets are named for `<VERSION>+preview.g<sha>`: the manifest then says
+that string instead of VERSION's, so `client_version` equals the version in the asset's name without the tree being
+edited (VERSION is in the dirty check). With `--verify` it asserts the manifest says exactly that string.
 
 Stdlib only.
 """
@@ -140,7 +146,7 @@ def entry(name: str, data: bytes) -> tuple[zipfile.ZipInfo, bytes]:
     return info, data
 
 
-def build(root: Path, out: Path, allow_dirty: bool = False) -> dict:
+def build(root: Path, out: Path, allow_dirty: bool = False, client_version: str | None = None) -> dict:
     root = root.resolve()
     # Dirty means a file the bundle carries (or would carry: an untracked one under its paths) differs from HEAD.
     # Elsewhere does not count: publish.yml downloads the mobile artifacts into the checkout before this runs.
@@ -154,7 +160,7 @@ def build(root: Path, out: Path, allow_dirty: bool = False) -> dict:
     blobs[FRAGMENT] = fragment
     manifest = {
         "bundle": BUNDLE_VERSION,
-        "client_version": (root / "VERSION").read_text(encoding="utf-8").strip(),
+        "client_version": client_version or (root / "VERSION").read_text(encoding="utf-8").strip(),
         "commit": git(root, "rev-parse", "HEAD").strip(),
         "files": {p: hashlib.sha256(blobs[p]).hexdigest() for p in sorted(blobs)},
     }
@@ -169,7 +175,7 @@ def build(root: Path, out: Path, allow_dirty: bool = False) -> dict:
     return manifest
 
 
-def verify(path: Path) -> list[str]:
+def verify(path: Path, client_version: str | None = None) -> list[str]:
     """Problems with a bundle (empty when it is sound): every sha256, no stray entry, the fragment's paths exist."""
     problems: list[str] = []
     with zipfile.ZipFile(path) as z:
@@ -182,6 +188,8 @@ def verify(path: Path) -> list[str]:
         for key in ("client_version", "commit"):
             if not manifest.get(key):
                 problems.append(f"{MANIFEST}: `{key}` is missing")
+        if client_version is not None and manifest.get("client_version") != client_version:
+            problems.append(f"{MANIFEST}: client_version is {manifest.get('client_version')!r}, expected {client_version!r}")
         files = manifest.get("files") or {}
         for name, digest in sorted(files.items()):
             if name not in names:
@@ -210,15 +218,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1],
                     help="the client tree to build from (default: this checkout)")
     ap.add_argument("--allow-dirty", action="store_true", help="build from a tree with uncommitted changes")
+    ap.add_argument("--client-version", metavar="V",
+                    help="--build: write V as client_version instead of VERSION's; --verify: require it to be V")
     a = ap.parse_args(argv)
     try:
         if a.build:
-            m = build(a.root, a.build, a.allow_dirty)
+            m = build(a.root, a.build, a.allow_dirty, a.client_version)
             data = a.build.read_bytes()
             print(f"built {a.build}: {len(m['files'])} files, {len(data)} bytes, "
                   f"sha256 {hashlib.sha256(data).hexdigest()} (client {m['client_version']} @ {m['commit'][:12]})")
             return 0
-        problems = verify(a.verify)
+        problems = verify(a.verify, a.client_version)
     except (BundleError, subprocess.CalledProcessError, zipfile.BadZipFile, OSError, ValueError) as e:
         print(f"FAIL {e}", file=sys.stderr)
         return 1
