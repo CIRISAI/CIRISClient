@@ -349,9 +349,56 @@ acts:
 Beside it, say in words why it is a draft, whose the mismatch is (the table's, the
 registry's), and what moves it into the gated blocks. The gate reads one thing from
 the fence: the `id:`s it names. A Kotlin tag whose instance is named there is
-drafted, not unaccounted. An id written anywhere else excuses nothing. A whole card
-may be a draft this way (CSD-091, whose §2.3 lists what is left); it then has no
-`csd:inputs` block and is not counted as adopted.
+drafted, not unaccounted. An id written anywhere else excuses nothing.
+
+### A card whose screen is not built: the whole-card draft
+
+The gate ties a card to the code through the tags its Kotlin draws, and refuses a
+card that names no Kotlin file. A card whose screen is not built therefore cannot
+be gated, and leaving it at CSD/3 leaves its writes, confirms and outcomes unread
+until the day somebody builds it. Write the three blocks anyway, under fences the
+gate does not read:
+
+````
+```yaml csd5-draft:inputs
+reads:
+  roster: {of: [], carries: {rows: {type: bool, facet: data}}, via: none, gap: roster-not-read}
+writes:
+  nudge: {sends: [], row: null, confirm: false}
+```
+
+```yaml csd5-draft:view
+kotlin: []
+instances:
+  - {id: page, primitive: CardShell}
+```
+
+```yaml csd5-draft:acts
+acts:
+  - {id: entry, effect: [{ask: roster}]}
+```
+````
+
+(`yaml csd5-draft:parts` too, for a card large enough to need parts.) The fences are
+spelled exactly so, and such a card never carries the gated fence names anywhere.
+
+`python3 packaging/check_csd5_drafts.py` walks every such card with the gate's own
+Model and Explorer, and with no baseline: the registry's laws and the `row:` and
+`confirm:` comparison with CC's table, the three outcomes of every write, no disabled
+Action without a `reason:`, no dead end, the outcome rules of `CSD5.md` §5.1, and a
+`via:` on every read (`via: none` names the `csd:code_gaps` entry that says the
+client should make the call). A write may leave `via:` out, because `via:` names a
+call the client makes and an unbuilt screen makes none; the check prints the count.
+`--self-test` plants each break; `packaging/gates.sh` and the `csd5 (TLC)` job run both.
+
+What the walk does not check, it says on every run: the Kotlin tie, the TLA+ module
+(none is generated) and the cases (`cases.json` holds gated cards only). So a draft
+is not an adoption. Its `**Standard**:` line says `CSD5 draft` and never `CSD/5`, and
+the roster lists it as `draft` and counts it apart.
+
+When the screen is built, rename the three fences to the gated names, name the Kotlin
+in `kotlin:`, give each write its `via:`, change the header, and run the gate: the
+card is then adopted like any other, with its module, its cases and its roster row.
 
 When a count in `baseline.json` falls, the gate says so. Run `--write-baseline`
 and commit it. Never raise it by hand.

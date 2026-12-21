@@ -33,6 +33,15 @@ not the card's, so no generated file carries it and the roster does not show it.
 about CSD/5, in either direction: six gated cards did not say so, and a reader
 who trusted the headers got the count wrong.
 
+WHOLE-CARD DRAFTS. A card whose screen is not built cannot be gated (the gate's
+tie to the code is the tags the Kotlin draws), so its three blocks sit under
+`yaml csd5-draft:inputs`, `:view` and `:acts` fences, and
+`packaging/check_csd5_drafts.py` walks them. The roster lists such a card as
+`draft`, never `yes`, and counts it apart: it has no model, no TLA+ module and
+no cases. `--check` fails when the card's `**Standard**:` line does not say
+`CSD5 draft`, when a header says it on a card with no draft, when a card has
+some of the three fences, and when a card is both gated and a draft.
+
 Stdlib only, like every check in packaging/ (AGENTS.md).
 """
 from __future__ import annotations
@@ -59,6 +68,11 @@ STAGE_RE = re.compile(r"^```yaml csd:stage\s*\n(?:.*\n)*?stage:\s*([a-z]+)\s*$",
 FLOW_RE = re.compile(r"^\*\*Flow\*\*:\s*(.*)$", re.M)
 STANDARD_RE = re.compile(r"\*\*Standard\*\*:\s*([^\n·]*)")
 CSD5_BLOCKS = ("inputs", "view", "acts")
+#: A WHOLE-CARD DRAFT (FSD/CSD5_GUIDE.md, "the draft fence"): the same three blocks under `yaml csd5-draft:<name>`
+#: fences, for a card whose screen is not built, which the gate cannot read (its tie to the code is the tags the
+#: Kotlin draws). `packaging/check_csd5_drafts.py` walks it against the same laws. It is not modelled: no TLA+
+#: module, no cases, and the roster says `draft`, never `yes`. Its **Standard**: line says DRAFT_WORDS.
+DRAFT_WORDS = "CSD5 draft"
 JOIN_DIR = Path("formal/csd5")
 CASES = Path("packaging/csd5/cases.json")
 UNCOVERED = Path("packaging/csd5/uncovered_cases_baseline.json")
@@ -124,8 +138,22 @@ def read_cards(csd: Path) -> dict[int, dict]:
         if says5 and not gated:
             problems.append(f"{f.name}: its **Standard**: line says CSD/5, and it does not carry "
                             f"csd:{', csd:'.join(CSD5_BLOCKS)}")
+        drafted = [b for b in CSD5_BLOCKS if re.search(rf"^```yaml csd5-draft:{b}\s*$", text, re.M)]
+        draft = len(drafted) == len(CSD5_BLOCKS)
+        if drafted and not draft:
+            problems.append(f"{f.name}: carries csd5-draft:{', csd5-draft:'.join(drafted)} and not all of "
+                            f"csd5-draft:{', csd5-draft:'.join(CSD5_BLOCKS)} — a whole-card draft has the three")
+        if drafted and blocks:
+            problems.append(f"{f.name}: carries a gated CSD/5 block and a whole-card draft — a card is one or the other")
+        says_draft = bool(std and DRAFT_WORDS in std.group(1))
+        if draft and not says_draft:
+            problems.append(f"{f.name}: carries a whole-card CSD/5 draft, and its **Standard**: line does not say "
+                            f"`{DRAFT_WORDS}`")
+        if says_draft and not draft:
+            problems.append(f"{f.name}: its **Standard**: line says `{DRAFT_WORDS}`, and it does not carry "
+                            f"csd5-draft:{', csd5-draft:'.join(CSD5_BLOCKS)}")
         cards[n] = {"file": f.name, "title": h.group(2).strip(), "stage": s.group(1), "flow": flow,
-                    "gated": gated}
+                    "gated": gated, "draft": draft and not blocks}
     gaps = code_gaps.count_by_card(csd)
     for c in cards.values():
         c["gaps"] = gaps.get(c["file"], 0)
@@ -300,6 +328,13 @@ def render(cards: dict[int, dict], rows: list[dict]) -> str:
         f"**{sum(c['cases'] or 0 for c in cards.values())} cases, "
         f"{sum(c['covered'] or 0 for c in cards.values())} covered**.",
         "",
+        "`draft` in the CSD/5 column is a whole-card draft: the card's screen is not built, so the gate",
+        "cannot read it (the gate's tie to the code is the tags the Kotlin draws), and its three blocks",
+        "sit under `yaml csd5-draft:` fences. `packaging/check_csd5_drafts.py` walks them against the",
+        "same laws with no baseline. A draft is not modelled: it has no TLA+ module and no cases.",
+        f"**{sum(1 for c in cards.values() if c['draft'])} cards are whole-card drafts**; "
+        f"{sum(1 for c in cards.values() if not c['gated'] and not c['draft'])} are neither.",
+        "",
         "| CSD | Card | Stage | CSD/5 | States | Cases | Covered | Code gaps | Flow |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
@@ -310,6 +345,8 @@ def render(cards: dict[int, dict], rows: list[dict]) -> str:
         if c["gated"]:
             states = f"{c['states']:,}" + (f" ({c['parts']} parts)" if c["parts"] else "")
             m = f"yes | {states} | {c['cases']} | {c['covered']}"
+        elif c["draft"]:
+            m = "draft | — | — | —"
         else:
             m = "— | — | — | —"
         L.append(f"| [CSD-{n:03d}]({c['file']}) | {title} | `{c['stage']}` | {m} | {g} | {c['flow']} |")
@@ -409,6 +446,20 @@ def self_test() -> int:
             (d / JOIN_DIR).glob(GATED[:3] + GATED[4:7] + ".join.json")).unlink(),
         "a case file with no cases": lambda d: (d / CASES).write_text('{"cases": []}'),
     }
+    # WHOLE-CARD DRAFTS. Each of these must be refused BY NAME: any red would do above, and a stale README is red.
+    fences = "".join(f"\n```yaml csd5-draft:{b}\n{{}}\n```\n" for b in CSD5_BLOCKS)
+    says_draft = lambda t: STANDARD_RE.sub(f"**Standard**: CSD/3 (`CSD.md`); a {DRAFT_WORDS} ", t, count=1)  # noqa: E731
+    named = {
+        "a whole-card draft whose header does not say so": (
+            lambda d: edit(d, UNGATED, lambda t: t + fences), f"does not say `{DRAFT_WORDS}`"),
+        "a header that says draft on a card with no draft": (
+            lambda d: edit(d, UNGATED, says_draft), "and it does not carry csd5-draft:"),
+        "a card with two of the three draft fences": (
+            lambda d: edit(d, UNGATED, lambda t: says_draft(t) + fences.replace("csd5-draft:acts", "csd5-draft")),
+            "a whole-card draft has the three"),
+        "a card that is gated and a whole-card draft": (
+            lambda d: edit(d, GATED, lambda t: t + fences), "one or the other"),
+    }
     ok = True
     d = copy()
     if check(d) != 0:
@@ -420,6 +471,26 @@ def self_test() -> int:
         rc = check(d)
         print(f"[self-test] {what}: {'red, as it must be' if rc else 'GREEN — the check missed it'}")
         ok &= rc != 0
+    for what, (plant, needle) in named.items():
+        d = copy()
+        plant(d)
+        try:
+            build(d)
+            said = ""
+        except RosterError as e:
+            said = str(e)
+        print(f"[self-test] {what}: {'refused by name' if needle in said else 'NOT refused by name: ' + said[:200]}")
+        ok &= needle in said
+    # And the clean form: a card with the three fences and the header builds, and its row says `draft`.
+    d = copy()
+    edit(d, UNGATED, lambda t: says_draft(t) + fences)
+    try:
+        row = next((l for l in build(d).splitlines() if f"]({UNGATED})" in l), "")
+    except RosterError as e:
+        row = f"refused: {e}"
+    good = "| draft | — | — | — |" in row
+    print(f"[self-test] a whole-card draft that says so is listed as `draft`: {'yes' if good else 'NO: ' + row[:200]}")
+    ok &= good
     print("[OK] self-test: every planted defect went red" if ok else "[FAIL] self-test")
     return 0 if ok else 1
 

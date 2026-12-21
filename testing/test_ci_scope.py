@@ -65,7 +65,8 @@ def test_a_docs_only_change_starts_no_heavy_job():
 
 def test_a_cards_only_change_starts_the_walk_and_nothing_else():
     assert started("FSD/CSD/CSD-147-sign-in.md", "FSD/CSD/README.md", "formal/csd5/CSD147.tla",
-                   "packaging/csd5/cases.json", "packaging/check_csd5.py") == {"cards"}
+                   "packaging/csd5/cases.json", "packaging/check_csd5.py",
+                   "packaging/check_csd5_drafts.py") == {"cards"}
 
 
 def test_common_kotlin_starts_everything():

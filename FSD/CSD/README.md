@@ -34,6 +34,12 @@ declares, and **Covered** is how many a test claims with a `csd-case:` marker. A
 that is not modelled has no cases, whatever its Flow column says.
 **32 of 106 cards are modelled**, with **832 cases, 258 covered**.
 
+`draft` in the CSD/5 column is a whole-card draft: the card's screen is not built, so the gate
+cannot read it (the gate's tie to the code is the tags the Kotlin draws), and its three blocks
+sit under `yaml csd5-draft:` fences. `packaging/check_csd5_drafts.py` walks them against the
+same laws with no baseline. A draft is not modelled: it has no TLA+ module and no cases.
+**0 cards are whole-card drafts**; 74 are neither.
+
 | CSD | Card | Stage | CSD/5 | States | Cases | Covered | Code gaps | Flow |
 |---|---|---|---|---|---|---|---|---|
 | [CSD-002](CSD-002-environment-card.md) | Environment graph (what this circle has, wants and can lend) | `building` | — | — | — | — | — | none yet |
