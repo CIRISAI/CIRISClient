@@ -76,7 +76,7 @@ Verified against CIRISServer 0.5.217.
 | value | endpoint | owner | state |
 |---|---|---|---|
 | the peers to pick from | `GET /v1/federation/peers` (`src/federation_peers.rs:1435`) | CIRISServer | live — `listFederationPeers` (node URL) |
-| the fetch | `POST /v1/federation/content/{content_id} {peer_key_id, timeout_ms}` → 200 `{data: {content_id, content_type, payload_base64, size_bytes, fetched_at}}`; 400 `INVALID_CONTENT_ID` / `peer_key_id must not be empty` / `timeout_ms must be in 1..=300000`; 404 `CONTENT_MISS {content_id, peer_key_id, reason}`; **owner session required** (`src/federation_surface.rs:699`, handler `:350-420`, `deny_unknown_fields`) | CIRISServer | live — `fetchFederationContent` (`CIRISApiClient.kt:1714`, node URL) into `FederationContentResponse` |
+| the fetch | `POST /v1/federation/content/{content_id} {peer_key_id, timeout_ms}` → 200 `{data: {content_id, content_type, payload_base64, size_bytes, fetched_at}}`; 400 `INVALID_CONTENT_ID` / `peer_key_id must not be empty` / `timeout_ms must be in 1..=300000`; 404 `CONTENT_MISS {content_id, peer_key_id, reason}`; **owner session required** (`src/federation_surface.rs:699`, handler `:350-420`, `deny_unknown_fields`) | CIRISServer | 0.5.x: live — `fetchFederationContent` (`CIRISApiClient.kt:1714`, node URL) into `FederationContentResponse`. **0.6: not mounted** (CIRISServer 0.7.5 `src/compose.rs:1587-1592`; `fetch_content` is not advertised), and CIRISAgent 3.0.13 serves no `/v1/federation`. 0.6: pending (CIRISServer) |
 | a directory of what a peer holds | — | CIRISServer | **missing**: CIRISServer#651 (the "directory half"); CC 5.2 makes it structurally invisible, so this is a product question, not a route |
 
 ## 4. Flow (how)
