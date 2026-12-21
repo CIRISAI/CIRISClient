@@ -40,6 +40,16 @@ gh workflow run harness-five-platform.yml -f spec=marketing_first_run -f model=m
 | spec, device | `display_name` | the name the app shows for its owner, in test mode only (Me, the owner's own messages): `TestDisplayName`. Never sent to the node |
 | desk | `CIRIS_CLIP_FPS` | the desktop recorder's rate, 1 to 30. A runner's dispatch does not carry it |
 
+The school of fish in the first run's band is held still in test mode, so two runs of one build take the same
+stills (`UxVariants.holdsStill`). A clip is better with it swimming, and `CIRIS_VARIANT_MOTION=on` lets it swim:
+
+- at a desk, put it in the environment of the run; the desktop app inherits it;
+- on a runner, the caller passes a variant only to an A/B run's arm B: add `-f ab_variant=CIRIS_VARIANT_MOTION=on`
+  to the dispatch, and use arm B's clip. Arm A is the same run held still.
+
+One school swims through the whole first run (`FirstRunBand`): from the review to the apply step and into "You're
+all set" the band stays where it is and the fish swim on, and a step's words fade in under it.
+
 The desktop recorder reads the window's own pixels (`GET /screenshot?format=raw`, BGRA, piped to ffmpeg as raw
 video) at 10 frames a second, and falls back to PNG frames at 5 when the app serves no raw frame
 (`testing/gate/capture_parts.py`). The window is the app's own size, 1200 × 800, at 1x.

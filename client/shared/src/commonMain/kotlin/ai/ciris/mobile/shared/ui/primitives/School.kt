@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -69,10 +70,12 @@ fun SchoolBand(
     height: Dp = 184.dp,
     // In test mode the school is one still frame (UxVariants.holdsStill), so two runs take the same still.
     reducedMotion: Boolean = LocalReducedMotion.current || ai.ciris.mobile.shared.testing.UxVariants.holdsStill(),
+    // The first run's one school where the app provides it ([LocalFirstRunBand]), so it swims on from one band to
+    // the next; else this band's own.
+    school: SchoolSim = LocalFirstRunBand.current?.school ?: remember { SchoolSim() },
 ) {
     val ocean = CirisTheme.ground.ocean
     val ground = CirisTheme.tokens.ground
-    val school = remember { SchoolSim() }
     var visible by remember { mutableStateOf(true) }
     val tick = remember { mutableLongStateOf(0L) }
 
@@ -109,6 +112,26 @@ fun SchoolBand(
             },
     )
 }
+
+/**
+ * The first run's band, one for the app, provided where the app is assembled ([LocalFirstRunBand]).
+ *
+ * Its [school] is the one every [SchoolBand] of the first run draws. A band is drawn by each step that has one and
+ * then by the pass after the wizard (StartupScreen), each its own composition, so a band of its own would start its
+ * school again at every change: the fish would jump back to where they start. With this one the band stays as it is
+ * across those changes and the school swims on. Bands of one size share it safely ([SchoolSim.layout] does nothing
+ * when the size is unchanged), and one band is drawn at a time.
+ *
+ * [shownLast] says whether the step drawn last drew the band, so a step that draws it knows whether it arrives or
+ * was already there (StepFlow `heroContinues`). With none provided each band is its own, as in the parts' tests.
+ */
+class FirstRunBand {
+    val school = SchoolSim()
+    var shownLast = false
+}
+
+/** The app's [FirstRunBand]; null where none is provided. */
+val LocalFirstRunBand = staticCompositionLocalOf<FirstRunBand?> { null }
 
 /** The cap on fish, whatever the width. */
 const val SCHOOL_MAX_FISH = 56

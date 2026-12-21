@@ -12,7 +12,8 @@
 # `display_name` is what the app shows for its owner after the wizard (Me, the owner's own messages).
 #
 # A runner films at the recorder's own rate (testing/gate/capture_parts.py); at a desk, CIRIS_CLIP_FPS=15 asks for
-# more.
+# more. The band's school is held still in test mode; CIRIS_VARIANT_MOTION=on lets it swim (at a desk in the
+# environment, on a runner as `-f ab_variant=CIRIS_VARIANT_MOTION=on`, arm B's clip).
 #
 # How to film, what each knob does and what to check before a clip is used: docs/filming.md.
 harness_run: 1

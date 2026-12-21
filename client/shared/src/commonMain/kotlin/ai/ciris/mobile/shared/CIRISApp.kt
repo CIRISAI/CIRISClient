@@ -2569,9 +2569,13 @@ fun CIRISApp(
     // ColorTheme) — see ui/theme/CirisTheme.kt.
     val ground = if (isDarkMode) Ground.INSTRUMENT else Ground.PAPER
 
+    // The first run's band, one for the app: the wizard's steps and the pass after it draw one school, which stays
+    // where it is from one to the next (FirstRunBand).
+    val firstRunBand = remember { ai.ciris.mobile.shared.ui.primitives.FirstRunBand() }
     // Provide localization to entire Compose tree
     CompositionLocalProvider(
-        LocalLocalization provides localizationManager
+        LocalLocalization provides localizationManager,
+        ai.ciris.mobile.shared.ui.primitives.LocalFirstRunBand provides firstRunBand,
     ) {
         CirisTheme(ground = ground, accent = selectedColorTheme) {
             if (agentRoutesGate == ai.ciris.mobile.shared.platform.NodeRoutes.Gate.NODE_TOO_OLD) {
