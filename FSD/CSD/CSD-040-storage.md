@@ -1,4 +1,4 @@
-# CSD-040 — Storage (My things › Everything I shared › Storage)
+# CSD-040 — Storage (More › this device › Storage)
 
 **CSD**: CSD-040 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: the Locked Spec, wave 1
 **Flow**: `testing/flows/drafts/csd-040-storage.yaml` (floor `unreleased`)
@@ -27,8 +27,8 @@ surface: storage
 screen: Storage
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_everything_i_shared ->
-nav_epistemic_storage`.
+`nav_map` derives `destination_more -> nav_more_device ->
+nav_epistemic_storage` (CSD-149 §2.7).
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -136,7 +136,7 @@ default, not a reading — outside this card's reach.
 
 ## 4. Flow (how)
 
-Sign in on a node; open My things › Everything I shared › Storage.
+Sign in on a node; open More › this device › Storage.
 
 ```yaml
 expect:
@@ -192,7 +192,8 @@ persist; the heuristic dates, for the same reason.
   CC 3.4.3, which is the opposite relation: the substrate speaking about itself,
   not me speaking about mine. It also shares two of its four cards with CSD-036
   (`data_dir`, `availableDiskBytes`, from the same call). **Recommended
-  placement: My things › This node**, beside Network and Graph. That leaves
+  placement: My things › This node**, beside Network and Graph (done:
+  CSD-149 §2.7 places it under More › this device). That leaves
   Everything I shared holding exactly one card, Data — which is correct, because
   Data is the only card in the app that is actually about what this person
   shared.

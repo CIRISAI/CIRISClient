@@ -201,9 +201,8 @@ object ChatsList {
 
 /**
  * The Chats list (CSD-110): every conversation the person is in, read from the node in separate reads so one that
- * failed is said in its own line beside the rows the others gave. Drawn under the destinations shell only
- * (CIRISClient#382), every app's shell since CIRISClient#547; the old grid (`CIRIS_VARIANT_SHELL=circles`) keeps
- * `CommunitiesViewModel`'s list.
+ * failed is said in its own line beside the rows the others gave (CIRISClient#382), the Chats destination's
+ * first page (CSD-149).
  */
 class ChatsViewModel(
     private val api: ChatsApi,

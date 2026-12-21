@@ -177,17 +177,7 @@ object CommunityTags {
     const val LIMIT_WIDENED = "txt_community_limit_widened_reads"
     const val GROUP_BOOK = "txt_community_group_book_unavailable"
 
-    // ── Chats: the rooms ──
-    const val CHATS = "screen_community_chats"
-    const val CHATS_LIST = "community_chats_list"
-    const val CHATS_LOADING = "community_chats_loading"
-    const val CHATS_EMPTY = "community_chats_empty"
-    const val CHATS_ERROR = "community_chats_error"
-    const val CHATS_NOT_ON_THIS_NODE = "community_chats_not_on_this_node"
-    const val CHATS_REFRESH = "btn_community_chats_refresh"
-    fun chatRow(id: String) = "community_chat_row_${slug(id)}"
-    fun chatUnopenable(id: String) = "flag_community_chat_room_unopenable_${slug(id)}"
-    fun chatNotAContact(id: String) = "txt_community_chats_not_a_contact.${slug(id)}"
+    // (The Chats list's tags are ChatsScreen.kt's, CSD-110; the old grid's list of one tier went in CIRISClient#547.)
 }
 
 @Composable
@@ -1306,9 +1296,8 @@ fun CommunityRosterScreen(
         }
         }
         // THE GROUP ITSELF, on its one page (CSD-103 §1; CSD-149 §2.7, "the group's one page"): its rule, its roles and
-        // moderators, the change its rule is holding, Moderation, and Leave, each CSD-102's, under the members. Under
-        // the destinations shell this page is the only door to them (CIRISClient#547); the grid's Rules hub keeps its
-        // own copy until the grid goes.
+        // moderators, the change its rule is holding, Moderation, and Leave, each CSD-102's, under the members. This
+        // page is the shell's one door to them (CIRISClient#547).
         if (group != null && rooms.isNotEmpty()) GroupItself(viewModel, group, contacts, busy, pending[group], onOpenModeration)
     }
 
@@ -1385,142 +1374,5 @@ fun CommunityRosterScreen(
             onConfirm = { approving = null; viewModel.approveSeat(room.communityId, d.decisionId) },
             onDismiss = { approving = null },
         )
-    }
-}
-
-// ═════════════════════════════════════════════════════════════════════════════
-// Chats — the rooms you talk in
-// ═════════════════════════════════════════════════════════════════════════════
-
-/**
- * Every room at this tier, in two groups that are named apart: the tier's
- * communities, then the chats between two people
- * ([CommunityRoom.isTwoPersonChat]: the node calls the room a pair, or counts
- * exactly two people in it). A chat with one person is not a community, so it
- * is never drawn under that heading (CSD-110 section 2.0); the page itself is
- * "Chats". A pair room opens the chat through its contact (CSD-091); any other
- * room opens BY ID — `GET/POST /v1/chat/{id}/messages` serve N-member rooms
- * (CIRISServer#594), and `POST /v1/chat` is never asked for one. A pair room
- * whose contact this node no longer lists cannot be opened through a contact
- * and says so.
- */
-@Composable
-fun CommunityChatsScreen(
-    viewModel: CommunitiesViewModel,
-    onOpenPairChat: (room: CommunityRoom, contact: Contact) -> Unit,
-    /** A room of more than two, entered by its id (CSD-091). */
-    onOpenRoom: (room: CommunityRoom) -> Unit,
-    /** The invitee's inbox (CSD-106): an invitation is shown where its rooms are looked for. */
-    invitations: InvitationsViewModel? = null,
-) {
-    val t = CirisTheme.tokens
-    val type = CirisTheme.type
-    val read by viewModel.rooms.collectAsState()
-    val contacts by viewModel.contacts.collectAsState()
-    val busy by viewModel.busy.collectAsState()
-    val refusal by viewModel.refusal.collectAsState()
-    val applied by viewModel.applied.collectAsState()
-    val founding = invitations?.support?.collectAsState()?.value ?: InviteSupport.UNKNOWN
-    val tierKey = tierKey(viewModel)
-    var createOpen by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) { viewModel.refresh() }
-
-    Column(
-        modifier = Modifier.fillMaxSize().testable(CommunityTags.CHATS)
-            .verticalScroll(rememberTestableScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            // The page is the Chats tab. "Your communities" heads only the rooms that are communities, below.
-            Text(
-                localizedString("nav.tab.chats"),
-                style = type.title, color = t.ink, modifier = Modifier.weight(1f),
-            )
-            CirisTextButton(localizedString("common_refresh"), tag = CommunityTags.CHATS_REFRESH, onClick = { viewModel.refresh() })
-        }
-        invitations?.let { inv -> InvitationsInbox(inv, InboxInvite.KIND_COMMUNITY, hubTier = viewModel.tier, nameOf = { nameOf(it, contacts) }) }
-        RefusalLine(refusal)
-        AppliedLine(applied)
-        if (createOpen) {
-            CreateCommunityCard(
-                tierKey = tierKey,
-                contacts = contacts,
-                foundAlone = founding == InviteSupport.INVITES,
-                busy = busy,
-                onCreate = { name, members, protocol ->
-                    viewModel.create(name, members, protocol)
-                    createOpen = false
-                },
-                onCancel = { createOpen = false },
-                edition = viewModel.edition.collectAsState().value,
-            )
-        } else {
-            CirisTextButton(
-                s("community_create_open$tierKey"),
-                tag = CommunityTags.CREATE_OPEN,
-                onClick = { viewModel.clearRefusal(); viewModel.consumeApplied(); createOpen = true },
-            )
-        }
-        val rooms = roomsOrState(
-            read = read,
-            rooms = { CommunitiesViewModel.roomsFor(it, viewModel.tier, includePairs = true) },
-            loadingTag = CommunityTags.CHATS_LOADING,
-            emptyTag = CommunityTags.CHATS_EMPTY,
-            errorTag = CommunityTags.CHATS_ERROR,
-            notOnThisNodeTag = CommunityTags.CHATS_NOT_ON_THIS_NODE,
-            emptyMessage = s("community_empty$tierKey"),
-        ) ?: return@Column
-        Column(Modifier.fillMaxWidth().testable(CommunityTags.CHATS_LIST), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val unnamedTitle = ai.ciris.mobile.shared.ceg.unnamedPersonTitle()
-            val roomFallback = s("chat_title_fallback")
-            // A name, or the stated fallback: never a key or the room's id (CIRISClient#414). Two rows that
-            // would read the same carry the head of the person's (or the room's) key beside the name (#380).
-            val titles = CommunitiesViewModel.tellApart(
-                rooms.map { room ->
-                    val contact = CommunitiesViewModel.chatContact(room, contacts)
-                    val shown = CommunitiesViewModel.chatRowTitle(room, contact)
-                        ?: if (room.isPair || contact != null) unnamedTitle else roomFallback
-                    Pair(shown, contact?.keyId ?: room.chatWith ?: room.communityId)
-                },
-            )
-            // The list is in two groups, communities first (roomsFor's order). Each group is headed by what
-            // it holds, so a chat between two people is never drawn under "Your communities".
-            val firstChat = rooms.indexOfFirst { it.isTwoPersonChat }
-            for ((index, room) in rooms.withIndex()) {
-                if (index == 0 && !room.isTwoPersonChat) {
-                    Text(s("community_section_title$tierKey"), style = type.label, color = t.mute)
-                }
-                if (index == firstChat) {
-                    Text(localizedString("nav.tab.people"), style = type.label, color = t.mute)
-                }
-                val contact = CommunitiesViewModel.chatContact(room, contacts)
-                val rowTitle = titles[index]
-                val flags = when {
-                    !room.isPair -> emptyList()
-                    contact == null -> listOf(RowFlag(s("community_chat_not_a_contact"), tag = CommunityTags.chatNotAContact(room.communityId)))
-                    else -> emptyList()
-                }
-                ItemRow(
-                    glyph = if (room.isTwoPersonChat) GlyphName.SEND else GlyphName.NEW_GROUP,
-                    title = rowTitle,
-                    meta = when (val people = CommunitiesViewModel.chatPeople(room)) {
-                        ChatPeople.Two -> s("community_chat_pair")
-                        ChatPeople.NotKnown -> s("community_chat_roster_unknown")
-                        ChatPeople.One -> s("community_chat_room_one")
-                        is ChatPeople.Counted -> s("community_chat_room", "count", people.count.toString())
-                    },
-                    metaMono = false,
-                    flags = flags,
-                    tag = CommunityTags.chatRow(room.communityId),
-                    onClick = when {
-                        // A room the node does not call a pair is entered by id, under the title its row shows.
-                        !room.isPair -> ({ onOpenRoom(if (contact != null) room.copy(name = rowTitle) else room) })
-                        contact != null -> ({ onOpenPairChat(room, contact) })
-                        else -> null
-                    },
-                )
-            }
-        }
     }
 }

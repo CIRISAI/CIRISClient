@@ -310,7 +310,7 @@ platforms it has run. **CSD/5:** the gated blocks of §2.3 (flow `stop`,
 
 ### 6.1 What the code does today
 
-* **The control.** `btn_stop_everything` in the top bar of every circle and tab (`CirclesShell.kt`, `CirclesNav.STOP_TAG`) opens `StopSheet`; on an assistant install a confirm (`btn_stop_confirm`, `btn_stop_cancel`, `stop_fact_1`, `stop_fact_2`) whose confirm calls `InteractViewModel.shutdown(emergency = true)`. Then `state_stop_sending`, `state_stop_sent` while the health is asked again, and `state_stop_stopped`, `state_stop_still_running` or `state_stop_not_confirmed`, with `btn_stop_close`. With no assistant, `sheet_stop` and `stop_nothing_running`.
+* **The control.** `btn_stop_everything` in the top bar of every destination (`DestinationsShell.kt`, `NavTags.STOP_TAG`) opens `StopSheet`; on an assistant install a confirm (`btn_stop_confirm`, `btn_stop_cancel`, `stop_fact_1`, `stop_fact_2`) whose confirm calls `InteractViewModel.shutdown(emergency = true)`. Then `state_stop_sending`, `state_stop_sent` while the health is asked again, and `state_stop_stopped`, `state_stop_still_running` or `state_stop_not_confirmed`, with `btn_stop_close`. With no assistant, `sheet_stop` and `stop_nothing_running`.
 * **What it sends.** `POST /v1/system/shutdown` through `CIRISApiClient.emergencyShutdown`; a non-2xx throws a `NodeRefusal` and is drawn as not confirmed.
 * **After the press.** `InteractViewModel.rereadAfterStop` asks `getSystemHealth` again and draws `state_stop_stopped` or `state_stop_still_running`; `state_stop_sent` is the checking line in between. On desktop the what-stays fact is `nav.stop.fact_keeps_desktop`.
 * **What it does not do.** The control is drawn for every session.
@@ -319,7 +319,7 @@ platforms it has run. **CSD/5:** the gated blocks of §2.3 (flow `stop`,
 - id: owner-stop-owner-only
   card: 'the control is offered only to a session that can stop the assistant'
   code: 'the control is drawn for every session under the tag btn_stop_everything; an observer is refused 403 and drawn not confirmed'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/CirclesNav.kt
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/NavTags.kt
   open_while: 'const val STOP_TAG = "btn_stop_everything"'
 ```
 

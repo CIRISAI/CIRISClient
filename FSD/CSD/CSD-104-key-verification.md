@@ -121,8 +121,8 @@ that should decide trust.
   and no keys (CSD-005 §3.1), so whether a contact's key is one this screen can
   open is not settled either (§3.2).
 * **Rejected: a Safety-tab card.** A mismatch is a safety event, and Safety is
-  where a frightened person looks (`CirclesNav.kt`: *"one place, because in an
-  emergency…"*). But a Safety card would be a second list of the same
+  where a frightened person looked in the deleted grid (`CirclesNav.kt`: *"one
+  place, because in an emergency…"*). But a Safety card would be a second list of the same
   directory keys the peer list already shows, under a different name. The
   mismatch result stays on this screen in the error tone until the person
   leaves, and it is recorded as an `untrusted` override that the peer list shows.

@@ -383,9 +383,9 @@ class FakeHelper:
         self.els = {t: _El(t, txt) for t, txt in tags.items()}
         self.calls: list[str] = []
         self.leads: dict = {}
-        # The shell's own account of where it stands (`/state`): a circle click
-        # lands at once here; `_RacyShell` below is the one that lands late.
-        self.circle, self.tab = "", ""
+        # The shell's own account of where it stands (`/state`): a destination
+        # press lands at once here; `_RacyShell` below is the one that lands late.
+        self.destination = ""
         # Tags that are on screen but whose click the app refuses, and the
         # reason the last refusal gave (what the real helper keeps).
         self.refuse: set = set()
@@ -393,7 +393,7 @@ class FakeHelper:
 
     async def get_state(self):
         self.calls.append("state")
-        return {"screen": self.screen, "circle": self.circle, "tab": self.tab}
+        return {"screen": self.screen, "destination": self.destination, "circle": "", "tab": ""}
 
     async def get_elements(self):
         self.calls.append("tree")
@@ -428,10 +428,8 @@ class FakeHelper:
             self.last_error = (f"no such element {tag!r}" if tag not in self.els
                                else f"HTTP 404: No click handler for {tag!r}")
             return False
-        if tag.startswith("circle_"):
-            self.circle = tag[len("circle_"):].replace("_", "-")
-        elif tag.startswith("tab_"):
-            self.tab = tag[len("tab_"):]
+        if tag.startswith("destination_"):
+            self.destination = tag[len("destination_"):]
         # A click can move the app: `leads` maps a tag to (screen, tags now shown).
         if tag in self.leads:
             self.screen, shown = self.leads[tag]
@@ -766,15 +764,15 @@ def test_state_with_no_csd_map_fails_rather_than_passing(tmp_path):
 
 # ── navigation: the runner walks to a flow's first screen ───────────────────
 
-HOPS = {"Thing": ["circle_x", "tab_y", "nav_thing"]}
+HOPS = {"Thing": ["destination_more", "nav_more_x", "nav_thing"]}
 
 
 def _walkable(missing: str = "") -> FakeHelper:
-    """Lands on Contacts; circle_x -> tab_y -> nav_thing reaches Thing."""
-    h = FakeHelper("Contacts", {"circle_x": ""})
+    """Lands on Chats; destination_more -> nav_more_x -> nav_thing reaches Thing."""
+    h = FakeHelper("CommunityChats", {"destination_more": ""})
     h.leads = {
-        "circle_x": ("CircleTab", ["circle_x", "tab_y"]),
-        "tab_y": ("CircleTab", ["circle_x", "tab_y", "nav_thing"]),
+        "destination_more": ("MorePage", ["destination_more", "nav_more_x"]),
+        "nav_more_x": ("MorePage", ["destination_more", "nav_more_x", "nav_thing"]),
         "nav_thing": ("Thing", ["thing_list"]),
     }
     if missing:
@@ -794,88 +792,82 @@ def test_the_runner_walks_the_derived_hop_to_the_first_screen(tmp_path):
     out = _nav_run(_spec(tmp_path), h)
     assert out.status == run_flows.PASS, out.detail
     assert [c for c in h.calls if c.startswith("click")] == [
-        "click circle_x", "click tab_y", "click nav_thing"]
+        "click destination_more", "click nav_more_x", "click nav_thing"]
 
 
 def test_a_missing_hop_tag_is_cannot_start_and_names_the_tag(tmp_path):
-    out = _nav_run(_spec(tmp_path), _walkable(missing="tab_y"))
+    out = _nav_run(_spec(tmp_path), _walkable(missing="nav_more_x"))
     assert out.status == run_flows.CANNOT_START
-    assert "'tab_y'" in out.detail and "hop 2 of 3" in out.detail
+    assert "'nav_more_x'" in out.detail and "hop 2 of 3" in out.detail
     assert "never appeared" in out.detail, "waited for, not blindly clicked"
     # THE EVIDENCE TRAVELS WITH THE VERDICT. Four cannot-starts on the
     # 2026-09-29 run said "never appeared ... on 'CircleTab'" and nothing
     # else; which rows WERE listed was the fact that named the cause.
-    assert "on screen and drivable now" in out.detail and "circle_x" in out.detail
+    assert "on screen and drivable now" in out.detail and "destination_more" in out.detail
     assert not run_flows.leg_ok([out])
 
 
-# ── the circle hop must LAND before the tab is clicked ──────────────────────
+# ── the destination press must LAND before its row is pressed ───────────────
 
 class _RacyShell(FakeHelper):
-    """`CIRISApp.openTab` as it behaves: a circle click changes the circle on
-    the NEXT FRAME (modelled as the next `/state` read), and a tab click opens
-    the tab of whichever circle the last frame saw. Sign-in lands a node
-    client in Neighbours (`defaultCircle`), whose Chats tab is Rooms; the
-    flow wants Just me › Chats › Notes."""
+    """A destination press that changes the shell on the NEXT FRAME (modelled as the next `/state` read), and a row
+    press that opens the row of whichever destination the last frame saw. The grid lost four flows a desktop leg to
+    this race (2026-09-29, a tab clicked in the frame of its circle's click); the runner reads `/state` back."""
 
     def __init__(self):
-        super().__init__("Contacts", {"circle_agent": "", "tab_chats": ""})
-        self.circle, self.tab, self.pending = "local-community", "people", None
+        super().__init__("CommunityChats", {"destination_me": "", "nav_me_id": ""})
+        self.destination, self.pending = "chats", None
 
     async def get_state(self):
         self.calls.append("state")
         if self.pending:
-            self.circle, self.pending = self.pending, None
-        return {"screen": self.screen, "circle": self.circle, "tab": self.tab}
+            self.destination, self.pending = self.pending, None
+        return {"screen": self.screen, "destination": self.destination, "circle": "", "tab": ""}
 
     async def click(self, tag, timeout=2000):
         self.calls.append(f"click {tag}")
-        if tag.startswith("circle_"):
-            self.pending = tag[len("circle_"):].replace("_", "-")
+        if tag.startswith("destination_"):
+            self.pending = tag[len("destination_"):]
             return True
-        if tag == "tab_chats":
-            self.tab = "chats"
-            self.screen = "Notes" if self.circle == "agent" else "CommunityChats"
-            body = "input_note" if self.screen == "Notes" else "rooms_list"
-            self.els = {t: _El(t, "") for t in ("circle_agent", "tab_chats", body)}
+        if tag == "nav_me_id":
+            self.screen = "IdentityManagement" if self.destination == "me" else "CommunityChats"
+            self.els = {t: _El(t, "") for t in ("destination_me", "nav_me_id", "identity_self_card")}
             return True
         return tag in self.els
 
 
-def test_navigate_waits_for_the_circle_hop_to_land_before_the_tab():
-    """macOS, 2026-09-29: `circle_agent -> tab_chats` landed on CommunityChats —
-    the tab was clicked with the circle the previous frame had."""
+def test_navigate_waits_for_the_destination_to_land_before_the_row():
     h = _RacyShell()
-    got = asyncio.run(run_flows.navigate(h, "Notes", ["circle_agent", "tab_chats"],
+    got = asyncio.run(run_flows.navigate(h, "IdentityManagement", ["destination_me", "nav_me_id"],
                                          hop_timeout=1.0, arrive_timeout=0.1))
     assert got is None, got
-    assert h.screen == "Notes"
-    assert h.calls.index("state") < h.calls.index("click tab_chats"), \
-        "the circle was read back before the tab was clicked"
+    assert h.screen == "IdentityManagement"
+    assert h.calls.index("state") < h.calls.index("click nav_me_id"), \
+        "the destination was read back before the row was pressed"
 
 
-def test_a_circle_hop_that_never_lands_is_named_as_the_circle_not_the_row():
+def test_a_destination_that_never_lands_is_named_as_the_destination_not_the_row():
     h = _RacyShell()
 
     async def stuck():
         h.calls.append("state")
-        return {"screen": h.screen, "circle": "local-community", "tab": h.tab}
+        return {"screen": h.screen, "destination": "chats", "circle": "", "tab": ""}
     h.get_state = stuck
-    got = asyncio.run(run_flows.navigate(h, "Notes", ["circle_agent", "tab_chats"],
+    got = asyncio.run(run_flows.navigate(h, "IdentityManagement", ["destination_me", "nav_me_id"],
                                          hop_timeout=0.3, arrive_timeout=0.1))
-    assert got and "circle_agent" in got and "local-community" in got, got
-    assert "click tab_chats" not in h.calls, "no tab is clicked in the wrong circle"
+    assert got and "destination_me" in got and "chats" in got, got
+    assert "click nav_me_id" not in h.calls, "no row is pressed in the wrong destination"
 
 
-def test_a_client_whose_state_has_no_circle_is_walked_without_verification():
-    """An older client serves no `circle` in /state: the runner cannot verify
-    the hop, says so, and still walks it rather than refusing every flow."""
+def test_a_client_whose_state_has_no_destination_is_walked_without_verification():
+    """A client that serves no `destination` in /state: the runner cannot verify
+    the hop, and still walks it rather than refusing every flow."""
     h = _walkable()
 
     async def old_state():
         return {"screen": h.screen}
     h.get_state = old_state
-    got = asyncio.run(run_flows.navigate(h, "Thing", ["circle_x", "tab_y", "nav_thing"],
+    got = asyncio.run(run_flows.navigate(h, "Thing", ["destination_more", "nav_more_x", "nav_thing"],
                                          hop_timeout=0.2, arrive_timeout=0.1))
     assert got is None, got
     assert h.screen == "Thing"
@@ -894,24 +886,22 @@ def test_a_flow_only_screen_is_waited_for_not_walked_to(tmp_path):
     h = FakeHelper("Thing", {"thing_list": ""})
     out = _nav_run(_spec(tmp_path), h, hops={}, flow_only={"Thing"})
     assert out.status == run_flows.PASS
-    elsewhere = FakeHelper("Contacts", {"thing_list": ""})
+    elsewhere = FakeHelper("CommunityChats", {"thing_list": ""})
     out = _nav_run(_spec(tmp_path), elsewhere, hops={}, flow_only={"Thing"})
     assert out.status == run_flows.CANNOT_START and "Thing" in out.detail
     assert "no nav hop" not in out.detail, "flow-only is not a missing hop"
 
 
 def test_already_on_the_first_screen_still_walks_its_hop(tmp_path):
-    """Being on the screen says nothing about WHICH circle it is shown in —
-    Contacts sits in every circle's People tab — and the last flow left the
-    shell wherever it left it. The hop is re-walked, and verified, so every
-    flow starts from a known circle and tab, not from the previous flow's."""
+    """The last flow left the shell wherever it left it (a sheet, a row's page). The hop is re-walked, and
+    verified, so every flow starts from a known place, not from the previous flow's."""
     h = _walkable()
     h.screen = "Thing"
     h.els["thing_list"] = _El("thing_list", "")
     out = _nav_run(_spec(tmp_path), h)
     assert out.status == run_flows.PASS, out.detail
     assert [c for c in h.calls if c.startswith("click")] == [
-        "click circle_x", "click tab_y", "click nav_thing"]
+        "click destination_more", "click nav_more_x", "click nav_thing"]
 
 
 def test_the_real_nav_map_reaches_the_seeded_flows_first_screens():
@@ -921,111 +911,46 @@ def test_the_real_nav_map_reaches_the_seeded_flows_first_screens():
         assert start in hops or start in flow_only, f"{spec.flow}: no way to Screen.{start}"
 
 
-def test_under_the_destinations_shell_the_runner_walks_that_shells_presses():
-    """An app that says it draws the destinations shell (`/state` variants) has none of the grid's tags, so the
-    runner walks CSD-149 section 2.11's: Me, then My devices, to the devices page (CIRISClient#544). A screen
-    behind a tag nothing draws yet has no hop there. The destinations shell is the default (CIRISClient#547): no
-    variant, `control` and `destinations` walk it; `circles`, the old grid a test-mode run can still ask for, walks
-    the grid's."""
+def test_the_runner_walks_the_destinations_shells_presses():
+    """The one shell (CIRISClient#547): CSD-149 section 2.11's presses, Me then My devices to the devices page
+    (CIRISClient#544). A screen behind a tag nothing draws yet has no hop. The grid's tags are in no hop."""
     dest, _ = run_flows.nav_hops(has_agent=False)
-    assert dest == run_flows.nav_hops(has_agent=False, shell="control")[0]
-    assert dest == run_flows.nav_hops(has_agent=False, shell="destinations")[0]
-    grid, _ = run_flows.nav_hops(has_agent=False, shell="circles")
-    assert grid["MyDevices"][0] == "btn_my_things"
     assert dest["MyDevices"] == ["destination_me", "nav_me_devices"]
     assert dest["Contacts"] == ["destination_people"]
-    assert not any(t.startswith(("circle_", "tab_", "btn_my_things")) for chain in dest.values() for t in chain)
+    assert not any(t.startswith(("circle_", "tab_", "btn_my_things", "nav_instrument_"))
+                   for chain in dest.values() for t in chain)
     from testing.gate import nav_map
     proposed = {sc for sc, v in nav_map.build_destinations(has_agent=False).items() if any(v["proposed"])}
     assert not proposed & set(dest), "a hop through a tag nothing draws"
-    with pytest.raises(ValueError):
-        run_flows.nav_hops(has_agent=False, shell="destination")
 
 
-def test_navigate_opens_the_single_card_when_a_compact_tab_lists_it():
-    """Phones list a one-card tab before opening it (iOS, #97); the runner
-    opens the only row instead of reporting 'landed on CircleTab'."""
-    import asyncio
-    from testing.gate import run_flows
-
-    class E:
-        def __init__(self, t): self.test_tag = t
-
-    class H:
-        def __init__(self): self.screen = "Login"; self.clicked = []
-        async def wait_for_element(self, tag, timeout=0): return True
-        async def click(self, tag, timeout=0):
-            self.clicked.append(tag)
-            self.screen = {"tab_people": "CircleTab", "nav_epistemic_contacts": "Contacts"}.get(tag, self.screen)
-            return True
-        async def get_screen(self): return self.screen
-        async def get_elements(self): return [E("nav_epistemic_contacts"), E("tab_people")]
-
-    h = H()
-    got = asyncio.run(run_flows.navigate(h, "Contacts", ["circle_agent", "tab_people"],
-                                         hop_timeout=0.1, arrive_timeout=0.1))
-    assert got is None, got
-    assert h.clicked[-1] == "nav_epistemic_contacts"
-
-
-def test_navigate_prefers_the_target_row_when_a_tab_lists_several():
-    import asyncio
-    from testing.gate import run_flows
-
-    class E:
-        def __init__(self, t): self.test_tag = t
-
-    class H:
-        def __init__(self): self.screen = "Login"; self.clicked = []
-        async def wait_for_element(self, tag, timeout=0): return True
-        async def click(self, tag, timeout=0):
-            self.clicked.append(tag)
-            self.screen = {"tab_people": "CircleTab", "nav_epistemic_contacts": "Contacts",
-                           "nav_epistemic_community_roster": "CommunityRoster"}.get(tag, self.screen)
-            return True
-        async def get_screen(self): return self.screen
-        async def get_elements(self):
-            return [E("nav_epistemic_community_roster"), E("nav_epistemic_contacts")]
-
-    h = H()
-    got = asyncio.run(run_flows.navigate(h, "Contacts", ["circle_agent", "tab_people"],
-                                         hop_timeout=0.1, arrive_timeout=0.1))
-    assert got is None, got
-    assert h.clicked[-1] == "nav_epistemic_contacts"
-
-
-# ── a phone chat hides the circle bar (CIRISClient#186) ─────────────────────
+# ── a phone chat hides the destination bar (CIRISClient#186) ────────────────
 
 def _phone_chat() -> FakeHelper:
-    """iOS with AI, run 39288568414: setup signs the owner straight into
-    Interact, and on a phone a chat's composer owns the bottom edge, so the
-    circle bar is not composed (CirclesShell: `if (!hostsComposer) BottomBar`).
-    "The circles are back the moment you leave it, by the back arrow."""
-    h = FakeHelper("Interact", {"btn_nav_back": "", "tab_chats": "", "input_message": ""})
-    shell = ["circle_agent", "tab_chats", "nav_epistemic_interact"]
+    """On a phone a chat's composer owns the bottom edge, so the destination bar is not composed
+    (DestinationsShell: `if (!hostsComposer) BottomBar`); it is back the moment the person leaves the chat, by the
+    back arrow. iOS with AI, run 39288568414 (on the grid): setup left the owner in the assistant's chat."""
+    h = FakeHelper("Interact", {"btn_nav_back": "", "input_message": ""})
+    bar = ["destination_chats", "destination_people", "btn_community_chats_open_agent"]
     h.leads = {
-        "btn_nav_back": ("CircleTab", shell),
-        "circle_agent": ("CircleTab", shell),
-        "tab_chats": ("CircleTab", shell),
-        "nav_epistemic_interact": ("Interact", ["btn_nav_back", "tab_chats", "input_message"]),
+        "btn_nav_back": ("CommunityChats", bar),
+        "destination_people": ("Contacts", bar[:2] + ["contacts_list"]),
     }
     return h
 
 
-def test_a_circle_hop_hidden_behind_a_phone_chat_is_surfaced_by_the_back_arrow():
+def test_a_destination_hidden_behind_a_phone_chat_is_surfaced_by_the_back_arrow():
     h = _phone_chat()
-    got = asyncio.run(run_flows.navigate(h, "Interact", ["circle_agent", "tab_chats", "nav_epistemic_interact"],
-                                         hop_timeout=0.3, arrive_timeout=0.1))
+    got = asyncio.run(run_flows.navigate(h, "Contacts", ["destination_people"], hop_timeout=0.3, arrive_timeout=0.1))
     assert got is None, got
-    assert h.calls.index("click btn_nav_back") < h.calls.index("click circle_agent")
+    assert h.calls.index("click btn_nav_back") < h.calls.index("click destination_people")
 
 
-def test_no_back_arrow_means_the_missing_circle_is_still_named():
+def test_no_back_arrow_means_the_missing_destination_is_still_named():
     h = _phone_chat()
     del h.els["btn_nav_back"]
-    got = asyncio.run(run_flows.navigate(h, "Interact", ["circle_agent", "tab_chats", "nav_epistemic_interact"],
-                                         hop_timeout=0.3, arrive_timeout=0.1))
-    assert got and "hop tag 'circle_agent' never appeared" in got, got
+    got = asyncio.run(run_flows.navigate(h, "Contacts", ["destination_people"], hop_timeout=0.3, arrive_timeout=0.1))
+    assert got and "hop tag 'destination_people' never appeared" in got, got
     assert not [c for c in h.calls if c.startswith("click")], h.calls
 
 
@@ -1083,33 +1008,14 @@ def test_a_step_cannot_pass_under_a_host_overlay(tmp_path):
     assert "overlay covers the app" in out.detail
 
 
-# ── a flow whose door is one shell's (CIRISClient#547) ─────────────────────────────────────────────────────────────
+# ── one shell (CIRISClient#547): a flow names no shell ──────────────────────────────────────────────────────────
 
-def test_a_flow_that_names_the_old_grid_is_refused_on_the_destinations_shell_and_runs_on_the_grid(tmp_path):
-    """`shell: circles` is a flow whose door only the old grid draws (My things, the Rules hub, Family's People tab).
-    The app draws the destinations shell by default, so the runner refuses it there, by name and not as a pass; on a
-    leg given CIRIS_VARIANT_SHELL=circles it runs. A flow that names no shell runs on either."""
-    spec = _spec(tmp_path, GOOD.replace("    flow: thing\n", "    flow: thing\n    shell: circles\n"))
-    assert spec.shell == "circles"
-    for drawn in ("control", "destinations"):
-        out = asyncio.run(run_flows.run_one(spec, FakeHelper("Thing", {"thing_list": ""}), client_version="0.5.224",
-                                            start_timeout=0, shell=drawn))
-        assert out.status == run_flows.REFUSED and "CIRIS_VARIANT_SHELL=circles" in out.detail, out.detail
-        assert run_flows.HARNESS_STATUS[out.status] == "skip"
-    out = asyncio.run(run_flows.run_one(spec, FakeHelper("Thing", {"thing_list": ""}), client_version="0.5.224",
-                                        start_timeout=0, shell="circles"))
-    assert out.status == run_flows.PASS, out.detail
-    plain = _spec(tmp_path)
-    assert plain.shell is None and run_flows.shell_refusal(plain, "control") is None
+def test_a_flow_that_names_a_shell_is_refused_at_load(tmp_path):
+    """`shell:` chose between the grid and the destinations shell until the grid was deleted (CIRISClient#547). It
+    is no key of a flow any more: a flow that still carries one is refused at load, by name, never run on a guess."""
     with pytest.raises(SpecError, match="shell"):
-        _spec(tmp_path, GOOD.replace("    flow: thing\n", "    flow: thing\n    shell: grid\n"))
-
-
-def test_no_seeded_flow_names_the_old_grid():
-    named = {s.flow: s.shell for s in run_flows.load_flows([FLOWS]) if s.shell}
-    # The suite counts a refused flow as an error, so no seeded flow names the old grid: its doors are drafts
-    # (testing/flows/drafts, CIRISClient#547), and the destinations shell's own flows say so.
-    assert named == {"csd_037_sign_out_from_me": "destinations", "csd_110_two_person_chat": "destinations"}
+        _spec(tmp_path, GOOD.replace("    flow: thing\n", "    flow: thing\n    shell: destinations\n"))
+    assert not hasattr(run_flows, "shell_refusal")
 
 
 def test_a_hop_that_names_one_kind_of_row_presses_the_one_drawn():

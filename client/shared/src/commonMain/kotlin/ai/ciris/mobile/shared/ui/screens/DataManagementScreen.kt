@@ -32,7 +32,7 @@ import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
 /**
- * Data — My things › Everything I shared › Data (CSD-039).
+ * Data — Me › your data (CSD-039; CSD-149 §2.7).
  *
  * The person's data rights, self-served:
  *  1. Sharing outward (the accord traces opt-in, `PUT /v1/my-data/accord-settings`)

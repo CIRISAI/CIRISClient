@@ -62,7 +62,7 @@ on:
         type: string
       # A SCENE (CIRISHarness docs/capture-and-ab.md, "Scenes"): a run spec named with `scene:`, cut into beats. One
       # whose beats drive two devices runs across runners, each device on its own leg, so `platforms` names exactly
-      # the platforms of the spec's devices (ux_before_add_device: "linux android"). It needs no secret and no
+      # the platforms of the spec's devices (ux_after_add_device: "linux android"). It needs no secret and no
       # permission beyond contents: read: the legs talk through the run's own artifacts (docs/cross-runner.md).
       mode:
         description: "run (the first run to new_id, then the spec's suites) or scene (a spec named with scene:)"

@@ -145,12 +145,14 @@ surface: moderation
 screen: Moderation
 ```
 
-`nav_map` derives `circle_local_community -> tab_safety ->
-nav_epistemic_moderation` — Local community › Safety, placed for `NEIGHBOURS_OUT`
-(`CirclesNav.kt:99`), and the chain ends on the row because Child Safety shares
-that tab. Not in Just me and not in Family: a duty is exercised over a
-*community*, and there is no community in those two circles for
-`is_named_moderator(·, C, moderate)` to resolve against.
+`nav_map` derives `destination_people -> row_contacts_group.<group>`: Moderation
+is on the group's one page (CSD-103), opened from a group's row on People
+(CSD-149 §2.7, §2.8), and from a message in a chat. A duty is exercised over a
+*community*, and the group's page names the community
+`is_named_moderator(·, C, moderate)` resolves against. Its Everyone form, which
+§2.7 places under More › rules, is not reached (CSD-149 gap
+`shell-moderation-everyone`). The deleted grid placed it in Local community ›
+Safety for `NEIGHBOURS_OUT`, until CIRISClient#547.
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0

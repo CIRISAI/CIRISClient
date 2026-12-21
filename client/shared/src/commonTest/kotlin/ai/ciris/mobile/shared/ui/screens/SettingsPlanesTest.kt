@@ -5,7 +5,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * CSD-022 §6.1: `CirclesNavTest` pins that a node build's NAV has no LLM or
+ * CSD-022 §6.1: `ShellPlacementTest` pins that a node build's NAV has no LLM or
  * Interface surface, but Settings rendered `btn_llm_settings`,
  * `btn_viz_settings` and the agent-mode section on every build, so both were
  * reachable through a door the rail had closed. This pins REACHABILITY: what

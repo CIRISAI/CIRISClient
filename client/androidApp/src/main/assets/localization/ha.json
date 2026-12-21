@@ -1172,7 +1172,6 @@
     "files_details_type": "Nau'i",
     "files_details_fingerprint": "Alamar yatsa",
     "files_details_added": "An ƙara",
-    "add_device_contact_hint_6": "A kan sauran na'urarku, ku buɗe Ƙara na'ura sannan ku zaɓi Karɓi sabbin buƙatu. Za ta nuna lamba da lambar QR. Ku ɗauki hoton lambar QR, ko ku manna lambar a nan.",
     "add_device_contact_hint_7": "A wata na'urarku, ku buɗe Ƙara na'ura sannan ku zaɓi Karɓi sabbin buƙatu. Ku duba lambar QR da take nunawa, ko ku liƙa lambarta a nan.",
     "add_device_send_self": "Idan wannan na'urar ba za ta iya duba lambar ba, yi amfani da Raba ko Kwafi kusa da lambar a wata na'urarku don aika wa kanku, sannan ku danna Liƙa.",
     "add_device_paste": "Liƙa",
@@ -5227,43 +5226,11 @@
       "decisions": "Yanke shawara",
       "record": "Rikodi"
     },
-    "circle_sub": {
-      "agent": "Kai",
-      "family": "Iyali",
-      "local_community": "kusa da ku, yana zuwa nan ba da daɗewa ba",
-      "global_communities": "ƙungiyoyin da kuka zaɓa",
-      "global_commons": "Jama'a"
-    },
-    "circle_rule": {
-      "agent": "Babu wani",
-      "family": "An ɓoye daga kowa a waje",
-      "global_commons": "Na jama'a ne, kuma galibi hanya ɗaya ce",
-      "local_community": "Kowa yana iya dakatar da wani abu; mafiya rinjaye ne kaɗai za su iya soke hakan",
-      "global_communities": "Irin birki ɗaya, tare da taguna gajeru"
-    },
     "instrument": {
-      "devices_keys": "Na'urori da maɓallai",
-      "everything_i_shared": "Duk abin da na raba",
       "this_node": "Wannan na'ura",
-      "someone_i_trust": "Wani da nake amincewa da shi",
       "help": "Taimako",
       "this_agent": "Wannan mataimakin AI"
     },
-    "empty": {
-      "files": "Babu wani abu a fayilolin wannan da'ira tukuna. Abin da kuka ƙirƙira yana farawa a cikin \"Ni kaɗai\" kuma yana fita ne kawai idan kun faɗi haka.",
-      "chats": "Babu tattaunawa a wannan da'ira tukuna.",
-      "people": "Babu kowa a wannan da'ira tukuna.",
-      "safety": "Babu abin da za a kula da shi a nan.",
-      "rules": "Babu ƙa'idodin da aka saita wa wannan da'ira.",
-      "decisions": "Babu abin da za a yanke shawara a nan tukuna.",
-      "record": "Babu abin da ya faru a wannan da'ira tukuna.",
-      "files_agent": "Babu komai a nan tukuna. Nan ne duk abu yake farawa, kuma babu abin da ake sanarwa a nan.",
-      "decisions_agent": "Babu wani a nan da za ku yanke shawara tare da shi. Yanke shawara yana farawa a Iyali.",
-      "decisions_family": "Iyali yana yanke shawara ta hanyar tattaunawa. Babu abin da za a kada kuri'a a kai a nan.",
-      "chats_agent": "Babu mataimakin AI a wannan na'ura, don haka babu kowa a nan da za ku yi magana da shi. Saita ɗaya kuma tattaunawarku da shi za su kasance a nan.",
-      "local": "Al'umma ta gida tana zuwa nan ba da daɗewa ba. Hirarraki da ɗakuna suna cikin Al'ummomi."
-    },
-    "my_things": "Abubuwana",
     "stop_everything": "Tsayar da komai",
     "stop": {
       "title": "Tsayar da komai?",
@@ -5280,10 +5247,7 @@
       "stopped": "Mataimakin AI ɗinku ya tsaya. Ku sake buɗe manhajar don fara shi.",
       "still_running": "An nemi mataimakin AI ɗinku ya tsaya kuma har yanzu yana amsawa. Ku sake dannawa idan yana ci gaba da aiki."
     },
-    "rail_open": "Nuna gefe",
-    "rail_close": "Ɓoye gefe",
     "back": "Komawa",
-    "instrument_line": "Abubuwanku — ba a cikin da'ira ba",
     "destination": {
       "me": "Ni",
       "more": "Ƙari"
@@ -5919,11 +5883,7 @@
     "agent_mode_section": {
       "subtitle": "Canja yadda wannan mataimakin AI ke shiga cikin federation. Yana daidai da allon Hanyar Sadarwa.",
       "title": "Yanayin hanyar sadarwa na mataimakin AI"
-    },
-    "brightness": "Haske",
-    "brightness_dark": "Duhu",
-    "brightness_light": "Haske",
-    "brightness_system": "Tsarin"
+    }
   },
   "settings_hide": "Ɓoye",
   "setup": {

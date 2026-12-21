@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * ONE SIGN-OUT (CIRISClient#51).
  *
  * Every way out of a session that the person chooses — Settings' and My
- * Identity's `btn_logout`, the desktop menu's `menu_logout`, and My things'
- * `btn_my_things_sign_out`, the one every install mode has — runs [now], and
+ * Identity's `btn_logout` (Me › ID and Me › preferences, on every install
+ * mode) and the desktop menu's `menu_logout` — runs [now], and
  * [now] is the only thing that does. Before this, CIRISApp carried the same
  * three lines at three call sites; a fourth copy for the run-without-AI home
  * would have been a second sign-out path waiting to drift from the first.
@@ -24,8 +24,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * consent, contacts and chat state: those resets key off the token going null
  * in CIRISApp, so they cannot be missed by a path that forgot to call them.
  *
- * My things' control confirms first ([ask] → [confirm]); the others are the
- * controls harnesses already drive and stay one tap.
+ * The shell's `btn_logout` confirms first ([ask] → [confirm], `sheet_sign_out`,
+ * CIRISClient#547); the desktop menu's stays one tap.
  */
 class SignOut(
     private val stopChat: () -> Unit,

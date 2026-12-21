@@ -40,24 +40,22 @@ words to a person (`ChatScreen.kt:440-457`, CIRISClient#37).
 
 ```yaml csd:surface
 surface: null                     # NOT a NavSurface
-flow_only: true                   # no sidebar row reaches it
-screen: UserChat                  # `data class UserChat(...) : Screen()` — CIRISApp.kt:5773
+screen: UserChat                  # `data class UserChat(...) : Screen()` (CIRISApp.kt)
 scopes: [agent, family, local_community, global_communities, global_commons]
-entry: "two doors. (1) Contacts' `onOpenChat` — People is on every circle, so a PAIR room is started from whichever circle the contact was read in. (2) A circle's Chats tab — `CommunityChatsScreen`, one card per tier in Communities and affiliations, CSD-110 — lists every room the node says you are in, pair rooms included; a pair row opens through its contact, a room of more than two opens BY ID"
-exit: "back to WHERE THE ROOM WAS OPENED FROM — `Screen.UserChat.from`, Contacts or the Chats tab (CIRISApp.kt — the back map, the arm's `onBack`, and the shell's legacy map all read it); `screenToSurface` keeps THAT surface lit while the room is open — a chat is a leaf of the surface it was opened from, not a destination beside it. Until this review all three sites hard-coded `Screen.Contacts`, so a room opened from Chats went back to People"
+entry: "two doors (CSD-149 §2.11). (1) A row of the Chats list (CSD-110, `ChatsScreen`): a pair row opens through its contact, a room of more than two opens BY ID. (2) A contact's Open chat on People (CSD-005)"
+exit: "back to WHERE THE ROOM WAS OPENED FROM — `Screen.UserChat.from`, Contacts or the Chats list (CIRISApp.kt — the back map, the arm's `onBack`, and the shell's legacy map all read it); `screenToSurface` keeps THAT surface lit while the room is open — a chat is a leaf of the surface it was opened from, not a destination beside it. Until this review all three sites hard-coded `Screen.Contacts`, so a room opened from Chats went back to People"
 ```
 
-**Placement, resolved.** The Locked Spec gives every circle a **Chats** tab,
-and Communities and affiliations has one list per tier
-(CSD-110): `NavSurface.CommunityChats` / `AffiliationsChats` on
-`Tab.CHATS` (`CirclesNav.kt`). A pair room is `tier: community` on the wire, so
-it is listed with Communities on the substrate's backing and not by a client guess;
+**Placement, resolved.** A chat is a row of the one Chats list (CSD-110;
+CSD-149 §2.7: `destination_chats -> row_community_chats_room.<room>`). A pair
+room is `tier: community` on the wire, so its row carries the Communities circle
+on the substrate's backing and not by a client guess;
 Contacts keeps the "start one" move, because starting a pair room is
-`POST /v1/chat` with a contact's key and that key lives on the People row. Just
-me's Chats holds the agent conversation (`Interact`, `agentOnly`) and, on the
-files branch, Notes; Family and Everyone have no room listing yet, which is a
-fact about the wire (no family-tier room read; a pair room is never
-`federation`), not a gap in this card.
+`POST /v1/chat` with a contact's key and that key lives on the People row. The
+same list holds the AI assistant's conversation (where one is attached) and
+notes to self; no row is in Family or Everyone yet, which is a fact about the
+wire (no family-tier room read; a pair room is never `federation`), not a gap
+in this card.
 
 **A room of more than two opens by its id, and never through `POST /v1/chat`.**
 `start_chat` is "the two-member community for (owner, contact)" and refuses

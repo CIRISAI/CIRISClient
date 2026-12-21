@@ -27,11 +27,10 @@ surface: graph-memory
 screen: GraphMemory
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_this_node ->
-nav_epistemic_graph_memory`. **Not** in `agentOnly` — correct, since
-`/v1/memory/timeline` is the node's. This is inconsistent with `Memory`, which
-is `agentOnly` over the same data (CSD-027 §6.1); one of the two is wrong and
-it is `Memory`.
+`nav_map` derives `destination_more -> nav_more_device ->
+nav_epistemic_graph_memory`. Not agent-only (`ShellEntry.MORE_DEVICE`) —
+correct, since `/v1/memory/timeline` is the node's, and `Memory` beside it is
+not agent-only either (CSD-027).
 
 A "Memory" click lands here (`CIRISApp.kt:2873`,
 `onMemoryClick = { currentScreen = Screen.GraphMemory }`).
@@ -122,7 +121,7 @@ fix a 500.
 
 ## 4. Flow (how)
 
-Open My things → This node → Graph.
+Open More › this device › Graph.
 
 ```yaml
 expect:

@@ -51,7 +51,7 @@ surface: node-self
 screen: NodeSelfStanding
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_this_node ->
+`nav_map` derives `destination_more -> nav_more_device ->
 nav_epistemic_node_self`. Shown on every build: the routes are the node's and
 need no agent. **It calls the node's address**, not `$baseUrl` — every method
 defaults `nodeUrl = LOCAL_NODE_URL` (`CIRISApiClient.kt`, `getSelfStanding` and
@@ -414,7 +414,7 @@ are bound as `x_private:` members here.
 
 ## 4. Flow (how)
 
-Sign in as the node's owner; open My things › This node › Own standing.
+Sign in as the node's owner; open More › this device › Own standing.
 
 ```yaml
 expect:

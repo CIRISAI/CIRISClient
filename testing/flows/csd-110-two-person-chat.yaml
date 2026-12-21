@@ -12,10 +12,8 @@ description: >-
   read on a running app.
 # Floor: btn_community_chats_refresh and the row's tag (`row_community_chats_room.` + the room's key,
 # CommunityTags.slug) are ChatsScreen.kt's (ui/screens/ChatsScreen.kt), the Chats list every app draws since
-# CIRISClient#547. The old grid's list (CommunityChatsScreen, the test-mode CIRIS_VARIANT_SHELL=circles) tags its rows
-# `community_chat_row_<id>`, and this flow is refused there by its shell.
+# CIRISClient#547, the one shell since the grid was deleted (phase 2).
 client: ">0.6.15"
-shell: destinations
 # ${ROOM_ID} is the two-person chat the fixture founded and the leg accepted.
 fixture: two_node
 

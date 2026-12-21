@@ -1,15 +1,15 @@
 # Acceptance task 3 (CIRISClient#385) under the destinations shell, CSD-149: a person finds their chat with a person
 # on the Chats list the app opens on, and sends a message, on a real node. The task is the journey
 # `chat_with_person_destinations` (testing/gate/case_overlays/destinations/chat_with_person.yaml): arm B's path, from
-# CSD-110's list (CIRISClient#382). The "before" of the same task is ux_before_chat.yaml.
+# CSD-110's list (CIRISClient#382). The "before" of the same task is docs/ux-baseline/runs/ux_before_chat.yaml.
 #
-# THE DESTINATIONS SHELL IS THE APP'S DEFAULT (CIRISClient#547), so this runs with no variant:
+# THE DESTINATIONS SHELL IS THE ONE SHELL (CIRISClient#547), so this runs with no variant:
 #
 #     gh workflow run harness-five-platform.yml -f spec=ux_after_chat -f platforms=linux \
 #        -f capture=stills -f duration_minutes=25
 #
-# Under CIRIS_VARIANT_SHELL=circles (the old grid, test mode only) the chat is not a row of a list the app opens on,
-# so this journey has no path there; the grid's measured path is ux_before_chat's. The A/B of the task
+# The grid of circles and tabs, deleted in phase 2 of CIRISClient#547, had no such list; its measured path is
+# ux_before_chat's (a recording, docs/ux-baseline/runs/). The A/B of the task
 # (CIRISClient#546, docs/ux-baseline/ab.md) paired arm A of ux_before_chat's dispatch with arm B of this one's, on
 # one commit and one server.
 #

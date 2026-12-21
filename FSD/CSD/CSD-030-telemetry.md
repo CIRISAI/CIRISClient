@@ -28,10 +28,11 @@ surface: telemetry
 screen: Telemetry
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_this_node ->
-nav_epistemic_telemetry`. **Not in `agentOnly` (`CirclesNav.kt:153`) and it
-must be** — every route is `/v1/telemetry/overview` or
-`/v1/telemetry/export/*`, and `CIRISServer` serves neither.
+`nav_map` derives `destination_more -> nav_more_agent ->
+nav_epistemic_telemetry`, agent-only (`ShellEntry.MORE_AGENT`), as it must be —
+every route is `/v1/telemetry/overview` or `/v1/telemetry/export/*`, and
+`CIRISServer` serves neither. (The deleted grid listed it under This node,
+outside its `agentOnly` set, until CIRISClient#547.)
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -142,7 +143,7 @@ Telemetry card has no node read at all.
 
 ## 4. Flow (how)
 
-Open My things → This node → Telemetry on an agent build.
+Open More › the agent › Telemetry on an install with an AI assistant.
 
 ```yaml
 expect:

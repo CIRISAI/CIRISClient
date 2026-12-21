@@ -42,13 +42,11 @@ exit: "back, from the shell's arrow (btn_nav_back) or the system back, to the pa
 
 Under the destinations shell, which every person's app draws (CSD-149),
 `nav_map` derives `destination_me -> nav_me_preferences ->
-nav_epistemic_client_interface` (Me › Preferences › Interface); under the
-test-mode grid (`CIRIS_VARIANT_SHELL=circles`) it is `btn_my_things ->
-nav_instrument_devices_keys -> nav_epistemic_client_interface`. Settings'
+nav_epistemic_client_interface` (Me › Preferences › Interface). Settings'
 Visualization card, `btn_viz_settings` (CSD-022), is a second door. Both are
 drawn only where an AI assistant is attached: Preferences drops the card on a
-device without one (`ShellEntry.cards(hasAgent)`; `ClientInterface` is
-`agentOnly` in `CirclesNav.kt`), and Settings draws its door only on the
+device without one (`ShellEntry.cards(hasAgent)`; `ClientInterface` is in
+`ShellEntry.ME_PREFERENCES`'s agent-only set), and Settings draws its door only on the
 assistant's plane (`SettingsPlanes.showsAgentPlane`). Without an AI assistant
 the page is not reachable, which is right: the cell is drawn only in the
 assistant's chat. The row says Interface (`nav.surface.client_interface`); the

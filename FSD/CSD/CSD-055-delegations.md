@@ -40,9 +40,10 @@ surface: delegations
 screen: Delegations
 ```
 
-`nav_map` derives `circle_agent -> tab_rules -> nav_epistemic_delegations`, and
-the same under the other four circles — `Placement(NavSurface.Delegations,
-Tab.RULES, ALL)`.
+`nav_map` derives `destination_me -> nav_me_delegations`, the entry's one card
+(CSD-149 §2.7: Me › who may act for you). The deleted grid placed it under all
+five circles (`Placement(NavSurface.Delegations, Tab.RULES, ALL)`, until
+CIRISClient#547).
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0

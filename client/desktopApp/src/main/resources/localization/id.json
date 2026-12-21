@@ -1297,7 +1297,6 @@
     "files_details_type": "Jenis",
     "files_details_fingerprint": "Sidik jari",
     "files_details_added": "Ditambahkan",
-    "add_device_contact_hint_6": "Di perangkat lain Anda, buka Tambahkan perangkat dan pilih Terima permintaan baru. Perangkat itu akan menampilkan kode dan kode QR. Pindai kode QR, atau tempelkan kodenya di sini.",
     "add_device_contact_hint_7": "Di perangkat Anda yang lain, buka Tambah perangkat dan pilih Terima permintaan baru. Pindai kode QR yang ditampilkan, atau tempelkan kodenya di sini.",
     "add_device_send_self": "Jika perangkat ini tidak dapat memindai, gunakan Bagikan atau Salin di samping kode pada perangkat Anda yang lain untuk mengirimkannya kepada diri Anda sendiri, lalu tekan Tempel.",
     "add_device_paste": "Tempel",
@@ -5227,43 +5226,11 @@
       "decisions": "Keputusan",
       "record": "Catatan"
     },
-    "circle_sub": {
-      "agent": "hanya Anda",
-      "family": "Keluarga",
-      "local_community": "di dekat Anda, segera hadir",
-      "global_communities": "grup yang Anda pilih",
-      "global_commons": "publik"
-    },
-    "circle_rule": {
-      "agent": "tidak ada orang lain",
-      "family": "tersembunyi dari semua orang di luar",
-      "local_community": "siapa pun bisa menghentikannya; hanya mayoritas yang bisa membatalkannya",
-      "global_communities": "rem yang sama, dengan jendela yang lebih singkat",
-      "global_commons": "publik, dan sebagian besar satu arah"
-    },
     "instrument": {
-      "devices_keys": "Perangkat & kunci",
-      "everything_i_shared": "Semua yang saya bagikan",
       "this_node": "Perangkat ini",
-      "someone_i_trust": "Seseorang yang saya percayai",
       "help": "Bantuan",
       "this_agent": "Asisten AI ini"
     },
-    "empty": {
-      "files": "Belum ada apa pun di berkas lingkaran ini. Apa yang Anda buat dimulai di Hanya saya dan hanya berpindah ke luar saat Anda mengizinkannya.",
-      "chats": "Belum ada percakapan di lingkaran ini.",
-      "people": "Belum ada siapa pun di lingkaran ini.",
-      "safety": "Tidak ada yang perlu dijaga di sini.",
-      "rules": "Belum ada aturan yang ditetapkan untuk lingkaran ini.",
-      "decisions": "Belum ada yang perlu diputuskan di sini.",
-      "record": "Belum ada yang terjadi di lingkaran ini.",
-      "files_agent": "Belum ada apa pun di sini. Di sinilah semuanya dimulai, dan tidak ada yang diumumkan ke luar.",
-      "decisions_agent": "Tidak ada siapa pun di sini untuk memutuskan bersama. Keputusan dimulai di Keluarga.",
-      "decisions_family": "Keluarga memutuskan dengan berbicara. Tidak ada yang perlu dipungut suara di sini.",
-      "chats_agent": "Tidak ada asisten AI di perangkat ini, sehingga tidak ada siapa pun di sini untuk diajak bicara. Siapkan satu asisten AI dan percakapan Anda dengannya akan muncul di sini.",
-      "local": "Komunitas lokal akan segera hadir. Obrolan dan ruangan ada di Komunitas."
-    },
-    "my_things": "Milik saya",
     "stop_everything": "Hentikan semuanya",
     "stop": {
       "title": "Hentikan semuanya?",
@@ -5280,10 +5247,7 @@
       "stopped": "Asisten AI Anda telah berhenti. Buka aplikasi ini lagi untuk memulainya.",
       "still_running": "Asisten AI Anda telah diminta untuk berhenti dan masih menjawab. Tekan lagi jika asisten AI tetap berjalan."
     },
-    "rail_open": "Tampilkan panel samping",
-    "rail_close": "Sembunyikan panel samping",
     "back": "Kembali",
-    "instrument_line": "milik Anda sendiri — bukan dalam lingkaran",
     "destination": {
       "me": "Saya",
       "more": "Lainnya"
@@ -5919,11 +5883,7 @@
     "agent_mode_section": {
       "subtitle": "Ubah cara asisten AI ini berpartisipasi dalam federasi. Mencerminkan layar Jaringan.",
       "title": "Mode jaringan asisten AI"
-    },
-    "brightness": "Kecerahan",
-    "brightness_dark": "Gelap",
-    "brightness_light": "Terang",
-    "brightness_system": "Sistem"
+    }
   },
   "settings_hide": "Sembunyikan",
   "setup": {

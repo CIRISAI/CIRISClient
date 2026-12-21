@@ -46,12 +46,19 @@ listing. The hub's doc comment says what each circle reads.
 
 ```yaml csd:surface
 surface: layer-agent
+flow_only: true
 screen: LayerAgent
+entry: "no press of the shell reaches it: CSD-149 §2.8 gives the self hub no row, and the grid that reached it was deleted (CIRISClient#547)"
 scopes: [layer-agent, layer-family, layer-local-community, layer-global-communities]
 ```
 
-`nav_map` derives `circle_agent -> tab_rules -> nav_epistemic_layer_agent`; the
-other three derive the same chain with their own circle and row. All four
+No press of the shell reaches the four hubs as screens of their own (CSD-149
+§2.7, §2.8): the self hub (`layer-agent`) and the Local community hub have no
+row by §2.8's decision; the household's hub (`layer-family`) is not reached
+while a 0.6 node lists no household (CSD-103 gap `households-on-this-page`);
+and what the Communities hub held for a group is on that group's one page
+(CSD-103, from its row on People). The deleted grid reached each from its
+circle's Rules tab, until CIRISClient#547. All four
 route to one composable, `LayerHubScreen(scope = …)`, so the route gate treats
 them as SIBLINGS (`check_csd_routes.py`, "one composable, many screens"): a
 route cited by CSD-100 or CSD-102 is cited for all four, which is why

@@ -1483,7 +1483,6 @@
     "files_details_type": "유형",
     "files_details_fingerprint": "지문",
     "files_details_added": "추가됨",
-    "add_device_contact_hint_6": "다른 기기에서 '기기 추가'를 열고 '새 요청 수락'을 선택하세요. 코드와 QR 코드가 표시됩니다. QR 코드를 스캔하거나 여기에 코드를 붙여넣으세요.",
     "add_device_contact_hint_7": "다른 기기에서 '기기 추가'를 열고 '새 요청 수락'을 선택하세요. 표시되는 QR 코드를 스캔하거나, 그 코드를 여기에 붙여넣으세요.",
     "add_device_send_self": "이 기기가 스캔할 수 없다면, 다른 기기의 코드 옆에 있는 공유 또는 복사를 사용해 자신에게 전송한 다음 붙여넣기를 누르세요.",
     "add_device_paste": "붙여넣기",
@@ -5227,43 +5226,11 @@
       "decisions": "결정",
       "record": "기록"
     },
-    "circle_sub": {
-      "agent": "나만",
-      "family": "패밀리",
-      "local_community": "주변, 곧 출시",
-      "global_communities": "직접 선택한 그룹",
-      "global_commons": "공개"
-    },
-    "circle_rule": {
-      "agent": "나 외에는 아무도 없음",
-      "family": "외부에는 전혀 보이지 않음",
-      "local_community": "누구나 중단할 수 있고, 과반수가 이를 되돌릴 수 있습니다",
-      "global_communities": "동일한 제동, 기간만 더 짧음",
-      "global_commons": "공개, 대부분 일방향"
-    },
     "instrument": {
-      "devices_keys": "기기 및 키",
-      "everything_i_shared": "내가 공유한 모든 것",
       "this_node": "이 기기",
-      "someone_i_trust": "신뢰하는 사람",
       "help": "도움말",
       "this_agent": "이 AI 어시스턴트"
     },
-    "empty": {
-      "files": "이 서클의 파일에는 아직 아무것도 없습니다. 만든 것은 '나만'에서 시작되며, 직접 밖으로 내보내겠다고 하실 때만 이동합니다.",
-      "chats": "이 서클에는 아직 대화가 없습니다.",
-      "people": "이 서클에는 아직 아무도 없습니다.",
-      "safety": "이곳에는 돌볼 것이 없습니다.",
-      "rules": "이 서클에는 설정된 규칙이 없습니다.",
-      "decisions": "아직 여기서 결정할 것이 없습니다.",
-      "record": "이 서클에서는 아직 아무 일도 일어나지 않았습니다.",
-      "files_agent": "아직 여기에는 아무것도 없습니다. 모든 것이 여기서 시작되며, 이곳의 어떤 것도 외부에 알려지지 않습니다.",
-      "decisions_agent": "여기에는 함께 결정할 사람이 없습니다. 결정은 패밀리에서 시작됩니다.",
-      "decisions_family": "패밀리는 대화로 결정합니다. 여기에는 투표할 것이 없습니다.",
-      "chats_agent": "이 기기에는 AI 어시스턴트가 없어 대화할 상대가 없습니다. AI 어시스턴트를 설정하면 대화가 여기에 표시됩니다.",
-      "local": "로컬 커뮤니티는 곧 출시됩니다. 채팅과 방은 커뮤니티에 있습니다."
-    },
-    "my_things": "내 것",
     "stop_everything": "모두 중단",
     "stop": {
       "title": "모두 중단하시겠습니까?",
@@ -5280,10 +5247,7 @@
       "stopped": "AI 어시스턴트가 중지되었습니다. 다시 시작하려면 앱을 여세요.",
       "still_running": "AI 어시스턴트에게 중지를 요청했지만 아직 응답하고 있습니다. 계속 실행 중이면 다시 누르세요."
     },
-    "rail_open": "사이드바 표시",
-    "rail_close": "사이드바 숨기기",
     "back": "뒤로",
-    "instrument_line": "내 것들 — 어느 서클에도 속하지 않음",
     "destination": {
       "me": "나",
       "more": "더 보기"
@@ -5919,11 +5883,7 @@
     "agent_mode_section": {
       "subtitle": "이 AI 어시스턴트가 페더레이션에 참여하는 방식을 변경합니다. 네트워크 화면을 반영합니다.",
       "title": "AI 어시스턴트 네트워크 모드"
-    },
-    "brightness": "밝기",
-    "brightness_dark": "다크",
-    "brightness_light": "라이트",
-    "brightness_system": "시스템"
+    }
   },
   "settings_hide": "숨기기",
   "setup": {

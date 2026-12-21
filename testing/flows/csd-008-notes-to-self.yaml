@@ -11,10 +11,11 @@ client: ">=0.5.225"
 
 steps:
   - step_id: notes_is_in_just_me_chats
-    title: Just me › Chats › Notes opens with the field, on every build
+    title: Chats › Notes opens with the field, on every build
     description: >-
-      Entry: circle_agent -> tab_chats -> nav_epistemic_notes. With no agent the
-      tab holds Notes alone; with one, Interact and Notes as rows.
+      Entry: destination_chats -> btn_community_chats_open_note.<room>, the
+      notes row of the Chats list (CSD-149 §2.11), with an AI assistant and
+      without.
     requires:
       screen: Notes
     expect:

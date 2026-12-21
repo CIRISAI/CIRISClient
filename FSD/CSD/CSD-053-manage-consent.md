@@ -48,15 +48,17 @@ surface: manage-consent
 screen: ManageConsent
 ```
 
-`nav_map` derives `circle_agent -> tab_rules -> nav_epistemic_manage_consent`,
-and the same under all four other circles — `Placement(NavSurface.ManageConsent,
-Tab.RULES, ALL)`.
+`nav_map` derives `destination_me -> nav_me_privacy ->
+nav_epistemic_manage_consent` (CSD-149 §2.7: Me › privacy and consent). The
+deleted grid placed it under all five circles (`Placement(NavSurface.ManageConsent,
+Tab.RULES, ALL)`, until CIRISClient#547).
 
-**It should be in one place, not five.** The screen's subject is a pair of the
+**It is in one place now, not five.** The screen's subject is a pair of the
 owner's own nodes, `state.nodeA` and `state.nodeB`, fed by
 `apiClient.getOwnedNodes()` (`ConsentObjectsViewModel.loadNodes`). Standing in
-Family or in Everyone changes nothing about it. Its natural home is **My things
-› Devices & keys**, beside `IdentityManagement`; see §5.
+Family or in Everyone changed nothing about it. This card's recommendation was
+**My things › Devices & keys**, beside `IdentityManagement` (§5); CSD-149 §2.7
+placed it under Me › privacy and consent.
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -453,9 +455,9 @@ other's outcome (`withoutRevokeOutcome()`), and the model does the same at the p
 as A answers and the model cannot say which direction was refused, so it over-approximates
 (a set-up whose A to B direction failed leaves it null in the code). A set-up that got no answer is a failure and the node pair is read again; the card states
 that as the behaviour.
-The model has no `entered_at` on `setup`: this screen is placed under every circle
-(`Placement(NavSurface.ManageConsent, Tab.RULES, ALL)`), federation among them, and the card
-recommends moving it to My things (§5). Under L6 a grant at the federation entered on the
+The model has no `entered_at` on `setup`: this screen was placed under every circle
+by the deleted grid (`Placement(NavSurface.ManageConsent, Tab.RULES, ALL)`), federation
+among them, and is now placed once, under Me (CSD-149 §2.7). Under L6 a grant at the federation entered on the
 federation circle does not widen, so the same press would be unconfirmed there and confirmed
 everywhere else, which a boolean `confirm:` cannot say (`CSD5.md` §4). The gate reads a write
 with no `entered_at` by its scope alone, so `confirm: true`; that over-confirms under
@@ -553,7 +555,7 @@ shape is the agent owner's word, with the agent's source unread. The `where:` cl
   peering grants (§3), so there is nothing to name.
 
 **The recommendation, so it is on the record.** Move to **My things › Devices &
-keys**. The card's subject is a pair of the owner's own machines; CC 2.3.3 makes
+keys** (CSD-149 §2.7 placed it under Me › privacy and consent instead). The card's subject is a pair of the owner's own machines; CC 2.3.3 makes
 `cohort_scope` a property of contributions, not of the device pair that
 replicates them, so there is no circle this belongs to and five is the wrong
 answer to that. Keep `btn_open_user_consent` pointing at CSD-054, which IS a

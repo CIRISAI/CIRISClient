@@ -4,7 +4,7 @@
 **Reads with**: CSD-145 (the stop, in this card's top bar), CSD-146 (the conditions notice under it, the shell's `notice`), CSD-006 (the receipt, one level down), CSD-110 (the Chats list), CSD-005 (the People list), CSD-103 (the one page of every group; CSD-100 to CSD-102 cite it), CSD-106 (invitations), CSD-007 (Files), CSD-091, CSD-010 and CSD-008 (the conversations a Chats row opens)
 **Placed**: this card is the frame every placed card is drawn in: the top bar with the stop, the five destinations, and what the frame draws while a destination's list is read or could not be. **No screen of its own** (§2). The lists are their cards' (§6.3, 5): Chats is CSD-110, People CSD-005, Files CSD-007.
 **Registry**: CIRISConstitution ruled #278 on 2026-12-13, as registry draft 6 (rc24, `a6405c2c`), and #251 and #281 on 2026-12-19; the pin is registry draft 7 (rc24-pre3, `6fb9daef`). The frame's CSD/5 model is §2.10 (`formal/csd5/CSD149.tla`); it models the frame and none of the lists.
-**Flow**: none of its own. Its flows are #385's four acceptance tasks (§4). How a person reaches each placed card under this shell is §2.11, and `ciris-harness plan <journey> --mode node` prints a journey's plan from it (the host's `shell` part answers from this card unless `CIRIS_VARIANT_SHELL=circles` asks for the old grid).
+**Flow**: none of its own. Its flows are #385's four acceptance tasks (§4). How a person reaches each placed card under this shell is §2.11, and `ciris-harness plan <journey> --mode node` prints a journey's plan from it (the host's `shell` part answers from this card; it is the only shell).
 
 ```yaml csd:stage
 stage: building
@@ -12,14 +12,16 @@ day_one: true
 owner: CIRISClient
 ```
 
-> **The destinations shell is what every app draws** (CIRISClient#547, phase 1,
-> release 0.6.16): on every platform, in and out of test mode, the app opens on
-> Chats inside this card's frame (`DestinationsShell.kt`), each screen placed by
-> §2.7 (`destinationOf`). The old grid (pick a circle, then a tab, then a card;
-> `CirclesNav.kt`) is drawn only under the test-mode `CIRIS_VARIANT_SHELL=circles`,
-> so the recorded runs of it still run, and its code goes in phase 2 (0.6.17).
-> Parts of this card are still ahead of the code (Waiting for you, a circle on
-> every row); §6.1 says what the code does and declares each difference as a gap.
+> **The destinations shell is the app's only shell** (CIRISClient#547): phase 1
+> (release 0.6.16) made it what every app draws, and phase 2 deleted the old
+> grid (pick a circle, then a tab, then a card; `CirclesNav.kt`,
+> `CirclesShell.kt`, My things) and the test-mode `CIRIS_VARIANT_SHELL` that
+> drew it. On every platform the app opens on Chats inside this card's frame
+> (`DestinationsShell.kt`), each screen placed by §2.7 (`destinationOf`). The
+> recorded runs of the grid (`ux_before_*`) are kept as recordings in
+> `docs/ux-baseline/` and no longer run. Parts of this card are still ahead of
+> the code (Waiting for you, a circle on every row); §6.1 says what the code
+> does and declares each difference as a gap.
 
 ## 1. Mission (why)
 
@@ -102,8 +104,8 @@ While the app is not visible, after a 30-second grace, the client sends nothing 
    (`window` is the registry's context key). Nothing else differs between the
    two, with one stated exception, kept from today's shell (§6.3, 7, decided):
    on `compact` the bar gives way to a chat's composer, so the keyboard does
-   not cover the field (CIRISClient#186). The rail cannot be put away: today's
-   `btn_rail_toggle` goes (gap `rail-can-be-put-away`).
+   not cover the field (CIRISClient#186). The rail cannot be put away (the
+   grid's `btn_rail_toggle` went with it, CIRISClient#547).
 4. **My things is gone.** What was behind the avatar is under Me (what is
    about the person) or More (what is about this device and the system). §2.7
    places each row.
@@ -542,9 +544,9 @@ primitive's prefix, and `destination` and `nav` are owned by the shell, not by
 a primitive. So the model's derived tags (`opt_frame_destination.<name>`,
 `btn_frame_more_<row>`, `btn_frame_open_entry.<entry>`) are the model's names
 for those controls and are not what the Kotlin will draw (§6.5, 8). And the
-gate asks every CSD/5 card to name a Kotlin file it is tied to; the shell has
-none yet, and the file that draws today's frame (`CirclesShell.kt`) holds two
-tags the scan cannot read (`CirclesNav.circleTag`). `kotlin:` therefore names
+gate asks every CSD/5 card to name a Kotlin file it is tied to, and the file
+that draws the frame (`DestinationsShell.kt`) draws the shell tags above, which
+no instance derives, so naming it would make each a ratchet failure. `kotlin:` therefore names
 `StopSheet.kt`, the sheet the frame's stop opens (CSD-145, which claims every
 tag in it): none of its tags carries the surface word `frame`, so the tie
 checks nothing yet (§6.5, 9). A file with a tag no card claims would not do:
@@ -621,14 +623,13 @@ acts:
 
 ### 2.11 How a person reaches each placed card (the shell's navigation)
 
-This is the data `testing/gate/nav_map.py` reads for the destinations shell,
-the default (no variant, `control` or `destinations`; `nav_map.hops_for`):
-§2.7's "Moves to" column, and the tags below. The frame draws its tags in every
-app since CIRISClient#547 (`ui/shell/DestinationsShell.kt`, CIRISClient#543),
-and the table's last column says which: **drawn**, or **proposed** for a tag
-nothing draws yet (a plan through one is a prediction). The old grid, derived
-from `CirclesNav.kt`, is drawn and planned only under the test-mode
-`CIRIS_VARIANT_SHELL=circles`.
+This is the data `testing/gate/nav_map.py` reads for the shell
+(`nav_map.hops_for`): §2.7's "Moves to" column, and the tags below. The frame
+draws its tags in every app since CIRISClient#547 (`ui/shell/DestinationsShell.kt`,
+CIRISClient#543), and the table's last column says which: **drawn**, or
+**proposed** for a tag nothing draws yet (a plan through one is a prediction).
+It is the only plan: the old grid, and its plan derived from `CirclesNav.kt`,
+were deleted in phase 2 of CIRISClient#547.
 
 **The rule.** A person reaches a placed card by pressing, in order:
 
@@ -640,8 +641,7 @@ from `CirclesNav.kt`, is drawn and planned only under the test-mode
    row on People (below);
 3. on Me and More, the entry or row that holds the card. An entry or row that
    holds one card opens it; one that holds several lists them, and the card's
-   row there keeps today's tag, `nav_epistemic_<surface id>`
-   (`CirclesNav.navTag`). An agent-only card is not listed without an agent.
+   row there is tagged `nav_epistemic_<surface id>` (`NavTags.navTag`). An agent-only card is not listed without an agent.
 
 The same on `compact` and `wide` (§2.1, 3).
 
@@ -682,13 +682,12 @@ is CSD-110's, and its list draws it (CIRISClient#382), with the act that opens i
 
 A group's row on People is CSD-005's, and CSD-005's model draws it (§6.3, 10,
 decided): the tag is the one its `ItemRow` derives, and the app draws it
-(CIRISClient#383; CSD-005 gap `people-group-rows` stays open for the old grid's
-code). A group's row opens that group's page (CSD-103, which takes the group as
+(CIRISClient#383). A group's row opens that group's page (CSD-103, which takes the group as
 its input; §6.3, 11, decided), and the page draws that one group: its members
 and invitations, and under them the group itself, CSD-102's rule, roles,
 moderators, held change, Moderation (CSD-065) and Leave (CIRISClient#547; §2.7,
-"the group's one page"). The old grid lists every group of a tier on one page,
-each in its own section (CSD-103 gap `one-group-per-page`). A household's row is not
+"the group's one page"). The page draws its group from the list read, not from
+the group's own read (CSD-103 gap `one-group-per-page`). A household's row is not
 drawn: `GET /v1/communities` lists no household and a 0.6 node founds none
 (CSD-103 gap `households-on-this-page`).
 
@@ -705,7 +704,7 @@ answer, so it is never above a request that does. The key roster (CSD-037) is th
 device is then Me, My devices, Add a device, the request's Approve, and
 Approve on the sheet: five steps, two of them navigation, one press fewer than
 a list of three cards. Built (CIRISClient#544): the page draws both cards
-there, and the old grid keeps its link to My keys (CSD-133).
+there.
 
 The two tables below say it in the form the host's shell part reads
 (`testing/gate/nav_map.py`, with §2.7 and the table of tags above). A card in
@@ -713,7 +712,7 @@ the first is reached where it is drawn, not on its own screen: a plan that
 names the card (`nav_map --screen CSD-094`) lands on the page it is drawn on.
 An entry in the second does not list the cards it holds: it opens on one
 card's page, and each other card it holds is a row on that page, reached by
-its own row's tag (today's `nav_epistemic_<surface id>`). Neither table holds
+its own row's tag (`nav_epistemic_<surface id>`). Neither table holds
 a tag, so the table of tags above reads neither row.
 
 **One card drawn on another card's page.**
@@ -756,8 +755,9 @@ builds).
 
 ## 5. QA plan
 
-Unsigned. When the shell is built: `commonTest` holds the map (every surface
-in exactly one destination, as `CirclesNavTest` holds today's tree), and that
+Unsigned. `commonTest` holds the map (`ShellPlacementTest`: every surface
+reached from one destination, a flow, or said to have no row), and, still to
+be written, that
 no row of a list of several circles is drawn without its pill. The flows hold
 §2.4 as ruled on #278: an act on a row is not drawn without its row's pill; an
 act off every row is entered at `self` and confirmed as its cell reads there,
@@ -774,8 +774,8 @@ observed on a node or in an app.
 
 **The shell's plans (§2.11).** `ciris-harness plan <journey> --mode node`
 prints, for the journeys that cross the shell, the presses §2.11 predicts and
-each card's own acts (`CIRIS_VARIANT_SHELL=circles` plans the old grid's).
-`docs/ux-baseline/predicted.md` sets the two side by side.
+each card's own acts. `docs/ux-baseline/predicted.md` set them beside the old
+grid's plans for the A/B of #385, which is history now that the grid is gone.
 
 **Not tested here.** The stop (CSD-145). The conditions notice (CSD-146). What
 each list reads (the cards in §2.7).
@@ -784,122 +784,66 @@ each list reads (the cards in §2.7).
 
 ### 6.1 What the code does today
 
-* **The grid.** `CirclesNav.kt` is the one nav tree, in its own words "five
-  circles, seven tabs, six instruments". A `Placement` puts a surface in one
-  tab for a set of circles; an `Instrument` lists surfaces behind the avatar
-  (`btn_my_things`). `CirclesShell.kt` draws the circles as the bottom bar or
-  the rail, the tabs as a strip above the content, and names the circle and
-  its rule in the top bar.
-* **The circle is said once, for the page.** The top bar's `shell_circle_name`
-  and the rule line under it come from the circle the person walked through,
-  not from the thing on the screen. No list spans circles, so no row carries
-  one.
-* **Conversations are split** (#382): the agent and notes under Just me,
-  rooms under Communities, nothing under Family, and a chat with a person
-  under no tab.
-* **Members are managed by kind of group** (#383): `HouseholdMembers`,
-  `CommunityRoster` and `AffiliationsRoster` are three cards.
-* **The window.** `LocalLayoutBand` has three thresholds (two-column rows at
-  560, tabs that stop scrolling at 700, the rail at 900), and the rail can be
-  put away with `btn_rail_toggle`, which this card drops (§6.3, 7). The tab
-  threshold goes with the tabs.
-* **What already matches.** The stop is in the top bar of every circle and tab
-  (CSD-145). The bar becomes a rail on a wide window.
+* **One shell** (CIRISClient#543, #547). On every platform `DestinationsShell.kt`
+  draws this card's frame around today's screens, placed by `destinationOf`
+  (`ShellDestination.kt`): the five destinations, the AI assistant's item where
+  one is attached, the stop, the notice under it (CSD-146), Me's entries and
+  More's rows, opening on Chats. Phase 2 of #547 deleted the grid it replaced
+  (`CirclesNav.kt`'s circles, tabs and instruments, `CirclesShell.kt`, My
+  things, the rail toggle) and the test-mode `CIRIS_VARIANT_SHELL` that drew
+  it. What the grid's own tests held that is still true is held against the
+  shell (`ShellPlacementTest`).
 * **The top bar names the opened thing** (§2.1, 1; CIRISClient#544). On a
   destination's first page it names the destination; on an entry's list or a
   card it names that entry or card, and the header under it keeps the back
   arrow and no second title. A screen that publishes its own title (a chat's
   name) still draws it in the header.
-* **The destinations shell, the default** (CIRISClient#543, #547). On every
-  platform, in and out of test mode, `DestinationsShell.kt` draws this card's
-  frame around today's screens, placed by `destinationOf`
-  (`ShellDestination.kt`): the five destinations, the stop, the notice under it
-  (CSD-146), Me's entries and More's rows, opening on Chats. A group's page
-  (CSD-103) carries the group itself (CSD-102's detail, with Moderation and
-  Leave), so nothing the grid's Rules hub offered for a group needs the grid.
-  "Sign-in and lock" holds no card, so it is not drawn.
-* **The old grid, until phase 2.** `CirclesNav.kt`, `CirclesShell.kt` and My
-  things are drawn only under the test-mode `CIRIS_VARIANT_SHELL=circles` (a
-  person's app is never put back on it), so the recorded runs of #385
-  (`ux_before_*`) still run. Every gap below is a fact about that code, which a
-  release build still carries; each closes when phase 2 of CIRISClient#547
-  (0.6.17) deletes it, or with its own issue.
-* **Sign-out and the version, in this shell** (CIRISClient#547). My things'
-  confirm is the shell's too: `btn_logout` on Me › ID (CSD-037) and Me ›
-  preferences (CSD-022) opens `sheet_sign_out`, the same three facts, before
-  anything is signed out. The app's version is on More › this device, under
-  its own tag, `txt_app_version`.
-* **Still not reached in this shell** (phase 1's report, CIRISClient#547;
-  each is declared, not silent). The household's page (CSD-100, CSD-101):
-  `GET /v1/communities` lists no household and a 0.6 node founds none, so it is
-  reached only on the old grid, for the retired 0.5 mesh (CSD-103 gap
-  `households-on-this-page`). Moderation's Everyone form, which §2.7 places
-  under More, rules: not served yet (CIRISServer#1035), and More's rules row
-  does not hold it (gap `shell-moderation-everyone` below; §2.8, open question
-  1). Moderation is reached from a group's page and from a message in a chat.
-  The self hub and the Local community hub have no row by §2.8's decision.
+* **Lists.** Chats is CSD-110's one list (#382), People CSD-005's contacts and
+  groups, and a group's row opens that group's page (CSD-103), which carries
+  the group itself (CSD-102's detail, with Moderation and Leave) (#383). Files
+  opens on the person's own files, with a row of choices for the household's
+  and the community rooms' files (gap `files-one-list`). What
+  each list does not yet do (newest first, a pill on every row, Waiting for
+  you) is declared on its card, or below.
+* **The window.** `LocalLayoutBand` has two thresholds, so three bands
+  (two-column rows at 560, the rail at 900); the grid's third, where its tabs
+  stopped scrolling, went with it. The rail cannot be put away.
+* **Sign-out and the version** (CIRISClient#547). `btn_logout` on Me › ID
+  (CSD-037) and Me › preferences (CSD-022) opens `sheet_sign_out`, the same
+  three facts, before anything is signed out. The app's version is on More ›
+  this device, `txt_app_version`.
+* **Not reached in this shell** (CIRISClient#547; each is declared, not
+  silent). The household's page (CSD-100, CSD-101): `GET /v1/communities`
+  lists no household and a 0.6 node founds none, so no row of People opens it
+  (CSD-103 gap `households-on-this-page`); the grid reached it, for the retired
+  0.5 mesh, and went. Moderation's Everyone form, which §2.7 places under More,
+  rules: not served yet (CIRISServer#1035), and More's rules row does not hold
+  it (gap `shell-moderation-everyone` below; §2.8, open question 1).
+  Moderation is reached from a group's page and from a message in a chat. The
+  self hub and the Local community hub have no row by §2.8's decision. The
+  community and affiliation hubs (CSD-102) and the affiliations' own rooms
+  list are reached by no press either: the group's one page and the one Chats
+  list hold what they held (§2.7).
 
 ```yaml csd:code_gaps
-- id: shell-circle-first
-  card: 'the first choice is one of five destinations named for the task; a circle is a filter over a list'
-  code: 'the bottom bar and the rail draw one entry per circle (CirclesNav.circles), and a strip of tabs sits under the top bar'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/shell/CirclesShell.kt
-  open_while: 'CirclesNav\.circleTag\(c\)'
-  blocked_on: 'CIRISClient#385'
-- id: shell-placed-by-circle-and-tab
-  card: 'every card is reached from exactly one destination (the placement map)'
-  code: 'a Placement binds a surface to one tab and a set of circles, so one card is listed in up to every circle'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/CirclesNav.kt
-  open_while: 'val tab: Tab,'
-  blocked_on: 'CIRISClient#385'
-- id: shell-my-things
-  card: 'what is about the person is under Me and what is about this device and the system is under More; there is no My things'
-  code: 'six instruments sit behind the avatar in the top bar'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/CirclesNav.kt
-  open_while: 'const val MY_THINGS_TAG = "btn_my_things"'
-  blocked_on: 'CIRISClient#385'
-- id: shell-one-chats-list
-  card: 'Chats is one list of every conversation the person is in, newest first, and the app opens on it'
-  code: 'every app opens on CSD-110''s one list (CIRISClient#382, #547), in order of name while no node serves a last-message time; the old grid, drawn only under the test-mode CIRIS_VARIANT_SHELL=circles until phase 2 deletes it, places conversations per circle: the agent and notes in Just me, rooms in Communities, none in Family, and a chat with a person is in no tab'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/CirclesNav.kt
-  open_while: 'Placement\(NavSurface\.CommunityChats, Tab\.CHATS'
-  blocked_on: 'CIRISClient#382'
-- id: shell-one-people-list
-  card: 'People holds one list of contacts'
-  code: 'Contacts is placed in the People tab of every circle'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/CirclesNav.kt
-  open_while: 'Placement\(NavSurface\.Contacts, Tab\.PEOPLE, ALL\)'
-  blocked_on: 'CIRISClient#382'
-- id: shell-one-page-per-group
-  card: 'each group has one page that owns its members and its invitations'
-  code: 'members are a card per kind of group (HouseholdMembers, CommunityRoster, AffiliationsRoster), beside the hub that holds the group itself'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/CirclesNav.kt
-  open_while: 'Placement\(NavSurface\.HouseholdMembers, Tab\.PEOPLE'
-  blocked_on: 'CIRISClient#383'
-- id: shell-circle-on-the-thing
-  card: 'a row of a list that spans circles carries its circle, and a composer says who will see what is sent, before the send'
-  code: 'the circle is named once, in the top bar, from the circle the person navigated through'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/shell/CirclesShell.kt
-  open_while: '"shell_circle_name"'
-  blocked_on: 'CIRISClient#385'
 - id: shell-waiting-for-you
   card: 'what needs the person''s answer is listed at the top of Chats under Waiting for you, and keeps its home'
-  code: 'each thing that waits is drawn only on its own card; the nav tree has no such section'
+  code: 'each thing that waits is drawn only on its own card, and the shell has no such section and draws no count. The old grid''s count of CSD-095 roster changes waiting for this device (the badge on My things'' Devices & keys) went with the grid (CIRISClient#547) and is not drawn until this section is built'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/*.kt
   open_until: 'waiting_for_you'
   blocked_on: 'CIRISClient#385'
+- id: files-one-list
+  card: 'Files is one list of files across every circle, each row with its circle (section 2.2, 2.7)'
+  code: 'Files opens on the self cohort (Screen.Files()), and a row of choices above it opens the household''s and the community rooms'' files as separate lists (FilesCohortSwitch, opt_files_cohort.<cohort>), each choice drawn once its read says the person has that circle: the interim the grid''s Files tabs left when it was deleted (CIRISClient#547)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
+  open_while: 'ai\.ciris\.mobile\.shared\.ui\.screens\.files\.FilesCohortSwitch\('
+  blocked_on: 'CIRISClient#547'
 - id: shell-moderation-everyone
   card: 'Moderation''s Everyone form is under More, rules (section 2.7); its group form is on the group''s page'
   code: 'More''s rules row holds Accord, ProvisionAccordHolder and Constitutional only, so Moderation is reached from a group''s page and from a message in a chat, never in its Everyone form; the node does not serve that form yet'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ShellDestination.kt
   open_while: 'listOf\(NavSurface\.Accord, NavSurface\.ProvisionAccordHolder, NavSurface\.Constitutional\)'
   blocked_on: 'CIRISServer#1035'
-- id: rail-can-be-put-away
-  card: 'on a wide window the rail is always there: it cannot be put away (section 6.3, 7, decided 2026-12-14)'
-  code: 'the rail has a toggle that hides it'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/CirclesNav.kt
-  open_while: 'const val RAIL_TOGGLE_TAG = "btn_rail_toggle"'
-  blocked_on: 'CIRISClient#385'
 ```
 
 **Not checked against the code, and so not declared:** whether every list
@@ -987,7 +931,7 @@ CSD-110's. The registry is vendored byte for byte and is not edited here.
    keyboard does not cover the field), and on `wide` the rail can be put away.
    **Decided** (the client lead, 2026-12-14, as recommended): the first is
    kept, as a stated exception to "nothing else differs" (§2.1, 3); the second
-   is dropped (gap `rail-can-be-put-away`).
+   is dropped (done with the grid, CIRISClient#547).
 8. **CSD-146's number: landed** (2026-12-19). The card is
    `FSD/CSD/CSD-146-notice.md`, so `numbers.tsv` no longer reserves 146.
 9. **What §2.8 leaves open:** whether three cards split, and CSD-055's
@@ -998,15 +942,15 @@ CSD-110's. The registry is vendored byte for byte and is not edited here.
     opens its page. CSD-005 draws a "Groups" section above the contacts, one
     row per group, from the same read CSD-103 makes (`GET /v1/communities`),
     each an `ItemRow` that leaves for CSD-103 (CSD-005 §2, its model's `groups`
-    part). §2.11's row tag is the one that `ItemRow` derives; it stays proposed
-    until the shell is built.
+    part). §2.11's row tag is the one that `ItemRow` derives, and it is drawn
+    (CIRISClient#383).
 11. **One page per group: decided** (the client lead, 2026-12-18, as
     recommended). CSD-103 takes the group as its input and draws that one group
     (`GET /v1/communities/{community_id}`): its members, its invitations, add,
     invite and remove (CSD-103 §1 and its model). It is reached from the
     group's row on People and from a chat's details, which is how a group of
-    two reaches it (CIRISClient#523). Today's screen still lists every group in
-    sections (CSD-103 gap `one-group-per-page`).
+    two reaches it (CIRISClient#523). The page still draws its group from the
+    list read, not the group's own (CSD-103 gap `one-group-per-page`).
 12. **My devices as one page: decided** (the client lead, 2026-12-18, as
     recommended). My devices opens on CSD-133's list with "Add a device" on
     it, as the brief's Task 2 says, which takes one press off approving a new
@@ -1053,9 +997,13 @@ CSD-110's. The registry is vendored byte for byte and is not edited here.
   line (CSD-008 "in Just me › Chats", CSD-037 "My things › Devices & keys",
   CSD-101 "on Family › People", and the like). Each is re-placed in the PR
   that moves it (#382 says the same of its four).
-* **The tests of today's tree** (`CirclesNavTest`: nothing orphaned, nothing
-  placed twice) and the strings `nav.tab.*`, `nav.instrument.*`,
-  `nav.empty.*` and `nav.circle_rule.*`.
+* **The tests of the old tree and its strings: done** in phase 2 of
+  CIRISClient#547. `CirclesNavTest` became `ShellPlacementTest`, and the
+  strings only the grid drew (`nav.empty.*`, `nav.circle_rule.*`,
+  `nav.circle_sub.*`, `nav.my_things`, `nav.rail_*`, three of
+  `nav.instrument.*`) left all 29 bundles. `nav.tab.*` and the other
+  `nav.instrument.*` stay: the destinations and More's rows are named with
+  them.
 * **The standard's own hop** (§6.5, 3).
 
 ### 6.5 What the standards could not say (follow-ups, not fixed here)

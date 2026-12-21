@@ -203,21 +203,19 @@ def _assert_add_device_stills(spec: dict, sp) -> None:
     assert not [s["name"] for s in spec["stills"] if isinstance(s.get("after"), int)], "no still is a step number"
 
 
-@pytest.mark.parametrize("variant", ["circles", "control", "destinations"])   # GRID; DESTINATIONS, the default twice
-def test_the_add_a_device_scene_is_planned_by_the_cards_across_a_desktop_and_a_phone(variant, monkeypatch):
-    """testing/gate/harness_runs/ux_before_add_device.yaml, the "before" of the UX refactor's acceptance task "add
-    a second device" (CIRISClient#385): a desktop to `new_id`, a phone to `add_device` of it, cut into beats. The
+def test_the_add_a_device_scene_is_planned_by_the_cards_across_a_desktop_and_a_phone():
+    """testing/gate/harness_runs/ux_after_add_device.yaml, the UX refactor's acceptance task "add a second device"
+    (CIRISClient#385) in the one shell: a desktop to `new_id`, a phone to `add_device` of it, cut into beats. The
     steps are the cards'; a beat that names an act the cards do not plan is refused by the planner here, as it is
     by resolve. Laid over its two legs, the device of the first beat coordinates and the other is its worker.
 
-    Under each shell (`variant`, CIRIS_VARIANT_SHELL as a B leg exports it): the approver reaches CSD-094 by that
-    shell's presses (CIRISHarness#74), so the steps move and the stills named by act do not."""
+    The approver reaches CSD-094 by the shell's presses (CIRISHarness#74): Me, My devices. The grid took three, and
+    its "before" (docs/ux-baseline/runs/ux_before_add_device.yaml) is a recording only."""
     from ciris_harness import capture, crossrun
     from ciris_harness import scene as sc
-    from testing.gate import host_adapters, nav_map
-    monkeypatch.setenv("CIRIS_VARIANT_SHELL", variant)
+    from testing.gate import host_adapters
     cfg = hc.HarnessConfig.resolve(cwd=ROOT, env={})
-    spec = run_spec.load(run_spec.find("ux_before_add_device", cfg.runs, ROOT))
+    spec = run_spec.load(run_spec.find("ux_after_add_device", cfg.runs, ROOT))
     assert "ab" not in spec, "the same spec is both arms of an A/B: it names no arm B of its own"
     devices = spec["devices"]
     assert (devices["a"]["platform"], devices["a"]["destination"]) == ("linux", "new_id")
@@ -250,14 +248,13 @@ def test_the_add_a_device_scene_is_planned_by_the_cards_across_a_desktop_and_a_p
     # or the shell's presses that bring the owner to CSD-094, the person's own and counted as navigation
     task = [s for s in sp.steps if cut["owner_makes_id"][2] < s.n <= cut["phone_finishes"][2]]
     assert {s.card for s in task} == {"shell", "CSD-094", "CSD-083", "CSD-093", "CSD-147"}
-    shell = host_adapters._Shell(variant)
+    shell = host_adapters._Shell()
     presses = [s for s in task if s.card == "shell"]
     assert [s.inst for s in presses] == shell.hops(shell.opening(False), "CSD-094", False, "wide")
     assert all(s.device == "a" and s.other.get("navigation") for s in presses)
-    assert len(presses) == (3 if variant == nav_map.GRID else 2)
+    assert [s.inst for s in presses] == ["destination_me", "nav_me_devices"]
     assert presses[0].n == cut["owner_shows_code"][1], "the owner's task starts with the presses to the approver"
-    # each still is after the step it names, on its own device (a leg's camera sees only its own device's steps),
-    # under either shell
+    # each still is after the step it names, on its own device (a leg's camera sees only its own device's steps)
     _assert_add_device_stills(spec, sp)
     # across runners: one leg per device, the first beat's device the coordinator
     assert capture.leg_device(spec, "linux") == ("a", "") and capture.leg_device(spec, "android") == ("b", "")
@@ -271,13 +268,13 @@ def test_the_add_a_device_scene_is_planned_by_the_cards_across_a_desktop_and_a_p
 
 
 def test_the_apple_scene_is_the_same_task_cut_on_the_same_acts_with_the_phone_in_agent_mode():
-    """ux_before_add_device_apple.yaml: a Mac and an iPhone. The iOS app embeds the agent's runtime, so the phone
+    """ux_after_add_device_apple.yaml: a Mac and an iPhone. The iOS app embeds the agent's runtime, so the phone
     is planned in mode agent (the wizard's agent step, two more Apply items); the beats are cut on the same acts."""
     from ciris_harness import crossrun
     from ciris_harness import scene as sc
     cfg = hc.HarnessConfig.resolve(cwd=ROOT, env={})
-    linux = run_spec.load(run_spec.find("ux_before_add_device", cfg.runs, ROOT))
-    apple = run_spec.load(run_spec.find("ux_before_add_device_apple", cfg.runs, ROOT))
+    linux = run_spec.load(run_spec.find("ux_after_add_device", cfg.runs, ROOT))
+    apple = run_spec.load(run_spec.find("ux_after_add_device_apple", cfg.runs, ROOT))
     assert [(b["name"], b.get("through"), b.get("to")) for b in apple["beats"]] == [
         (b["name"], b.get("through"), b.get("to")) for b in linux["beats"]]
     assert (apple["devices"]["a"]["platform"], apple["devices"]["b"]["platform"]) == ("macos", "ios")
@@ -293,10 +290,10 @@ def test_the_apple_scene_is_the_same_task_cut_on_the_same_acts_with_the_phone_in
     assert (cross["coordinator"], cross["devices"]) == ("a", {"a": "macos", "b": "ios"})
 
 
-@pytest.mark.parametrize("spec", ["ux_before_chat", "ux_before_group", "ux_before_add_device",
-                                  "ux_before_add_device_apple"])
-def test_the_a_b_specs_mask_their_run_data_by_tag_and_read_against_a_minimum_floor(spec):
-    """CIRISHarness#83. Each still of the A/B's specs masks the data that differs every run by design by test tag,
+@pytest.mark.parametrize("spec", ["ux_after_chat", "ux_after_group", "ux_after_add_device",
+                                  "ux_after_add_device_apple"])
+def test_the_task_specs_mask_their_run_data_by_tag_and_read_against_a_minimum_floor(spec):
+    """CIRISHarness#83. Each still of the task specs masks the data that differs every run by design by test tag,
     and the floor is noise.md's 0.25%. Each tag is one the app draws: a literal, or the prefix of a tag built in
     Kotlin (`txt_provenance_<kind>_<id>`, Attestation)."""
     from ciris_harness import stills
@@ -350,9 +347,7 @@ def test_the_desktop_locate_part_puts_a_tag_in_the_still_and_only_a_desktop_regi
         ports.reset()
 
 
-@pytest.mark.parametrize("spec, destination", [("ux_before_chat_agent", "chat_with_person"),
-                                               ("ux_before_group_agent", "group_member_invited"),
-                                               ("ux_after_chat_agent", "chat_with_person_destinations"),
+@pytest.mark.parametrize("spec, destination", [("ux_after_chat_agent", "chat_with_person_destinations"),
                                                ("ux_after_group_agent", "group_member_invited_destinations")])
 def test_the_with_ai_task_specs_name_the_agent_a_leg_runs_and_the_same_journey(spec, destination):
     """CIRISClient#542. A with-AI run (`model: mock:llm`) off iOS runs the spec's ciris-agent on the runner

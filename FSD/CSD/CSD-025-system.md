@@ -42,10 +42,8 @@ screen: System
 
 Under the destinations shell every app draws (CSD-149, CIRISClient#547),
 System is under More, this device (CSD-149 §2.7): `nav_map.hops_for` derives
-`destination_more -> nav_more_device -> nav_epistemic_system`. The old grid,
-drawn only in test mode under `CIRIS_VARIANT_SHELL=circles`, reached it by
-`btn_my_things -> nav_instrument_this_node -> nav_epistemic_system`. Not
-`agentOnly`, and correctly so: `GET /v1/node/state` and `GET /v1/system/health`
+`destination_more -> nav_more_device -> nav_epistemic_system`. Not agent-only
+(`ShellEntry.MORE_DEVICE` lists every card on every build), and correctly so: `GET /v1/node/state` and `GET /v1/system/health`
 are the node's, and the node's reading is the reason this screen exists.
 
 ```yaml csd:shows

@@ -9,9 +9,7 @@ import ai.ciris.mobile.shared.models.chat.ChatTranscript
 import ai.ciris.mobile.shared.models.chat.SendChatMessageResult
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.screenHostsComposer
-import ai.ciris.mobile.shared.ui.nav.CohortScope
 import ai.ciris.mobile.shared.ui.nav.LocalInsideShell
-import ai.ciris.mobile.shared.ui.nav.Tab
 import ai.ciris.mobile.shared.ui.screens.ChatScreen
 import ai.ciris.mobile.shared.ui.theme.LayoutBand
 import ai.ciris.mobile.shared.ui.theme.LocalLayoutBand
@@ -121,16 +119,14 @@ class ChatComposerOnPhoneTest {
                 LocalLayoutBand provides LayoutBand.PHONE,
                 LocalImeInsets provides ime,
             ) {
-                CirclesShell(
-                    circle = CohortScope.FAMILY,
-                    tab = Tab.CHATS,
+                DestinationsShell(
+                    screen = screen,
                     hasAgent = false,
-                    onBack = {},
-                    onCircle = {},
-                    onTab = {},
-                    onMyThings = {},
-                    onStop = {},
                     hostsComposer = screenHostsComposer(screen),
+                    onBack = {},
+                    onDestination = {},
+                    onStop = {},
+                    onOpen = {},
                 ) {
                     CompositionLocalProvider(LocalInsideShell provides true) { content() }
                 }
@@ -143,18 +139,18 @@ class ChatComposerOnPhoneTest {
     }
 
     @Test
-    fun theCircleBarIsAbsentOnAChatAndPresentElsewhere() {
+    fun theDestinationBarIsAbsentOnAChatAndPresentElsewhere() {
         assertTrue(screenHostsComposer(Screen.Interact), "Interact is a chat")
         assertTrue(screenHostsComposer(chatRoute), "a user/pair chat is a chat")
         assertFalse(screenHostsComposer(Screen.Contacts), "Contacts is not a chat")
 
         val onChat = render(chatRoute) { Chat() }
         assertTrue("input_chat_body" in onChat, "the chat's composer never rendered: ${onChat.keys}")
-        assertFalse("shell_bottom_bar" in onChat, "the circle bar is on the chat screen on a phone (CIRISClient#186)")
-        assertTrue("shell_top_bar" in onChat, "the top bar must stay on a chat: it is where My things and Stop live")
+        assertFalse(BAR in onChat, "the destination bar is on the chat screen on a phone (CIRISClient#186)")
+        assertTrue(STOP in onChat, "the top bar must stay on a chat: it is where the stop lives")
 
         val elsewhere = render(Screen.Contacts) { Text("contacts") }
-        assertTrue("shell_bottom_bar" in elsewhere, "the circle bar must stay on a screen that is not a chat")
+        assertTrue(BAR in elsewhere, "the destination bar must stay on a screen that is not a chat")
     }
 
     @Test
@@ -186,5 +182,11 @@ class ChatComposerOnPhoneTest {
         val src = roots.map { java.io.File(it, "ai/ciris/mobile/shared/ui/screens/InteractScreen.kt") }.first { it.exists() }.readText()
         assertTrue(".composerImePadding()" in src, "Interact's content does not pad by the composer's keyboard inset")
         assertTrue(Regex("""LaunchedEffect\([^)]*keyboardUp\)""").containsMatchIn(src), "Interact's transcript does not follow the keyboard opening")
+    }
+
+    private companion object {
+        /** A destination of the bar: drawn only while the bar is (CSD-149 §2.11). */
+        const val BAR = "destination_chats"
+        const val STOP = "btn_stop_everything"
     }
 }

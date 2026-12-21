@@ -32,8 +32,8 @@ surface: billing
 screen: Billing
 ```
 
-`nav_map` derives `circle_global_communities -> tab_rules ->
-nav_epistemic_billing`.
+`nav_map` derives `destination_me -> nav_me_billing`, the entry's one card
+(CSD-149 §2.7, §2.8: what a person pays is about the person).
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -217,7 +217,7 @@ shows the card's not-on-this-node state (§2).
   rendered.
 
 **The recommendation, so it is on the record.** Move to **My things › Devices &
-keys**, beside `Account` — which is already described as *"the account, not the
+keys** (CSD-149 §2.7 placed it under Me › Billing), beside `Account` — which is already described as *"the account, not the
 agent"* (`EpistemicNav.kt`, `Account`). Billing is the account. CC 3.3.10 puts
 payment-processor data outside the envelope entirely, so there is no
 `cohort_scope` that makes it a fact about Communities and affiliations rather than

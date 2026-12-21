@@ -55,12 +55,13 @@ class ScreenResumeTest {
     }
 
     @Test
-    fun a_room_a_tab_an_instrument_and_a_files_list_return_as_they_were() {
+    fun a_room_a_files_list_and_me_or_mores_page_return_as_they_were() {
         val carried = listOf(
             room,
-            Screen.CircleTab("family", "chats"),
-            Screen.Instrument("this-node"),
             Screen.Files("family"),
+            Screen.MePage(),
+            Screen.MePage("devices"),
+            Screen.MorePage("device"),
         )
         for (s in carried) assertEquals(s, resumeTarget(s, backendAlreadyServing = true))
     }
@@ -92,22 +93,24 @@ class ScreenResumeTest {
         // gone with it. A route like it, held from before, must not open a blank
         // page or throw: null is "the ordinary landing", which is home.
         val unknown = listOf(
-            Screen.CircleTab("wallet", "chats"),        // no such circle
-            Screen.CircleTab("family", "wallet"),       // no such tab
-            Screen.Instrument("wallet"),                // no such instrument
+            Screen.MorePage("wallet"),                  // no such row
+            Screen.MePage("wallet"),                    // no such entry
             Screen.AccordCeremony,                      // a card the shell lists nowhere
+            Screen.LayerAgent,                          // a card §2.8 gives no row
         )
         for (s in unknown) assertNull(resumeTarget(s, backendAlreadyServing = true), "$s is not a route the shell offers")
-        // A room opened from a tab that is gone is still its room: the room is what is read.
-        val orphaned = room.copy(from = Screen.CircleTab("wallet", "chats"))
+        // A room opened from a page that is gone is still its room: the room is what is read.
+        val orphaned = room.copy(from = Screen.MorePage("wallet"))
         assertEquals(orphaned, resumeTarget(orphaned, backendAlreadyServing = true))
     }
 
     @Test
     fun every_card_the_shell_lists_returns_as_a_screen() {
         // The other direction: nothing the shell does offer is refused.
-        val nav = ai.ciris.mobile.shared.ui.nav.CirclesNav
-        val listed = nav.placements.map { it.surface } + nav.instruments.flatMap { it.surfaces }
+        val listed = ShellEntry.entries.flatMap { it.surfaces } + listOf(
+            ai.ciris.mobile.shared.ui.nav.NavSurface.CommunityChats, ai.ciris.mobile.shared.ui.nav.NavSurface.Interact,
+            ai.ciris.mobile.shared.ui.nav.NavSurface.Notes, ai.ciris.mobile.shared.ui.nav.NavSurface.Contacts,
+        )
         for (surface in listed) {
             val card = surfaceToScreen(surface)
             assertEquals(

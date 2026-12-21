@@ -29,12 +29,9 @@ screen: Memory
 
 Under the destinations shell, which every person's app draws (CSD-149),
 `nav_map` derives `destination_more -> nav_more_device -> nav_epistemic_memory`
-(More › This device › Memory, `ShellDestination.kt`, `MORE_DEVICE`); under the
-test-mode grid (`CIRIS_VARIANT_SHELL=circles`) it is `btn_my_things ->
-nav_instrument_this_node -> nav_epistemic_memory`. Both are drawn with or
-without an AI assistant: every route this screen calls is served by the node,
-and Memory is no longer in an `agentOnly` set (`CirclesNav.kt`, the
-`this-node` instrument). See §6.
+(More › This device › Memory, `ShellDestination.kt`, `MORE_DEVICE`). It is drawn
+with or without an AI assistant: every route this screen calls is served by the
+node, and `MORE_DEVICE` has no agent-only card. See §6.
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -419,7 +416,7 @@ source today, not observed on a node.
 
 ## 4. Flow (how)
 
-Open More › This device › Memory (under the grid: My things → This node → Memory).
+Open More › This device › Memory.
 
 ```yaml
 expect:

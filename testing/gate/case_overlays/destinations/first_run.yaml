@@ -176,10 +176,9 @@ wire:
 # (ciris-harness first_run `_land`). The plan's last step is Apply's own act or the node's answer, while the app is
 # still on its way to the shell: on Windows, macOS and Android the `end` still was taken on Startup ("LOADING
 # SERVICES"), while iOS, which is quicker there, ended on Chats (CIRISAgent runs 50667551922 and 50675152654). The tag
-# is the stop, which the signed-in shell's top bar draws in every destination under BOTH shells (CSD-145, CSD-149:
-# "always on screen ... in the same place in every destination"; `CirclesNav.STOP_TAG` in DestinationsShell.kt and
-# CirclesShell.kt), so a leg under `CIRIS_VARIANT_SHELL=circles` lands as one under the destinations shell does. A
-# destination tag (`destination_chats`) is drawn by the destinations shell only.
+# is the stop, which the signed-in shell's top bar draws in every destination (CSD-145, CSD-149: "always on screen
+# ... in the same place in every destination"; the stop's tag in NavTags.kt, drawn by DestinationsShell.kt), so the
+# leg lands on the shell whichever destination it opens on.
 destinations:
   new_id:
     says: "a new CIRIS ID: this device's node has an owner, the person who ran the wizard, 18 or over, and no assistant runs"

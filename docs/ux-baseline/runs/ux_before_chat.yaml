@@ -1,8 +1,8 @@
-# SINCE CIRISClient#547 (0.6.16) THE APP DRAWS CSD-149'S DESTINATIONS SHELL. The grid this spec records is drawn
-# only under the test-mode variant CIRIS_VARIANT_SHELL=circles, so it runs as a recording with that variant: in CI as
-# an A/B whose arm B is the grid (`-f ab_variant=CIRIS_VARIANT_SHELL=circles`; read arm B's record), and on this Mac
-# with the variant in the environment (`CIRIS_VARIANT_SHELL=circles ciris-harness plan ...`, or local_ios
-# `--variant CIRIS_VARIANT_SHELL=circles`). Without it the app opens on Chats and the shell part plans that shell.
+# A RECORDING ONLY (CIRISClient#547, phase 2). The shell this spec drives, the grid of circles and tabs (drawn last
+# under the test-mode CIRIS_VARIANT_SHELL=circles in 0.6.16), no longer exists: no app draws it, and no gate, test or
+# workflow runs this file. It is kept, out of testing/gate/harness_runs/ so `-f spec=` cannot find it, as the record of
+# arm A of the A/B of CIRISClient#385 and #546, with its results in docs/ux-baseline/. Read below as history.
+#
 #
 # The "before" of acceptance task 3 (CIRISClient#385): a person finds their chat with a person and sends a message,
 # on the app as it is, on a real node, filmed. The task is the journey `chat_with_person`

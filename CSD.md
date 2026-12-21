@@ -86,13 +86,16 @@ surface: health-reputation      # the NavSurface id, verbatim from EpistemicNav.
 screen: HealthReputation        # the Screen the router lands on
 ```
 
-**The hop is derived and must not be written down.** `CirclesNav.kt` is the one
-nav tree — a surface's row is `nav_epistemic_${id.replace('-','_')}`, a circle
-is `circle_<id>`, a tab `tab_<id>`, an instrument `nav_instrument_<id>` — and
+**The hop is derived and must not be written down.** CSD-149's placement map
+(§2.7) and its navigation (§2.11) are the one source — a destination is
+`destination_<name>`, a row of Me or More `nav_me_<entry>` / `nav_more_<row>`,
+a surface's row `nav_epistemic_${id.replace('-','_')}` (`NavTags.navTag`) — and
 `testing/gate/nav_map.py` answers "where does this screen live" from it:
-`constitutional` resolves to `circle_global_commons -> tab_files ->
-nav_epistemic_constitutional` without anyone typing that chain. A tab whose
-only card is the surface shows it directly, so that chain ends on the tab.
+`constitutional` resolves to `destination_more -> nav_more_rules ->
+nav_epistemic_constitutional` without anyone typing that chain. An entry or
+row that holds one card opens it directly, so that chain ends on the entry.
+(Until CIRISClient#547 the source was the grid of circles and tabs,
+`CirclesNav.kt`, and a chain read `circle_<id> -> tab_<id> -> …`.)
 
 v1's §2 had a "reached from / leaves to" table. It was a second source for a
 question the client already answers, and it drifts the first time a surface

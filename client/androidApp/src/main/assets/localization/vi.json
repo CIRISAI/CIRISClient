@@ -4758,7 +4758,6 @@
     "files_details_type": "Loại",
     "files_details_fingerprint": "Vân tay",
     "files_details_added": "Đã thêm",
-    "add_device_contact_hint_6": "Trên thiết bị khác của bạn, hãy mở Thêm thiết bị và chọn Chấp nhận yêu cầu mới. Nó sẽ hiển thị một mã và một mã QR. Hãy quét mã QR, hoặc dán mã vào đây.",
     "add_device_contact_hint_7": "Trên thiết bị khác của bạn, mở Thêm thiết bị và chọn Chấp nhận yêu cầu mới. Quét mã QR mà nó hiển thị, hoặc dán mã của nó vào đây.",
     "add_device_send_self": "Nếu thiết bị này không thể quét, hãy dùng Chia sẻ hoặc Sao chép bên cạnh mã trên thiết bị khác của bạn để gửi nó cho chính mình, sau đó nhấn Dán.",
     "add_device_paste": "Dán",
@@ -5227,43 +5226,11 @@
       "decisions": "Quyết định",
       "record": "Bản ghi"
     },
-    "circle_sub": {
-      "agent": "chỉ mình bạn",
-      "family": "Gia đình",
-      "local_community": "gần bạn, sắp ra mắt",
-      "global_communities": "các nhóm bạn đã chọn",
-      "global_commons": "công khai"
-    },
-    "circle_rule": {
-      "agent": "không ai khác",
-      "family": "ẩn với tất cả những người bên ngoài",
-      "local_community": "ai cũng có thể dừng việc gì đó; chỉ đa số mới có thể đảo lại điều đó",
-      "global_communities": "cùng cơ chế dừng, với các khoảng thời gian ngắn hơn",
-      "global_commons": "công khai, và chủ yếu một chiều"
-    },
     "instrument": {
-      "devices_keys": "Thiết bị & khóa",
-      "everything_i_shared": "Mọi thứ tôi đã chia sẻ",
       "this_node": "Thiết bị này",
-      "someone_i_trust": "Người tôi tin cậy",
       "help": "Trợ giúp",
       "this_agent": "Trợ lý AI này"
     },
-    "empty": {
-      "files": "Chưa có gì trong tệp của vòng này. Những gì bạn tạo ra bắt đầu ở Chỉ mình tôi và chỉ chuyển ra ngoài khi bạn cho phép.",
-      "chats": "Chưa có cuộc trò chuyện nào trong vòng này.",
-      "people": "Chưa có ai trong vòng này.",
-      "safety": "Không có gì cần chăm sóc ở đây.",
-      "rules": "Chưa có quy tắc nào được đặt cho vòng này.",
-      "decisions": "Chưa có gì để quyết định ở đây.",
-      "record": "Chưa có gì xảy ra trong vòng này.",
-      "files_agent": "Chưa có gì ở đây. Đây là nơi mọi thứ bắt đầu, và không gì ở đây được công bố.",
-      "decisions_agent": "Không có ai ở đây để cùng quyết định. Quyết định bắt đầu từ Gia đình.",
-      "decisions_family": "Một gia đình quyết định bằng cách trò chuyện. Không có gì để bỏ phiếu ở đây.",
-      "chats_agent": "Không có trợ lý AI nào trên thiết bị này, nên không có gì ở đây để trò chuyện. Hãy thiết lập một trợ lý AI và các cuộc trò chuyện của bạn với nó sẽ ở đây.",
-      "local": "Cộng đồng địa phương sắp ra mắt. Các cuộc trò chuyện và phòng nằm trong Cộng đồng."
-    },
-    "my_things": "Của tôi",
     "stop_everything": "Dừng tất cả",
     "stop": {
       "title": "Dừng tất cả?",
@@ -5280,10 +5247,7 @@
       "stopped": "Trợ lý AI của bạn đã dừng lại. Hãy mở lại ứng dụng để khởi động nó.",
       "still_running": "Trợ lý AI của bạn đã được yêu cầu dừng lại nhưng vẫn đang trả lời. Hãy nhấn lại nếu nó vẫn tiếp tục chạy."
     },
-    "rail_open": "Hiển thị thanh bên",
-    "rail_close": "Ẩn thanh bên",
     "back": "Quay lại",
-    "instrument_line": "những thứ của riêng bạn — không nằm trong một vòng tròn",
     "destination": {
       "me": "Tôi",
       "more": "Thêm"
@@ -5919,11 +5883,7 @@
     "agent_mode_section": {
       "subtitle": "Thay đổi cách trợ lý AI này tham gia vào liên minh. Phản chiếu màn hình Mạng.",
       "title": "Chế độ mạng trợ lý AI"
-    },
-    "brightness": "Độ sáng",
-    "brightness_dark": "Tối",
-    "brightness_light": "Sáng",
-    "brightness_system": "Hệ thống"
+    }
   },
   "settings_hide": "Ẩn",
   "setup": {

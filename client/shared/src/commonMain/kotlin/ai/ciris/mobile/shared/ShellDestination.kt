@@ -8,8 +8,8 @@ import ai.ciris.mobile.shared.ui.nav.NavSurface
  * Today they decide one thing: which composable draws a screen. `CIRISApp`'s screen switch is one composable per
  * destination and one for the screens no destination holds (CIRISClient#535), because the switch was one method and
  * that method passed the JVM's 64 KB on Android (`mainScreenContent`, d8d2dc84). What is drawn around a screen is
- * the destinations shell's frame, drawn from [destinationOf] (CIRISClient#543), the default since CIRISClient#547; today's
- * grid (`CirclesNav.kt`) is drawn only under the test-mode `CIRIS_VARIANT_SHELL=circles`.
+ * the destinations shell's frame, drawn from [destinationOf] (CIRISClient#543), the app's one shell since phase 2 of
+ * CIRISClient#547 deleted the grid of circles and tabs.
  */
 internal enum class ShellDestination { CHATS, PEOPLE, FILES, ME, MORE }
 
@@ -22,11 +22,10 @@ internal enum class ShellDestination { CHATS, PEOPLE, FILES, ME, MORE }
  * A screen with no row of its own follows the card it opens from (§2.7, "Not in the map"), as [screenToSurface]
  * keeps that card lit: the Network tiles follow their hub, the trust root, duty conferral and the ceremony the Accord,
  * claiming and verifying a node the node list, another device of yours My devices, and a call its room. Null is a
- * screen before the shell (startup, sign-in, first run), today's grid's own pages (a circle's tab, an instrument), and
- * the screens §2.7 gives no row: the self hub, the Local community hub, and adding a federation ID, which has no one
- * card to follow.
+ * screen before the shell (startup, sign-in, first run) and the screens §2.7 gives no row: the self hub, the Local
+ * community hub, and adding a federation ID, which has no one card to follow.
  *
- * `testing/gate/nav_map.py` reads the same placements from the card for arm B's plans
+ * `testing/gate/nav_map.py` reads the same placements from the card for the shell's plans
  * (`build_destinations`); the two agreed on every screen the card places when this was written.
  */
 internal fun destinationOf(screen: Screen): ShellDestination? = when (screen) {
@@ -73,23 +72,9 @@ internal fun destinationOf(screen: Screen): ShellDestination? = when (screen) {
 
     // No destination.
     Screen.Startup, is Screen.MeshUpgraded, Screen.Login, Screen.Setup, Screen.ServerConnection,
-    is Screen.CircleTab, is Screen.Instrument,
     Screen.LayerAgent, Screen.LayerLocalCommunity, Screen.AddFederationId,
     -> null
 }
-
-// ── The destinations shell, the default (CIRISClient#547; the grid only under CIRIS_VARIANT_SHELL=circles) ───────
-
-/**
- * Is the destinations shell drawn? Yes, on every platform and in and out of test mode (CIRISClient#547), unless a
- * test-mode run asked for the old grid with `CIRIS_VARIANT_SHELL=circles` ([ai.ciris.mobile.shared.testing.UxVariants]
- * takes variants in test mode only, so a person's app can never be put back on the grid). Called where the shell is
- * drawn and where the app goes home, never kept from the first frame: iOS loads the variants in a LaunchedEffect
- * after CIRISApp's first composition, so a value taken then would be the default for the whole run.
- */
-internal fun shellIsDestinations(): Boolean =
-    ai.ciris.mobile.shared.testing.UxVariants.of(ai.ciris.mobile.shared.testing.UxVariants.SHELL) !=
-        ai.ciris.mobile.shared.testing.UxVariants.SHELL_CIRCLES
 
 /** The destination's name as `/state` and the harness say it (`chats` ... `more`), and its tag (CSD-149 §2.11). */
 internal val ShellDestination.id: String get() = name.lowercase()
@@ -106,6 +91,11 @@ internal enum class ShellEntry(
     val labelKey: String,
     val surfaces: List<NavSurface>,
     val opensOn: NavSurface? = null,
+    /**
+     * The cards drawn only where an AI assistant is attached: they call routes only the agent serves (§2.11, rule 3).
+     * Null is every card of the entry (More's agent row).
+     */
+    val agentOnly: Set<NavSurface>? = emptySet(),
 ) {
     ME_ID(ShellDestination.ME, "nav_me_id", "nav.surface.identity_management", listOf(NavSurface.IdentityManagement)),
     ME_DEVICES(ShellDestination.ME, "nav_me_devices", "nav.surface.my_devices", listOf(NavSurface.MyDevices, NavSurface.OwnedAgents), opensOn = NavSurface.MyDevices),
@@ -115,10 +105,11 @@ internal enum class ShellEntry(
     ME_DATA(ShellDestination.ME, "nav_me_data", "nav.surface.data", listOf(NavSurface.Data)),
     ME_DELEGATIONS(ShellDestination.ME, "nav_me_delegations", "nav.surface.delegations", listOf(NavSurface.Delegations)),
     ME_BILLING(ShellDestination.ME, "nav_me_billing", "nav.surface.billing", listOf(NavSurface.Billing)),
-    ME_PREFERENCES(ShellDestination.ME, "nav_me_preferences", "mobile.settings_preferences", listOf(NavSurface.AgentSettings, NavSurface.ClientInterface)),
+    ME_PREFERENCES(ShellDestination.ME, "nav_me_preferences", "mobile.settings_preferences", listOf(NavSurface.AgentSettings, NavSurface.ClientInterface), agentOnly = setOf(NavSurface.ClientInterface)),
     MORE_AGENT(
         ShellDestination.MORE, "nav_more_agent", "nav.instrument.this_agent",
         listOf(NavSurface.LLMSettings, NavSurface.Adapters, NavSurface.Services, NavSurface.Telemetry, NavSurface.Runtime, NavSurface.Sessions, NavSurface.Tickets, NavSurface.Scheduler, NavSurface.Tools, NavSurface.Skills),
+        agentOnly = null,
     ),
     MORE_DEVICE(
         ShellDestination.MORE, "nav_more_device", "nav.instrument.this_node",
@@ -128,7 +119,7 @@ internal enum class ShellEntry(
         ),
     ),
     MORE_RULES(ShellDestination.MORE, "nav_more_rules", "nav.tab.rules", listOf(NavSurface.Accord, NavSurface.ProvisionAccordHolder, NavSurface.Constitutional)),
-    MORE_DECISIONS(ShellDestination.MORE, "nav_more_decisions", "nav.tab.decisions", listOf(NavSurface.HealthReputation, NavSurface.EnvironmentGraph, NavSurface.Commons, NavSurface.WiseAuthority)),
+    MORE_DECISIONS(ShellDestination.MORE, "nav_more_decisions", "nav.tab.decisions", listOf(NavSurface.HealthReputation, NavSurface.EnvironmentGraph, NavSurface.Commons, NavSurface.WiseAuthority), agentOnly = setOf(NavSurface.WiseAuthority)),
     MORE_RECORD(ShellDestination.MORE, "nav_more_record", "nav.tab.record", listOf(NavSurface.Audit)),
     MORE_HELP(ShellDestination.MORE, "nav_more_help", "nav.instrument.help", listOf(NavSurface.Help));
 
@@ -137,7 +128,10 @@ internal enum class ShellEntry(
 
     /** Its cards on this build: an agent-only card only where an AI assistant is attached (§2.11, rule 3). */
     fun cards(hasAgent: Boolean): List<NavSurface> =
-        surfaces.filter { hasAgent || !ai.ciris.mobile.shared.ui.nav.CirclesNav.isAgentOnly(it) }
+        surfaces.filter { hasAgent || !isAgentOnly(it) }
+
+    /** Is [surface] drawn here only where an AI assistant is attached? */
+    fun isAgentOnly(surface: NavSurface): Boolean = surface in surfaces && (agentOnly == null || surface in agentOnly)
 
     companion object {
         /** The entries drawn on this build, in order: an entry that holds no card on it is not drawn. */
@@ -187,6 +181,8 @@ internal fun openEntry(entry: ShellEntry, hasAgent: Boolean): Screen {
 internal fun destinationsBack(screen: Screen, hasAgent: Boolean): Screen? {
     val destination = destinationOf(screen) ?: return null
     if (screen == firstPage(destination)) return null
+    // Every circle's files are Files' first page: the cohort switch moves between them, back does not (CSD-007).
+    if (screen is Screen.Files) return null
     if (screen is Screen.MePage || screen is Screen.MorePage) return firstPage(destination)
     val surface = screenToSurface(screen) ?: return firstPage(destination)
     val entry = ShellEntry.holding(surface)?.takeIf { it.destination == destination } ?: return firstPage(destination)
@@ -198,7 +194,7 @@ internal fun destinationsBack(screen: Screen, hasAgent: Boolean): Screen? {
 
 /**
  * The rows [screen] draws as its last when it is the page an entry opens on (§2.11, "An entry that opens on one card's
- * page"): the entry's other cards on this build, each reached by today's tag (`CirclesNav.navTag`). Empty elsewhere.
+ * page"): the entry's other cards on this build, each reached by its row's tag (`NavTags.navTag`). Empty elsewhere.
  */
 internal fun pageRows(screen: Screen, hasAgent: Boolean): List<NavSurface> {
     val surface = screenToSurface(screen) ?: return emptyList()

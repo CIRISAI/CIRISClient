@@ -4827,7 +4827,6 @@
     "files_details_type": "Tipo",
     "files_details_fingerprint": "Impressão digital",
     "files_details_added": "Adicionado",
-    "add_device_contact_hint_6": "No seu outro dispositivo, abra Adicionar um dispositivo e escolha Aceitar novas solicitações. Ele mostra um código e um código QR. Escaneie o código QR, ou cole o código aqui.",
     "add_device_contact_hint_7": "No seu outro dispositivo, abra Adicionar um dispositivo e escolha Aceitar novas solicitações. Escaneie o código QR exibido, ou cole o código aqui.",
     "add_device_send_self": "Se este dispositivo não conseguir escanear, use Compartilhar ou Copiar ao lado do código no seu outro dispositivo para enviá-lo para você mesmo, e depois pressione Colar.",
     "add_device_paste": "Colar",
@@ -5227,43 +5226,11 @@
       "decisions": "Decisões",
       "record": "Registro"
     },
-    "circle_sub": {
-      "agent": "só você",
-      "family": "família",
-      "local_community": "perto de você, em breve",
-      "global_communities": "grupos que você escolheu",
-      "global_commons": "público"
-    },
-    "circle_rule": {
-      "agent": "mais ninguém",
-      "family": "oculto de todos fora dela",
-      "local_community": "qualquer um pode parar algo; apenas uma maioria pode desfazer isso",
-      "global_communities": "o mesmo freio, com janelas mais curtas",
-      "global_commons": "público, e majoritariamente de mão única"
-    },
     "instrument": {
-      "devices_keys": "Dispositivos e chaves",
-      "everything_i_shared": "Tudo o que compartilhei",
       "this_node": "Este dispositivo",
-      "someone_i_trust": "Alguém em quem confio",
       "help": "Ajuda",
       "this_agent": "Este assistente de IA"
     },
-    "empty": {
-      "files": "Ainda não há nada nos arquivos deste círculo. O que você cria começa em Só eu e só se move quando você decide.",
-      "chats": "Ainda não há conversas neste círculo.",
-      "people": "Ainda não há ninguém neste círculo.",
-      "safety": "Nada para cuidar aqui.",
-      "rules": "Nenhuma regra definida para este círculo.",
-      "decisions": "Ainda não há nada para decidir aqui.",
-      "record": "Ainda não aconteceu nada neste círculo.",
-      "files_agent": "Ainda não há nada aqui. É aqui que tudo começa, e nada aqui é divulgado.",
-      "decisions_agent": "Não há ninguém aqui com quem decidir. As decisões começam em Família.",
-      "decisions_family": "Uma família decide conversando. Não há nada para votar aqui.",
-      "chats_agent": "Não há nenhum assistente de IA neste dispositivo, portanto não há nada aqui para conversar. Configure um e suas conversas com ele aparecerão aqui.",
-      "local": "Comunidade local em breve. Conversas e salas estão em Comunidades."
-    },
-    "my_things": "Minhas coisas",
     "stop_everything": "Parar tudo",
     "stop": {
       "title": "Parar tudo?",
@@ -5280,10 +5247,7 @@
       "stopped": "Seu assistente de IA parou. Abra o aplicativo novamente para iniciá-lo.",
       "still_running": "Foi solicitado que seu assistente parasse e ele ainda está respondendo. Pressione novamente se ele continuar em execução."
     },
-    "rail_open": "Mostrar painel lateral",
-    "rail_close": "Ocultar painel lateral",
     "back": "Voltar",
-    "instrument_line": "suas próprias coisas — não em círculo",
     "destination": {
       "me": "Eu",
       "more": "Mais"
@@ -5919,11 +5883,7 @@
     "agent_mode_section": {
       "subtitle": "Alterar como este assistente de IA participa da Federação. Espelha a tela de Rede.",
       "title": "Modo de rede do assistente de IA"
-    },
-    "brightness": "Brilho",
-    "brightness_dark": "Escuro",
-    "brightness_light": "Claro",
-    "brightness_system": "Sistema"
+    }
   },
   "settings_hide": "Ocultar Configurações",
   "setup": {

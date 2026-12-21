@@ -14,10 +14,11 @@ owner: CIRISClient
 and see that the record is a chain rather than a list somebody typed.** Serves
 **Transparency**.
 
-Record is the tab that answers *what happened here*, and it is the only one of
-the seven placed identically in all five circles (`CirclesNav.kt:129`). The
-comment above it reads "one card, five homes". This CSD's finding is that the
-homes are five and the card is one **list** — the same list, unscoped, in all
+Record is the place that answers *what happened here*. The deleted grid placed
+it identically in all five circles ("one card, five homes", until
+CIRISClient#547); CSD-149 §2.7 places it once, under More › the record, with
+the circle filter. This CSD's finding was that the homes were five and the card
+is one **list** — the same list, unscoped, in all
 five circles (§2.2) — and that on a node build there is no list to read at all
 (§2.1).
 
@@ -28,8 +29,8 @@ surface: audit
 screen: Audit
 ```
 
-`nav_map` derives `circle_agent -> tab_record` — the tab's only card in every
-circle, so the shell shows it directly and the chain ends on the tab.
+`nav_map` derives `destination_more -> nav_more_record` — the row's only card,
+so the row opens it directly (CSD-149 §2.11).
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -133,16 +134,15 @@ thing must raise or announce itself, never return a plausible empty.
 **The typed refusal is right and `agentOnly` is not**: a node *does* record —
 the attestation corpus is the record — and what is missing is a read route for
 it (§3), not the events. Record stays offered on every build
-(`CirclesNavTest.peopleSafetyRulesAndRecordAreNeverEmptyOnAnyBuild`).
+(`ShellEntry.MORE_RECORD` holds no agent-only card).
 
 ### 2.2 Five circles, one unscoped list
 
 `getAuditEntries` takes `severity`, `outcome`, `actor`, `eventType`, `limit`,
-`offset`. It takes no cohort. `CIRISApp.kt:3618` composes `AuditScreen` with no
-circle argument and `CirclesNav` places the card in `ALL`
-(`CirclesNav.kt:129`).
+`offset`. It takes no cohort. `CIRISApp.kt` composes `AuditScreen` with no
+circle argument, and the deleted grid placed the card in `ALL` five circles.
 
-So Just me › Record and Everyone › Record render the **same rows**. Four of the
+So Just me › Record and Everyone › Record rendered the **same rows**. Four of the
 five circles are making a claim about scope that the read does not support, and
 a person reasonably reads "Record, inside Family" as *what happened in my
 family*.
@@ -154,7 +154,8 @@ no cohort at all.
 **Recommended:** either the read gains a cohort filter (§3) and each circle
 shows its own, or the card moves to a single home — and the honest single home
 is **My things › Everything I shared**, next to Data and Storage, which is where
-"what this device did" already lives. Five identical lists is the worst of the
+"what this device did" already lives. (CSD-149 §2.7 took the single home: More ›
+the record, one list with the circle filter.) Five identical lists is the worst of the
 three options, because it is the only one that implies a filter nobody applied.
 
 ## 3. Contracts (who)
