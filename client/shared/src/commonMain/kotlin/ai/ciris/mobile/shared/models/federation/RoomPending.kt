@@ -20,6 +20,7 @@ data class RoomPendingRow(
     @SerialName("may_voice") val mayVoice: Boolean = false,
 ) {
     val isWidening: Boolean get() = leaf == LEAF_WIDENING
+    val isRemoval: Boolean get() = leaf == LEAF_REMOVAL
 
     companion object {
         const val LEAF_WIDENING = "widening"

@@ -224,6 +224,13 @@ data class Note(
     val detail: String = "",
     /** The row's `viewer_ops` on 0.6: what this viewer may do to it. Empty when the node sent none. */
     @SerialName("viewer_ops") val viewerOps: List<String> = emptyList(),
+    /**
+     * The row's `cohort_scope` as the node sent it (0.6: `community`, the self room's scope), or null when
+     * it sent none. The receipt draws this and never a scope of its own (CSD-006, CIRISClient#605 item 3).
+     */
+    @SerialName("cohort_scope") val cohortScope: String? = null,
+    /** The row's `dimension` as the node sent it, or null when it sent none (CSD-006). */
+    val dimension: String? = null,
 ) {
     /** The node lets this viewer replace the note's words (`supersede`): its author, on a live note. */
     val canEdit: Boolean get() = OP_SUPERSEDE in viewerOps

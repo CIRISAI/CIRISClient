@@ -615,6 +615,11 @@ observed on a running node.** The exact shapes are §3.2.
   blocked_on: '0.6: next wheel (CIRISServer): names come from the member entry''s `person`; a 0.6 contact stores no alias and will not in 0.6.0 unless Eric asks, so any alias is a client-local label keyed by key_id'
   decides: 'CIRISServer'
   asked: 2026-12-05
+- id: held-removal-not-drawn
+  card: 'a removal the room''s rule has not met waits, and the member stays listed; the roster draws no line of its own for it (section 2), and CSD-121 lists which removals already wait, and on whose voices, as not modelled. Neither card says how a held removal is drawn on the member it concerns'
+  code: 'the room''s pending list (GET /v1/chat/{id}/pending, CSD-106 R7) is read and keeps its `leaf: removal` rows with their voices (`RoomPendingRead.Loaded.removals`, `removalFor`, CIRISClient#605 item 2), but no row draws them: Remove is still offered on a member whose removal already waits on the reader''s voice, and nothing says the removal waits. Closes when a card says how it is drawn and the roster draws it; the client lead decides'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
+  open_until: 'removalFor\('
 ```
 
 ## 3. Contracts (who)

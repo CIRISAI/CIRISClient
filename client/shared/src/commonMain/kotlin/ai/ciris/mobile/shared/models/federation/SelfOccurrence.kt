@@ -61,7 +61,18 @@ data class SelfOccurrence(
      * absence is normal and means "unnamed", not "unknown device".
      */
     val label: String? = null,
-)
+    /**
+     * `true` when persist COUNTS this binding from the device's own side, so the device's rows resolve to
+     * this person; `false` when the roster lists a binding the device never agreed to, which "resolves
+     * nothing" (CIRISServer `src/auth/occurrence.rs` `OccurrenceView.agreed`, CIRISPersist#932). Such a row
+     * is not yet the person (CC 3.3.6) and is drawn "Hasn't agreed yet" (CSD-037). Always `false` on a
+     * revoked row. Null: the node did not say, which is not `false`.
+     */
+    val agreed: Boolean? = null,
+) {
+    /** Listed, not revoked, and the device has not agreed to the binding: not yet the person (CSD-037). */
+    val notYetAgreed: Boolean get() = agreed == false && revoked != true
+}
 
 /** Response of `GET /v1/self/occurrences?identity_key_id=…` — the device roster. */
 @Serializable
@@ -70,6 +81,12 @@ data class SelfOccurrencesResponse(
     val identityKeyId: String = "",
     /** The ACTIVE occurrences — followed, under `include_revoked=true`, by the revoked ones. */
     val occurrences: List<SelfOccurrence> = emptyList(),
+    /**
+     * Who the node answered as (`src/auth/occurrence.rs`): `owner` for the identity's own session (every row,
+     * with its label), `public` for anyone else (only the announced devices, no labels). Null when the node
+     * did not say. Decoded; not yet drawn (CSD-037 gap `roster-audience-unread`).
+     */
+    val audience: String? = null,
 )
 
 /** The new device's content-encryption pubkeys (the wrap_algorithm:v2 recipient

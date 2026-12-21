@@ -9,8 +9,6 @@ import ai.ciris.mobile.shared.models.federation.AddOccurrenceRequest
 import ai.ciris.mobile.shared.models.federation.MintedIdentity
 import ai.ciris.mobile.shared.models.federation.OwnedNodeDto
 import ai.ciris.mobile.shared.models.federation.SelfOccurrence
-import ai.ciris.mobile.shared.models.federation.SubjectBlindKey
-import ai.ciris.mobile.shared.models.federation.subjectBlindKeyFor
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -121,16 +119,7 @@ sealed interface RevokeState {
  */
 class IdentityManagementViewModel(
     private val apiClient: CIRISApiClient,
-    /**
-     * The NODE, not the brain.
-     *
-     * `federation.*` warnings are raised by the node walking its own
-     * `federation_keys` (CIRISServer#490). In the folded-agent deployment the
-     * brain answers `/v1/system/health` on 8080 and the node on 4243, so asking
-     * the client's default base URL finds no federation warning and the repair
-     * card stays hidden — silently, and precisely in the deployment where the
-     * damaged portable ID lives (Codex, PR #4).
-     */
+    /** The NODE, not the brain: every read and write of this screen is the node's. */
     private val nodeUrl: () -> String,
     /**
      * Every read this screen makes on load, and the 0.5.216 device writes
@@ -184,16 +173,6 @@ class IdentityManagementViewModel(
      */
     private val _enrolledIdentity = MutableStateFlow<MintedIdentity?>(null)
     val enrolledIdentity: StateFlow<MintedIdentity?> = _enrolledIdentity.asStateFlow()
-
-    /**
-     * A subject-blind key row on THIS operator's roster (CIRISServer#490), when
-     * the node reports one. Null is the normal state and the only state that
-     * renders nothing — including when the node reports the code without naming
-     * a subject, because a card that says "your identity is unusable" about an
-     * unidentified row is worse than no card. See [subjectBlindKeyFor].
-     */
-    private val _subjectBlind = MutableStateFlow<SubjectBlindKey?>(null)
-    val subjectBlind: StateFlow<SubjectBlindKey?> = _subjectBlind.asStateFlow()
 
     /** The nodes the bound owner owns (`/v1/setup/owned-nodes`), for release. */
     private val _ownedNodes = MutableStateFlow<List<OwnedNodeDto>>(emptyList())
@@ -325,65 +304,6 @@ class IdentityManagementViewModel(
                 PlatformLogger.w(TAG, "[refreshRoster] ${e.message}")
                 _rosterUnreadable.value = true
                 _error.value = "Couldn't load the device roster: ${e.message}"
-            }
-        refreshSubjectBlind(keyId)
-    }
-
-    /**
-     * Ask the node whether any identity on this roster is subject-blind.
-     *
-     * AFTER the roster, and never in place of it: the scope is the roster, so a
-     * failed roster load means an EMPTY scope, and an empty scope must resolve
-     * to "no card" rather than to "cannot tell, show it anyway". Its own failure
-     * is logged and not surfaced — the identity screen still works when the
-     * node's health endpoint does not answer, and an error banner about a probe
-     * the user did not ask for is noise on the screen they came here for.
-     */
-    private suspend fun refreshSubjectBlind(keyId: String) {
-        // The ACTIVE roster only: a revoked device's key is no longer this
-        // person's identity, and a repair card about it would be about nothing
-        // they can use.
-        val owned = buildSet {
-            add(keyId)
-            _occurrences.value.filter { it.revoked != true }.forEach { add(it.occurrenceKeyId) }
-        }
-        runCatching { devices.nodeWarnings() }
-            .onSuccess { warnings ->
-                val found = subjectBlindKeyFor(warnings, owned)
-                _subjectBlind.value = found
-                if (found != null) {
-                    PlatformLogger.w(
-                        TAG,
-                        "[subjectBlind] ${found.keyId} is refused everywhere it replicates " +
-                            "(CIRISServer#490); repair route=${found.actionUrl ?: "none given"}",
-                    )
-                } else {
-                    // Say WHY the card is hidden when the node raised the code
-                    // and this could not attribute it: silence here would look
-                    // identical to a healthy roster, and the difference is a
-                    // missing field in the node's warning, not a healthy key.
-                    warnings
-                        .filter { it.code == ai.ciris.mobile.shared.models.federation.WARNING_KEY_SUBJECT_BLIND }
-                        .forEach {
-                            PlatformLogger.w(
-                                TAG,
-                                "[subjectBlind] the node raised ${it.code} but named no subject " +
-                                    "(no subject_key_id / key_id / key_id= in action_url), so it " +
-                                    "cannot be attributed to this roster and no card is shown",
-                            )
-                        }
-                }
-            }
-            .onFailure {
-                // CLEAR IT. A probe that failed is not evidence the identity is
-                // still broken, and this view model has no periodic retry — so a
-                // stale value would keep a red "your identity is unusable" card
-                // on screen for the rest of its life, including after the repair
-                // succeeded (Codex, PR #4). Absence of evidence renders nothing
-                // here, exactly as it does for an unattributed warning and an
-                // empty roster.
-                _subjectBlind.value = null
-                PlatformLogger.w(TAG, "[subjectBlind] node health probe: ${it.message}")
             }
     }
 

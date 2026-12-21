@@ -110,8 +110,6 @@
   "CSD-036 identity=ok"
  ],
  "CSD-037": [
-  "CSD-037 health=failed",
-  "CSD-037 health=ok",
   "CSD-037 label=done",
   "CSD-037 label=failed",
   "CSD-037 label=refused",

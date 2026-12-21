@@ -52,11 +52,14 @@ object NodeRoutes {
         "/v1/communities",
         "/v1/files/{id}",
         "/v1/self/oauth-link",
+        // The node's own setup, about the node's owner: the assistant's route of this name is not
+        // reached through the node (CIRISServer 0.7.5 `src/proxy.rs:351`). Whether the assistant is
+        // set up is read from the folded health (`brainUnconfiguredFrom`, CIRISClient#605).
+        "/v1/setup/status",
         // Sign-in: the node's, never through the assistant.
         "/v1/auth/oauth/providers",
         // The assistant's own, forwarded by the node (0.7.4).
         "/v1/agent/conditions",
-        "/v1/setup/status",
         "/v1/system/llm/status",
     )
 

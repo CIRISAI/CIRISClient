@@ -46,7 +46,7 @@ screen: IdentityManagement
 On the old grid `nav_map` derives `btn_my_things -> nav_instrument_devices_keys ->
 nav_epistemic_identity_management`; in the destinations shell the page is Me › ID
 (CSD-149). Three roles on one page: the roster and eviction (on a device already
-enrolled), enrolling *this* device (on a new one), and the portable-ID repair path. On
+enrolled), enrolling *this* device (on a new one), and the portable ID. On
 0.6 only the first can land (§2.4).
 
 ```yaml csd:shows
@@ -167,11 +167,11 @@ an error also must not look alike.
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
-The blocks below are My keys as a function of three reads: who owns this device, the
-person's key roster, and the node's warnings. The gate (`packaging/check_csd5.py`) walks
+The blocks below are My keys as a function of two reads: who owns this device and the
+person's key roster. The gate (`packaging/check_csd5.py`) walks
 every state they allow and checks the registry's laws in each (`FSD/CSD5.md`). What it walks:
 the self card and this device's sign-in block, the roster and its rows, naming a device that
-has no name yet, Refresh, Back, the sign-out press and the repair card. **Not walked**, each
+has no name yet, Refresh, Back and the sign-out press. **Not walked**, each
 under a draft fence with its reason beside it: Revoke (§2.2), renaming a device that already
 has a name (§2.3), the four cards that add a key or an identity (§2.4), and the sign-out
 confirm (§2.5). Approve a new device (CSD-094) and the held changes (CSD-095), drawn on this
@@ -185,10 +185,10 @@ Source: CIRISServer v0.7.5 (`d8beb4f`), `src/`, read 2026-12-21, not run.
 
 **Where the screen begins.** `IdentityManagementViewModel.load()` reads, in order: the owned
 nodes (`GET /v1/setup/owned-nodes`), whose `owner` is the person's key; then that key's
-roster; then the node's warnings, whether the roster answered or not. The key is kept once
+roster. The key is kept once
 found (`_identityKeyId`), so Refresh reads the owner and the roster again without resolving
-the key twice (`keyed`). The model starts these reads with `entry`, `list` and
-`health_read`, acts with no button, as CSD-036's `read_aggregate` and CSD-080's `probe` do.
+the key twice (`keyed`). The model starts these reads with `entry` and `list`, acts with no
+button, as CSD-036's `read_aggregate` and CSD-080's `probe` do.
 The code does not read when this screen opens: the view model is made once, when the app first
 composes (`CIRISApp.kt`,
 `viewModel { IdentityManagementViewModel(...) }`, which reads in its `init`), and My keys
@@ -229,10 +229,15 @@ because the label route takes only the owner's own session; nor does it call a r
 unnamed, since a public answer carries no names at all. The code does not decode `audience`,
 so it draws a public answer as the person's whole roster, every row "A device you haven't
 named yet", with Name and Revoke on it (gap `roster-audience-unread`); the bundle has no
-sentence for the line yet (§7, question 5). Each row also carries `agreed`: whether the
+sentence for the line yet (§7, question 5). The code decodes `audience` and does not yet
+draw it. Each row also carries `agreed`: whether the
 device itself counts the binding (`OccurrenceView`, `:120-127`; a binding the device never
-agreed to "resolves nothing"). The client does not decode it, and how such a row is drawn is
-open (§7, question 7).
+agreed to "resolves nothing"). A listed row with `agreed: false` is not yet the person
+(CC 3.3.6), and the row says so: "Hasn't agreed yet" (`mobile.identity_not_agreed_badge`,
+`key_unagreed`), the client lead's words for it (CIRISClient#605). The key is already the
+row's mono line, so the words carry no key. A revoked row is always `agreed: false` and is
+drawn as revoked, not as this; a row with no `agreed` is a node that did not say, and draws
+nothing (§7, question 7).
 
 **Naming a device.** Name opens the editor under the row and Save sends the typed name. For a
 device with no name yet the node signs a `device:label` `scores` at `cohort_scope` self
@@ -250,12 +255,12 @@ why (`self.label_empty`); the code greys it with no reason (gap `label-save-reas
 While any write of this page is out the code also greys every Name and the field, saying
 nothing; the model leaves that out, as it leaves out time (`FSD/CSD5.md` §6, item 1).
 
-**The repair card.** Drawn only when the node's health names a key of this roster under
-`federation.key_subject_blind` (CIRISServer#490, `models/federation/SubjectBlindKey.kt`), with
-"How to repair this identity" only when the warning gives a route that resolves; a failed
-health read draws nothing, by design (`refreshSubjectBlind`). ciris-server 0.7.5 raises that
-code nowhere in `src/`, so on 0.6 the card is never drawn. The model keeps it because the
-client draws it for any node that sends it.
+**The repair card, retired.** The client drew a repair card when the node's health named a
+key of this roster under `federation.key_subject_blind`, and read the node's health on every
+roster refresh to find it. CIRISServer#490 was closed as not planned (2026-12-02: 0.6 is a
+fresh genesis, so no subject-blind key rows carry over), no node raises the code, and the
+card, its read and its route are gone (CIRISClient#605). The counts of the draft promotions
+below (§2.2 to §2.5) were taken with that read still in the model.
 
 **Sign out and Back.** `btn_logout` hands to the one sign-out (`auth/SignOut.kt`). In every
 person's app (the destinations shell) it opens the shell's three-fact confirm over this screen
@@ -302,19 +307,13 @@ reads:
       labelled:   {type: bool, facet: data}
       revoked:    {type: bool, facet: data}
       encryption: {type: bool, facet: data}
+      # A listed, unrevoked row with `agreed: false`: the device never agreed to the binding (CC 3.3.6).
+      unagreed:   {type: bool, facet: data}
     where:
       - "roster.rows or not (roster.labelled or roster.revoked or roster.encryption)"
       - "not (roster.public and roster.labelled)"
-  # GET /v1/system/health on the node (src/health.rs:583-615): `blind` is a federation.key_subject_blind warning
-  # that names a key of this roster; `repair` is a route in it that resolves against the node.
-  health:
-    via: {verb: GET, path: /v1/system/health}
-    of: []
-    carries:
-      blind:  {type: bool, facet: data}
-      repair: {type: bool, facet: data}
-    where:
-      - "health.blind or not health.repair"
+      - "roster.rows or not roster.unagreed"
+      - "not (roster.revoked and roster.unagreed)"
 writes:
   # POST /v1/self/occurrence/label {occurrence_key_id, label}, the owner's session (src/self_devices.rs:1130-1218,
   # route :1550). A device with no name yet: the owner's pen signs a device:label:v1 `scores` at cohort_scope self.
@@ -358,13 +357,13 @@ instances:
   - {id: key_class, primitive: FieldRow, of: roster, per: occurrence, present: listed}
   - {id: key_since, primitive: FieldRow, of: roster, per: occurrence, present: listed}
   - {id: key_revoked, primitive: Chip, of: roster, per: occurrence, present: "listed and roster.revoked", was: "identity_revoked_${occ.occurrenceKeyId}"}
+  # 'Hasn't agreed yet' (mobile.identity_not_agreed_badge): listed, and the device never agreed to the binding.
+  - {id: key_unagreed, primitive: Chip, of: roster, per: occurrence, present: "listed and roster.unagreed", was: "identity_unagreed_${occ.occurrenceKeyId}"}
   - {id: key_encryption, primitive: Chip, of: roster, per: occurrence, present: "listed and roster.encryption"}
   - {id: label_editor, primitive: CardShell, present: editing, was: identity_label_editor}
   - {id: label_field, primitive: Field, var: label_draft, present: editing, was: input_identity_device_label}
   - {id: label_refusal, primitive: FieldRow, present: "editing and label_result = refused", was: identity_label_refusal}
   - {id: label_unknown, primitive: FieldRow, present: "editing and label_result = unknown"}
-  - {id: repair, primitive: CardShell, of: health, present: "health = ok and health.blind", was: identity_repair_card}
-  - {id: repair_key, primitive: FieldRow, of: health, present: "health = ok and health.blind", was: identity_repair_key_id}
 ```
 
 ```yaml csd:acts
@@ -372,10 +371,9 @@ acts:
   # The reads the view model starts by itself (see above): no button.
   - {id: entry, present: "owned = idle and not keyed and roster = idle", effect: [{ask: owned}]}
   - {id: list, present: "roster = idle and (keyed or owner_known)", effect: [{set: {keyed: true}}, {ask: roster}]}
-  - {id: health_read, present: "roster in [ok, failed] and health = idle", effect: [{ask: health}]}
   - {id: back, effect: [{leave: true}], was: btn_identity_back}
   # refresh(): the owned nodes again, then the roster for the kept key (the whole chain when none is kept).
-  - {id: refresh, effect: [{ask: owned}, {drop: [roster]}, {drop: [health]}], was: btn_identity_refresh}
+  - {id: refresh, effect: [{ask: owned}, {drop: [roster]}], was: btn_identity_refresh}
   # Hands to the shell's sign-out (section 2.5).
   - {id: sign_out, effect: [{leave: true}], was: btn_logout}
   # Not on a public answer: the label route takes only the owner's own session (src/self_devices.rs:1135).
@@ -387,13 +385,11 @@ acts:
     reason: self.label_empty
     effect:
       - issue: label
-        on_ok: [{set: {labelling: false, label_result: none}}, {ask: owned}, {ask: roster}, {drop: [health]}]
+        on_ok: [{set: {labelling: false, label_result: none}}, {ask: owned}, {ask: roster}]
         on_refused: [{set: {label_result: refused}}]
-        on_fail: [{set: {label_result: unknown}}, {ask: roster}, {drop: [health]}]
+        on_fail: [{set: {label_result: unknown}}, {ask: roster}]
     was: btn_identity_label_save
   - {id: label_cancel, present: editing, effect: [{set: {labelling: false, label_result: none}}], was: btn_identity_label_cancel}
-  # Opens the node's repair route in the browser.
-  - {id: repair_open, present: "health = ok and health.blind and health.repair", effect: [{leave: true}], was: btn_identity_repair_action}
 ```
 
 ### 2.2 Revoke, under a draft fence
@@ -526,9 +522,9 @@ acts:
     reason: self.label_empty
     effect:
       - issue: relabel
-        on_ok: [{set: {labelling: false, label_result: none}}, {ask: owned}, {ask: roster}, {drop: [health]}]
+        on_ok: [{set: {labelling: false, label_result: none}}, {ask: owned}, {ask: roster}]
         on_refused: [{set: {label_result: refused}}]
-        on_fail: [{set: {label_result: unknown}}, {ask: roster}, {drop: [health]}]
+        on_fail: [{set: {label_result: unknown}}, {ask: roster}]
     was: btn_identity_label_save
 ```
 
@@ -677,10 +673,10 @@ client clears the stored session first and lands on Login whatever the node answ
 (`SettingsViewModel.logout`; a failure is logged). In every person's app the shell puts its
 three-fact confirm in front (`ui/shell/SignOutConfirm.kt`: what is signed out, what stays on
 this device, how to sign back in), and `testing/flows/csd-037-sign-out-from-me.yaml` drives it.
-The gate refuses a confirm in front of a write that signs no row and has a way back
-(`rowless_confirm_unruled`; the one ruled case is CSD-145's stop), and signing out is undone by
-signing in again. **Open question 3** (Eric for the screen, CIRISConstitution for the rule):
-is the sign-out confirm ruled, as CSD-145's stop is? The sheet is the shell's
+The gate refuses a confirm in front of a write that signs no row, has a way back and is not a
+stop (`rowless_undoable_confirmed`; a stop, as CSD-145's is, says `reach:`), and signing out is
+undone by signing in again. **Open question 3** (Eric for the screen, CIRISConstitution for the
+rule): is sign-out a stop, or is its confirm ruled some other way? The sheet is the shell's
 (`SignOutConfirm(signOut)` in `CIRISApp.kt`), drawn over each screen that signs out under the
 destinations shell (this one and Settings both call `signOut.ask()` there), so its gated home may
 be CSD-149 rather than this card. The block replaces §2.1's `sign_out` press.
@@ -703,7 +699,7 @@ view:
 ```
 
 Promoted the same way, it walks 6,452 states and breaks two laws: L6
-(`rowless_confirm_unruled`) and L3 (its `on_fail` reads nothing again; after a sign-out there
+(`rowless_undoable_confirmed`) and L3 (its `on_fail` reads nothing again; after a sign-out there
 is no session to read with). The sheet's tags are drawn in `ui/shell/SignOutConfirm.kt`, which a
 promotion adds to `kotlin:`.
 
@@ -737,7 +733,7 @@ promotion adds to `kotlin:`.
   open_while: '_rosterUnreadable\.value = it\.occurrences\.isEmpty\(\)'
 - id: roster-audience-unread
   card: 'the roster''s `audience` tells the owner''s view (every device, with its name) from anyone else''s (only the announced devices, no names): a public answer is drawn with a line that says so and offers no Name (`public_note`, `label_open`, section 2.1)'
-  code: 'SelfOccurrencesResponse has no audience member and the view model reads none, so a public answer is drawn as the person''s whole roster, every row A device you haven''t named yet, with Name and Revoke on its rows'
+  code: 'SelfOccurrencesResponse decodes audience (CIRISClient#605) but the view model reads none, so a public answer is drawn as the person''s whole roster, every row A device you haven''t named yet, with Name and Revoke on its rows'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/IdentityManagementViewModel.kt
   open_until: '\.audience\b'
 - id: label-no-answer
@@ -786,9 +782,8 @@ the session when there is one; the writes need the owner's session.
 | evict a device on a 0.5.217 node | `POST /v1/self/occurrence/revoke` | CIRISServer | 0.5.217 only: the route demanded the person's request signature, so the app's bearer got 401. From 0.5.218 it is on the self-device router and authorised by the owner's session (CIRISServer#700); a request with no session answers 401 `self.owner_session_required`, and a delegated session is refused `self.delegate_may_not_author`. Revoke and Release are ONE act (`evict_device`, `src/self_devices.rs:395-538`): withdraw the owner-binding and the occurrence row, kick replication, read both back, and answer with each part done or failed plus `history`; any failed part is `self.evict_incomplete` (500, `x_private:eviction_report`, §2) |
 | release a device, held for the roster's quorum | `POST /v1/self/nodes/{node_key_id}/release` and `POST /v1/self/occurrence/revoke` → with two or more roster keys, `{held: true, bindings_pending_quorum: [node]}` | CIRISServer | **never held on 0.6**: the held arm fires only when the write fails with `federation_self_roster_not_landed`, which persist 62.0.4 and 62.0.5 do not construct (CSD-095 §3.1), so a revoke lands or fails. A node that holds one is drawn as held, never as done (`RevokeState.Held`, CSD-095) |
 | hand a node back | `POST /v1/self/nodes/{node_key_id}/release` | CIRISServer (`src/self_devices.rs:759`, owner session) | CSD-133's and CSD-132's act; their release confirms and outcomes are drawn by this screen's file, and CSD-133 keeps them under a draft fence (its §2.3), so no card claims those tags yet |
-| the node's own warnings | `GET /v1/system/health` on the NODE | CIRISServer `src/health.rs:583-615` | live: `SelfDevicesApi.nodeWarnings()`, the node's (not the brain's) warnings. `federation.key_subject_blind` is raised nowhere in 0.7.5, so the repair card is not drawn on 0.6 (§2.1) |
 | mint this device's fed-ID | `POST /v1/self/identity` | CIRISServer | live, loopback (`src/identity.rs:1415-1604`, route `:1679`), first run open, then the owner's session. Called with no label: 409 `self_identity.alias_held` where this home holds `<keystore_alias>-user`, else a second person key, adopted as this home's active one (`:1530`, `:661-664`). Read from the source, not run (§2.4) |
-| portable ID / repair | `POST /v1/self/occurrence/portable`, `POST /v1/self/associate` | CIRISServer | **501 on 0.6**, both: `self.portable_occurrence_awaits_persist`, "Adding a portable key to your identity isn't available yet." (`src/compose.rs:1302-1309`, `src/not_in_0_6.rs:25-31`). Called (§2.4) |
+| portable ID | `POST /v1/self/occurrence/portable`, `POST /v1/self/associate` | CIRISServer | **501 on 0.6**, both: `self.portable_occurrence_awaits_persist`, "Adding a portable key to your identity isn't available yet." (`src/compose.rs:1302-1309`, `src/not_in_0_6.rs:25-31`). Called (§2.4) |
 | where the associated device's key lives | `POST /v1/self/associate {device: "tpm" \| "software"}` → `device_custody` | CIRISServer (0.5.218, CIRISServer#639) | 0.5.218 only: a host with no hardware-sealed storage refused 409 `self.associate.hardware_custody_unavailable`, drawn by id (`txt_identity_associate_refusal`) with `btn_identity_associate_software`, which re-sends with `device: "software"`. On 0.6 the route answers 501 before custody is read |
 | associate from a YubiKey | `POST /v1/self/associate {yubikey, key_id, mldsa_usb_dir, pkcs11}` | CIRISServer (CIRISServer#618) | **not built**: `btn_identity_associate_yubikey` is a disabled "coming soon", and on 0.6 the route answers 501 |
 | `revoked` on a row | `GET /v1/self/occurrences?include_revoked=1` | CIRISServer | live; **wired** (`include_revoked=true`) |
@@ -869,8 +864,7 @@ occurrence's withdraw (`key_plane::occurrence_row`) is not in this checkout and 
 
 **Not tested here.** The QR scan (camera capture is a platform affordance with no
 endpoint, and the button is never enabled); the add-a-key, mint, portable and associate
-cards, which cannot land on 0.6 (§2.4); hardware attestation, which no CI device produces;
-the repair card, which no 0.6 node raises.
+cards, which cannot land on 0.6 (§2.4); hardware attestation, which no CI device produces.
 
 ## 6. Delta — card vs API vs CC
 
@@ -920,10 +914,10 @@ the repair card, which no 0.6 node raises.
 * **API → card, a listed device that is not yet you.** Every row carries `agreed`
   (`src/auth/occurrence.rs:120-127`, CIRISPersist#932, CIRISServer#871): `false` when the
   roster lists a binding the device itself never agreed to, which "resolves nothing" for
-  authorization, consent or rooms, and always `false` on a revoked row. The client does not
-  decode it (`SelfOccurrence` has no `agreed`), so such a device reads on this screen exactly
-  like one that acts as the person, on the screen whose mission is "every key that is
-  currently *them*". How it is drawn is open (§7, question 7).
+  authorization, consent or rooms, and always `false` on a revoked row. The client decodes
+  it (`SelfOccurrence.agreed`) and draws such a device "Hasn't agreed yet" (§2.1,
+  `key_unagreed`; §7, question 7), so it no longer reads like one that acts as the person, on
+  the screen whose mission is "every key that is currently *them*".
 * **A narrowing worth naming.** CC 3.3.6 closes `device_class` over six values
   (`phone | laptop | server | embedded | agent | service`); persist's
   `check_device_class` and the client both allow three. Not a defect — a
@@ -958,5 +952,8 @@ the repair card, which no 0.6 node raises.
    `roster-empty-drawn-unreadable`, `roster-audience-unread`).
 6. **The roster's cohort scope.** CIRISServer, with the CC basis (§6).
 7. **How is a device drawn that the roster lists and that never agreed to the binding?**
-   (`agreed: false`, §6.) Eric decides the screen; CIRISConstitution answers whether such a
-   row is an occurrence of the person at all under CC 3.3.6, since persist does not count it.
+   (`agreed: false`, §6.) The screen is decided (the client lead, CIRISClient#605): the row
+   stays listed and says "Hasn't agreed yet" (`key_unagreed`); a key fragment is drawn only
+   where rows would read alike, as elsewhere, and the row's mono key line already does that.
+   Still open: CIRISConstitution answers whether such a row is an occurrence of the person at
+   all under CC 3.3.6, since persist does not count it.

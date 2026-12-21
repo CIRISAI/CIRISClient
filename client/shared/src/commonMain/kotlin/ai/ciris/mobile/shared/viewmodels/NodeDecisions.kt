@@ -38,6 +38,17 @@ sealed interface RoomPendingRead {
     data class Loaded(val rows: List<ai.ciris.mobile.shared.models.federation.RoomPendingRow>) : RoomPendingRead {
         /** The held seats, which are the accepted invitees of an edition-2 roster. */
         val widenings: List<ai.ciris.mobile.shared.models.federation.RoomPendingRow> get() = rows.filter { it.isWidening }
+
+        /**
+         * The held removals (`leaf == "removal"`), each with the voices the node has counted for it so far
+         * (CIRISClient#605, item 2). Kept here, never dropped, so the member a removal concerns can be told
+         * it waits. Where they are drawn is CSD-103's gap `held-removal-not-drawn`.
+         */
+        val removals: List<ai.ciris.mobile.shared.models.federation.RoomPendingRow> get() = rows.filter { it.isRemoval }
+
+        /** The held removal that names [memberKey], if the node holds one. */
+        fun removalFor(memberKey: String): ai.ciris.mobile.shared.models.federation.RoomPendingRow? =
+            removals.firstOrNull { it.member == memberKey }
     }
     data object NotOnThisNode : RoomPendingRead
     data class Failed(val refusal: NodeRefusal?, val detail: String?) : RoomPendingRead

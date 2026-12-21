@@ -10,7 +10,7 @@
   "CSD-010": 13,
   "CSD-012": 21,
   "CSD-036": 20,
-  "CSD-037": 11,
+  "CSD-037": 9,
   "CSD-039": 33,
   "CSD-045": 11,
   "CSD-048": 2,
@@ -1731,7 +1731,6 @@
    "outcome": "ok",
    "confirm_before": false,
    "view_tags": [
-    "btn_identity_management_health_read",
     "txt_identity_management_public_note"
    ]
   },
@@ -1743,31 +1742,8 @@
    "outcome": "failed",
    "confirm_before": false,
    "view_tags": [
-    "btn_identity_management_health_read",
     "txt_identity_management_load_error"
    ]
-  },
-  {
-   "id": "CSD-037 health=ok",
-   "card": "CSD-037",
-   "member": "health",
-   "kind": "read",
-   "outcome": "ok",
-   "confirm_before": false,
-   "view_tags": [
-    "btn_identity_management_repair_open",
-    "card_identity_management_repair",
-    "txt_identity_management_repair_key"
-   ]
-  },
-  {
-   "id": "CSD-037 health=failed",
-   "card": "CSD-037",
-   "member": "health",
-   "kind": "read",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
   },
   {
    "id": "CSD-037 label=done",
