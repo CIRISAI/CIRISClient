@@ -17,6 +17,8 @@ import ai.ciris.mobile.shared.viewmodels.StartupViewModel
 import ai.ciris.mobile.shared.viewmodels.localizedText
 import ai.ciris.mobile.shared.ui.primitives.CirisButton
 import ai.ciris.mobile.shared.ui.primitives.ListState
+import ai.ciris.mobile.shared.ui.primitives.STEP_READING_WIDTH
+import ai.ciris.mobile.shared.ui.primitives.SchoolBand
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.theme.CirisShape
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
@@ -67,8 +69,17 @@ import ai.ciris.mobile.shared.platform.testableVerticalScroll
 @Composable
 fun StartupScreen(
     viewModel: StartupViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    afterSetup: Boolean = false,
 ) {
+    // The pass after the wizard has its own look, until it fails: a failure is drawn, and retried, as a launch's.
+    if (afterSetup) {
+        val failed by viewModel.errorMessage.collectAsState()
+        if (failed == null) {
+            AfterSetupHold(viewModel = viewModel, modifier = modifier)
+            return
+        }
+    }
     val phase by viewModel.phase.collectAsState()
     val servicesOnline by viewModel.servicesOnline.collectAsState()
     val totalServices by viewModel.totalServices.collectAsState()
@@ -452,6 +463,70 @@ fun StartupScreen(
         }
     }
 }
+
+/**
+ * The pass after the wizard (CSD-080 §2.2, "After the wizard"), drawn as the wizard's last step carried on: the
+ * band at the top of first run, the wizard's own words for the moment Apply is done (`mobile.setup_apply_title_done`,
+ * `mobile.setup_apply_done`; Apply leaves the moment it is done, so the wizard itself shows them for a frame at
+ * most), and under them the app's loading mark, with the same wait blocks as a launch. The status line joins the
+ * mark once the pass has run for [HOLD_LINE_AFTER_MS]: a pass that ends sooner (the usual one, a second or two of
+ * checks whose lines are a log's) is not narrated, and a long one (the 240 s rebind of `reconfiguring`) says what it
+ * waits for.
+ *
+ * It is drawn on the person's ground, as the wizard before it and the shell after it are. The navy, the phase word,
+ * the elapsed time and the lights are a cold start's: the navy continues the platform's launch window, and the
+ * lights count a start this pass is not (they would be the fill-in of `startup-lights-filled-in`). The language is
+ * the person's: the launch's rotation through the languages is not run here.
+ */
+@Composable
+private fun AfterSetupHold(viewModel: StartupViewModel, modifier: Modifier) {
+    val statusMessage by viewModel.statusMessage.collectAsState()
+    val nodeWait by viewModel.nodeWait.collectAsState()
+    val brainWait by viewModel.brainWait.collectAsState()
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(HOLD_LINE_AFTER_MS)
+        slow = true
+    }
+    val t = CirisTheme.tokens
+    val type = CirisTheme.type
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(t.ground)
+            .testable("screen_startup")
+            .testableVerticalScroll(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        SchoolBand()
+        // The step's reading column, at the place StepFlow puts a step's title under the band.
+        Column(
+            Modifier
+                .widthIn(max = STEP_READING_WIDTH)
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(top = 8.dp, bottom = 48.dp),
+        ) {
+            Text(localizedString("mobile.setup_apply_title_done"), style = type.display, color = t.ink)
+            Spacer(Modifier.height(12.dp))
+            Text(
+                localizedString("mobile.setup_apply_done"),
+                style = type.body.copy(fontSize = type.body.fontSize * 1.08f),
+                color = t.dim,
+            )
+            Spacer(Modifier.height(32.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                CircularProgressIndicator(color = t.brand, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                if (slow) Text(statusMessage, style = type.body, color = t.mute)
+            }
+            NodeWaitBlock(nodeWait = nodeWait, onRetry = viewModel::retryNodeWait)
+            BrainWaitBlock(brainWait = brainWait, onRetry = viewModel::retryBrainProbe)
+        }
+    }
+}
+
+/** How long the pass after the wizard runs before its status line is drawn ([AfterSetupHold]). */
+private const val HOLD_LINE_AFTER_MS = 4_000L
 
 /** Test tags for the node wait (CIRISClient#149). */
 object StartupNodeTags {
