@@ -104,10 +104,10 @@ error:     {tag: "proposed:config_error", renders: "`ConfigViewModel._error` exi
 | the config list | `GET /v1/config` | **both** | live on CIRISServer (`/v1/config`) and CIRISAgent (`routes/config.py`) |
 | change one | `PUT /v1/config/{key}` | **both** | live |
 | delete one | `DELETE /v1/config/{key}` | **both** | live |
-| the mesh plane | `GET /v1/mesh-config` | CIRISServer | live |
-| its history | `GET /v1/mesh-config/history` | CIRISServer | live |
-| durable form | `/v1/mesh-config/durable` | CIRISServer | live |
-| relief form | `/v1/mesh-config/relief` | CIRISServer | live |
+| the mesh plane | `GET /v1/mesh-config` | CIRISServer | 0.5.x live. 0.6: pending (CIRISServer): 0.7.5 mounts no `/v1/mesh-config` (only a comment, `src/compose.rs:1440-1449`), and CIRISAgent 3.0.13 serves none, so a with-AI node 404s too |
+| its history | `GET /v1/mesh-config/history` | CIRISServer | 0.5.x live. 0.6: pending (CIRISServer) |
+| durable form | `/v1/mesh-config/durable` | CIRISServer | 0.5.x live. 0.6: pending (CIRISServer) |
+| relief form | `/v1/mesh-config/relief` | CIRISServer | 0.5.x live. 0.6: pending (CIRISServer) |
 | a row's `cohort_scope` | `GET /v1/config` — **unconfirmed** | CIRISServer | blocks `building` for `row_config_scope` |
 
 This is one of only two cards in this area (with Logs) whose whole contract is
