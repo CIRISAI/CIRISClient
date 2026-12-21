@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.api.AddDeviceOwnerApi
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.SelfDevicesApi
 import ai.ciris.mobile.shared.api.SelfRosterApi
-import ai.ciris.mobile.shared.api.SystemWarning
 import ai.ciris.mobile.shared.models.federation.AssociateResponse
 import ai.ciris.mobile.shared.models.federation.LabelOccurrenceResponse
 import ai.ciris.mobile.shared.models.federation.OwnedNodeDto
@@ -92,7 +91,6 @@ class MyDevicesPageTest {
         override suspend fun releaseNode(nodeKeyId: String, forceSelf: Boolean): ReleaseNodeResponse = error("not asked")
         override suspend fun revokeOccurrence(identityKeyId: String, occurrenceKeyId: String, reason: String?, forceSelf: Boolean): RevokeOccurrenceResponse =
             error("not asked")
-        override suspend fun nodeWarnings(): List<SystemWarning> = emptyList()
         override suspend fun associate(sourceDir: String, device: String?): AssociateResponse = error("not asked")
     }
 

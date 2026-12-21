@@ -1,0 +1,650 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-022",
+ "surface": "agent_settings",
+ "registry_draft": 7,
+ "sum_of_part_states": 2377,
+ "distinct_states": null,
+ "parts": {
+  "assistant": 401,
+  "device": 1872,
+  "ground": 104
+ },
+ "crossings": [
+  "mode"
+ ],
+ "context": [
+  "mode"
+ ],
+ "locals": {
+  "language_open": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "live_background": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "classic_viz": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "theme": {
+   "type": "enum",
+   "values": [
+    "scarlet",
+    "babydoll",
+    "vapor",
+    "gold",
+    "garden",
+    "forest",
+    "arctic",
+    "lapis",
+    "eggplant",
+    "lime",
+    "grim",
+    "elite",
+    "contrast"
+   ],
+   "lives_while": null
+  },
+  "brightness": {
+   "type": "enum",
+   "values": [
+    "system",
+    "light",
+    "dark"
+   ],
+   "lives_while": null
+  },
+  "communities": {
+   "type": "enum",
+   "values": [
+    "unanswered",
+    "yes",
+    "no"
+   ],
+   "lives_while": null
+  },
+  "query": {
+   "type": "text",
+   "lives_while": null
+  },
+  "results_open": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "place_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "not_saved",
+    "unknown"
+   ],
+   "lives_while": null
+  },
+  "mode_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "restart",
+    "declined",
+    "unknown"
+   ],
+   "lives_while": null
+  },
+  "reset_failed": {
+   "type": "bool",
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "setup": {
+   "of": [],
+   "carries": {
+    "unconfigured": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/setup/status"
+   }
+  },
+  "config": {
+   "of": [],
+   "carries": {},
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/setup/config"
+   }
+  },
+  "agent_mode": {
+   "of": [],
+   "carries": {
+    "current": {
+     "type": "enum",
+     "values": [
+      "client",
+      "proxy",
+      "server"
+     ]
+    },
+    "server_ok": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/system/agent-mode"
+   }
+  },
+  "place": {
+   "of": [],
+   "carries": {
+    "configured": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/setup/location"
+   }
+  },
+  "places": {
+   "of": [
+    "query"
+   ],
+   "carries": {
+    "any": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/setup/location-search"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "mode_read": "mode = agent and agent_mode = ok",
+  "config_read": "mode = agent and config = ok",
+  "searching": "mode = agent and results_open and query != blank and places in [pending, failed, ok]",
+  "has_places": "mode = agent and results_open and places = ok and places.any"
+ },
+ "writes": {
+  "set_mode": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "to_client",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_agent_settings_to_client"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "mode_read and agent_mode.current != client",
+     "enabled": null,
+     "per": null
+    },
+    {
+     "id": "to_proxy",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_agent_settings_to_proxy"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "mode_read and agent_mode.current != proxy",
+     "enabled": null,
+     "per": null
+    },
+    {
+     "id": "to_server",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_agent_settings_to_server",
+      "reason": "btn_agent_settings_to_server__reason"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "mode_read and agent_mode.current != server",
+     "enabled": "agent_mode.server_ok",
+     "per": null
+    }
+   ],
+   "observed_by": "agent_mode",
+   "via": {
+    "verb": "PUT",
+    "path": "/v1/system/agent-mode"
+   }
+  },
+  "set_place": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "pick_place",
+     "primitive": "Action",
+     "tags": {
+      "root": "mi_agent_settings_pick_place.<place>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "has_places",
+     "enabled": null,
+     "per": "place"
+    }
+   ],
+   "observed_by": "place",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/setup/location"
+   }
+  },
+  "rerun_setup": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "rerun_confirm",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_agent_settings_rerun_confirm",
+      "fact_1": "sheet_agent_settings_rerun_confirm__fact_1",
+      "fact_2": "sheet_agent_settings_rerun_confirm__fact_2",
+      "fact_3": "sheet_agent_settings_rerun_confirm__fact_3",
+      "note": "sheet_agent_settings_rerun_confirm__note",
+      "confirm": "sheet_agent_settings_rerun_confirm__confirm",
+      "cancel": "sheet_agent_settings_rerun_confirm__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": null,
+     "opened_by": [
+      {
+       "id": "rerun",
+       "present": "mode = agent",
+       "enabled": null,
+       "per": null,
+       "tags": {
+        "root": "btn_agent_settings_rerun"
+       }
+      }
+     ]
+    }
+   ],
+   "via": "local"
+  }
+ },
+ "drawn": [
+  {
+   "id": "page",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_agent_settings_page"
+   }
+  },
+  {
+   "id": "ai_config",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "config"
+   },
+   "per": null,
+   "present": "mode = agent",
+   "tags": {
+    "root": "state_agent_settings_ai_config",
+    "idle": "state_agent_settings_ai_config__idle",
+    "loading": "state_agent_settings_ai_config__loading",
+    "error": "state_agent_settings_ai_config__error",
+    "populated": "state_agent_settings_ai_config__populated"
+   },
+   "states": {
+    "idle": "config = idle",
+    "loading": "config = pending",
+    "error": "config = failed",
+    "populated": "config_read"
+   }
+  },
+  {
+   "id": "ai_route",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "config"
+   },
+   "per": null,
+   "present": "config_read",
+   "tags": {
+    "root": "txt_agent_settings_ai_route"
+   }
+  },
+  {
+   "id": "mode_state",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "agent_mode"
+   },
+   "per": null,
+   "present": "mode = agent",
+   "tags": {
+    "root": "state_agent_settings_mode_state",
+    "idle": "state_agent_settings_mode_state__idle",
+    "loading": "state_agent_settings_mode_state__loading",
+    "error": "state_agent_settings_mode_state__error",
+    "populated": "state_agent_settings_mode_state__populated"
+   },
+   "states": {
+    "idle": "agent_mode = idle",
+    "loading": "agent_mode = pending",
+    "error": "agent_mode = failed",
+    "populated": "mode_read"
+   }
+  },
+  {
+   "id": "modes",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "agent_mode"
+   },
+   "per": null,
+   "present": "mode_read",
+   "tags": {
+    "root": "card_agent_settings_modes"
+   }
+  },
+  {
+   "id": "mode_now",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "agent_mode"
+   },
+   "per": null,
+   "present": "mode_read",
+   "tags": {
+    "root": "txt_agent_settings_mode_now"
+   }
+  },
+  {
+   "id": "mode_restart",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "mode = agent and mode_result = restart",
+   "tags": {
+    "root": "txt_agent_settings_mode_restart"
+   }
+  },
+  {
+   "id": "mode_declined",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "mode = agent and mode_result = declined",
+   "tags": {
+    "root": "txt_agent_settings_mode_declined"
+   }
+  },
+  {
+   "id": "mode_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "mode = agent and mode_result = unknown",
+   "tags": {
+    "root": "txt_agent_settings_mode_unknown"
+   }
+  },
+  {
+   "id": "place_needs_agent",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "mode = node",
+   "tags": {
+    "root": "txt_agent_settings_place_needs_agent"
+   }
+  },
+  {
+   "id": "place_state",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "place"
+   },
+   "per": null,
+   "present": "mode = agent",
+   "tags": {
+    "root": "state_agent_settings_place_state",
+    "idle": "state_agent_settings_place_state__idle",
+    "loading": "state_agent_settings_place_state__loading",
+    "error": "state_agent_settings_place_state__error",
+    "empty": "state_agent_settings_place_state__empty",
+    "populated": "state_agent_settings_place_state__populated"
+   },
+   "states": {
+    "idle": "place = idle",
+    "loading": "place = pending",
+    "error": "place = failed",
+    "empty": "place = ok and not place.configured",
+    "populated": "place = ok and place.configured"
+   }
+  },
+  {
+   "id": "search",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "query"
+   },
+   "per": null,
+   "present": "mode = agent",
+   "tags": {
+    "root": "input_agent_settings_search"
+   }
+  },
+  {
+   "id": "places_state",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "places"
+   },
+   "per": null,
+   "present": "searching",
+   "tags": {
+    "root": "state_agent_settings_places_state",
+    "loading": "state_agent_settings_places_state__loading",
+    "error": "state_agent_settings_places_state__error",
+    "empty": "state_agent_settings_places_state__empty",
+    "populated": "state_agent_settings_places_state__populated"
+   },
+   "states": {
+    "loading": "places = pending",
+    "error": "places = failed",
+    "empty": "places = ok and not places.any",
+    "populated": "places = ok and places.any"
+   }
+  },
+  {
+   "id": "place_not_saved",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "mode = agent and place_result = not_saved",
+   "tags": {
+    "root": "txt_agent_settings_place_not_saved"
+   }
+  },
+  {
+   "id": "place_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "mode = agent and place_result = unknown",
+   "tags": {
+    "root": "txt_agent_settings_place_unknown"
+   }
+  },
+  {
+   "id": "communities_card",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_agent_settings_communities_card",
+    "title": "card_agent_settings_communities_card__title"
+   }
+  },
+  {
+   "id": "communities",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "communities"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "opt_agent_settings_communities.no"
+   }
+  },
+  {
+   "id": "communities_unanswered",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "communities = unanswered",
+   "tags": {
+    "root": "txt_agent_settings_communities_unanswered"
+   }
+  },
+  {
+   "id": "live_background",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "live_background"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "opt_agent_settings_live_background.true"
+   }
+  },
+  {
+   "id": "classic_viz",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "classic_viz"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "opt_agent_settings_classic_viz.true"
+   }
+  },
+  {
+   "id": "theme",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "theme"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "opt_agent_settings_theme.contrast"
+   }
+  },
+  {
+   "id": "brightness",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "brightness"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "opt_agent_settings_brightness.dark"
+   }
+  },
+  {
+   "id": "reset_not_done",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "reset_failed",
+   "tags": {
+    "root": "txt_agent_settings_reset_not_done"
+   }
+  },
+  {
+   "id": "app_info",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_agent_settings_app_info"
+   }
+  },
+  {
+   "id": "app_version",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_agent_settings_app_version"
+   }
+  },
+  {
+   "id": "app_mode",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "config"
+   },
+   "per": null,
+   "present": "config_read",
+   "tags": {
+    "root": "txt_agent_settings_app_mode"
+   }
+  }
+ ]
+}

@@ -235,8 +235,18 @@ no envelope, because the row it signed and sent to the other members is all
 there is (`rooms.rs` `remove`), and `…/changes/*` is not served. The change
 is held without an envelope: the member stays listed, nothing here is a
 failure, and the pending card on the Rules hub (CSD-102) says the removal is
-held (`community_removal_held`, no share, sign or assemble). The roster draws
-no line of its own for it, so that line is CSD-102's to claim, not this card's. In a room too small to meet the
+held (`community_removal_held`, no share, sign or assemble). **The roster draws the
+held removal on the member it concerns** (the client lead's ruling, CIRISClient#605):
+"Removal waiting" on the row (`member_removal`), who has signed as the room's pending
+list sends them (`GET /v1/chat/{id}/pending`, its `leaf: removal` row's `voices`,
+`member_removal_voices`), how many the rule needs as the room row counted it
+(`removal.voices_needed`, `member_removal_needed`, only where it sent a number), and
+"Waiting for the others" (`member_removal_others`). While it is held, Remove is not
+offered on that member again. CSD-121 has no act that adds a voice to a held removal,
+so nothing is offered in Remove's place, whether or not the reader has signed; a voice
+act comes with a card that names it. Nothing on these lines is typed by the client:
+each is the node's row. The list is read when the page opens and again after every
+answer to Remove. In a room too small to meet the
 community floor it says so every time: a removal there needs voices the room
 does not have, so the exit is leaving. Each 0.6 room row carries `removal:
 {voices_needed: n or null, floor, counted_over}`, the kernel's own count, asked
@@ -361,8 +371,10 @@ reads:
       # A member row is the viewer's own. 0.6 sends `my_key_id` on the room, so the row can be told; 0.5 sends no key of one's
       # own on a room row (the owner key comes from GET /v1/setup/owned-nodes, which the reader reads for Withdraw only).
       own:  {type: bool, facet: data}
+      # The room row sends `removal.voices_needed` as a number (0.6): how many must sign a removal here, as the node counted it.
+      needs: {type: bool, facet: data}
     where:
-      - "group.kind = shown or (not group.late and not group.full and not group.own)"
+      - "group.kind = shown or (not group.late and not group.full and not group.own and not group.needs)"
   contacts:
     via: {verb: GET, path: /v1/contacts}
     of: []
@@ -382,6 +394,16 @@ reads:
     carries:
       # A refusal that is not a bare 404 (a bare 404 is `NotOnThisNode`, which draws nothing new).
       refused: {type: bool}
+  # GET /v1/chat/{community_id}/pending (0.6, CSD-106 R7): the room's held widenings and removals. `removal`: a row with
+  # `leaf: removal` names this member, with the voices it has so far (never none: the one who started it signed first,
+  # src/rooms.rs `remove`). Whether the reader is one of them (`voiced`) draws nothing different: no act adds a voice
+  # here (CSD-121), so the row waits for the others either way. A node without the route (0.5) answers a bare 404,
+  # which draws nothing here, as a failed read does.
+  pending:
+    via: {verb: GET, path: "/v1/chat/{community_id}/pending"}
+    of: []
+    carries:
+      removal: {type: bool, facet: data}
 writes:
   remove: {via: {verb: DELETE, path: "/v1/communities/{community_id}/members/{key_id}"}, sends: [], row: {family: "membership:{stage}", verb: attest, scope: community}, entered_at: community, stage: removal, confirm: true, observed_by: group.own}
   invite: {via: {verb: POST, path: "/v1/communities/{community_id}/invites"}, sends: [add_key, picked], row: {family: "membership:{stage}", verb: attest, scope: community}, entered_at: community, stage: proposal, confirm: true, observed_by: invites.not_mounted}
@@ -391,6 +413,8 @@ defs:
   legacy:  "invites = ok and invites.not_mounted"
   open_ok: "shown and not group.full"
   seat_unread: "shown and (seats = failed or (seats = ok and seats.refused))"
+  # A removal of this member is held (the client lead's ruling, CIRISClient#605).
+  removal_held: "shown and pending = ok and pending.removal"
 ```
 
 ```yaml csd:view
@@ -423,6 +447,13 @@ instances:
   - {id: section, primitive: CardShell, of: group, per: group, present: shown, was: "community_roster_section_$id"}
   - {id: member, primitive: ItemRow, of: group, per: member, present: shown, was: "row_community_member_${id}_$key"}
   - {id: member_late, primitive: FieldRow, of: group, per: member, present: "shown and group.late", was: "txt_community_roster_member_late.${id}_$key"}
+  # A held removal of the member, on its row: 'Removal waiting'; who has signed, as the pending row lists them; how many
+  # the rule needs, as the room row counted it (only where it sent a number); and, since CSD-121 has no act that adds a
+  # voice to a held removal, 'Waiting for the others' whether or not the reader has signed.
+  - {id: member_removal, primitive: FieldRow, of: pending, per: member, present: removal_held, was: "txt_community_roster_member_removal.${id}_$key"}
+  - {id: member_removal_voices, primitive: FieldRow, of: pending, per: member, present: removal_held, was: "txt_community_roster_member_removal_voices.${id}_$key"}
+  - {id: member_removal_needed, primitive: FieldRow, of: group, per: member, present: "removal_held and group.needs", was: "txt_community_roster_member_removal_needed.${id}_$key"}
+  - {id: member_removal_others, primitive: FieldRow, of: pending, per: member, present: removal_held, was: "txt_community_roster_member_removal_others.${id}_$key"}
   - {id: room_full, primitive: FieldRow, of: group, present: "shown and group.full", was: txt_community_room_full_}
   # The picker is the first thing drawn (contacts by name with the short key under it), the typed key a fallback beneath it.
   # A contacts read that is idle or in flight says so; one that failed says so and offers Try again; one that answered with nobody to offer says that.
@@ -438,7 +469,7 @@ instances:
     shows: []
     confirm:
       - issue: remove
-        on_ok:      [{set: {done: applied, adding: false}}, {ask: group}]
+        on_ok:      [{set: {done: applied, adding: false}}, {ask: group}, {ask: pending}]
         on_refused: [{set: {refusal: refused}}]
         on_fail:    [{set: {refusal: failed}}, {ask: group}]
     was: {root: sheet_community_remove, fact_1: community_remove_fact_1, fact_2: community_remove_fact_2, fact_3: community_remove_fact_3, note: community_remove_note, confirm: btn_community_remove_confirm, cancel: btn_community_remove_cancel}
@@ -468,9 +499,10 @@ acts:
   # The page asks on its own when composed (`LaunchedEffect`): the group and the contacts, then, once the group is shown,
   # its invitations and its seat queue. The model writes each as a press; neither is a control.
   - {id: load, effect: [{ask: group}, {ask: contacts}]}
-  - {id: load_door, present: shown, effect: [{ask: invites}, {ask: seats}]}
+  - {id: load_door, present: shown, effect: [{ask: invites}, {ask: seats}, {ask: pending}]}
   - {id: refresh, effect: [{ask: group}, {ask: contacts}], was: btn_community_roster_refresh}
-  - {id: remove_open, per: member, present: "shown and not group.own", effect: [{open: remove}], was: "btn_community_member_remove_${id}_$key"}
+  # Not while a removal of the member is held: it is not started again (CIRISClient#605).
+  - {id: remove_open, per: member, present: "shown and not group.own and not removal_held", effect: [{open: remove}], was: "btn_community_member_remove_${id}_$key"}
   - {id: add_open, per: group, present: "open_ok and not adding", effect: [{set: {adding: true, refusal: none, done: none}}], was: "btn_community_add_member_open_$id"}
   - {id: add_cancel, present: "open_ok and adding", effect: [{set: {adding: false}}], was: btn_community_add_member_cancel}
   - {id: add_contacts_retry, present: "open_ok and adding and contacts = failed", effect: [{ask: contacts}], was: btn_community_add_contacts_retry}

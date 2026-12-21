@@ -7,7 +7,7 @@
  "card": "CSD-103",
  "surface": "community_roster",
  "registry_draft": 7,
- "distinct_states": 31777,
+ "distinct_states": 237985,
  "context": [],
  "locals": {
   "adding": {
@@ -69,10 +69,14 @@
     "own": {
      "type": "bool",
      "facet": "data"
+    },
+    "needs": {
+     "type": "bool",
+     "facet": "data"
     }
    },
    "where": [
-    "group.kind = shown or (not group.late and not group.full and not group.own)"
+    "group.kind = shown or (not group.late and not group.full and not group.own and not group.needs)"
    ],
    "via": {
     "verb": "GET",
@@ -117,6 +121,20 @@
     "verb": "GET",
     "path": "/v1/self/decisions"
    }
+  },
+  "pending": {
+   "of": [],
+   "carries": {
+    "removal": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/chat/{}/pending"
+   }
   }
  },
  "previews": {},
@@ -124,7 +142,8 @@
   "shown": "group = ok and group.kind = shown",
   "legacy": "invites = ok and invites.not_mounted",
   "open_ok": "shown and not group.full",
-  "seat_unread": "shown and (seats = failed or (seats = ok and seats.refused))"
+  "seat_unread": "shown and (seats = failed or (seats = ok and seats.refused))",
+  "removal_held": "shown and pending = ok and pending.removal"
  },
  "writes": {
   "remove": {
@@ -156,7 +175,7 @@
      "opened_by": [
       {
        "id": "remove_open",
-       "present": "shown and not group.own",
+       "present": "shown and not group.own and not removal_held",
        "enabled": null,
        "per": "member",
        "tags": {
@@ -412,6 +431,54 @@
    "present": "shown and group.late",
    "tags": {
     "root": "txt_community_roster_member_late.<member>"
+   }
+  },
+  {
+   "id": "member_removal",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "pending"
+   },
+   "per": "member",
+   "present": "removal_held",
+   "tags": {
+    "root": "txt_community_roster_member_removal.<member>"
+   }
+  },
+  {
+   "id": "member_removal_voices",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "pending"
+   },
+   "per": "member",
+   "present": "removal_held",
+   "tags": {
+    "root": "txt_community_roster_member_removal_voices.<member>"
+   }
+  },
+  {
+   "id": "member_removal_needed",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "group"
+   },
+   "per": "member",
+   "present": "removal_held and group.needs",
+   "tags": {
+    "root": "txt_community_roster_member_removal_needed.<member>"
+   }
+  },
+  {
+   "id": "member_removal_others",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "pending"
+   },
+   "per": "member",
+   "present": "removal_held",
+   "tags": {
+    "root": "txt_community_roster_member_removal_others.<member>"
    }
   },
   {

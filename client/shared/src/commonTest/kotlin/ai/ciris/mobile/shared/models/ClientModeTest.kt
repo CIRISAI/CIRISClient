@@ -54,14 +54,47 @@ class ClientModeTest {
     }
 
     @Test
-    fun a_configured_agent_in_SETUP_is_still_an_AGENT() {
-        // Mid-boot on a configured install: cognitive_state is SETUP but the brain
-        // HAS config, so it is a real agent coming up and must not be demoted.
+    fun without_the_forwarding_feature_a_configured_agent_in_SETUP_is_still_an_AGENT() {
+        // Mid-boot on a configured install behind a node that does NOT name
+        // node:forwards-agent-routes (an older assistant): cognitive_state is SETUP
+        // but the brain HAS config, so it is a real agent coming up and must not
+        // be demoted. Only the setup status's "I am not configured" may.
+        val unconfigured = brainUnconfiguredFrom(
+            forwardsAgentRoutes = false,
+            cognitiveState = "SETUP",
+            setupStatusUnconfigured = false,
+        )
+        assertFalse(unconfigured, "without the feature, SETUP alone must not read as unconfigured")
         assertEquals(
             ClientMode.AGENT,
-            clientModeFrom("SETUP", serviceCount = 22, brainUnconfigured = false),
+            clientModeFrom("SETUP", serviceCount = 22, brainUnconfigured = unconfigured),
             "SETUP alone must not demote a configured agent — only the brain's own " +
                 "'I am not configured' may",
+        )
+        // ...and the setup status still demotes when it says so.
+        assertTrue(brainUnconfiguredFrom(false, "SETUP", setupStatusUnconfigured = true))
+    }
+
+    @Test
+    fun with_the_forwarding_feature_SETUP_is_an_unconfigured_assistant() {
+        // CIRISClient#605, item 1 (the client lead's ruling). On a node that names
+        // node:forwards-agent-routes, /v1/setup/status is the NODE's own, about its
+        // owner, and says nothing about the assistant; CIRISAgent 3.0.13 reports
+        // SETUP only in first run. So the folded health's SETUP is the answer.
+        val unconfigured = brainUnconfiguredFrom(
+            forwardsAgentRoutes = true,
+            cognitiveState = "SETUP",
+            setupStatusUnconfigured = false,
+        )
+        assertTrue(unconfigured, "with the feature, the assistant's own SETUP means unconfigured")
+        assertEquals(ClientMode.NODE, clientModeFrom("SETUP", serviceCount = 10, brainUnconfigured = unconfigured))
+        // A working assistant is configured, whatever the node's setup status says.
+        assertFalse(brainUnconfiguredFrom(true, "WORK", setupStatusUnconfigured = true))
+        assertFalse(brainUnconfiguredFrom(true, null, setupStatusUnconfigured = true))
+        assertEquals(
+            ClientMode.AGENT,
+            clientModeFrom("WORK", 22, agentFolded = true, agentReachable = true,
+                brainUnconfigured = brainUnconfiguredFrom(true, "WORK", true)).mode,
         )
     }
 

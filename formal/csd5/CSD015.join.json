@@ -1,0 +1,939 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-015",
+ "surface": "skills",
+ "registry_draft": 7,
+ "distinct_states": 4984,
+ "context": [],
+ "locals": {
+  "studio": {
+   "type": "enum",
+   "values": [
+    "editing",
+    "preview",
+    "checking",
+    "loaded",
+    "not_loaded",
+    "declined",
+    "unknown"
+   ],
+   "lives_while": null
+  },
+  "draft": {
+   "type": "text",
+   "lives_while": null
+  },
+  "tools": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "tab": {
+   "type": "enum",
+   "values": [
+    "md",
+    "security"
+   ],
+   "lives_while": "studio = preview"
+  },
+  "dialog": {
+   "type": "enum",
+   "values": [
+    "none",
+    "tool",
+    "param",
+    "env",
+    "tag"
+   ],
+   "lives_while": "studio = editing"
+  },
+  "tool_name": {
+   "type": "text",
+   "lives_while": "dialog = tool"
+  },
+  "param_required": {
+   "type": "bool",
+   "lives_while": "dialog = param"
+  },
+  "env_required": {
+   "type": "bool",
+   "lives_while": "dialog = env"
+  },
+  "door": {
+   "type": "enum",
+   "values": [
+    "closed",
+    "open",
+    "loaded",
+    "not_loaded"
+   ],
+   "lives_while": null
+  },
+  "skill_md": {
+   "type": "text",
+   "lives_while": "door = open"
+  },
+  "source_url": {
+   "type": "text",
+   "lives_while": "door = open"
+  },
+  "source_open": {
+   "type": "bool",
+   "lives_while": "door = open"
+  },
+  "import_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "declined",
+    "unknown"
+   ],
+   "lives_while": "door = open"
+  },
+  "remove_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "declined",
+    "unknown"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "held": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "held.answer = listed or not held.rows"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/system/adapters/imported-skills"
+   }
+  },
+  "scan": {
+   "of": [
+    "skill_md",
+    "source_url"
+   ],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "previewed",
+      "refused",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    },
+    "report": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "safe": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "findings": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "scan.answer = previewed or not (scan.report or scan.safe or scan.findings)",
+    "scan.report or not (scan.safe or scan.findings)",
+    "scan.safe or scan.findings or not scan.report"
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/adapters/import-skill/preview"
+   }
+  },
+  "check": {
+   "of": [
+    "draft"
+   ],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "checked",
+      "refused",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    },
+    "safe": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "errors": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "check.answer = checked or not (check.safe or check.errors)"
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/adapters/import-skill/validate"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "editing": "studio = editing",
+  "free": "studio = editing and door = closed and dialog = none",
+  "listed": "held = ok and held.answer = listed",
+  "has_rows": "held = ok and held.answer = listed and held.rows",
+  "reviewing": "door = open and scan = ok and scan.answer = previewed",
+  "pasting": "door = open and not reviewing",
+  "checked": "studio = checking and check = ok and check.answer = checked",
+  "check_off": "studio = checking and (check = failed or (check = ok and check.answer != checked))"
+ },
+ "writes": {
+  "import_door": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "skill_md",
+    "source_url"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "door_import",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_skills_door_import"
+     },
+     "shows": [
+      "skill_md",
+      "source_url"
+     ],
+     "sent_from": "action",
+     "present": "reviewing",
+     "enabled": "scan.report and scan.safe",
+     "per": null
+    }
+   ],
+   "observed_by": "held",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/adapters/import-skill"
+   }
+  },
+  "import_studio": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "draft"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "confirm_import",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_skills_confirm_import"
+     },
+     "shows": [
+      "draft"
+     ],
+     "sent_from": "action",
+     "present": "checked",
+     "enabled": "check.safe",
+     "per": null
+    }
+   ],
+   "observed_by": "held",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/adapters/import-skill"
+   }
+  },
+  "remove": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "remove",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_skills_remove",
+      "fact_1": "sheet_skills_remove__fact_1",
+      "fact_2": "sheet_skills_remove__fact_2",
+      "fact_3": "sheet_skills_remove__fact_3",
+      "note": "sheet_skills_remove__note",
+      "confirm": "sheet_skills_remove__confirm",
+      "cancel": "sheet_skills_remove__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "has_rows",
+     "opened_by": [
+      {
+       "id": "remove_open",
+       "present": "free and has_rows",
+       "enabled": null,
+       "per": "skill",
+       "tags": {
+        "root": "btn_skills_remove_open.<skill>"
+       }
+      }
+     ]
+    }
+   ],
+   "observed_by": "held",
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/system/adapters/imported-skills/{}"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "studio",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "editing",
+   "tags": {
+    "root": "card_skills_studio"
+   }
+  },
+  {
+   "id": "held_section",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "editing",
+   "tags": {
+    "root": "card_skills_held_section"
+   }
+  },
+  {
+   "id": "held_list",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "held"
+   },
+   "per": null,
+   "present": "editing",
+   "tags": {
+    "root": "state_skills_held_list",
+    "idle": "state_skills_held_list__idle",
+    "loading": "state_skills_held_list__loading",
+    "error": "state_skills_held_list__error",
+    "refused": "state_skills_held_list__refused",
+    "not_on_this_node": "state_skills_held_list__not_on_this_node",
+    "empty": "state_skills_held_list__empty",
+    "populated": "state_skills_held_list__populated"
+   },
+   "states": {
+    "idle": "held = idle",
+    "loading": "held = pending",
+    "error": "held = failed",
+    "refused": "held = ok and held.answer = refused",
+    "not_on_this_node": "held = ok and held.answer = not_here",
+    "empty": "listed and not held.rows",
+    "populated": "has_rows"
+   }
+  },
+  {
+   "id": "skill",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "held"
+   },
+   "per": "skill",
+   "present": "editing and has_rows",
+   "tags": {
+    "root": "row_skills_skill.<skill>"
+   }
+  },
+  {
+   "id": "remove_declined",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "editing and remove_result = declined",
+   "tags": {
+    "root": "txt_skills_remove_declined"
+   }
+  },
+  {
+   "id": "remove_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "editing and remove_result = unknown",
+   "tags": {
+    "root": "txt_skills_remove_unknown"
+   }
+  },
+  {
+   "id": "metadata",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "editing",
+   "tags": {
+    "root": "card_skills_metadata"
+   }
+  },
+  {
+   "id": "name",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "draft"
+   },
+   "per": null,
+   "present": "editing",
+   "tags": {
+    "root": "input_skills_name"
+   }
+  },
+  {
+   "id": "description",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "editing",
+   "tags": {
+    "root": "input_skills_description"
+   }
+  },
+  {
+   "id": "version",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "editing",
+   "tags": {
+    "root": "input_skills_version"
+   }
+  },
+  {
+   "id": "tags",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "editing",
+   "tags": {
+    "root": "card_skills_tags"
+   }
+  },
+  {
+   "id": "tools_card",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "editing",
+   "tags": {
+    "root": "card_skills_tools_card"
+   }
+  },
+  {
+   "id": "tool",
+   "primitive": "ItemRow",
+   "bound_to": null,
+   "per": "tool",
+   "present": "editing and tools",
+   "tags": {
+    "root": "row_skills_tool.<tool>"
+   }
+  },
+  {
+   "id": "env_card",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "editing",
+   "tags": {
+    "root": "card_skills_env_card"
+   }
+  },
+  {
+   "id": "binaries_card",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "editing",
+   "tags": {
+    "root": "card_skills_binaries_card"
+   }
+  },
+  {
+   "id": "instructions_card",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "editing",
+   "tags": {
+    "root": "card_skills_instructions_card"
+   }
+  },
+  {
+   "id": "instructions",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "editing",
+   "tags": {
+    "root": "input_skills_instructions"
+   }
+  },
+  {
+   "id": "tool_dialog",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "dialog = tool",
+   "tags": {
+    "root": "card_skills_tool_dialog"
+   }
+  },
+  {
+   "id": "tool_name_field",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "tool_name"
+   },
+   "per": null,
+   "present": "dialog = tool",
+   "tags": {
+    "root": "input_skills_tool_name_field"
+   }
+  },
+  {
+   "id": "tool_description",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "dialog = tool",
+   "tags": {
+    "root": "input_skills_tool_description"
+   }
+  },
+  {
+   "id": "tool_cost",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "dialog = tool",
+   "tags": {
+    "root": "input_skills_tool_cost"
+   }
+  },
+  {
+   "id": "tool_when",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "dialog = tool",
+   "tags": {
+    "root": "input_skills_tool_when"
+   }
+  },
+  {
+   "id": "param_dialog",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "dialog = param",
+   "tags": {
+    "root": "card_skills_param_dialog"
+   }
+  },
+  {
+   "id": "param_name",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "dialog = param",
+   "tags": {
+    "root": "input_skills_param_name"
+   }
+  },
+  {
+   "id": "param_type",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "dialog = param",
+   "tags": {
+    "root": "input_skills_param_type"
+   }
+  },
+  {
+   "id": "param_description",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "dialog = param",
+   "tags": {
+    "root": "input_skills_param_description"
+   }
+  },
+  {
+   "id": "param_default",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "dialog = param",
+   "tags": {
+    "root": "input_skills_param_default"
+   }
+  },
+  {
+   "id": "param_required_box",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "param_required"
+   },
+   "per": null,
+   "present": "dialog = param",
+   "tags": {
+    "root": "opt_skills_param_required_box.true"
+   }
+  },
+  {
+   "id": "env_dialog",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "dialog = env",
+   "tags": {
+    "root": "card_skills_env_dialog"
+   }
+  },
+  {
+   "id": "env_name",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "dialog = env",
+   "tags": {
+    "root": "input_skills_env_name"
+   }
+  },
+  {
+   "id": "env_description",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "dialog = env",
+   "tags": {
+    "root": "input_skills_env_description"
+   }
+  },
+  {
+   "id": "env_default",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "dialog = env",
+   "tags": {
+    "root": "input_skills_env_default"
+   }
+  },
+  {
+   "id": "env_required_box",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "env_required"
+   },
+   "per": null,
+   "present": "dialog = env",
+   "tags": {
+    "root": "opt_skills_env_required_box.true"
+   }
+  },
+  {
+   "id": "tag_dialog",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "dialog = tag",
+   "tags": {
+    "root": "card_skills_tag_dialog"
+   }
+  },
+  {
+   "id": "tag_field",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "dialog = tag",
+   "tags": {
+    "root": "input_skills_tag_field"
+   }
+  },
+  {
+   "id": "preview_tab",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "tab"
+   },
+   "per": null,
+   "present": "studio = preview",
+   "tags": {
+    "root": "opt_skills_preview_tab.security"
+   }
+  },
+  {
+   "id": "report",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "check"
+   },
+   "per": null,
+   "present": "studio = checking",
+   "tags": {
+    "root": "state_skills_report",
+    "loading": "state_skills_report__loading",
+    "error": "state_skills_report__error",
+    "refused": "state_skills_report__refused",
+    "not_on_this_node": "state_skills_report__not_on_this_node",
+    "populated": "state_skills_report__populated"
+   },
+   "states": {
+    "loading": "check = pending",
+    "error": "check = failed",
+    "refused": "check = ok and check.answer = refused",
+    "not_on_this_node": "check = ok and check.answer = not_here",
+    "populated": "check = ok and check.answer = checked"
+   }
+  },
+  {
+   "id": "check_error",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "check"
+   },
+   "per": "error",
+   "present": "checked and check.errors",
+   "tags": {
+    "root": "row_skills_check_error.<error>"
+   }
+  },
+  {
+   "id": "studio_loaded",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "studio = loaded",
+   "tags": {
+    "root": "txt_skills_studio_loaded"
+   }
+  },
+  {
+   "id": "studio_not_loaded",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "studio = not_loaded",
+   "tags": {
+    "root": "txt_skills_studio_not_loaded"
+   }
+  },
+  {
+   "id": "studio_declined",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "studio = declined",
+   "tags": {
+    "root": "txt_skills_studio_declined"
+   }
+  },
+  {
+   "id": "studio_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "studio = unknown",
+   "tags": {
+    "root": "txt_skills_studio_unknown"
+   }
+  },
+  {
+   "id": "scan_state",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "scan"
+   },
+   "per": null,
+   "present": "door = open",
+   "tags": {
+    "root": "state_skills_scan_state",
+    "idle": "state_skills_scan_state__idle",
+    "loading": "state_skills_scan_state__loading",
+    "error": "state_skills_scan_state__error",
+    "refused": "state_skills_scan_state__refused",
+    "not_on_this_node": "state_skills_scan_state__not_on_this_node",
+    "populated": "state_skills_scan_state__populated"
+   },
+   "states": {
+    "idle": "scan = idle",
+    "loading": "scan = pending",
+    "error": "scan = failed",
+    "refused": "scan = ok and scan.answer = refused",
+    "not_on_this_node": "scan = ok and scan.answer = not_here",
+    "populated": "reviewing"
+   }
+  },
+  {
+   "id": "paste_text",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "skill_md"
+   },
+   "per": null,
+   "present": "pasting",
+   "tags": {
+    "root": "input_skills_paste_text"
+   }
+  },
+  {
+   "id": "source",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "source_url"
+   },
+   "per": null,
+   "present": "pasting and source_open",
+   "tags": {
+    "root": "input_skills_source"
+   }
+  },
+  {
+   "id": "review_card",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "scan"
+   },
+   "per": "card",
+   "present": "reviewing",
+   "tags": {
+    "root": "card_skills_review_card.<card>"
+   }
+  },
+  {
+   "id": "verdict",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "scan"
+   },
+   "per": null,
+   "present": "reviewing and scan.report",
+   "tags": {
+    "root": "txt_skills_verdict"
+   }
+  },
+  {
+   "id": "finding",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "scan"
+   },
+   "per": "finding",
+   "present": "reviewing and scan.report and scan.findings",
+   "tags": {
+    "root": "row_skills_finding.<finding>"
+   }
+  },
+  {
+   "id": "scan_missing",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "scan"
+   },
+   "per": null,
+   "present": "reviewing and not scan.report",
+   "tags": {
+    "root": "txt_skills_scan_missing"
+   }
+  },
+  {
+   "id": "import_declined",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "door = open and import_result = declined",
+   "tags": {
+    "root": "txt_skills_import_declined"
+   }
+  },
+  {
+   "id": "import_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "door = open and import_result = unknown",
+   "tags": {
+    "root": "txt_skills_import_unknown"
+   }
+  },
+  {
+   "id": "door_loaded",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "door = loaded",
+   "tags": {
+    "root": "txt_skills_door_loaded"
+   }
+  },
+  {
+   "id": "door_not_loaded",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "door = not_loaded",
+   "tags": {
+    "root": "txt_skills_door_not_loaded"
+   }
+  }
+ ]
+}

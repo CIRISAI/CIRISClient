@@ -1,0 +1,1166 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-020",
+ "surface": "adapters",
+ "registry_draft": 7,
+ "sum_of_part_states": 73074,
+ "distinct_states": null,
+ "parts": {
+  "connectors": 5184,
+  "page": 37440,
+  "sheets": 20082,
+  "wizard": 10368
+ },
+ "crossings": [
+  "act_result",
+  "adapters",
+  "at",
+  "connectors",
+  "dialog",
+  "tested",
+  "wizard_error"
+ ],
+ "context": [],
+ "locals": {
+  "expanded": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "dialog": {
+   "type": "enum",
+   "values": [
+    "closed",
+    "menu",
+    "wizard"
+   ],
+   "lives_while": null
+  },
+  "act_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "reload_declined",
+    "reload_unknown",
+    "remove_declined",
+    "remove_unknown"
+   ],
+   "lives_while": null
+  },
+  "tested": {
+   "type": "enum",
+   "values": [
+    "none",
+    "passed",
+    "failing",
+    "skipped",
+    "declined",
+    "unknown"
+   ],
+   "lives_while": null
+  },
+  "conn_removal": {
+   "type": "enum",
+   "values": [
+    "none",
+    "declined",
+    "unknown"
+   ],
+   "lives_while": null
+  },
+  "at": {
+   "type": "enum",
+   "values": [
+    "catalog",
+    "none",
+    "discovery",
+    "discovery_empty",
+    "oauth",
+    "device_auth",
+    "select",
+    "confirm",
+    "input",
+    "ready"
+   ],
+   "lives_while": "dialog = wizard"
+  },
+  "wizard_error": {
+   "type": "enum",
+   "values": [
+    "none",
+    "declined",
+    "unknown"
+   ],
+   "lives_while": "dialog = wizard"
+  }
+ },
+ "reads": {
+  "adapters": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "reauth": {
+     "type": "enum",
+     "values": [
+      "none",
+      "offered",
+      "needed"
+     ]
+    }
+   },
+   "where": [
+    "adapters.answer = listed or not adapters.rows",
+    "adapters.rows or adapters.reauth = none"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/system/adapters"
+   }
+  },
+  "detail": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "read",
+      "gone",
+      "refused"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    },
+    "services": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "tools": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "metrics": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "detail.answer = read or (not detail.services and not detail.tools and not detail.metrics)"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/system/adapters/{}"
+   }
+  },
+  "connectors": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "admin_only",
+      "refused",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "connectors.answer = listed or not connectors.rows"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/connectors"
+   }
+  },
+  "types": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "admin_only",
+      "refused",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "setup": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "types.answer = listed or (not types.rows and not types.setup)",
+    "types.rows or not types.setup"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/system/adapters/loadable"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "page_open": "dialog = closed",
+  "listed": "adapters = ok and adapters.answer = listed",
+  "has_rows": "adapters = ok and adapters.answer = listed and adapters.rows",
+  "not_here": "adapters = ok and adapters.answer = not_here",
+  "detail_read": "detail = ok and detail.answer = read",
+  "conn_shown": "adapters in [ok, failed]",
+  "conn_rows": "adapters in [ok, failed] and connectors = ok and connectors.answer = listed and connectors.rows",
+  "in_wizard": "dialog = wizard",
+  "on_catalog": "dialog = wizard and at = catalog",
+  "types_rows": "types = ok and types.answer = listed and types.rows",
+  "in_session": "dialog = wizard and at in [discovery, discovery_empty, oauth, device_auth, select, confirm, input, ready]"
+ },
+ "writes": {
+  "reload": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "reload",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_adapters_reload.<adapter>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "has_rows and page_open",
+     "enabled": null,
+     "per": "adapter"
+    }
+   ],
+   "observed_by": "adapters",
+   "via": {
+    "verb": "PUT",
+    "path": "/v1/system/adapters/{}/reload"
+   }
+  },
+  "remove": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "remove_adapter",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_adapters_remove_adapter",
+      "fact_1": "sheet_adapters_remove_adapter__fact_1",
+      "fact_2": "sheet_adapters_remove_adapter__fact_2",
+      "fact_3": "sheet_adapters_remove_adapter__fact_3",
+      "note": "sheet_adapters_remove_adapter__note",
+      "confirm": "sheet_adapters_remove_adapter__confirm",
+      "cancel": "sheet_adapters_remove_adapter__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "has_rows",
+     "opened_by": [
+      {
+       "id": "remove",
+       "present": "has_rows and page_open",
+       "enabled": null,
+       "per": "adapter",
+       "tags": {
+        "root": "btn_adapters_remove.<adapter>"
+       }
+      }
+     ]
+    }
+   ],
+   "observed_by": "adapters",
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/system/adapters/{}"
+   }
+  },
+  "connector_test": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "connector_test",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_adapters_connector_test.<connector>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "conn_rows and page_open",
+     "enabled": "connector_test != pending",
+     "per": "connector"
+    }
+   ],
+   "observed_by": "connectors",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/connectors/{}/test"
+   },
+   "in_flight": true
+  },
+  "connector_remove": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "remove_connector",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_adapters_remove_connector",
+      "fact_1": "sheet_adapters_remove_connector__fact_1",
+      "fact_2": "sheet_adapters_remove_connector__fact_2",
+      "fact_3": "sheet_adapters_remove_connector__fact_3",
+      "note": "sheet_adapters_remove_connector__note",
+      "confirm": "sheet_adapters_remove_connector__confirm",
+      "cancel": "sheet_adapters_remove_connector__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "conn_rows",
+     "opened_by": [
+      {
+       "id": "connector_remove",
+       "present": "conn_rows and page_open",
+       "enabled": null,
+       "per": "connector",
+       "tags": {
+        "root": "btn_adapters_connector_remove.<connector>"
+       }
+      }
+     ]
+    }
+   ],
+   "observed_by": "connectors",
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/connectors/{}"
+   }
+  },
+  "load": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "pick_load",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_adapters_pick_load.<type>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "on_catalog and types_rows and not types.setup",
+     "enabled": null,
+     "per": "type"
+    }
+   ],
+   "observed_by": "adapters",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/adapters/{}"
+   }
+  },
+  "start": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "pick_setup",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_adapters_pick_setup.<type>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "on_catalog and types_rows and types.setup",
+     "enabled": null,
+     "per": "type"
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/adapters/{}/configure/start"
+   }
+  },
+  "restart": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "reauth",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_adapters_reauth.<adapter>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "has_rows and page_open and adapters.reauth in [offered, needed]",
+     "enabled": null,
+     "per": "adapter"
+    },
+    {
+     "id": "edit_config",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_adapters_edit_config.<adapter>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "has_rows and page_open and expanded",
+     "enabled": null,
+     "per": "adapter"
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/adapters/{}/configure/start"
+   }
+  },
+  "step": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "discovered",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_adapters_discovered.<item>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "in_wizard and at = discovery",
+     "enabled": null,
+     "per": "item"
+    },
+    {
+     "id": "rescan",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_adapters_rescan"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "in_wizard and at = discovery_empty",
+     "enabled": null,
+     "per": null
+    },
+    {
+     "id": "apply",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_adapters_apply"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "in_wizard and at = confirm",
+     "enabled": null,
+     "per": null
+    },
+    {
+     "id": "choose_next",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_adapters_choose_next"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "in_wizard and at = select",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/adapters/configure/{}/step"
+   }
+  },
+  "authorize": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "sign_in",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_adapters_sign_in"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "in_wizard and at in [oauth, device_auth] and authorize != pending",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/adapters/configure/{}/step"
+   },
+   "in_flight": true,
+   "stop": {
+    "id": "stop_sign_in",
+    "present": "in_wizard and authorize = pending",
+    "tags": {
+     "root": "btn_adapters_stop_sign_in"
+    },
+    "leaves": "nothing"
+   }
+  },
+  "complete": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "discovered",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_adapters_discovered.<item>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "in_wizard and at = discovery",
+     "enabled": null,
+     "per": "item"
+    },
+    {
+     "id": "rescan",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_adapters_rescan"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "in_wizard and at = discovery_empty",
+     "enabled": null,
+     "per": null
+    },
+    {
+     "id": "finish",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_adapters_finish"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "in_wizard and at = ready",
+     "enabled": null,
+     "per": null
+    },
+    {
+     "id": "apply",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_adapters_apply"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "in_wizard and at = confirm",
+     "enabled": null,
+     "per": null
+    },
+    {
+     "id": "choose_next",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_adapters_choose_next"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "in_wizard and at = select",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "adapters",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/adapters/configure/{}/complete"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "count",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "adapters"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "stat_adapters_count"
+   },
+   "shown": "listed",
+   "sent": null
+  },
+  {
+   "id": "list",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "adapters"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_adapters_list",
+    "idle": "state_adapters_list__idle",
+    "loading": "state_adapters_list__loading",
+    "error": "state_adapters_list__error",
+    "refused": "state_adapters_list__refused",
+    "not_on_this_node": "state_adapters_list__not_on_this_node",
+    "empty": "state_adapters_list__empty",
+    "populated": "state_adapters_list__populated"
+   },
+   "states": {
+    "idle": "adapters = idle",
+    "loading": "adapters = pending",
+    "error": "adapters = failed",
+    "refused": "adapters = ok and adapters.answer = refused",
+    "not_on_this_node": "not_here",
+    "empty": "listed and not adapters.rows",
+    "populated": "has_rows"
+   }
+  },
+  {
+   "id": "adapter",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "adapters"
+   },
+   "per": "adapter",
+   "present": "has_rows",
+   "tags": {
+    "root": "row_adapters_adapter.<adapter>"
+   }
+  },
+  {
+   "id": "adapter_state",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "adapters"
+   },
+   "per": "adapter",
+   "present": "has_rows",
+   "tags": {
+    "root": "chip_adapters_adapter_state.<adapter>"
+   }
+  },
+  {
+   "id": "reauth_needed",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "adapters"
+   },
+   "per": "adapter",
+   "present": "has_rows and adapters.reauth = needed",
+   "tags": {
+    "root": "txt_adapters_reauth_needed.<adapter>"
+   }
+  },
+  {
+   "id": "detail",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": "adapter",
+   "present": "has_rows and expanded",
+   "tags": {
+    "root": "state_adapters_detail.<adapter>",
+    "idle": "state_adapters_detail__idle.<adapter>",
+    "loading": "state_adapters_detail__loading.<adapter>",
+    "error": "state_adapters_detail__error.<adapter>",
+    "refused": "state_adapters_detail__refused.<adapter>",
+    "gone": "state_adapters_detail__gone.<adapter>",
+    "populated": "state_adapters_detail__populated.<adapter>"
+   },
+   "states": {
+    "idle": "detail = idle",
+    "loading": "detail = pending",
+    "error": "detail = failed",
+    "refused": "detail = ok and detail.answer = refused",
+    "gone": "detail = ok and detail.answer = gone",
+    "populated": "detail_read"
+   }
+  },
+  {
+   "id": "services",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": "adapter",
+   "present": "has_rows and expanded and detail_read and detail.services",
+   "tags": {
+    "root": "txt_adapters_services.<adapter>"
+   }
+  },
+  {
+   "id": "services_none",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": "adapter",
+   "present": "has_rows and expanded and detail_read and not detail.services",
+   "tags": {
+    "root": "txt_adapters_services_none.<adapter>"
+   }
+  },
+  {
+   "id": "tools",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": "adapter",
+   "present": "has_rows and expanded and detail_read and detail.tools",
+   "tags": {
+    "root": "txt_adapters_tools.<adapter>"
+   }
+  },
+  {
+   "id": "tools_none",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": "adapter",
+   "present": "has_rows and expanded and detail_read and not detail.tools",
+   "tags": {
+    "root": "txt_adapters_tools_none.<adapter>"
+   }
+  },
+  {
+   "id": "activity",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": "adapter",
+   "present": "has_rows and expanded and detail_read and detail.metrics",
+   "tags": {
+    "root": "stat_adapters_activity.<adapter>"
+   },
+   "shown": "detail_read",
+   "sent": null
+  },
+  {
+   "id": "reload_declined",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "act_result = reload_declined",
+   "tags": {
+    "root": "txt_adapters_reload_declined"
+   }
+  },
+  {
+   "id": "reload_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "act_result = reload_unknown",
+   "tags": {
+    "root": "txt_adapters_reload_unknown"
+   }
+  },
+  {
+   "id": "remove_declined",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "act_result = remove_declined",
+   "tags": {
+    "root": "txt_adapters_remove_declined"
+   }
+  },
+  {
+   "id": "remove_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "act_result = remove_unknown",
+   "tags": {
+    "root": "txt_adapters_remove_unknown"
+   }
+  },
+  {
+   "id": "connectors_section",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "conn_shown",
+   "tags": {
+    "root": "card_adapters_connectors_section"
+   }
+  },
+  {
+   "id": "connectors",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "connectors"
+   },
+   "per": null,
+   "present": "conn_shown",
+   "tags": {
+    "root": "state_adapters_connectors",
+    "idle": "state_adapters_connectors__idle",
+    "loading": "state_adapters_connectors__loading",
+    "error": "state_adapters_connectors__error",
+    "refused": "state_adapters_connectors__refused",
+    "not_on_this_node": "state_adapters_connectors__not_on_this_node",
+    "empty": "state_adapters_connectors__empty",
+    "populated": "state_adapters_connectors__populated"
+   },
+   "states": {
+    "idle": "connectors = idle",
+    "loading": "connectors = pending",
+    "error": "connectors = failed",
+    "refused": "connectors = ok and connectors.answer in [admin_only, refused]",
+    "not_on_this_node": "connectors = ok and connectors.answer = not_here",
+    "empty": "connectors = ok and connectors.answer = listed and not connectors.rows",
+    "populated": "connectors = ok and connectors.answer = listed and connectors.rows"
+   }
+  },
+  {
+   "id": "connector",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "connectors"
+   },
+   "per": "connector",
+   "present": "conn_rows",
+   "tags": {
+    "root": "row_adapters_connector.<connector>"
+   }
+  },
+  {
+   "id": "standing",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "connectors"
+   },
+   "per": "connector",
+   "present": "conn_rows",
+   "tags": {
+    "root": "txt_adapters_standing.<connector>"
+   }
+  },
+  {
+   "id": "grant",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "connectors"
+   },
+   "per": "connector",
+   "present": "conn_rows",
+   "tags": {
+    "root": "txt_adapters_grant.<connector>"
+   }
+  },
+  {
+   "id": "delegation",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "connectors"
+   },
+   "per": "connector",
+   "present": "conn_rows",
+   "tags": {
+    "root": "txt_adapters_delegation.<connector>"
+   }
+  },
+  {
+   "id": "testing",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "connector_test"
+   },
+   "per": "connector",
+   "present": "conn_rows and connector_test = pending",
+   "tags": {
+    "root": "txt_adapters_testing.<connector>"
+   }
+  },
+  {
+   "id": "test_result",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": "connector",
+   "present": "conn_rows and tested != none and connector_test != pending",
+   "tags": {
+    "root": "txt_adapters_test_result.<connector>"
+   }
+  },
+  {
+   "id": "connector_remove_declined",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": "connector",
+   "present": "conn_rows and conn_removal = declined",
+   "tags": {
+    "root": "txt_adapters_connector_remove_declined.<connector>"
+   }
+  },
+  {
+   "id": "connector_remove_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": "connector",
+   "present": "conn_rows and conn_removal = unknown",
+   "tags": {
+    "root": "txt_adapters_connector_remove_unknown.<connector>"
+   }
+  },
+  {
+   "id": "add_menu",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "dialog = menu",
+   "tags": {
+    "root": "card_adapters_add_menu"
+   }
+  },
+  {
+   "id": "wizard",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "in_wizard",
+   "tags": {
+    "root": "card_adapters_wizard"
+   }
+  },
+  {
+   "id": "types",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "types"
+   },
+   "per": null,
+   "present": "on_catalog",
+   "tags": {
+    "root": "state_adapters_types",
+    "idle": "state_adapters_types__idle",
+    "loading": "state_adapters_types__loading",
+    "error": "state_adapters_types__error",
+    "refused": "state_adapters_types__refused",
+    "not_on_this_node": "state_adapters_types__not_on_this_node",
+    "empty": "state_adapters_types__empty",
+    "populated": "state_adapters_types__populated"
+   },
+   "states": {
+    "idle": "types = idle",
+    "loading": "types = pending",
+    "error": "types = failed",
+    "refused": "types = ok and types.answer in [admin_only, refused]",
+    "not_on_this_node": "types = ok and types.answer = not_here",
+    "empty": "types = ok and types.answer = listed and not types.rows",
+    "populated": "types_rows"
+   }
+  },
+  {
+   "id": "wizard_declined",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "in_wizard and wizard_error = declined",
+   "tags": {
+    "root": "txt_adapters_wizard_declined"
+   }
+  },
+  {
+   "id": "wizard_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "in_wizard and wizard_error = unknown",
+   "tags": {
+    "root": "txt_adapters_wizard_unknown"
+   }
+  },
+  {
+   "id": "nothing_found",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "in_wizard and at = discovery_empty",
+   "tags": {
+    "root": "txt_adapters_nothing_found"
+   }
+  },
+  {
+   "id": "manual_url",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "in_wizard and at in [discovery, discovery_empty]",
+   "tags": {
+    "root": "input_adapters_manual_url"
+   }
+  },
+  {
+   "id": "waiting",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "authorize"
+   },
+   "per": null,
+   "present": "in_wizard and authorize = pending",
+   "tags": {
+    "root": "txt_adapters_waiting"
+   }
+  },
+  {
+   "id": "user_code",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "authorize"
+   },
+   "per": null,
+   "present": "in_wizard and at = device_auth and authorize = pending",
+   "tags": {
+    "root": "txt_adapters_user_code"
+   }
+  },
+  {
+   "id": "options",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "in_wizard and at = select",
+   "tags": {
+    "root": "txt_adapters_options"
+   }
+  },
+  {
+   "id": "collected",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "in_wizard and at = confirm",
+   "tags": {
+    "root": "txt_adapters_collected"
+   }
+  },
+  {
+   "id": "config_field",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": "field",
+   "present": "in_wizard and at = input",
+   "tags": {
+    "root": "input_adapters_config_field.<field>"
+   }
+  },
+  {
+   "id": "signed_in",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "in_wizard and at = ready",
+   "tags": {
+    "root": "txt_adapters_signed_in"
+   }
+  }
+ ]
+}
