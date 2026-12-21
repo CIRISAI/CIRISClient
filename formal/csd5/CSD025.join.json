@@ -1,0 +1,678 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-025",
+ "surface": "system",
+ "registry_draft": 7,
+ "distinct_states": 30326,
+ "context": [
+  "mode"
+ ],
+ "locals": {},
+ "reads": {
+  "node_state": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "planes",
+      "composed",
+      "declined"
+     ]
+    },
+    "unreadable": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "trace": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "ingest": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "uncomputed": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "carriage": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "receive": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "signals": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "absent": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "node_state.answer = planes or not node_state.unreadable",
+    "node_state.answer = composed or not (node_state.trace or node_state.ingest or node_state.uncomputed or node_state.carriage or node_state.receive or node_state.signals or node_state.absent)"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/node/state"
+   }
+  },
+  "health": {
+   "of": [],
+   "carries": {
+    "cognitive": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/system/health"
+   }
+  },
+  "telemetry": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "read",
+      "refused",
+      "declined",
+      "limited",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    },
+    "cognitive": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "telemetry.answer = read or not telemetry.cognitive"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/telemetry/overview"
+   }
+  },
+  "channels": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "declined",
+      "limited",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/agent/channels"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "state_drawn": "node_state = ok and node_state.answer in [planes, composed]",
+  "planes": "node_state = ok and node_state.answer = planes",
+  "composed": "node_state = ok and node_state.answer = composed",
+  "agent_read": "mode = agent and telemetry = ok and telemetry.answer = read",
+  "channels_listed": "mode = agent and telemetry = ok and telemetry.answer = read and channels = ok and channels.answer = listed",
+  "data_out": "health = pending or telemetry = pending or channels = pending"
+ },
+ "writes": {},
+ "drawn": [
+  {
+   "id": "node_state",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "node_state"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_system_node_state",
+    "idle": "state_system_node_state__idle",
+    "loading": "state_system_node_state__loading",
+    "error": "state_system_node_state__error",
+    "refused": "state_system_node_state__refused",
+    "populated": "state_system_node_state__populated"
+   },
+   "states": {
+    "idle": "node_state = idle",
+    "loading": "node_state = pending",
+    "error": "node_state = failed",
+    "refused": "node_state = ok and node_state.answer = declined",
+    "populated": "state_drawn"
+   }
+  },
+  {
+   "id": "plane",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "node_state"
+   },
+   "per": "block",
+   "present": "planes",
+   "tags": {
+    "root": "card_system_plane.<block>"
+   }
+  },
+  {
+   "id": "plane_facts",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "node_state"
+   },
+   "per": "block",
+   "present": "planes and not node_state.unreadable",
+   "tags": {
+    "root": "txt_system_plane_facts.<block>"
+   }
+  },
+  {
+   "id": "plane_unreadable",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "node_state"
+   },
+   "per": "block",
+   "present": "planes and node_state.unreadable",
+   "tags": {
+    "root": "txt_system_plane_unreadable.<block>"
+   }
+  },
+  {
+   "id": "headline",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "node_state"
+   },
+   "per": null,
+   "present": "composed",
+   "tags": {
+    "root": "card_system_headline"
+   }
+  },
+  {
+   "id": "band",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "node_state"
+   },
+   "per": null,
+   "present": "composed",
+   "tags": {
+    "root": "chip_system_band"
+   }
+  },
+  {
+   "id": "trace",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "node_state"
+   },
+   "per": null,
+   "present": "composed and node_state.trace",
+   "tags": {
+    "root": "card_system_trace"
+   }
+  },
+  {
+   "id": "trace_standing",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "node_state"
+   },
+   "per": null,
+   "present": "composed and node_state.trace",
+   "tags": {
+    "root": "chip_system_trace_standing"
+   }
+  },
+  {
+   "id": "trace_absent",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "node_state"
+   },
+   "per": null,
+   "present": "composed and not node_state.trace",
+   "tags": {
+    "root": "txt_system_trace_absent"
+   }
+  },
+  {
+   "id": "ingest",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "node_state"
+   },
+   "per": null,
+   "present": "composed and node_state.ingest",
+   "tags": {
+    "root": "card_system_ingest"
+   }
+  },
+  {
+   "id": "ingest_standing",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "node_state"
+   },
+   "per": null,
+   "present": "composed and node_state.ingest",
+   "tags": {
+    "root": "chip_system_ingest_standing"
+   }
+  },
+  {
+   "id": "ingest_absent",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "node_state"
+   },
+   "per": null,
+   "present": "composed and not node_state.ingest",
+   "tags": {
+    "root": "txt_system_ingest_absent"
+   }
+  },
+  {
+   "id": "uncomputed",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "node_state"
+   },
+   "per": null,
+   "present": "composed and node_state.uncomputed",
+   "tags": {
+    "root": "card_system_uncomputed"
+   }
+  },
+  {
+   "id": "carriage",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "node_state"
+   },
+   "per": null,
+   "present": "composed and node_state.carriage",
+   "tags": {
+    "root": "card_system_carriage"
+   }
+  },
+  {
+   "id": "carriage_standing",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "node_state"
+   },
+   "per": null,
+   "present": "composed and node_state.carriage",
+   "tags": {
+    "root": "chip_system_carriage_standing"
+   }
+  },
+  {
+   "id": "receive",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "node_state"
+   },
+   "per": null,
+   "present": "composed and node_state.receive",
+   "tags": {
+    "root": "card_system_receive"
+   }
+  },
+  {
+   "id": "receive_standing",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "node_state"
+   },
+   "per": null,
+   "present": "composed and node_state.receive",
+   "tags": {
+    "root": "chip_system_receive_standing"
+   }
+  },
+  {
+   "id": "signals",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "node_state"
+   },
+   "per": null,
+   "present": "composed and node_state.signals",
+   "tags": {
+    "root": "card_system_signals"
+   }
+  },
+  {
+   "id": "signal",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "node_state"
+   },
+   "per": "signal",
+   "present": "composed and node_state.signals",
+   "tags": {
+    "root": "chip_system_signal.<signal>"
+   }
+  },
+  {
+   "id": "absent_sources",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "node_state"
+   },
+   "per": null,
+   "present": "composed and node_state.absent",
+   "tags": {
+    "root": "card_system_absent_sources"
+   }
+  },
+  {
+   "id": "health",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "health"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_system_health",
+    "idle": "state_system_health__idle",
+    "loading": "state_system_health__loading",
+    "error": "state_system_health__error",
+    "populated": "state_system_health__populated"
+   },
+   "states": {
+    "idle": "health = idle",
+    "loading": "health = pending",
+    "error": "health = failed",
+    "populated": "health = ok"
+   }
+  },
+  {
+   "id": "verdict",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "health"
+   },
+   "per": null,
+   "present": "health = ok",
+   "tags": {
+    "root": "chip_system_verdict"
+   }
+  },
+  {
+   "id": "uptime",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "telemetry"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "stat_system_uptime"
+   },
+   "shown": "agent_read",
+   "sent": null
+  },
+  {
+   "id": "agent_absent",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "mode = node",
+   "tags": {
+    "root": "txt_system_agent_absent"
+   }
+  },
+  {
+   "id": "agent",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "telemetry"
+   },
+   "per": null,
+   "present": "mode = agent",
+   "tags": {
+    "root": "state_system_agent",
+    "idle": "state_system_agent__idle",
+    "loading": "state_system_agent__loading",
+    "error": "state_system_agent__error",
+    "refused": "state_system_agent__refused",
+    "not_on_this_node": "state_system_agent__not_on_this_node",
+    "populated": "state_system_agent__populated"
+   },
+   "states": {
+    "idle": "telemetry = idle",
+    "loading": "telemetry = pending",
+    "error": "telemetry = failed",
+    "refused": "telemetry = ok and telemetry.answer in [refused, declined, limited]",
+    "not_on_this_node": "telemetry = ok and telemetry.answer = not_here",
+    "populated": "agent_read"
+   }
+  },
+  {
+   "id": "resources",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "telemetry"
+   },
+   "per": null,
+   "present": "agent_read",
+   "tags": {
+    "root": "card_system_resources"
+   }
+  },
+  {
+   "id": "cpu",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "telemetry"
+   },
+   "per": null,
+   "present": "agent_read",
+   "tags": {
+    "root": "stat_system_cpu"
+   },
+   "shown": "agent_read",
+   "sent": null
+  },
+  {
+   "id": "memory",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "telemetry"
+   },
+   "per": null,
+   "present": "agent_read",
+   "tags": {
+    "root": "stat_system_memory"
+   },
+   "shown": "agent_read",
+   "sent": null
+  },
+  {
+   "id": "disk",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "telemetry"
+   },
+   "per": null,
+   "present": "agent_read",
+   "tags": {
+    "root": "stat_system_disk"
+   },
+   "shown": "agent_read",
+   "sent": null
+  },
+  {
+   "id": "environmental",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "telemetry"
+   },
+   "per": null,
+   "present": "agent_read",
+   "tags": {
+    "root": "card_system_environmental"
+   }
+  },
+  {
+   "id": "carbon",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "telemetry"
+   },
+   "per": null,
+   "present": "agent_read",
+   "tags": {
+    "root": "stat_system_carbon"
+   },
+   "shown": "agent_read",
+   "sent": null
+  },
+  {
+   "id": "energy",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "telemetry"
+   },
+   "per": null,
+   "present": "agent_read",
+   "tags": {
+    "root": "stat_system_energy"
+   },
+   "shown": "agent_read",
+   "sent": null
+  },
+  {
+   "id": "cost",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "telemetry"
+   },
+   "per": null,
+   "present": "agent_read",
+   "tags": {
+    "root": "stat_system_cost"
+   },
+   "shown": "agent_read",
+   "sent": null
+  },
+  {
+   "id": "tokens_24h",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "telemetry"
+   },
+   "per": null,
+   "present": "agent_read",
+   "tags": {
+    "root": "stat_system_tokens_24h"
+   },
+   "shown": "agent_read",
+   "sent": null
+  },
+  {
+   "id": "tokens_hour",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "telemetry"
+   },
+   "per": null,
+   "present": "agent_read",
+   "tags": {
+    "root": "stat_system_tokens_hour"
+   },
+   "shown": "agent_read",
+   "sent": null
+  },
+  {
+   "id": "processor",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "telemetry"
+   },
+   "per": null,
+   "present": "agent_read",
+   "tags": {
+    "root": "card_system_processor"
+   }
+  },
+  {
+   "id": "cognitive_state",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "telemetry"
+   },
+   "per": null,
+   "present": "agent_read and (telemetry.cognitive or (health = ok and health.cognitive))",
+   "tags": {
+    "root": "chip_system_cognitive_state"
+   }
+  },
+  {
+   "id": "channels",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "channels"
+   },
+   "per": null,
+   "present": "agent_read",
+   "tags": {
+    "root": "state_system_channels",
+    "loading": "state_system_channels__loading",
+    "error": "state_system_channels__error",
+    "refused": "state_system_channels__refused",
+    "not_on_this_node": "state_system_channels__not_on_this_node",
+    "populated": "state_system_channels__populated"
+   },
+   "states": {
+    "loading": "channels = pending",
+    "error": "channels = failed",
+    "refused": "channels = ok and channels.answer in [refused, declined, limited]",
+    "not_on_this_node": "channels = ok and channels.answer = not_here",
+    "populated": "channels = ok and channels.answer = listed"
+   }
+  },
+  {
+   "id": "channel",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "channels"
+   },
+   "per": "channel",
+   "present": "channels_listed",
+   "tags": {
+    "root": "row_system_channel.<channel>"
+   }
+  }
+ ]
+}

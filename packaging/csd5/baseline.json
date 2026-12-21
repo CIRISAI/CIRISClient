@@ -147,12 +147,14 @@
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/ConstitutionalScreen.kt": 1
  },
  "inputs_without_via": {
+  "CSD-002": [],
   "CSD-003": [
    "read edition",
    "read family",
    "read halt",
    "read holders"
   ],
+  "CSD-004": [],
   "CSD-005": [],
   "CSD-006": [],
   "CSD-007": [
@@ -170,7 +172,18 @@
    "write resume",
    "write send"
   ],
+  "CSD-011": [],
   "CSD-012": [],
+  "CSD-013": [],
+  "CSD-014": [],
+  "CSD-015": [],
+  "CSD-016": [],
+  "CSD-020": [],
+  "CSD-022": [],
+  "CSD-024": [],
+  "CSD-025": [],
+  "CSD-026": [],
+  "CSD-027": [],
   "CSD-036": [
    "read agent_mode",
    "read aggregate",
@@ -190,6 +203,7 @@
    "write reset",
    "write wipe"
   ],
+  "CSD-044": [],
   "CSD-045": [
    "read standings",
    "write act"
@@ -255,6 +269,21 @@
   "CSD-149": []
  },
  "unclaimed_tags": {
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AdapterWizardDialog.kt": [
+   "btn_submit_manual_url"
+  ],
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/SkillStudioCards.kt": [
+   "item_env_var_$index"
+  ],
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/SkillStudioDialogs.kt": [
+   "btn_add_tag",
+   "btn_cancel_delete",
+   "btn_confirm_delete",
+   "btn_save_env",
+   "btn_save_param",
+   "dialog_confirm_delete",
+   "item_param_$index"
+  ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/primitives/ReceiptSheet.kt": [
    "btn_receipt_close",
    "receipt_act_unavailable",
@@ -452,8 +481,6 @@
    "btn_delete_traces_cancel",
    "btn_delete_traces_confirm",
    "btn_enable_accord",
-   "btn_reset_cancel",
-   "btn_reset_confirm",
    "btn_wipe_key_cancel",
    "btn_wipe_key_confirm",
    "delete_traces_fact_1",
@@ -468,6 +495,12 @@
    "wipe_key_fact_2",
    "wipe_key_fact_3",
    "wipe_key_note"
+  ],
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt": [
+   "btn_environment_back",
+   "domain_$domain",
+   "enrichment_header_$key",
+   "entity_${entity.entityId}"
   ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HouseholdsScreen.kt": [
    "btn_household_change_apply",
@@ -674,6 +707,28 @@
    "sheet_self_act",
    "text_reader_delegation_fallback",
    "text_reader_no_owner_delegation"
+  ],
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SessionsScreen.kt": [
+   "btn_cancel_session",
+   "btn_confirm_session",
+   "btn_initiate_$title"
+  ],
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt": [
+   "btn_back",
+   "btn_copy_attestation_logs",
+   "btn_learn_more",
+   "btn_mode_cancel",
+   "btn_mode_confirm",
+   "btn_refresh_attestation",
+   "btn_retry_attestation",
+   "btn_toggle_raw_details",
+   "dialog_mode_confirm"
+  ],
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SkillStudioScreen.kt": [
+   "btn_skill_back"
+  ],
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VizSettingsScreen.kt": [
+   "btn_back"
   ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/ConstitutionalScreen.kt": [
    "btn_open_accord_ceremony",

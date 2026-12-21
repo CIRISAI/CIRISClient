@@ -1,0 +1,306 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-014",
+ "surface": "tools",
+ "registry_draft": 7,
+ "distinct_states": 225,
+ "context": [],
+ "locals": {
+  "query": {
+   "type": "text",
+   "lives_while": null
+  },
+  "category": {
+   "type": "enum",
+   "values": [
+    "all",
+    "one"
+   ],
+   "lives_while": null
+  },
+  "provider": {
+   "type": "enum",
+   "values": [
+    "all",
+    "one"
+   ],
+   "lives_while": null
+  },
+  "expanded": {
+   "type": "bool",
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "tools": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "throttled",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "priced": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "guided": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "parameterised": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "tools.answer = listed or not tools.rows",
+    "tools.rows or not tools.priced",
+    "tools.rows or not tools.guided",
+    "tools.rows or not tools.parameterised"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/system/tools"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "listed": "tools = ok and tools.answer = listed",
+  "has_rows": "tools = ok and tools.answer = listed and tools.rows",
+  "open_card": "tools = ok and tools.answer = listed and tools.rows and expanded",
+  "filtering": "query != blank or category != all or provider != all"
+ },
+ "writes": {},
+ "drawn": [
+  {
+   "id": "page",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_tools_page"
+   }
+  },
+  {
+   "id": "total",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "tools"
+   },
+   "per": null,
+   "present": "listed",
+   "tags": {
+    "root": "stat_tools_total"
+   },
+   "shown": "listed",
+   "sent": null
+  },
+  {
+   "id": "providers",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "tools"
+   },
+   "per": null,
+   "present": "listed",
+   "tags": {
+    "root": "stat_tools_providers"
+   },
+   "shown": "listed",
+   "sent": null
+  },
+  {
+   "id": "list",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "tools"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_tools_list",
+    "idle": "state_tools_list__idle",
+    "loading": "state_tools_list__loading",
+    "error": "state_tools_list__error",
+    "refused": "state_tools_list__refused",
+    "not_on_this_node": "state_tools_list__not_on_this_node",
+    "empty": "state_tools_list__empty",
+    "populated": "state_tools_list__populated"
+   },
+   "states": {
+    "idle": "tools = idle",
+    "loading": "tools = pending",
+    "error": "tools = failed",
+    "refused": "tools = ok and tools.answer in [refused, throttled]",
+    "not_on_this_node": "tools = ok and tools.answer = not_here",
+    "empty": "tools = ok and tools.answer = listed and not tools.rows",
+    "populated": "has_rows"
+   }
+  },
+  {
+   "id": "query",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "query"
+   },
+   "per": null,
+   "present": "has_rows",
+   "tags": {
+    "root": "input_tools_query"
+   }
+  },
+  {
+   "id": "category",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "category"
+   },
+   "per": null,
+   "present": "has_rows",
+   "tags": {
+    "root": "opt_tools_category.one"
+   }
+  },
+  {
+   "id": "provider",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "provider"
+   },
+   "per": null,
+   "present": "has_rows",
+   "tags": {
+    "root": "opt_tools_provider.one"
+   }
+  },
+  {
+   "id": "count",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "tools"
+   },
+   "per": null,
+   "present": "has_rows",
+   "tags": {
+    "root": "stat_tools_count"
+   },
+   "shown": "has_rows",
+   "sent": null
+  },
+  {
+   "id": "tool",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "tools"
+   },
+   "per": "tool",
+   "present": "has_rows",
+   "tags": {
+    "root": "row_tools_tool.<tool>"
+   }
+  },
+  {
+   "id": "tool_provider",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "tools"
+   },
+   "per": "tool",
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_tools_tool_provider.<tool>"
+   }
+  },
+  {
+   "id": "tool_category",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "tools"
+   },
+   "per": "tool",
+   "present": "has_rows",
+   "tags": {
+    "root": "chip_tools_tool_category.<tool>"
+   }
+  },
+  {
+   "id": "tool_description",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "tools"
+   },
+   "per": "tool",
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_tools_tool_description.<tool>"
+   }
+  },
+  {
+   "id": "tool_cost",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "tools"
+   },
+   "per": "tool",
+   "present": "open_card and tools.priced",
+   "tags": {
+    "root": "stat_tools_tool_cost.<tool>"
+   },
+   "shown": "open_card and tools.priced",
+   "sent": "tools.priced"
+  },
+  {
+   "id": "tool_when_to_use",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "tools"
+   },
+   "per": "tool",
+   "present": "open_card and tools.guided",
+   "tags": {
+    "root": "txt_tools_tool_when_to_use.<tool>"
+   }
+  },
+  {
+   "id": "tool_parameters",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "tools"
+   },
+   "per": "tool",
+   "present": "open_card and tools.parameterised",
+   "tags": {
+    "root": "txt_tools_tool_parameters.<tool>"
+   }
+  },
+  {
+   "id": "no_match",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "tools"
+   },
+   "per": null,
+   "present": "has_rows and filtering",
+   "tags": {
+    "root": "txt_tools_no_match"
+   }
+  }
+ ]
+}

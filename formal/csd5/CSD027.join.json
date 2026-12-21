@@ -1,0 +1,569 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-027",
+ "surface": "memory",
+ "registry_draft": 7,
+ "distinct_states": 76230,
+ "context": [],
+ "locals": {
+  "query": {
+   "type": "text",
+   "lives_while": null
+  },
+  "filters_open": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "scope": {
+   "type": "enum",
+   "values": [
+    "all",
+    "one"
+   ],
+   "lives_while": null
+  },
+  "type_filter": {
+   "type": "enum",
+   "values": [
+    "all",
+    "one"
+   ],
+   "lives_while": null
+  },
+  "range": {
+   "type": "enum",
+   "values": [
+    "day",
+    "other"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "stats": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "counted",
+      "not_counted"
+     ]
+    },
+    "types": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "stats.answer = counted or not stats.types"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/memory/stats"
+   }
+  },
+  "timeline": {
+   "of": [
+    "scope",
+    "type_filter",
+    "range"
+   ],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "declined",
+      "not_kept",
+      "unreadable"
+     ]
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "generated": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "timeline.answer = listed or not timeline.rows",
+    "timeline.rows or not timeline.generated"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/memory/timeline"
+   }
+  },
+  "results": {
+   "of": [
+    "query",
+    "scope",
+    "type_filter"
+   ],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "declined",
+      "not_kept",
+      "unreadable"
+     ],
+     "keyed_on": "kind"
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "generated": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "results.answer = listed or not results.rows",
+    "results.rows or not results.generated"
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/memory/query"
+   }
+  },
+  "detail": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "found",
+      "missing",
+      "declined",
+      "not_kept",
+      "unreadable"
+     ]
+    },
+    "generated": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "detail.answer = found or not detail.generated"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/memory/{}"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "counted": "stats = ok and stats.answer = counted",
+  "browsing": "detail = idle and results = idle",
+  "searching": "detail = idle and results != idle",
+  "recent_listed": "timeline = ok and timeline.answer = listed",
+  "recent_rows": "browsing and timeline = ok and timeline.answer = listed and timeline.rows",
+  "found_listed": "results = ok and results.answer = listed",
+  "found_rows": "searching and results = ok and results.answer = listed and results.rows",
+  "opened_found": "detail = ok and detail.answer = found"
+ },
+ "writes": {},
+ "drawn": [
+  {
+   "id": "total",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "stats"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "stat_memory_total"
+   },
+   "shown": "counted",
+   "sent": null
+  },
+  {
+   "id": "by_type",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "stats"
+   },
+   "per": "type",
+   "present": "counted and stats.types",
+   "tags": {
+    "root": "stat_memory_by_type.<type>"
+   },
+   "shown": "counted",
+   "sent": null
+  },
+  {
+   "id": "search",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "query"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_memory_search"
+   }
+  },
+  {
+   "id": "scope",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "scope"
+   },
+   "per": null,
+   "present": "filters_open",
+   "tags": {
+    "root": "opt_memory_scope.one"
+   }
+  },
+  {
+   "id": "node_type",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "type_filter"
+   },
+   "per": null,
+   "present": "filters_open",
+   "tags": {
+    "root": "opt_memory_node_type.one"
+   }
+  },
+  {
+   "id": "time_range",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "range"
+   },
+   "per": null,
+   "present": "filters_open",
+   "tags": {
+    "root": "opt_memory_time_range.other"
+   }
+  },
+  {
+   "id": "recent",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "timeline"
+   },
+   "per": null,
+   "present": "browsing",
+   "tags": {
+    "root": "state_memory_recent",
+    "idle": "state_memory_recent__idle",
+    "loading": "state_memory_recent__loading",
+    "error": "state_memory_recent__error",
+    "refused": "state_memory_recent__refused",
+    "not_on_this_node": "state_memory_recent__not_on_this_node",
+    "unknown": "state_memory_recent__unknown",
+    "empty": "state_memory_recent__empty",
+    "populated": "state_memory_recent__populated"
+   },
+   "states": {
+    "idle": "timeline = idle",
+    "loading": "timeline = pending",
+    "error": "timeline = failed",
+    "refused": "timeline = ok and timeline.answer = declined",
+    "not_on_this_node": "timeline = ok and timeline.answer = not_kept",
+    "unknown": "timeline = ok and timeline.answer = unreadable",
+    "empty": "recent_listed and not timeline.rows",
+    "populated": "recent_listed and timeline.rows"
+   }
+  },
+  {
+   "id": "recent_memory",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "timeline"
+   },
+   "per": "memory",
+   "present": "recent_rows",
+   "tags": {
+    "root": "row_memory_recent_memory.<memory>"
+   }
+  },
+  {
+   "id": "recent_type",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "timeline"
+   },
+   "per": "memory",
+   "present": "recent_rows",
+   "tags": {
+    "root": "chip_memory_recent_type.<memory>"
+   }
+  },
+  {
+   "id": "recent_scope",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "timeline"
+   },
+   "per": "memory",
+   "present": "recent_rows",
+   "tags": {
+    "root": "chip_memory_recent_scope.<memory>"
+   }
+  },
+  {
+   "id": "recent_words",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "timeline"
+   },
+   "per": "memory",
+   "present": "recent_rows",
+   "tags": {
+    "root": "txt_memory_recent_words.<memory>"
+   }
+  },
+  {
+   "id": "recent_changed",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "timeline"
+   },
+   "per": "memory",
+   "present": "recent_rows",
+   "tags": {
+    "root": "txt_memory_recent_changed.<memory>"
+   }
+  },
+  {
+   "id": "recent_origin",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "timeline"
+   },
+   "per": "memory",
+   "present": "recent_rows and timeline.generated",
+   "tags": {
+    "root": "chip_memory_recent_origin.<memory>"
+   }
+  },
+  {
+   "id": "found",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "results"
+   },
+   "per": null,
+   "present": "searching",
+   "tags": {
+    "root": "state_memory_found",
+    "loading": "state_memory_found__loading",
+    "error": "state_memory_found__error",
+    "refused": "state_memory_found__refused",
+    "not_on_this_node": "state_memory_found__not_on_this_node",
+    "unknown": "state_memory_found__unknown",
+    "empty": "state_memory_found__empty",
+    "populated": "state_memory_found__populated"
+   },
+   "states": {
+    "loading": "results = pending",
+    "error": "results = failed",
+    "refused": "results = ok and (results.answer = refused or results.answer = declined)",
+    "not_on_this_node": "results = ok and results.answer = not_kept",
+    "unknown": "results = ok and results.answer = unreadable",
+    "empty": "found_listed and not results.rows",
+    "populated": "found_listed and results.rows"
+   }
+  },
+  {
+   "id": "found_memory",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "results"
+   },
+   "per": "memory",
+   "present": "found_rows",
+   "tags": {
+    "root": "row_memory_found_memory.<memory>"
+   }
+  },
+  {
+   "id": "found_type",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "results"
+   },
+   "per": "memory",
+   "present": "found_rows",
+   "tags": {
+    "root": "chip_memory_found_type.<memory>"
+   }
+  },
+  {
+   "id": "found_scope",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "results"
+   },
+   "per": "memory",
+   "present": "found_rows",
+   "tags": {
+    "root": "chip_memory_found_scope.<memory>"
+   }
+  },
+  {
+   "id": "found_words",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "results"
+   },
+   "per": "memory",
+   "present": "found_rows",
+   "tags": {
+    "root": "txt_memory_found_words.<memory>"
+   }
+  },
+  {
+   "id": "found_changed",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "results"
+   },
+   "per": "memory",
+   "present": "found_rows",
+   "tags": {
+    "root": "txt_memory_found_changed.<memory>"
+   }
+  },
+  {
+   "id": "found_origin",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "results"
+   },
+   "per": "memory",
+   "present": "found_rows and results.generated",
+   "tags": {
+    "root": "chip_memory_found_origin.<memory>"
+   }
+  },
+  {
+   "id": "opened",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "detail != idle",
+   "tags": {
+    "root": "state_memory_opened",
+    "loading": "state_memory_opened__loading",
+    "error": "state_memory_opened__error",
+    "refused": "state_memory_opened__refused",
+    "not_on_this_node": "state_memory_opened__not_on_this_node",
+    "unknown": "state_memory_opened__unknown",
+    "populated": "state_memory_opened__populated"
+   },
+   "states": {
+    "loading": "detail = pending",
+    "error": "detail = failed",
+    "refused": "detail = ok and detail.answer = declined",
+    "not_on_this_node": "detail = ok and (detail.answer = missing or detail.answer = not_kept)",
+    "unknown": "detail = ok and detail.answer = unreadable",
+    "populated": "opened_found"
+   }
+  },
+  {
+   "id": "opened_id",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "opened_found",
+   "tags": {
+    "root": "txt_memory_opened_id"
+   }
+  },
+  {
+   "id": "opened_type",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "opened_found",
+   "tags": {
+    "root": "txt_memory_opened_type"
+   }
+  },
+  {
+   "id": "opened_scope",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "opened_found",
+   "tags": {
+    "root": "txt_memory_opened_scope"
+   }
+  },
+  {
+   "id": "opened_created",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "opened_found",
+   "tags": {
+    "root": "txt_memory_opened_created"
+   }
+  },
+  {
+   "id": "opened_changed",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "opened_found",
+   "tags": {
+    "root": "txt_memory_opened_changed"
+   }
+  },
+  {
+   "id": "opened_attributes",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "opened_found",
+   "tags": {
+    "root": "txt_memory_opened_attributes"
+   }
+  },
+  {
+   "id": "opened_origin",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "opened_found and detail.generated",
+   "tags": {
+    "root": "chip_memory_opened_origin"
+   }
+  }
+ ]
+}
