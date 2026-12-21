@@ -16,6 +16,9 @@ import ai.ciris.mobile.shared.ui.primitives.Field
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.viewmodels.LOCAL_ON_DEVICE_PROVIDER_ID
 import ai.ciris.mobile.shared.viewmodels.LlmAnswers
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
+import ai.ciris.mobile.shared.viewmodels.lineKey
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.size
@@ -254,7 +257,13 @@ private fun OwnProvider(s: SetupUiState, env: SetupEnv) {
             hint = localizedString("mobile.setup_agent_model_hint"),
         )
     }
-    // The models the provider offers, read once after a valid key; the field above is drawn all along (CIRISClient#600).
+    // The provider's models, read as soon as the key is typed (or, for a server the person runs, at its address), and
+    // offered under the field, which stays editable while they load (CIRISClient#600). A short wait lets typing settle.
+    val listModels = env.sources.listModels
+    LaunchedEffect(llm.provider, llm.apiKey, llm.baseUrl) {
+        delay(MODELS_READ_SETTLE_MS)
+        vm.readProviderModels(listModels)
+    }
     ModelChoices(s, env)
     val validate = env.sources.validateLlm ?: return
     Column {
@@ -293,12 +302,12 @@ private fun LlmCheckLines(s: SetupUiState, env: SetupEnv) {
         return
     }
     if (!result.answered) {
-        val waited = (r.llmCheckBoundS.takeIf { it > 0 } ?: HOSTED_BOUND_S) + LLM_CHECK_MARGIN_S
+        val waited = result.waitedS ?: ((r.llmCheckBoundS.takeIf { it > 0 } ?: HOSTED_BOUND_S) + LLM_CHECK_MARGIN_S)
         ErrorLine(localizedString("mobile.setup_agent_check_failed", mapOf("seconds" to waited.toString())), tag = SetupTags.CHECK_FAILED)
     } else {
         val reason = result.refusalReason() ?: LlmCheckReason.OTHER
         val host = result.host?.takeIf { it.isNotBlank() } ?: s.changes.agent.llm.baseUrl.ifBlank { providerLabel(s.changes.agent.llm.provider) }
-        val line = localizedString(reason.textKey, mapOf("host" to host))
+        val line = localizedString(reason.lineKey(s.changes.agent.llm), mapOf("host" to host))
         val detail = result.detailLine()
         ErrorLine(line, tag = SetupTags.CHECK_REFUSED)
         // The provider's own words, under the reason (the key scrubbed by the agent).
@@ -316,11 +325,15 @@ private fun providerLabel(id: String): String = SETUP_LLM_PROVIDERS.toMap()[id] 
 private fun ModelChoices(s: SetupUiState, env: SetupEnv) {
     val r = s.reads
     when (r.llmModelsRead) {
-        ReadStatus.IDLE, ReadStatus.FAILED -> Unit
+        ReadStatus.IDLE -> Unit
+        // No list: say so, and the field takes a typed name.
+        ReadStatus.FAILED -> StepNote(localizedString("mobile.setup_agent_models_failed"))
         ReadStatus.LOADING -> StepNote(localizedString("mobile.setup_agent_models_loading"))
         ReadStatus.OK -> {
             val list = r.llmModels ?: return
-            if (!list.isLive) StepNote(localizedString("mobile.setup_agent_models_cached"))
+            // A saved list comes back for a wrong key too (CIRISAgent#1484): it says so, with the provider's words, and
+            // only the check says whether the key works.
+            if (!list.isLive) StepNote(listOfNotNull(localizedString("mobile.setup_agent_models_cached"), list.error?.takeIf { it.isNotBlank() }).joinToString(" "))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 list.models.filter { it.id.isNotBlank() }.take(MODELS_SHOWN).forEach { m ->
                     Chip(
@@ -337,6 +350,9 @@ private fun ModelChoices(s: SetupUiState, env: SetupEnv) {
         }
     }
 }
+
+/** How long the key or address must stand before the model list is asked for it. */
+private const val MODELS_READ_SETTLE_MS = 600L
 
 /** How many of the provider's models are offered as chips; the field takes any other. */
 private const val MODELS_SHOWN = 12

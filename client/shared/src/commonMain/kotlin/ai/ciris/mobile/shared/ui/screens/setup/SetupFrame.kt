@@ -263,6 +263,7 @@ internal val AGENT_ORDER = listOf(
     SetupAnswer.HOSTED_NEEDS_TOKEN,
     SetupAnswer.LLM_PROVIDER,
     SetupAnswer.LLM_API_KEY,
+    SetupAnswer.LLM_MODEL,
 )
 
 internal fun missingTag(a: SetupAnswer, s: SetupUiState): String = when (a) {
@@ -278,6 +279,7 @@ internal fun missingTag(a: SetupAnswer, s: SetupUiState): String = when (a) {
     SetupAnswer.LLM_MODE, SetupAnswer.HOSTED_NEEDS_TOKEN -> if (s.hostedAiOffered) SetupTags.MODE else SetupTags.LLM_PROVIDER
     SetupAnswer.LLM_PROVIDER -> SetupTags.LLM_PROVIDER
     SetupAnswer.LLM_API_KEY -> SetupTags.API_KEY
+    SetupAnswer.LLM_MODEL -> SetupTags.MODEL
 }
 
 internal fun missingKey(a: SetupAnswer): String = if (a == SetupAnswer.ADULT_REQUIRED) REFUSED_TITLE_KEY else "mobile.setup_missing_" + when (a) {
@@ -297,6 +299,7 @@ internal fun missingKey(a: SetupAnswer): String = if (a == SetupAnswer.ADULT_REQ
     SetupAnswer.HOSTED_NEEDS_TOKEN -> "hosted_token"
     SetupAnswer.LLM_PROVIDER -> "llm_provider"
     SetupAnswer.LLM_API_KEY -> "api_key"
+    SetupAnswer.LLM_MODEL -> "model"
 }
 
 /** The refusal is not a missing answer: Next scrolls to its card, which already carries these words, and draws no line of its own. */

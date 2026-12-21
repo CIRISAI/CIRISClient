@@ -153,8 +153,11 @@ class Planner(unittest.TestCase):
     def test_the_texts_a_trace_types_are_asked_for_never_invented(self) -> None:
         with self.assertRaisesRegex(cp.PlanError, "texts the model does not hold"):
             cp.plan(J, "new_id_with_agent", texts={})
-        t = cp.plan(J, "new_id_with_agent", texts=TEXTS)
-        self.assertEqual(t.text_keys, ["confirm", "name", "password", "username"])
+        # Next waits for a model (harness run 50896525601): a with-AI plan types the leg's `model`, and has no plan without it.
+        with self.assertRaisesRegex(cp.PlanError, "model"):
+            cp.plan(J, "new_id_with_agent", texts=TEXTS)
+        t = cp.plan(J, "new_id_with_agent", texts={**TEXTS, "model": "mock-model"})
+        self.assertEqual(t.text_keys, ["confirm", "model", "name", "password", "username"])
 
     def test_add_device_drives_the_section_on_step_1_then_the_wizard_then_the_join_at_apply(self) -> None:
         t = cp.plan(J, "add_device", texts={**TEXTS, "contact": "CODE-7"}, context={"mode": "node"})

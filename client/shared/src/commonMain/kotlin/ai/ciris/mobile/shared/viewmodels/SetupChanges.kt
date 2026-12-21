@@ -211,6 +211,13 @@ data class LlmAnswers(
                 p.startsWith("mobile local") || p.startsWith("local inference")
         }
 
+    /** The step draws a model field for it: every provider but the model on this device (CIRISClient#600). */
+    val needsModel: Boolean
+        get() {
+            val p = provider.lowercase()
+            return p.isNotBlank() && p != LOCAL_ON_DEVICE_PROVIDER_ID && !p.startsWith("mobile local")
+        }
+
     override fun toString(): String =
         "LlmAnswers(mode=$mode, provider=$provider, key=${if (apiKey.isEmpty()) "<none>" else "<set>"}, model=$model)"
 }

@@ -102,6 +102,12 @@ enum class SetupAnswer(val step: WizardStep) {
     LLM_MODE(WizardStep.AGENT),
     LLM_PROVIDER(WizardStep.AGENT),
     LLM_API_KEY(WizardStep.AGENT),
+    /**
+     * The model the assistant will use, wherever the step draws the model field (every provider but the model on this
+     * device). The agent checks that exact model and refuses a blank one without a call (CIRISClient#600), and it will
+     * not guess one, so Next waits for it: typed, or picked from the provider's list.
+     */
+    LLM_MODEL(WizardStep.AGENT),
     /** Hosted AI with a provider sign-in that returned no token the hosted service can use. */
     HOSTED_NEEDS_TOKEN(WizardStep.AGENT),
     ;
@@ -186,6 +192,7 @@ fun missing(
                     LlmMode.OWN -> {
                         if (agent.llm.provider.isBlank()) add(SetupAnswer.LLM_PROVIDER)
                         else if (!agent.llm.keyless && agent.llm.apiKey.isEmpty()) add(SetupAnswer.LLM_API_KEY)
+                        else if (agent.llm.needsModel && agent.llm.model.isBlank()) add(SetupAnswer.LLM_MODEL)
                     }
                 }
             }

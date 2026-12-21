@@ -268,6 +268,11 @@ local:
   provider:  {type: enum, values: [none, on_device, local, openai, other_provider],
               lives_while: "step = review or (step = agent and (provider != on_device or on_device_open) and (provider != local or server_offered))"}
   api_key:   {type: text, lives_while: "step in [agent, review] and provider = openai"}
+  # The model the assistant will use: the model field of a server the person runs and of a provider with a key. The agent
+  # checks that exact model, refuses a blank one without a call and guesses none (CIRISClient#600), so Next waits for it
+  # (`agent_ready`). The app fills it from the provider's own list when the field is empty and the list arrives; the person
+  # sees it there before Next. A run types it (the leg's `model` text; under the mock, `mock-model`).
+  model:     {type: text, lives_while: "step = agent and provider in [local, openai]"}
   agent_open: {type: bool, lives_while: "step = agent"}
   # Next asked for the check (CIRISClient#600): the step goes on by itself when the answer is `valid`. Test, or a changed
   # answer, lets it go; a check Next did not ask moves nothing.
@@ -354,7 +359,7 @@ defs:
   on_device_enabled: "false"
   on_device_open: "on_device_offered and on_device_enabled"
   server_offered:    "device = ok and not device.on_device"
-  agent_ready: "want = no or (want = yes and (llm = hosted or (own_drawn and (provider in [on_device, local] or (provider = openai and api_key != blank)))))"
+  agent_ready: "want = no or (want = yes and (llm = hosted or (own_drawn and (provider = on_device or (provider = local and model != blank) or (provider = openai and api_key != blank and model != blank)))))"
   # The person's own provider is checked before the step goes on (CIRISClient#600); hosted AI and no assistant are not.
   needs_check: "want = yes and own_drawn"
   checked:     "test = ok and test.kind = valid"
@@ -420,11 +425,12 @@ instances:
   # A server the person runs has an address and a model to type; a provider with a key has a model. The model on this device has
   # neither (`NEEDS_URL` leaves it out and the model field is skipped for it), so `on_device` is in neither guard.
   - {id: agent_base_url, primitive: Field, untracked: true, present: "mode = agent and step = agent and own_drawn and provider = local"}
-  - {id: agent_model, primitive: Field, untracked: true, present: "mode = agent and step = agent and own_drawn and provider in [local, openai]"}
+  - {id: agent_model, primitive: Field, var: model, present: "mode = agent and step = agent and own_drawn and provider in [local, openai]", on_change: [{drop: [test]}, {set: {next_asked: false}}]}
   - {id: agent_test_result, primitive: FieldRow, of: test, present: "mode = agent and step = agent and own_drawn and test = ok and test.kind = valid"}
-  # The provider's models, read once after the check answered (a valid key, or a refused blank model): one chip per model,
-  # a pick fills the model field. The list is not modelled (section 2.3); the chips are drawn and not followed.
-  - {id: agent_models, primitive: Chip, per: model, present: "mode = agent and step = agent and own_drawn and test = ok",
+  # The provider's models (`POST /v1/setup/list-models`), read as soon as the key is typed, or at the address of a server
+  # the person runs: one chip per model, and a pick fills the model field. The list is not modelled (section 2.3); the
+  # chips are drawn and not followed, and the field is the answer.
+  - {id: agent_models, primitive: Chip, per: model, present: "mode = agent and step = agent and own_drawn and provider in [local, openai]",
      was: [chip_setup_agent_models, "${SetupTags.MODELS}.${m.id}"]}
   # The check while it runs: one line naming its bound (10 s, or 30 s for a server the person runs), and Stop waiting.
   - {id: agent_check_wait, primitive: FieldRow, present: "mode = agent and step = agent and own_drawn and test = pending"}
@@ -586,13 +592,23 @@ destinations check passes with no entry for any of them in `other_ends`.
   `valid`, or `refused` keyed on the answer's `reason`) and not the reason itself: each of the six
   reasons is the same state, `agent_check_refused`, drawing its own line (`mobile.setup_agent_check_<reason>`),
   and each is a case (`test.kind=refused:<reason>`). It does not hold the bound either: the wait
-  names it (10 s, or 30 s for a server the person runs, `llmCheckBoundSeconds`), and the client waits
-  five seconds more before it says no answer came (`test = failed`). The agent checks the model the
-  person named and refuses a blank one; the step then reads the provider's list
-  (`POST /v1/setup/list-models`, once, bounded at 30 s) so the person can pick, and it reads it after
-  Test's valid answer too. The list, drawn under the model field (`chip_setup_agent_models.<id>`, a
-  list that is not the provider's own says so), is not in the model: the field is drawn all along
-  and is the answer either way. A check whose answers changed while it ran is dropped; so is one the
+  names it (the agent's own `bound_s` once it has said one, before that 10 s, or 30 s for a server
+  the person runs, `llmCheckBoundSeconds`), and the client waits five seconds more before it says no
+  answer came (`test = failed`, with the agent's `waited_s` where it sent one).
+* **A model is in the field before Next checks** (the client lead's ruling on harness run
+  50896525601, where Next sent no model). The agent checks that exact model, refuses a blank one
+  without a call and guesses none, so `model` is a missing answer of Your agent (`agent_ready`), marked
+  under the field like the key. As soon as a key is typed, or for a server the person runs at its
+  address, the step reads the provider's list (`POST /v1/setup/list-models`, no tokens, once, bounded
+  at 30 s; the field stays editable). A list from the provider fills an empty field with its
+  recommended model, else its first, where the person sees it before Next; a saved list
+  (`source: static`, which a wrong key gets too) says so with the provider's words, fills nothing and
+  is never taken as proof of the key: only the check is. A list that cannot be read says so, and the
+  person types. The list, drawn under the field (`chip_setup_agent_models.<id>`), is not in the
+  model; the field is. A missing key and a missing model are answered `key_rejected` and
+  `model_not_found` with no call, and the step then asks for the field rather than saying the
+  provider refused it (`lineKey`).
+* The check's last points: A check whose answers changed while it ran is dropped; so is one the
   person stops waiting for (`agent_check_stop`), and leaving the step lets it go.
 
 **Open: the named provider rows (CIRISHarness#94).** The app draws four named rows for a provider
@@ -608,7 +624,7 @@ and the device's fact once as the wizard opens made it larger (6,536,280). `--pa
 independent parts. Ways that would fit: Your agent as a card of its own that CSD-083 hands off to (its
 states no longer multiplied by the four steps' answers), or a context key for the device's fact
 (CIRISConstitution's registry). **Decides: the client lead.** Until then the model's `openai` stands
-for the four rows, and the model field stays `untracked`.
+for the four rows; the model field is the `model` text (a missing answer since harness run 50896525601).
 
 ### 2.3.1 The model on this device is closed (the owner's ruling, 2026-12-13)
 
@@ -741,7 +757,9 @@ card runner: `python3 -m testing.gate.first_run plan new_id --mode node`, `plan 
 the screens draw (`SetupTags`, and the parts' derived tags for Next and Back). The with-AI destination takes the
 provider the device can take with the fewest answers: a desktop's plan picks `agent_provider.local`, types no key, and
 the address and model fields are drawn. Next now asks `test` and goes on only on `valid` (CIRISClient#600), and the
-planner assumes that answer (`first_run.yaml` `node: CSD-083: test`); a leg whose agent answers otherwise stops at the
+planner assumes that answer (`first_run.yaml` `node: CSD-083: test`). Next waits for a model too, so every with-AI
+plan types the leg's `model` text into `input_setup_agent_model` before Next (the leg gives it: `mock-model` under the
+mock); a plan with no model text has no plan (`testing/test_csd083_on_device_provider.py`); a leg whose agent answers otherwise stops at the
 step and says which reason. So a with-AI leg needs a check that passes: a server running at that address, or an agent
 whose `--mock-llm` answers the check as it answers the completion; a phone's, told `--answers device.on_device=true`, never picks the closed
 `agent_provider.on_device` (§2.3.1) and picks `agent_provider.openai`, typing the run's `api_key` text (a with-AI leg

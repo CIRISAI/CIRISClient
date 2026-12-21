@@ -6219,7 +6219,6 @@
    "outcome": "ok",
    "confirm_before": false,
    "view_tags": [
-    "chip_setup_agent_models.<model>",
     "txt_setup_agent_check_refused",
     "txt_setup_agent_test_result"
    ]

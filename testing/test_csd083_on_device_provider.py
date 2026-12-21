@@ -19,7 +19,8 @@ pytest.importorskip("ciris_harness")
 
 from ciris_harness import card_plan as cp  # noqa: E402
 
-TEXTS = {"name": "gate", "username": "qaadmin", "password": "pw-for-a-plan", "confirm": "pw-for-a-plan"}
+TEXTS = {"name": "gate", "username": "qaadmin", "password": "pw-for-a-plan", "confirm": "pw-for-a-plan",
+         "model": "mock-model"}
 ADDRESS, MODEL = "input_setup_agent_base_url", "input_setup_agent_model"
 
 
@@ -28,8 +29,10 @@ def journey():
     return cp.Journey()
 
 
-def _plan(j, answers: str | None = None, key: str | None = None):
+def _plan(j, answers: str | None = None, key: str | None = None, model: bool = True):
     texts = dict(TEXTS, **({"api_key": key} if key else {}))
+    if not model:
+        texts.pop("model")
     return cp.plan(j, "new_id_with_agent", answers=cp.parse_answers(answers), texts=texts)
 
 
@@ -71,7 +74,7 @@ def test_a_phone_with_no_key_has_no_plan(journey):
 def test_a_desktop_types_no_key(journey):
     """A desktop's keyless answer is unchanged: a server the person runs, and no key typed."""
     t = _plan(journey)
-    assert t.text_keys == ["confirm", "name", "password", "username"]
+    assert t.text_keys == ["confirm", "model", "name", "password", "username"]
     assert not any(s.kind == "pick" and s.value in ("openai", "other_provider", "on_device") for s in t.steps)
 
 
@@ -111,7 +114,7 @@ def test_a_desktop_says_so_and_plans_the_server_it_runs(journey):
     t, sources = _plan_on(journey, _App({"screen": "Setup", "onDeviceModel": False}))
     assert sources == {"device.on_device": "fact"}
     assert _pick(t).tags[0] == "opt_setup_agent_provider.local"
-    assert t.text_keys == ["confirm", "name", "password", "username"]
+    assert t.text_keys == ["confirm", "model", "name", "password", "username"]
 
 
 def test_an_app_that_does_not_report_it_leaves_the_default():
@@ -130,3 +133,22 @@ def test_a_value_that_is_not_a_boolean_is_refused_by_name():
 def test_the_host_registers_the_part():
     from testing.gate import host_adapters
     assert host_adapters.register_host().facts is host_adapters.facts
+
+
+# ─── A model is in the field before Next (harness run 50896525601) ─────────────
+# Next sent `model: None`, which the agent refuses without a call and will not guess. The card's `model` is a missing
+# answer of Your agent, so no plan reaches Next without typing the leg's model (`mock-model` under the mock).
+
+@pytest.mark.parametrize("answers,key", [(None, None), ("device.on_device=true", "mock")])
+def test_no_plan_reaches_next_without_a_model(journey, answers, key):
+    with pytest.raises(cp.PlanError, match=r"model"):
+        _plan(journey, answers, key=key, model=False)
+
+
+@pytest.mark.parametrize("answers,key", [(None, None), ("device.on_device=true", "mock")])
+def test_the_plan_types_the_model_before_next(journey, answers, key):
+    t = _plan(journey, answers, key=key)
+    labels = [s.label for s in t.steps]
+    typed = [i for i, s in enumerate(t.steps) if MODEL in (s.tags or [])]
+    nexts = [i for i, s in enumerate(t.steps) if "step_setup_agent__next.agent" in (s.tags or [])]
+    assert typed and nexts and typed[0] < nexts[0], labels

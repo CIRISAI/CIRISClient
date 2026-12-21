@@ -39,7 +39,25 @@ fun LlmValidationResult.detailLine(): String? =
 
 /** The bound the agent holds the check to, in seconds, which the step draws: 30 for a server the person runs, else 10. */
 fun llmCheckBoundSeconds(llm: LlmAnswers): Int =
-    if (llm.keyless || ownServerAddress(llm.baseUrl)) OWN_SERVER_BOUND_S else HOSTED_BOUND_S
+    if (ownServerCheck(llm)) OWN_SERVER_BOUND_S else HOSTED_BOUND_S
+
+/** The check is of a server the person runs (the 30 s bound). */
+fun ownServerCheck(llm: LlmAnswers): Boolean = llm.keyless || ownServerAddress(llm.baseUrl)
+
+/** The model an empty field takes from the provider's list: its recommended one, else its first. */
+fun preselectModel(models: List<ModelInfo>): String? =
+    (models.firstOrNull { it.cirisRecommended && it.id.isNotBlank() } ?: models.firstOrNull { it.id.isNotBlank() })?.id
+
+/**
+ * The line for a refusal, as the step says it. The agent answers a missing key `key_rejected` and a missing model
+ * `model_not_found`, both without a call (CIRISClient#600): with the field empty, the line asks for it rather than
+ * saying the provider refused it.
+ */
+fun LlmCheckReason.lineKey(llm: LlmAnswers): String = when {
+    this == LlmCheckReason.KEY_REJECTED && llm.apiKey.isBlank() -> "mobile.setup_agent_check_key_missing"
+    this == LlmCheckReason.MODEL_NOT_FOUND && llm.model.isBlank() -> "mobile.setup_agent_check_model_missing"
+    else -> textKey
+}
 
 const val HOSTED_BOUND_S = 10
 const val OWN_SERVER_BOUND_S = 30

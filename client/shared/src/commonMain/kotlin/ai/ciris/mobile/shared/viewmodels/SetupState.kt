@@ -295,6 +295,9 @@ data class LlmValidationResult(
     val detail: String? = null,
     val host: String? = null,
     val answered: Boolean = true,
+    /** The agent's bound for this check, and how long it waited, in seconds (`bound_s`, `waited_s`; null when not sent). */
+    val boundS: Int? = null,
+    val waitedS: Int? = null,
 )
 
 /**

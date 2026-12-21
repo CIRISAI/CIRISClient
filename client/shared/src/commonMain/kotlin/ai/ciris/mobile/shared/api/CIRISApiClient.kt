@@ -9870,6 +9870,8 @@ class CIRISApiClient internal constructor(
                 reason = data.reason,
                 detail = data.detail,
                 host = data.host,
+                boundS = data.boundS,
+                waitedS = data.waitedS,
             )
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -9895,6 +9897,8 @@ class CIRISApiClient internal constructor(
         val reason: String? = null,
         val detail: String? = null,
         val host: String? = null,
+        @SerialName("bound_s") val boundS: Int? = null,
+        @SerialName("waited_s") val waitedS: Int? = null,
     )
 
     /**

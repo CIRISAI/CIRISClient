@@ -4409,7 +4409,9 @@ mobile.setup_agent_adapters_detail	client	client	literal	-	-	-	-
 mobile.setup_agent_adapters_none	client	client	literal	-	-	-	-
 mobile.setup_agent_base_url	client	client	literal	-	-	-	-
 mobile.setup_agent_check_failed	client	client	literal	-	-	-	-
+mobile.setup_agent_check_key_missing	client	client	literal	-	-	-	-
 mobile.setup_agent_check_key_rejected	client	client	dynamic	-	-	-	-
+mobile.setup_agent_check_model_missing	client	client	literal	-	-	-	-
 mobile.setup_agent_check_model_not_found	client	client	dynamic	-	-	-	-
 mobile.setup_agent_check_not_reachable	client	client	dynamic	-	-	-	-
 mobile.setup_agent_check_other	client	client	dynamic	-	-	-	-
@@ -4429,6 +4431,7 @@ mobile.setup_agent_mode	client	client	literal	-	-	-	-
 mobile.setup_agent_model	client	client	literal	-	324	differs:3	-
 mobile.setup_agent_model_hint	client	client	literal	-	-	-	-
 mobile.setup_agent_models_cached	client	client	literal	-	-	-	-
+mobile.setup_agent_models_failed	client	client	literal	-	-	-	-
 mobile.setup_agent_models_loading	client	client	literal	-	-	-	-
 mobile.setup_agent_ollama	client	client	literal	-	-	-	-
 mobile.setup_agent_ollama_cost	client	client	literal	-	-	-	-
@@ -4533,6 +4536,7 @@ mobile.setup_missing_contact	client	client	dynamic	-	-	-	-
 mobile.setup_missing_hosted_token	client	client	dynamic	-	-	-	-
 mobile.setup_missing_llm_mode	client	client	dynamic	-	-	-	-
 mobile.setup_missing_llm_provider	client	client	dynamic	-	-	-	-
+mobile.setup_missing_model	client	client	dynamic	-	-	-	-
 mobile.setup_missing_name	client	client	dynamic	-	-	-	-
 mobile.setup_missing_name_generic	client	client	dynamic	-	-	-	-
 mobile.setup_missing_password	client	client	dynamic	-	-	-	-

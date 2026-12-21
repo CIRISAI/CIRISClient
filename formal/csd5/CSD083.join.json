@@ -7,7 +7,7 @@
  "card": "CSD-083",
  "surface": "setup",
  "registry_draft": 7,
- "distinct_states": 1698240,
+ "distinct_states": 2688240,
  "context": [
   "mode"
  ],
@@ -196,6 +196,10 @@
    "type": "text",
    "lives_while": "step in [agent, review] and provider = openai"
   },
+  "model": {
+   "type": "text",
+   "lives_while": "step = agent and provider in [local, openai]"
+  },
   "agent_open": {
    "type": "bool",
    "lives_while": "step = agent"
@@ -319,7 +323,7 @@
   "on_device_enabled": "false",
   "on_device_open": "on_device_offered and on_device_enabled",
   "server_offered": "device = ok and not device.on_device",
-  "agent_ready": "want = no or (want = yes and (llm = hosted or (own_drawn and (provider in [on_device, local] or (provider = openai and api_key != blank)))))",
+  "agent_ready": "want = no or (want = yes and (llm = hosted or (own_drawn and (provider = on_device or (provider = local and model != blank) or (provider = openai and api_key != blank and model != blank)))))",
   "needs_check": "want = yes and own_drawn",
   "checked": "test = ok and test.kind = valid"
  },
@@ -750,7 +754,9 @@
   {
    "id": "agent_model",
    "primitive": "Field",
-   "bound_to": null,
+   "bound_to": {
+    "local": "model"
+   },
    "per": null,
    "present": "mode = agent and step = agent and own_drawn and provider in [local, openai]",
    "tags": {
@@ -774,7 +780,7 @@
    "primitive": "Chip",
    "bound_to": null,
    "per": "model",
-   "present": "mode = agent and step = agent and own_drawn and test = ok",
+   "present": "mode = agent and step = agent and own_drawn and provider in [local, openai]",
    "tags": {
     "root": "chip_setup_agent_models.<model>"
    }

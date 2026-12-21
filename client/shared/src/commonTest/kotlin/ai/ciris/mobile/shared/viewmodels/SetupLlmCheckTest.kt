@@ -219,23 +219,92 @@ class SetupLlmCheckTest {
         assertEquals(WizardStep.REVIEW, vm.state.value.step)
     }
 
-    /** The agent refuses a blank model ("No model selected"): the step reads the provider's list for a pick. */
+    /**
+     * Harness run 50896525601: Next sent `model: None`, which the agent refuses without a call and will not guess. A
+     * provider with a key now reads its models once the key is typed, the provider's own recommended model fills the
+     * empty field where the person sees it, and Next waits for a model.
+     */
     @Test
-    fun aBlankModelIsRefusedAndTheProvidersListIsOffered() = runTest(dispatcher) {
+    fun aModelIsInTheFieldBeforeNextRunsTheCheck() = runTest(dispatcher) {
         val vm = onAgentStep()
         vm.edit { it.copy(agent = it.agent.copy(llm = it.agent.llm.copy(model = ""))) }
-        val agent = Agent { answer(valid = false, error = "Select a model before validating.") }
-        pressNext(vm, agent)
+        assertEquals(listOf(SetupAnswer.LLM_MODEL), vm.state.value.missing, "a blank model is a missing answer")
+        val agent = Agent { answer(valid = true, reason = "valid") }
+        assertFalse(pressNext(vm, agent), "Next marks the model field and stays")
+        assertEquals(0, agent.asked.size, "no check is sent without a model")
+        assertTrue(vm.state.value.markMissing)
+        // The key is typed: the provider's models are read, and its recommended one fills the field.
+        val listed = mutableListOf<ValidateLlmRequest>()
+        vm.readProviderModels { r ->
+            listed += r
+            CIRISApiClient.ModelListResult(
+                listOf(ModelInfo("gpt-4o", "GPT-4o"), ModelInfo("gpt-4o-mini", "GPT-4o mini", cirisRecommended = true)), "live")
+        }
         advanceUntilIdle()
-        assertEquals(WizardStep.AGENT, vm.state.value.step)
-        assertEquals(1, agent.listed.size, "the list is read so the person can pick")
-        vm.pickModel("gpt-4o-mini")
-        assertEquals(ReadStatus.OK, vm.state.value.reads.llmModelsRead, "a picked model keeps the provider's list")
-        agent.answer = { answer(valid = true, reason = "valid") }
+        assertEquals(1, listed.size, "the list is read once the key is typed, before any check")
+        assertEquals("gpt-4o-mini", vm.state.value.changes.agent.llm.model, "the recommended model, in the field")
+        assertEquals(ReadStatus.OK, vm.state.value.reads.llmModelsRead, "a model filled in keeps the list")
         pressNext(vm, agent)
         advanceUntilIdle()
         assertEquals(WizardStep.REVIEW, vm.state.value.step)
-        assertEquals("gpt-4o-mini", agent.asked.last().model)
+        assertEquals("gpt-4o-mini", agent.asked.single().model, "the check is of the model the field shows")
+    }
+
+    /** list-models with a wrong key answers a saved list (`source: static`, CIRISAgent#1484): never proof of the key. */
+    @Test
+    fun aSavedListThenARejectedKeyIsSaidAsARejectedKey() = runTest(dispatcher) {
+        val vm = onAgentStep()
+        vm.edit { it.copy(agent = it.agent.copy(llm = it.agent.llm.copy(apiKey = "sk-wrong", model = ""))) }
+        vm.readProviderModels {
+            CIRISApiClient.ModelListResult(listOf(ModelInfo("gpt-4o", "GPT-4o")), "static",
+                "Live query failed: 401. Showing cached model data.")
+        }
+        advanceUntilIdle()
+        assertEquals(ReadStatus.OK, vm.state.value.reads.llmModelsRead, "the saved list is offered, and says so")
+        assertFalse(vm.state.value.reads.llmModels!!.isLive)
+        assertEquals("", vm.state.value.changes.agent.llm.model, "a saved list fills nothing in by itself")
+        vm.pickModel("gpt-4o")
+        val agent = Agent { answer(valid = false, reason = "key_rejected", detail = "Incorrect API key provided") }
+        pressNext(vm, agent)
+        advanceUntilIdle()
+        assertEquals(WizardStep.AGENT, vm.state.value.step, "only the check says whether the key works")
+        val r = vm.state.value.reads.llmValidation!!
+        assertEquals(LlmCheckReason.KEY_REJECTED, r.refusalReason())
+        assertEquals("mobile.setup_agent_check_key_rejected", r.refusalReason()!!.lineKey(vm.state.value.changes.agent.llm))
+    }
+
+    @Test
+    fun aListThatCannotBeReadLeavesTheFieldToType() = runTest(dispatcher) {
+        val vm = onAgentStep()
+        vm.edit { it.copy(agent = it.agent.copy(llm = it.agent.llm.copy(model = ""))) }
+        vm.readProviderModels { CIRISApiClient.ModelListResult(emptyList(), "error", "HTTP 500") }
+        advanceUntilIdle()
+        assertEquals(ReadStatus.FAILED, vm.state.value.reads.llmModelsRead, "said at the step")
+        assertEquals(listOf(SetupAnswer.LLM_MODEL), vm.state.value.missing, "the person types one")
+    }
+
+    /** The agent's answers to a missing key and a missing model come with no call; the step asks for the field. */
+    @Test
+    fun aMissingKeyOrModelIsAskedForNotCalledRefused() {
+        val blankKey = LlmAnswers(provider = "openai", apiKey = "", model = "gpt-4o")
+        val blankModel = LlmAnswers(provider = "openai", apiKey = "sk", model = "")
+        assertEquals("mobile.setup_agent_check_key_missing", LlmCheckReason.KEY_REJECTED.lineKey(blankKey))
+        assertEquals("mobile.setup_agent_check_model_missing", LlmCheckReason.MODEL_NOT_FOUND.lineKey(blankModel))
+        assertEquals("mobile.setup_agent_check_model_not_found", LlmCheckReason.MODEL_NOT_FOUND.lineKey(blankKey))
+    }
+
+    /** The agent's `bound_s` is the wait the step draws for the next check; `waited_s` is said with no answer. */
+    @Test
+    fun theWaitFollowsTheAgentsBound() = runTest(dispatcher) {
+        val vm = onAgentStep("local")
+        val agent = Agent { answer(valid = false, reason = "not_reachable", host = "127.0.0.1:9").copy(boundS = 20, waitedS = 0) }
+        pressNext(vm, agent)
+        assertEquals(OWN_SERVER_BOUND_S, vm.state.value.reads.llmCheckBoundS, "before any answer, the agreed 30 s")
+        advanceUntilIdle()
+        assertEquals("127.0.0.1:9", vm.state.value.reads.llmValidation!!.host, "a closed port is said with its host")
+        pressNext(vm, agent)
+        assertEquals(20, vm.state.value.reads.llmCheckBoundS, "the agent's own bound from then on")
+        advanceUntilIdle()
     }
 
     @Test

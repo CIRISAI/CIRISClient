@@ -21,7 +21,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packaging"))
 import cards_bundle as cb  # noqa: E402
 
-TEXTS = {"username": "qaadmin", "password": "QaAdmin!2345", "label": "gate", "name": "gate", "import_dir": "/media/usb"}
+# `model`: Next on Your agent waits for one (harness run 50896525601); a with-AI leg gives it (`mock-model` on the mock).
+TEXTS = {"username": "qaadmin", "password": "QaAdmin!2345", "label": "gate", "name": "gate", "import_dir": "/media/usb",
+         "model": "mock-model"}
 
 PLAN = r"""
 import json, sys
@@ -67,7 +69,7 @@ def test_the_card_runner_plans_new_id_from_the_unpacked_zip_alone(built: Path, t
     for end in ("new_id", "new_id_with_agent"):
         assert out[end]["cards"] == ["CSD-083", "CSD-147"], out[end]
         assert out[end]["steps"] > 0
-    assert out["new_id_with_agent"]["text_keys"] == ["confirm", "name", "password", "username"]
+    assert out["new_id_with_agent"]["text_keys"] == ["confirm", "model", "name", "password", "username"]
 
 
 def test_the_manifest_names_this_commit_and_version_and_every_file(built: Path) -> None:

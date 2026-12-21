@@ -619,6 +619,9 @@ class SetupViewModel(
 
     fun clearKeysetInspection() = reads { it.copy(keysetDir = null, keysetRead = ReadStatus.IDLE, keyset = null) }
 
+    /** The bound the agent last said (`bound_s`), for a server the person runs (true) and a hosted provider (false). */
+    private val agentBoundS = mutableMapOf<Boolean, Int>()
+
     /** The check in flight (CSD-083 `test = pending`), and the model list read after a valid key. */
     private var llmCheckJob: Job? = null
     private var llmModelsJob: Job? = null
@@ -700,7 +703,9 @@ class SetupViewModel(
             onLlmChecked(LlmValidationResult(valid = true, message = "On-device inference — no remote endpoint to validate"), llm, null)
             return
         }
-        val bound = llmCheckBoundSeconds(llm)
+        // The agent says its own bound (`bound_s`, CIRISClient#600) on every answer: the last one it gave for this kind
+        // of provider is drawn; before any, the agreed 10 s or 30 s.
+        val bound = agentBoundS[ownServerCheck(llm)] ?: llmCheckBoundSeconds(llm)
         reads { it.copy(llmValidating = true, llmValidation = null, llmCheckBoundS = bound) }
         llmCheckJob = viewModelScope.launch {
             val result = withTimeoutOrNull((bound + LLM_CHECK_MARGIN_S) * 1_000L) {
@@ -720,6 +725,7 @@ class SetupViewModel(
         listModels: (suspend (ValidateLlmRequest) -> CIRISApiClient.ModelListResult)?,
     ) {
         PlatformLogger.i(TAG, "llm check: answered=${result.answered} reason=${result.refusalReason()?.wire ?: "valid"}")
+        result.boundS?.takeIf { it > 0 }?.let { agentBoundS[ownServerCheck(llm)] = it }
         reads { it.copy(llmValidating = false, llmValidation = result) }
         // The agent checks the model the person named and refuses a blank one ("No model selected"), so a check with
         // no model also reads the provider's list, for the person to pick from; it moves nothing.
@@ -749,7 +755,26 @@ class SetupViewModel(
             if (_state.value.changes.agent.llm.copy(model = llm.model) != llm) return@launch
             val usable = got?.takeIf { it.source != "error" && it.models.isNotEmpty() }
             reads { it.copy(llmModels = usable, llmModelsRead = if (usable == null) ReadStatus.FAILED else ReadStatus.OK) }
+            // An empty field takes the provider's recommended model, else its first: written INTO the field, so the
+            // person sees it before Next and Next checks it. A model the person typed is never replaced. Only from the
+            // provider's own list: a saved list (`source: static`) comes back for a wrong key too, so it proves nothing.
+            if (usable != null && usable.isLive && _state.value.changes.agent.llm.model.isBlank()) {
+                preselectModel(usable.models)?.let { pickModel(it) }
+            }
         }
+    }
+
+    /**
+     * The provider's models, read as soon as the step can ask for them (CIRISClient#600, the client lead's ruling):
+     * a provider with a key once the key is typed, a server the person runs at its address. `POST /v1/setup/list-models`
+     * spends no tokens; it is bounded at [LLM_MODELS_BOUND_S], and the model field stays editable while it loads.
+     */
+    fun readProviderModels(listModels: (suspend (ValidateLlmRequest) -> CIRISApiClient.ModelListResult)?) {
+        val s = _state.value
+        val llm = s.changes.agent.llm
+        if (listModels == null || !needsLlmCheck(s) || !llm.needsModel) return
+        if (if (llm.keyless) llm.baseUrl.isBlank() else llm.apiKey.isBlank()) return
+        loadModelsOnce(llm, listModels)
     }
 
     /** An adapter's own setup wizard (agent step, Advanced). Its collected configuration lands in the change set. */
