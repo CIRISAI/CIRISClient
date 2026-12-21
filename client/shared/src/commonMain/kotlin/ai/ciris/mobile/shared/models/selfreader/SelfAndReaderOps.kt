@@ -231,6 +231,14 @@ sealed class SelfStandingOutcome {
 
     /** The node itself could not be reached. Says nothing about any standing. */
     data class Unreachable(val detail: String) : SelfStandingOutcome()
+
+    /**
+     * An id-less 404: the route is not on this node (CSD-045 `not_on_this_node`). Every node of
+     * edition 2 (0.6 and later, `"edition": 2` on `GET /v1/federation/conformance`) is one: it mounts
+     * no `/v1/admin/self*`. No standing is drawn and no act is offered, because the acts are offered
+     * only on a [Read]. Gated on the node's own answer, never on a version string.
+     */
+    data class NotMounted(val httpStatus: Int = 404) : SelfStandingOutcome()
 }
 
 /**
@@ -279,6 +287,7 @@ fun SelfStandingOutcome.ownerAuthority(): OwnerAuthority = when (this) {
     is SelfStandingOutcome.Read -> response.ownerAuthority()
     is SelfStandingOutcome.Refused -> OwnerAuthority.NotSupplied("HTTP $httpStatus")
     is SelfStandingOutcome.Unreachable -> OwnerAuthority.NotSupplied(detail)
+    is SelfStandingOutcome.NotMounted -> OwnerAuthority.NotSupplied("HTTP $httpStatus")
 }
 
 /**

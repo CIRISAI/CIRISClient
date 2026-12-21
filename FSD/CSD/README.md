@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **61 cards, 577 gaps** today.
+ahead of, or behind, its code: **61 cards, 576 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -32,7 +32,7 @@ reads is not stored (`FSD/CSD5.md` §7.4), and `check_csd5.py` prints both count
 **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**55 of 106 cards are modelled**, with **1268 cases, 260 covered**.
+**55 of 106 cards are modelled**, with **1271 cases, 263 covered**.
 
 `draft` in the CSD/5 column is a whole-card draft: the card's screen is not built, so the gate
 cannot read it (the gate's tie to the code is the tags the Kotlin draws), and its three blocks
@@ -79,7 +79,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-042](CSD-042-help.md) | Help (More › help) | `sketched` | — | — | — | — | — | none yet |
 | [CSD-043](CSD-043-users.md) | Users (Communities and affiliations › People) | `building` | — | — | — | — | — | none yet |
 | [CSD-044](CSD-044-health-reputation.md) | Health & Reputation, the card in its circles (Decisions) | `sketched` | yes | 7 | 2 | 0 | **5** | none yet |
-| [CSD-045](CSD-045-node-self-standing.md) | This node's own standing (shed load · stop accepting · legal compulsion) | `building` | yes | 6,937 | 11 | 0 | **6** | `testing/flows/drafts/csd-045-node-self-standing.yaml` |
+| [CSD-045](CSD-045-node-self-standing.md) | This node's own standing (shed load · stop accepting · legal compulsion) | `building` | yes | 6,937 | 11 | 0 | **5** | `testing/flows/drafts/csd-045-node-self-standing.yaml` |
 | [CSD-046](CSD-046-network-trust-graph.md) | The peer set as a graph (the Trust graph tile; the Map tile folded in) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-046-network-trust-graph.yaml` |
 | [CSD-047](CSD-047-network-content.md) | Fetch content from a peer by its digest (the Content tile) | `testable` | — | — | — | — | — | `testing/flows/csd-047-network-content.yaml` |
 | [CSD-048](CSD-048-network-interfaces.md) | The transports this node carries traffic on (the Interfaces tile) | `building` | yes | 13 | 2 | 0 | **14** | `testing/flows/drafts/csd-048-network-interfaces.yaml` |
@@ -107,7 +107,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-087](CSD-087-verify-agent.md) | Verify an agent build (the surface shipped ahead of its API) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-087-verify-agent.yaml` |
 | [CSD-088](CSD-088-first-run.md) | First run (the wizard's order, and what every choice gives and costs) | `sketched` | yes | 1 | 0 | 0 | **1** | none yet |
 | [CSD-090](CSD-090-duty-conferral.md) | Duty Conferral (two holders hand someone the authority to moderate) | `building` | — | — | — | — | **1** | `testing/flows/drafts/csd-090-duty-conferral.yaml` |
-| [CSD-091](CSD-091-user-chat.md) | User chat (one room, two people, every message an attestation) | `building` | yes | 12,292 | 17 | 7 | **13** | `testing/flows/drafts/csd-091-user-chat.yaml` |
+| [CSD-091](CSD-091-user-chat.md) | User chat (one room, two people, every message an attestation) | `building` | yes | 12,292 | 20 | 10 | **13** | `testing/flows/drafts/csd-091-user-chat.yaml` |
 | [CSD-092](CSD-092-share-contact-code.md) | Share my contact code (a card on People) | `testable` | — | — | — | — | — | `testing/flows/csd-092-share-contact-code.yaml` |
 | [CSD-093](CSD-093-show-approval-code.md) | Add this device to an existing CIRIS ID (the new device, first run) | `building` | yes | 26,392 | 25 | 10 | **2** | `testing/flows/drafts/csd-093-add-this-device.yaml` |
 | [CSD-094](CSD-094-approve-new-device.md) | Approve a new device (the device you already have) | `building` | yes | 263 | 38 | 38 | **1** | `testing/flows/drafts/csd-094-approve-new-device.yaml` |

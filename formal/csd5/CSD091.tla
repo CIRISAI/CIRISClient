@@ -152,6 +152,12 @@ Press_revise_note_dismiss ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_revise_note_false(st)}}
 
+Press_leave ==
+    /\ st.sheet = "none"
+    /\ ((st.r_room = "ok") /\ (~((st.r_room = "ok") /\ (st.c_room_gone # "here"))))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in ({Ask_room(Set_revise_note_true(st))} \cup {st} \cup {Set_write_refused_true(st)})}
+
 Press_reveal ==
     /\ st.sheet = "none"
     /\ (((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true"))
@@ -210,6 +216,7 @@ Next ==
     \/ Press_withdraw
     \/ Press_recant
     \/ Press_revise_note_dismiss
+    \/ Press_leave
     \/ Press_reveal
     \/ Press_reveal_close
     \/ Press_attach

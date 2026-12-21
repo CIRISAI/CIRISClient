@@ -171,6 +171,12 @@ fun ChatScreen(
      * and on 0.6 none at all. Null on a node that does not declare calls.
      */
     onCall: ((communityId: String) -> Unit)? = null,
+    /**
+     * Leave this room (CSD-091 `leave`): offered on every room the app lists, a two-person chat included,
+     * because a person can always leave a room (the owner's ruling, CIRISServer#1071). Called once the
+     * node answered the leave, to go back to the list. Null hides Leave (the chat beside a call).
+     */
+    onLeft: (() -> Unit)? = null,
 ) {
     val community by viewModel.community.collectAsState()
     val viewerDuties by viewModel.viewerDuties.collectAsState()
@@ -195,6 +201,9 @@ fun ChatScreen(
     val roomGone by viewModel.roomGone.collectAsState()
     val pairPhase by viewModel.pairPhase.collectAsState()
     val rosterRead by viewModel.roster.collectAsState()
+    val leaving by viewModel.leaving.collectAsState()
+    val left by viewModel.left.collectAsState()
+    LaunchedEffect(left) { if (left != null) onLeft?.invoke() }
     val isRoom = contactKeyId == null
     // Who is who, from the room's own row (CSD-110 section 2.3): a pair's other person is the contact, a room's
     // members are named where this device knows the person, and a key with no name is "Member {key}".
@@ -377,6 +386,16 @@ fun ChatScreen(
                             onClick = { viewModel.startRoomRename() },
                             modifier = Modifier.testableClickable("btn_chat_rename") { viewModel.startRoomRename() },
                         ) { Text(localizedString("mobile.own_id_rename")) }
+                    }
+                    // Leave: one step, on every room (CSD-091). Not once the node said the person is out of it.
+                    if (chatLeaveOffered(onLeft != null, community != null, roomGone)) {
+                        TextButton(
+                            onClick = { viewModel.leaveRoom() },
+                            enabled = !leaving,
+                            modifier = Modifier.testableWithHandler("btn_chat_leave", enabled = !leaving) {
+                                if (!leaving) viewModel.leaveRoom()
+                            },
+                        ) { Text(localizedString("mobile.community_leave")) }
                     }
                     if (roomFiles != null && community != null) {
                         TextButton(
@@ -1441,3 +1460,11 @@ internal fun inlineFileSize(bytes: Long): String = when {
     bytes < 1024 * 1024 -> "${bytes / 1024} KB"
     else -> "${bytes / (1024 * 1024)} MB"
 }
+
+/**
+ * Whether Leave is drawn on the chat (CSD-091 `leave`): wherever the screen can leave ([canLeave]: not the
+ * chat beside a call), once the room is resolved, and not after the node said the person is out of it.
+ * The same for a two-person chat and a room of more: a person can always leave a room (CIRISServer#1071).
+ */
+internal fun chatLeaveOffered(canLeave: Boolean, roomResolved: Boolean, roomGone: String?): Boolean =
+    canLeave && roomResolved && roomGone == null

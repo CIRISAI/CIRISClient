@@ -243,6 +243,38 @@
     "verb": "POST",
     "path": "/v1/chat/{}/messages/{}/{}"
    }
+  },
+  "leave": {
+   "family": "membership:{stage}",
+   "verb": "attest",
+   "scope": "community",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "leave",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_chat_leave"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "room = ok and not room_gone",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "entered_at": "community",
+   "stage": "resignation",
+   "observed_by": "room",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/communities/{}/leave"
+   }
   }
  },
  "drawn": [

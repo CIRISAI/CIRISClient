@@ -58,6 +58,9 @@ private const val ROOM_FILE_PAGES = 20
 /** The line drawn when a chat read or act got no readable answer. Not a node reason id. */
 const val CHAT_NO_ANSWER: String = "mobile.chat_no_answer"
 
+/** The note after a leave that got no answer: not known whether it went through; the room was read again. */
+const val LEAVE_UNKNOWN: String = "mobile.chat_leave_unknown"
+
 class UserChatViewModel(
     apiClient: CIRISApiClient,
     private val nodeUrl: () -> String = { CIRISApiClient.LOCAL_NODE_URL },
@@ -315,9 +318,11 @@ class UserChatViewModel(
     /**
      * The node's typed `reason_id` for the last refusal on this surface.
      *
-     * `chat.not_a_contact`, `chat.not_a_member`, `chat.message_too_large` and
-     * `chat.empty_message` all arrive as red text otherwise, and each names a
-     * different next move.
+     * `chat.not_a_contact`, `chat.not_a_member` (0.7.7: pending (CIRISServer);
+     * the node's detail until then) and `chat.message_too_large` all arrive as
+     * red text otherwise, and each names a different next move. An empty
+     * message is never sent ([send] returns on a blank draft), so there is no
+     * `chat.empty_message` to key.
      */
     /**
      * 0.6: the opener's `POST /v1/chat` answered `invitation_refused`: the room
@@ -378,6 +383,7 @@ class UserChatViewModel(
 
     /** Take a ticket; every later publication must still hold the current one. */
     private fun nextEpoch(): Long {
+        _left.value = null
         entryEpoch += 1
         return entryEpoch
     }
@@ -977,6 +983,61 @@ class UserChatViewModel(
                 PlatformLogger.w(tag, "[poll] quiet read failed: ${e::class.simpleName}")
             } finally {
                 polling = false
+            }
+        }
+    }
+
+    // ─── Leaving the room ──────────────────────────────────────────────────────
+
+    private val _leaving = MutableStateFlow(false)
+    /** A leave is in flight: Leave is not pressed twice. */
+    val leaving: StateFlow<Boolean> = _leaving.asStateFlow()
+
+    private val _left = MutableStateFlow<String?>(null)
+    /** The room this person just left (the node answered 200); the screen goes back to the list. */
+    val left: StateFlow<String?> = _left.asStateFlow()
+
+    /**
+     * Leave the open room: `POST /v1/communities/{id}/leave`, this person's own resignation
+     * (`membership:{stage}` attest at stage `resignation`). One step, no sheet: CC's cell is
+     * `confirm: false` there, a way out (CSD-091, CSD-102). Offered on every room the app lists,
+     * a two-person chat included: a person can always leave a room (the owner's ruling,
+     * CIRISServer#1071), so no refusal id is keyed here. A refusal is drawn by its id with the
+     * node's detail; no answer is not a refusal: the room is read again and the note says it is
+     * not known whether the leave went through.
+     */
+    fun leaveRoom() {
+        if (_leaving.value) return
+        val id = _community.value?.communityId ?: return
+        val node = roomNodeUrl ?: return
+        val epoch = entryEpoch
+        _leaving.value = true
+        clearRefusal()
+        _reviseNote.value = null
+        viewModelScope.launch {
+            try {
+                chat.leave(node, id)
+                PlatformLogger.i(tag, "[leave] left room=${id.take(24)}")
+                if (epoch == entryEpoch) _left.value = id
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: NodeRefusal) {
+                if (epoch != entryEpoch) return@launch
+                PlatformLogger.w(tag, "[leave] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
+                if (e.statusCode >= 500) {
+                    _reviseNote.value = LEAVE_UNKNOWN
+                    refresh()
+                } else {
+                    _refusalReasonId.value = e.reasonId ?: "mobile.community_act_failed"
+                    _refusalDetail.value = e.detail
+                }
+            } catch (e: Exception) {
+                if (epoch != entryEpoch) return@launch
+                PlatformLogger.w(tag, "[leave] no answer (${e::class.simpleName}): reading the room again")
+                _reviseNote.value = LEAVE_UNKNOWN
+                refresh()
+            } finally {
+                _leaving.value = false
             }
         }
     }
