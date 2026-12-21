@@ -23,6 +23,29 @@ fun isLoopbackUrl(url: String): Boolean {
     return host == "127.0.0.1" || host == "::1" || isLoopbackName(host)
 }
 
+/**
+ * Which node [url] names, for keeping a session with the node that issued it: `loopback` for this machine under any
+ * loopback name or port (one node, and nothing leaves the device), else its scheme, host and port, with the scheme's
+ * default port filled in. `http` and `https` to one host are two nodes: a session made over one is not sent over the
+ * other.
+ */
+fun nodeKeyOf(url: String): String {
+    if (isLoopbackUrl(url)) return "loopback"
+    val scheme = url.substringBefore("://", "http").lowercase()
+    val authority = url.substringAfter("://", url).takeWhile { it != '/' && it != '?' && it != '#' }.substringAfterLast('@')
+    val host: String
+    val port: String
+    if (authority.startsWith("[")) {
+        host = authority.substringAfter('[').substringBefore(']')
+        port = authority.substringAfter("]:", "")
+    } else {
+        host = authority.substringBefore(':')
+        port = authority.substringAfter(':', "")
+    }
+    val p = port.ifEmpty { if (scheme == "https") "443" else "80" }
+    return "$scheme://${host.lowercase()}:$p"
+}
+
 /** What [stopAttachedBackend] found, for the log and the caller's message. */
 sealed interface AttachedStop {
     /** No loopback URL to ask: nothing was sent. */

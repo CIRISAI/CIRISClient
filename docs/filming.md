@@ -67,3 +67,8 @@ video) at 10 frames a second, and falls back to PNG frames at 5 when the app ser
 4. The AI assistant's item is drawn only where an assistant is attached and has answered; a node-only leg has none.
 5. "Stop everything" is at the end of the top bar in every destination. That is the design (CSD-149 §2.1: the
    stop is CSD-145's, in the same place everywhere), not a stray control.
+6. A journey's leg names the owner by the run's test label, not by `display_name`: ciris-harness 0.14.0 applies the
+   name in `first_run run` and not in `journey run`, so a group's founder and moderator rows read `gate-<hex>`
+   (CIRISHarness#95, `evidence/blocked_upstream.tsv`). Until it ships, at a desk, post the name to the app's test
+   server while the journey runs (`POST /display-name` on `127.0.0.1:9091`, `{"name": "..."}`, again after each
+   restart of the app), or cut the rows that name the owner.

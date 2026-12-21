@@ -228,6 +228,8 @@ class ServerConnectionViewModel(
 
         viewModelScope.launch {
             try {
+                // The session stays with the node that issued it: a typed address is not handed it (CSD-084).
+                apiClient.keepSessionWithCurrentNode()
                 // Update API client URL
                 apiClient.updateBaseUrl(normalizedUrl)
                 _currentUrl.value = normalizedUrl

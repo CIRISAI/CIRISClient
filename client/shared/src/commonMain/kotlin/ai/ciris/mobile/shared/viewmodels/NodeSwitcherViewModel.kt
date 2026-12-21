@@ -338,6 +338,8 @@ class NodeSwitcherViewModel(
         viewModelScope.launch {
             try {
                 PlatformLogger.i(TAG, "[switchTo] Switching to node '${profile.name}' @ ${profile.baseUrl} (local=${profile.isLocal})")
+                // The session in hand stays with its node; the profile's own, if it has one, is set below (CSD-084).
+                apiClient.keepSessionWithCurrentNode()
                 apiClient.updateBaseUrl(profile.baseUrl)
                 // Apply (or skip) the node's session token on the shared client.
                 // In-memory only — #125 drops cross-launch token persistence.

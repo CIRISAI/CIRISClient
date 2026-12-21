@@ -413,6 +413,33 @@ class CIRISApiClient internal constructor(
      */
     fun getAccessToken(): String? = accessToken
 
+    /**
+     * The session to send with a request to where this client points now, or null: [accessToken], unless the person
+     * moved the client to another node by hand ([keepSessionWithCurrentNode]), where it is not sent. For a stream
+     * that sends a session itself (the reasoning stream, the federation event stream).
+     */
+    fun sessionToSend(): String? = accessToken?.takeIf { sessionMayGoTo(baseUrl) }
+
+    /**
+     * The node this client's session belongs to, once the person has moved the client to another node by hand
+     * (Server Connection's Connect, the node switcher), or null. A session is the node's that issued it: carried on,
+     * the first read after Connect (health, every five seconds on Server Connection) handed it to a typed, possibly
+     * mistyped, address (CSD-084, the review of 2026-12-21). Pinned, it is kept, not sent elsewhere, and sent again
+     * once the client is back on its node; whether such a move should END the session is the card's open question 2,
+     * the client lead's. A start's own moves between this machine's addresses pin nothing. A new session is the
+     * current node's ([setAccessToken]) and clears the pin.
+     */
+    private var sessionPinnedTo: String? = null
+
+    /** Keep the session with the node the client points to now, before the person moves it to another node. */
+    fun keepSessionWithCurrentNode() {
+        if (accessToken != null && sessionPinnedTo == null) sessionPinnedTo = ai.ciris.mobile.shared.platform.nodeKeyOf(baseUrl)
+    }
+
+    /** Whether the held session may be sent to [url]: always, unless it is pinned to another node. */
+    internal fun sessionMayGoTo(url: String): Boolean =
+        sessionPinnedTo.let { it == null || it == ai.ciris.mobile.shared.platform.nodeKeyOf(url) }
+
     companion object {
         private const val TAG = "CIRISApiClient"
 
@@ -776,6 +803,7 @@ class CIRISApiClient internal constructor(
         val method = "setAccessToken"
         logInfo(method, "Setting access token: ${maskToken(token)}, length=${token.length}")
         accessToken = token
+        sessionPinnedTo = null
         sessionGate.sessionIs(token)
         // Set bearer token on all API instances
         try {
@@ -806,6 +834,7 @@ class CIRISApiClient internal constructor(
         val method = "clearAccessToken"
         logInfo(method, "Clearing in-memory access token")
         accessToken = null
+        sessionPinnedTo = null
         sessionGate.sessionIs(null)
     }
 
@@ -824,6 +853,10 @@ class CIRISApiClient internal constructor(
     }
 
     private fun authHeader(): String? {
+        if (accessToken != null && !sessionMayGoTo(baseUrl)) {
+            logDebug("authHeader", "Session kept with the node that issued it; not sent to $baseUrl")
+            return null
+        }
         val header = accessToken?.let { "Bearer $it" }
         logDebug("authHeader", "Auth header present: ${header != null}, token: ${maskToken(accessToken)}")
         return header

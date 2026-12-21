@@ -773,7 +773,10 @@ private fun CommunityDetailCard(
                     )
                     ModeratorsShown.None -> Text(s("community_moderators_none"), style = type.body, color = t.dim, modifier = Modifier.testable(CommunityTags.MODERATORS_NONE))
                     is ModeratorsShown.Holders -> for (k in shown.keys) {
-                        ItemRow(glyph = GlyphName.SAFETY, title = nameOf(k, contacts), meta = shortKey(k), tag = CommunityTags.moderatorRow(k))
+                        // A holder is named as the member rows name them: by the person a member key stands for
+                        // (`person`), so the owner's own row reads the owner's name here too, not the room's label.
+                        val who = room.members.firstOrNull { it.keyId == k }?.contactKey ?: k
+                        ItemRow(glyph = GlyphName.SAFETY, title = nameOf(who, contacts), meta = shortKey(k), tag = CommunityTags.moderatorRow(k))
                     }
                 }
                 Text(
