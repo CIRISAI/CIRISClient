@@ -1,0 +1,210 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-016",
+ "surface": "services",
+ "registry_draft": 7,
+ "distinct_states": 17,
+ "context": [],
+ "locals": {
+  "expanded": {
+   "type": "bool",
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "services": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "declined",
+      "limited",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "services.answer = listed or not services.rows"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/system/services"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "listed": "services = ok and services.answer = listed",
+  "has_rows": "services = ok and services.answer = listed and services.rows"
+ },
+ "writes": {},
+ "drawn": [
+  {
+   "id": "page",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_services_page"
+   }
+  },
+  {
+   "id": "list",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "services"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_services_list",
+    "idle": "state_services_list__idle",
+    "loading": "state_services_list__loading",
+    "error": "state_services_list__error",
+    "refused": "state_services_list__refused",
+    "not_on_this_node": "state_services_list__not_on_this_node",
+    "empty": "state_services_list__empty",
+    "populated": "state_services_list__populated"
+   },
+   "states": {
+    "idle": "services = idle",
+    "loading": "services = pending",
+    "error": "services = failed",
+    "refused": "services = ok and services.answer in [refused, declined, limited]",
+    "not_on_this_node": "services = ok and services.answer = not_here",
+    "empty": "listed and not services.rows",
+    "populated": "has_rows"
+   }
+  },
+  {
+   "id": "overview",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "services"
+   },
+   "per": null,
+   "present": "listed",
+   "tags": {
+    "root": "card_services_overview"
+   }
+  },
+  {
+   "id": "total",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "services"
+   },
+   "per": null,
+   "present": "listed",
+   "tags": {
+    "root": "stat_services_total"
+   },
+   "shown": "listed",
+   "sent": null
+  },
+  {
+   "id": "healthy",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "services"
+   },
+   "per": null,
+   "present": "listed",
+   "tags": {
+    "root": "stat_services_healthy"
+   },
+   "shown": "listed",
+   "sent": null
+  },
+  {
+   "id": "unhealthy",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "services"
+   },
+   "per": null,
+   "present": "listed",
+   "tags": {
+    "root": "stat_services_unhealthy"
+   },
+   "shown": "listed",
+   "sent": null
+  },
+  {
+   "id": "group",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "services"
+   },
+   "per": "service_type",
+   "present": "has_rows",
+   "tags": {
+    "root": "card_services_group.<service_type>"
+   }
+  },
+  {
+   "id": "providers",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "services"
+   },
+   "per": "service_type",
+   "present": "has_rows",
+   "tags": {
+    "root": "stat_services_providers.<service_type>"
+   },
+   "shown": "has_rows",
+   "sent": null
+  },
+  {
+   "id": "service",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "services"
+   },
+   "per": "service",
+   "present": "has_rows",
+   "tags": {
+    "root": "row_services_service.<service>"
+   }
+  },
+  {
+   "id": "health",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "services"
+   },
+   "per": "service",
+   "present": "has_rows",
+   "tags": {
+    "root": "chip_services_health.<service>"
+   }
+  },
+  {
+   "id": "details",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "services"
+   },
+   "per": "service",
+   "present": "has_rows and expanded",
+   "tags": {
+    "root": "txt_services_details.<service>"
+   }
+  }
+ ]
+}

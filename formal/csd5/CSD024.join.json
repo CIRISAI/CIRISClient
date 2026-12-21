@@ -1,0 +1,282 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-024",
+ "surface": "runtime",
+ "registry_draft": 7,
+ "distinct_states": 53,
+ "context": [],
+ "locals": {
+  "act_note": {
+   "type": "enum",
+   "values": [
+    "none",
+    "pause_declined",
+    "resume_declined",
+    "step_declined",
+    "unconfirmed"
+   ],
+   "lives_while": null
+  },
+  "stepped": {
+   "type": "bool",
+   "lives_while": "runtime != ok or runtime.answer = paused"
+  }
+ },
+ "reads": {
+  "runtime": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "running",
+      "paused",
+      "forbidden",
+      "signed_out",
+      "held",
+      "not_here"
+     ],
+     "served_by": "agent"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/runtime/{}"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "running_now": "runtime = ok and runtime.answer = running",
+  "paused_now": "runtime = ok and runtime.answer = paused",
+  "answered": "runtime = ok and runtime.answer in [running, paused]"
+ },
+ "writes": {
+  "pause": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "pause",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_runtime_pause"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "running_now",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "runtime",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/runtime/{}"
+   }
+  },
+  "resume": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "resume",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_runtime_resume"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "paused_now",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "runtime",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/runtime/{}"
+   }
+  },
+  "step": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "step",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_runtime_step"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "paused_now",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/runtime/step"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "processor",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "runtime"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_runtime_processor",
+    "idle": "state_runtime_processor__idle",
+    "loading": "state_runtime_processor__loading",
+    "error": "state_runtime_processor__error",
+    "populated": "state_runtime_processor__populated",
+    "refused": "state_runtime_processor__refused",
+    "lapsed": "state_runtime_processor__lapsed",
+    "not_on_this_node": "state_runtime_processor__not_on_this_node"
+   },
+   "states": {
+    "idle": "runtime = idle",
+    "loading": "runtime = pending",
+    "error": "runtime = failed",
+    "populated": "answered",
+    "refused": "runtime = ok and runtime.answer in [forbidden, held]",
+    "lapsed": "runtime = ok and runtime.answer = signed_out",
+    "not_on_this_node": "runtime = ok and runtime.answer = not_here"
+   }
+  },
+  {
+   "id": "forbidden",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "runtime"
+   },
+   "per": null,
+   "present": "runtime = ok and runtime.answer = forbidden",
+   "tags": {
+    "root": "txt_runtime_forbidden"
+   }
+  },
+  {
+   "id": "held",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "runtime"
+   },
+   "per": null,
+   "present": "runtime = ok and runtime.answer = held",
+   "tags": {
+    "root": "txt_runtime_held"
+   }
+  },
+  {
+   "id": "processor_state",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "runtime"
+   },
+   "per": null,
+   "present": "answered",
+   "tags": {
+    "root": "chip_runtime_processor_state"
+   }
+  },
+  {
+   "id": "cognitive_state",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "runtime"
+   },
+   "per": null,
+   "present": "answered",
+   "tags": {
+    "root": "txt_runtime_cognitive_state"
+   }
+  },
+  {
+   "id": "queue_depth",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "runtime"
+   },
+   "per": null,
+   "present": "answered",
+   "tags": {
+    "root": "stat_runtime_queue_depth"
+   },
+   "shown": "answered",
+   "sent": null
+  },
+  {
+   "id": "step_point",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "stepped and paused_now",
+   "tags": {
+    "root": "txt_runtime_step_point"
+   }
+  },
+  {
+   "id": "step_time",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "stepped and paused_now",
+   "tags": {
+    "root": "txt_runtime_step_time"
+   }
+  },
+  {
+   "id": "pipeline",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_runtime_pipeline"
+   }
+  },
+  {
+   "id": "act_note",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "act_note != none",
+   "tags": {
+    "root": "txt_runtime_act_note"
+   }
+  }
+ ]
+}

@@ -1,0 +1,456 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-002",
+ "surface": "environment_graph",
+ "registry_draft": 7,
+ "distinct_states": 2508,
+ "context": [
+  "mode"
+ ],
+ "locals": {
+  "adding": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "filter": {
+   "type": "enum",
+   "values": [
+    "all",
+    "want",
+    "need",
+    "have",
+    "can_borrow",
+    "can_barter"
+   ],
+   "lives_while": null
+  },
+  "source_open": {
+   "type": "bool",
+   "lives_while": "enriched"
+  },
+  "remove_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "declined",
+    "unknown"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "items": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "declined"
+     ],
+     "keyed_on": "kind"
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "noted": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "generated": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "items.answer = listed or not items.rows",
+    "items.rows or (not items.noted and not items.generated)"
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/memory/query"
+   }
+  },
+  "enrichment": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused"
+     ],
+     "keyed_on": "kind"
+    },
+    "entries": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "enrichment.answer = listed or not enrichment.entries"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/system/adapters/context-enrichment"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "listed": "items = ok and items.answer = listed",
+  "has_rows": "items = ok and items.answer = listed and items.rows",
+  "can_remove": "mode = agent and items = ok and items.answer = listed and items.rows",
+  "stats_in": "enrichment = ok and enrichment.answer = listed",
+  "enriched": "enrichment = ok and enrichment.answer = listed and enrichment.entries"
+ },
+ "writes": {
+  "remove": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "remove_item",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_environment_graph_remove_item",
+      "fact_1": "sheet_environment_graph_remove_item__fact_1",
+      "fact_2": "sheet_environment_graph_remove_item__fact_2",
+      "fact_3": "sheet_environment_graph_remove_item__fact_3",
+      "note": "sheet_environment_graph_remove_item__note",
+      "confirm": "sheet_environment_graph_remove_item__confirm",
+      "cancel": "sheet_environment_graph_remove_item__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "can_remove",
+     "opened_by": [
+      {
+       "id": "remove",
+       "present": "can_remove and not adding",
+       "enabled": null,
+       "per": "item",
+       "tags": {
+        "root": "btn_environment_graph_remove.<item>"
+       }
+      }
+     ]
+    }
+   ],
+   "observed_by": "items",
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/memory/{}"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "page",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_environment_graph_page"
+   }
+  },
+  {
+   "id": "filter",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "filter"
+   },
+   "per": null,
+   "present": "not adding",
+   "tags": {
+    "root": "opt_environment_graph_filter.can_barter"
+   }
+  },
+  {
+   "id": "count",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "items"
+   },
+   "per": "category",
+   "present": null,
+   "tags": {
+    "root": "stat_environment_graph_count.<category>"
+   },
+   "shown": "listed",
+   "sent": null
+  },
+  {
+   "id": "listed",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "items"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "stat_environment_graph_listed"
+   },
+   "shown": "listed",
+   "sent": null
+  },
+  {
+   "id": "list",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "items"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_environment_graph_list",
+    "idle": "state_environment_graph_list__idle",
+    "loading": "state_environment_graph_list__loading",
+    "error": "state_environment_graph_list__error",
+    "refused": "state_environment_graph_list__refused",
+    "empty": "state_environment_graph_list__empty",
+    "populated": "state_environment_graph_list__populated"
+   },
+   "states": {
+    "idle": "items = idle",
+    "loading": "items = pending",
+    "error": "items = failed",
+    "refused": "items = ok and items.answer != listed",
+    "empty": "items = ok and items.answer = listed and not items.rows",
+    "populated": "has_rows"
+   }
+  },
+  {
+   "id": "item",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "items"
+   },
+   "per": "item",
+   "present": "has_rows",
+   "tags": {
+    "root": "row_environment_graph_item.<item>"
+   }
+  },
+  {
+   "id": "item_category",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "items"
+   },
+   "per": "item",
+   "present": "has_rows",
+   "tags": {
+    "root": "chip_environment_graph_item_category.<item>"
+   }
+  },
+  {
+   "id": "item_quantity",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "items"
+   },
+   "per": "item",
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_environment_graph_item_quantity.<item>"
+   }
+  },
+  {
+   "id": "item_condition",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "items"
+   },
+   "per": "item",
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_environment_graph_item_condition.<item>"
+   }
+  },
+  {
+   "id": "item_notes",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "items"
+   },
+   "per": "item",
+   "present": "has_rows and items.noted",
+   "tags": {
+    "root": "txt_environment_graph_item_notes.<item>"
+   }
+  },
+  {
+   "id": "item_origin",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "items"
+   },
+   "per": "item",
+   "present": "has_rows and items.generated",
+   "tags": {
+    "root": "chip_environment_graph_item_origin.<item>"
+   }
+  },
+  {
+   "id": "sharing_note",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_environment_graph_sharing_note"
+   }
+  },
+  {
+   "id": "remove_declined",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "remove_result = declined",
+   "tags": {
+    "root": "txt_environment_graph_remove_declined"
+   }
+  },
+  {
+   "id": "remove_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "remove_result = unknown",
+   "tags": {
+    "root": "txt_environment_graph_remove_unknown"
+   }
+  },
+  {
+   "id": "enrichment",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "enrichment"
+   },
+   "per": null,
+   "present": "mode = agent",
+   "tags": {
+    "root": "state_environment_graph_enrichment",
+    "idle": "state_environment_graph_enrichment__idle",
+    "loading": "state_environment_graph_enrichment__loading",
+    "error": "state_environment_graph_enrichment__error",
+    "refused": "state_environment_graph_enrichment__refused",
+    "empty": "state_environment_graph_enrichment__empty",
+    "populated": "state_environment_graph_enrichment__populated"
+   },
+   "states": {
+    "idle": "enrichment = idle",
+    "loading": "enrichment = pending",
+    "error": "enrichment = failed",
+    "refused": "enrichment = ok and enrichment.answer = refused",
+    "empty": "enrichment = ok and enrichment.answer = listed and not enrichment.entries",
+    "populated": "enriched"
+   }
+  },
+  {
+   "id": "source",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "enrichment"
+   },
+   "per": "source",
+   "present": "enriched",
+   "tags": {
+    "root": "row_environment_graph_source.<source>"
+   }
+  },
+  {
+   "id": "source_report",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "enrichment"
+   },
+   "per": "source",
+   "present": "enriched and source_open",
+   "tags": {
+    "root": "txt_environment_graph_source_report.<source>"
+   }
+  },
+  {
+   "id": "cache_entries",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "enrichment"
+   },
+   "per": null,
+   "present": "stats_in",
+   "tags": {
+    "root": "stat_environment_graph_cache_entries"
+   },
+   "shown": "stats_in",
+   "sent": null
+  },
+  {
+   "id": "cache_hits",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "enrichment"
+   },
+   "per": null,
+   "present": "stats_in",
+   "tags": {
+    "root": "stat_environment_graph_cache_hits"
+   },
+   "shown": "stats_in",
+   "sent": null
+  },
+  {
+   "id": "cache_misses",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "enrichment"
+   },
+   "per": null,
+   "present": "stats_in",
+   "tags": {
+    "root": "stat_environment_graph_cache_misses"
+   },
+   "shown": "stats_in",
+   "sent": null
+  },
+  {
+   "id": "cache_hit_rate",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "enrichment"
+   },
+   "per": null,
+   "present": "stats_in",
+   "tags": {
+    "root": "stat_environment_graph_cache_hit_rate"
+   },
+   "shown": "stats_in",
+   "sent": null
+  },
+  {
+   "id": "add_form",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "adding",
+   "tags": {
+    "root": "card_environment_graph_add_form"
+   }
+  }
+ ]
+}

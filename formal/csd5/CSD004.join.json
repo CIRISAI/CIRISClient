@@ -1,0 +1,177 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-004",
+ "surface": "health_reputation",
+ "registry_draft": 7,
+ "distinct_states": 8,
+ "context": [
+  "mode"
+ ],
+ "locals": {},
+ "reads": {
+  "capacity": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "scored",
+      "local",
+      "denied"
+     ]
+    },
+    "fragile": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "capacity.kind = scored or not capacity.fragile"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/my-data/capacity"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "with_assistant": "mode = agent",
+  "fleet_read": "capacity = ok and capacity.kind = scored"
+ },
+ "writes": {},
+ "drawn": [
+  {
+   "id": "no_assistant",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "mode = node",
+   "tags": {
+    "root": "txt_health_reputation_no_assistant"
+   }
+  },
+  {
+   "id": "hero",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "with_assistant",
+   "tags": {
+    "root": "card_health_reputation_hero"
+   }
+  },
+  {
+   "id": "composite",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "capacity"
+   },
+   "per": null,
+   "present": "with_assistant",
+   "tags": {
+    "root": "stat_health_reputation_composite"
+   },
+   "shown": "fleet_read",
+   "sent": null
+  },
+  {
+   "id": "category",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "capacity"
+   },
+   "per": null,
+   "present": "fleet_read",
+   "tags": {
+    "root": "chip_health_reputation_category"
+   }
+  },
+  {
+   "id": "fragility",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "capacity"
+   },
+   "per": null,
+   "present": "fleet_read and capacity.fragile",
+   "tags": {
+    "root": "txt_health_reputation_fragility"
+   }
+  },
+  {
+   "id": "factor",
+   "primitive": "ItemRow",
+   "bound_to": null,
+   "per": "factor",
+   "present": "with_assistant",
+   "tags": {
+    "root": "row_health_reputation_factor.<factor>"
+   }
+  },
+  {
+   "id": "factor_value",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "capacity"
+   },
+   "per": "factor",
+   "present": "with_assistant",
+   "tags": {
+    "root": "stat_health_reputation_factor_value.<factor>"
+   },
+   "shown": "fleet_read",
+   "sent": null
+  },
+  {
+   "id": "maturity",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_health_reputation_maturity"
+   }
+  },
+  {
+   "id": "attestations",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "with_assistant",
+   "tags": {
+    "root": "card_health_reputation_attestations"
+   }
+  },
+  {
+   "id": "reading",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "capacity"
+   },
+   "per": null,
+   "present": "with_assistant",
+   "tags": {
+    "root": "state_health_reputation_reading",
+    "idle": "state_health_reputation_reading__idle",
+    "loading": "state_health_reputation_reading__loading",
+    "error": "state_health_reputation_reading__error",
+    "populated": "state_health_reputation_reading__populated",
+    "unknown": "state_health_reputation_reading__unknown",
+    "refused": "state_health_reputation_reading__refused"
+   },
+   "states": {
+    "idle": "capacity = idle",
+    "loading": "capacity = pending",
+    "error": "capacity = failed",
+    "populated": "fleet_read",
+    "unknown": "capacity = ok and capacity.kind = local",
+    "refused": "capacity = ok and capacity.kind = denied"
+   }
+  }
+ ]
+}
