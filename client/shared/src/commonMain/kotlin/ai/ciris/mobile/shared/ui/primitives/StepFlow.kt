@@ -162,6 +162,11 @@ fun StepFlow(
     nextLabel: String = localizedString("mobile.common_next"),
     showNext: Boolean = true,
     hero: (@Composable () -> Unit)? = null,
+    /**
+     * Whether the step drawn just before this one drew the same [hero] (the wizard's band on its last steps). The hero
+     * then stays as it is and only the step's words and answers arrive; else it arrives with them.
+     */
+    heroContinues: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val t = CirisTheme.tokens
@@ -177,8 +182,12 @@ fun StepFlow(
         val scroll = rememberTestableScrollState(name = "$tag.$current")
         // A mark lasts while that answer is still the missing one; answering it clears it.
         val mark = missing?.takeIf { it.tag == registry.pressed }
-        val arrive = remember { Animatable(if (reduced) 1f else 0f) }
-        LaunchedEffect(Unit) { arrive.animateTo(1f, quietSpec(reduced, 260)) }
+        val arrive = remember { Animatable(if (reduced) 1f else ARRIVE_FROM) }
+        LaunchedEffect(Unit) { arrive.animateTo(1f, arriveSpec(reduced)) }
+        // The step's words and answers arrive; the hero arrives with them only where the step before did not draw it.
+        // Faded with the step, a band both steps draw went out and came back at the change: a blink of the largest
+        // thing on the screen.
+        val heroArrives = remember { !heroContinues }
 
         val pressNext: () -> Unit = {
             val m = missing
@@ -202,13 +211,15 @@ fun StepFlow(
                             .fillMaxSize()
                             .verticalScroll(scroll)
                             .onGloballyPositioned { registry.content = it }
-                            .graphicsLayer { alpha = arrive.value }
                             .testable("$tag.$current", title),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        if (hero != null) hero()
+                        if (hero != null) {
+                            Box(Modifier.fillMaxWidth().graphicsLayer { alpha = if (heroArrives) arrive.value else 1f }) { hero() }
+                        }
                         Column(
                             modifier = Modifier
+                                .graphicsLayer { alpha = arrive.value }
                                 .widthIn(max = STEP_READING_WIDTH)
                                 .fillMaxWidth()
                                 .padding(horizontal = 24.dp)
@@ -250,6 +261,13 @@ fun StepFlow(
         }
     }
 }
+
+/**
+ * Where a step's arrival starts: never from nothing. The step before is gone at the change, and an animation moves
+ * only from the frame after it starts, so from 0 the first frames of every step were an empty screen (one or two
+ * frames of a 15 fps clip on a busy machine).
+ */
+private const val ARRIVE_FROM = 0.4f
 
 /** The fade and the cue that say there is more below. Gone at the bottom. */
 @Composable

@@ -1,0 +1,22 @@
+# Footage of task 3 (CIRISClient#385) for people who have not seen the app: Chats as the app opens, the chat with Sam
+# Rivera, and a reply sent. It is ux_after_chat_agent's journey with the owner's name a person's (`display_name`), and
+# a pace a viewer can follow. The seed's person and message are the journey's (chat_with_person.yaml).
+#
+#     gh workflow run harness-five-platform.yml -f spec=marketing_chat -f model=mock:llm -f platforms=linux \
+#        -f capture=clips -f duration_minutes=30
+#
+# A runner films at the recorder's own rate (testing/gate/capture_parts.py); at a desk, CIRIS_CLIP_FPS=15 asks for
+# more.
+#
+# How to film, what each knob does and what to check before a clip is used: docs/filming.md.
+harness_run: 1
+run: marketing_chat
+says: "task 3 with the AI assistant set up, filmed for a viewer: Chats, the chat with that person, a reply sent"
+components: {server: pin, client: pin, agent: pin}
+duration_minutes: 30
+pace: {step_s: 1.5, end_s: 4.0}
+devices:
+  app: {destination: chat_with_person_destinations, display_name: "Maya Chen"}
+stills:
+  - {name: chats, device: app, after: CSD-110.rooms, caption: "where the app opens: Chats, with the chat's row"}
+  - {name: sent, device: app, caption: "the reply sent, in the chat"}

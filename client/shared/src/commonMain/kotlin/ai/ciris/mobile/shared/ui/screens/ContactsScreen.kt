@@ -175,9 +175,22 @@ private fun ContactsScreenBody(
     val codeOpen = !pickerMode && contactCode != ContactCodeState.Closed
     val toggleCode = { if (codeOpen) viewModel.closeContactCode() else viewModel.openContactCode() }
 
-    LaunchedEffect(Unit) { viewModel.load() }
-    // The People destination asks its groups when it opens, with its contacts (CSD-005 `load`).
-    if (destination != null) LaunchedEffect(Unit) { viewModel.loadGroups() }
+    // "No contacts yet" is this visit's answer, never a held one (CSD-005 `list`: empty needs an answer). The read is
+    // the app's and can still hold one from before People opened, taken before someone was added from elsewhere;
+    // drawn as it is, it opens the add card over an empty list for a moment before this visit's read lands (the
+    // group clip, 2026-12-21). So until that read is back, a held empty answer is drawn as the read still out.
+    var visitReadBack by remember { mutableStateOf(pickerMode) }
+    LaunchedEffect(Unit) {
+        viewModel.load().join()
+        visitReadBack = true
+    }
+    // The People destination asks its groups when it opens, with its contacts (CSD-005 `load`). Until it has, the
+    // section draws loading, never what an earlier visit left (`visitShows`).
+    var groupsAsked by remember { mutableStateOf(false) }
+    if (destination != null) LaunchedEffect(Unit) {
+        viewModel.loadGroups()
+        groupsAsked = true
+    }
     // What the last add said is about this visit: it does not outlive the screen. Leaving lets go of the outcome line too.
     DisposableEffect(Unit) { onDispose { viewModel.clearAddOutcome(); viewModel.dismissOutcome() } }
 
@@ -204,7 +217,7 @@ private fun ContactsScreenBody(
     val listIsEmpty = contacts.isEmpty() && pendingContacts.isEmpty() && searchQuery.isBlank()
     // Exactly one state for the list (CSD-005 `list`). A held code is a row, so a
     // list of only held codes is not empty.
-    val listState = peopleListState(listRead, loading, hasRows = contacts.isNotEmpty() || pendingContacts.isNotEmpty())
+    val listState = peopleListState(listRead, loading || !visitReadBack, hasRows = contacts.isNotEmpty() || pendingContacts.isNotEmpty())
     val addResult = addResultOf(
         notKnown = addNotKnown,
         refused = addRefusalReasonId != null || addError != null,
@@ -370,6 +383,8 @@ private fun ContactsScreenBody(
                     viewModel = viewModel,
                     requests = requests,
                     host = PeopleBodyHost(
+                        visitAnswered = visitReadBack,
+                        groupsAsked = groupsAsked,
                         addExpanded = addExpanded,
                         addKey = addKeyId,
                         onAddKey = { addKeyId = it },
@@ -543,7 +558,7 @@ private fun ContactsScreenBody(
                 // read that failed or was refused has its block above and nothing
                 // here; with the add card on screen the empty block is above it.
                 if (listEmptyNow) {
-                    if (loading) {
+                    if (loading || (!pickerMode && listState == PeopleListState.LOADING)) {
                         item(key = "loading") {
                             Box(Modifier.fillParentMaxWidth().fillParentMaxHeight(0.5f), contentAlignment = Alignment.Center) {
                                 StateBlock(ListState.Loading, tag = PeopleTags.LOADING)

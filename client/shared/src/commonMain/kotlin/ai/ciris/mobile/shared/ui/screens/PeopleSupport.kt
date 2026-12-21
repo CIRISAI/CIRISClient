@@ -207,6 +207,15 @@ fun settledCameraAccess(
 /** The one state the Groups section is in (CSD-005 §2.1, the `groups` StateBlock). */
 enum class GroupsSectionState { IDLE, LOADING, ERROR, REFUSED, EMPTY, POPULATED }
 
+/**
+ * The groups read as a visit draws it. People asks its groups as it opens, and that ask drops the last answer; until
+ * this visit has asked ([asked]), whatever the app still holds (an answer from an earlier visit, or none) is not this
+ * visit's, and the section draws loading rather than an old list or a section with nothing in it. Once asked, the
+ * read is drawn as it is: NotAsked after that is the model's idle again (a node change, a sign-out).
+ */
+fun visitShows(read: ai.ciris.mobile.shared.viewmodels.GroupsRead, asked: Boolean): ai.ciris.mobile.shared.viewmodels.GroupsRead =
+    if (asked) read else ai.ciris.mobile.shared.viewmodels.GroupsRead.Loading
+
 fun groupsSectionState(read: ai.ciris.mobile.shared.viewmodels.GroupsRead): GroupsSectionState = when (read) {
     ai.ciris.mobile.shared.viewmodels.GroupsRead.NotAsked -> GroupsSectionState.IDLE
     ai.ciris.mobile.shared.viewmodels.GroupsRead.Loading -> GroupsSectionState.LOADING

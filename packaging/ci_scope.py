@@ -95,8 +95,8 @@ RULES: tuple = (
     # ── the card walk: check_csd5.py, what it imports, and the data its constants name ──
     Rule("cards, models, the registry and the checkers the walk imports", CARDS, (
         "FSD/CSD/**", "formal/**", "packaging/csd5/**", "packaging/csd4/**", "packaging/model/**",
-        "packaging/check_csd5.py", "packaging/check_csd4.py", "packaging/check_csd_routes.py",
-        "packaging/check_csd_v3.py")),
+        "packaging/check_csd5.py", "packaging/check_csd5_drafts.py", "packaging/check_csd4.py",
+        "packaging/check_csd_routes.py", "packaging/check_csd_v3.py")),
 
     # ── client/ ──
     # Gradle configures every project of the build for any task, so androidApp's build file can stop the iOS leg.

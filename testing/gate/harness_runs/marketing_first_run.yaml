@@ -1,0 +1,30 @@
+# Footage of the first run with an AI assistant, for people who have not seen the app: from the first screen of setup
+# to Chats, with the assistant's own item on the rail (CSD-149 §2.2) once it answers. It is capture_all's run with an
+# agent and a pace a viewer can follow. Filmed, not scored: its stills are the two of capture_all, so a run can be
+# checked by eye before the clip is used.
+#
+#     gh workflow run harness-five-platform.yml -f spec=marketing_first_run -f model=mock:llm -f platforms=linux \
+#        -f capture=clips -f duration_minutes=30
+#
+# `model=mock:llm` is what makes the first run `new_id_with_agent` (the caller's `target`); with `mock` it is `new_id`
+# and the person answers No to the assistant. The name the You step types is the run's test name, as on every run
+# (ciris-harness card_dial: a test device is named as one wherever it is named), and the review step reads it back;
+# `display_name` is what the app shows for its owner after the wizard (Me, the owner's own messages).
+#
+# A runner films at the recorder's own rate (testing/gate/capture_parts.py); at a desk, CIRIS_CLIP_FPS=15 asks for
+# more. The band's school is held still in test mode; CIRIS_VARIANT_MOTION=on lets it swim (at a desk in the
+# environment, on a runner as `-f ab_variant=CIRIS_VARIANT_MOTION=on`, arm B's clip).
+#
+# How to film, what each knob does and what to check before a clip is used: docs/filming.md.
+harness_run: 1
+run: marketing_first_run
+says: "the first run with an AI assistant, filmed for a viewer: from the first screen of setup to Chats"
+components: {server: pin, client: pin, agent: pin}
+duration_minutes: 30
+# 1.5 s after each step the person takes, and 4 s on the screen the run ends on (Chats), so the end is not a cut.
+pace: {step_s: 1.5, end_s: 4.0}
+devices:
+  app: {destination: new_id_with_agent, display_name: "Maya Chen"}
+stills:
+  - {name: you_step, device: app, after: 3, caption: "the You step, before anything is typed"}
+  - {name: done, device: app, caption: "where the first run ends: Chats, with the AI assistant"}

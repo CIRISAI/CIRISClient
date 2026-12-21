@@ -91,6 +91,10 @@ internal class PeopleBodyHost(
     val onOpenGroup: (CommunityRoom) -> Unit,
     val founding: ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel? = null,
     val invitations: ai.ciris.mobile.shared.viewmodels.InvitationsViewModel? = null,
+    /** This visit's contacts read is back. Until then a held empty answer is not this visit's to draw. */
+    val visitAnswered: Boolean = true,
+    /** This visit has asked its groups ([visitShows]). */
+    val groupsAsked: Boolean = true,
 )
 
 /**
@@ -119,7 +123,9 @@ internal fun PeopleDestinationBody(
     val notesRooms by viewModel.notesRooms.collectAsState()
     val outcome by viewModel.outcome.collectAsState()
 
-    val listState = peopleListState(listRead, loading, hasRows = contacts.isNotEmpty() || pendingContacts.isNotEmpty())
+    // The view model is the app's and can hold an answer from before this visit: drawn, a list read empty before
+    // someone was added elsewhere is "No contacts yet" and the add card for a moment (the group clip, 2026-12-21).
+    val listState = peopleListState(listRead, loading || !host.visitAnswered, hasRows = contacts.isNotEmpty() || pendingContacts.isNotEmpty())
     // The outcome line is not part of the add card and does not hold it open (CSD-005 `add_card`).
     val showAddCard = addCardShown(host.addExpanded, listState, searching = searchQuery.isNotBlank(), addLineShowing = false)
     val populated = listState == PeopleListState.POPULATED
@@ -146,7 +152,7 @@ internal fun PeopleDestinationBody(
         // ── Groups ──
         item(key = "groups") {
             PeopleGroupsSection(
-                read = groupsRead,
+                read = visitShows(groupsRead, host.groupsAsked),
                 notes = notesRooms,
                 onOpen = host.onOpenGroup,
                 onRetry = viewModel::loadGroups,

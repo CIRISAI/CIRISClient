@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.models.ConsentDisclosure
 import ai.ciris.mobile.shared.models.ToolDisclosureReport
 import ai.ciris.mobile.shared.models.ValidateLlmRequest
 import ai.ciris.mobile.shared.ui.primitives.CirisTextButton
+import ai.ciris.mobile.shared.ui.primitives.LocalFirstRunBand
 import ai.ciris.mobile.shared.ui.primitives.SchoolBand
 import ai.ciris.mobile.shared.ui.primitives.StepFlow
 import ai.ciris.mobile.shared.ui.primitives.StepMissing
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -195,6 +197,11 @@ internal fun SetupStep(
     backEnabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // Whether the band was already on the screen: each step is its own composition, so the app's FirstRunBand says
+    // what the step drawn last drew. The review and the apply step both draw it, and it then stays as it is.
+    val band = LocalFirstRunBand.current
+    val bandContinues = hero && band?.shownLast == true
+    SideEffect { band?.shownLast = hero }
     StepFlow(
         tag = tag,
         steps = s.steps.map { it.key },
@@ -210,6 +217,7 @@ internal fun SetupStep(
         nextLabel = nextLabel,
         showNext = showNext,
         hero = if (hero) ({ SchoolBand() }) else null,
+        heroContinues = bandContinues,
         content = content,
     )
 }

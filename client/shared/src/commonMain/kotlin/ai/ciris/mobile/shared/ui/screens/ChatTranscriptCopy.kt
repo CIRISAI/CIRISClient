@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.ceg.messageTime
 import ai.ciris.mobile.shared.models.chat.CegChatMessage
 import ai.ciris.mobile.shared.models.chat.Presentation
 import ai.ciris.mobile.shared.models.chat.RoomNames
@@ -56,14 +57,14 @@ internal fun transcriptCopyLines(
         is RoomRow.Message -> {
             val m = row.message
             when {
-                m.isSystemEntry -> CopyLine(null, m.assertedAt, chatEntryText(m) { key -> tr(key, emptyMap()) })
+                m.isSystemEntry -> CopyLine(null, messageTime(m.assertedAt), chatEntryText(m) { key -> tr(key, emptyMap()) })
                 m.isCallRow -> {
                     val who = if (m.mine) tr("mobile.chat_you", emptyMap())
                     else person(m.speakerKeyId, m.authorPerson, m.mine, m.authorName)
-                    CopyLine(null, m.assertedAt, tr("mobile.call_notice", mapOf("who" to who)))
+                    CopyLine(null, messageTime(m.assertedAt), tr("mobile.call_notice", mapOf("who" to who)))
                 }
                 m.isWordless -> null
-                else -> CopyLine(senderOf(m, names, tr, ::person), m.assertedAt, messageWords(m, tr))
+                else -> CopyLine(senderOf(m, names, tr, ::person), messageTime(m.assertedAt), messageWords(m, tr))
             }
         }
     }

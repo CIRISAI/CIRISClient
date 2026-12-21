@@ -72,7 +72,9 @@ def test_the_caller_uses_the_pinned_upstream_workflow_with_inputs_it_takes(calle
     mode = caller["on"]["workflow_dispatch"]["inputs"]["mode"]
     assert (mode["default"], mode["options"]) == ("run", ["run", "scene"])
     assert job["with"]["mode"] == "${{ inputs.mode || 'run' }}"
-    assert job["with"]["target"] == "new_id"
+    # target: the first run's destination, the with-AI one on a with-AI leg; a schedule has no inputs and runs new_id
+    assert job["with"]["target"] == "${{ inputs.model == 'mock:llm' && 'new_id_with_agent' || 'new_id' }}"
+    assert _default(job["with"]["target"]) == "new_id"
     # model: node-only (`mock`) unless a dispatch asks for the with-AI legs on the mock model (CIRISClient#542). A
     # provider's model is not offered: no secret is passed, so it could only be refused. A schedule runs `mock`.
     model = caller["on"]["workflow_dispatch"]["inputs"]["model"]
@@ -109,7 +111,8 @@ def test_the_spec_and_destination_the_caller_names_exist(caller):
     spec = run_spec.load(run_spec.find(name, cfg.runs, ROOT))
     from ciris_harness import card_plan as cp
     names = set(cp.Journey(cfg=cfg).ov.destinations)
-    assert job["with"]["target"] in names, sorted(names)
+    targets = re.findall(r"'([a-z_]+)'", job["with"]["target"])
+    assert targets == ["new_id_with_agent", "new_id"] and set(targets) <= names, (targets, sorted(names))
     for p in pl.PLATFORMS:
         assert "flows" in pl.platform_suites(spec, p), p
 

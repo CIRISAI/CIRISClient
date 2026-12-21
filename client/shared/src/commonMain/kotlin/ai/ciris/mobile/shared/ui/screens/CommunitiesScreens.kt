@@ -773,7 +773,10 @@ private fun CommunityDetailCard(
                     )
                     ModeratorsShown.None -> Text(s("community_moderators_none"), style = type.body, color = t.dim, modifier = Modifier.testable(CommunityTags.MODERATORS_NONE))
                     is ModeratorsShown.Holders -> for (k in shown.keys) {
-                        ItemRow(glyph = GlyphName.SAFETY, title = nameOf(k, contacts), meta = shortKey(k), tag = CommunityTags.moderatorRow(k))
+                        // A holder is named as the member rows name them: by the person a member key stands for
+                        // (`person`), so the owner's own row reads the owner's name here too, not the room's label.
+                        val who = room.members.firstOrNull { it.keyId == k }?.contactKey ?: k
+                        ItemRow(glyph = GlyphName.SAFETY, title = nameOf(who, contacts), meta = shortKey(k), tag = CommunityTags.moderatorRow(k))
                     }
                 }
                 Text(
@@ -1059,7 +1062,15 @@ fun CommunityRosterScreen(
     var approvingRow by remember { mutableStateOf<Pair<CommunityRoom, ai.ciris.mobile.shared.models.federation.RoomPendingRow>?>(null) }
     var approving by remember { mutableStateOf<Triple<CommunityRoom, ai.ciris.mobile.shared.models.federation.GroupInvite, ai.ciris.mobile.shared.models.federation.NodeDecision>?>(null) }
 
-    LaunchedEffect(Unit) { viewModel.refresh() }
+    // One group's page says `gone` only from its own read (CSD-103 §2.1, the group StateBlock: loading until the node
+    // answers). The list read is the app's, and it can still hold an answer from before the page opened, taken before
+    // the group was made, say; drawn as it is, it says "no room by that name" for a moment before the page's own read
+    // lands (the group clip, 2026-12-21). So until that read is back, a group missing from the held answer is loading.
+    var ownReadBack by remember { mutableStateOf(group == null) }
+    LaunchedEffect(Unit) {
+        viewModel.refresh().join()
+        ownReadBack = true
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().testable(CommunityTags.ROSTER)
@@ -1099,8 +1110,10 @@ fun CommunityRosterScreen(
         }
         if (pending.values.any { CommunitiesViewModel.heldHere(it) }) Text(s("community_roster_pending_note"), style = type.body, color = t.brand)
 
+        val heldWithoutGroup = group != null && !ownReadBack && read is CommunityListRead.Loaded &&
+            (read as CommunityListRead.Loaded).rooms.none { it.communityId == group && !it.isPair }
         val rooms = roomsOrState(
-            read = read,
+            read = if (heldWithoutGroup) CommunityListRead.Loading else read,
             // One group's page: that group, whatever its tier (a pair's roster is fixed and has no page, CSD-103 §1).
             // Today's roster: every room of the tier.
             rooms = { all ->
@@ -1280,7 +1293,8 @@ fun CommunityRosterScreen(
         ConfirmSheet(
             title = s("community_confirm_remove_title", "who", nameOf(m.contactKey, contacts)),
             facts = listOf(
-                ConfirmFact(s("community_confirm_who"), nameOf(m.contactKey, contacts) + " · " + room.name),
+                // "Which room": the room; the title names the person.
+                ConfirmFact(s("community_confirm_who"), room.name.ifBlank { s("chat_title_fallback") }),
                 ConfirmFact(s("community_confirm_what"), s("community_confirm_remove_what")),
                 ConfirmFact(s("community_confirm_signs"), s("community_confirm_signs_governed", "rule", room.consensusProtocol)),
             ),
@@ -1298,7 +1312,8 @@ fun CommunityRosterScreen(
         ConfirmSheet(
             title = s("invites_community_invite_title", mapOf("name" to who, "room" to roomName)),
             facts = listOf(
-                ConfirmFact(s("community_confirm_who"), "$who · $roomName"),
+                // "Which room": the room; the title names the person ("Invite Sam to Book club?").
+                ConfirmFact(s("community_confirm_who"), roomName),
                 // What changes includes what they can read: the roster decides read access (CC 5.2), so a late
                 // joiner gets earlier rows. A ConfirmSheet has three fact slots, so it is one fact (CSD/5 slots).
                 ConfirmFact(s("community_confirm_what"), s("invites_community_invite_what") + " " + s("invites_community_invite_reads")),
@@ -1316,7 +1331,8 @@ fun CommunityRosterScreen(
         ConfirmSheet(
             title = s("invites_withdraw_title", "name", who),
             facts = listOf(
-                ConfirmFact(s("community_confirm_who"), who + " · " + room.name.ifBlank { s("chat_title_fallback") }),
+                // "Which room": the room; the title names the person.
+                ConfirmFact(s("community_confirm_who"), room.name.ifBlank { s("chat_title_fallback") }),
                 ConfirmFact(s("community_confirm_what"), s("invites_withdraw_what")),
                 ConfirmFact(s("community_confirm_signs"), s("invites_signs_proposer")),
             ),

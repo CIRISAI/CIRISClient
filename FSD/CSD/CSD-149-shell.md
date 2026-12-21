@@ -95,7 +95,9 @@ While the app is not visible, after a 30-second grace, the client sends nothing 
    card's; it draws `notice_stop` under the destinations shell. Three
    things the ruling leaves open are §6.3, 13. The frame's model (§2.10)
    declares no notice: a notice is drawn outside every card.
-3. **Destinations.** The five of §2.2, always in the same order. On a
+3. **Destinations.** The five of §2.2, always in the same order, and after
+   them, where an AI assistant is attached, its own item (§2.2, "The AI
+   assistant has an item of its own"). On a
    `compact` window they are a bottom bar; on a `wide` window, a side rail
    (`window` is the registry's context key). Nothing else differs between the
    two, with one stated exception, kept from today's shell (§6.3, 7, decided):
@@ -126,6 +128,21 @@ top-level place".
 The app opens on Chats. The agent's conversation and More's agent row are
 drawn only where an agent is attached (the probed `ClientMode`, the registry's
 `mode`).
+
+**The AI assistant has an item of its own** (asked for on 2026-12-21: "With
+AI installed an "AI assistant" or similar option should appear on the left").
+Where an agent is attached, the bar and the rail draw **AI assistant** after
+the five destinations and apart from them (on the rail, under a hairline), so
+its arriving once the assistant answers moves none of them
+(`destination_assistant`, §2.11). It opens the assistant's conversation
+(CSD-010), the same act as its row on Chats, and it is the item marked while
+that conversation is open; the top bar then names the conversation as its row
+does, "Your AI assistant". It is a door, not a sixth destination: the
+conversation stays placed in Chats (§2.7), `/state` reads `chats` on it, and
+the plans still reach it from Chats (§2.11). Whether it becomes a destination
+of its own, holding More's agent row too, is open (§6.3, 14). Its label is the
+words of the Chats row's AI mark, "AI assistant" (`mobile.source_agent`), so
+the item is marked as an AI by its name (§2.6, 3).
 
 **Me also holds** who may act for the person (delegations), Billing, and the
 app's and this device's preferences. These are the client lead's placements (§2.7, §2.8),
@@ -512,6 +529,9 @@ checks the thirteen laws in each (`FSD/CSD5.md`); the same model is
 * **Me and More read nothing at the frame.** Their rows are fixed; each opens
   its card, which reads what it reads. More's agent row is drawn only where an
   agent is attached (`mode = agent`).
+* **The AI assistant's item is drawn only where an agent is attached**
+  (`mode = agent`), in every destination, beside the five (§2.2). It opens the
+  assistant's conversation, CSD-010's, so it leaves the frame like a row.
 * **Opening a row and pressing the stop leave the frame.** The stop opens
   CSD-145's sheet, which is that card's; the frame follows nothing inside it.
 
@@ -587,6 +607,9 @@ acts:
   - {id: load, present: "listed and list = idle", effect: [{ask: list}]}
   # Me's entries (§2.11), one row each; an entry opens its card, or the list of its cards.
   - {id: open_entry, per: entry, present: "destination = me", effect: [{leave: true}]}
+  # The AI assistant's item (§2.2, `destination_assistant`): after the five, in every destination, only where an agent
+  # is attached. It opens the assistant's conversation (CSD-010), which is that card's.
+  - {id: assistant, present: "mode = agent", effect: [{leave: true}]}
   # More's six rows (§2.2), each a list of its own. The agent's row only where an agent is attached.
   - {id: more_agent, present: "destination = more and mode = agent", effect: [{leave: true}]}
   - {id: more_device, present: "destination = more", effect: [{leave: true}]}
@@ -629,6 +652,7 @@ The same on `compact` and `wide` (§2.1, 3).
 | Files | `destination_files` | **Files** | drawn |
 | Me | `destination_me` | **Me** | drawn |
 | More | `destination_more` | **More** | drawn |
+| Bar and rail: the AI assistant | `destination_assistant` | Interact (CSD-010), the item after the five, only where an AI assistant is attached; a door to the conversation §2.7 places in Chats | drawn |
 | More: the agent | `nav_more_agent` | the agent | drawn |
 | More: this device | `nav_more_device` | this device | drawn |
 | More: rules | `nav_more_rules` | rules | drawn |
@@ -1006,6 +1030,18 @@ CSD-110's. The registry is vendored byte for byte and is not edited here.
     alone and so that it needs none of the three: one notice has no order,
     it is given no control that puts it away, and it sends no
     operating-system notification.
+
+14. **The AI assistant on the left: decided** (asked for on 2026-12-21:
+    "With AI installed an "AI assistant" or similar option should appear on
+    the left"). Where an AI assistant is attached, the bar and the rail draw
+    its item after the five, and it opens the assistant's conversation (§2.2,
+    "The AI assistant has an item of its own"; built in
+    `DestinationsShell.kt`). **Still open:** whether the item becomes a
+    destination of its own, holding More's agent row (the assistant's
+    configuration, ten cards of §2.7) and moving the conversation's placement
+    out of Chats, which would change §2.7, the model's `destination`, the
+    plans and `/state`. **Decides: the client lead.** Until then it is a door
+    and the placements stand.
 
 ### 6.4 What moves with the shell, and is not changed by this card
 

@@ -19,6 +19,15 @@ The standard is `FSD/CSD5.md`. The registry and its thirteen laws are
 | `CSD110.tla` | CSD-110 Chats (every conversation the person is in) | 80,060 | not run yet (CI's `csd5 (TLC)`) | 14 |
 | `CSD149.tla` | CSD-149 The shell (the frame: five destinations, the stop) | 34 | not run yet (CI's `csd5 (TLC)`) | 3 |
 | `CSD134.tla` | CSD-134 Calls | 1,300,476 | not run yet (CI's `csd5 (TLC)`) | 10 |
+| `CSD006.tla` | CSD-006 Receipt (the template every item asserts) | 5 | 5, no error | 2 |
+| `CSD012.tla` | CSD-012 Scheduler (what the AI assistant will do later) | 4,036 | 4,036, no error | 13 |
+| `CSD037.tla` | CSD-037 My keys (My things › Devices & keys) | 3,226 | 3,226, no error | 5 |
+| `CSD048.tla` | CSD-048 The transports this node carries traffic on | 13 | 13, no error | 7 |
+| `CSD080.tla` | CSD-080 Startup (the screen before there is a shell) | 398 | 398, no error | 13 |
+| `CSD081.tla` | CSD-081 Login (the one door, and which one it is) | 22,768 | 22,768, no error | 3 |
+| `CSD084.tla` | CSD-084 Server connection (which node this client is talking to) | 594 | 594, no error | 5 |
+| `CSD101.tla` | CSD-101 Household members (the roster) | 9,372 | 9,372, no error | 10 |
+| `CSD109.tla` | CSD-109 Contact requests | 229 | 229, no error | 4 |
 
 `CSD070.join.json` is the same card as data (`FSD/CSD5.md` §7.0): each write
 with its row, its confirm, what it sends and shows and who may send it, and each

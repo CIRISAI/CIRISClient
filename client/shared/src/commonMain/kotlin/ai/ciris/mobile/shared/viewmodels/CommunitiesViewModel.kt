@@ -169,9 +169,10 @@ class CommunitiesViewModel(
 
     // ── Reads ────────────────────────────────────────────────────────────────
 
-    fun refresh() {
+    /** Read the rooms (and the edition and contacts) again. Returns the rooms read, so a page can wait for its own answer. */
+    fun refresh(): kotlinx.coroutines.Job {
         val epoch = sessionEpoch
-        viewModelScope.launch {
+        val roomsRead = viewModelScope.launch {
             if (_rooms.value !is CommunityListRead.Loaded) _rooms.value = CommunityListRead.Loading
             val next = try {
                 CommunityListRead.Loaded(apiClient.listCommunities(nodeUrl()).communities)
@@ -190,6 +191,7 @@ class CommunitiesViewModel(
             if (epoch == sessionEpoch) _edition.value = e
         }
         loadContacts(epoch)
+        return roomsRead
     }
 
     /** Ask for the contacts again, from the add card's Try again. */

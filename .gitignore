@@ -34,6 +34,9 @@ client/iosApp/app_packages_native/
 
 # Runtime state the CIRISServer tree tracks by mistake — never here.
 client/**/.ciris_keys/
+# An AI assistant a harness leg starts from the checkout writes its secrets key here (CIRISAgent's
+# secrets_key_path is `.ciris_keys` under its working directory). A key, never a file to commit.
+/.ciris_keys/
 client/iosApp/substrate.lock.json
 dist/
 build/

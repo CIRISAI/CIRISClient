@@ -26,7 +26,7 @@ bound: the node serves that screen once it answers.
 | Set | Keys |
 |---|---|
 | connect | 16 |
-| startup | 18 |
+| startup | 20 |
 
 ## Duplicates
 

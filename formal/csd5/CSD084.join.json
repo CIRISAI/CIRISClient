@@ -1,0 +1,386 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-084",
+ "surface": "server",
+ "registry_draft": 7,
+ "distinct_states": 594,
+ "context": [],
+ "locals": {
+  "address": {
+   "type": "text",
+   "lives_while": null
+  },
+  "waiting": {
+   "type": "bool",
+   "lives_while": "health = pending"
+  },
+  "stopped": {
+   "type": "bool",
+   "lives_while": "health = idle"
+  },
+  "outcome_shown": {
+   "type": "bool",
+   "lives_while": "health != failed"
+  },
+  "act_failed": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "error_closed": {
+   "type": "bool",
+   "lives_while": "health = failed or act_failed"
+  }
+ },
+ "reads": {
+  "health": {
+   "of": [],
+   "carries": {
+    "assistant": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/system/health"
+   }
+  },
+  "setting": {
+   "of": [],
+   "carries": {
+    "remote": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "runs_node": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "any": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "row_current": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "setting.any or not setting.row_current"
+   ],
+   "via": "local"
+  }
+ },
+ "previews": {},
+ "defs": {
+  "known": "setting = ok",
+  "local_node": "setting = ok and setting.runs_node and not setting.remote",
+  "has_rows": "setting = ok and setting.any",
+  "error_drawn": "(health = failed or act_failed) and not error_closed"
+ },
+ "writes": {
+  "connect": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "address"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "connect",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_server_connect"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "address != blank",
+     "enabled": "not waiting",
+     "per": null
+    }
+   ],
+   "via": "local"
+  },
+  "recall": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "connect_recent",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_server_connect_recent.<connection>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "has_rows and not setting.row_current",
+     "enabled": "not waiting",
+     "per": "connection"
+    }
+   ],
+   "via": "local"
+  },
+  "home": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "disconnect",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_server_disconnect"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "known and setting.remote",
+     "enabled": "not waiting",
+     "per": null
+    }
+   ],
+   "via": "local"
+  },
+  "forget": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "remove_recent",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_server_remove_recent.<connection>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "has_rows",
+     "enabled": null,
+     "per": "connection"
+    }
+   ],
+   "via": "local"
+  },
+  "restart": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "restart",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_server_restart"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "local_node",
+     "enabled": "not waiting",
+     "per": null
+    }
+   ],
+   "via": "local"
+  },
+  "stop": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "stop",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_server_stop"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "local_node and health in [pending, ok]",
+     "enabled": "not waiting",
+     "per": null
+    }
+   ],
+   "via": "local"
+  }
+ },
+ "drawn": [
+  {
+   "id": "status",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "health"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_server_status",
+    "idle": "state_server_status__idle",
+    "loading": "state_server_status__loading",
+    "error": "state_server_status__error",
+    "populated": "state_server_status__populated"
+   },
+   "states": {
+    "idle": "health = idle",
+    "loading": "health = pending",
+    "error": "health = failed",
+    "populated": "health = ok"
+   }
+  },
+  {
+   "id": "health",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "health"
+   },
+   "per": null,
+   "present": "health = ok",
+   "tags": {
+    "root": "chip_server_health"
+   }
+  },
+  {
+   "id": "assistant",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "health"
+   },
+   "per": null,
+   "present": "health = ok and health.assistant",
+   "tags": {
+    "root": "chip_server_assistant"
+   }
+  },
+  {
+   "id": "error",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "error_drawn",
+   "tags": {
+    "root": "txt_server_error"
+   }
+  },
+  {
+   "id": "outcome",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "outcome_shown and (health = ok or stopped)",
+   "tags": {
+    "root": "txt_server_outcome"
+   }
+  },
+  {
+   "id": "url",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "setting"
+   },
+   "per": null,
+   "present": "known",
+   "tags": {
+    "root": "txt_server_url"
+   }
+  },
+  {
+   "id": "place",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "setting"
+   },
+   "per": null,
+   "present": "known",
+   "tags": {
+    "root": "chip_server_place"
+   }
+  },
+  {
+   "id": "url",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "address"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_server_url"
+   }
+  },
+  {
+   "id": "recent",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "setting"
+   },
+   "per": "connection",
+   "present": "has_rows",
+   "tags": {
+    "root": "row_server_recent.<connection>"
+   }
+  },
+  {
+   "id": "current",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "setting"
+   },
+   "per": "connection",
+   "present": "has_rows and setting.row_current",
+   "tags": {
+    "root": "chip_server_current.<connection>"
+   }
+  },
+  {
+   "id": "no_recent",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "setting"
+   },
+   "per": null,
+   "present": "setting = ok and not setting.any",
+   "tags": {
+    "root": "txt_server_no_recent"
+   }
+  }
+ ]
+}

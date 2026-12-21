@@ -73,7 +73,7 @@ class FederationEventStream(
             install(AppVisibilityGate)
         },
         baseUrl = CIRISApiClient.LOCAL_NODE_URL,  // SSE is node-served (:4243) since ciris-server 0.5.115 (CIRISServer#261) — agent bridge frame vocabulary + 30s heartbeats, wire-compatible with this parser
-        getToken = { api.getAccessToken() },
+        getToken = { api.sessionToSend() },
     )
 
     /**

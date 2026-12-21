@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.ui.shell
 import ai.ciris.mobile.shared.Screen
 import ai.ciris.mobile.shared.ShellDestination
 import ai.ciris.mobile.shared.ShellEntry
+import ai.ciris.mobile.shared.ASSISTANT_TAG
 import ai.ciris.mobile.shared.destinationOf
 import ai.ciris.mobile.shared.firstPage
 import ai.ciris.mobile.shared.id
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -91,6 +93,13 @@ internal fun DestinationsShell(
     val band = LocalLayoutBand.current
     val t = CirisTheme.tokens
     val open = destinationOf(screen)
+    // The AI assistant's own item (§2.2): drawn where one is attached, and the item marked while its conversation is
+    // open, which §2.7 still places in Chats (so `/state` reads `chats` there, and Chats is not marked).
+    val assistant = AssistantItem(
+        drawn = hasAgent,
+        on = hasAgent && screen == Screen.Interact,
+        onOpen = { onOpen(Screen.Interact) },
+    )
     val publishedTitle = rememberShellCardTitleSlot()
     val body: @Composable ColumnScope.() -> Unit = {
         // ONE TITLE (CSD-149 §2.1, 1): the top bar names the opened thing, and the header under it keeps the back
@@ -112,14 +121,14 @@ internal fun DestinationsShell(
     }
     if (band.rail) {
         Row(modifier = Modifier.fillMaxSize().background(t.ground)) {
-            Rail(open, onDestination)
+            Rail(open, onDestination, assistant)
             VerticalDivider(thickness = CirisShape.hairlineWidth, color = t.hairline)
             Column(modifier = Modifier.weight(1f).fillMaxHeight()) { body() }
         }
     } else {
         Column(modifier = Modifier.fillMaxSize().background(t.ground)) {
             Column(modifier = Modifier.weight(1f).fillMaxWidth()) { body() }
-            if (!hostsComposer) BottomBar(open, onDestination)
+            if (!hostsComposer) BottomBar(open, onDestination, assistant)
         }
     }
 }
@@ -148,6 +157,8 @@ private fun destinationGlyph(d: ShellDestination): GlyphName = when (d) {
 @Composable
 private fun cardTitle(screen: Screen, open: ShellDestination?): String? {
     if (open != null && screen == firstPage(open)) return null
+    // The assistant's conversation is named as its row on Chats names it (CSD-110), as a chat is named for its person.
+    if (screen == Screen.Interact) return localizedString("mobile.chat_your_agent")
     val entry = when (screen) {
         is Screen.MePage -> ShellEntry.byId(ShellDestination.ME, screen.entry)
         is Screen.MorePage -> ShellEntry.byId(ShellDestination.MORE, screen.row)
@@ -226,7 +237,7 @@ private fun PageRows(rows: List<NavSurface>, onOpen: (Screen) -> Unit) {
 }
 
 @Composable
-private fun BottomBar(open: ShellDestination?, onDestination: (ShellDestination) -> Unit) {
+private fun BottomBar(open: ShellDestination?, onDestination: (ShellDestination) -> Unit, assistant: AssistantItem) {
     val t = CirisTheme.tokens
     Column(modifier = Modifier.fillMaxWidth().background(t.raised)) {
         HorizontalDivider(thickness = CirisShape.hairlineWidth, color = t.hairline)
@@ -235,34 +246,43 @@ private fun BottomBar(open: ShellDestination?, onDestination: (ShellDestination)
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             for (d in ShellDestination.entries) {
-                val on = d == open
-                val label = localizedString(destinationLabelKey(d))
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(CirisShape.card)
-                        .testableClickable(d.tag, label) { onDestination(d) }
-                        .padding(vertical = 4.dp)
-                        .alpha(if (on) 1f else 0.55f),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Glyph(destinationGlyph(d), tint = if (on) t.brand else t.ink, size = 21.dp)
-                    Text(
-                        label,
-                        fontSize = 10.sp, lineHeight = 12.sp,
-                        color = if (on) t.brand else t.ink,
-                        maxLines = 1, textAlign = TextAlign.Center,
-                        style = CirisTheme.type.label.copy(letterSpacing = 0.sp),
-                    )
+                BarItem(destinationGlyph(d), localizedString(destinationLabelKey(d)), d.tag, on = d == open && !assistant.on) {
+                    onDestination(d)
                 }
+            }
+            if (assistant.drawn) {
+                BarItem(GlyphName.AGENT, localizedString(ASSISTANT_LABEL_KEY), ASSISTANT_TAG, on = assistant.on, onClick = assistant.onOpen)
             }
         }
     }
 }
 
 @Composable
-private fun Rail(open: ShellDestination?, onDestination: (ShellDestination) -> Unit) {
+private fun RowScope.BarItem(glyph: GlyphName, label: String, tag: String, on: Boolean, onClick: () -> Unit) {
+    val t = CirisTheme.tokens
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .clip(CirisShape.card)
+            .testableClickable(tag, label) { onClick() }
+            .padding(vertical = 4.dp)
+            .alpha(if (on) 1f else 0.55f),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Glyph(glyph, tint = if (on) t.brand else t.ink, size = 21.dp)
+        Text(
+            label,
+            fontSize = 10.sp, lineHeight = 12.sp,
+            color = if (on) t.brand else t.ink,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            style = CirisTheme.type.label.copy(letterSpacing = 0.sp),
+        )
+    }
+}
+
+@Composable
+private fun Rail(open: ShellDestination?, onDestination: (ShellDestination) -> Unit, assistant: AssistantItem) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     Column(
@@ -283,25 +303,48 @@ private fun Rail(open: ShellDestination?, onDestination: (ShellDestination) -> U
         }
         Spacer(Modifier.height(6.dp))
         for (d in ShellDestination.entries) {
-            val on = d == open
-            val label = localizedString(destinationLabelKey(d))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 1.dp)
-                    .clip(CirisShape.card)
-                    .background(if (on) t.sunken else t.raised)
-                    .testableClickable(d.tag, label) { onDestination(d) }
-                    .padding(horizontal = 10.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Glyph(destinationGlyph(d), tint = if (on) t.ink else t.dim, size = 18.dp)
-                Text(label, style = type.body, color = if (on) t.ink else t.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            RailItem(destinationGlyph(d), localizedString(destinationLabelKey(d)), d.tag, on = d == open && !assistant.on) {
+                onDestination(d)
             }
+        }
+        // Under the five and apart from them, so its arriving once the assistant answers moves none of them.
+        if (assistant.drawn) {
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                thickness = CirisShape.hairlineWidth, color = t.hairline,
+            )
+            RailItem(GlyphName.AGENT, localizedString(ASSISTANT_LABEL_KEY), ASSISTANT_TAG, on = assistant.on, onClick = assistant.onOpen)
         }
     }
 }
+
+@Composable
+private fun RailItem(glyph: GlyphName, label: String, tag: String, on: Boolean, onClick: () -> Unit) {
+    val t = CirisTheme.tokens
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 1.dp)
+            .clip(CirisShape.card)
+            .background(if (on) t.sunken else t.raised)
+            .testableClickable(tag, label) { onClick() }
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Glyph(glyph, tint = if (on) t.ink else t.dim, size = 18.dp)
+        Text(label, style = CirisTheme.type.body, color = if (on) t.ink else t.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * The AI assistant's item on the bar and the rail (CSD-149 §2.2): [drawn] where an AI assistant is attached (the probed
+ * `ClientMode`, the one source), [on] while its conversation is open, and [onOpen] opens that conversation (CSD-010).
+ */
+private class AssistantItem(val drawn: Boolean, val on: Boolean, val onOpen: () -> Unit)
+
+/** "AI assistant", the words the Chats row's AI mark already says, in all 29 locales. */
+private const val ASSISTANT_LABEL_KEY = "mobile.source_agent"
 
 /**
  * Me's entries or More's rows (CSD-149 §2.2, §2.11), or, with [entry], the list of the cards that entry holds, each

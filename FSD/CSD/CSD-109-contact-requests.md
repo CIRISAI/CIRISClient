@@ -1,10 +1,10 @@
 # CSD-109 — Contact requests (someone added you; you say yes, or ignore it)
 
-**CSD**: CSD-109 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: membership invitations locked down end to end, contact requests included (CIRISServer `FSD/MEMBERSHIP_INVITES.md` §8; CIRISServer#819, #820)
+**CSD**: CSD-109 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: membership invitations locked down end to end, contact requests included (CIRISServer `FSD/MEMBERSHIP_INVITES.md` §8; CIRISServer#819, #820)
 **Extends**: CSD-005 (People — the request section sits above the contact list). **No new card** (§2).
 **Reads with**: CSD-092 (the contact code that starts a request), CSD-091 (the pair chat a new contact can open), CSD-106 (the group-invitation inbox, which this does not merge into)
-**Flow**: `testing/flows/drafts/csd-109-contact-requests.yaml` (floor `unreleased`: no released client carries these tags, and no released node serves these routes; they need ciris-server 0.5.237)
-**Built**: `ContactRequestsViewModel`, `ui/screens/ContactRequestsSection.kt` (drawn by `ContactsScreen` above every list state), `ClientContactRequestsApi`; tested by `ContactRequestsViewModelTest` (commonTest) and `ContactRequestsWireTest` (desktopTest)
+**Flow**: `testing/flows/drafts/csd-109-contact-requests.yaml` (a draft: it does not run on the five platforms, and its floor still reads `unreleased`. The tags shipped in client 0.5.232, tested against ciris-server 0.5.237: `compat/matrix.json`)
+**Built**: `ContactRequestsViewModel`, `ui/screens/ContactRequestsSection.kt` (drawn by `ContactsScreen` and by `PeopleDestination` above the contacts), `ClientContactRequestsApi`; tested by `ContactRequestsViewModelTest` (commonTest) and `ContactRequestsWireTest` (desktopTest)
 
 ```yaml csd:stage
 stage: building
@@ -19,11 +19,21 @@ say, and when they asked. You can accept, which makes you each other's
 contact, or ignore it, which they are never told and which you can undo.
 Nothing about you changes until you accept.**
 
-A contact is a pair of `consent:replication:v1` grants, one each way (CSD-005).
+**On 0.5** a contact is a pair of `consent:replication:v1` grants, one each way (CSD-005).
 Adding someone writes only your half. A request makes that one-sided grant
 visible to the person it names (ciris-server 0.5.237); without it they learn
 they were added only if the adder tells them, and adding back is the only
-answer. Serves
+answer.
+
+**On 0.6** (read from CIRISServer v0.7.5, §3) a request is the owner binding the
+other person addressed to you when they added you, and accepting adds them
+back: this device records how to reach them, and your own owner binding of this
+device and your device occurrence are signed and addressed to them, so their
+device can invite you. A 0.6 node keeps no ignore: the route answers a refusal
+every time (§3). There the one answer is Accept, until the node keeps an ignore
+(§6, open question 1).
+
+Serves
 **Contextual Integrity**: accepting changes who can exchange messages with you,
 so it must be the person's own act. Ignore exists because "not now, and don't
 tell them" is a legitimate answer that a public "no" would deny: a decline that
@@ -58,11 +68,13 @@ so there is no name you gave them. When the entry's `requester_label` is set
 (the label they typed when they minted their fed-ID key, `<label>-<fingerprint>`:
 their own claim, never verified), the row reads "{label} (they named
 themselves) wants to connect". When it is null, "Someone wants to connect".
-Either way the requester's short key id follows (`requester_key_id`, first 8
+A v0.7.5 node always sends null (§3), so there every row reads "Someone wants
+to connect". Either way the requester's short key id follows (`requester_key_id`, first 8
 characters, the receipt's convention), then "Asked {date}" from
-`requested_at`. The row opens the grant's receipt (CSD-006) on tap, as a
-contact row does. A request has no expiry of its own: it lasts as long as its
-grant, so no date is drawn.
+`requested_at`. Pressing the row does nothing: its answers are the chips on it.
+(This card used to say the row opens the grant's receipt, CSD-006. That was
+never built: §6, open question 3.) A request has no expiry of its own: it lasts
+as long as the row that makes it, so no date is drawn.
 
 **Accept is behind a ConfirmSheet with three facts.** *Who*: the requester's
 self-given label marked as theirs when sent, else "Someone", then the head of
@@ -71,23 +83,34 @@ contacts." *What it means*: "They can message you and see that you're a
 contact. You can remove them later from their receipt." Confirming POSTs the
 entry's own `accept` body to `accept.path` (`POST /v1/contacts {key_id}`), the
 same add CSD-005 uses, so an accepted request is an ordinary contact with an
-ordinary receipt.
+ordinary receipt. It is confirmed because of what the add signs (§2.1): on 0.6,
+rows of yours addressed to the new contact; on 0.5, your grant.
 
 **Ignore is one tap, no confirm.** It is private and undoable. The notice is
 "Ignored. They aren't told." and the row moves to Ignored. Un-ignore moves it
-back to the requests, with the notice "Back in your requests."
+back to the requests, with the notice "Back in your requests." Ignore is drawn
+only on a request whose entry carries the node's own `ignore` member: a 0.5.237
+entry does, and a 0.6 entry does not, because a 0.6 node keeps no ignore (§3).
+The code draws the chip on every row (§2.1, gap `ignore-drawn-without-offer`).
 
 **Polling, because the node has no push for requests (§3).** Requests arrive
-by replication, typically 10–30 s after the other person acts. The client reads
-`GET /v1/contacts/requests` when People opens, after each answer, on the list's
-own refresh, and every 15 s while People is on screen. It stops when the screen
-leaves. A read that fails keeps the rows it has and says nothing new; the error
-state is only for the first read.
+by replication, typically 10–30 s after the other person acts. The section reads
+`GET /v1/contacts/requests` when People draws it, after each answer, and every
+15 s while it is on screen, a failed read included. It stops when the screen
+leaves. People's own Refresh does not read the requests again (this card used
+to say it does; `ContactRequestsViewModel.load()` has no caller). In the code, a
+quiet read that fails or is refused keeps the rows it has and says nothing new,
+and the error state is only for a first read; the rows are kept for the next
+visit too (§2.1, gaps `requests-poll-keeps-answer` and `requests-outlive-visit`).
 
 **Old nodes show nothing new, and say nothing false.** A bare 404 (no
 `reason_id`) on `GET /v1/contacts/requests` is a node older than 0.5.237: the
 requests section is not drawn at all, and the rest of People is unchanged. It
-never says "no requests", because the node cannot answer that.
+never says "no requests", because the node cannot answer that. The client draws
+the same for a 503 whose id or detail names `awaits_persist`, which an early 0.6
+node sent on this route while its store could not answer (the view model's own
+note; not re-read, the server checkout here is v0.7.5). A v0.7.5 node serves
+the list (§3).
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -96,7 +119,7 @@ fields:
     use: display-only
     type: string
     example: "ada (they named themselves) wants to connect · 9f3a1c2e · Asked 2026-10-25"
-    renders: "one row per pending request: '{requester_label} (they named themselves) wants to connect', or 'Someone wants to connect' when requester_label is null, then the requester's short key id and 'Asked {date}' from requested_at. From GET /v1/contacts/requests; nothing is inferred from a contact list the requester is not on"
+    renders: "one row per pending request: '{requester_label} (they named themselves) wants to connect', or 'Someone wants to connect' when requester_label is null (always, on a v0.7.5 node), then the requester's short key id and 'Asked {date}' from requested_at. From GET /v1/contacts/requests; nothing is inferred from a contact list the requester is not on. The row has no press of its own"
     tag: "row_contact_request_*"
   - ceg: x_private:contact_request_accept
     use: emit
@@ -108,13 +131,13 @@ fields:
     use: emit
     type: string
     example: "grant-att-7"
-    renders: "Ignore, one tap, no confirm: POST …/{grant_attestation_id}/ignore. Notice 'Ignored. They aren't told.'; the row moves to the Ignored section on the re-read"
+    renders: "Ignore, one tap, no confirm: POST …/{grant_attestation_id}/ignore. Notice 'Ignored. They aren't told.'; the row moves to the Ignored section on the re-read. Drawn only on an entry that carries the node's own `ignore` member; a 0.6 entry carries none (§2.1; the code draws it on every row, gap ignore-drawn-without-offer)"
     tag: "btn_contact_request_ignore_*"
   - ceg: x_private:contact_request_ignored
     use: display-only
     type: string
-    example: "9f3a1c2e · Ignored 1 day ago"
-    renders: "one row per ignored request in the collapsed 'Ignored' section, from the list's `ignored` entries (each carries ignore_id). Shown only to the person; the requester's view never changes"
+    example: "Someone wants to connect · 9f3a1c2e · Ignored. Only you can see this."
+    renders: "one row per ignored request in the collapsed 'Ignored' section, from the list's `ignored` entries (each carries ignore_id): the same title and short key id, then 'Ignored. Only you can see this.' Shown only to the person; the requester's view never changes. A 0.6 node sends `ignored: []`, so the section is not drawn there"
     tag: "row_contact_request_ignored_*"
   - ceg: x_private:contact_request_unignore
     use: emit
@@ -128,25 +151,304 @@ fields:
 populated: {tag: "contact_requests_list", renders: "the 'Wants to connect' heading and one row per pending request, newest first, above the contact list"}
 empty:     {tag: "contact_requests_empty", renders: "nothing visible: no requests is the normal case and People's own list speaks. A zero-height marker carries the tag"}
 loading:   {tag: "contact_requests_loading", renders: "nothing visible on the first read (the contact list's own loading speaks); a zero-height marker carries the tag"}
-error:     {tag: "contact_requests_error", renders: "'Couldn't read your requests.' with the node's refusal by id, above the contact list, which still shows. A node without the route is contact_requests_unsupported: a zero-height marker and no sentence, never 'no requests'"}
+error:     {tag: "contact_requests_error", renders: "a first read that got no answer: 'Couldn't read your requests.', above the contact list, which still shows; the section asks again by itself every 15 s. A read the node refused is a different state, drawn under the same tag today: the same sentence, then the node's reason by its id. A node without the route is contact_requests_unsupported: a zero-height marker and no sentence, never 'no requests'"}
+```
+
+The four states above are CSD/3's. The read has seven in §2.1, each with its
+own derived tag; `contact_requests_error` is today's tag for two of them.
+
+### 2.1 The screen as a function of its inputs (CSD/5)
+
+**What is modelled.** `ui/screens/ContactRequestsSection.kt`, the section People
+draws above its contacts. It shares the surface id `contacts` with CSD-005,
+which models People's own files and declares none of these instances; each
+card declares only what its own file draws (`CSD5_GUIDE.md`, Step 1). One read
+and three writes.
+
+**What a node really does, read from CIRISServer v0.7.5** (`src/contacts_chat.rs`,
+`src/rooms.rs`; nothing here was observed on a running node):
+
+* **The list is served.** `GET /v1/contacts/requests` answers
+  `{requests, total, ignored}` (`list_contact_requests`, lines 564-593). A
+  request is an owner binding another person addressed to this owner
+  (`src/rooms.rs` `inbound_contact_bindings`, 1606-1634), one per person, less
+  the people already recorded as contacts. `ignored` is always `[]` and
+  `requester_label` is always null (`contact_requests_of`, 530-558).
+* **Accept signs rows.** The entry's `accept` is `POST /v1/contacts {key_id}`.
+  `add_contact_for_owner` (1024-1314) records how to reach the person (dial
+  hints, kept on this node, unsigned) and then, when the person's key is open
+  on this node, calls `address_to_contact` (`src/rooms.rs` 4464-4543): the
+  person's owner binding of this node at `self`, addressed to the new contact,
+  and the person's device occurrence at `self`, addressed to them too. On a
+  device that holds no key of the person (one joined by the add-device code) the
+  person's other node is asked to address the same rows
+  (`address_via_own_node`, lines 1178-1185). The second row is
+  `identity:occurrence` attest, whose cell in the pinned table confirms always,
+  so the write is confirmed and the sheet the code already has is right. When
+  neither signs, the add still answers 200, with `device_rows_addressed: false`
+  and a reason (lines 1300-1301); the client reads neither member.
+* **Ignore and un-ignore are refused every time.** `ignore_contact_request`
+  (612-679) answers 503 `contacts.store_unavailable`, because
+  `contact_requests_split` (517-525) returns `contacts.awaits_persist`
+  unconditionally; `unignore_contact_request` (683-739) answers 404
+  `contacts.request_not_ignored`, since nothing can be ignored. A v0.7.5 entry
+  carries no `ignore` member, which is how the client can know.
+
+**What the model says that the code does not do** is the eight entries of
+`csd:code_gaps` below. In short: Ignore is drawn where the node does not offer
+it; a write that gets no answer is drawn as a refusal, with the exception's
+words, and the list is not read again; the outcome line has no Close and is
+still there on the next visit, and so are the last visit's rows; the accept
+sheet stays open over a request that has left the list; and a first read that
+failed shows the exception's words.
+
+**What the model leaves out.**
+
+* **Which request.** The model has one row; two requests at once, and which of
+  them a sheet is about, are outside it (`CSD5.md` §6).
+* **A press while an answer is being sent.** The code drops it with no sign
+  (`if (!busy)` on each chip). The model's writes answer at once, so it has no
+  such state; the accept can take several seconds on a 0.6 node
+  (`address_to_contact` waits up to six times 700 ms) and nothing is drawn
+  while it does.
+* **People's own list.** An accepted request makes People read its contacts
+  again (`onAccepted`); that read is CSD-005's.
+* **The poll's period**, and the wording of every line.
+
+```yaml csd:inputs
+local:
+  # The Ignored section is open (`showIgnored`, a `remember` of the section). It is kept while the section is on
+  # screen, whatever the list holds, so it has no `lives_while`.
+  show_ignored: {type: bool}
+  # THE OUTCOME LINE: what the last accept, ignore or un-ignore left on the screen, replaced by the next one's
+  # result. Each value names the act it answers. `*_refused` is the node's answer with its id (`reason_id`);
+  # `*_failed` is no answer, and is never drawn as a refusal. `accepted` is the add's 2xx with no reason id; `held`
+  # is a 2xx that carries one (a 0.5 node's 202 `contacts.awaiting_key_body`): accepted, and not a contact yet.
+  result: {type: enum, values: [none, accepted, held, ignored, unignored, accept_refused, accept_failed, ignore_refused, ignore_failed, unignore_refused, unignore_failed], keyed_on: reason_id}
+reads:
+  # GET /v1/contacts/requests at the node URL (CIRISApiClient.listContactRequests). CIRISServer v0.7.5
+  # src/contacts_chat.rs `list_contact_requests` (564-593) answers {requests, total, ignored}.
+  #   listed:     a 200.
+  #   refused:    a non-2xx with a reason id: 401, 403 or 503 `auth.owner_gate.*` (`require_owner`), 403
+  #               `contacts.delegation_denied` (a delegated session without the chat-read verb), 503
+  #               `contacts.store_unavailable`.
+  #   not_served: a 404 with no reason id, from a 0.5 node older than 0.5.237, which has no such route. The client
+  #               draws the same for a 503 whose id or detail names `awaits_persist` (an early 0.6 node); v0.7.5
+  #               does not send that on this route.
+  # `waiting`: `requests` holds an entry. `ignored`: `ignored` holds one; v0.7.5 always sends `ignored: []`
+  # (line 576), so this is true only on a 0.5 node from 0.5.237.
+  # `ignorable`: the waiting entries carry an `ignore` member, the node's own offer of that answer. A 0.5.237
+  # entry carries `ignore: {method, path}` (CIRISServer#820, as this card recorded it; not re-read, the checkout
+  # here is v0.7.5). A v0.7.5 entry (`contact_requests_of`, 530-558) carries `accept` and no `ignore`.
+  requests:
+    via: {verb: GET, path: /v1/contacts/requests}
+    of: []
+    carries:
+      kind:      {type: enum, values: [listed, refused, not_served], keyed_on: reason_id, served_by: node}
+      waiting:   {type: bool, facet: data}
+      ignored:   {type: bool, facet: data}
+      ignorable: {type: bool, facet: data}
+    where:
+      # Only a list holds entries.
+      - "requests.kind = listed or not requests.waiting"
+      - "requests.kind = listed or not requests.ignored"
+      # `ignorable` is said of the waiting entries.
+      - "requests.waiting or not requests.ignorable"
+writes:
+  # Accept: the entry's own `accept` route, POST /v1/contacts {key_id} (CSD-005's add). The client sends it only
+  # when the entry names that route (api/ContactRequestsApi.kt `acceptKeyOf`). What it puts down on v0.7.5
+  # (src/contacts_chat.rs `add_contact_for_owner`, 1024-1314): dial-hint records for the person, kept on this node
+  # and unsigned; then, signed with the person's own key when it is open here (`address_to_contact`, src/rooms.rs
+  # 4464-4543; `ADDRESSED_ROWS_AWAIT_PERSIST = false`, line 992), or by the person's other node on a device that
+  # holds no key of theirs (`address_via_own_node`, lines 1178-1185), the person's owner binding of this node at
+  # `self`, addressed to the new contact, and the person's device occurrence at `self`, addressed to them too
+  # (signed at src/rooms.rs:4651). The row named here is the occurrence: `identity:occurrence` attest, whose cell
+  # confirms always (packaging/model/transitions.json; CC 3.3.6.4). The owner binding's own cell (`ownership:*`
+  # authorize at `self`) would take one step; the write is held to the stricter of the two. On a 0.5 node the same
+  # route writes the person's `consent:replication:v1` grant at `federation`, which is confirmed too.
+  # Shows afterwards as the request gone from the list read again. `added`: a 2xx with no reason id. `held`: a 2xx
+  # with one (0.5: 202 `contacts.awaiting_key_body`); v0.7.5 has no such arm on this path.
+  accept:   {via: {verb: POST, path: /v1/contacts}, sends: [], row: {family: "identity:occurrence", verb: attest, scope: self}, confirm: true, answers: [added, held], observed_by: requests.waiting}
+  # Ignore: POST /v1/contacts/requests/{grant_attestation_id}/ignore. On 0.5.237 it is the owner's own local row
+  # citing the grant, never promoted and never served (`contact:request:ignored:v1`, a dimension the pinned
+  # registry does not name), so it puts down no row of a registered family: `row: null`. Un-ignore undoes it, so it
+  # takes one step. v0.7.5 keeps no ignore: `ignore_contact_request` (612-679) always answers 503
+  # `contacts.store_unavailable`.
+  ignore:   {via: {verb: POST, path: "/v1/contacts/requests/{grant_id}/ignore"}, sends: [], row: null, confirm: false, observed_by: requests.ignored}
+  # Un-ignore: DELETE on the same path. On 0.5.237 a local `withdraws` citing the ignore; Ignore undoes it. v0.7.5
+  # (`unignore_contact_request`, 683-739) answers 404 `contacts.request_not_ignored`.
+  unignore: {via: {verb: DELETE, path: "/v1/contacts/requests/{grant_id}/ignore"}, sends: [], row: null, confirm: false, observed_by: requests.waiting}
+defs:
+  has_list:     "requests = ok and requests.kind = listed"
+  has_waiting:  "has_list and requests.waiting"
+  has_ignored:  "has_list and requests.ignored"
+  ignored_open: "has_ignored and show_ignored"
+  # Ignore is offered where the node offers it.
+  can_ignore:   "has_waiting and requests.ignorable"
+```
+
+```yaml csd:view
+kotlin:
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactRequestsSection.kt
+instances:
+  # The read in each outcome. Four of them draw nothing a person sees, on purpose: before the first answer (People's
+  # own list is loading too), an answered list with no request (People's list speaks), and a node with no such route
+  # (never "no requests"). Each still carries a tag, on a zero-height marker.
+  - id: requests
+    primitive: StateBlock
+    of: requests
+    states:
+      idle:             "requests = idle"
+      loading:          "requests = pending"
+      error:            "requests = failed"
+      refused:          "requests = ok and requests.kind = refused"
+      not_on_this_node: "requests = ok and requests.kind = not_served"
+      empty:            "has_list and not requests.waiting"
+      populated:        has_waiting
+    was: {idle: contact_requests_loading, loading: contact_requests_loading, error: contact_requests_error, refused: contact_requests_error, not_on_this_node: contact_requests_unsupported, empty: contact_requests_empty, populated: contact_requests_list}
+  # One row per waiting request: who asks, as far as the node says, the head of their key, and when they asked.
+  # The row has no press of its own (`onClick = null`); its answers are the chips on it.
+  - {id: request, primitive: ItemRow, of: requests, per: request, present: has_waiting, was: "row_contact_request_$id"}
+  # The Ignored section, opened by its toggle: one row per ignored request.
+  - {id: requests_ignored, primitive: CardShell, of: requests, present: ignored_open, was: contact_requests_ignored_list}
+  - {id: request_ignored, primitive: ItemRow, of: requests, per: ignored, present: ignored_open, was: "row_contact_request_ignored_$id"}
+  # ── The outcome line: what the last answer left. At most one of the three below, each under its own tag. No
+  # answer is never drawn under a refusal's tag. ──
+  - {id: request_notice, primitive: FieldRow, present: "result = accepted or result = held or result = ignored or result = unignored", was: contact_requests_notice}
+  - {id: request_refusal, primitive: FieldRow, present: "result = accept_refused or result = ignore_refused or result = unignore_refused", was: contact_requests_refusal}
+  - {id: request_not_known, primitive: FieldRow, present: "result = accept_failed or result = ignore_failed or result = unignore_failed"}
+  # Accept is confirmed: who, what, and what it means, then the entry's own accept route.
+  - id: request_accept
+    primitive: ConfirmSheet
+    while: has_waiting
+    was: {root: sheet_contact_request_accept, note: contact_request_accept_note, fact_1: contact_request_accept_fact_1, fact_2: contact_request_accept_fact_2, fact_3: contact_request_accept_fact_3, confirm: btn_contact_request_accept_confirm, cancel: btn_contact_request_accept_cancel}
+    confirm:
+      - issue: accept
+        on_ok:
+          added: [{set: {result: accepted}}, {ask: requests}]
+          held:  [{set: {result: held}}, {ask: requests}]
+        on_refused: [{set: {result: accept_refused}}, {ask: requests}]
+        on_fail: [{set: {result: accept_failed}}, {ask: requests}]
+```
+
+```yaml csd:acts
+acts:
+  # The section asks by itself when People draws it (`DisposableEffect { viewModel.startPolling() }`). It is not a
+  # control and no tag is drawn for it; the model writes it as a press, offered once, while nothing has been asked
+  # (as CSD-005's `load`).
+  - {id: requests_load, present: "requests = idle", effect: [{ask: requests}]}
+  # The section reads again every 15 s while it is on screen, after a read that failed too (`POLL_MS`). Not a
+  # control. NOTE: the model's `ask` drops the old answer, so as modelled the rows go on every quiet read; the code
+  # keeps them (gap `requests-poll-keeps-answer`).
+  - {id: requests_poll, present: "requests = ok or requests = failed", effect: [{ask: requests}]}
+  # Accept on a row opens the confirm. Starting an answer puts the last outcome line away (`clearMessages`).
+  - {id: request_accept_open, per: request, present: has_waiting, effect: [{set: {result: none}}, {open: request_accept}], was: "btn_contact_request_accept_$id"}
+  # Ignore: one step, no confirm.
+  - id: request_ignore
+    per: request
+    present: can_ignore
+    effect:
+      - issue: ignore
+        on_ok: [{set: {result: ignored}}, {ask: requests}]
+        on_refused: [{set: {result: ignore_refused}}, {ask: requests}]
+        on_fail: [{set: {result: ignore_failed}}, {ask: requests}]
+    was: "btn_contact_request_ignore_$id"
+  # "Ignored (n)" and "Hide ignored": opens and closes the Ignored section.
+  - {id: requests_ignored_toggle, present: has_ignored, effect: [{toggle: show_ignored}], was: contact_requests_ignored_toggle}
+  - id: request_unignore
+    per: ignored
+    present: ignored_open
+    effect:
+      - issue: unignore
+        on_ok: [{set: {result: unignored}}, {ask: requests}]
+        on_refused: [{set: {result: unignore_refused}}, {ask: requests}]
+        on_fail: [{set: {result: unignore_failed}}, {ask: requests}]
+    was: "btn_contact_request_unignore_$id"
+  # The outcome line's one Close. It puts the line away and changes nothing else.
+  - {id: request_result_close, present: "result != none", effect: [{set: {result: none}}]}
+```
+
+**Old tags.** Every tag `ContactRequestsSection.kt` draws is claimed by a `was:`
+above (`python3 packaging/check_csd5.py --tags CSD-109` prints the rename list).
+None of them carries the surface id, so each is renamed when the section moves
+to the derived tags; the draft flow and CIRISAgent's cross-platform chat stage
+drive the old ones (§4) and move with it. Two pairs of states share one old
+tag: `idle` and `loading` (`contact_requests_loading`), and `error` and
+`refused` (`contact_requests_error`).
+
+**Every place the code does not do what this section says.** Each entry is
+checked against the tree by `packaging/check_csd_code_gaps.py`, and is deleted
+in the commit that closes it.
+
+```yaml csd:code_gaps
+- id: ignore-drawn-without-offer
+  card: 'Ignore is drawn on a request only when its entry carries the node''s own `ignore` member (`requests.ignorable`); a 0.6 entry carries none, and its row has Accept alone'
+  code: 'the Ignore chip is drawn on every waiting row and the entry''s `ignore` member is read by nothing. On a CIRISServer v0.7.5 node the route answers 503 contacts.store_unavailable every time, so each press draws "This device could not read its contact records. Nothing was changed. Try again shortly."'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactRequestsSection.kt
+  open_until: 'req\.ignore\b'
+- id: answer-not-known
+  card: 'an accept, an ignore or an un-ignore that gets no answer says so in its own line (`request_not_known`), never under a refusal''s tag and never in an exception''s words, and the list is read again'
+  code: 'ContactRequestsViewModel.answer puts the exception''s message in `_refusal` (a NodeRefusal with no id and status 0), which the section draws under contact_requests_refusal, and does not read the list again. An accept the client did not send at all (an entry whose `accept` is not POST /v1/contacts, `acceptKeyOf`) goes the same way, its English drawn as a refusal'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactRequestsViewModel.kt
+  open_while: '_refusal\.value = NodeRefusal\(null, x\.message, 0\)'
+- id: outcome-line-close
+  card: 'the outcome line has one Close (`request_result_close`) that puts it away and changes nothing else'
+  code: 'the notice and the refusal line have no Close; each stays until the next Accept, Ignore or Un-ignore is pressed'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactRequestsSection.kt
+  open_until: 'request_result_close'
+- id: outcome-outlives-visit
+  card: 'the outcome line is a value of the screen: it is empty each time People opens'
+  code: 'the notice and the refusal are kept in the app-wide ContactRequestsViewModel and cleared only by the next press, a change of node or the end of the session. Leaving People stops the poll and keeps them, so a line from an earlier visit is drawn again'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactRequestsSection.kt
+  open_while: 'DisposableEffect\(viewModel\) \{\n\s*viewModel\.startPolling\(\)\n\s*onDispose \{ viewModel\.stopPolling\(\) \}\n\s*\}'
+- id: accept-sheet-outlives-request
+  card: 'the accept sheet is open only over a list that holds its request: a read that no longer lists it closes the sheet'
+  code: '`confirming` is cleared only by Cancel and by Confirm. A read that drops the request leaves the sheet open, and Confirm then sends the add for a person who is no longer asking'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactRequestsViewModel.kt
+  open_until: 'private suspend fun reload[\s\S]*?_confirming[\s\S]*?fun requestAccept'
+- id: read-failure-shows-exception
+  card: 'a first read that got no answer draws "Couldn''t read your requests." and nothing else: no answer came, so there is no reason to give. A refused read is its own state, with the node''s reason by its id'
+  code: 'both are drawn under contact_requests_error, and after a read with no answer the sentence ends in the exception''s own message, in English'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactRequestsViewModel.kt
+  open_while: 'ContactRequestsRead\.Failed\(null, x\.message \?: x::class\.simpleName\)'
+- id: requests-poll-keeps-answer
+  card: 'the 15 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the rows go on every quiet read, a failed one draws the error state, a refused one the refusal, and an open accept sheet closes'
+  code: 'ContactRequestsViewModel.reload keeps the rows across a quiet read and after one that failed or was refused (a refusal with an id is then drawn nowhere), and sets loading only over a list it has not read yet; only a bare 404, or a 503 naming `awaits_persist`, replaces them. The code is right for a timed read that failed; the model cannot say so (CSD5 section 6, as CSD-005 `poll-keeps-answer`)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactRequestsViewModel.kt
+  open_while: 'before is ContactRequestsRead\.Loaded -> before'
+  blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
+- id: requests-outlive-visit
+  card: 'each time People opens, the section has asked nothing yet and draws no request until the node answers (`requests = idle`, then `pending`)'
+  code: 'the read is kept in the app-wide ContactRequestsViewModel, and leaving People only stops the poll, so People opening again draws the last visit''s rows, with their Accept and Ignore, until the first read answers'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactRequestsViewModel.kt
+  open_while: 'fun startPolling\(\) \{\n\s*if \(polling\?\.isActive == true\) return\n\s*val e = epoch\n\s*polling = viewModelScope\.launch \{[\s\S]*?fun stopPolling\(\) \{\n\s*polling\?\.cancel\(\)\n\s*polling = null\n\s*\}'
 ```
 
 ## 3. Contracts (who)
 
 Node-owned, at the node URL (`ContactsViewModel.nodeUrl`, as CSD-005 calls
-the contact routes), never `$baseUrl`. **CIRISServer 0.5.237**, unreleased:
-CIRISServer#819 (requests and accept) and #820 (ignore); spec
-`FSD/MEMBERSHIP_INVITES.md` §8 and §8.1.
+the contact routes), never `$baseUrl`. **CIRISServer 0.5.237** (CIRISServer#819,
+requests and accept; #820, ignore; spec `FSD/MEMBERSHIP_INVITES.md` §8 and
+§8.1) **and 0.6**, which serves the same four routes over different rows.
+
+**Where each fact comes from.** The 0.5.237 facts are as this card recorded
+them from those two issues; they were not re-read, because the server checkout
+used for this revision holds v0.7.5 only. The 0.6 facts were read from the
+CIRISServer v0.7.5 source (`src/contacts_chat.rs`, `src/rooms.rs`,
+`src/auth/refusal.rs`), and that release's route list names all four routes
+(`GET /v1/contacts/requests`, `POST` and `DELETE
+/v1/contacts/requests/{grant_id}/ignore`, `POST /v1/contacts`). Nothing in this
+section was observed on a running node for this revision.
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the requests | `GET /v1/contacts/requests` → `{requests: [entry], total, ignored: [entry + ignore_id]}`; entry = `{kind: "contact", requester_key_id, requester_label, grant_attestation_id, granted_by_key_id, granted_to_key_id, requested_at, grant, accept: {method: "POST", path: "/v1/contacts", body: {key_id}}, ignore: {method: "POST", path}}` | CIRISServer | **0.5.237, unreleased** (#819; `ignored`, `ignore` and `requester_label` from #820). A request is a grant naming you from someone you have not granted back: **one entry per person** (the newest live grant), keyed by `grant_attestation_id`. A withdraw and re-add is a new grant and a new request. **No TTL**: a request lasts as long as its grant (withdrawn, expired, or past `grant.valid_until`). It leaves the list once they are your contact. **The only read this card makes** |
-| whether a contact is mutual | `GET /v1/contacts` rows gain `mutual: bool` — has that person added this owner back | CIRISServer | **0.5.237, unreleased** (#820). The requester's row for the other person is `mutual: false` (CSD-005's pending row) until they accept, then `true`; ignore never changes it. Absent on older nodes, where CSD-005 is unchanged |
-| the same requests, in the invitation inbox | `GET /v1/self/invites` → `contact_requests: [entry]` beside `invites` | CIRISServer | **0.5.237, not read here.** Pending only, no `ignored`. CSD-106's inbox model reads this route for groups; it ignores `contact_requests`, so a request is never drawn twice |
-| accept | the entry's `accept`: `POST /v1/contacts {key_id}` | CIRISServer | **live since 0.5.185** (CSD-005's add). The client sends the entry's body as given rather than building it. The outcomes are CSD-005's: added, `freshly_emitted: false`, or 202 `contacts.awaiting_key_body` (a pending row; unlikely here, since the grant was admitted, but possible while the add ladder waits on the person's key body) |
-| ignore | `POST /v1/contacts/requests/{grant_attestation_id}/ignore` → 200 `{state: "ignored", grant_attestation_id, ignore_id}` | CIRISServer | **0.5.237, unreleased** (#820). Private: the requester's node never learns. Reversible |
-| un-ignore | `DELETE /v1/contacts/requests/{grant_attestation_id}/ignore` → 200 `{state: "pending", grant_attestation_id, withdrawal_id}` | CIRISServer | **0.5.237, unreleased** (#820) |
-| refusals | `contacts.request_not_found` (404: not a pending request), `contacts.request_not_ignored` (404: un-ignore of a request that is not ignored), `contacts.delegate_may_not_answer` (403: a delegate session read the list but may not answer) | CIRISServer | **0.5.237**, queued in the server's `KNOWN_UNLOCALIZED` for this bundle. Rendered by id through `NodeRefusal`. A 404 on an answer re-reads the list (the request was answered elsewhere, or withdrawn) |
+| the requests | `GET /v1/contacts/requests` → `{requests: [entry], total, ignored: [entry + ignore_id]}`; a 0.5.237 entry = `{kind: "contact", requester_key_id, requester_label, grant_attestation_id, granted_by_key_id, granted_to_key_id, requested_at, grant, accept: {method: "POST", path: "/v1/contacts", body: {key_id}}, ignore: {method: "POST", path}}` | CIRISServer | **0.5.237** (#819; `ignored`, `ignore` and `requester_label` from #820). A request is a grant naming you from someone you have not granted back: **one entry per person** (the newest live grant), keyed by `grant_attestation_id`. A withdraw and re-add is a new grant and a new request. **No TTL**: a request lasts as long as its grant (withdrawn, expired, or past `grant.valid_until`). It leaves the list once they are your contact. **0.6 (v0.7.5, `list_contact_requests` 564-593, `contact_requests_of` 530-558)**: `{requests, total, ignored: []}`. A request is an owner binding another person addressed to this owner (`src/rooms.rs` `inbound_contact_bindings`), one entry per person (the newest), less the people this node already records as contacts. An entry is `{kind, requester_key_id, requester_label: null, requester_node_key_id, grant_attestation_id, granted_by_key_id, granted_to_key_id, requested_at, accept}`: `grant_attestation_id` is that binding's row id, `requester_label` is always null, and there is no `grant` and no `ignore`. Refusals: `auth.owner_gate.*` (401, 403, 503), 403 `contacts.delegation_denied`, 503 `contacts.store_unavailable`. **The only read this card makes** |
+| whether a contact is mutual | `GET /v1/contacts` rows gain `mutual: bool` — has that person added this owner back | CIRISServer | **0.5.237** (#820). The requester's row for the other person is `mutual: false` (CSD-005's pending row) until they accept, then `true`; ignore never changes it. Absent on older nodes, where CSD-005 is unchanged. **0.6**: each row carries `mutual` (v0.7.5 `list_contacts`, line 822) |
+| the same requests, in the invitation inbox | `GET /v1/self/invites` → `contact_requests: [entry]` beside `invites` | CIRISServer | **0.5.237 and 0.6** (v0.7.5 `src/membership_invites.rs:133`), **not read here.** Pending only, no `ignored`. CSD-106's inbox model reads this route for groups; it ignores `contact_requests`, so a request is never drawn twice |
+| accept | the entry's `accept`: `POST /v1/contacts {key_id}` | CIRISServer | **live since 0.5.185** (CSD-005's add). The client sends the entry's body as given rather than building it, and only to this route (`acceptKeyOf`). On 0.5 the outcomes are CSD-005's: added, `freshly_emitted: false`, or 202 `contacts.awaiting_key_body` (a pending row; unlikely here, since the grant was admitted, but possible while the add ladder waits on the person's key body). **0.6 (v0.7.5 `add_contact_for_owner`, 1024-1314)**: 200 `{key_id, identity, device_rows_addressed, device_rows_not_addressed_reason, kind, nodes, recorded_at, contact, freshly_added}`, with no 202 arm on this path. It records dial hints for the person and, with the person's key open on this node, signs and addresses the person's owner binding and device occurrence to the new contact (§2.1). Refusals: `auth.owner_gate.*`, 403 `contacts.delegation_denied`, 400 `contacts.malformed_body`, 400 `contacts.self_contact`, 404 `contacts.unknown_fed_id`, 503 `contacts.store_unavailable`. **Not undone by a later removal**: `remove_contact` (line 1544) deletes this node's dial-hint records and withdraws nothing that was addressed |
+| ignore | `POST /v1/contacts/requests/{grant_attestation_id}/ignore` → 200 `{state: "ignored", grant_attestation_id, ignore_id}` | CIRISServer | **0.5.237** (#820). Private: the requester's node never learns. Reversible. **0.6 (v0.7.5 `ignore_contact_request`, 612-679): refused every time**, 503 `contacts.store_unavailable`, because `contact_requests_split` (517-525) returns `contacts.awaits_persist` unconditionally (a delegated session gets 403 `contacts.delegate_may_not_answer` first) |
+| un-ignore | `DELETE /v1/contacts/requests/{grant_attestation_id}/ignore` → 200 `{state: "pending", grant_attestation_id, withdrawal_id}` | CIRISServer | **0.5.237** (#820). **0.6 (v0.7.5 `unignore_contact_request`, 683-739)**: 404 `contacts.request_not_ignored`, since nothing can be ignored there; the section that offers it is never drawn, because `ignored` is always empty |
+| refusals | `contacts.request_not_found` (404: not a pending request), `contacts.request_not_ignored` (404: un-ignore of a request that is not ignored), `contacts.delegate_may_not_answer` (403: a delegate session read the list but may not answer) | CIRISServer | **0.5.237**, and in the English bundle. Rendered by id through `NodeRefusal`. A refusal of an answer re-reads the list (the request was answered elsewhere, or withdrawn). All three are still in the v0.7.5 source; `contacts.request_not_found` cannot be reached there, because the 503 comes first |
 | push | none | CIRISServer | **not served**, by the server's own account: there is no event stream for invites or requests. The client polls (§2) |
 | decline | `POST /v1/contacts/requests/{grant_attestation_id}/decline` → `{state: "declined", decline_id}` (shape mirrors ignore) | CIRISServer · CIRISPersist | **not available, on purpose**: a decline must be addressed to the requester's node alone (CIRISPersist#1121, after persist v60). No Decline control is drawn until the route answers; the tag is reserved, `btn_contact_request_decline_*` |
 
@@ -157,29 +459,32 @@ is written by the other person's node and reaches this one by replication.
 
 On one node (`testing/flows/drafts/csd-109-contact-requests.yaml`):
 
-- Land on `Contacts` on a 0.5.237 node. `contact_requests_empty` is composed;
-  `contact_requests_error` is not.
-- On an older node, `contact_requests_unsupported` is composed and no
-  `contact_requests_*` sentence is visible.
+- Land on `Contacts` on a 0.5.237 node or a 0.6 one. `contact_requests_empty`
+  is composed; `contact_requests_error` is not.
+- On a node older than 0.5.237, `contact_requests_unsupported` is composed and
+  no `contact_requests_*` sentence is visible.
 
 Across two nodes (`testing/gate/two_node.py`, Ada and Cy, peered), the steps
 CIRISAgent's cross-platform chat stage will drive:
 
 1. **Ada adds Cy by code** (CSD-005 `input_contacts_add_key` → `btn_contacts_add_submit`). Ada's list shows Cy as a contact or a pending row.
 2. **Cy sees the request.** Within 60 s (polling, §2), `row_contact_request_{grant}` is visible on Cy's People. Cy has not added Ada.
-3. **Ignore path.** Cy taps `btn_contact_request_ignore_{grant}`. The row leaves the requests and appears as `row_contact_request_ignored_{grant}` after opening the Ignored section. **Ada's view is unchanged**: her row for Cy stays `mutual: false`. Cy taps `btn_contact_request_unignore_{grant}`; the row returns.
+3. **Ignore path (a 0.5.237 node; a 0.6 node refuses the ignore, §3).** Cy taps `btn_contact_request_ignore_{grant}`. The row leaves the requests and appears as `row_contact_request_ignored_{grant}` after opening the Ignored section. **Ada's view is unchanged**: her row for Cy stays `mutual: false`. Cy taps `btn_contact_request_unignore_{grant}`; the row returns.
 4. **Accept path.** Cy taps `btn_contact_request_accept_{grant}` → `sheet_contact_request_accept` with its three facts → `btn_contact_request_accept_confirm`. Cy's list now has `contacts_row_{ada}`; the request row is gone on the re-read.
 5. **Both are contacts.** Within 60 s, Ada's row for Cy reads `mutual: true` (a contact, not pending).
 6. **Pair chat.** Ada opens chat with Cy (CSD-091); Cy accepts the pair-room invitation on Ada's row (`btn_contacts_chat_accept_{ada}`). One message each way arrives.
 7. **Decline path:** reserved until CIRISPersist#1121. Cy taps `btn_contact_request_decline_{grant}`; Ada's node sees the decline and no one else does.
 
-Test ids this card adds: `contact_requests_list`, `contact_requests_empty`,
+Test ids this card adds, as the Kotlin draws them today (§2.1 gives each its
+derived tag): `contact_requests_list`, `contact_requests_empty`,
 `contact_requests_loading`, `contact_requests_error`,
-`contact_requests_unsupported`, `row_contact_request_{grant_attestation_id}`,
+`contact_requests_unsupported`, `contact_requests_notice`,
+`contact_requests_refusal`, `row_contact_request_{grant_attestation_id}`,
 `btn_contact_request_accept_{id}`, `btn_contact_request_ignore_{id}`,
-`contact_requests_ignored_toggle`, `row_contact_request_ignored_{id}`,
-`btn_contact_request_unignore_{id}`, the confirm `sheet_contact_request_accept`
-with `contact_request_accept_fact_{1..3}`, `btn_contact_request_accept_confirm`,
+`contact_requests_ignored_toggle`, `contact_requests_ignored_list`,
+`row_contact_request_ignored_{id}`, `btn_contact_request_unignore_{id}`, the
+confirm `sheet_contact_request_accept` with `contact_request_accept_fact_{1..3}`,
+`contact_request_accept_note`, `btn_contact_request_accept_confirm`,
 `btn_contact_request_accept_cancel`; reserved: `btn_contact_request_decline_{id}`.
 
 ## 5. QA plan
@@ -200,9 +505,63 @@ cross-platform stage's (§4).
 that an ignore stays private, are replication properties (persist); a single
 node cannot observe either.
 
+**The model (§2.1).** `python3 packaging/check_csd5.py
+FSD/CSD/CSD-109-contact-requests.md` walks every state the three blocks allow
+(229) against the registry's laws, and `formal/csd5/CSD109.tla` is generated
+from them. No test claims one of its cases yet.
+
+**Observed on a node, and read from source.** Nothing in this revision was
+observed on a running node. Every `where:` clause, every `row:` and the 0.6
+facts of §3 were read from the CIRISServer v0.7.5 source at the lines cited.
+The 0.5.237 facts are as this card recorded them from CIRISServer#819 and #820,
+and were not re-read. The screen was read from `ContactRequestsSection.kt`,
+`ContactRequestsViewModel.kt` and `api/ContactRequestsApi.kt`, not driven.
+CSD-005 §3.1 records the list answering 503 with `contacts.awaits_persist`
+(observed 2026-12-02, on an earlier 0.6 build): in the v0.7.5 source the list
+is served, and only the ignore still answers that way.
+
 ## 6. Delta — card vs API vs CC
 
-**Five questions, answered on CIRISServer#820:**
+**Open questions.** Each stays open until the one named answers it.
+
+1. **Ignore on a 0.6 node.** A v0.7.5 node refuses every ignore with 503
+   `contacts.store_unavailable`, whose sentence says to try again shortly, and
+   its entries carry no `ignore` member. This card draws Ignore only where the
+   entry offers it (§2.1). Whether a 0.6 node keeps an ignore, and until then
+   whether the route should answer with an id of its own, is CIRISServer's to
+   decide. Whether the client leaves the control out (as modelled) or draws it
+   disabled with a reason is CIRISClient's; no string in the bundle says that
+   reason today.
+2. **Which cell rules a row addressed to one person.** On 0.6 the accept signs
+   the person's owner binding of this device and their device occurrence, both
+   at `self`, both addressed to the new contact. The pinned table has no cell
+   for an addressee: read by scope, `ownership:*` authorize at `self` takes one
+   step and `identity:occurrence` attest always confirms. This card holds the
+   write to the stricter cell. CSD-005 models the same route (its Add) as a
+   write that signs no row and takes one step, read from an earlier 0.6 source
+   (its §3.1 names the commit); the v0.7.5 source addresses the rows
+   (`ADDRESSED_ROWS_AWAIT_PERSIST = false`, `src/contacts_chat.rs:992`). The
+   two cards disagree until CIRISConstitution says which cell an addressed row
+   is read by, and CSD-005 is re-read against v0.7.5.
+3. **The row's receipt.** This card said a request's row opens the grant's
+   receipt (CSD-006). It was never built (the row has no press), and a 0.6
+   entry carries no envelope to draw one from: such a receipt would name the
+   requester's key and say "This was not provided." four times. Keep it for
+   0.5 entries, or drop it: CIRISClient decides.
+4. **One outcome line on People, or two.** CIRISConstitution#282 (ruling 2)
+   gives People one outcome line for the add, the remove and the decline
+   (CSD-005). The requests section draws a line of its own for its three
+   answers. Whether these answers belong on People's one line is
+   CIRISConstitution's and CIRISClient's to settle; this card models the
+   section's own line, with one Close.
+5. **What the accept sheet says it means.** The third fact reads "They can
+   message you and see that you're a contact. You can remove them later from
+   their receipt." On 0.6, removing a contact deletes this device's record of
+   them and takes back nothing that the accept addressed to them (§3). The
+   sentence does not claim an undo, and a reader may take one from it. A truer
+   sentence is a new string: CIRISClient decides the words.
+
+**Five questions, answered on CIRISServer#820 (for 0.5.237):**
 
 1. **The requester's name**: `grant` carries key ids only; the entry carries
    `requester_label`, the person's own unverified label, null for a key not of

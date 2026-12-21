@@ -44,9 +44,16 @@ from typing import Callable, Optional
 #: engine at load time; testing/test_capture_parts.py holds the two equal.
 CLIP_MAX_BYTES = 500 * 1024 * 1024
 CLIP_SOFT_BYTES = int(CLIP_MAX_BYTES * 0.95)
-#: Frames a second the desktop recorder asks the app for. The readback is a full-window PNG; 5 a second is what a
-#: runner's xvfb sustains without starving the app it films, and plenty for a walkthrough.
+#: Frames a second the desktop recorder asks the app for. A full-window PNG costs the app about 65 ms a frame (the
+#: readback, then the encode); 5 a second is what a runner's xvfb sustains without starving the app it films, and
+#: plenty for a walkthrough.
 DESKTOP_FPS = 5
+#: The same, for an app that answers raw frames (`GET /screenshot?format=raw`: its BGRA pixels, no encode). A raw
+#: frame costs the app about half a PNG one (30 ms against 66, measured on xvfb), so twice the rate asks the same of
+#: it, and the clip's motion (a page sliding in, a list scrolling) stops stepping.
+DESKTOP_RAW_FPS = 10
+#: A person filming asks for another rate here, 1 to 30 (marketing footage: 15 or more); unset, the two above.
+CLIP_FPS_ENV = "CIRIS_CLIP_FPS"
 #: screenrecord's own ceiling per invocation (Android refuses --time-limit above 180).
 SCREENRECORD_LIMIT_S = 180
 DESKTOP = ("linux", "windows", "macos", "desktop")
@@ -89,6 +96,30 @@ def _fetch_png(base_url: str, timeout: float = 30.0) -> bytes:
         return r.read()
 
 
+def _fetch_raw(base_url: str, timeout: float = 30.0) -> Optional[tuple[bytes, int, int]]:
+    """One raw frame: GET /screenshot?format=raw answers the window's BGRA pixels with their size in X-Frame-Width and
+    X-Frame-Height. None from an app that answers no raw frames (one built before them answers an empty body and no
+    size), so the recorder takes PNGs from it instead."""
+    with urllib.request.urlopen(f"{base_url}/screenshot?format=raw", timeout=timeout) as r:  # noqa: S310 — loopback
+        w, h = r.headers.get("X-Frame-Width"), r.headers.get("X-Frame-Height")
+        data = r.read()
+    if not (w and h and w.isdigit() and h.isdigit()):
+        return None
+    w_i, h_i = int(w), int(h)
+    if w_i <= 0 or h_i <= 0 or len(data) != w_i * h_i * 4:
+        return None
+    return data, w_i, h_i
+
+
+def clip_fps(env: Optional[dict] = None, *, raw: bool) -> int:
+    """The rate a desktop clip is taken at: CIRIS_CLIP_FPS where it names 1 to 30, else the default for the frames the
+    app answers (DESKTOP_RAW_FPS for raw, DESKTOP_FPS for PNG)."""
+    given = ((os.environ if env is None else env).get(CLIP_FPS_ENV) or "").strip()
+    if given.isdigit() and 1 <= int(given) <= 30:
+        return int(given)
+    return DESKTOP_RAW_FPS if raw else DESKTOP_FPS
+
+
 # ─── stills ──────────────────────────────────────────────────────────────────
 
 def still(device: str, screen, path: str, *, platform: Optional[str] = None, sh: Optional[Callable] = None,
@@ -122,38 +153,84 @@ def still(device: str, screen, path: str, *, platform: Optional[str] = None, sh:
 # ─── recorders ───────────────────────────────────────────────────────────────
 
 class DesktopRecorder:
-    """Frames of the app's own readback at a fixed rate. With `ffmpeg`: piped in as image2pipe and encoded to the
-    clip. Without: a numbered PNG sequence and frames.json in `<stem>.frames/`, and stop() is False (see above).
+    """Frames of the app's own readback at a fixed rate. With `ffmpeg`: piped in and encoded to the clip, as raw BGRA
+    frames where the app answers them (`fetch_raw`) and as PNGs (image2pipe) where it does not. Without: a numbered PNG
+    sequence and frames.json in `<stem>.frames/`, and stop() is False (see above).
 
     A frame that takes longer than one tick is repeated for the ticks it covered, so the clip's clock is the wall
-    clock and not the readback's speed."""
+    clock and not the readback's speed. A raw frame of another size than the first (the window resized) is not
+    written: the frames before it are repeated, because a raw stream has one size."""
 
-    def __init__(self, base_url: str, path: Path, *, fps: int = DESKTOP_FPS, which: Callable = find_tool,
+    def __init__(self, base_url: str, path: Path, *, fps: Optional[int] = None, which: Callable = find_tool,
                  popen: Callable = subprocess.Popen, fetch: Callable = _fetch_png,
+                 fetch_raw: Optional[Callable] = None, env: Optional[dict] = None,
                  clock: Callable = time.monotonic, sleep: Callable = time.sleep, soft_bytes: int = CLIP_SOFT_BYTES):
-        self.base, self.path, self.fps = base_url, Path(path), int(fps)
+        self.base, self.path = base_url, Path(path)
         self.fetch, self.clock, self.sleep, self.soft = fetch, clock, sleep, soft_bytes
         self.notes: list[str] = []
         self.frames = 0
         self.bytes_in = 0
         self.cut = False
         self.ffmpeg = which("ffmpeg")
+        self.popen = popen
         self.frames_dir = self.path.with_suffix(".frames")
         self.proc = None
+        # Raw frames only into ffmpeg: without it, frames are kept as PNGs, which a raw frame is not.
+        self.fetch_raw = fetch_raw if self.ffmpeg else None
+        self.mode = None if self.fetch_raw is not None else "png"
+        self.size: Optional[tuple[int, int]] = None
+        self._fps_given, self._env = fps, env
+        self.fps = int(fps) if fps else clip_fps(env, raw=False)
         self._stop = threading.Event()
         if self.ffmpeg:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            # pad to even sides: libx264 with yuv420p refuses an odd width or height, and a window can be either.
-            self.proc = popen([self.ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "image2pipe",
-                               "-framerate", str(self.fps), "-i", "-", "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2",
-                               "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast", "-movflags",
-                               "+faststart", str(self.path)], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
-                              stderr=subprocess.PIPE)
+            if self.mode == "png":
+                self._start_ffmpeg(["-f", "image2pipe"])
         else:
             self.frames_dir.mkdir(parents=True, exist_ok=True)
             self.notes.append("no ffmpeg on this runner: frames kept as a PNG sequence, no clip written")
         self._thread = threading.Thread(target=self._loop, name="ciris-desktop-recorder", daemon=True)
         self._thread.start()
+
+    def _start_ffmpeg(self, source: list) -> None:
+        # pad to even sides: libx264 with yuv420p refuses an odd width or height, and a window can be either.
+        self.proc = self.popen([self.ffmpeg, "-hide_banner", "-loglevel", "error", "-y", *source,
+                                "-framerate", str(self.fps), "-i", "-", "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2",
+                                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast", "-movflags",
+                                "+faststart", str(self.path)], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.PIPE)
+
+    def _choose(self, raw: bool, size: Optional[tuple[int, int]] = None) -> None:
+        """The first frame decides: raw frames into a rawvideo stream of their size, else PNGs from here on."""
+        self.mode = "raw" if raw else "png"
+        if not self._fps_given:
+            self.fps = clip_fps(self._env, raw=raw)
+        if raw:
+            self.size = size
+            self._start_ffmpeg(["-f", "rawvideo", "-pix_fmt", "bgra", "-video_size", f"{size[0]}x{size[1]}"])
+        else:
+            self.notes.append("the app answers no raw frames: PNG frames")
+            self._start_ffmpeg(["-f", "image2pipe"])
+
+    def _read(self) -> bytes:
+        """This tick's frame, or b"" for none (repeated over by the next one)."""
+        if self.mode != "png" and self.fetch_raw is not None:
+            got = self.fetch_raw(self.base)
+            if got is None:
+                if self.mode is None:
+                    self._choose(raw=False)
+                    return self.fetch(self.base)
+                return b""
+            data, w, h = got
+            if self.mode is None:
+                self._choose(raw=True, size=(w, h))
+            if (w, h) != self.size:
+                if not any(n.startswith("the window changed size") for n in self.notes):
+                    self.notes.append(f"the window changed size to {w}x{h} from {self.size[0]}x{self.size[1]}: "
+                                      "frames of the new size are not in the clip")
+                return b""
+            return data
+        return self.fetch(self.base)
 
     def _emit(self, frame: bytes, times: int) -> bool:
         for _ in range(times):
@@ -176,19 +253,20 @@ class DesktopRecorder:
         return True
 
     def _loop(self) -> None:
-        tick = 1.0 / self.fps
         t0 = self.clock()
         due = 0
         failures = 0
         while not self._stop.is_set():
             try:
-                frame = self.fetch(self.base)
+                frame = self._read()
                 failures = 0
             except Exception as e:  # noqa: BLE001 — a missed frame is repeated by the next one, not fatal
                 failures += 1
                 if failures == 1:
                     self.notes.append(f"a frame was not read: {type(e).__name__}: {e}")
                 frame = b""
+            # The rate is known once the first frame chose raw or PNG; the clock starts with it.
+            tick = 1.0 / self.fps
             if frame:
                 now_ticks = int((self.clock() - t0) / tick) + 1
                 times = max(1, now_ticks - due)
@@ -203,12 +281,15 @@ class DesktopRecorder:
         self._thread.join(timeout=30)
         if self.cut:
             self.notes.append(f"cut at {self.soft} bytes, under the engine's {CLIP_MAX_BYTES}-byte cap")
-        if self.proc is None:
+        if self.ffmpeg is None:
             (self.frames_dir / "frames.json").write_text(json.dumps({
                 "fps": self.fps, "frames": self.frames, "clip": None, "cut": self.cut, "notes": self.notes,
                 "why": "the harness accepts one video file at the clip's path; with no ffmpeg on the runner this "
                        "recorder declines (stop() is False) and leaves the frames here to be assembled"},
                 indent=1) + "\n", encoding="utf-8")
+            return False
+        if self.proc is None:
+            self.notes.append("no frame was read, so no clip was started")
             return False
         try:
             self.proc.stdin.close()
@@ -395,6 +476,8 @@ def record(device: str, screen, path: str, *, platform: Optional[str] = None, en
     once the clip is written there."""
     plat = platform or platform_of(env)
     if plat == "desktop":
+        kw.setdefault("fetch_raw", _fetch_raw)
+        kw.setdefault("env", env)
         return DesktopRecorder(_base(screen), Path(path), **kw)
     if plat == "android":
         return AndroidRecorder(Path(path), **kw)

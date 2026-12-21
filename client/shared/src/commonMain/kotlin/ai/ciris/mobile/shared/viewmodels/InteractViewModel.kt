@@ -731,7 +731,7 @@ class InteractViewModel(
     // SSE client for reasoning stream
     private val sseClient = ReasoningStreamClient(
         baseUrl = apiClient.baseUrl,
-        getToken = { apiClient.getAccessToken() },
+        getToken = { apiClient.sessionToSend() },
         engine = apiClient.engine,
     )
 

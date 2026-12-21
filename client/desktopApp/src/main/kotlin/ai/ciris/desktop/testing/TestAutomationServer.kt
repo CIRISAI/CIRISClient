@@ -190,6 +190,36 @@ class TestAutomationServer(
     }
 
     /**
+     * The window's own last frame as BGRA bytes (unpremultiplied), with its width and height: [captureWindow]'s
+     * readback without the conversion to an image or the PNG encode, which are most of a frame's cost (about 30 ms
+     * of 66 on xvfb). What the desktop recorder films from (`testing/gate/capture_parts.py`, `?format=raw`). Null when
+     * the window has no readable render layer: the screen capture is not offered raw, so a caller takes a PNG.
+     */
+    private fun captureRawBgra(window: java.awt.Window): Triple<ByteArray, Int, Int>? {
+        val layer = findSkiaLayer(window) ?: return null
+        return runCatching {
+            var out: Triple<ByteArray, Int, Int>? = null
+            javax.swing.SwingUtilities.invokeAndWait {
+                val bitmap = layer.screenshot() ?: return@invokeAndWait
+                try {
+                    val w = bitmap.width
+                    val h = bitmap.height
+                    if (w > 0 && h > 0) {
+                        val info = org.jetbrains.skia.ImageInfo(
+                            w, h, org.jetbrains.skia.ColorType.BGRA_8888, org.jetbrains.skia.ColorAlphaType.UNPREMUL,
+                        )
+                        // Copied out inside the block that owns the bitmap, as captureWindow does.
+                        bitmap.readPixels(info, w * 4, 0, 0)?.let { out = Triple(it, w, h) }
+                    }
+                } finally {
+                    bitmap.close()
+                }
+            }
+            out
+        }.getOrNull()
+    }
+
+    /**
      * The bitmap's pixels as a plain ARGB image on the Java heap. It is read
      * as BGRA unpremultiplied bytes, a copy the bitmap no longer owns. Plain
      * ARGB also suits ImageIO's PNG writer, which rejects skiko's own layout
@@ -435,6 +465,8 @@ class TestAutomationServer(
                     // ModalBottomSheet) ARE dispatchable from the main process even
                     // though their layout positions never reach this server's element
                     // map — the popup's layout pass happens in a separate window.
+                    // A positioned one comes into view first, as a person scrolls to a button before pressing it.
+                    if (element != null) ai.ciris.mobile.shared.testing.TestAutomationHandler.reveal(request.testTag)
                     val clicked = ai.ciris.mobile.shared.platform.UiThreadClick.trigger(request.testTag)
                     if (clicked) {
                         call.respond(ActionResponse(
@@ -883,6 +915,21 @@ class TestAutomationServer(
                     }
 
                     try {
+                        // RAW: the pixels and their size, for the recorder (one frame of a clip). A window with no
+                        // readable layer answers 503 here, and the recorder takes PNGs.
+                        if (call.request.queryParameters["format"] == "raw") {
+                            val raw = captureRawBgra(window)
+                            if (raw == null) {
+                                call.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "no readable render layer for a raw frame"))
+                                return@get
+                            }
+                            call.response.headers.append("X-Frame-Width", raw.second.toString())
+                            call.response.headers.append("X-Frame-Height", raw.third.toString())
+                            call.response.headers.append("X-Frame-Format", "bgra")
+                            call.respondBytes(bytes = raw.first, contentType = ContentType.Application.OctetStream, status = HttpStatusCode.OK)
+                            return@get
+                        }
+
                         val (image, source) = captureWindow(window)
 
                         val format = call.request.queryParameters["format"] ?: "png"

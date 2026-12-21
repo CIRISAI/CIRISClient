@@ -401,9 +401,8 @@ class ContactsViewModel(
     }
 
     /** The first read, and the screen's on entry. Safe to call from a LaunchedEffect. */
-    fun load() {
-        refresh()
-    }
+    /** Read the list on opening People. Returns the contacts read, so the screen can wait for this visit's answer. */
+    fun load(): kotlinx.coroutines.Job = refresh()
 
     /**
      * A session arrived (the owner signed in, or a stored session was restored). The contacts are owner-gated, so
@@ -414,16 +413,17 @@ class ContactsViewModel(
         refresh()
     }
 
-    /** Pull a fresh contact list AND peer list from the node. */
-    fun refresh() {
-        refreshContacts()
+    /** Pull a fresh contact list AND peer list from the node. Returns the contacts read. */
+    fun refresh(): kotlinx.coroutines.Job {
+        val contactsRead = refreshContacts()
         refreshPeers()
         // People under the destinations shell reads its groups with its contacts (CSD-005 `refresh`).
         if (groupsWanted) loadGroups()
+        return contactsRead
     }
 
-    /** Pull a fresh contact list (browse mode). */
-    fun refreshContacts() {
+    /** Pull a fresh contact list (browse mode). Returns the read, which ends once its answer is published. */
+    fun refreshContacts(): kotlinx.coroutines.Job {
         val epoch = sessionEpoch
         val url = nodeUrl()
         requestedNodeUrl = url
@@ -433,7 +433,7 @@ class ContactsViewModel(
             PlatformLogger.i(tag, "[refreshContacts] node changed $listNodeUrl → $url; dropping the old list")
             dropList()
         }
-        viewModelScope.launch {
+        return viewModelScope.launch {
             if (epoch != sessionEpoch) return@launch
             _loading.value = true
             _contactsLoading.value = true

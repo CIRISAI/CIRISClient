@@ -4446,7 +4446,7 @@ mobile.setup_apply_agent	client	client	literal	-	-	-	-
 mobile.setup_apply_agent_plain	client	client	literal	-	-	-	-
 mobile.setup_apply_anchor	client	client	literal	-	-	-	-
 mobile.setup_apply_claim	client	client	literal	-	-	-	-
-mobile.setup_apply_done	client	client	literal	-	-	-	-
+mobile.setup_apply_done	client	client	literal	startup	-	-	-
 mobile.setup_apply_finish_unclaimed_note	client	client	literal	-	-	-	-
 mobile.setup_apply_identity	client	client	literal	-	-	-	-
 mobile.setup_apply_identity_load	client	client	literal	-	-	-	-
@@ -4468,7 +4468,7 @@ mobile.setup_apply_session	client	client	literal	-	-	-	-
 mobile.setup_apply_skipped_no_agent	client	client	literal	-	-	-	-
 mobile.setup_apply_stopped	client	client	literal	-	-	-	-
 mobile.setup_apply_title	client	client	literal	-	-	-	-
-mobile.setup_apply_title_done	client	client	literal	-	-	-	-
+mobile.setup_apply_title_done	client	client	literal	startup	-	-	-
 mobile.setup_apply_title_partial	client	client	literal	-	-	-	-
 mobile.setup_apply_traces	client	client	literal	-	330	differs:2	-
 mobile.setup_apply_visibility	client	client	literal	-	-	-	-

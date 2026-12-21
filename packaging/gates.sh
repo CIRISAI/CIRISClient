@@ -122,6 +122,10 @@ python3 packaging/check_scroll_reach.py
 # CSD/5 without TLC: the model check needs a JVM and a jar, and stays build.yml's.
 python3 packaging/check_csd5.py --self-test
 python3 packaging/check_csd5.py
+# A card whose screen is not built is a whole-card draft (`yaml csd5-draft:inputs|view|acts`), which the
+# gate above does not read. The same Model and Explorer walk it here, with no baseline to excuse anything.
+python3 packaging/check_csd5_drafts.py --self-test
+python3 packaging/check_csd5_drafts.py
 # The card -> test join. cases.json is what the gated cards generate (drift fails, like the TLA
 # modules); every `csd-case:` marker in a test names a case a card declares (a test for something
 # no card says is a card failure); cases no test covers are a ratchet (uncovered_cases_baseline.json).

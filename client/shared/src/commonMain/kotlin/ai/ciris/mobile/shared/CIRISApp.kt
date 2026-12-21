@@ -631,6 +631,11 @@ fun CIRISApp(
     // Setup↔Startup↔Interact↔Login for minutes. Cleared once we land on
     // Login/Setup, or the rebind times out.
     var reconfiguring by remember { mutableStateOf(false) }
+    // The pass after the wizard, from Apply's end until Startup is left or fails: the Setup arm's hold and Startup
+    // draw it as the wizard's last step carried on, on the person's ground, and not as a cold start (StartupScreen
+    // `afterSetup`). Unlike `reconfiguring` it is not released when the hold is moot: the launch's own checks run in
+    // this pass too.
+    var startupAfterSetup by remember { mutableStateOf(false) }
     // NODE VENDOR DRIFT #25 (restored after the 2.9.28 re-vendor dropped it):
     // setup just completed and the node restarted — drives the login banner.
     var justCompletedSetup by remember { mutableStateOf(false) }
@@ -1803,6 +1808,11 @@ fun CIRISApp(
 
     // Watch startup phase to check first-run when ready
     val phase by startupViewModel.phase.collectAsState()
+    val startupFailed by startupViewModel.errorMessage.collectAsState()
+    // The look after setup ends with the pass: a failure in it is drawn, and its Retry run, as a launch.
+    LaunchedEffect(currentScreen, startupFailed) {
+        if (currentScreen != Screen.Startup || startupFailed != null) startupAfterSetup = false
+    }
     // The view model outlives an Activity recreated for a configuration change
     // (the system's dark mode at dusk, a font size, a language), and is then
     // READY before this composition has asked anything: the same recreated
@@ -2141,6 +2151,9 @@ fun CIRISApp(
                     // Rebind never completed — surface a clear timeout, not a bounce.
                     platformLog(TAG, "[ERROR] Node did not come back after reconfigure within timeout")
                     reconfiguring = false
+                    // Clear the latch, as the unreachable branch below does: the error's Retry restarts CIRIS and
+                    // reaches READY again, and only a clear latch lets that READY run the launch's checks.
+                    checkingFirstRun = false
                     startupViewModel.setKeepTimerAlive(false)
                     startupViewModel.onErrorDetected(
                         LocalizationHelper.getString("mobile.status_reconfiguring_timeout")
@@ -2556,9 +2569,13 @@ fun CIRISApp(
     // ColorTheme) — see ui/theme/CirisTheme.kt.
     val ground = if (isDarkMode) Ground.INSTRUMENT else Ground.PAPER
 
+    // The first run's band, one for the app: the wizard's steps and the pass after it draw one school, which stays
+    // where it is from one to the next (FirstRunBand).
+    val firstRunBand = remember { ai.ciris.mobile.shared.ui.primitives.FirstRunBand() }
     // Provide localization to entire Compose tree
     CompositionLocalProvider(
-        LocalLocalization provides localizationManager
+        LocalLocalization provides localizationManager,
+        ai.ciris.mobile.shared.ui.primitives.LocalFirstRunBand provides firstRunBand,
     ) {
         CirisTheme(ground = ground, accent = selectedColorTheme) {
             if (agentRoutesGate == ai.ciris.mobile.shared.platform.NodeRoutes.Gate.NODE_TOO_OLD) {
@@ -3348,11 +3365,14 @@ fun CIRISApp(
                     founding = communityViewModel,
                     hasAgent = clientMode?.isAgent ?: false,
                     invitations = invitationsViewModel,
-                    onOpenPairChat = { _, contact ->
+                    onOpenPairChat = { room, contact ->
                         currentScreen = Screen.UserChat(
                             contactKeyId = contact.keyId,
                             communityId = contact.chatCommunityId,
-                            contactLabel = contact.displayName(),
+                            // The name the row showed (CSD-091: the node's served name, then a saved one), so a chat the
+                            // list had just named never opens on "Someone you haven't named yet" while its room is read.
+                            contactLabel = ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel.chatRowTitle(room, contact)
+                                ?: contact.displayName(),
                             from = Screen.CommunityChats,
                         )
                     },
@@ -5131,7 +5151,7 @@ fun CIRISApp(
             val unplacedScreens: @Composable () -> Unit = unplaced@{
             when (currentScreen) {
             Screen.Startup -> {
-                StartupScreen(viewModel = startupViewModel)
+                StartupScreen(viewModel = startupViewModel, afterSetup = startupAfterSetup)
             }
 
             is Screen.MeshUpgraded -> {
@@ -6046,7 +6066,7 @@ fun CIRISApp(
                 // hold as Startup, which is what is on screen (CIRISClient#149).
                 if (composedScreen(currentScreen, brainPresent) is Screen.Startup) {
                     platformLog(TAG, "[INFO][Screen.Setup] holding — brainPresent not yet probed")
-                    StartupScreen(viewModel = startupViewModel)
+                    StartupScreen(viewModel = startupViewModel, afterSetup = startupAfterSetup)
                     return@unplaced
                 }
                 platformLog(TAG, "[DEBUG][Screen.Setup] Rendering setup screen (hasAgent=$setupHasAgent)")
@@ -6104,6 +6124,9 @@ fun CIRISApp(
                     },
                     onSetupComplete = { session ->
                         platformLog(TAG, "[INFO] first run applied (owner session: ${session?.source ?: "none"})")
+                        // From here to the shell the pass is drawn as the wizard's last step carried on: the Setup
+                        // arm's hold below (the probe is cleared next) and then Startup (StartupScreen `afterSetup`).
+                        startupAfterSetup = true
                         // CIRISClient#408: this device joined an existing CIRIS ID and holds no owner
                         // session for it. Login says why in one sentence (the outcome's own), never
                         // "sign in with the same credentials": none were typed here.

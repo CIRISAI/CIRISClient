@@ -12,7 +12,6 @@ POST	/v1/setup/root	operator	sets the trust root on a node at install (operator/
 POST	/v1/setup/sign-owner-binding	operator	signs the owner binding at install (operator/CLI)
 GET	/v1/mesh/node	operator	the node's mesh identity for operators
 GET	/v1/mesh/status	operator	mesh status for operators
-GET	/v1/node/telemetry/logs	operator	operator telemetry logs
 GET	/v1/node/telemetry/otlp/metrics	operator	OTLP metrics export for an operator's collector
 GET	/v1/traces	operator	trace listing for an operator's analysis; not a screen
 GET	/v1/traces/{id}	operator	one trace for an operator's analysis; not a screen

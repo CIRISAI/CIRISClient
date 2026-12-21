@@ -169,6 +169,73 @@ def test_the_desktop_recorder_stops_short_of_the_cap(tmp_path):
     assert r.cut and r.frames == 3
 
 
+RAW = (b"\x10\x20\x30\xff" * 4, 2, 2)   # a 2x2 BGRA frame
+
+
+def test_raw_frames_go_to_ffmpeg_as_a_rawvideo_stream_of_their_size_at_the_raw_rate(tmp_path):
+    made = []
+    r = cp.DesktopRecorder("http://a", tmp_path / "app.mp4", which=lambda _: "ffmpeg", popen=_ffmpeg_popen(made),
+                           fetch=lambda b: pytest.fail("a PNG was asked of an app that answers raw frames"),
+                           fetch_raw=lambda b: RAW, env={})
+    time.sleep(0.4)
+    assert r.stop() is True
+    (p,) = made
+    at = p.cmd.index("-f")
+    assert p.cmd[at:at + 6] == ["-f", "rawvideo", "-pix_fmt", "bgra", "-video_size", "2x2"]
+    assert p.cmd[p.cmd.index("-framerate") + 1] == str(cp.DESKTOP_RAW_FPS)
+    assert r.mode == "raw" and r.frames >= 2
+
+
+def test_an_app_with_no_raw_frames_is_filmed_in_pngs_and_the_recorder_says_so(tmp_path):
+    made = []
+    r = cp.DesktopRecorder("http://a", tmp_path / "app.mp4", which=lambda _: "ffmpeg", popen=_ffmpeg_popen(made),
+                           fetch=lambda b: PNG, fetch_raw=lambda b: None, env={})
+    time.sleep(0.5)
+    assert r.stop() is True
+    (p,) = made
+    assert "image2pipe" in p.cmd and p.cmd[p.cmd.index("-framerate") + 1] == str(cp.DESKTOP_FPS)
+    assert r.mode == "png" and any("no raw frames" in n for n in r.notes)
+
+
+def test_a_raw_frame_of_another_size_is_left_out_and_said(tmp_path):
+    made, sizes = [], iter([RAW, RAW] + [(b"\0" * 36, 3, 3)] * 1000)
+    r = cp.DesktopRecorder("http://a", tmp_path / "app.mp4", fps=30, which=lambda _: "ffmpeg",
+                           popen=_ffmpeg_popen(made), fetch=lambda b: PNG, fetch_raw=lambda b: next(sizes), env={})
+    time.sleep(0.4)
+    r.stop()
+    (p,) = made
+    assert p.cmd[p.cmd.index("-video_size") + 1] == "2x2"
+    assert b"\0" * 36 not in p.stdin.getvalue()
+    assert any(n.startswith("the window changed size to 3x3") for n in r.notes)
+
+
+def test_without_ffmpeg_raw_frames_are_not_asked_for(tmp_path):
+    r = cp.DesktopRecorder("http://a", tmp_path / "app.mp4", fps=20, which=lambda _: None, fetch=lambda b: PNG,
+                           fetch_raw=lambda b: pytest.fail("raw frames asked for with no ffmpeg to take them"))
+    time.sleep(0.2)
+    assert r.stop() is False and len(list((tmp_path / "app.frames").glob("*.png"))) >= 2
+
+
+def test_the_clip_rate_is_ciris_clip_fps_from_one_to_thirty_else_the_default_for_the_frames():
+    assert cp.clip_fps({}, raw=True) == cp.DESKTOP_RAW_FPS and cp.clip_fps({}, raw=False) == cp.DESKTOP_FPS
+    assert cp.clip_fps({"CIRIS_CLIP_FPS": "24"}, raw=False) == 24 == cp.clip_fps({"CIRIS_CLIP_FPS": " 24 "}, raw=True)
+    for bad in ("0", "31", "fast", "-5", "12.5", ""):
+        assert cp.clip_fps({"CIRIS_CLIP_FPS": bad}, raw=True) == cp.DESKTOP_RAW_FPS, bad
+
+
+def test_the_host_s_record_part_asks_a_desktop_app_for_raw_frames(tmp_path, monkeypatch):
+    seen = {}
+
+    class Spy:
+        def __init__(self, base, path, **kw):
+            seen.update(kw, base=base)
+
+    monkeypatch.setattr(cp, "DesktopRecorder", Spy)
+    cp.record("app", SCREEN, str(tmp_path / "a.mp4"), platform="desktop", env={"CIRIS_CLIP_FPS": "15"})
+    assert seen["fetch_raw"] is cp._fetch_raw and seen["env"] == {"CIRIS_CLIP_FPS": "15"}
+    assert seen["base"] == "http://127.0.0.1:9091"
+
+
 def test_the_engine_records_error_when_the_recorder_declines(tmp_path):
     clips = cap.Clips(tmp_path, {"app": SCREEN}, part=lambda d, s, p: cp.DesktopRecorder(
         "http://a", Path(p), fps=20, which=lambda _: None, fetch=lambda b: PNG), probe=None)

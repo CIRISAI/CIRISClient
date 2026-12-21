@@ -1,0 +1,376 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-037",
+ "surface": "identity_management",
+ "registry_draft": 7,
+ "distinct_states": 3226,
+ "context": [],
+ "locals": {
+  "keyed": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "labelling": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "label_draft": {
+   "type": "text",
+   "lives_while": "labelling"
+  },
+  "label_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "refused",
+    "unknown"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "owned": {
+   "of": [],
+   "carries": {
+    "refused": {
+     "type": "bool"
+    },
+    "owner": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "not owned.refused or not owned.owner"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/setup/owned-nodes"
+   }
+  },
+  "roster": {
+   "of": [],
+   "carries": {
+    "public": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "labelled": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "revoked": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "encryption": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "roster.rows or not (roster.labelled or roster.revoked or roster.encryption)",
+    "not (roster.public and roster.labelled)"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/self/occurrences"
+   }
+  },
+  "health": {
+   "of": [],
+   "carries": {
+    "blind": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "repair": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "health.blind or not health.repair"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/system/health"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "owner_known": "owned = ok and not owned.refused and owned.owner",
+  "no_key": "not keyed and (owned = failed or (owned = ok and (owned.refused or not owned.owner)))",
+  "listed": "roster = ok and roster.rows",
+  "editing": "labelling and listed"
+ },
+ "writes": {
+  "label": {
+   "family": "device:label",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "label_draft"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "label_save",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_identity_management_label_save"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "editing and not roster.labelled",
+     "enabled": "label_draft != blank",
+     "per": null
+    }
+   ],
+   "entered_at": "self",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/self/occurrence/label"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "self_card",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_identity_management_self_card"
+   }
+  },
+  {
+   "id": "self_key",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_identity_management_self_key"
+   }
+  },
+  {
+   "id": "this_device",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_identity_management_this_device"
+   }
+  },
+  {
+   "id": "signed_in_as",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_identity_management_signed_in_as"
+   }
+  },
+  {
+   "id": "load_error",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "no_key or roster = failed",
+   "tags": {
+    "root": "txt_identity_management_load_error"
+   }
+  },
+  {
+   "id": "keys",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_identity_management_keys",
+    "idle": "state_identity_management_keys__idle",
+    "loading": "state_identity_management_keys__loading",
+    "error": "state_identity_management_keys__error",
+    "empty": "state_identity_management_keys__empty",
+    "populated": "state_identity_management_keys__populated"
+   },
+   "states": {
+    "idle": "roster = idle",
+    "loading": "roster = pending",
+    "error": "roster = failed",
+    "empty": "roster = ok and not roster.rows",
+    "populated": "listed"
+   }
+  },
+  {
+   "id": "public_note",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": null,
+   "present": "roster = ok and roster.public",
+   "tags": {
+    "root": "txt_identity_management_public_note"
+   }
+  },
+  {
+   "id": "key",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": "occurrence",
+   "present": "listed",
+   "tags": {
+    "root": "row_identity_management_key.<occurrence>"
+   }
+  },
+  {
+   "id": "key_name",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": "occurrence",
+   "present": "listed",
+   "tags": {
+    "root": "txt_identity_management_key_name.<occurrence>"
+   }
+  },
+  {
+   "id": "key_class",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": "occurrence",
+   "present": "listed",
+   "tags": {
+    "root": "txt_identity_management_key_class.<occurrence>"
+   }
+  },
+  {
+   "id": "key_since",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": "occurrence",
+   "present": "listed",
+   "tags": {
+    "root": "txt_identity_management_key_since.<occurrence>"
+   }
+  },
+  {
+   "id": "key_revoked",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": "occurrence",
+   "present": "listed and roster.revoked",
+   "tags": {
+    "root": "chip_identity_management_key_revoked.<occurrence>"
+   }
+  },
+  {
+   "id": "key_encryption",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": "occurrence",
+   "present": "listed and roster.encryption",
+   "tags": {
+    "root": "chip_identity_management_key_encryption.<occurrence>"
+   }
+  },
+  {
+   "id": "label_editor",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "editing",
+   "tags": {
+    "root": "card_identity_management_label_editor"
+   }
+  },
+  {
+   "id": "label_field",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "label_draft"
+   },
+   "per": null,
+   "present": "editing",
+   "tags": {
+    "root": "input_identity_management_label_field"
+   }
+  },
+  {
+   "id": "label_refusal",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "editing and label_result = refused",
+   "tags": {
+    "root": "txt_identity_management_label_refusal"
+   }
+  },
+  {
+   "id": "label_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "editing and label_result = unknown",
+   "tags": {
+    "root": "txt_identity_management_label_unknown"
+   }
+  },
+  {
+   "id": "repair",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "health"
+   },
+   "per": null,
+   "present": "health = ok and health.blind",
+   "tags": {
+    "root": "card_identity_management_repair"
+   }
+  },
+  {
+   "id": "repair_key",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "health"
+   },
+   "per": null,
+   "present": "health = ok and health.blind",
+   "tags": {
+    "root": "txt_identity_management_repair_key"
+   }
+  }
+ ]
+}

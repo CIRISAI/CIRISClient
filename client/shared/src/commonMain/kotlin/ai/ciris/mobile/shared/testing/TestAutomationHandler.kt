@@ -31,6 +31,29 @@ object TestAutomationHandler {
         return ta.textInputRequests.value == null
     }
 
+    /** How long an action waits for its element to come into view before it acts anyway. */
+    private const val REVEAL_TIMEOUT_MS = 1_500L
+
+    /**
+     * Bring [testTag] into view before an action on it (`/input`, `/click`), as a person scrolls to a field before
+     * typing in it, and answer once it is there ([TestAutomationState.revealRequests]). An element already in view
+     * does not move, and one that answers no reveal (a plain tag, a popup's button before its layout) is not waited on.
+     *
+     * The action does not depend on it: a reveal not answered within [REVEAL_TIMEOUT_MS] is taken back and the action
+     * goes ahead, as it did before there were reveals. What it changes is what a recording shows: the field being
+     * filled, not the top of a page while the username and password are typed below the fold.
+     */
+    suspend fun reveal(testTag: String) {
+        if (!TestAutomationState.hasRevealer(testTag)) return
+        val request = TestAutomationState.requestReveal(testTag)
+        var waited = 0L
+        while (TestAutomationState.revealRequests.value == request && waited < REVEAL_TIMEOUT_MS) {
+            kotlinx.coroutines.delay(APPLY_POLL_MS)
+            waited += APPLY_POLL_MS
+        }
+        TestAutomationState.clearRevealRequest(request)
+    }
+
     private suspend fun awaitScrollIdle(): Boolean {
         var waited = 0L
         while (TestAutomationState.scrollRequests.value != null && waited < APPLY_TIMEOUT_MS) {
@@ -223,6 +246,7 @@ object TestAutomationHandler {
         // A previous fix for this issue (the iOS `testable()` disposal, 0.5.201)
         // addressed a real defect and not this one; the symptom was unchanged,
         // which is what said the diagnosis was wrong.
+        if (element != null) reveal(request.testTag)
         val clicked = withContext(Dispatchers.Main) {
             TestAutomationState.triggerClick(request.testTag)
         }
@@ -340,6 +364,8 @@ object TestAutomationHandler {
             )
         }
 
+        // The field comes into view first, so the text is typed where it can be seen.
+        reveal(testTag)
         ta.requestTextInput(testTag, text, clearFirst)
 
         if (!awaitFlowIdle(ta)) {

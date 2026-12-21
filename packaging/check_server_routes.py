@@ -303,7 +303,9 @@ def reverse_problems(root: Path, m: dict, route_list: list[tuple[str, str]], unc
     for key, info in sorted(unc.items()):
         v, p = key
         carded = sorted({c for (cv, cp), cs in cites.items() if cv in (v, "*") and path_matches(cp, p) for c in cs})
-        gapped = sorted({c for c in carded for gc, txt in gaps if gc == c and p.replace("{}", "{}") in txt})
+        # The path as a whole: a gap that names a longer path starting with it (`/v1/x/{}/more`) is about that route.
+        named = re.compile(re.escape(p) + r"(?![\w/{])")
+        gapped = sorted({c for c in carded for gc, txt in gaps if gc == c and named.search(txt)})
         in_tsv = key in rows
         if gapped and in_tsv:
             probs.append(f"{v} {p}: accounted for twice (open gap on {', '.join(gapped)} AND a row in {NOT_CLIENT}); keep one")
@@ -531,6 +533,9 @@ def self_test() -> int:
     expect("... a card that cites it AND an open gap that names it accounts for it",
            any("/v1/zz" in x for x in rev(hdr, "the route /v1/zz/{id}/only is not called")), False)
     expect("... a card that cites it with NO gap naming it does not", any("/v1/zz" in x for x in rev(hdr)), True)
+    expect("... nor a gap that names only a longer path that starts with it (CSD-101's /v1/families/{}/changes/envelope "
+           "is not GET /v1/families/{})",
+           any("/v1/zz" in x for x in rev(hdr, "the route /v1/zz/{id}/only/more is not called")), True)
     expect("... both a gap and a tsv row is red (exactly one way)",
            any("twice" in x for x in rev(hdr + "GET\t/v1/zz/{id}/only\toperator\tdecided\n", "the route /v1/zz/{id}/only is not called")), True)
     expect("... a tsv row for a route the client now reaches is stale",
