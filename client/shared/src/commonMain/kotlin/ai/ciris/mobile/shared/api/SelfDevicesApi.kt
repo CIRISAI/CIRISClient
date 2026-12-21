@@ -54,9 +54,6 @@ interface SelfDevicesApi {
         forceSelf: Boolean,
     ): RevokeOccurrenceResponse
 
-    /** The NODE's health warnings (not the brain's — see [NodeHealth.warnings]). */
-    suspend fun nodeWarnings(): List<SystemWarning>
-
     /** `POST /v1/self/associate` from a portable keyset folder; [device] is `tpm`, `software` or null. */
     suspend fun associate(sourceDir: String, device: String?): AssociateResponse
 }
@@ -87,7 +84,6 @@ class ClientSelfDevices(
         forceSelf: Boolean,
     ): RevokeOccurrenceResponse =
         client.revokeOccurrence(identityKeyId, occurrenceKeyId, reason, forceSelf = forceSelf)
-    override suspend fun nodeWarnings(): List<SystemWarning> = client.getNodeHealth(nodeBaseUrl).warnings
     override suspend fun associate(sourceDir: String, device: String?): AssociateResponse =
         client.associateFedId(sourceDir = sourceDir, device = device, nodeUrl = nodeBaseUrl)
 }

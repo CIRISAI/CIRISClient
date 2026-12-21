@@ -358,8 +358,10 @@ reads:
   # answers 200 with `data.agent = {folded, reachable}` (CIRISServer 0.7.5 `src/health.rs:217-266`): no AI assistant attached; one
   # attached and answering; or one attached that did not answer the node within 3 s, which is asked again and is `pending` here.
   # `agent`: the AI assistant's screens apply (`ClientMode.AGENT`): one is attached, answering and set up. Only the AI assistant
-  # can say it is set up; the app asks the node's GET /v1/setup/status instead, which the node answers itself about its own
-  # owner (`assistant-setup-asked-of-node`).
+  # can say it is set up. On a node that names `node:forwards-agent-routes` in GET /v1/federation/conformance, its answer is the
+  # `cognitive_state` this same health carries: `SETUP` is not set up (CIRISAgent 3.0.13 reports it only in first run; the client
+  # lead's ruling on CIRISClient#605). Elsewhere the app asks GET /v1/setup/status, `setup_required && !has_env_file`
+  # (`brainUnconfiguredFrom`, `ClientMode.kt`).
   gate:
     via: {verb: GET, path: /v1/system/health}
     of: []
@@ -523,11 +525,6 @@ observed on a node.
   code: '`StartupViewModel.retry` resets the start and keeps `clientMode`: after a NODE answer, the restarted start draws no service lights until the probe answers again'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/StartupViewModel.kt
   open_until: 'fun retry\(\) \{[^}]*(_clientMode\.value = null|setClientMode\(null\))'
-- id: assistant-setup-asked-of-node
-  card: 'the kind-of-node answer is an AI assistant (`gate.agent`) when one is attached, answering and set up, and only the AI assistant can say it is set up'
-  code: '`brainUnconfigured` is `setup_required && !has_env_file` from GET /v1/setup/status on the node''s base, and the node answers that route itself, about its own owner (CIRISServer 0.7.5 `src/auth/bootstrap.rs:1776-1819`; `src/proxy.rs:351` and `:397-408` hold that the AI assistant''s route of that name is not reached). So the value is the node''s first-run flag: a claimed node whose AI assistant still needs its wizard is drawn as an AI assistant, and an unclaimed one as having none, whatever the AI assistant would say. `NodeRoutes.TABLE` lists the route as the AI assistant''s, forwarded'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
-  open_while: 'val s = apiClient\.getSetupStatus\(\)\.data\s+s\.setup_required && !s\.has_env_file'
 - id: setup-refusal-not-told-apart
   card: 'a setup read the node refuses (403 `auth.loopback_only`: it answers that route only to a caller on the device itself) is `setup.kind = refused`: the error block with the node''s own reason, which the bundle carries as `auth.loopback_only`, and Retry (section 2.2)'
   code: 'the refusal is not told apart from no answer. `getSetupStatus` reads the 403 body as no data and throws; the first-run check asks again for 30 s (at once where the backend is the node alone) and then, because the node answers its health, asks `probeNodeOwnership`, which reads its own two refused reads as FRESH. The wizard opens for a device whose node would not say whether it has an owner'
@@ -580,6 +577,7 @@ observed on a node.
 | the node's own health, never enriched | `GET /v1/health` | CIRISServer 0.7.5 `src/health.rs:610` — deliberately node-only (`:598-600`) and the boot drift-witness for the contract hashes it serves (`:584-590`) | live, **not called, correctly**: it cannot answer the folded question, which is why `getNodeHealth` moved to `/v1/system/health` (`CIRISApiClient.kt:9165-9176`, CIRISServer#390). The comments on the node-vs-agent gate (`CIRISApp.kt`) and on `clientMode` / `setClientMode` (`StartupViewModel.kt`) name `/v1/system/health` |
 | boot progress, as the agent reports it | `GET /v1/system/startup-status` | CIRISAgent 3.0.13 `routes/system/health.py:1023` | live, **not called** — Startup counts services from the backend's console lines (`[SERVICE n/m]`, `StartupViewModel.kt:422`), from `service_status.json` on iOS with `/v1/telemetry/unified` as its fallback (`PythonRuntime.ios.kt:205-218`), and on desktop as one pseudo-service once the node answers (`PythonRuntime.desktop.kt:618-627`). `PythonRuntime.ios.kt:301`'s comment says this route is polled; it is not (`:306` reads the file). It is the agent's own answer to "how far along am I" |
 | is setup still required | `GET /v1/setup/status` | CIRISServer 0.7.5 `src/auth/bootstrap.rs:1776-1819`, served by the node itself: the agent's route of that name (CIRISAgent 3.0.13 `routes/setup/status.py:46-47`) is not reached through the node (`src/proxy.rs:351`, `:397-408`) | live; **loopback-only** (`src/auth/loopback.rs:44-55`, 403 `auth.loopback_only` to a caller off the device) |
+| is the AI assistant set up | `cognitive_state` in `GET /v1/system/health` where the node names `node:forwards-agent-routes`; `GET /v1/setup/status` elsewhere | CIRISAgent 3.0.13 `routes/system/helpers.py` `get_cognitive_state_safe` (`SETUP` only before the processor starts, in first run), passed through the node's folded health; read by `brainUnconfiguredFrom` (`ClientMode.kt`) in `probeGateOnce` and the node switch | live (the client lead's ruling, CIRISClient#605) |
 | whether the node has an owner | `GET /v1/setup/owned-nodes`, then `GET /v1/setup/status` | CIRISServer 0.7.5 `src/auth/bootstrap.rs:1753-1771`; asked by CIRISClient `probeNodeOwnership` (`CIRISApp.kt:7020-7042`) | live. Where the backend is the node alone (after the run-without-AI hand-off, CIRISClient#48, closed), answering is not owned: the check asks these two and a node with no owner (FRESH) is a first run (`CIRISApp.kt:6802-6837`). Two refused or failed reads make FRESH too (`first-run-failure-read-as-fresh`, `setup-refusal-not-told-apart`) |
 
 **Two upstream defects were reported against this screen, and at these

@@ -576,7 +576,7 @@ class CommunitiesViewModelTest {
     fun on_edition_2_the_seat_queue_is_the_rooms_pending_list_and_approval_is_a_voice() {
         val list = """{"community_id":"$ROOM","pending":[
             {"row":"w1","leaf":"widening","member":"k-cy","voices":["k-ann"],"voiced":false,"may_voice":true},
-            {"row":"r1","leaf":"removal","member":"k-bo","voices":[],"voiced":false,"may_voice":true}],"waiting_on_you":2}"""
+            {"row":"r1","leaf":"removal","member":"k-bo","voices":["k-dee"],"voiced":false,"may_voice":true}],"waiting_on_you":2}"""
         val (node, log) = serving(mapOf(
             "GET /v1/chat/$ROOM/pending" to (200 to list),
             "POST /v1/chat/$ROOM/pending/w1/voice" to (200 to """{"community_id":"$ROOM","attestation_id":"a1","leaf":"widening","concluded":true,"voices":["k-ann","k-me"]}"""),
@@ -591,6 +591,10 @@ class CommunitiesViewModelTest {
                 val read = vm.roomPending.value[ROOM] as RoomPendingRead.Loaded
                 assertEquals(listOf("w1"), read.widenings.map { it.row }, "only widenings are seats; a removal is not")
                 assertEquals(listOf("k-ann"), read.widenings.single().voices)
+                // CIRISClient#605, item 2: the held removal is kept, with its voices, and found by its member.
+                assertEquals(listOf("r1"), read.removals.map { it.row }, "a held removal is kept, not dropped")
+                assertEquals(listOf("k-dee"), read.removalFor("k-bo")?.voices)
+                assertEquals(null, read.removalFor("k-cy"), "a widening is not a removal")
                 vm.approveSeat(ROOM, "w1")
                 awaitThat("the voice is sent and the room read again") { !vm.busy.value && log.count { it.method == "GET" && it.path == "/v1/chat/$ROOM/pending" } >= 2 }
                 assertTrue(log.any { it.method == "POST" && it.path == "/v1/chat/$ROOM/pending/w1/voice" })

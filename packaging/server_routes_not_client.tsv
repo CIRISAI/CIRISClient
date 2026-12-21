@@ -53,3 +53,40 @@ POST	/v1/self/login	not-client	client method exists with no caller (CIRISApiClie
 POST	/v1/accord/canonical/add	not-client	client method exists with no caller: AccordViewModel.addCanonicalServer (AccordViewModel.kt:955) is named only in comments (AccordScreen.kt:127, Attestation.kt:54); delete after 0.6.0
 POST	/v1/accord/ci-key/cosign	not-client	client method exists with no caller: AccordViewModel.cosignCiKeys (AccordViewModel.kt:1194) has no call site outside itself; delete after 0.6.0
 POST	/v1/communities/{}/join	not-client	on 0.6.0 the route only refuses (404 community.not_found, 403 community.private_room, 409 membership.join_by_vouch_only); the client makes no join call and says 'Ask a member to invite you' (CSD-102)
+GET	/v1/auth/oauth/{}/callback	not-client	the sign-in provider's redirect target: the browser lands on it, never the app (CIRISServer v0.7.5 src/auth/oauth.rs:2269); the app starts at /v1/auth/oauth/{provider}/login and collects through /v1/auth/oauth/handoff
+GET	/v1/auth/oauth/{}/{}/callback	not-client	the hosted three-segment shape, kept as defence in depth for a request that skips the proxy (v0.7.5 src/auth/oauth.rs:3797-3816); the app uses the two-segment routes
+GET	/v1/auth/oauth/{}/{}/login	not-client	the hosted three-segment shape, kept as defence in depth (v0.7.5 src/auth/oauth.rs:3797-3816); the app opens /v1/auth/oauth/{provider}/login
+POST	/v1/auth/oauth/exchange	not-client	a WEB page redeems its sign-in code here (v0.7.5 src/auth/oauth.rs:3173); the app collects through the loopback /v1/auth/oauth/handoff
+POST	/v1/auth/oauth/providers	operator	configures a sign-in provider on the node (v0.7.5 src/auth/oauth.rs:3786-3789, configure_provider); the app only reads the list (GET)
+GET	/v1/calls/joined	not-client	for the host process, so it can tell a call before it sleeps (v0.7.5 src/call_routes.rs:2800, ciris_server.calls_joined()); the app knows its own calls from CallSession
+GET	/v1/federation/key-record/{}	operator	`ciris-server claim` asks the node it claims for the owner's key record (v0.7.5 src/federation_admin.rs:122, src/cli_entry.rs:27); not a screen
+GET	/v1/node/diagnostics/memory	operator	operator diagnostics, loopback only, refused through a proxy (v0.7.5 src/diag.rs:1-20)
+GET	/v1/node/diagnostics/reads	operator	operator diagnostics, loopback only (v0.7.5 src/diag.rs:102)
+GET	/v1/steward-key	not-client	the registry's v4 trust-root body for CIRISVerify 20.x readers (v0.7.5 src/trust_root_api.rs:326-376); the app reads /v1/trust-root and /v1/trust-root/bundle
+GET	/v1/trust-root/statements	not-client	the trust-root body for CIRISVerify 24 readers (v0.7.5 src/trust_root_api.rs:329, :369); the app reads /v1/trust-root and /v1/trust-root/bundle
+GET	/v1/self/network/port-mapping	not-client	the router port-mapping answer (v0.7.5 src/self_network.rs); CSD-134 rules that this release never offers the open-a-port step
+PUT	/v1/self/network/port-mapping	not-client	the router port-mapping answer (v0.7.5 src/self_network.rs); CSD-134 rules that this release never offers the open-a-port step
+GET	/v1/memory/{}/{}	not-client	client method exists with no caller: CIRISApiClient.getNodeEdges (CSD-028 "Still open": wired and uncalled; ids with `/` blocked_by CIRISServer#661)
+POST	/v1/self/oauth-link	not-client	client methods exist with no screen caller: linkOAuthIdentity (none) and preprovisionOAuthEmail (NodeRoutesTableTest only); a sign-in is linked at setup through /v1/auth/oauth/link (CSD-081 §3)
+POST	/v1/setup/connect-node	not-client	client method exists with no caller: CIRISApiClient.connectToNode; its setup card was folded into CSD-083 (CSD-084 §3)
+GET	/v1/setup/connect-node/status	not-client	client method exists with no caller: CIRISApiClient.pollNodeAuthStatus (CSD-084 §3)
+POST	/v1/setup/reset-device-auth	not-client	client method exists with no caller: CIRISApiClient.resetDeviceAuthOnServer (CSD-084 §3)
+GET	/v1/self/devices/{}/removal	not-client	no screen in this client reads it; not decided here
+POST	/v1/self/devices/{}/remove	not-client	no screen in this client calls it; not decided here
+GET	/v1/self/removal-requests	not-client	no screen in this client reads it; not decided here
+POST	/v1/self/removal-requests/{}/acknowledge	not-client	no screen in this client calls it; not decided here
+POST	/v1/self/removal-requests/{}/object	not-client	no screen in this client calls it; not decided here
+GET	/v1/self/name	scan-blind	OwnIdentityViewModel.kt:34 `readName` -> client.getSelfName (an interface the scan does not follow), and OwnNameSync.kt:17, run from CIRISApp.kt:529
+PUT	/v1/self/name	scan-blind	OwnIdentityViewModel.kt:35 `writeName` -> client.putSelfName (an interface), and OwnNameSync.kt:20, run from CIRISApp.kt:529
+PUT	/v1/communities/{}/name	scan-blind	UserChatViewModel.kt:79 passes the lambda `{ node, id, name -> apiClient.putRoomName(id, name, node) }`; the call is CIRISApiClient.putRoomName
+POST	/v1/chat/{}/call/share	scan-blind	CallScreen.kt:908 `call.startShare(source)` -> CallSession.kt:1660 `transport.startShare(room)` on the held transport; implementation NodeCallTransport CIRISApiClient.kt:2724
+POST	/v1/auth/remember	scan-blind	CIRISApp.kt:740-741: StaySignedIn's RememberRoutes is an anonymous object whose `remember` calls apiClient.issueRememberToken
+POST	/v1/auth/remember/session	scan-blind	CIRISApp.kt:742: the same RememberRoutes object's `session` calls apiClient.sessionFromRememberToken
+POST	/v1/auth/remember/forget	scan-blind	CIRISApp.kt:743: the same RememberRoutes object's `forget` calls apiClient.forgetRememberToken
+POST	/v1/auth/oauth/link	scan-blind	SetupApply.kt:698 `node.linkSignIn(...)` -> SetupNode.kt:193 client.linkSignInToOwner (an interface the scan does not follow)
+POST	/v1/auth/owner/password	scan-blind	SetupApply.kt:705 `node.setOwnerPassword(...)` -> SetupNode.kt:196 client.setOwnerPassword (an interface)
+POST	/v1/self/identity/inspect	scan-blind	SetupViewModel.kt:596 `node.inspectKeyset(src)` -> SetupNode.kt:145 client.inspectKeysetFolder (an interface)
+GET	/v1/setup/add-device	scan-blind	SetupAddDevice.kt:71/226/308 `api.status()` -> AddDeviceApi.kt:52 ClientAddDeviceSetup.status -> client.addDeviceStatus (an interface)
+POST	/v1/setup/add-device	scan-blind	SetupAddDevice.kt:119 `api.startSix(...)` -> AddDeviceApi.kt:50 client.addDeviceStartSix (an interface)
+DELETE	/v1/setup/add-device	scan-blind	SetupAddDevice.kt:199 `api.cancel()` -> AddDeviceApi.kt:55 client.addDeviceCancel (an interface)
+POST	/v1/setup/add-device/session	scan-blind	SetupAddDevice.kt:280 `api.collectAddDeviceSession(p)` -> AddDeviceApi.kt:53-54 client.collectAddDeviceSession (an interface)

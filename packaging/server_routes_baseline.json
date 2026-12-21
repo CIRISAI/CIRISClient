@@ -1,19 +1,43 @@
 {
   "_note": "Ratchet for packaging/check_server_routes.py: client routes the server's route list does not serve, per edition. A NEW missing route fails; so does an entry now served. `note` is hand-written: say which look like real day-one gaps. Re-record with --baseline.",
   "edition2": {
-    "DELETE /v1/communities/{}/invites/{}": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.withdrawCommunityInvite"
-      ],
-      "note": "Likely real gap: /v1/communities/{id}/invites is served but not invites/{proposal}; withdraw may be another route (CSD-106)."
-    },
-    "GET /v1/accord/canonical/withdrawals": {
+    "DELETE /v1/communities/{}": {
       "category": "unclassified",
       "methods": [
-        "CIRISApiClient.listCanonicalWithdrawals"
+        "CIRISApiClient.dissolveCommunity"
       ],
-      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+      "note": "Real gap: v0.7.5 mounts no dissolve (communities.rs:1762-1781; not among the 501 doors either), so a bare 404. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-102 \u00a73."
+    },
+    "DELETE /v1/families/{}": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.dissolveFamily",
+        "ClientHouseholds.dissolveFamily"
+      ],
+      "note": "0.6 has no households: CIRISServer v0.7.5 mounts none of the family writes (compose.rs:1561, 'not mounted'); only GET/POST /v1/families, GET /v1/families/{id} and its invites answer 501 families.not_in_0_6, so the household screens stop at the list. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-100/101/106."
+    },
+    "DELETE /v1/families/{}/invites/{}": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.withdrawFamilyInvite",
+        "ClientHouseholds.withdrawInvite"
+      ],
+      "note": "0.6 has no households: CIRISServer v0.7.5 mounts none of the family writes (compose.rs:1561, 'not mounted'); only GET/POST /v1/families, GET /v1/families/{id} and its invites answer 501 families.not_in_0_6, so the household screens stop at the list. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-100/101/106."
+    },
+    "DELETE /v1/families/{}/members/{}": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.removeFamilyMember",
+        "ClientHouseholds.removeMember"
+      ],
+      "note": "0.6 has no households: CIRISServer v0.7.5 mounts none of the family writes (compose.rs:1561, 'not mounted'); only GET/POST /v1/families, GET /v1/families/{id} and its invites answer 501 families.not_in_0_6, so the household screens stop at the list. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-100/101/106."
+    },
+    "GET /v1/accord-holders": {
+      "category": "unclassified",
+      "methods": [
+        "CIRISApiClient.getAccordHolders"
+      ],
+      "note": "The 0.5.x registry. AccordViewModel reads GET /v1/accord/holders (served, accord_invoke.rs:187) on edition 2 and this only in the else-branch, which the classifier cannot read as an edition-1 gate; DutyConferralViewModel now reads it on edition 1 only."
     },
     "GET /v1/accord/events": {
       "category": "unclassified",
@@ -23,11 +47,11 @@
       "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
     },
     "GET /v1/accord/family": {
-      "category": "ungated",
+      "category": "unclassified",
       "methods": [
         "CIRISApiClient.getAccordFamily"
       ],
-      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     },
     "GET /v1/accord/family/history": {
       "category": "ungated",
@@ -77,17 +101,19 @@
         "CIRISApiClient.getSelfStanding"
       ]
     },
-    "GET /v1/calls/ringing": {
-      "category": "ungated",
+    "GET /v1/chat/{}/messages/{}/history": {
+      "category": "unclassified",
       "methods": [
-        "NodeRingTransport.ringingNow"
+        "CIRISApiClient.getChatMessageHistory",
+        "ClientChatApi.history"
       ],
-      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+      "note": "Real gap: v0.7.5 serves GET/POST /v1/chat/{id}/messages and POST messages/{row}/{action} only (communities.rs:1777-1781), no history. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. CSD-091 \u00a73: agreed, unreleased."
     },
     "GET /v1/commons/standing": {
       "category": "ungated",
       "methods": [
-        "CIRISApiClient.getCommonsStanding"
+        "CIRISApiClient.getCommonsStanding",
+        "ClientCommons.standing"
       ]
     },
     "GET /v1/federation/peers/{}/sas": {
@@ -95,20 +121,21 @@
       "methods": [
         "CIRISApiClient.getFederationPeerSAS"
       ],
-      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     },
-    "GET /v1/media/policy": {
+    "GET /v1/mesh-config": {
       "category": "ungated",
       "methods": [
-        "CIRISApiClient.readMediaPolicy"
+        "CIRISApiClient.getMeshConfig"
       ],
-      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+      "note": "Not mounted on 0.6: v0.7.5 keeps only the comment (compose.rs:1440-1449), no router. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-023."
     },
     "GET /v1/mesh-config/history": {
       "category": "ungated",
       "methods": [
         "CIRISApiClient.getMeshConfigHistory"
-      ]
+      ],
+      "note": "Not mounted on 0.6: v0.7.5 keeps only the comment (compose.rs:1440-1449), no router. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-023."
     },
     "GET /v1/registry/lookup": {
       "category": "ungated",
@@ -121,42 +148,28 @@
       "methods": [
         "CIRISApiClient.getAgeAssurance"
       ],
-      "note": "Likely real day-one gap: the binary has /v1/safety and /v1/safety/watchlist/{} only. Age-assurance read/write are not mounted."
+      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     },
     "GET /v1/safety/named-moderator/{}": {
       "category": "ungated",
       "methods": [
         "CIRISApiClient.getNamedModerator"
       ],
-      "note": "Likely real gap: no /v1/safety/... literal beyond /v1/safety and watchlist in the binary; moderation/child-safety screens (CSD-065/066) would 404."
+      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     },
     "GET /v1/safety/status/{}": {
       "category": "ungated",
       "methods": [
         "CIRISApiClient.getSafetyStatus"
       ],
-      "note": "Likely real gap: no /v1/safety/... literal beyond /v1/safety and watchlist in the binary; moderation/child-safety screens (CSD-065/066) would 404."
+      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     },
-    "GET /v1/self/decisions": {
+    "GET /v1/safety/watchlist/{}": {
       "category": "ungated",
       "methods": [
-        "CIRISApiClient.listMyDecisions"
+        "CIRISApiClient.getWatchlist"
       ],
-      "note": "Likely real gap: no /v1/self/decisions in the binary (decisions inbox)."
-    },
-    "GET /v1/self/device-requests": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.listDeviceRequests"
-      ],
-      "note": "Likely real gap in the add-device flow: the binary serves /v1/self/add-device/{link}/confirm|deny and /v1/setup/add-device[/session], not device-requests or add-device/complete (CSD-093/094)."
-    },
-    "GET /v1/self/invites": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.listMyInvites"
-      ],
-      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+      "note": "Not mounted on 0.6: v0.7.5 has no /v1/safety router (only the workload prefix). CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-066."
     },
     "POST /v1/accord/announce": {
       "category": "ungated",
@@ -164,6 +177,20 @@
         "CIRISApiClient.initiateAnnounce"
       ],
       "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "POST /v1/accord/duty/cosign": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.cosignDutyConferral"
+      ],
+      "note": "Not mounted on 0.6 (no accord_duty router in v0.7.5). The client sends it on edition 1 only (DutyConferralViewModel.served()). CSD-090: 0.6: pending (CIRISServer)."
+    },
+    "POST /v1/accord/duty/propose": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.proposeDutyConferral"
+      ],
+      "note": "Not mounted on 0.6 (no accord_duty router in v0.7.5). The client sends it on edition 1 only (DutyConferralViewModel.served(), a gate the classifier cannot read). CSD-090: 0.6: pending (CIRISServer)."
     },
     "POST /v1/accord/final-genesis/amend/finish": {
       "category": "ungated",
@@ -226,14 +253,14 @@
       "methods": [
         "CIRISApiClient.genesisEnvelope"
       ],
-      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     },
     "POST /v1/accord/holder": {
       "category": "ungated",
       "methods": [
         "CIRISApiClient.registerAccordHolder"
       ],
-      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     },
     "POST /v1/accord/invocation/concur": {
       "category": "ungated",
@@ -241,27 +268,6 @@
         "CIRISApiClient.concurInvocation"
       ],
       "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
-    },
-    "POST /v1/admin/accept-writes": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.adminLadderCommit"
-      ],
-      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
-    },
-    "POST /v1/admin/descend": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.adminLadderCommit"
-      ],
-      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
-    },
-    "POST /v1/admin/re-admit": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.adminLadderCommit"
-      ],
-      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
     },
     "POST /v1/admin/reader/decline": {
       "category": "ungated",
@@ -317,109 +323,147 @@
         "CIRISApiClient.selfStopAccepting"
       ]
     },
-    "POST /v1/admin/un-quarantine": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.adminLadderCommit"
-      ],
-      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
-    },
-    "POST /v1/admin/un-throttle": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.adminLadderCommit"
-      ],
-      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
-    },
     "POST /v1/chat/{}/items/{}/clear": {
       "category": "ungated",
       "methods": [
-        "CIRISApiClient.moderateRoomItem"
+        "CIRISApiClient.moderateRoomItem",
+        "ClientChatApi.moderateItem",
+        "ClientDrive.moderateItem"
       ],
-      "note": "Likely real gap: the binary serves /v1/chat/{community_id}/messages/{id}/{action}, not /items/... (room moderation, CSD-065/110)."
+      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     },
     "POST /v1/chat/{}/items/{}/flag": {
       "category": "ungated",
       "methods": [
-        "CIRISApiClient.moderateRoomItem"
+        "CIRISApiClient.moderateRoomItem",
+        "ClientChatApi.moderateItem",
+        "ClientDrive.moderateItem"
       ],
-      "note": "Likely real gap: the binary serves /v1/chat/{community_id}/messages/{id}/{action}, not /items/... (room moderation, CSD-065/110)."
+      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     },
     "POST /v1/chat/{}/items/{}/reconsider": {
       "category": "ungated",
       "methods": [
-        "CIRISApiClient.appealRoomItem"
+        "CIRISApiClient.appealRoomItem",
+        "ClientChatApi.appealItem",
+        "ClientDrive.appealItem"
       ],
-      "note": "Likely real gap: the binary serves /v1/chat/{community_id}/messages/{id}/{action}, not /items/... (room moderation, CSD-065/110)."
+      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     },
     "POST /v1/chat/{}/items/{}/reveal": {
       "category": "ungated",
       "methods": [
-        "CIRISApiClient.revealRoomItem"
+        "CIRISApiClient.revealRoomItem",
+        "ClientChatApi.reveal",
+        "ClientDrive.revealItem"
       ],
-      "note": "Likely real gap: the binary serves /v1/chat/{community_id}/messages/{id}/{action}, not /items/... (room moderation, CSD-065/110)."
+      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     },
     "POST /v1/chat/{}/items/{}/rule": {
       "category": "ungated",
       "methods": [
-        "CIRISApiClient.appealRoomItem"
+        "CIRISApiClient.appealRoomItem",
+        "ClientChatApi.appealItem",
+        "ClientDrive.appealItem"
       ],
-      "note": "Likely real gap: the binary serves /v1/chat/{community_id}/messages/{id}/{action}, not /items/... (room moderation, CSD-065/110)."
+      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     },
     "POST /v1/commons/ballots": {
       "category": "ungated",
       "methods": [
-        "CIRISApiClient.postCommonsBallot"
+        "CIRISApiClient.postCommonsBallot",
+        "ClientCommons.ballot"
       ]
     },
     "POST /v1/commons/dismissals": {
       "category": "ungated",
       "methods": [
-        "CIRISApiClient.postCommonsDismissal"
+        "CIRISApiClient.postCommonsDismissal",
+        "ClientCommons.dismissal"
       ]
     },
     "POST /v1/commons/objections": {
       "category": "ungated",
       "methods": [
-        "CIRISApiClient.postCommonsObjection"
-      ]
-    },
-    "POST /v1/communities/{}/changes/assemble": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.assembleCommunityChange"
-      ]
-    },
-    "POST /v1/communities/{}/changes/cosign": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.cosignCommunityChange"
+        "CIRISApiClient.postCommonsObjection",
+        "ClientCommons.objection"
       ]
     },
     "POST /v1/communities/{}/members/{}/role": {
-      "category": "ungated",
+      "category": "unclassified",
       "methods": [
         "CIRISApiClient.changeCommunityRole"
       ],
-      "note": "Likely real gap: the binary has families/{id}/members/{key_id}/role but no communities/.../role."
+      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
+    },
+    "POST /v1/families/{}/changes/assemble": {
+      "category": "unclassified",
+      "methods": [
+        "CIRISApiClient.assembleFamilyChange",
+        "ClientHouseholds.assemble"
+      ],
+      "note": "0.6 has no households: CIRISServer v0.7.5 mounts none of the family writes (compose.rs:1561, 'not mounted'); only GET/POST /v1/families, GET /v1/families/{id} and its invites answer 501 families.not_in_0_6, so the household screens stop at the list. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-100/101/106."
     },
     "POST /v1/families/{}/changes/cosign": {
+      "category": "unclassified",
+      "methods": [
+        "CIRISApiClient.cosignFamilyChange",
+        "ClientHouseholds.cosign"
+      ],
+      "note": "0.6 has no households: CIRISServer v0.7.5 mounts none of the family writes (compose.rs:1561, 'not mounted'); only GET/POST /v1/families, GET /v1/families/{id} and its invites answer 501 families.not_in_0_6, so the household screens stop at the list. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-100/101/106."
+    },
+    "POST /v1/families/{}/changes/envelope": {
       "category": "ungated",
       "methods": [
-        "CIRISApiClient.cosignFamilyChange"
-      ]
+        "CIRISApiClient.proposeFamilyChange",
+        "ClientHouseholds.proposeChange"
+      ],
+      "note": "0.6 has no households: CIRISServer v0.7.5 mounts none of the family writes (compose.rs:1561, 'not mounted'); only GET/POST /v1/families, GET /v1/families/{id} and its invites answer 501 families.not_in_0_6, so the household screens stop at the list. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-100/101/106."
+    },
+    "POST /v1/families/{}/leave": {
+      "category": "unclassified",
+      "methods": [
+        "CIRISApiClient.leaveFamily",
+        "ClientHouseholds.leave"
+      ],
+      "note": "0.6 has no households: CIRISServer v0.7.5 mounts none of the family writes (compose.rs:1561, 'not mounted'); only GET/POST /v1/families, GET /v1/families/{id} and its invites answer 501 families.not_in_0_6, so the household screens stop at the list. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-100/101/106."
+    },
+    "POST /v1/families/{}/members": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.addFamilyMember",
+        "ClientHouseholds.addMember"
+      ],
+      "note": "0.6 has no households: CIRISServer v0.7.5 mounts none of the family writes (compose.rs:1561, 'not mounted'); only GET/POST /v1/families, GET /v1/families/{id} and its invites answer 501 families.not_in_0_6, so the household screens stop at the list. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-100/101/106."
+    },
+    "POST /v1/families/{}/members/{}/role": {
+      "category": "unclassified",
+      "methods": [
+        "CIRISApiClient.changeFamilyRole",
+        "ClientHouseholds.changeRole"
+      ],
+      "note": "0.6 has no households: CIRISServer v0.7.5 mounts none of the family writes (compose.rs:1561, 'not mounted'); only GET/POST /v1/families, GET /v1/families/{id} and its invites answer 501 families.not_in_0_6, so the household screens stop at the list. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-100/101/106."
+    },
+    "POST /v1/federation/content/{}": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.fetchFederationContent"
+      ],
+      "note": "Not mounted on 0.6 (compose.rs:1587-1592 'rev 20: not mounted'; federation_surface.rs drops fetch_content from the advertised capabilities). CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. The Content tile still offers it: follow-up. CSD-047/051: 0.6: pending (CIRISServer)."
     },
     "POST /v1/mesh-config/durable": {
       "category": "ungated",
       "methods": [
         "CIRISApiClient.postMeshConfigDurable"
-      ]
+      ],
+      "note": "Not mounted on 0.6: v0.7.5 keeps only the comment (compose.rs:1440-1449), no router. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-023."
     },
     "POST /v1/mesh-config/relief": {
       "category": "ungated",
       "methods": [
         "CIRISApiClient.postMeshConfigRelief"
-      ]
+      ],
+      "note": "Not mounted on 0.6: v0.7.5 keeps only the comment (compose.rs:1440-1449), no router. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-023."
     },
     "POST /v1/mesh/relay": {
       "category": "unclassified",
@@ -432,85 +476,43 @@
       "methods": [
         "CIRISApiClient.setAgeAssurance"
       ],
-      "note": "Likely real day-one gap: the binary has /v1/safety and /v1/safety/watchlist/{} only. Age-assurance read/write are not mounted."
+      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     },
     "POST /v1/safety/flag": {
       "category": "ungated",
       "methods": [
         "CIRISApiClient.flagSubject"
       ],
-      "note": "Likely real gap: no /v1/safety/... literal beyond /v1/safety and watchlist in the binary; moderation/child-safety screens (CSD-065/066) would 404."
+      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     },
     "POST /v1/safety/moderation": {
       "category": "ungated",
       "methods": [
         "CIRISApiClient.fileModeration"
       ],
-      "note": "Likely real gap: no /v1/safety/... literal beyond /v1/safety and watchlist in the binary; moderation/child-safety screens (CSD-065/066) would 404."
+      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     },
     "POST /v1/safety/reports": {
       "category": "ungated",
       "methods": [
         "CIRISApiClient.proposeModeration"
       ],
-      "note": "Likely real gap: no /v1/safety/... literal beyond /v1/safety and watchlist in the binary; moderation/child-safety screens (CSD-065/066) would 404."
+      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     },
     "POST /v1/safety/watchlist": {
       "category": "ungated",
       "methods": [
         "CIRISApiClient.setWatchlist"
       ],
-      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
-    },
-    "POST /v1/self/age": {
-      "category": "unclassified",
-      "methods": [
-        "CIRISApiClient.setAgeSelf"
-      ],
-      "note": "REAL DAY-ONE GAP, verified by hand: /v1/self/age occurs 0 times in the 0.6 wheel 5e85048f binary. The setup age step 404s with no reason_id. See CSD-082/083."
-    },
-    "POST /v1/self/decisions/{}/answer": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.answerDecision"
-      ],
-      "note": "Likely real gap: no /v1/self/decisions in the binary (decisions inbox)."
-    },
-    "POST /v1/self/device-requests/open": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.openDeviceRequests"
-      ],
-      "note": "Likely real gap in the add-device flow: the binary serves /v1/self/add-device/{link}/confirm|deny and /v1/setup/add-device[/session], not device-requests or add-device/complete (CSD-093/094)."
-    },
-    "POST /v1/self/device-requests/{}/approve": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.approveDeviceRequest"
-      ],
-      "note": "Likely real gap in the add-device flow: the binary serves /v1/self/add-device/{link}/confirm|deny and /v1/setup/add-device[/session], not device-requests or add-device/complete (CSD-093/094)."
-    },
-    "POST /v1/self/device-requests/{}/deny": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.denyDeviceRequest"
-      ],
-      "note": "Likely real gap in the add-device flow: the binary serves /v1/self/add-device/{link}/confirm|deny and /v1/setup/add-device[/session], not device-requests or add-device/complete (CSD-093/094)."
-    },
-    "POST /v1/setup/add-device/complete": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.addDeviceComplete"
-      ],
-      "note": "Likely real gap in the add-device flow: the binary serves /v1/self/add-device/{link}/confirm|deny and /v1/setup/add-device[/session], not device-requests or add-device/complete (CSD-093/094)."
+      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     },
     "PUT /v1/federation/peers/{}/sas": {
       "category": "ungated",
       "methods": [
         "CIRISApiClient.setFederationPeerSASVerified"
       ],
-      "note": "Probably served: the binary has this path glued to the next literal (Rust packs adjacent string literals), so the strings scan misreads it as absent. Confirm against a served openapi."
+      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     }
   },
-  "edition2_source": "binary _native.abi3.so (strings scan)"
+  "edition2_source": "wheel routes.tsv (/private/tmp/claude-501/-Users-macmini-CIRISClient/04959e2d-cb0f-4ae6-b4c7-f7b2f1219390/scratchpad/job603/wheel/ciris_server/routes.tsv); exact: a listed route is mounted, though it may answer 501"
 }

@@ -481,7 +481,13 @@ class CommunitiesViewModel(
     fun consumeInviteNotice() { _inviteNotice.value = null }
 
     fun removeMember(communityId: String, keyId: String) =
-        governed("remove", communityId) { apiClient.removeCommunityMember(communityId, keyId, nodeUrl()) }
+        governed("remove", communityId) {
+            apiClient.removeCommunityMember(communityId, keyId, nodeUrl()).also {
+                // Edition 2: the room's pending list is what says a removal is held, and on whose voices
+                // (CSD-103 `member_removal`), so it is read again after every answer to Remove.
+                if (_edition.value == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2) loadRoomPending(communityId)
+            }
+        }
 
     fun changeRole(communityId: String, keyId: String, role: String) {
         if (!governedServed("role")) return

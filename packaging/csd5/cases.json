@@ -23,7 +23,7 @@
   "CSD-026": 8,
   "CSD-027": 13,
   "CSD-036": 20,
-  "CSD-037": 11,
+  "CSD-037": 9,
   "CSD-039": 33,
   "CSD-044": 2,
   "CSD-045": 11,
@@ -45,7 +45,7 @@
   "CSD-095": 16,
   "CSD-101": 47,
   "CSD-102": 41,
-  "CSD-103": 20,
+  "CSD-103": 22,
   "CSD-104": 22,
   "CSD-106": 30,
   "CSD-107": 7,
@@ -4176,7 +4176,6 @@
    "outcome": "ok",
    "confirm_before": false,
    "view_tags": [
-    "btn_identity_management_health_read",
     "txt_identity_management_public_note"
    ]
   },
@@ -4188,31 +4187,8 @@
    "outcome": "failed",
    "confirm_before": false,
    "view_tags": [
-    "btn_identity_management_health_read",
     "txt_identity_management_load_error"
    ]
-  },
-  {
-   "id": "CSD-037 health=ok",
-   "card": "CSD-037",
-   "member": "health",
-   "kind": "read",
-   "outcome": "ok",
-   "confirm_before": false,
-   "view_tags": [
-    "btn_identity_management_repair_open",
-    "card_identity_management_repair",
-    "txt_identity_management_repair_key"
-   ]
-  },
-  {
-   "id": "CSD-037 health=failed",
-   "card": "CSD-037",
-   "member": "health",
-   "kind": "read",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
   },
   {
    "id": "CSD-037 label=done",
@@ -8594,6 +8570,24 @@
    "id": "CSD-103 seats=failed",
    "card": "CSD-103",
    "member": "seats",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-103 pending=ok",
+   "card": "CSD-103",
+   "member": "pending",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-103 pending=failed",
+   "card": "CSD-103",
+   "member": "pending",
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,

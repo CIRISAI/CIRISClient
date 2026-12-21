@@ -555,11 +555,12 @@ spec wants the node's identity — is unchanged.
 
 1. **Is this screen's Stop the act CSD-145 confirms?** Stop here ends the node
    process this app runs (`PythonRuntime.shutdown`, no route, no row) in one
-   press; Restart brings it back. CSD-145's stop everything is confirmed by a
-   ruling (`rowless_confirm_allowed` lists only CSD-145's `stop`). If the two
-   are one act, this one needs that ruling or its own; if not, the card should
-   say why one press is enough here. Decides: the owner, with CIRISConstitution
-   for the registry entry.
+   press; Restart brings it back. CSD-145's stop everything is a stop
+   drawn on the shell's bar (`reach: landing`), so L6 confirms it (registry
+   draft 7). If the two are one act, this one is a stop too, and reached by
+   navigating to this screen (`reach: navigated`) it takes one press; if not,
+   the card should say why one press is enough here. Decides: the owner, with
+   CIRISConstitution for the registry.
 2. **Should connecting to another node end the session made with the old
    one?** Today the session stays on the API client, kept with the node that
    issued it: nothing is sent to the new address, and it is sent again if the
