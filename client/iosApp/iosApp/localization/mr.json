@@ -4321,6 +4321,8 @@
     "community_confirm_signs_governed": "तुम्ही, तुमच्या स्वतःच्या कीने, खोलीच्या नियमानुसार ({rule}). नियमाला आणखी स्वाक्षऱ्यांची गरज असल्यास, त्या मिळेपर्यंत काहीही बदलत नाही.",
     "community_member_late": "स्थापनेनंतर जोडले गेले: अजून वाचता येत नाही",
     "community_member_remove": "काढून टाका",
+    "community_member_removal_waiting": "काढून टाकणे प्रतीक्षेत आहे",
+    "community_member_removal_others": "इतरांची वाट पाहत आहे",
     "community_add_open": "कोणाला तरी जोडा",
     "community_add_key": "त्यांची की",
     "community_add_body": "ते आधीच संपर्क असणे आवश्यक आहे. खोलीच्या नियमानुसार हे अंमलात येण्यापूर्वी आणखी स्वाक्षऱ्यांची गरज असू शकते.",

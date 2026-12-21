@@ -4653,6 +4653,8 @@
     "community_group_book_unavailable": "Wer jedes Mitglied aufgenommen hat und was sich wann geändert hat, wird noch nicht bereitgestellt (CIRISServer#650). Dies zeigt, wer aktuell dabei ist.",
     "community_member_late": "Nach der Gründung hinzugefügt: kann noch nicht lesen",
     "community_member_remove": "Entfernen",
+    "community_member_removal_waiting": "Entfernung ausstehend",
+    "community_member_removal_others": "Warte auf die anderen",
     "community_add_open": "Jemanden hinzufügen",
     "community_add_key": "Deren Schlüssel",
     "community_add_body": "Diese Person muss bereits ein Kontakt sein. Je nach Regel des Raums kann dies weitere Signaturen benötigen, bevor es wirksam wird.",

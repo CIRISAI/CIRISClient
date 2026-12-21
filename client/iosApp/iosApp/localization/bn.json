@@ -4156,6 +4156,8 @@
     "community_group_book_unavailable": "কে প্রতিটি সদস্যকে গ্রহণ করেছেন, এবং কখন কী পরিবর্তিত হয়েছে, তা এখনও দেওয়া হয় না (CIRISServer#650)। এটি এখন এতে কারা আছেন তার তালিকা।",
     "community_member_late": "প্রতিষ্ঠার পরে যোগ হয়েছেন: এখনও পড়তে পারেন না",
     "community_member_remove": "অপসারণ করুন",
+    "community_member_removal_waiting": "অপসারণ অপেক্ষারত",
+    "community_member_removal_others": "অন্যদের জন্য অপেক্ষা করা হচ্ছে",
     "community_add_open": "কাউকে যোগ করুন",
     "community_add_key": "তাঁর কী",
     "community_add_body": "তাঁকে আগে থেকেই একজন পরিচিতি হতে হবে। ঘরের নিয়ম অনুযায়ী এটি কার্যকর হওয়ার আগে আরও স্বাক্ষরের প্রয়োজন হতে পারে।",

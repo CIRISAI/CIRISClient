@@ -4455,6 +4455,8 @@
     "community_group_book_unavailable": "Ni nani aliyemkubali kila mwanachama, na kilichobadilika lini, hakihudumiwi bado (CIRISServer#650). Hawa ndio walio ndani yake sasa.",
     "community_member_late": "Ameongezwa baada ya kuanzishwa: hawezi kusoma bado",
     "community_member_remove": "Ondoa",
+    "community_member_removal_waiting": "Uondoaji unasubiri",
+    "community_member_removal_others": "Inasubiri wengine",
     "community_add_open": "Ongeza mtu",
     "community_add_key": "Ufunguo wao",
     "community_add_body": "Lazima wawe tayari ni anwani. Kulingana na kanuni ya chumba, hii inaweza kuhitaji saini zaidi kabla ya kuanza kutumika.",

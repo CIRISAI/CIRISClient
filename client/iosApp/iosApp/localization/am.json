@@ -4238,6 +4238,8 @@
     "community_group_book_unavailable": "እያንዳንዱን አባል ማን እንደተቀበለ፣ እና መቼ ምን እንደተለወጠ፣ እስካሁን አልቀረበም (CIRISServer#650)። ይህ አሁን ውስጥ ያለውን ያሳያል።",
     "community_member_late": "ከመመሥረት በኋላ ተጨምሯል፦ እስካሁን ማንበብ አይችልም",
     "community_member_remove": "አስወግድ",
+    "community_member_removal_waiting": "ማስወገድ በመጠበቅ ላይ",
+    "community_member_removal_others": "ሌሎችን በመጠበቅ ላይ",
     "community_add_open": "አንድ ሰው ያክሉ",
     "community_add_key": "የነሱ ቁልፍ",
     "community_add_body": "አስቀድመው እውቂያ መሆን አለባቸው። በክፍሉ ሕግ መሠረት ይህ ሥራ ላይ ከመዋሉ በፊት ተጨማሪ ፊርማዎችን ሊፈልግ ይችላል።",

@@ -3913,6 +3913,8 @@
     "community_group_book_unavailable": "کس نے ہر رکن کو داخل کیا، اور کب کیا تبدیل ہوا، یہ ابھی فراہم نہیں کیا جاتا (CIRISServer#650)۔ یہ وہ ہے جو اس میں اب موجود ہے۔",
     "community_member_late": "قیام کے بعد شامل کیا گیا: ابھی پڑھ نہیں سکتا",
     "community_member_remove": "ہٹائیں",
+    "community_member_removal_waiting": "اخراج زیرِ التوا",
+    "community_member_removal_others": "دوسروں کا انتظار",
     "community_add_open": "کسی کو شامل کریں",
     "community_add_key": "ان کی کلید",
     "community_add_body": "انہیں پہلے سے رابطہ ہونا چاہیے۔ کمرے کے اصول کے تحت اسے نافذ ہونے سے پہلے مزید دستخطوں کی ضرورت ہو سکتی ہے۔",

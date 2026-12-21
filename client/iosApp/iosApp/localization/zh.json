@@ -3659,6 +3659,8 @@
     "community_group_book_unavailable": "谁准入了每一位成员，以及何时发生了什么更改，目前尚未提供（CIRISServer#650）。这里显示的是当前的成员情况。",
     "community_member_late": "创建后添加：尚不能读取",
     "community_member_remove": "移除",
+    "community_member_removal_waiting": "等待移除中",
+    "community_member_removal_others": "正在等待其他人",
     "community_add_open": "添加成员",
     "community_add_key": "对方的密钥",
     "community_add_body": "对方必须已经是联系人。根据此聊天室的规则，此操作在生效前可能需要更多签名。",

@@ -4163,6 +4163,8 @@
     "community_group_book_unavailable": "Хто допустив кожного учасника і що коли змінювалося, ще не обслуговується (CIRISServer#650). Це лише те, хто перебуває в ній зараз.",
     "community_member_late": "Додано після заснування: ще не може читати",
     "community_member_remove": "Видалити",
+    "community_member_removal_waiting": "Видалення очікує",
+    "community_member_removal_others": "Очікування інших",
     "community_add_open": "Додати когось",
     "community_add_key": "Ключ цієї особи",
     "community_add_body": "Ця особа має вже бути контактом. Відповідно до правила кімнати, це може вимагати більше підписів, перш ніж набуде чинності.",

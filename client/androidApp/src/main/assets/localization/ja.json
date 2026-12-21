@@ -4270,6 +4270,8 @@
     "community_group_book_unavailable": "誰が各メンバーを受け入れたか、また何がいつ変更されたかは、まだ提供されていません（CIRISServer#650）。これは現在の参加者です。",
     "community_member_late": "創設後に追加：まだ読み取り不可",
     "community_member_remove": "削除",
+    "community_member_removal_waiting": "削除待機中",
+    "community_member_removal_others": "他の人を待っています",
     "community_add_open": "誰かを追加",
     "community_add_key": "相手の鍵",
     "community_add_body": "相手はすでに連絡先である必要があります。ルームのルールにより、これが効力を持つ前にさらに署名が必要になる場合があります。",

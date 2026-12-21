@@ -4426,6 +4426,8 @@
     "community_group_book_unavailable": "من قَبِل كل عضو، وما الذي تغيّر ومتى، غير متاح بعد (CIRISServer#650). هذا هو من فيها الآن.",
     "community_member_late": "أُضيف بعد التأسيس: لا يمكنه القراءة بعد",
     "community_member_remove": "إزالة",
+    "community_member_removal_waiting": "الإزالة في الانتظار",
+    "community_member_removal_others": "في انتظار الآخرين",
     "community_add_open": "إضافة شخص",
     "community_add_key": "مفتاحهم",
     "community_add_body": "يجب أن يكون هذا الشخص جهة اتصال بالفعل. وبحسب قاعدة الغرفة، قد يحتاج هذا إلى توقيعات إضافية قبل أن يدخل حيّز التنفيذ.",

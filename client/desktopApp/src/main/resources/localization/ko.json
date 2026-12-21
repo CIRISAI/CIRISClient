@@ -4687,6 +4687,8 @@
     "community_group_book_unavailable": "각 멤버를 누가 승인했는지, 무엇이 언제 변경되었는지는 아직 제공되지 않습니다(CIRISServer#650). 지금 이 그룹에 속해 있는 사람이 누구인지를 보여줍니다.",
     "community_member_late": "창립 후 추가됨: 아직 읽을 수 없음",
     "community_member_remove": "제거",
+    "community_member_removal_waiting": "제거 대기 중",
+    "community_member_removal_others": "다른 사람들을 기다리는 중",
     "community_add_open": "사람 추가",
     "community_add_key": "그들의 키",
     "community_add_body": "그들은 이미 연락처여야 합니다. 방의 규칙에 따라 효력이 발생하기 전에 더 많은 서명이 필요할 수 있습니다.",

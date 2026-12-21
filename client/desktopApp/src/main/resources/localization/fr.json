@@ -4605,6 +4605,8 @@
     "community_group_book_unavailable": "Qui a admis chaque membre, et ce qui a changé et quand, n'est pas encore fourni (CIRISServer#650). Voici qui en fait partie actuellement.",
     "community_member_late": "Ajouté après la fondation : ne peut pas encore lire",
     "community_member_remove": "Supprimer",
+    "community_member_removal_waiting": "Suppression en attente",
+    "community_member_removal_others": "En attente des autres",
     "community_add_open": "Ajouter quelqu'un",
     "community_add_key": "Sa clé",
     "community_add_body": "La personne doit déjà être un contact. Selon la règle de la pièce, cela peut nécessiter davantage de signatures avant de prendre effet.",

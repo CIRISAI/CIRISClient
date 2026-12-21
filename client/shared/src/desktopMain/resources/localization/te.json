@@ -4557,6 +4557,8 @@
     "community_group_book_unavailable": "ప్రతి సభ్యుడిని ఎవరు స్వీకరించారు, మరియు ఎప్పుడు ఏమి మారిందో ఇంకా అందించబడలేదు (CIRISServer#650). ఇందులో ఇప్పుడు ఎవరు ఉన్నారో ఇది చూపిస్తుంది.",
     "community_member_late": "స్థాపన తర్వాత జోడించబడింది: ఇంకా చదవలేరు",
     "community_member_remove": "తొలగించు",
+    "community_member_removal_waiting": "తొలగింపుకు వేచి ఉంది",
+    "community_member_removal_others": "ఇతరుల కోసం వేచి ఉంది",
     "community_add_open": "ఎవరినైనా జోడించండి",
     "community_add_key": "వారి కీ",
     "community_add_body": "వారు ఇప్పటికే కాంటాక్ట్‌గా ఉండాలి. గది నియమం కింద ఇది అమల్లోకి రాకముందు మరిన్ని సంతకాలు అవసరం కావచ్చు.",

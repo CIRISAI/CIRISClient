@@ -4229,6 +4229,8 @@
     "community_group_book_unavailable": "Her üyeyi kimin kabul ettiği ve neyin ne zaman değiştiği henüz sunulmuyor (CIRISServer#650). Bu, şu anda içinde kimlerin olduğudur.",
     "community_member_late": "Kuruluştan sonra eklendi: henüz okuyamaz",
     "community_member_remove": "Çıkar",
+    "community_member_removal_waiting": "Kaldırma bekleniyor",
+    "community_member_removal_others": "Diğerleri bekleniyor",
     "community_add_open": "Birini ekle",
     "community_add_key": "Anahtarı",
     "community_add_body": "Kişinin zaten kişileriniz arasında olması gerekir. Odanın kuralına göre bu, yürürlüğe girmeden önce daha fazla imza gerektirebilir.",

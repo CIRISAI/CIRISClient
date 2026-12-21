@@ -4411,6 +4411,8 @@
     "community_group_book_unavailable": "اینکه چه کسی هر عضو را پذیرفته و چه چیزی چه زمانی تغییر کرده، هنوز ارائه نمی‌شود (CIRISServer#650). این فهرست کسانی است که اکنون در آن هستند.",
     "community_member_late": "پس از بنیان‌گذاری اضافه شده: هنوز نمی‌تواند بخواند",
     "community_member_remove": "حذف",
+    "community_member_removal_waiting": "در انتظار حذف",
+    "community_member_removal_others": "در انتظار دیگران",
     "community_add_open": "افزودن فردی",
     "community_add_key": "کلید آن‌ها",
     "community_add_body": "آن‌ها باید از قبل مخاطب باشند. طبق قانون اتاق، این ممکن است پیش از اجرایی‌شدن به امضاهای بیشتری نیاز داشته باشد.",

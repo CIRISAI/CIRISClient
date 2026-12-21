@@ -1079,6 +1079,7 @@
     "call_reach_not_now_heard_min": "{who} tidak dapat dihubungi saat ini. Terakhir terdengar kabarnya {n} menit lalu.",
     "call_reach_not_now_heard_hours": "{who} tidak dapat dihubungi saat ini. Terakhir terdengar kabarnya {n} jam lalu.",
     "call_reach_not_now_heard_days": "{who} tidak dapat dihubungi saat ini. Terakhir terdengar kabarnya {n} hari lalu.",
+    "community_member_removal_others": "Menunggu yang lain",
     "contacts_key_accepted": "Kunci diterima",
     "contacts_key_not_accepted": "Kunci tidak diterima",
     "contacts_key_blocked": "Diblokir",

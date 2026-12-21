@@ -3893,6 +3893,8 @@
     "community_group_book_unavailable": "ใครเป็นผู้รับสมาชิกแต่ละคนเข้ามา และมีการเปลี่ยนแปลงอะไรเมื่อใด ยังไม่มีให้บริการ (CIRISServer#650) นี่คือรายชื่อผู้ที่อยู่ในตอนนี้",
     "community_member_late": "เพิ่มเข้ามาหลังก่อตั้ง: ยังอ่านไม่ได้",
     "community_member_remove": "ลบ",
+    "community_member_removal_waiting": "การลบกำลังรอดำเนินการ",
+    "community_member_removal_others": "กำลังรอคนอื่น ๆ",
     "community_add_open": "เพิ่มบุคคล",
     "community_add_key": "คีย์ของพวกเขา",
     "community_add_body": "พวกเขาต้องเป็นผู้ติดต่ออยู่แล้ว ภายใต้กฎของห้อง การเปลี่ยนแปลงนี้อาจต้องการลายเซ็นเพิ่มเติมก่อนที่จะมีผล",

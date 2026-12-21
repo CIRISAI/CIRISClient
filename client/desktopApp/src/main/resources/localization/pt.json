@@ -4082,6 +4082,8 @@
     "community_group_book_unavailable": "Quem admitiu cada membro, e o que mudou e quando, ainda não é servido (CIRISServer#650). Isto é quem está nela agora.",
     "community_member_late": "Adicionado após a fundação: ainda não pode ler",
     "community_member_remove": "Remover",
+    "community_member_removal_waiting": "Aguardando remoção",
+    "community_member_removal_others": "Aguardando os outros",
     "community_add_open": "Adicionar alguém",
     "community_add_key": "Chave da pessoa",
     "community_add_body": "Essa pessoa já precisa ser um contacto. Segundo a regra da sala, isso pode precisar de mais assinaturas antes de entrar em vigor.",

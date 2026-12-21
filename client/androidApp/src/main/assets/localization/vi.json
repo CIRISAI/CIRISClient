@@ -3991,6 +3991,8 @@
     "community_group_book_unavailable": "Ai đã kết nạp từng thành viên, và điều gì thay đổi khi nào, chưa được cung cấp (CIRISServer#650). Đây là những ai đang có trong đó hiện tại.",
     "community_member_late": "Được thêm sau khi sáng lập: chưa thể đọc",
     "community_member_remove": "Xóa",
+    "community_member_removal_waiting": "Đang chờ loại bỏ",
+    "community_member_removal_others": "Đang chờ những người khác",
     "community_add_open": "Thêm ai đó",
     "community_add_key": "Khóa của họ",
     "community_add_body": "Họ phải đã là liên hệ. Theo quy tắc của phòng, việc này có thể cần thêm chữ ký trước khi có hiệu lực.",

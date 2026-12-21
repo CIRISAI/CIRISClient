@@ -4494,6 +4494,8 @@
     "community_group_book_unavailable": "प्रत्येक सदस्य को किसने प्रवेश दिया, और कब क्या बदला, यह अभी उपलब्ध नहीं कराया गया है (CIRISServer#650)। इसमें अभी ये लोग शामिल हैं।",
     "community_member_late": "स्थापना के बाद जोड़ा गया: अभी पढ़ नहीं सकता",
     "community_member_remove": "हटाएं",
+    "community_member_removal_waiting": "हटाने की प्रतीक्षा में",
+    "community_member_removal_others": "दूसरों की प्रतीक्षा है",
     "community_add_open": "किसी को जोड़ें",
     "community_add_key": "उनकी कुंजी",
     "community_add_body": "उन्हें पहले से संपर्क होना चाहिए। कमरे के नियम के तहत प्रभावी होने से पहले इसे और हस्ताक्षरों की आवश्यकता हो सकती है।",

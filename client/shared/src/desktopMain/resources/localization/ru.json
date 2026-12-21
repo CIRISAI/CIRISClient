@@ -4410,6 +4410,8 @@
     "community_group_book_unavailable": "Кто допустил каждого участника и что менялось когда — пока не предоставляется (CIRISServer#650). Это то, кто состоит в ней сейчас.",
     "community_member_late": "Добавлен после основания: пока не может читать",
     "community_member_remove": "Удалить",
+    "community_member_removal_waiting": "Удаление ожидает",
+    "community_member_removal_others": "Ожидание остальных",
     "community_add_open": "Добавить кого-то",
     "community_add_key": "Их ключ",
     "community_add_body": "Этот человек должен уже быть в контактах. По правилу комнаты для этого может потребоваться больше подписей, прежде чем это вступит в силу.",
