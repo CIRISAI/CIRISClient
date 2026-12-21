@@ -327,9 +327,14 @@ class DutyConferralViewModel(
                 }
             loadCatalogues()
             refreshYubiKeyStatus()
-            runCatching { apiClient.getAccordHolders() }
-                .onSuccess { r -> _holders.value = r?.holders.orEmpty() }
-                .onFailure { PlatformLogger.w(TAG, "[load] holder registry unreadable: ${it.message}") }
+            // `GET /v1/accord-holders` is the 0.5.x registry. On edition 2 the accord's holders
+            // (`/v1/accord/holders`) are not the conferring set (CSD-090 §3) and no duty request is
+            // sent, so the dropdown is not filled from them.
+            if (edition.invoke() == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1) {
+                runCatching { apiClient.getAccordHolders() }
+                    .onSuccess { r -> _holders.value = r?.holders.orEmpty() }
+                    .onFailure { PlatformLogger.w(TAG, "[load] holder registry unreadable: ${it.message}") }
+            }
             // Prefill only — never clobber something the operator already typed.
             if (_subjectKeyId.value.isBlank()) {
                 runCatching { apiClient.getOwnedNodes() }
