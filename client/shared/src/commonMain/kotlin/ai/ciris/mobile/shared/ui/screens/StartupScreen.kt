@@ -80,6 +80,8 @@ fun StartupScreen(
             return
         }
     }
+    // A cold start is drawn on navy whatever the ground is, so the bars' icons are light while it is up.
+    ai.ciris.mobile.shared.platform.SystemBarIcons(darkGround = true)
     val phase by viewModel.phase.collectAsState()
     val servicesOnline by viewModel.servicesOnline.collectAsState()
     val totalServices by viewModel.totalServices.collectAsState()
