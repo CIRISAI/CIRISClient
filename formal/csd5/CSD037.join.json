@@ -7,7 +7,7 @@
  "card": "CSD-037",
  "surface": "identity_management",
  "registry_draft": 7,
- "distinct_states": 3226,
+ "distinct_states": 811,
  "context": [],
  "locals": {
   "keyed": {
@@ -74,35 +74,21 @@
     "encryption": {
      "type": "bool",
      "facet": "data"
+    },
+    "unagreed": {
+     "type": "bool",
+     "facet": "data"
     }
    },
    "where": [
     "roster.rows or not (roster.labelled or roster.revoked or roster.encryption)",
-    "not (roster.public and roster.labelled)"
+    "not (roster.public and roster.labelled)",
+    "roster.rows or not roster.unagreed",
+    "not (roster.revoked and roster.unagreed)"
    ],
    "via": {
     "verb": "GET",
     "path": "/v1/self/occurrences"
-   }
-  },
-  "health": {
-   "of": [],
-   "carries": {
-    "blind": {
-     "type": "bool",
-     "facet": "data"
-    },
-    "repair": {
-     "type": "bool",
-     "facet": "data"
-    }
-   },
-   "where": [
-    "health.blind or not health.repair"
-   ],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/system/health"
    }
   }
  },
@@ -295,6 +281,18 @@
    }
   },
   {
+   "id": "key_unagreed",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": "occurrence",
+   "present": "listed and roster.unagreed",
+   "tags": {
+    "root": "chip_identity_management_key_unagreed.<occurrence>"
+   }
+  },
+  {
    "id": "key_encryption",
    "primitive": "Chip",
    "bound_to": {
@@ -346,30 +344,6 @@
    "present": "editing and label_result = unknown",
    "tags": {
     "root": "txt_identity_management_label_unknown"
-   }
-  },
-  {
-   "id": "repair",
-   "primitive": "CardShell",
-   "bound_to": {
-    "read": "health"
-   },
-   "per": null,
-   "present": "health = ok and health.blind",
-   "tags": {
-    "root": "card_identity_management_repair"
-   }
-  },
-  {
-   "id": "repair_key",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "health"
-   },
-   "per": null,
-   "present": "health = ok and health.blind",
-   "tags": {
-    "root": "txt_identity_management_repair_key"
    }
   }
  ]

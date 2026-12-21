@@ -102,15 +102,36 @@ class CardError(Exception):
 #: node answered and declined, or no answer arrived. A card that declares no
 #: `on_refused` says a refusal leaves the screen as an answer does not: that
 #: branch is then not explored, and it is the card's claim that it cannot differ.
-#: What the registry's `rowless_confirm_allowed` says in the proposed copy that goes to CC (packaging/csd5/ui_primitives.proposed.json).
-ROWLESS_ALLOW_PINNED = [{"card": "CSD-145", "write": "stop"}]
 BRANCHES = ("on_ok", "on_refused", "on_fail")
 #: keys of an effect that are not what it does (`_ok_kinds`: the per-kind branches of an `on_ok` mapping)
 NOT_THE_THING = BRANCHES + ("_ok_kinds",)
 #: Everything a write may declare. `row.scope` is the scope the row is placed at; `entered_at`
 #: the scope of the surface it is entered on; `stage` the stage of a family that has them.
 WRITE_KEYS = frozenset({"answers", "sends", "adds", "previewed_by", "row", "confirm", "entered_at", "stage",
-                        "in_flight", "stop", "observed_by", "via", "confirmed_at", "way_back"})
+                        "in_flight", "stop", "observed_by", "via", "confirmed_at", "way_back", "reach",
+                        "delay_harms"})
+#: Where a stop's control is drawn (registry draft 7, `model.writes`): `landing`, on a surface the person reaches without
+#: choosing to go to it (the opening surface, or anything that persists across surfaces: a bar, a widget, a notification
+#: action, a lock-screen control); `navigated`, otherwise. A write is a stop exactly when it declares `reach:`.
+REACHES = ("landing", "navigated")
+
+
+def stop_confirm(reach: str, delay_harms: bool, undoable: bool) -> tuple[bool, str]:
+    """What L6 asks of a stop (registry draft 7): (confirmed?, the break a card that does otherwise commits).
+
+    A stop that declares `delay_harms: true` takes one step wherever it is drawn. Otherwise a stop that can be undone is
+    confirmed when it is `landing` and takes one step when it is `navigated`, and a stop that cannot be undone is
+    confirmed. The table's cell does not change for a stop; this reads the cell (`undoable`) and the placement."""
+    if delay_harms:
+        return False, "harmful_delay_stop_confirmed: a stop whose delay can harm a person takes one step wherever it is drawn"
+    if not undoable:
+        return True, ("rowless_irreversible_unconfirmed: a stop that cannot be undone and does not declare "
+                      "`delay_harms` is confirmed")
+    if reach == "landing":
+        return True, ("landing_stop_unconfirmed: a stop that can be undone, drawn on a surface the person reaches "
+                      "without choosing to go to it (`reach: landing`), is confirmed")
+    return False, ("navigated_stop_confirmed: a stop that can be undone, reached by navigating (`reach: navigated`), "
+                   "takes one step")
 #: A write's `confirm:` is a bool (a sheet confirms, or nothing does) or one of these: confirmed by a STEP the person
 #: takes (the Action that issues it is the signing act) or by an answer HELD from an earlier step and signed later.
 CONFIRM_MODES = ("step", "held")
@@ -921,10 +942,10 @@ class Model:
                     bad = via_problem(card, f"{kind} `{name}`", body["via"])
                     if bad:
                         self.problems.append(bad)
-        # L6 (CC, Eric's ruling): one write that signs no row is confirmed, the shutdown of the assistant on this device.
-        # The allowance is a named entry in the registry (`rowless_confirm_allowed`); the registry pinned today predates it,
-        # so until the CC re-pin carries the key the same entry is read from ROWLESS_ALLOW_PINNED.
-        allowed = {(a["card"], a["write"]) for a in reg.get("rowless_confirm_allowed", ROWLESS_ALLOW_PINNED)}
+        # L6 (registry draft 7): a write that signs no row is confirmed when it cannot be undone (`way_back: none`); a
+        # stop (a write that declares `reach:`) is confirmed or one step as CC 4.5.13 places it (`stop_confirm`); no
+        # other write without a row is confirmed, in any mode. The steward's one allowance (CSD-145 `stop`) is no longer
+        # a named exception: that write is a stop and says `reach: landing` (CC 85eadc1df removed the allowance).
         self.rowless_hits: set[str] = set()
         for name, w in self.writes.items():
             wb = w.get("way_back")
@@ -934,21 +955,42 @@ class Model:
                 self.problems.append(
                     f"L6 {card}: write `{name}` signs a row and says `way_back: {wb}`; rowless_way_back_on_row: the transition "
                     "table's cell decides whether a row has a way back, not the card")
+            reach, harms = w.get("reach"), w.get("delay_harms")
+            if reach is not None and reach not in REACHES:
+                raise CardError(f"L6 {card}: write `{name}` says `reach: {reach}`; a stop's reach is one of {', '.join(REACHES)}")
+            if harms is not None and not isinstance(harms, bool):
+                raise CardError(f"L6 {card}: write `{name}` `delay_harms:` must be true or false")
+            if harms is not None and reach is None:
+                raise CardError(f"L6 {card}: write `{name}` says `delay_harms:` and no `reach:`; only a stop declares it")
+            confirmed = w.get("confirm") not in (False, None)
+            if w.get("row") is None and reach is not None:
+                want, why = stop_confirm(reach, bool(harms), undoable=wb != "none")
+                if want and w.get("confirm") is not True:
+                    self.problems.append(
+                        f"L6 {card}: write `{name}` is a stop that signs no row (`reach: {reach}`) and says "
+                        f"`confirm: {str(w.get('confirm')).lower()}`; its confirm is a ConfirmSheet (`confirm: true`). {why}")
+                elif not want and confirmed:
+                    self.problems.append(
+                        f"L6 {card}: write `{name}` is a stop that signs no row (`reach: {reach}`) and is confirmed "
+                        f"(`confirm: {w.get('confirm')}`). {why}")
+                continue
             if w.get("row") is None and wb == "none":
                 # CC's ruling, the other side: a write that signs no row and cannot be undone takes a confirm.
-                if w.get("confirm") in (False, None):
+                if w.get("confirm") is not True:
                     self.problems.append(
-                        f"L6 {card}: write `{name}` signs no row, says `way_back: none` and takes one step; "
+                        f"L6 {card}: write `{name}` signs no row, says `way_back: none` and says "
+                        f"`confirm: {str(w.get('confirm')).lower()}`; "
                         "rowless_irreversible_unconfirmed: take a write that signs no row and cannot be undone in one step")
                 continue
-            if w.get("row") is None and w.get("confirm") not in (False, None) and (card, name) not in allowed:
+            if w.get("row") is None and confirmed:
                 self.rowless_hits.add(name)
                 if name in rowless_baseline().get(card, {}):
                     continue                  # recorded: a ratchet that may only fall, with the reason on the entry
                 self.problems.append(
-                    f"L6 {card}: write `{name}` signs no row (`row: null`) and is confirmed (`confirm: {w.get('confirm')}`); "
-                    "rowless_confirm_unruled: put a ConfirmSheet in front of a write that signs no row and can be undone, other than "
-                    "the ruled one (CSD-145 `stop`); a write that cannot be undone says `way_back: none`")
+                    f"L6 {card}: write `{name}` signs no row (`row: null`), can be undone, is not a stop and is confirmed "
+                    f"(`confirm: {w.get('confirm')}`); rowless_undoable_confirmed: put a ConfirmSheet in front of a write "
+                    "that signs no row, can be undone and is not a stop. A write that cannot be undone says `way_back: none`; "
+                    "a stop says `reach:`")
         #: writes that run past their press (registry draft 4): each holds one outcome
         self.flights: list[str] = []
         for name, w in self.writes.items():
@@ -1546,6 +1588,11 @@ class Model:
                         raise CardError(f"L6 {card}: write `{name}` names stage `{stage}`; {TRANSITIONS.name} has "
                                         f"{sorted(known)} for `{row['family']}` {row['verb']}")
                 want, why = cc_confirm(row["family"], row["verb"], places, stage)
+                if want is not None and w.get("reach") is not None:
+                    # A stop that signs a row (registry draft 7): the cell does not change for a stop, and the law reads
+                    # the cell and the placement. A cell that takes one step is a stop that can be undone.
+                    want, swhy = stop_confirm(w["reach"], bool(w.get("delay_harms")), undoable=not want)
+                    why = f"{why}, a stop: {swhy}"
                 at = ("no scope declared" if places is None else
                       f"at scope {sorted({a for a, _ in places})}"
                       + (f", entered on {sorted({b for _, b in places})}" if "entered_at" in w else ""))
@@ -7450,9 +7497,9 @@ def self_test(tlc: str | None = None) -> int:
     exp_res.append((bool(via_none(gaps=({"id": "other"},))), "`via: none` whose gap is no longer in csd:code_gaps is refused (the gap closed)"))
     exp_res.append((bool(via_none({"via": "local"})), "a read that has a `via:` and still names a `gap:` is refused"))
     exp_res.append((bool(via_none(write_via="none")), "a WRITE with `via: none` is refused"))
-    # rowless_confirm_unruled: only CSD-145's `stop` signs no row and is confirmed.
-    def rowless(card_id, wname, confirm=True, row=None, way_back=None, tag="rowless_confirm_unruled"):
-        wr = {"sends": [], "row": row, "confirm": confirm}
+    # L6, registry draft 7: no write without a row is confirmed unless it cannot be undone or is a stop placed so.
+    def rowless(card_id, wname, confirm=True, row=None, way_back=None, tag="rowless_undoable_confirmed", **extra):
+        wr = {"sends": [], "row": row, "confirm": confirm, **extra}
         if way_back is not None:
             wr["way_back"] = way_back
         rb = {"inputs": {"local": {"x": {"type": "bool"}},
@@ -7464,10 +7511,32 @@ def self_test(tlc: str | None = None) -> int:
             return [str(err)]
         return [x for x in rm.problems if tag in x]
 
-    exp_res.append((bool(rowless("CSD-000", "act")), "a confirmed write with `row: null` on any card but the ruled one is refused"))
-    exp_res.append((not rowless("CSD-145", "stop"), "CSD-145's `stop` is the ruled one and is green"))
-    exp_res.append((bool(rowless("CSD-145", "other")), "another rowless confirmed write on CSD-145 is refused"))
+    exp_res.append((bool(rowless("CSD-000", "act")), "a confirmed write with `row: null` that is not a stop is refused"))
+    exp_res.append((bool(rowless("CSD-145", "stop")),
+                    "CSD-145's `stop` named alone is no exception any more (CC 85eadc1df): without `reach:` it is refused"))
     exp_res.append((not rowless("CSD-000", "act", confirm=False), "a rowless write that takes one step is green"))
+    for mode in ("step", "held"):
+        exp_res.append((bool(rowless("CSD-000", "act", confirm=mode)),
+                        f"a rowless undoable write confirmed by `{mode}` is refused too (no mode)"))
+    # Stops (`reach:`): an undoable stop is confirmed on a landing surface and one step when navigated to.
+    nav, land, harm = "navigated_stop_confirmed", "landing_stop_unconfirmed", "harmful_delay_stop_confirmed"
+    exp_res.append((not rowless("CSD-145", "stop", reach="landing", tag="L6"),
+                    "a landing stop that can be undone, confirmed (CSD-145's `stop`), is green"))
+    exp_res.append((bool(rowless("CSD-000", "act", reach="navigated", tag=nav)),
+                    "a navigated stop that can be undone and is confirmed is refused (navigated_stop_confirmed)"))
+    exp_res.append((not rowless("CSD-000", "act", confirm=False, reach="navigated", tag="L6"),
+                    "a navigated stop that can be undone, in one step, is green"))
+    exp_res.append((bool(rowless("CSD-000", "act", confirm=False, reach="landing", tag=land)),
+                    "a landing stop that can be undone, in one step, is refused (landing_stop_unconfirmed)"))
+    exp_res.append((bool(rowless("CSD-000", "act", reach="landing", delay_harms=True, tag=harm)),
+                    "a stop whose delay can harm, confirmed, is refused (harmful_delay_stop_confirmed)"))
+    exp_res.append((not rowless("CSD-000", "act", confirm=False, reach="landing", delay_harms=True, tag="L6"),
+                    "a stop whose delay can harm, in one step, is green wherever it is drawn"))
+    exp_res.append((bool(rowless("CSD-000", "act", confirm=False, reach="navigated", way_back="none",
+                                 tag="rowless_irreversible_unconfirmed")),
+                    "a stop that cannot be undone, in one step, is refused"))
+    exp_res.append((bool(rowless("CSD-000", "act", reach="nearby", tag="reach")), "a `reach:` that is not landing or navigated is refused"))
+    exp_res.append((bool(rowless("CSD-000", "act", delay_harms=True, tag="only a stop")), "`delay_harms:` on a write that is not a stop is refused"))
     # CC's two-sided ruling: a rowless write that cannot be undone is confirmed; one that can be undone is not.
     irr, way = "rowless_irreversible_unconfirmed", "rowless_way_back_on_row"
     exp_res.append((not rowless("CSD-000", "act", way_back="none", tag="rowless_"),
@@ -7475,7 +7544,7 @@ def self_test(tlc: str | None = None) -> int:
     exp_res.append((bool(rowless("CSD-000", "act", confirm=False, way_back="none", tag=irr)),
                     "`row: null` + `way_back: none` taking one step is refused (rowless_irreversible_unconfirmed)"))
     exp_res.append((bool(rowless("CSD-000", "act", way_back=None)),
-                    "`row: null` + `confirm: true` with no `way_back` is still refused (rowless_confirm_unruled)"))
+                    "`row: null` + `confirm: true` with no `way_back` is still refused (rowless_undoable_confirmed)"))
     exp_res.append((bool(rowless("CSD-000", "act", confirm=False,
                                  row={"family": "consent:replication:{version}", "verb": "withdraw", "scope": "federation"},
                                  way_back="none", tag=way)),

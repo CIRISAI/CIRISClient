@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **47 cards, 369 gaps** today.
+ahead of, or behind, its code: **47 cards, 368 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -32,7 +32,7 @@ reads is not stored (`FSD/CSD5.md` §7.4), and `check_csd5.py` prints both count
 **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**41 of 106 cards are modelled**, with **1007 cases, 258 covered**.
+**41 of 106 cards are modelled**, with **1007 cases, 260 covered**.
 
 `draft` in the CSD/5 column is a whole-card draft: the card's screen is not built, so the gate
 cannot read it (the gate's tie to the code is the tags the Kotlin draws), and its three blocks
@@ -72,7 +72,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-033](CSD-033-network-peers.md) | The peers this node holds (the Peers tile) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-033-network-peers.yaml` |
 | [CSD-035](CSD-035-nodes.md) | Nodes (My things › This node › Nodes) | `building` | — | — | — | — | — | none yet |
 | [CSD-036](CSD-036-network-ops.md) | Network (My things › This node › Network) | `building` | yes | 55,868 | 20 | 0 | **14** | `testing/flows/drafts/csd-036-network-ops.yaml` |
-| [CSD-037](CSD-037-identity-management.md) | My keys (My things › Devices & keys) | `sketched` | yes | 3,226 | 11 | 0 | **11** | `testing/flows/csd-037-devices-and-keys.yaml` |
+| [CSD-037](CSD-037-identity-management.md) | My keys (My things › Devices & keys) | `sketched` | yes | 811 | 9 | 0 | **11** | `testing/flows/csd-037-devices-and-keys.yaml` |
 | [CSD-039](CSD-039-data.md) | Data (My things › Everything I shared › Data) | `building` | yes | 200,089 | 33 | 3 | **11** | `testing/flows/drafts/csd-039-data-erasure.yaml` |
 | [CSD-040](CSD-040-storage.md) | Storage (My things › Everything I shared › Storage) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-040-storage.yaml` |
 | [CSD-041](CSD-041-wise-authority.md) | Wise Authority (My things › Someone I trust) | `building` | — | — | — | — | **1** | none yet |
@@ -98,7 +98,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-069](CSD-069-accord-ceremony.md) | Accord Genesis Ceremony (six keys, three humans, one artifact) | `building` | — | — | — | — | **1** | `testing/flows/drafts/csd-069-accord-ceremony.yaml` |
 | [CSD-070](CSD-070-commons.md) | Commons (1-of-N to protect, m-of-n to undo — and eight distinct zeroes) | `building` | yes | 134,928 | 13 | 0 | — | none yet |
 | [CSD-071](CSD-071-audit.md) | Audit (one card, five homes, and one list) | `building` | — | — | — | — | — | none yet |
-| [CSD-080](CSD-080-startup.md) | Startup (the screen before there is a shell) | `building` | yes | 398 | 18 | 0 | **14** | none yet |
+| [CSD-080](CSD-080-startup.md) | Startup (the screen before there is a shell) | `building` | yes | 398 | 18 | 0 | **13** | none yet |
 | [CSD-081](CSD-081-login.md) | Login (the one door, and which one it is) | `building` | yes | 22,768 | 27 | 0 | **23** | `testing/flows/drafts/csd-081-login.yaml` |
 | [CSD-083](CSD-083-setup.md) | First run: You, Secure, Private, Your agent | `building` | yes | 1,068,240 | 19 | 8 | **6** | `testing/flows/drafts/` |
 | [CSD-084](CSD-084-server-connection.md) | Server connection (which node this client is talking to) | `building` | yes | 594 | 22 | 0 | **23** | none yet |
@@ -115,7 +115,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-100](CSD-100-household.md) | The household (the Family hub, on Family › Rules) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-100-household.yaml` |
 | [CSD-101](CSD-101-household-members.md) | Household members (the roster, on Family › People) | `testable` | yes | 9,372 | 47 | 0 | **13** | `testing/flows/drafts/csd-101-household-members.yaml` |
 | [CSD-102](CSD-102-communities.md) | Communities and affiliations: the community itself (Rules) | `building` | yes | 2,002,367 | 41 | 0 | **6** | `testing/flows/drafts/csd-102-communities.yaml` |
-| [CSD-103](CSD-103-community-roster-and-rooms.md) | A group's page: who is in it, and its invitations (every kind of group) | `building` | yes | 31,777 | 20 | 3 | **11** | `testing/flows/drafts/csd-103-community-roster.yaml` |
+| [CSD-103](CSD-103-community-roster-and-rooms.md) | A group's page: who is in it, and its invitations (every kind of group) | `building` | yes | 237,985 | 22 | 5 | **11** | `testing/flows/drafts/csd-103-community-roster.yaml` |
 | [CSD-104](CSD-104-key-verification.md) | Verify someone's key (the peer detail's short-code ceremony) | `building` | yes | 10,370 | 22 | 0 | **11** | `testing/flows/drafts/csd-104-key-verification.yaml` |
 | [CSD-105](CSD-105-trust-root.md) | This device's trust root (the Accord card's detail: posture, adopt a seed, un-trust) | `building` | — | — | — | — | **4** | `testing/flows/drafts/csd-105-trust-root.yaml` |
 | [CSD-106](CSD-106-membership-invites.md) | Invitations to a household or a community (nobody joins without saying yes) | `building` | yes | 24,178 | 30 | 0 | **9** | `testing/flows/drafts/csd-106-membership-invites.yaml` |

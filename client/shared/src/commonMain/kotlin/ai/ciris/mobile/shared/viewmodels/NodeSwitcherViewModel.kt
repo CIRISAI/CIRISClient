@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 // the node-switch mode re-derive (CIRISServer#390) needs the gate types back.
 import ai.ciris.mobile.shared.models.ClientMode
 import ai.ciris.mobile.shared.models.NodeProfile
+import ai.ciris.mobile.shared.models.brainUnconfiguredFrom
 import ai.ciris.mobile.shared.models.clientModeFrom
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.readTextFile
@@ -400,11 +401,16 @@ class NodeSwitcherViewModel(
      */
     private suspend fun deriveModeFor(baseUrl: String) {
         try {
-            val brainUnconfigured = runCatching {
+            // On a node that forwards the assistant's routes, the assistant's own SETUP in the folded
+            // health answers; elsewhere the setup status, as before (brainUnconfiguredFrom, CIRISClient#605).
+            val forwards = apiClient.getNodeCapabilities(baseUrl)
+                .hasFeature(ai.ciris.mobile.shared.models.capability.Capability.NODE_FORWARDS_AGENT_ROUTES)
+            val setupStatusUnconfigured = !forwards && runCatching {
                 val s = apiClient.getSetupStatus().data
                 s.setup_required && !s.has_env_file
             }.getOrDefault(false)
             var health = apiClient.getNodeHealth(baseUrl)
+            var brainUnconfigured = brainUnconfiguredFrom(forwards, health.cognitiveState, setupStatusUnconfigured)
             var probe = clientModeFrom(
                 health.cognitiveState, health.serviceCount,
                 health.agentFolded, health.agentReachable,
@@ -416,6 +422,7 @@ class NodeSwitcherViewModel(
                 polls++
                 runCatching { apiClient.getNodeHealth(baseUrl) }.onSuccess { nh ->
                     health = nh
+                    brainUnconfigured = brainUnconfiguredFrom(forwards, nh.cognitiveState, setupStatusUnconfigured)
                     probe = clientModeFrom(
                         nh.cognitiveState, nh.serviceCount,
                         nh.agentFolded, nh.agentReachable,

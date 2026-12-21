@@ -194,6 +194,10 @@ data class V62NoteRow(
      * live row they wrote in their own session, else empty (`message_json`).
      */
     @SerialName("viewer_ops") val viewerOps: List<String> = emptyList(),
+    /** `community` on v0.7.5 (`message_json`): a self room is a room. Drawn on the receipt as sent. */
+    @SerialName("cohort_scope") val cohortScope: String? = null,
+    /** The row's dimension (`message_json`, persist's envelope path `dimension`). Drawn on the receipt as sent. */
+    val dimension: String? = null,
 ) {
     /** `open` only when the body opened; an unopened row says why in [Note.detail]. */
     fun toNote(): Note = Note(
@@ -209,5 +213,7 @@ data class V62NoteRow(
         },
         detail = unopenedReason.orEmpty(),
         viewerOps = viewerOps,
+        cohortScope = cohortScope,
+        dimension = dimension,
     )
 }
