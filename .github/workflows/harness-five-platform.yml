@@ -102,7 +102,10 @@ jobs:
       # Empty on a schedule (no inputs): the gate, mode run. In mode scene the devices' destinations are the
       # spec's, and `target` is not read.
       mode: ${{ inputs.mode || 'run' }}
-      target: new_id
+      # The first run's destination: on a with-AI leg, the with-AI one (CIRISHarness platform_leg.py, "the consumer's
+      # with-AI destination"). Left at `new_id`, a `mock:llm` leg's first run answered No to the assistant (CSD-083
+      # `want`), so it filmed and tested none of it. A journey's own first run is its `owned_by`, not this.
+      target: ${{ inputs.model == 'mock:llm' && 'new_id_with_agent' || 'new_id' }}
       platforms: ${{ inputs.platforms || 'all' }}
       server: ${{ inputs.server_version || 'pin' }}
       client: pin
