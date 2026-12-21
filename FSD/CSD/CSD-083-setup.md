@@ -90,7 +90,11 @@ What the person can do on each step:
   client the traces question.
 * **Your agent.** Say whether they want an assistant. With Yes: CIRIS hosted AI, offered only to a
   person who signed in with Apple or Google (anyone else reads one sentence saying why it is
-  absent), or their own provider and key, with a test of the connection. The first provider
+  absent), or their own provider and key. Next checks that provider before it goes on (CIRISClient#600):
+  the wait is drawn with its bound and a way to stop waiting, and a key the provider rejects, an address
+  that does not answer, a model it does not have, a rate limit, an exhausted quota or anything else is
+  said at the step by its reason, with the provider's own words under it, and the step stays; turning
+  the assistant off stays the way through. Test runs the same check and moves nothing. The first provider
   offered is the device's own, and it is one of two different things, never both: where the device
   runs a model itself (a phone today), "On this device", with no key, no address and no model to
   type; anywhere else, "Ollama on this computer", a server the person runs, with an address and a
@@ -265,6 +269,9 @@ local:
               lives_while: "step = review or (step = agent and (provider != on_device or on_device_open) and (provider != local or server_offered))"}
   api_key:   {type: text, lives_while: "step in [agent, review] and provider = openai"}
   agent_open: {type: bool, lives_while: "step = agent"}
+  # Next asked for the check (CIRISClient#600): the step goes on by itself when the answer is `valid`. Test, or a changed
+  # answer, lets it go; a check Next did not ask moves nothing.
+  next_asked: {type: bool, lives_while: "step = agent"}
 reads:
   # GET /v1/auth/signin-state: which providers the node offers. `offered`: this phone's own provider is listed and the platform
   # has its native control. On desktop and the web there is none; the model reads that as `offered` false.
@@ -302,10 +309,20 @@ reads:
     of: []
     carries:
       on_device: {type: bool, facet: data}
-  # POST /v1/setup/validate-llm on the agent: a check of the provider, not a write.
+  # POST /v1/setup/validate-llm on the agent: a check of the provider, not a write. One real completion on the asked model
+  # (`max_tokens=1`), bounded by the agent with no retries: 10 s for a hosted provider, 30 s for a server the person runs
+  # (CIRISClient#600, the contract agreed with CIRISAgent). `failed` is no answer from the agent at all.
+  # `kind` is what the answer says. `valid`: that key and that model answered. `refused` is keyed on the answer's
+  # `reason` id, one line each: `key_rejected`, `not_reachable` (with the `host`), `model_not_found`, `rate_limited`,
+  # `quota`, and `other` with the provider's own words (`detail`) under it. An agent that sends no `reason` member is
+  # read as before: `valid` true is `valid`, false is `refused` with `other`, its `error` as the detail. The step gates
+  # on the member, never on the agent's version.
   test:
     via: {verb: POST, path: /v1/setup/validate-llm}
     of: [provider, api_key]
+    carries:
+      kind: {type: enum, values: [valid, refused], keyed_on: reason,
+             reasons: [key_rejected, not_reachable, model_not_found, rate_limited, quota, other]}
 writes:
   # The platform's own sign-in (Apple on iOS, Google on Android). The token is held on this device; nothing reaches the node.
   # Done is held; refused is the person cancelling; failed is the platform's error.
@@ -338,6 +355,9 @@ defs:
   on_device_open: "on_device_offered and on_device_enabled"
   server_offered:    "device = ok and not device.on_device"
   agent_ready: "want = no or (want = yes and (llm = hosted or (own_drawn and (provider in [on_device, local] or (provider = openai and api_key != blank)))))"
+  # The person's own provider is checked before the step goes on (CIRISClient#600); hosted AI and no assistant are not.
+  needs_check: "want = yes and own_drawn"
+  checked:     "test = ok and test.kind = valid"
 ```
 
 ```yaml csd:view
@@ -390,18 +410,29 @@ instances:
   # The first answer is the device's: `opt_setup_agent_provider.on_device` where `on_device_offered`, `.local` where `server_offered`,
   # never both (`provider` above). The line under it, what it gives and costs, is the Choice's `cost` slot keyed by the same
   # answer (`opt_setup_agent_provider__cost.on_device` or `.local`); no other answer has one.
-  - {id: agent_provider, primitive: Choice, var: provider, slots: [cost], present: "mode = agent and step = agent and own_drawn", on_change: [{drop: [test]}], was: opt_setup_agent_provider}
+  - {id: agent_provider, primitive: Choice, var: provider, slots: [cost], present: "mode = agent and step = agent and own_drawn", on_change: [{drop: [test]}, {set: {next_asked: false}}], was: opt_setup_agent_provider}
   # L5: the closed answer names its reason, beside it (`mobile.on_device_not_yet`, the answer's `unavailable` line): "Needs more
   # testing. Coming soon. For now, use your own API key with a provider (BYOK)." The answer itself refuses a press.
   - {id: agent_on_device_not_yet, primitive: FieldRow, present: "mode = agent and step = agent and own_drawn and on_device_offered and not on_device_enabled"}
   - {id: agent_providers, primitive: Chip, per: provider, present: "mode = agent and step = agent and own_drawn and provider = other_provider",
      was: [chip_setup_agent_providers, "${SetupTags.MORE_PROVIDERS}.$id"]}
-  - {id: agent_key, primitive: Field, var: api_key, present: "mode = agent and step = agent and own_drawn and provider = openai", on_change: [{drop: [test]}]}
+  - {id: agent_key, primitive: Field, var: api_key, present: "mode = agent and step = agent and own_drawn and provider = openai", on_change: [{drop: [test]}, {set: {next_asked: false}}]}
   # A server the person runs has an address and a model to type; a provider with a key has a model. The model on this device has
   # neither (`NEEDS_URL` leaves it out and the model field is skipped for it), so `on_device` is in neither guard.
   - {id: agent_base_url, primitive: Field, untracked: true, present: "mode = agent and step = agent and own_drawn and provider = local"}
   - {id: agent_model, primitive: Field, untracked: true, present: "mode = agent and step = agent and own_drawn and provider in [local, openai]"}
-  - {id: agent_test_result, primitive: FieldRow, of: test, present: "mode = agent and step = agent and own_drawn and test = ok"}
+  - {id: agent_test_result, primitive: FieldRow, of: test, present: "mode = agent and step = agent and own_drawn and test = ok and test.kind = valid"}
+  # The provider's models, read once after the check answered (a valid key, or a refused blank model): one chip per model,
+  # a pick fills the model field. The list is not modelled (section 2.3); the chips are drawn and not followed.
+  - {id: agent_models, primitive: Chip, per: model, present: "mode = agent and step = agent and own_drawn and test = ok",
+     was: [chip_setup_agent_models, "${SetupTags.MODELS}.${m.id}"]}
+  # The check while it runs: one line naming its bound (10 s, or 30 s for a server the person runs), and Stop waiting.
+  - {id: agent_check_wait, primitive: FieldRow, present: "mode = agent and step = agent and own_drawn and test = pending"}
+  # The answer that is not `valid`: the reason's line (`mobile.setup_agent_check_<reason>`), the provider's words under it,
+  # and that running without AI for now stays the way through. The step stays.
+  - {id: agent_check_refused, primitive: FieldRow, of: test, present: "mode = agent and step = agent and own_drawn and test = ok and test.kind = refused"}
+  # No answer from the agent within the bound: said apart from a refusal.
+  - {id: agent_check_failed, primitive: FieldRow, present: "mode = agent and step = agent and own_drawn and test = failed"}
   - {id: agent_traces, primitive: Choice, var: traces, present: "mode = agent and step = agent and trace_asked", was: opt_setup_agent_traces}
   - {id: agent_scored, primitive: Choice, var: scored, present: "mode = agent and step = agent and trace_asked and traces = yes", was: opt_setup_agent_scored}
   - {id: agent_adapters, primitive: Chip, per: adapter, of: adapters, present: "mode = agent and step = agent and agent_open and adapters = ok and adapters.any",
@@ -480,9 +511,18 @@ acts:
     present: "mode = agent and step = agent and own_drawn and provider in [on_device, local, openai]"
     enabled: "test != pending"
     reason: mobile.setup_testing
-    effect: [{ask: test}]
-  - {id: agent_next, present: "mode = agent and step = agent and agent_ready", effect: [{set: {step: review}}, {drop: [disclosure, adapters, test, device]}]}
+    effect: [{set: {next_asked: false}}, {ask: test}]
+  # Next on Your agent (CIRISClient#600). With nothing to check it goes on. With the person's own provider it goes on only
+  # once the check said `valid`; otherwise it asks the check and the step waits for it (`agent_go_on`).
+  - {id: agent_next, present: "mode = agent and step = agent and agent_ready and (not needs_check or checked)", effect: [{set: {step: review}}, {drop: [disclosure, adapters, test, device]}]}
+  - {id: agent_next_check, present: "mode = agent and step = agent and agent_ready and needs_check and not checked and test != pending", effect: [{set: {next_asked: true}}, {ask: test}]}
+  # While the check runs Next does nothing more: one check at a time.
+  - {id: agent_next_waiting, present: "mode = agent and step = agent and agent_ready and needs_check and test = pending", effect: []}
   - {id: agent_next_missing, present: "mode = agent and step = agent and not agent_ready", effect: []}
+  # The check Next asked said `valid`: the step goes on by itself. Not a control.
+  - {id: agent_go_on, present: "mode = agent and step = agent and next_asked and agent_ready and needs_check and checked", effect: [{set: {step: review}}, {drop: [disclosure, adapters, test, device]}]}
+  # Stop waiting: the check is let go, nothing was written, and the step stays as it was before Next.
+  - {id: agent_check_stop, present: "mode = agent and step = agent and own_drawn and test = pending", effect: [{set: {next_asked: false}}, {drop: [test]}]}
   - {id: agent_back, present: "mode = agent and step = agent", effect: [{set: {step: private}}, {drop: [disclosure, adapters, test, device]}]}
 ```
 
@@ -542,6 +582,18 @@ destinations check passes with no entry for any of them in `other_ends`.
   under "Another provider" with its address and model; the model does not follow the chips.
 * Test for the model on this device sends nothing and always reads that it works (gap
   `on-device-test-sends-nothing`); the model asks `test` for it as for any provider.
+* **The check Next runs** (CIRISClient#600). The model holds what the answer says (`test.kind`:
+  `valid`, or `refused` keyed on the answer's `reason`) and not the reason itself: each of the six
+  reasons is the same state, `agent_check_refused`, drawing its own line (`mobile.setup_agent_check_<reason>`),
+  and each is a case (`test.kind=refused:<reason>`). It does not hold the bound either: the wait
+  names it (10 s, or 30 s for a server the person runs, `llmCheckBoundSeconds`), and the client waits
+  five seconds more before it says no answer came (`test = failed`). The agent checks the model the
+  person named and refuses a blank one; the step then reads the provider's list
+  (`POST /v1/setup/list-models`, once, bounded at 30 s) so the person can pick, and it reads it after
+  Test's valid answer too. The list, drawn under the model field (`chip_setup_agent_models.<id>`, a
+  list that is not the provider's own says so), is not in the model: the field is drawn all along
+  and is the answer either way. A check whose answers changed while it ran is dropped; so is one the
+  person stops waiting for (`agent_check_stop`), and leaving the step lets it go.
 
 ### 2.3.1 The model on this device is closed (the owner's ruling, 2026-12-13)
 
@@ -644,7 +696,8 @@ so nothing has to be migrated.
 | the privacy options | `GET /v1/setup/options` | CIRISServer `src/setup_options.rs` | live; the contract is CSD-088 §3.1 |
 | what sharing traces grants, in the node's words | `GET /v1/setup/consent-disclosure` | CIRISServer `src/auth/bootstrap.rs`; CIRISAgent `routes/setup/providers.py` on a with-agent install | live |
 | what the assistant can use | `GET /v1/setup/adapters`, `GET /v1/setup/tool-disclosure` | CIRISAgent | live |
-| test the assistant's provider | `POST /v1/setup/validate-llm` | CIRISAgent | live |
+| test the assistant's provider: what Next asks before it goes on | `POST /v1/setup/validate-llm` | CIRISAgent | live. `reason`, `detail`, `host` and the bound (10 s hosted, 30 s a server the person runs, no retries) are the contract agreed in CIRISClient#600; an agent without `reason` is read by `valid` and `error` alone |
+| the provider's models, after a valid key or a refused blank model | `POST /v1/setup/list-models` | CIRISAgent | live; `source` says whether the list is the provider's own |
 | whether this device runs a model itself (`device.on_device`) | no route: the platform (`onDeviceModelOffered`); reported to a runner on the test server's `GET /state` as `onDeviceModel` | CIRISClient | live: true on Android and iOS, false elsewhere |
 | whether the model on this device may be picked | no route: `ON_DEVICE_INFERENCE_ENABLED` (`SetupRequest.kt`), the card's `on_device_enabled` | CIRISClient (the owner's ruling, 2026-12-13) | `false` everywhere: drawn disabled with `mobile.on_device_not_yet` (§2.3.1) |
 | everything Apply sends | CSD-147 §3 | | |
@@ -655,11 +708,12 @@ so nothing has to be migrated.
 | value | endpoint | owner | state |
 |---|---|---|---|
 | `getCredits` | `GET /v1/api/billing/credits` | CIRISAgent (front door) | called — `viewmodels/BillingViewModel.kt:239` |
-| `getSigninState` | `GET /v1/auth/signin-state` | CIRISServer | called — `viewmodels/SetupNode.kt:105` |
+| `getSigninState` | `GET /v1/auth/signin-state` | CIRISServer | called — `viewmodels/SetupNode.kt:138` |
 | `getSetupAdapters` | `GET /v1/setup/adapters` | CIRISAgent (front door) | called — `ui/screens/SetupScreen.kt:47` |
 | `getConsentDisclosure` | `GET /v1/setup/consent-disclosure` | CIRISAgent (front door) | called — `ui/screens/SetupScreen.kt:39` |
+| `listModels` | `POST /v1/setup/list-models` | CIRISAgent (front door) | called — `ui/screens/SetupScreen.kt:51` |
 | `setupOptionsRead`, `read` | `GET /v1/setup/options` | CIRISServer | called — `api/SetupOptionsApi.kt:27` |
-| `getOwnedNodes` | `GET /v1/setup/owned-nodes` | CIRISServer | called — `viewmodels/NodeSwitcherViewModel.kt:160` |
+| `getOwnedNodes` | `GET /v1/setup/owned-nodes` | CIRISServer | called — `viewmodels/NodeSwitcherViewModel.kt:165` |
 | `getSetupToolDisclosure` | `GET /v1/setup/tool-disclosure` | CIRISAgent (front door) | called — `ui/screens/SetupScreen.kt:49` |
 | `validateLlmConfiguration` | `POST /v1/setup/validate-llm` | CIRISAgent (front door) | called — `ui/screens/SetupScreen.kt:50` |
 | `listAdapters` | `GET /v1/system/adapters` | CIRISAgent (front door) | called — `viewmodels/AdaptersViewModel.kt:219` |
@@ -671,7 +725,10 @@ card runner: `python3 -m testing.gate.first_run plan new_id --mode node`, `plan 
 --mode agent` give the traces a run drives. (the under-18 refusal stays in the wizard and is no destination of the chain, so the runner has no plan for it; no run drives it on a node yet, and it is covered by `SetupWizardTest` and `SetupScreensTest`); each step a person takes is a tag
 the screens draw (`SetupTags`, and the parts' derived tags for Next and Back). The with-AI destination takes the
 provider the device can take with the fewest answers: a desktop's plan picks `agent_provider.local`, types no key, and
-the address and model fields are drawn; a phone's, told `--answers device.on_device=true`, never picks the closed
+the address and model fields are drawn. Next now asks `test` and goes on only on `valid` (CIRISClient#600), and the
+planner assumes that answer (`first_run.yaml` `node: CSD-083: test`); a leg whose agent answers otherwise stops at the
+step and says which reason. So a with-AI leg needs a check that passes: a server running at that address, or an agent
+whose `--mock-llm` answers the check as it answers the completion; a phone's, told `--answers device.on_device=true`, never picks the closed
 `agent_provider.on_device` (§2.3.1) and picks `agent_provider.openai`, typing the run's `api_key` text (a with-AI leg
 always has one: its secret, or `api_key=mock` on a mock leg, where the host's `--mock-llm` agent answers whatever the
 wizard wrote); with no key text a phone has no plan (`testing/test_csd083_on_device_provider.py`). A run is told which

@@ -281,12 +281,20 @@ enum class AddDeviceCancelOutcome {
 /**
  * Result of LLM validation test.
  * Source: POST /v1/setup/validate-llm
+ *
+ * [reason], [detail] and [host] are the members CIRISAgent adds (CIRISClient#600; null from an agent that does not send
+ * them, which is read as before: see [refusalReason]). [answered] is false when no answer came at all (no reply in the
+ * bound, or the request failed): CSD-083 `test = failed`, said apart from a refusal.
  */
 @Serializable
 data class LlmValidationResult(
     val valid: Boolean,
     val message: String,
-    val error: String? = null
+    val error: String? = null,
+    val reason: String? = null,
+    val detail: String? = null,
+    val host: String? = null,
+    val answered: Boolean = true,
 )
 
 /**

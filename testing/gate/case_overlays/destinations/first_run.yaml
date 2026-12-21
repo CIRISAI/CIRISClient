@@ -25,7 +25,10 @@ cards:
       CSD-093: "step = you and path = existing"
     # The reads the wizard makes as a step opens, and the form chosen for the person where there is no provider sign-in
     # (the card: "Not controls").
-    auto: [open_signin, open_options, open_disclosure, open_adapters, open_device, use_local, refuse_minor]
+    # `agent_go_on` is the step going on by itself once the check Next asked said `valid` (CIRISClient#600).
+    auto: [open_signin, open_options, open_disclosure, open_adapters, open_device, use_local, refuse_minor, agent_go_on]
+    # The provider check is the agent's (`POST /v1/setup/validate-llm` on its port): the case proxy cannot arm it.
+    agent_host: [test]
     # Acts that are a slot of a part and derive no tag of their own: the bar's Next and Back (StepFlow,
     # `step_<surface>_<step>__next.<step>`). Next is two or more acts on the card (it moves on, or it marks what is missing).
     drawn_by:
@@ -40,6 +43,8 @@ cards:
       private_next_review: step_setup_private__next.private
       private_back: step_setup_private__back.private
       agent_next: step_setup_agent__next.agent
+      agent_next_check: step_setup_agent__next.agent
+      agent_next_waiting: step_setup_agent__next.agent
       agent_next_missing: step_setup_agent__next.agent
       agent_back: step_setup_agent__back.agent
   CSD-147:
@@ -107,6 +112,10 @@ node:
     # record). Before the part, a phone leg that planned `new_id_with_agent` picked `agent_provider.local` and stopped
     # there (local iOS leg, 2026-12-14).
     device: {on_device: false}
+    # The provider check Next asks (CIRISClient#600) is the AGENT's answer: one real completion on the asked model. A
+    # with-AI leg plans the answer that lets the step go on; a leg whose agent answers otherwise stops at Your agent and
+    # names the reason drawn (`txt_setup_agent_check_refused`).
+    test: {kind: valid}
   CSD-093:
     # src/add_device.rs Progress on a fresh device: `idle` (resting) before anything is sent.
     join: {kind: resting, phase: dialling, code: false, person: false, node: none}

@@ -21,7 +21,7 @@
   "CSD-070": 13,
   "CSD-080": 18,
   "CSD-081": 27,
-  "CSD-083": 19,
+  "CSD-083": 27,
   "CSD-084": 22,
   "CSD-085": 27,
   "CSD-088": 0,
@@ -3776,6 +3776,8 @@
    "outcome": "ok",
    "confirm_before": false,
    "view_tags": [
+    "chip_setup_agent_models.<model>",
+    "txt_setup_agent_check_refused",
     "txt_setup_agent_test_result"
    ]
   },
@@ -3786,7 +3788,97 @@
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "txt_setup_agent_check_failed"
+   ]
+  },
+  {
+   "id": "CSD-083 test.kind=valid",
+   "card": "CSD-083",
+   "member": "test.kind",
+   "kind": "read",
+   "outcome": "valid",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_setup_agent_test_result"
+   ]
+  },
+  {
+   "id": "CSD-083 test.kind=refused",
+   "card": "CSD-083",
+   "member": "test.kind",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_setup_agent_check_refused"
+   ]
+  },
+  {
+   "id": "CSD-083 test.kind=refused:key_rejected",
+   "card": "CSD-083",
+   "member": "test.kind",
+   "kind": "read",
+   "outcome": "refused:key_rejected",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_setup_agent_check_refused"
+   ]
+  },
+  {
+   "id": "CSD-083 test.kind=refused:not_reachable",
+   "card": "CSD-083",
+   "member": "test.kind",
+   "kind": "read",
+   "outcome": "refused:not_reachable",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_setup_agent_check_refused"
+   ]
+  },
+  {
+   "id": "CSD-083 test.kind=refused:model_not_found",
+   "card": "CSD-083",
+   "member": "test.kind",
+   "kind": "read",
+   "outcome": "refused:model_not_found",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_setup_agent_check_refused"
+   ]
+  },
+  {
+   "id": "CSD-083 test.kind=refused:rate_limited",
+   "card": "CSD-083",
+   "member": "test.kind",
+   "kind": "read",
+   "outcome": "refused:rate_limited",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_setup_agent_check_refused"
+   ]
+  },
+  {
+   "id": "CSD-083 test.kind=refused:quota",
+   "card": "CSD-083",
+   "member": "test.kind",
+   "kind": "read",
+   "outcome": "refused:quota",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_setup_agent_check_refused"
+   ]
+  },
+  {
+   "id": "CSD-083 test.kind=refused:other",
+   "card": "CSD-083",
+   "member": "test.kind",
+   "kind": "read",
+   "outcome": "refused:other",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_setup_agent_check_refused"
+   ]
   },
   {
    "id": "CSD-083 signin_flow=done",
