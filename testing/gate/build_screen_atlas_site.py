@@ -22,7 +22,7 @@ from pathlib import Path
 #: Turn `nav_group_commons-layers` / `nav_epistemic_agent_settings` into words a
 #: designer reads, not tags an engineer greps.
 def label(tag: str) -> str:
-    for prefix in ("nav_group_", "nav_epistemic_", "nav_instrument_", "circle_", "tab_"):
+    for prefix in ("nav_group_", "nav_epistemic_", "nav_me_", "nav_more_", "destination_"):
         if tag.startswith(prefix):
             tag = tag[len(prefix):]
     return tag.replace("-", " ").replace("_", " ").title()
@@ -174,8 +174,8 @@ code{background:var(--bg);padding:1px 6px;border-radius:5px;font-size:12px}
   </main>
 </div>
 <script>
-const LBL = t => t.replace(/^(nav_(group|epistemic|instrument)_|circle_|tab_)/,'')
-  .replace(/^btn_my_things$/,'my things').replace(/[-_]/g,' ')
+const LBL = t => t.replace(/^(nav_(group|epistemic|me|more)_|destination_)/,'')
+  .replace(/[-_]/g,' ')
   .replace(/\\b\\w/g, c => c.toUpperCase());
 let DATA = null, CURRENT = null;
 
@@ -283,8 +283,8 @@ function addRow(box, name, S, kid){
   row.className = 'row' + (kid ? ' kid' : '') + (shot.ok ? '' : ' noshot');
   let tags = '';
   if (r.agent_only) tags += '<span class="tag">agent build</span>';
-  if (r.tab) tags += `<span class="tag">${r.tab} · ${(r.circles || []).length} circle${(r.circles || []).length === 1 ? '' : 's'}</span>`;
-  if (!r.tab && !r.instrument) tags += '<span class="tag orphan">flow</span>';
+  if (r.destination) tags += `<span class="tag">${r.destination}${r.entry ? ' · ' + r.entry : ''}</span>`;
+  if (!r.destination) tags += '<span class="tag orphan">flow</span>';
   row.innerHTML = `<span class="nm">${name}</span>${tags}`;
   if (shot.ok) row.onclick = () => { selectTab('screens'); show(shot); };
   box.appendChild(row);
@@ -292,40 +292,34 @@ function addRow(box, name, S, kid){
 
 function renderIA(){
   const st = DATA.structure; const m = document.getElementById('main');
-  if (!st || !st.circles){ m.innerHTML = '<p class="note">No structure in this manifest.</p>'; return; }
+  if (!st || !st.destinations){ m.innerHTML = '<p class="note">No structure in this manifest.</p>'; return; }
   const S = st.surfaces;
-  m.innerHTML = `<h2 style="font-size:15px;margin:0 0 6px">One tree: five circles × seven tabs, and five instruments</h2>
-    <p class="note" style="margin:0 0 14px">Since wave 1 a surface lives in exactly one place: a tab, for the
-    circles it applies to, or under an instrument behind My things. A cell with one card shows that
-    card directly; with several, a list; with none, the honest sentence for that circle.</p>`;
+  m.innerHTML = `<h2 style="font-size:15px;margin:0 0 6px">Five destinations, named for the task (CSD-149)</h2>
+    <p class="note" style="margin:0 0 14px">A surface lives in exactly one place: on Chats, People or Files, or
+    under one of Me's entries or More's rows. The circle is a label on each row and a filter over a list, never
+    a place a person goes to first.</p>`;
   const box = document.createElement('div'); box.className = 'ia';
-  const grid = document.createElement('div');
-  grid.style.cssText = 'display:grid;grid-template-columns:120px repeat(' + st.tabs.length + ',minmax(120px,1fr));gap:4px;font-size:12px;overflow-x:auto';
-  const cell = (html, cls) => { const d = document.createElement('div'); d.className = cls || ''; d.style.cssText = 'padding:6px 8px;border:1px solid var(--line);border-radius:6px;min-height:34px'; d.innerHTML = html; return d; };
-  grid.appendChild(cell('<b>circle</b>'));
-  for (const t of st.tabs) grid.appendChild(cell('<b>' + t + '</b>'));
-  for (const c of st.circles){
-    grid.appendChild(cell('<b>' + LBL('circle_' + c) + '</b>'));
-    for (const t of st.tabs){
-      const names = Object.entries(S).filter(([n, r]) => r.tab === t && (r.circles || []).includes(c)).map(([n]) => n).sort();
-      const inner = names.length ? names.map(n => { const sh = shotFor(n); return `<a href="#${n}" data-n="${n}" style="display:block;color:${sh.ok ? 'var(--accent)' : 'var(--muted)'}">${n}${S[n].agent_only ? ' <span class="tag">agent</span>' : ''}</a>`; }).join('') : '<span class="muted">— honest empty</span>';
-      const d = cell(inner);
-      d.querySelectorAll('a').forEach(a => a.onclick = ev => { ev.preventDefault(); const sh = shotFor(a.dataset.n); if (sh.ok){ selectTab('screens'); show(sh); } });
-      grid.appendChild(d);
+  for (const d of st.destinations){
+    const names = Object.entries(S).filter(([n, r]) => r.destination === d);
+    const h = document.createElement('div'); h.className = 'grp'; h.textContent = d + ' · ' + names.length; box.appendChild(h);
+    const entries = (st.entries || {})[d];
+    if (entries){
+      for (const e of entries){
+        const held = names.filter(([n, r]) => r.entry === e).map(([n]) => n);
+        if (!held.length) continue;
+        const row = document.createElement('div'); row.className = 'row';
+        row.innerHTML = `<span class="nm">${e}</span><span class="tag">${held.length} surface${held.length === 1 ? '' : 's'}</span>`;
+        box.appendChild(row);
+        for (const n of held) addRow(box, n, S, true);
+      }
+    } else {
+      for (const [n] of names) addRow(box, n, S, false);
     }
   }
-  box.appendChild(grid);
-  const h = document.createElement('div'); h.className = 'grp'; h.textContent = 'my things · ' + st.instruments.length + ' instruments'; box.appendChild(h);
-  for (const i of st.instruments){
-    const names = Object.entries(S).filter(([n, r]) => r.instrument === i).map(([n]) => n);
-    const row = document.createElement('div'); row.className = 'row';
-    row.innerHTML = `<span class="nm">${LBL('nav_instrument_' + i)}</span><span class="tag">${names.length} surface${names.length === 1 ? '' : 's'}</span>`;
-    box.appendChild(row);
-    for (const n of names) addRow(box, n, S, true);
-  }
-  if (st.unplaced && st.unplaced.length){
-    const u = document.createElement('div'); u.className = 'grp'; u.textContent = 'flows, not placed · ' + st.unplaced.length; box.appendChild(u);
-    for (const n of st.unplaced) addRow(box, n, S, false);
+  const rest = (st.no_row || []).concat(st.unplaced || []);
+  if (rest.length){
+    const u = document.createElement('div'); u.className = 'grp'; u.textContent = 'no row, or flows · ' + rest.length; box.appendChild(u);
+    for (const n of rest) addRow(box, n, S, false);
   }
   m.appendChild(box);
   const p = document.createElement('p'); p.className = 'note';

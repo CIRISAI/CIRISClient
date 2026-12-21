@@ -109,15 +109,15 @@ surface: provision-accord-holder
 screen: ProvisionAccordHolder
 ```
 
-`nav_map` derives `circle_global_commons -> tab_safety ->
-nav_epistemic_provision_accord_holder` — Everyone › Safety
-(`CirclesNav.kt:115`), beside the Accord card and the Constitutional card. It is
+`nav_map` derives `destination_more -> nav_more_rules ->
+nav_epistemic_provision_accord_holder` — More › rules (CSD-149 §2.7,
+`ShellEntry.MORE_RULES`), beside the Accord card and the Constitutional card. It is
 **also** reachable as a button from the Constitutional screen
 (`btn_open_provision_holder`, `ConstitutionalScreen.kt:302`), which is the entry
 a person actually takes: they are looking at a roster and want to join it.
 
 Two entries, one screen, one nav row — this is a case where the second entry is
-a shortcut into a placed surface rather than an orphan, and `CirclesNavTest`'s
+a shortcut into a placed surface rather than an orphan, and `ShellPlacementTest`'s
 no-orphans rule is satisfied by the placement.
 
 **Two doors on `POST /v1/accord/provision-holder`, and why they stay two.**

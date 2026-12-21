@@ -1,4 +1,4 @@
-# CSD-041 — Wise Authority (My things › Someone I trust)
+# CSD-041 — Wise Authority (More › decisions)
 
 **CSD**: CSD-041 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: the Locked Spec, wave 1
 **Flow**: unwritten — the tags below are the contract the flow will drive
@@ -33,8 +33,9 @@ surface: wise-authority
 screen: WiseAuthority
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_someone_i_trust ->
-nav_epistemic_wise_authority`. It is the instrument's only card.
+`nav_map` derives `destination_more -> nav_more_decisions ->
+nav_epistemic_wise_authority` (CSD-149 §2.7), agent-only there
+(`ShellEntry.MORE_DECISIONS`'s `agentOnly`): `/v1/wa/*` is the agent's alone.
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -228,8 +229,7 @@ whether they hold a seat; `POST /v1/wa/guidance` (`:503`) is unused.
 
 ## 4. Flow (how)
 
-Sign in on a node **with a brain**, as a seated WA; open My things › Someone I
-trust.
+Sign in on a node **with a brain**, as a seated WA; open More › decisions › Wise Authority.
 
 ```yaml
 expect:

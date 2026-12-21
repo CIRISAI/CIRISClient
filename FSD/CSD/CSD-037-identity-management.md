@@ -1,4 +1,4 @@
-# CSD-037 — My keys (My things › Devices & keys)
+# CSD-037 — My keys (Me › ID)
 
 **CSD**: CSD-037 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the Locked Spec, wave 1
 **Under the destinations shell**: this roster is the ID entry's (Me › ID). Approve a new device (CSD-094) and the held changes (CSD-095) are drawn on this page and on the page My devices opens on, CSD-133's (the client lead's decision of 2026-12-18, CSD-149 §6.3, 12; §2.11 there).
@@ -43,9 +43,9 @@ surface: identity-management
 screen: IdentityManagement
 ```
 
-On the old grid `nav_map` derives `btn_my_things -> nav_instrument_devices_keys ->
-nav_epistemic_identity_management`; in the destinations shell the page is Me › ID
-(CSD-149). Three roles on one page: the roster and eviction (on a device already
+`nav_map` derives `destination_me -> nav_me_id`: the page is Me › ID (CSD-149
+§2.7, §2.11), the entry's one card. (The deleted grid reached it through My
+things › Devices & keys, until CIRISClient#547.) Three roles on one page: the roster and eviction (on a device already
 enrolled), enrolling *this* device (on a new one), and the portable-ID repair path. On
 0.6 only the first can land (§2.4).
 
@@ -797,12 +797,11 @@ the session when there is one; the writes need the owner's session.
 | `hardware_attestation` rendering | already on the wire | CIRISClient | **decoded and not drawn** |
 | sign out of this device | `btn_logout` in the **This device** block: "Signed in on this device as {identity}", plus "via Google/Apple" or "with a password on this node" only when the client recorded the method at sign-in (`models/SignInMethod.kt`) | CIRISClient | **live**: there is no account in CIRIS, only identities, so sign-out lives with the identity it ends. In the destinations shell it opens the shell's confirm (§2.5); Settings keeps a second `btn_logout`, which CIRISAgent#1181's gate drives |
 | the node's half of signing out | `POST /v1/auth/logout` | CIRISServer (`src/auth/session.rs:1095-1122`, route `:1325`) | called by `SettingsViewModel.logout` after the stored session is cleared (CSD-022 §3): 204, or 401 `auth.session.missing_bearer` / `auth.session.invalid_token`; a failure is logged and the app lands on Login all the same |
-| sign out from My things (the old grid) | `btn_my_things_sign_out` in the My things sheet → ConfirmSheet `sheet_sign_out` (`btn_sign_out_confirm` / `_cancel`) with three facts: what is signed out (this device's sign-in; it is revoked, and the app forgets it) · what stays on this device (language and display settings, the devices added; identity, contacts, chats and files are kept) · how to sign back in (Login, the same way; resetting this device is on that screen) | CIRISClient | **live under `CIRIS_VARIANT_SHELL=circles` only** (test mode). It runs `auth/SignOut.kt`'s `SignOut`, the ONE sign-out: it stops the chat's polling, runs `SettingsViewModel.logout` (secure storage cleared by `clearSession`, then the node's logout route), drops the in-memory token, which is what resets consent, contacts and chat state in `CIRISApp`, and lands on Login. In the destinations shell, every person's app since CIRISClient#547, there is no My things, so both `btn_logout`s (Me › ID, Me › preferences) open this confirm first. Pinned: `SignOutOnEveryInstallTest` |
+| sign out from My things (the old grid, deleted in CIRISClient#547) | `btn_my_things_sign_out` in the My things sheet → ConfirmSheet `sheet_sign_out` (`btn_sign_out_confirm` / `_cancel`) with three facts: what is signed out (this device's sign-in; it is revoked, and the app forgets it) · what stays on this device (language and display settings, the devices added; identity, contacts, chats and files are kept) · how to sign back in (Login, the same way; resetting this device is on that screen) | CIRISClient | **gone with the grid** (CIRISClient#547). It ran `auth/SignOut.kt`'s `SignOut`, the ONE sign-out: it stops the chat's polling, runs `SettingsViewModel.logout` (secure storage cleared by `clearSession`, then the node's logout route), drops the in-memory token, which is what resets consent, contacts and chat state in `CIRISApp`, and lands on Login. The same confirm is what both `btn_logout`s (Me › ID, Me › preferences) open first. Pinned: `SignOutOnEveryInstallTest` |
 
 ## 4. Flow (how)
 
-Sign in on an enrolled device; open Me › ID (My things › Devices & keys › My keys on the old
-grid). The screen draws what its view model read last (§2.1), so press Refresh first.
+Sign in on an enrolled device; open Me › ID. The screen draws what its view model read last (§2.1), so press Refresh first.
 
 ```yaml
 expect:

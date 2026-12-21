@@ -146,3 +146,16 @@ so a fixture flow costs nothing more than `git mv`.
 | `csd-103-community-roster.yaml` | CSD-103 | CommunityRoster | CSD at `building`: two fields unconfirmed |
 | `csd-104-key-verification.yaml` | CSD-104 | NetworkPeerDetail | CSD at `building`: SAS fields proposed and unconfirmed |
 | `csd-105-trust-root.yaml` | CSD-105 | TrustRoot | CSD at `building`: `x_private:witnessed_head`, `x_private:seed_fingerprint` proposed and unconfirmed |
+
+## Retired with the grid (CIRISClient#547, phase 2)
+
+The grid of circles and tabs was deleted in phase 2 of CIRISClient#547, and the
+destinations shell (CSD-149) is the only shell. Three files here had their door
+on the grid alone. Each carries a `RETIRED WITH THE GRID` header and stays as
+the record; none is to be promoted.
+
+| file | its door on the grid | in the destinations shell |
+|---|---|---|
+| `csd-037-sign-out-from-my-things.yaml` | My things › Sign out | `testing/flows/csd-037-sign-out-from-me.yaml` (Me › ID, the same confirm) |
+| `csd-101-household-members.yaml` | Family › People › Household members | no door: no household is reachable (CSD-103 gap `households-on-this-page`, declared) |
+| `csd-102-two-person-chat.yaml` | Communities › Rules, "Your communities" | Chats: `testing/flows/csd-110-two-person-chat.yaml`; People's Groups half not written |

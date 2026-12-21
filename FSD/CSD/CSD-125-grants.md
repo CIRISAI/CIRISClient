@@ -57,7 +57,7 @@ screen: proposed:Grants
 
 Placement: My things › Files (grants over my content) and Communities and
 Businesses › Rules (grants over the affiliation's assets). The same screen, two
-scopes.
+scopes. (Proposed on the grid; to be re-placed by CSD-149 §2.7 when built.)
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0

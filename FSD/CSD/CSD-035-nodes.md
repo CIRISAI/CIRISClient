@@ -1,4 +1,4 @@
-# CSD-035 — Nodes (My things › This node › Nodes)
+# CSD-035 — Nodes (More › this device › Nodes)
 
 **CSD**: CSD-035 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: the Locked Spec, wave 1
 **Flow**: unwritten — the tags below are the contract the flow will drive
@@ -30,7 +30,7 @@ surface: nodes
 screen: ManageNodes
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_this_node ->
+`nav_map` derives `destination_more -> nav_more_device ->
 nav_epistemic_nodes`. The screen opens on the **graph** view and carries a
 graph ⇄ list toggle (`ManageNodesScreen.kt:145`); everything asserted below is
 the list view, because the graph has no per-vertex tags.
@@ -115,7 +115,7 @@ bodies draws, and the list is tagged with which one it is.
 
 ## 4. Flow (how)
 
-Sign in on a node; open My things › This node › Nodes; switch to the list view.
+Sign in on a node; open More › this device › Nodes; switch to the list view.
 
 ```yaml
 expect:
@@ -191,5 +191,5 @@ are **CSD-085** and **CSD-087**.
   of live bindings — so `ownership:responsible_party:node:v1` can leave
   `unconfirmed` and the CC 3.2 refusal can be drawn.
 * **Placement.** Correct. Nodes is infrastructure the person operates, not a
-  circle's business; This node is where CC 3.4.7.3's substrate/actor split puts
-  it.
+  circle's business; More › this device (CSD-149 §2.7) is where CC 3.4.7.3's
+  substrate/actor split puts it.

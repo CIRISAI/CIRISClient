@@ -22,7 +22,7 @@ steps:
   - step_id: write_a_note
     title: A note is written, so there is a file to ask about
     description: >-
-      Entry: circle_agent -> tab_chats -> nav_epistemic_notes (CSD-008). A note
+      Entry: destination_chats -> the notes row of the Chats list (CSD-008). A note
       is an unnamed text/plain row in the self room — a file the custody route
       answers for at cohort=self.
     requires:

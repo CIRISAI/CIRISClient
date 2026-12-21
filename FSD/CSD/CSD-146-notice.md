@@ -11,8 +11,7 @@ owner: CIRISClient
 ```
 
 > **What is built.** `notice_stop`, in the destinations shell's place for the notice
-> (CIRISClient#543), which every app draws since CIRISClient#547. The old grid of circles
-> and tabs, drawn only under the test-mode `CIRIS_VARIANT_SHELL=circles`, draws no notice. The other three kinds are declared in §2.1 with
+> (CIRISClient#543), the app's one shell since CIRISClient#547. The other three kinds are declared in §2.1 with
 > what each would read; none is drawn (§2.1, §6.3).
 
 ## 1. Mission (why)
@@ -212,8 +211,8 @@ the PR that builds this.
 
 * `NoticePlace.kt` draws `notice_stop` in the destinations shell's place for the
   notice, from row 1, with Resume through rows 2 and 3.
-* The old grid (`CIRIS_VARIANT_SHELL=circles`, test mode only, until phase 2 of
-  CIRISClient#547) draws no notice.
+* The old grid of circles and tabs, which drew no notice, was deleted in phase 2
+  of CIRISClient#547, so the notice's place is in every shell the app draws.
 * The halt and the ring are drawn by their own screens and banner, as before.
 
 ```yaml csd:code_gaps
@@ -240,12 +239,6 @@ the PR that builds this.
   code: 'every refusal and every failure is drawn with one sentence, not resumed and nothing changed'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/shell/NoticePlace.kt
   open_while: 'notice.stop.not_resumed'
-- id: notice-grid-draws-none
-  card: 'the notice is on every screen'
-  code: 'the notice is drawn in the destinations shell only; the old grid, drawn under the test-mode CIRIS_VARIANT_SHELL=circles until phase 2 of CIRISClient#547 deletes it, has no place for it'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/shell/CirclesShell.kt
-  open_while: 'fun CirclesShell\('
-  blocked_on: 'CIRISClient#385'
 ```
 
 ### 6.2 What the ruling leaves open (CSD-149 §6.3, 13)

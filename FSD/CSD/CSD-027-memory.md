@@ -27,9 +27,10 @@ surface: memory
 screen: Memory
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_this_node ->
-nav_epistemic_memory`. Listed as `agentOnly` (`CirclesNav.kt:154`) — **and
-that is wrong**: every route this screen calls is served by the node. See §6.
+`nav_map` derives `destination_more -> nav_more_device ->
+nav_epistemic_memory`. Not agent-only (`ShellEntry.MORE_DEVICE`), and that is
+right: every route this screen calls is served by the node. (This card found
+it listed as agent-only once; see §6.)
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -112,7 +113,7 @@ it. A person whose node refused the read is told their memory is empty.
 
 ## 4. Flow (how)
 
-Open My things → This node → Memory.
+Open More › this device › Memory.
 
 ```yaml
 expect:

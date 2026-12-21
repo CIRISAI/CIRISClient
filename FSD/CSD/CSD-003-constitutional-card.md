@@ -76,9 +76,10 @@ surface: constitutional
 screen: Constitutional
 ```
 
-`nav_map` derives `circle_global_commons -> tab_safety ->
-nav_epistemic_constitutional` — Everyone › Safety (`CirclesNav.kt:103`). Three
-cards share that tab, so the chain ends on the row. Clicking that row before its
+`nav_map` derives `destination_more -> nav_more_rules ->
+nav_epistemic_constitutional` — More › rules (CSD-149 §2.7,
+`ShellEntry.MORE_RULES`). Three cards share that row, so the chain ends on the
+card's row. Clicking that row before its
 tab is on screen would fail as "element not found", which on a safety surface is
 indistinguishable from a broken screen and is the worst possible confusion; the
 runner walks the chain.

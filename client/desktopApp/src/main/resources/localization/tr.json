@@ -1226,7 +1226,6 @@
     "files_details_type": "Tür",
     "files_details_fingerprint": "Parmak izi",
     "files_details_added": "Eklendi",
-    "add_device_contact_hint_6": "Diğer cihazınızda, Cihaz ekle'yi açın ve Yeni istekleri kabul et'i seçin. Bir kod ve bir QR kodu gösterir. QR kodu tarayın veya kodu buraya yapıştırın.",
     "add_device_contact_hint_7": "Diğer cihazınızda Cihaz ekle'yi açın ve Yeni istekleri kabul et'i seçin. Gösterilen QR kodunu tarayın veya kodunu buraya yapıştırın.",
     "add_device_send_self": "Bu cihaz tarayamıyorsa, diğer cihazınızdaki kodun yanındaki Paylaş veya Kopyala seçeneğini kullanarak kendinize gönderin, ardından Yapıştır'a basın.",
     "add_device_paste": "Yapıştır",
@@ -5219,43 +5218,11 @@
       "decisions": "Kararlar",
       "record": "Kayıt"
     },
-    "circle_sub": {
-      "agent": "yalnızca siz",
-      "family": "Aile",
-      "local_community": "yakınınızda, çok yakında",
-      "global_communities": "seçtiğiniz gruplar",
-      "global_commons": "kamu"
-    },
-    "circle_rule": {
-      "agent": "başka hiç kimse",
-      "family": "dışarıdaki herkesten gizli",
-      "local_community": "herkes bir şeyi durdurabilir; bunu yalnızca çoğunluk geri alabilir",
-      "global_communities": "aynı fren, daha kısa zaman aralıklarıyla",
-      "global_commons": "herkese açık ve çoğunlukla tek yönlü"
-    },
     "instrument": {
-      "devices_keys": "Cihazlar ve anahtarlar",
-      "everything_i_shared": "Paylaştığım her şey",
       "this_node": "Bu cihaz",
-      "someone_i_trust": "Güvendiğim biri",
       "help": "Yardım",
       "this_agent": "Bu yapay zeka asistanı"
     },
-    "empty": {
-      "files": "Bu çevrenin dosyalarında henüz bir şey yok. Oluşturduklarınız Sadece ben'de başlar ve yalnızca siz izin verdiğinizde dışarı çıkar.",
-      "chats": "Bu çevrede henüz sohbet yok.",
-      "people": "Bu çevrede henüz kimse yok.",
-      "safety": "Burada ilgilenilecek bir şey yok.",
-      "rules": "Bu çevre için kural belirlenmedi.",
-      "decisions": "Burada henüz karar verilecek bir şey yok.",
-      "record": "Bu çevrede henüz bir şey olmadı.",
-      "files_agent": "Burada henüz bir şey yok. Her şey buradan başlar ve burada hiçbir şey ilan edilmez.",
-      "decisions_agent": "Burada birlikte karar verecek kimse yok. Kararlar Aile'de başlar.",
-      "decisions_family": "Bir aile konuşarak karar verir. Burada oylanacak bir şey yok.",
-      "chats_agent": "Bu cihazda bir yapay zeka asistanı yok, bu nedenle konuşacak kimse yok. Bir tane kurun, onunla olan konuşmalarınız burada olacak.",
-      "local": "Yerel topluluk çok yakında geliyor. Sohbetler ve odalar Topluluklar içindedir."
-    },
-    "my_things": "Kendi şeylerim",
     "stop_everything": "Her şeyi durdur",
     "stop": {
       "title": "Her şey durdurulsun mu?",
@@ -5272,10 +5239,7 @@
       "stopped": "Yapay zeka asistanınız durdu. Başlatmak için uygulamayı tekrar açın.",
       "still_running": "Yapay zeka asistanınızdan durması istendi ve hâlâ yanıt veriyor. Çalışmaya devam ederse tekrar basın."
     },
-    "rail_open": "Yan paneli göster",
-    "rail_close": "Yan paneli gizle",
     "back": "Geri",
-    "instrument_line": "kendi şeyleriniz — bir çemberde değil",
     "destination": {
       "me": "Ben",
       "more": "Daha Fazla"
@@ -5911,11 +5875,7 @@
     "agent_mode_section": {
       "subtitle": "Bu yapay zeka asistanının federasyona katılma şeklini değiştir. Ağ ekranını yansıtır.",
       "title": "Yapay zeka asistanı ağ modu"
-    },
-    "brightness": "Parlaklık",
-    "brightness_dark": "Koyu",
-    "brightness_light": "Açık",
-    "brightness_system": "Sistem"
+    }
   },
   "settings_hide": "Gizle",
   "setup": {

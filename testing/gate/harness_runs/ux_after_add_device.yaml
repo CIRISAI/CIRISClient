@@ -1,23 +1,22 @@
-# SINCE CIRISClient#547 (0.6.16) THE APP DRAWS CSD-149'S DESTINATIONS SHELL. The grid this spec records is drawn
-# only under the test-mode variant CIRIS_VARIANT_SHELL=circles, so it runs as a recording with that variant: in CI as
-# an A/B whose arm B is the grid (`-f ab_variant=CIRIS_VARIANT_SHELL=circles`; read arm B's record), and on this Mac
-# with the variant in the environment (`CIRIS_VARIANT_SHELL=circles ciris-harness plan ...`, or local_ios
-# `--variant CIRIS_VARIANT_SHELL=circles`). Without it the app opens on Chats and the shell part plans that shell.
+# THE ONE SHELL (CIRISClient#547, phase 2). The add-a-device task on the destinations shell (CSD-149), the only shell
+# since the grid of circles and tabs was deleted: the approver reaches CSD-094 by Me, My devices (CSD-149 §2.11).
+# Copied from ux_before_add_device.yaml, the grid's "before", kept as a recording only in docs/ux-baseline/runs/.
+# The stills are named by act, so they land on the same moments under this shell.
 #
-# The UX refactor's acceptance task "add a second device", on the app as it is (CIRISClient#385, "Acceptance";
+# The UX refactor's acceptance task "add a second device" (CIRISClient#385, "Acceptance";
 # docs/ux-refactor-brief.md). A scene: a desktop makes a CIRIS ID, then a phone is added to it. The cards plan every
 # step (destination `new_id` on the desktop; destination and conversation `add_device` on the phone, approver
 # CSD-094, joiner CSD-083, CSD-093 and CSD-147, testing/gate/case_overlays/destinations/first_run.yaml). The beats
 # only say where the cuts fall.
 #
-#   python3 -m ciris_harness scene plan ux_before_add_device      # the beats and their steps, from the cards
-#   python3 -m ciris_harness scene run ux_before_add_device --devices devices.json   # on one machine
+#   python3 -m ciris_harness scene plan ux_after_add_device      # the beats and their steps, from the cards
+#   python3 -m ciris_harness scene run ux_after_add_device --devices devices.json   # on one machine
 #
 # Each device's name and owner label are `qa-<run>-<platform>-<device>`, set by the engine after `content` (so
 # `content` cannot change them). Off CI `--run` defaults to `scene-<8 hex>`, minted per run and printed, so two local
 # scenes never share a name or, on macOS, a keychain item (CIRISHarness#85, v0.14.0). A leg's run id is its Actions
 # run, so legs never share.
-#   gh workflow run harness-five-platform.yml -f mode=scene -f spec=ux_before_add_device \
+#   gh workflow run harness-five-platform.yml -f mode=scene -f spec=ux_after_add_device \
 #       -f platforms="linux android" -f capture=marketing -f duration_minutes=30
 #
 # `capture=marketing` is a scene's clips and stills together; `clips` or `stills` takes one of them. The recorded
@@ -32,7 +31,7 @@
 # client from arm B's tree; the plan is still made from the checkout's cards). A beat names an act of a card, so
 # cards with no such act are refused by resolve, by name, before any node starts.
 harness_run: 1
-scene: ux_before_add_device
+scene: ux_after_add_device
 says: "a person adds a phone to the CIRIS ID they made on a desktop"
 components: {server: pin, client: pin, agent: none}
 duration_minutes: 30
@@ -68,7 +67,7 @@ stills_floor: {minimum: 0.0025}
 stills:
   # NAMED BY ACT, NOT BY STEP NUMBER (CIRISHarness#74, v0.13.0): a dial asks the shell for CSD-094 and plans the
   # person's presses to it, so the steps before the approver move, and by a different number under each shell (three
-  # presses today, two under CSD-149's destinations shell). An act is taken after the first step on it, on that
+  # presses on the grid, two under CSD-149's destinations shell). An act is taken after the first step on it, on that
   # device, whichever arm planned the run (stills.after_matches); `end` is the device's last step, its sign-out at
   # the node, which leaves the app's screen as it is.
   - {name: owner_code, device: a, after: CSD-094.device_contact_code, mask: [{tag: "txt_identity_management_device_contact_code", why: "the contact code, new each run"}, {tag: "qr_identity_management_device_contact", why: "the contact code's QR, new each run"}], caption: "the desktop: the add-a-device window is open and the code is shown"}

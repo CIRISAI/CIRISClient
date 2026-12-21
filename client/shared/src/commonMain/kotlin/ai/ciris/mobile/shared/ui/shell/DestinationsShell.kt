@@ -20,7 +20,7 @@ import ai.ciris.mobile.shared.tag
 import ai.ciris.mobile.shared.ui.components.CIRISSignet
 import ai.ciris.mobile.shared.ui.glyphs.Glyph
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
-import ai.ciris.mobile.shared.ui.nav.CirclesNav
+import ai.ciris.mobile.shared.ui.nav.NavTags
 import ai.ciris.mobile.shared.ui.primitives.ItemRow
 import ai.ciris.mobile.shared.ui.theme.CirisShape
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
@@ -63,12 +63,12 @@ import androidx.compose.ui.unit.sp
  *
  * The top bar names the open destination and carries CSD-145's stop at its end, in every destination, in the same
  * place. Under it is the place of the conditions notice, empty here. The five destinations, always in the same order,
- * are a bottom bar on a compact window and a rail on a wide one, at the grid's breakpoint; nothing else differs between
+ * are a bottom bar on a compact window and a rail on a wide one (`LocalLayoutBand.rail`); nothing else differs between
  * the two but the one stated exception: on a compact window the bar gives way to a chat's composer (CIRISClient#186).
  * The rail cannot be put away (CSD-149 §6.3, 7).
  *
- * Today's screens are drawn inside it unchanged, placed by [destinationOf] (§2.7). The old grid (CirclesShell) is drawn
- * in its place only under the test-mode `CIRIS_VARIANT_SHELL=circles`, until phase 2 of CIRISClient#547 deletes it.
+ * Today's screens are drawn inside it, placed by [destinationOf] (§2.7). It is the only shell: the old grid of circles
+ * and tabs was deleted in phase 2 of CIRISClient#547.
  */
 @Composable
 internal fun DestinationsShell(
@@ -133,7 +133,7 @@ internal fun DestinationsShell(
     }
 }
 
-/** The destination's label key: the grid's tab names where they say the same, and Me and More (CSD-149 §2.2). */
+/** The destination's label key: the old grid's tab names where they say the same (`nav.tab.*`), and Me and More (CSD-149 §2.2). */
 internal fun destinationLabelKey(d: ShellDestination): String = when (d) {
     ShellDestination.CHATS -> "nav.tab.chats"
     ShellDestination.PEOPLE -> "nav.tab.people"
@@ -198,7 +198,7 @@ private fun TopBar(open: ShellDestination?, opened: String?, onStop: () -> Unit,
                 .clip(CirisShape.chip)
                 .background(t.danger.copy(alpha = 0.10f).compositeOver(t.ground))
                 .border(CirisShape.hairlineWidth, t.danger.copy(alpha = 0.45f).compositeOver(t.ground), CirisShape.chip)
-                .testableClickable(CirclesNav.STOP_TAG, localizedString("nav.stop_everything")) { onStop() }
+                .testableClickable(NavTags.STOP_TAG, localizedString("nav.stop_everything")) { onStop() }
                 .padding(horizontal = if (compact) 9.dp else 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -211,7 +211,7 @@ private fun TopBar(open: ShellDestination?, opened: String?, onStop: () -> Unit,
 
 /**
  * The rows a page draws as its last (CSD-149 §2.11, "An entry that opens on one card's page"): the entry's other
- * cards. Null on today's grid and on a page no entry opens on. The page that an entry opens on calls it where its
+ * cards. Null on a page no entry opens on. The page that an entry opens on calls it where its
  * own content ends; the frame draws nothing above the page.
  */
 internal val LocalShellPageRows = androidx.compose.runtime.staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
@@ -229,7 +229,7 @@ private fun PageRows(rows: List<NavSurface>, onOpen: (Screen) -> Unit) {
                 glyph = GlyphName.CIRCLE,
                 glyphTint = t.dim,
                 title = surfaceLabel(s),
-                tag = CirclesNav.navTag(s),
+                tag = NavTags.navTag(s),
                 onClick = { onOpen(surfaceToScreen(s)) },
             )
         }
@@ -388,8 +388,8 @@ internal fun DestinationPage(
 }
 
 /**
- * Which version of the app this device runs, on More › this device (CIRISClient#547): the line My things carries as
- * `shell_version`, here `txt_app_version`, so a person asked "which version are you on" can answer in either shell.
+ * Which version of the app this device runs, on More › this device (CIRISClient#547), `txt_app_version`, so a person
+ * asked "which version are you on" can answer. (The old grid's My things carried it as `shell_version`.)
  */
 @Composable
 internal fun AppVersionLine() {

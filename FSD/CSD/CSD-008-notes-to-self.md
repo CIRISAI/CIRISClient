@@ -27,10 +27,9 @@ surface: notes
 screen: Notes
 ```
 
-`nav_map` derives `circle_agent -> tab_chats -> nav_epistemic_notes`. It is
-placed in Just me on every build (`CirclesNav.kt`: no `agentOnly`), so with no
-agent attached Just me › Chats holds Notes alone; with one it holds Interact
-and Notes, and the shell lists them as rows.
+`nav_map` derives `destination_chats -> btn_community_chats_open_note.<room>`:
+notes to self is a row of the Chats list (CSD-110 §2.0; CSD-149 §2.7, §2.11),
+on every build, with an AI assistant attached or not.
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0

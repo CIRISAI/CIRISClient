@@ -29,8 +29,8 @@ surface: config
 screen: Config
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_this_node ->
-nav_epistemic_config`. Not `agentOnly`, and that is **correct**: `/v1/config`
+`nav_map` derives `destination_more -> nav_more_device ->
+nav_epistemic_config`. Not agent-only (`ShellEntry.MORE_DEVICE`), and that is **correct**: `/v1/config`
 is served by the node, so a bare node has real config to
 show. `ConfigScreen`'s own header comment already states the two-plane rule.
 
@@ -115,7 +115,7 @@ served by both hosts.
 
 ## 4. Flow (how)
 
-Open My things → This node → Config.
+Open More › this device › Config.
 
 ```yaml
 expect:

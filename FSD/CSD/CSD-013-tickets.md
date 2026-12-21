@@ -36,8 +36,8 @@ surface: tickets
 screen: Tickets
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_this_node ->
-nav_epistemic_tickets`. `agentOnly` (`CirclesNav.kt:154`) — **and that is the
+`nav_map` derives `destination_more -> nav_more_agent ->
+nav_epistemic_tickets` (`ShellEntry.MORE_AGENT`, every card of which is drawn only where an AI assistant is attached) — **and that is the
 placement this CSD disputes**, see §3.
 
 ```yaml csd:shows
@@ -155,7 +155,7 @@ coroutines, so its `catch` is dead and `isRefreshing` clears immediately; and
 
 ## 4. Flow (how)
 
-My things → This node → Tickets, on an agent that has handled a DSAR.
+More › the agent › Tickets, on an install whose AI assistant has handled a DSAR.
 
 ```yaml
 expect:

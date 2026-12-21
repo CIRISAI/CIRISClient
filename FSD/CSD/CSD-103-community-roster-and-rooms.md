@@ -69,13 +69,12 @@ no family kind to the rooms it founds, CSD-005 §2.1), so on 0.6 the page reads
 the community routes; a household's own routes are CSD-101's (§3 there),
 **0.6: pending (CIRISServer)**.
 
-In the destinations shell (CIRISClient#383; every app's since CIRISClient#547) the
-page is one group's: a group's row on People opens it for that group, and it
+In the shell (CIRISClient#383, #547) the page is one group's: a group's row on People opens it for that group, and it
 draws that group's section alone, with the group itself under its members:
 CSD-102's detail card for that group (its rule, roles, moderators, the change
 its rule is holding, Moderation and Leave), which is how a person reaches them
-in that shell (CIRISClient#547). Under the test-mode `CIRIS_VARIANT_SHELL=circles`
-the old grid's roster and Rules hub draw as before.
+in that shell (CIRISClient#547). The grid's roster of a whole tier and its
+Rules hub went with the grid (phase 2 of CIRISClient#547).
 
 * **One title (CSD-149 §2.1, 1).** The shell's top bar reads the group's name,
   once. The page draws no heading of its own: no "Members", and no second copy
@@ -85,19 +84,21 @@ the old grid's roster and Rules hub draw as before.
   (`mobile.group_page_late_note`) and "Who added whom isn't shown yet."
   (`mobile.group_page_history_note`), under the same two tags. Why each is so is
   below and in §2 (CIRISPersist#907, CIRISServer#650); the page does not name
-  them. Today's grid still draws the two older sentences, which do
-  (`packaging/check_issue_refs.py` holds them in its baseline).
+  them. Opened with no group (gap `one-group-per-page`), the page still draws
+  the two older sentences, which do (`packaging/check_issue_refs.py` holds them
+  in its baseline).
 * **A member's row shows a name, not a key.** The fragment of the key stays on
   a row only where it tells rows apart: the member has no name this device
   knows, or another member of the group has the same name
   (`rowsThatShowTheirKey`, the rule CSD-005 states for contacts). A member row
   has no details of its own, so on those rows the fragment is the only place
-  the key shows. Today's grid shows it on every row.
+  the key shows. Opened with no group, the page shows it on every row.
 
 It still reads the list
-(`GET /v1/communities`) and picks the group out of it. Without the variant the
-screen is the tier's roster: it lists every room of the circle it is opened in,
-each in its own section (gap `one-group-per-page`, which covers both).
+(`GET /v1/communities`) and picks the group out of it. Opened with no group (a
+screen resumed after its process was recreated), the screen is the tier's
+roster: every room of the tier, each in its own section (gap
+`one-group-per-page`, which covers both).
 
 **The Chats list moved to CSD-110.** This card's first edition also described
 `community-chats` and `affiliations-chats`. Those are `CommunityChatsScreen`,
@@ -249,8 +250,8 @@ number.
 
 The three blocks below are one group's page on a node of either edition, as the
 card says it is drawn (the page takes the group; decided 2026-12-18). The code
-still draws the tier's roster, every room in its own section (gap
-`one-group-per-page`). `packaging/check_csd5.py` walks every state they allow and checks the
+draws the group from the list read, and opened with no group the tier's roster
+(gap `one-group-per-page`). `packaging/check_csd5.py` walks every state they allow and checks the
 thirteen laws in each; the same model is `formal/csd5/CSD103.tla`. Where the
 code does not meet a law, the blocks draw what the card says is right and the
 difference is a `csd:code_gaps` entry below.
@@ -555,9 +556,9 @@ observed on a running node.** The exact shapes are §3.2.
 ```yaml csd:code_gaps
 - id: one-group-per-page
   card: 'the page takes one group and draws that group from GET /v1/communities/{community_id}: its members, its invitations, Invite or Add, Remove; a group the person is no longer in is `gone` (section 1, decided 2026-12-18, CSD-149 section 6.3, 11)'
-  code: 'in the destinations shell (every app''s since CIRISClient#547) the page is handed the group whose row on People opened it and draws that group alone, but from the list read (GET /v1/communities, filtered to the group), not from GET /v1/communities/{community_id}; a group the list no longer holds is drawn as gone, in the node''s sentence for community.not_found. The old grid (CIRIS_VARIANT_SHELL=circles, test mode only) hands it no group: CommunityRosterScreen then draws every room of its tier in its own section, each with its own add control. It closes when the grid is deleted and the page reads the one group'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
-  open_while: 'group = groupPage\.takeIf \{ shellIsDestinations\(\) \}'
+  code: 'the page is handed the group whose row on People opened it and draws that group alone, but from the list read (GET /v1/communities, filtered to the group), not from GET /v1/communities/{community_id}; a group the list no longer holds is drawn as gone, in the node''s sentence for community.not_found. Opened with no group (a screen resumed after the process was recreated), it draws every room of its tier in its own section, as the deleted grid''s page did'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
+  open_while: 'if \(group != null\) all\.filter \{ it\.communityId == group && !it\.isPair \}'
   blocked_on: 'CIRISClient#385'
 - id: chat-details-open-no-group-page
   card: 'a chat''s details offer its group''s page for every room the node does not call a pair, so a group of two reaches its members, rule and Leave from the chat (section 1; CIRISClient#523)'
@@ -573,9 +574,9 @@ observed on a running node.** The exact shapes are §3.2.
   blocked_on: 'CIRISClient#383'
 - id: households-on-this-page
   card: 'a household''s members and invitations are on this page, as every group''s are (section 1, decided 2026-12-14)'
-  code: 'a household''s members are their own card and screen (HouseholdMembers, CSD-101), in the People tab of Family'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/CirclesNav.kt
-  open_while: 'Placement\(NavSurface\.HouseholdMembers, Tab\.PEOPLE'
+  code: 'a household''s members are their own card and screen (HouseholdMembers, CSD-101), and no press of the shell reaches it: GET /v1/communities lists no household, so People draws no household row, and the grid''s Family › People that reached it was deleted (CIRISClient#547)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
+  open_while: 'Screen\.HouseholdMembers -> ai\.ciris\.mobile\.shared\.ui\.screens\.HouseholdMembersScreen\('
   blocked_on: 'CIRISClient#383'
 - id: roster-not-asked-drawn-as-loading
   card: 'before the rooms are asked for, the roster is in its own idle state; loading is only while a read is in flight (CSD/5 L3)'

@@ -28,8 +28,9 @@ surface: client-interface
 screen: VizSettings
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_this_node ->
-nav_epistemic_client_interface`. Listed as `agentOnly` (`CirclesNav.kt:155`).
+`nav_map` derives `destination_me -> nav_me_preferences ->
+nav_epistemic_client_interface` (CSD-149 §2.7: a preference of this device).
+Agent-only (`ShellEntry.ME_PREFERENCES`'s `agentOnly`).
 That is defensible but incompletely enforced — see §6.
 
 ```yaml csd:shows
@@ -116,7 +117,7 @@ the slider and asserts the background changed would assert nothing.
 
 ## 4. Flow (how)
 
-Open My things → This node → Interface.
+Open Me › preferences › Interface.
 
 ```yaml
 expect:

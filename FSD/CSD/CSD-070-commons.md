@@ -60,9 +60,9 @@ surface: commons
 screen: Commons
 ```
 
-`nav_map` derives `circle_global_commons -> tab_decisions ->
-nav_epistemic_commons` — Everyone › Decisions (`CirclesNav.kt:126`), beside
-Health & Reputation and the environment snapshot: *how the circle is doing and
+`nav_map` derives `destination_more -> nav_more_decisions ->
+nav_epistemic_commons` — More › decisions (CSD-149 §2.7, `ShellEntry.MORE_DECISIONS`),
+beside Health & Reputation and the environment snapshot: *how the circle is doing and
 what it is weighing.* Not under Rules and not under any settings surface,
 because `/v1/admin` and `/v1/mesh-config` are authority acting **on** a node and
 this is the commons acting on itself; one member is enough to raise a brake, and

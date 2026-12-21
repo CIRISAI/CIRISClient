@@ -1,7 +1,7 @@
 # CSD-095 — Changes to your devices (the self-key roster's held changes)
 
 **CSD**: CSD-095 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: CIRISServer#794 (CC 3.3.6.3), in CIRISServer#802 (`feat/multi-device-csd4`). The rule, the rows and the executor are persist's (`self_roster`, CIRISPersist v59.0.0)
-**Under the destinations shell**: this card is drawn on the page My devices opens on, CSD-133's, under CSD-094's card (the client lead's decision of 2026-12-18, CSD-149 §6.3, 12; §2.5 there: a held change to your devices waits under My devices). Built behind `CIRIS_VARIANT_SHELL=destinations` (CIRISClient#544): there `MyDevicesScreen` draws `SelfRosterCard`. On today's grid, the default, it sits on My keys.
+**In the shell**: this card is drawn on the page My devices opens on, CSD-133's, under CSD-094's card (the client lead's decision of 2026-12-18, CSD-149 §6.3, 12; §2.5 there: a held change to your devices waits under My devices). Built in CIRISClient#544 and every app's since CIRISClient#547: `MyDevicesScreen` draws `SelfRosterCard`. (On the deleted grid it sat on My keys.)
 **Pairs with**: CSD-094 (Approve a new device: on a 0.5.x node, from two devices its approval IS an add proposal; on 0.6 it is not, §3.1) · CSD-037 (My keys: the revoke on the roster IS an evict proposal) · CSD-093 (the new device, which waits while the add is held)
 **Flow**: unwritten. The quorum path (three keys) can be driven; the lone path cannot until persist's `W_self` seam ships (CIRISPersist#1111, §5). The server QA runs it on T10, three tests (§5)
 **Card**: `ui/screens/SelfRosterCard.kt` (`SelfRosterCard`, `RosterTags`), placed on `ui/screens/IdentityManagementScreen.kt` directly below the Approve card; `viewmodels/SelfRosterViewModel.kt`; wire `api/SelfRosterApi.kt` + `CIRISApiClient.{getRosterProposals,answerRosterProposal}`; shapes `models/federation/SelfRoster.kt`; tests `SelfRosterViewModelTest` (commonTest), `SelfRosterWireTest`, `RosterHeldWireTest.aHeldApprovalAnswers202AndIsHeldNotApproved` (desktopTest)
@@ -60,7 +60,7 @@ screen: IdentityManagement
 **Where it lives, decided by routes.** No other card calls `/v1/self/roster/*`,
 so it is not a duplicate. Its proposals are made by two
 existing controls, and it sits beside them on My keys
-(`btn_my_things -> nav_instrument_devices_keys -> nav_epistemic_identity_management`):
+(`destination_me -> nav_me_id`) and on My devices (`destination_me -> nav_me_devices`):
 CSD-094's Approve, and CSD-037's revoke on the roster. Neither control gets a
 new route. When the roster holds the change, the approval or the revoke IS the
 proposal (`:1413-1414`).
@@ -112,11 +112,12 @@ is in flight: `refresh()` stands down, a read already out is joined rather
 than raced, and a read that started before an answer is discarded rather than
 painted over it (the epoch). The answer re-reads once, after itself.
 
-**The badge.** Devices & keys (the My things row, the rail row) and the My
-Identity row under it carry a count of the pending changes this device can
-still answer: not proposed here, not answered here (`badge_nav_instrument_devices_keys`,
-`badge_nav_epistemic_identity_management`). It is as fresh as the last read,
-and opening My things reads again.
+**The badge.** The deleted grid's Devices & keys row (My things, the rail) and
+the My Identity row under it carried a count of the pending changes this device
+can still answer (`badge_nav_instrument_devices_keys`,
+`badge_nav_epistemic_identity_management`), until CIRISClient#547. The shell
+draws no such count yet: a held change waits on My devices, and Waiting for you
+is not built (CSD-149 gap `shell-waiting-for-you`).
 
 **A held release (CSD-037, CSD-133).** Releasing a device, or evicting it, with two or
 more roster keys is an evict proposal like any other. The row reads "Remove
@@ -232,9 +233,8 @@ The three blocks below are the card of changes as a function of one read, the
 person's answers and one confirm. `packaging/check_csd5.py` walks every state they
 allow and checks the thirteen laws in each (`FSD/CSD5.md`). The Kotlin it
 describes is `SelfRosterCard.kt` with its `RosterTags`; the card is placed on the
-My keys screen (`IdentityManagementScreen.kt`), which another card draws, and the
-badge on Devices & keys is drawn by the My things rows (CSD-037, CSD-133), so neither
-is modelled here.
+My keys screen (`IdentityManagementScreen.kt`) and on My devices
+(`MyDevicesScreen.kt`), which other cards draw, so neither is modelled here.
 
 **One model, both editions.** The list and the two answers are the same routes
 with the same members on 0.5.x (with #794) and on 0.6 (§3.1), so no part of the
@@ -585,7 +585,7 @@ approval is held, never Approved.
 
 **A real run (T10, the server session's harness).** Three nodes, the quorum
 path. The drive tags, in order, are:
-1. `btn_my_things` → `nav_instrument_devices_keys` → `nav_epistemic_identity_management`;
+1. `btn_my_things` → `nav_instrument_devices_keys` → `nav_epistemic_identity_management` (the deleted grid's path; today `destination_me` → `nav_me_devices`);
 2. `card_self_roster`;
 3. `self_roster_row_<id>`;
 4. `btn_self_roster_assent_<id>` → `btn_confirm_roster_answer_confirm`, read `text_self_roster_answer_outcome`;

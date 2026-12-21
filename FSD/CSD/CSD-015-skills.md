@@ -41,8 +41,8 @@ surface: skills
 screen: SkillStudio
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_this_node ->
-nav_epistemic_skills`. `agentOnly` (`CirclesNav.kt:155`) — correct: there is
+`nav_map` derives `destination_more -> nav_more_agent ->
+nav_epistemic_skills` (`ShellEntry.MORE_AGENT`, every card of which is drawn only where an AI assistant is attached) — correct: there is
 nothing to import a skill into on a bare node.
 
 **One card, two doors.** Importing a skill is one act — a skill crossing into
@@ -178,7 +178,7 @@ that nobody performed.
 
 ## 4. Flow (how)
 
-My things → This node → Skills. The held list loads first.
+More › the agent › Skills. The held list loads first.
 
 ```yaml
 expect:

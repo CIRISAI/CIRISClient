@@ -33,10 +33,10 @@ surface: users
 screen: Users
 ```
 
-`nav_map` derives `circle_global_communities -> tab_people ->
-nav_epistemic_users`. The tab holds two cards in that circle — Contacts (which
-IS the People tab everywhere) and this — so the chain ends on the row rather than
-the tab.
+`nav_map` derives `destination_more -> nav_more_device ->
+nav_epistemic_users`: CSD-149 §2.7 places it under More › this device, because
+it lists the sign-ins on this node, not the people in a circle. (The deleted
+grid put it in Communities › People beside Contacts, until CIRISClient#547.)
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -194,8 +194,8 @@ page 2; the OAuth avatars, which are third-party fetches.
   account on this node*, paged, searchable, with email addresses and last-login
   times — which is CC 2.1's "globally enumerable" roster, the thing the `listed`
   default exists to prevent, with no `listed` field on the wire to check.
-  **Recommended placement: My things › This node**, beside Account and
-  Adapters — it is an operator surface about one node's auth database, and CC
+  **Recommended placement: My things › This node** (done: CSD-149 §2.7 places
+  it under More › this device), beside Account and Adapters — it is an operator surface about one node's auth database, and CC
   4.4.3.2.8's distinction (a community gathers by interest, an affiliation by
   necessity) fits neither. Moving it also makes the People tab mean one thing in
   every circle, which is what the Locked Spec's seven-identical-tabs rule buys.

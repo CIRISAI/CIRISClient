@@ -2,7 +2,7 @@ csd: CSD-037
 flow: csd_037_devices_and_keys
 title: Devices & keys shows this device's sign-in setting, with the sentence that says who it protects against
 description: >-
-  CSD-037's identity screen (My things > Devices & keys > My keys), driven on
+  CSD-037's identity screen (Me > ID), driven on
   every leg. CIRISClient#407: "Require sign-in every time" is drawn under this
   device's sign-in on every platform, and on a computer whose node is on it it
   can be changed like a phone's (CSD-081 §4.1). Which way it reads depends on

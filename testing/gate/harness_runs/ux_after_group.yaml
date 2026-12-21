@@ -1,9 +1,8 @@
 # TASK 4 UNDER CSD-149'S SHELL: add someone to a group, from where the app opens (Chats; the destinations shell is
-# the app's default since CIRISClient#547). The same task as ux_before_group.yaml, by the path a person takes under that
+# the app's default since CIRISClient#547). The same task as docs/ux-baseline/runs/ux_before_group.yaml, by the path a person takes under that
 # shell: People, the group's row in its Groups section (CSD-005), and that group's page (CSD-103; CIRISClient#383).
 # The journey is `group_member_invited_destinations` (testing/gate/case_overlays/destinations/group_member_invited.yaml).
-# No variant is needed. A leg given CIRIS_VARIANT_SHELL=circles draws the old grid, and the run stops at its first
-# press, `destination_people`.
+# The destinations shell is the one shell since the grid was deleted (CIRISClient#547, phase 2); no variant.
 harness_run: 1
 run: ux_after_group
 says: "task 4 under the destinations shell: People, the group's row, and on the group's page invite a contact"

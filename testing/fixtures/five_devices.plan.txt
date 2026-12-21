@@ -25,187 +25,183 @@
  25  a: CSD-147  app  press run_privacy  [btn_setup_run_privacy]
  26  a: CSD-147  node options is done
  27  a: CSD-147  app  press auto_open  [btn_setup_auto_open]
- 28  a: shell  you  press btn_my_things (on the way to CSD-094)  [btn_my_things]
- 29  a: shell  you  press nav_instrument_devices_keys (on the way to CSD-094)  [nav_instrument_devices_keys]
- 30  a: shell  you  press nav_epistemic_identity_management (on the way to CSD-094)  [nav_epistemic_identity_management]
- 31  a: CSD-094  app  press device_poll  [btn_identity_management_device_poll]
- 32  a: CSD-094  node requests answered (kind=listed, any=false, open=false, phase=held)
- 33  a: CSD-094  you  press device_open (open_window done)  [btn_identity_management_device_open]
- 34  a: CSD-094  node requests answered (kind=listed, any=false, open=true, phase=held)
- 35  a: CSD-094  read     device_contact_code on a -> add_device.a.device_contact_code
- 36  b: CSD-083  app  press open_signin  [btn_setup_open_signin]
- 37  b: CSD-083  you  press you_add_device  [btn_setup_you_add_device]
- 38  b: CSD-093  app  press probe  [btn_add_device_probe]
- 39  b: CSD-093  node join answered (kind=resting, phase=dialling, code=false, person=false, node=none)
- 40  b: CSD-093  you  type name <- name='qa-{run}-android-b'  [input_add_device_name]
- 41  b: CSD-093  you  type contact <- add_device.a.device_contact_code  [input_add_device_contact]
- 42  b: CSD-093  you  press send  [btn_add_device_send]
- 43  b: CSD-093  node send is done
- 44  b: CSD-093  node join answered (kind=joined, phase=waiting, code=true, person=true, node=none)
- 45  a: CSD-094  agree    device_match on a and match on b draw the same text (both screens show the same number and words)
- 46  a: CSD-094  app  press device_poll  [btn_identity_management_device_poll]
- 47  a: CSD-094  node requests answered (kind=listed, any=true, open=true, phase=held)
- 48  a: CSD-094  you  press device_approve_open  [btn_identity_management_device_approve_open.<request>]
- 49  a: CSD-094  you  confirm device_approve (approve done)  [sheet_identity_management_device_approve__confirm]
- 50  a: CSD-094  node requests answered (kind=listed, any=true, open=true, phase=confirmed)
- 51  b: CSD-083  you  press you_next  [step_setup_you__next.you]
- 52  b: CSD-083  you  press secure_next  [step_setup_secure__next.secure]
- 53  b: CSD-083  app  press open_options  [btn_setup_open_options]
- 54  b: CSD-083  app  press open_disclosure  [btn_setup_open_disclosure]
- 55  b: CSD-083  you  pick private_visibility.only_added  [opt_setup_private_visibility.only_added]
- 56  b: CSD-083  you  press private_next_review  [step_setup_private__next.private]
- 57  b: CSD-147  hand-off: CSD-083 hands path=existing, age=unanswered, visibility=only_added, traces=unanswered, scored=unanswered, hardware=no, want=unanswered, signin=none, password=blank to CSD-147 (mode=node)
- 58  b: CSD-147  you  press review_apply  [step_setup_review__next.review]
- 59  b: CSD-147  app  press run_join  [btn_setup_run_join]
- 60  b: CSD-147  node join is done
- 61  b: CSD-147  app  press run_session  [btn_setup_run_session]
- 62  b: CSD-147  node session is done
- 63  b: CSD-147  app  press run_privacy  [btn_setup_run_privacy]
- 64  b: CSD-147  node options is done
- 65  b: CSD-147  app  press auto_open  [btn_setup_auto_open]
- 66  b: CSD-093  observe  which path a and b ended on (relayed or direct): an observation
- 67  a: shell  you  press btn_my_things (on the way to CSD-094)  [btn_my_things]
- 68  a: shell  you  press nav_instrument_devices_keys (on the way to CSD-094)  [nav_instrument_devices_keys]
- 69  a: shell  you  press nav_epistemic_identity_management (on the way to CSD-094)  [nav_epistemic_identity_management]
- 70  a: CSD-094  app  press device_poll  [btn_identity_management_device_poll]
- 71  a: CSD-094  node requests answered (kind=listed, any=false, open=false, phase=held)
- 72  a: CSD-094  you  press device_open (open_window done)  [btn_identity_management_device_open]
- 73  a: CSD-094  node requests answered (kind=listed, any=false, open=true, phase=held)
- 74  a: CSD-094  read     device_contact_code on a -> add_device.a.device_contact_code
- 75  c: CSD-083  app  press open_signin  [btn_setup_open_signin]
- 76  c: CSD-083  you  press you_add_device  [btn_setup_you_add_device]
- 77  c: CSD-093  app  press probe  [btn_add_device_probe]
- 78  c: CSD-093  node join answered (kind=resting, phase=dialling, code=false, person=false, node=none)
- 79  c: CSD-093  you  type name <- name='qa-{run}-ios-c'  [input_add_device_name]
- 80  c: CSD-093  you  type contact <- add_device.a.device_contact_code  [input_add_device_contact]
- 81  c: CSD-093  you  press send  [btn_add_device_send]
- 82  c: CSD-093  node send is done
- 83  c: CSD-093  node join answered (kind=joined, phase=waiting, code=true, person=true, node=none)
- 84  a: CSD-094  agree    device_match on a and match on c draw the same text (both screens show the same number and words)
- 85  a: CSD-094  app  press device_poll  [btn_identity_management_device_poll]
- 86  a: CSD-094  node requests answered (kind=listed, any=true, open=true, phase=held)
- 87  a: CSD-094  you  press device_approve_open  [btn_identity_management_device_approve_open.<request>]
- 88  a: CSD-094  you  confirm device_approve (approve done)  [sheet_identity_management_device_approve__confirm]
- 89  a: CSD-094  node requests answered (kind=listed, any=true, open=true, phase=confirmed)
- 90  c: CSD-083  you  press you_next  [step_setup_you__next.you]
- 91  c: CSD-083  you  press secure_next  [step_setup_secure__next.secure]
- 92  c: CSD-083  app  press open_options  [btn_setup_open_options]
- 93  c: CSD-083  app  press open_disclosure  [btn_setup_open_disclosure]
- 94  c: CSD-083  you  pick private_visibility.only_added  [opt_setup_private_visibility.only_added]
- 95  c: CSD-083  you  press private_next_review  [step_setup_private__next.private]
- 96  c: CSD-147  hand-off: CSD-083 hands path=existing, age=unanswered, visibility=only_added, traces=unanswered, scored=unanswered, hardware=no, want=unanswered, signin=none, password=blank to CSD-147 (mode=node)
- 97  c: CSD-147  you  press review_apply  [step_setup_review__next.review]
- 98  c: CSD-147  app  press run_join  [btn_setup_run_join]
- 99  c: CSD-147  node join is done
-100  c: CSD-147  app  press run_session  [btn_setup_run_session]
-101  c: CSD-147  node session is done
-102  c: CSD-147  app  press run_privacy  [btn_setup_run_privacy]
-103  c: CSD-147  node options is done
-104  c: CSD-147  app  press auto_open  [btn_setup_auto_open]
-105  c: CSD-093  observe  which path a and c ended on (relayed or direct): an observation
-106  a: shell  you  press btn_my_things (on the way to CSD-094)  [btn_my_things]
-107  a: shell  you  press nav_instrument_devices_keys (on the way to CSD-094)  [nav_instrument_devices_keys]
-108  a: shell  you  press nav_epistemic_identity_management (on the way to CSD-094)  [nav_epistemic_identity_management]
-109  a: CSD-094  app  press device_poll  [btn_identity_management_device_poll]
-110  a: CSD-094  node requests answered (kind=listed, any=false, open=false, phase=held)
-111  a: CSD-094  you  press device_open (open_window done)  [btn_identity_management_device_open]
-112  a: CSD-094  node requests answered (kind=listed, any=false, open=true, phase=held)
-113  a: CSD-094  read     device_contact_code on a -> add_device.a.device_contact_code
-114  d: CSD-083  app  press open_signin  [btn_setup_open_signin]
-115  d: CSD-083  you  press you_add_device  [btn_setup_you_add_device]
-116  d: CSD-093  app  press probe  [btn_add_device_probe]
-117  d: CSD-093  node join answered (kind=resting, phase=dialling, code=false, person=false, node=none)
-118  d: CSD-093  you  type name <- name='qa-{run}-macos-d'  [input_add_device_name]
-119  d: CSD-093  you  type contact <- add_device.a.device_contact_code  [input_add_device_contact]
-120  d: CSD-093  you  press send  [btn_add_device_send]
-121  d: CSD-093  node send is done
-122  d: CSD-093  node join answered (kind=joined, phase=waiting, code=true, person=true, node=none)
-123  a: CSD-094  agree    device_match on a and match on d draw the same text (both screens show the same number and words)
-124  a: CSD-094  app  press device_poll  [btn_identity_management_device_poll]
-125  a: CSD-094  node requests answered (kind=listed, any=true, open=true, phase=held)
-126  a: CSD-094  you  press device_approve_open  [btn_identity_management_device_approve_open.<request>]
-127  a: CSD-094  you  confirm device_approve (approve done)  [sheet_identity_management_device_approve__confirm]
-128  a: CSD-094  node requests answered (kind=listed, any=true, open=true, phase=confirmed)
-129  d: CSD-083  you  press you_next  [step_setup_you__next.you]
-130  d: CSD-083  you  press secure_next  [step_setup_secure__next.secure]
-131  d: CSD-083  app  press open_options  [btn_setup_open_options]
-132  d: CSD-083  app  press open_disclosure  [btn_setup_open_disclosure]
-133  d: CSD-083  you  pick private_visibility.only_added  [opt_setup_private_visibility.only_added]
-134  d: CSD-083  you  press private_next_review  [step_setup_private__next.private]
-135  d: CSD-147  hand-off: CSD-083 hands path=existing, age=unanswered, visibility=only_added, traces=unanswered, scored=unanswered, hardware=no, want=unanswered, signin=none, password=blank to CSD-147 (mode=node)
-136  d: CSD-147  you  press review_apply  [step_setup_review__next.review]
-137  d: CSD-147  app  press run_join  [btn_setup_run_join]
-138  d: CSD-147  node join is done
-139  d: CSD-147  app  press run_session  [btn_setup_run_session]
-140  d: CSD-147  node session is done
-141  d: CSD-147  app  press run_privacy  [btn_setup_run_privacy]
-142  d: CSD-147  node options is done
-143  d: CSD-147  app  press auto_open  [btn_setup_auto_open]
-144  d: CSD-093  observe  which path a and d ended on (relayed or direct): an observation
-145  a: shell  you  press btn_my_things (on the way to CSD-094)  [btn_my_things]
-146  a: shell  you  press nav_instrument_devices_keys (on the way to CSD-094)  [nav_instrument_devices_keys]
-147  a: shell  you  press nav_epistemic_identity_management (on the way to CSD-094)  [nav_epistemic_identity_management]
-148  a: CSD-094  app  press device_poll  [btn_identity_management_device_poll]
-149  a: CSD-094  node requests answered (kind=listed, any=false, open=false, phase=held)
-150  a: CSD-094  you  press device_open (open_window done)  [btn_identity_management_device_open]
-151  a: CSD-094  node requests answered (kind=listed, any=false, open=true, phase=held)
-152  a: CSD-094  read     device_contact_code on a -> add_device.a.device_contact_code
-153  e: CSD-083  app  press open_signin  [btn_setup_open_signin]
-154  e: CSD-083  you  press you_add_device  [btn_setup_you_add_device]
-155  e: CSD-093  app  press probe  [btn_add_device_probe]
-156  e: CSD-093  node join answered (kind=resting, phase=dialling, code=false, person=false, node=none)
-157  e: CSD-093  you  type name <- name='qa-{run}-windows-e'  [input_add_device_name]
-158  e: CSD-093  you  type contact <- add_device.a.device_contact_code  [input_add_device_contact]
-159  e: CSD-093  you  press send  [btn_add_device_send]
-160  e: CSD-093  node send is done
-161  e: CSD-093  node join answered (kind=joined, phase=waiting, code=true, person=true, node=none)
-162  a: CSD-094  agree    device_match on a and match on e draw the same text (both screens show the same number and words)
-163  a: CSD-094  app  press device_poll  [btn_identity_management_device_poll]
-164  a: CSD-094  node requests answered (kind=listed, any=true, open=true, phase=held)
-165  a: CSD-094  you  press device_approve_open  [btn_identity_management_device_approve_open.<request>]
-166  a: CSD-094  you  confirm device_approve (approve done)  [sheet_identity_management_device_approve__confirm]
-167  a: CSD-094  node requests answered (kind=listed, any=true, open=true, phase=confirmed)
-168  e: CSD-083  you  press you_next  [step_setup_you__next.you]
-169  e: CSD-083  you  press secure_next  [step_setup_secure__next.secure]
-170  e: CSD-083  app  press open_options  [btn_setup_open_options]
-171  e: CSD-083  app  press open_disclosure  [btn_setup_open_disclosure]
-172  e: CSD-083  you  pick private_visibility.only_added  [opt_setup_private_visibility.only_added]
-173  e: CSD-083  you  press private_next_review  [step_setup_private__next.private]
-174  e: CSD-147  hand-off: CSD-083 hands path=existing, age=unanswered, visibility=only_added, traces=unanswered, scored=unanswered, hardware=no, want=unanswered, signin=none, password=blank to CSD-147 (mode=node)
-175  e: CSD-147  you  press review_apply  [step_setup_review__next.review]
-176  e: CSD-147  app  press run_join  [btn_setup_run_join]
-177  e: CSD-147  node join is done
-178  e: CSD-147  app  press run_session  [btn_setup_run_session]
-179  e: CSD-147  node session is done
-180  e: CSD-147  app  press run_privacy  [btn_setup_run_privacy]
-181  e: CSD-147  node options is done
-182  e: CSD-147  app  press auto_open  [btn_setup_auto_open]
-183  e: CSD-093  observe  which path a and e ended on (relayed or direct): an observation
-184  a: CSD-007  navigate open Files in {'circle': 'self'} on a
-185  a: CSD-007  you  press refresh  [btn_files_refresh]
-186  a: CSD-007  node drive answered (refused=false, rows=false, withheld=false, limited=false)
-187  a: CSD-007  you  press add  [btn_files_add]
-188  a: CSD-007  node add is done
-189  a: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
-190  a: CSD-007  read     the key of file_row on a -> file_replicates.a.file_row
-191  b: CSD-007  navigate open Files in {'circle': 'self'} on b
-192  b: CSD-007  you  press refresh  [btn_files_refresh]
-193  b: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
-194  b: CSD-007  wait     file_row keyed file_replicates.a.file_row is drawn on b (within 600s)
-195  c: CSD-007  navigate open Files in {'circle': 'self'} on c
-196  c: CSD-007  you  press refresh  [btn_files_refresh]
-197  c: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
-198  c: CSD-007  wait     file_row keyed file_replicates.a.file_row is drawn on c (within 600s)
-199  d: CSD-007  navigate open Files in {'circle': 'self'} on d
-200  d: CSD-007  you  press refresh  [btn_files_refresh]
-201  d: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
-202  d: CSD-007  wait     file_row keyed file_replicates.a.file_row is drawn on d (within 600s)
-203  e: CSD-007  navigate open Files in {'circle': 'self'} on e
-204  e: CSD-007  you  press refresh  [btn_files_refresh]
-205  e: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
-206  e: CSD-007  wait     file_row keyed file_replicates.a.file_row is drawn on e (within 600s)
-207  a: -  signout  sign a out (POST /v1/auth/logout); what stays on the network is listed in card_reach.py
-208  b: -  signout  sign b out (POST /v1/auth/logout); what stays on the network is listed in card_reach.py
-209  c: -  signout  sign c out (POST /v1/auth/logout); what stays on the network is listed in card_reach.py
-210  d: -  signout  sign d out (POST /v1/auth/logout); what stays on the network is listed in card_reach.py
-211  e: -  signout  sign e out (POST /v1/auth/logout); what stays on the network is listed in card_reach.py
+ 28  a: shell  you  press destination_me (on the way to CSD-094)  [destination_me]
+ 29  a: shell  you  press nav_me_devices (on the way to CSD-094)  [nav_me_devices]
+ 30  a: CSD-094  app  press device_poll  [btn_identity_management_device_poll]
+ 31  a: CSD-094  node requests answered (kind=listed, any=false, open=false, phase=held)
+ 32  a: CSD-094  you  press device_open (open_window done)  [btn_identity_management_device_open]
+ 33  a: CSD-094  node requests answered (kind=listed, any=false, open=true, phase=held)
+ 34  a: CSD-094  read     device_contact_code on a -> add_device.a.device_contact_code
+ 35  b: CSD-083  app  press open_signin  [btn_setup_open_signin]
+ 36  b: CSD-083  you  press you_add_device  [btn_setup_you_add_device]
+ 37  b: CSD-093  app  press probe  [btn_add_device_probe]
+ 38  b: CSD-093  node join answered (kind=resting, phase=dialling, code=false, person=false, node=none)
+ 39  b: CSD-093  you  type name <- name='qa-{run}-android-b'  [input_add_device_name]
+ 40  b: CSD-093  you  type contact <- add_device.a.device_contact_code  [input_add_device_contact]
+ 41  b: CSD-093  you  press send  [btn_add_device_send]
+ 42  b: CSD-093  node send is done
+ 43  b: CSD-093  node join answered (kind=joined, phase=waiting, code=true, person=true, node=none)
+ 44  a: CSD-094  agree    device_match on a and match on b draw the same text (both screens show the same number and words)
+ 45  a: CSD-094  app  press device_poll  [btn_identity_management_device_poll]
+ 46  a: CSD-094  node requests answered (kind=listed, any=true, open=true, phase=held)
+ 47  a: CSD-094  you  press device_approve_open  [btn_identity_management_device_approve_open.<request>]
+ 48  a: CSD-094  you  confirm device_approve (approve done)  [sheet_identity_management_device_approve__confirm]
+ 49  a: CSD-094  node requests answered (kind=listed, any=true, open=true, phase=confirmed)
+ 50  b: CSD-083  you  press you_next  [step_setup_you__next.you]
+ 51  b: CSD-083  you  press secure_next  [step_setup_secure__next.secure]
+ 52  b: CSD-083  app  press open_options  [btn_setup_open_options]
+ 53  b: CSD-083  app  press open_disclosure  [btn_setup_open_disclosure]
+ 54  b: CSD-083  you  pick private_visibility.only_added  [opt_setup_private_visibility.only_added]
+ 55  b: CSD-083  you  press private_next_review  [step_setup_private__next.private]
+ 56  b: CSD-147  hand-off: CSD-083 hands path=existing, age=unanswered, visibility=only_added, traces=unanswered, scored=unanswered, hardware=no, want=unanswered, signin=none, password=blank to CSD-147 (mode=node)
+ 57  b: CSD-147  you  press review_apply  [step_setup_review__next.review]
+ 58  b: CSD-147  app  press run_join  [btn_setup_run_join]
+ 59  b: CSD-147  node join is done
+ 60  b: CSD-147  app  press run_session  [btn_setup_run_session]
+ 61  b: CSD-147  node session is done
+ 62  b: CSD-147  app  press run_privacy  [btn_setup_run_privacy]
+ 63  b: CSD-147  node options is done
+ 64  b: CSD-147  app  press auto_open  [btn_setup_auto_open]
+ 65  b: CSD-093  observe  which path a and b ended on (relayed or direct): an observation
+ 66  a: shell  you  press destination_me (on the way to CSD-094)  [destination_me]
+ 67  a: shell  you  press nav_me_devices (on the way to CSD-094)  [nav_me_devices]
+ 68  a: CSD-094  app  press device_poll  [btn_identity_management_device_poll]
+ 69  a: CSD-094  node requests answered (kind=listed, any=false, open=false, phase=held)
+ 70  a: CSD-094  you  press device_open (open_window done)  [btn_identity_management_device_open]
+ 71  a: CSD-094  node requests answered (kind=listed, any=false, open=true, phase=held)
+ 72  a: CSD-094  read     device_contact_code on a -> add_device.a.device_contact_code
+ 73  c: CSD-083  app  press open_signin  [btn_setup_open_signin]
+ 74  c: CSD-083  you  press you_add_device  [btn_setup_you_add_device]
+ 75  c: CSD-093  app  press probe  [btn_add_device_probe]
+ 76  c: CSD-093  node join answered (kind=resting, phase=dialling, code=false, person=false, node=none)
+ 77  c: CSD-093  you  type name <- name='qa-{run}-ios-c'  [input_add_device_name]
+ 78  c: CSD-093  you  type contact <- add_device.a.device_contact_code  [input_add_device_contact]
+ 79  c: CSD-093  you  press send  [btn_add_device_send]
+ 80  c: CSD-093  node send is done
+ 81  c: CSD-093  node join answered (kind=joined, phase=waiting, code=true, person=true, node=none)
+ 82  a: CSD-094  agree    device_match on a and match on c draw the same text (both screens show the same number and words)
+ 83  a: CSD-094  app  press device_poll  [btn_identity_management_device_poll]
+ 84  a: CSD-094  node requests answered (kind=listed, any=true, open=true, phase=held)
+ 85  a: CSD-094  you  press device_approve_open  [btn_identity_management_device_approve_open.<request>]
+ 86  a: CSD-094  you  confirm device_approve (approve done)  [sheet_identity_management_device_approve__confirm]
+ 87  a: CSD-094  node requests answered (kind=listed, any=true, open=true, phase=confirmed)
+ 88  c: CSD-083  you  press you_next  [step_setup_you__next.you]
+ 89  c: CSD-083  you  press secure_next  [step_setup_secure__next.secure]
+ 90  c: CSD-083  app  press open_options  [btn_setup_open_options]
+ 91  c: CSD-083  app  press open_disclosure  [btn_setup_open_disclosure]
+ 92  c: CSD-083  you  pick private_visibility.only_added  [opt_setup_private_visibility.only_added]
+ 93  c: CSD-083  you  press private_next_review  [step_setup_private__next.private]
+ 94  c: CSD-147  hand-off: CSD-083 hands path=existing, age=unanswered, visibility=only_added, traces=unanswered, scored=unanswered, hardware=no, want=unanswered, signin=none, password=blank to CSD-147 (mode=node)
+ 95  c: CSD-147  you  press review_apply  [step_setup_review__next.review]
+ 96  c: CSD-147  app  press run_join  [btn_setup_run_join]
+ 97  c: CSD-147  node join is done
+ 98  c: CSD-147  app  press run_session  [btn_setup_run_session]
+ 99  c: CSD-147  node session is done
+100  c: CSD-147  app  press run_privacy  [btn_setup_run_privacy]
+101  c: CSD-147  node options is done
+102  c: CSD-147  app  press auto_open  [btn_setup_auto_open]
+103  c: CSD-093  observe  which path a and c ended on (relayed or direct): an observation
+104  a: shell  you  press destination_me (on the way to CSD-094)  [destination_me]
+105  a: shell  you  press nav_me_devices (on the way to CSD-094)  [nav_me_devices]
+106  a: CSD-094  app  press device_poll  [btn_identity_management_device_poll]
+107  a: CSD-094  node requests answered (kind=listed, any=false, open=false, phase=held)
+108  a: CSD-094  you  press device_open (open_window done)  [btn_identity_management_device_open]
+109  a: CSD-094  node requests answered (kind=listed, any=false, open=true, phase=held)
+110  a: CSD-094  read     device_contact_code on a -> add_device.a.device_contact_code
+111  d: CSD-083  app  press open_signin  [btn_setup_open_signin]
+112  d: CSD-083  you  press you_add_device  [btn_setup_you_add_device]
+113  d: CSD-093  app  press probe  [btn_add_device_probe]
+114  d: CSD-093  node join answered (kind=resting, phase=dialling, code=false, person=false, node=none)
+115  d: CSD-093  you  type name <- name='qa-{run}-macos-d'  [input_add_device_name]
+116  d: CSD-093  you  type contact <- add_device.a.device_contact_code  [input_add_device_contact]
+117  d: CSD-093  you  press send  [btn_add_device_send]
+118  d: CSD-093  node send is done
+119  d: CSD-093  node join answered (kind=joined, phase=waiting, code=true, person=true, node=none)
+120  a: CSD-094  agree    device_match on a and match on d draw the same text (both screens show the same number and words)
+121  a: CSD-094  app  press device_poll  [btn_identity_management_device_poll]
+122  a: CSD-094  node requests answered (kind=listed, any=true, open=true, phase=held)
+123  a: CSD-094  you  press device_approve_open  [btn_identity_management_device_approve_open.<request>]
+124  a: CSD-094  you  confirm device_approve (approve done)  [sheet_identity_management_device_approve__confirm]
+125  a: CSD-094  node requests answered (kind=listed, any=true, open=true, phase=confirmed)
+126  d: CSD-083  you  press you_next  [step_setup_you__next.you]
+127  d: CSD-083  you  press secure_next  [step_setup_secure__next.secure]
+128  d: CSD-083  app  press open_options  [btn_setup_open_options]
+129  d: CSD-083  app  press open_disclosure  [btn_setup_open_disclosure]
+130  d: CSD-083  you  pick private_visibility.only_added  [opt_setup_private_visibility.only_added]
+131  d: CSD-083  you  press private_next_review  [step_setup_private__next.private]
+132  d: CSD-147  hand-off: CSD-083 hands path=existing, age=unanswered, visibility=only_added, traces=unanswered, scored=unanswered, hardware=no, want=unanswered, signin=none, password=blank to CSD-147 (mode=node)
+133  d: CSD-147  you  press review_apply  [step_setup_review__next.review]
+134  d: CSD-147  app  press run_join  [btn_setup_run_join]
+135  d: CSD-147  node join is done
+136  d: CSD-147  app  press run_session  [btn_setup_run_session]
+137  d: CSD-147  node session is done
+138  d: CSD-147  app  press run_privacy  [btn_setup_run_privacy]
+139  d: CSD-147  node options is done
+140  d: CSD-147  app  press auto_open  [btn_setup_auto_open]
+141  d: CSD-093  observe  which path a and d ended on (relayed or direct): an observation
+142  a: shell  you  press destination_me (on the way to CSD-094)  [destination_me]
+143  a: shell  you  press nav_me_devices (on the way to CSD-094)  [nav_me_devices]
+144  a: CSD-094  app  press device_poll  [btn_identity_management_device_poll]
+145  a: CSD-094  node requests answered (kind=listed, any=false, open=false, phase=held)
+146  a: CSD-094  you  press device_open (open_window done)  [btn_identity_management_device_open]
+147  a: CSD-094  node requests answered (kind=listed, any=false, open=true, phase=held)
+148  a: CSD-094  read     device_contact_code on a -> add_device.a.device_contact_code
+149  e: CSD-083  app  press open_signin  [btn_setup_open_signin]
+150  e: CSD-083  you  press you_add_device  [btn_setup_you_add_device]
+151  e: CSD-093  app  press probe  [btn_add_device_probe]
+152  e: CSD-093  node join answered (kind=resting, phase=dialling, code=false, person=false, node=none)
+153  e: CSD-093  you  type name <- name='qa-{run}-windows-e'  [input_add_device_name]
+154  e: CSD-093  you  type contact <- add_device.a.device_contact_code  [input_add_device_contact]
+155  e: CSD-093  you  press send  [btn_add_device_send]
+156  e: CSD-093  node send is done
+157  e: CSD-093  node join answered (kind=joined, phase=waiting, code=true, person=true, node=none)
+158  a: CSD-094  agree    device_match on a and match on e draw the same text (both screens show the same number and words)
+159  a: CSD-094  app  press device_poll  [btn_identity_management_device_poll]
+160  a: CSD-094  node requests answered (kind=listed, any=true, open=true, phase=held)
+161  a: CSD-094  you  press device_approve_open  [btn_identity_management_device_approve_open.<request>]
+162  a: CSD-094  you  confirm device_approve (approve done)  [sheet_identity_management_device_approve__confirm]
+163  a: CSD-094  node requests answered (kind=listed, any=true, open=true, phase=confirmed)
+164  e: CSD-083  you  press you_next  [step_setup_you__next.you]
+165  e: CSD-083  you  press secure_next  [step_setup_secure__next.secure]
+166  e: CSD-083  app  press open_options  [btn_setup_open_options]
+167  e: CSD-083  app  press open_disclosure  [btn_setup_open_disclosure]
+168  e: CSD-083  you  pick private_visibility.only_added  [opt_setup_private_visibility.only_added]
+169  e: CSD-083  you  press private_next_review  [step_setup_private__next.private]
+170  e: CSD-147  hand-off: CSD-083 hands path=existing, age=unanswered, visibility=only_added, traces=unanswered, scored=unanswered, hardware=no, want=unanswered, signin=none, password=blank to CSD-147 (mode=node)
+171  e: CSD-147  you  press review_apply  [step_setup_review__next.review]
+172  e: CSD-147  app  press run_join  [btn_setup_run_join]
+173  e: CSD-147  node join is done
+174  e: CSD-147  app  press run_session  [btn_setup_run_session]
+175  e: CSD-147  node session is done
+176  e: CSD-147  app  press run_privacy  [btn_setup_run_privacy]
+177  e: CSD-147  node options is done
+178  e: CSD-147  app  press auto_open  [btn_setup_auto_open]
+179  e: CSD-093  observe  which path a and e ended on (relayed or direct): an observation
+180  a: CSD-007  navigate open Files in {'circle': 'self'} on a
+181  a: CSD-007  you  press refresh  [btn_files_refresh]
+182  a: CSD-007  node drive answered (refused=false, rows=false, withheld=false, limited=false)
+183  a: CSD-007  you  press add  [btn_files_add]
+184  a: CSD-007  node add is done
+185  a: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
+186  a: CSD-007  read     the key of file_row on a -> file_replicates.a.file_row
+187  b: CSD-007  navigate open Files in {'circle': 'self'} on b
+188  b: CSD-007  you  press refresh  [btn_files_refresh]
+189  b: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
+190  b: CSD-007  wait     file_row keyed file_replicates.a.file_row is drawn on b (within 600s)
+191  c: CSD-007  navigate open Files in {'circle': 'self'} on c
+192  c: CSD-007  you  press refresh  [btn_files_refresh]
+193  c: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
+194  c: CSD-007  wait     file_row keyed file_replicates.a.file_row is drawn on c (within 600s)
+195  d: CSD-007  navigate open Files in {'circle': 'self'} on d
+196  d: CSD-007  you  press refresh  [btn_files_refresh]
+197  d: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
+198  d: CSD-007  wait     file_row keyed file_replicates.a.file_row is drawn on d (within 600s)
+199  e: CSD-007  navigate open Files in {'circle': 'self'} on e
+200  e: CSD-007  you  press refresh  [btn_files_refresh]
+201  e: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
+202  e: CSD-007  wait     file_row keyed file_replicates.a.file_row is drawn on e (within 600s)
+203  a: -  signout  sign a out (POST /v1/auth/logout); what stays on the network is listed in card_reach.py
+204  b: -  signout  sign b out (POST /v1/auth/logout); what stays on the network is listed in card_reach.py
+205  c: -  signout  sign c out (POST /v1/auth/logout); what stays on the network is listed in card_reach.py
+206  d: -  signout  sign d out (POST /v1/auth/logout); what stays on the network is listed in card_reach.py
+207  e: -  signout  sign e out (POST /v1/auth/logout); what stays on the network is listed in card_reach.py

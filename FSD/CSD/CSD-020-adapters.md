@@ -33,10 +33,8 @@ surface: adapters
 screen: Adapters
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_this_agent ->
-nav_epistemic_adapters`. The surface is listed in the `this-agent` instrument,
-which is `requiresAgent = true` (`CirclesNav.kt`, "the brain and the substrate
-are two instruments") — so a bare node is not offered it (§6.1).
+`nav_map` derives `destination_more -> nav_more_agent ->
+nav_epistemic_adapters` (`ShellEntry.MORE_AGENT`, every card of which is drawn only where an AI assistant is attached) — so a bare node is not offered it (§6.1).
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -207,7 +205,7 @@ route literals in `src/` carry `/v1/system/data`,
 
 ## 4. Flow (how)
 
-Sign in on an agent build; open My things → This node → Adapters.
+Sign in on an install with an AI assistant; open More › the agent › Adapters.
 
 ```yaml
 expect:

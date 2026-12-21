@@ -3,9 +3,9 @@ package ai.ciris.mobile.shared.ui.nav
 import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
- * True while a screen is drawn INSIDE the circles shell — the frame that
- * already carries the circle, the tabs, My things, Stop, the card's name and
- * the one back arrow.
+ * True while a screen is drawn INSIDE the destinations shell (CSD-149) — the
+ * frame that already carries the destinations, Stop, the card's name and the
+ * one back arrow.
  *
  * THE NAME IS THE POINT. Wave 1 said "inside the shell" by providing
  * `LocalIsCompactWindow = true` at every width, because compact was the flag

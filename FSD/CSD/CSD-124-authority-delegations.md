@@ -115,7 +115,8 @@ screen: proposed:AuthorityDelegations
 
 Placement: Communities and Businesses › Rules (the affiliation's chain), and the
 same card under My things for a person's own `license`/`grant` delegations
-(a sole practitioner is their own authority).
+(a sole practitioner is their own authority). (Proposed on the grid; to be
+re-placed by CSD-149 §2.7 when built.)
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0

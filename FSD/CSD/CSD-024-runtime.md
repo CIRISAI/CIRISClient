@@ -28,9 +28,9 @@ surface: runtime
 screen: Runtime
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_this_agent ->
-nav_epistemic_runtime`. Runtime is under **This agent**, whose whole instrument
-is `requiresAgent` (`CirclesNav.kt`), so a bare node is never offered it
+`nav_map` derives `destination_more -> nav_more_agent ->
+nav_epistemic_runtime`. Runtime is under **More › the agent**, every card of
+which is agent-only (`ShellEntry.MORE_AGENT`), so a bare node is never offered it
 (§6.1). **It is the ONE runtime control**: System (CSD-025) has no
 pause/resume door onto `POST /v1/system/runtime/{action}` and links here
 (`btn_system_open_runtime`), see §7.
@@ -147,7 +147,7 @@ be written against the current behaviour.
 
 ## 4. Flow (how)
 
-Open My things → This node → Runtime on an agent build, as an admin.
+Open More › the agent › Runtime on an install with an AI assistant, as an admin.
 
 ```yaml
 expect:

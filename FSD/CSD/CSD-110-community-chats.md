@@ -1,7 +1,7 @@
 # CSD-110 — Chats (every conversation the person is in, the first page of the app)
 
 **CSD**: CSD-110 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the route-coverage gate (#111); rewritten 2026-12-14 as the Chats list by the client lead's decision on CSD-149 §6.3, 5 (CIRISClient#385, #382)
-**Covers**: under the destinations shell (CSD-149), the list the Chats destination opens on, which is where the app opens: `ChatsScreen` (`ui/screens/ChatsScreen.kt`) over `ChatsViewModel`, drawn for `Screen.CommunityChats` in the destinations shell (CIRISClient#382), which every app draws since CIRISClient#547 (CSD-149 §2.7). The old grid, drawn only under the test-mode `CIRIS_VARIANT_SHELL=circles` until phase 2 deletes it, still draws its own screen for `Screen.CommunityChats` and its sibling `Screen.AffiliationsChats`: one composable, `CommunityChatsScreen` (`ui/screens/CommunitiesScreens.kt`), over the tier's `CommunitiesViewModel`, the rooms of one tier. Both files are this card's; §6 declares where the grid is behind it.
+**Covers**: under the destinations shell (CSD-149), the list the Chats destination opens on, which is where the app opens: `ChatsScreen` (`ui/screens/ChatsScreen.kt`) over `ChatsViewModel`, drawn for `Screen.CommunityChats` and its sibling `Screen.AffiliationsChats` (CIRISClient#382; CSD-149 §2.7). The old grid's own screen for them, `CommunityChatsScreen` (the rooms of one tier), was deleted with the grid in phase 2 of CIRISClient#547.
 **Reads with**: CSD-149 (the frame it is drawn in, and the rule of §2.4 it follows), CSD-091 (the chat a row opens), CSD-008 (notes to self, a row here), CSD-010 (the agent's conversation, a row here), CSD-106 and CSD-109 (invitations and contact requests, under Waiting for you), CSD-094 (a device asking to join, under Waiting for you), CSD-005 (the people New chat picks from), CSD-103 (who is in each room), CSD-102 (founding a group)
 **Flow**: none of its own yet. Arm B of `chat_with_person` walks this card (the journey `chat_with_person_destinations`: `ciris-harness plan chat_with_person_destinations --mode node`, the default shell since CIRISClient#547); its runs are in `docs/ux-baseline/predicted.md`
 
@@ -11,12 +11,10 @@ day_one: true
 owner: CIRISClient
 ```
 
-> **The list is what every app draws** (CIRISClient#547, the destinations shell
-> made the default, CSD-149 §2.7): the merged list, its filter, its pills and
-> New chat (`ChatsScreen.kt`). Waiting for you is not built in either shell.
-> The old grid, drawn only under the test-mode `CIRIS_VARIANT_SHELL=circles`
-> until phase 2 deletes it, draws the rooms of one tier, as before. §6 declares each difference, and each gap
-> stays open until the destinations shell is the default (CSD-149 §6.1).
+> **The list is what every app draws** (CIRISClient#547, CSD-149 §2.7): the
+> merged list, its filter, its pills and New chat (`ChatsScreen.kt`). Waiting
+> for you is not built. The old grid's list of one tier was deleted with the
+> grid (phase 2 of #547). §6 declares each difference.
 
 ## 1. Mission (why)
 
@@ -87,10 +85,9 @@ states (CSD-149 §2.6, 4): the AI assistant's conversation where one is
 attached, notes to self, then the rooms in order of the title drawn, with the
 line "Sorted by name." above them (`mobile.chats_order_by_name`). When a node
 serves the time, the row's time joins the model with that read, the order
-becomes newest first and the line goes. The default build's rooms list is in
-two groups, each by name and each under its own heading: the communities
-("Your communities"), then the chats between two people ("People") (gap
-`chats-newest-first`). The page's name, "Chats", is drawn once, by the frame's
+becomes newest first and the line goes. (The old grid's rooms list was in two
+groups, each by name under its own heading; it went with the grid,
+CIRISClient#547.) The page's name, "Chats", is drawn once, by the frame's
 top bar; the list draws no title of its own.
 
 **A chat between two people is not a community.** A row is a two-person chat
@@ -107,8 +104,8 @@ only a row with neither says that who is in it isn't known.
 
 **On this list a chat between two people is a row like any other** (the rule
 since client 0.6.15, #515). It sits in the one order, newest first, with no
-heading of its own: the default build's two headings, "Your communities" and
-"People", go with the grouping (gap `chats-newest-first`). It is titled by the other person:
+heading of its own (the old grid's two headings, "Your communities" and
+"People", went with it). It is titled by the other person:
 the contact the pair's `chat_with` names, or the contact whose
 `chat_community_id` is the room's id (`CommunitiesViewModel.chatContact`), by
 the contact's name and never a key (`chatRowTitle`). Its line says "Two people"
@@ -140,7 +137,7 @@ from a community somebody founded alone (CIRISServer#1027). The notes answer
 names that room in `self_rooms` (CSD-008 §3), so a room whose id is there is
 the notes row and is not drawn as a room. Where the notes read did not answer,
 the room cannot be told and is drawn as a room of one, beside the line that
-says the notes could not be read (gap `chats-self-room-listed`).
+says the notes could not be read.
 
 **The AI assistant's conversation.** Only where an agent is attached (the
 probed `ClientMode`, the registry's `mode`), one row, titled "Your AI
@@ -295,13 +292,13 @@ fields:
 ```
 
 ```yaml csd:states
-populated: {tag: community_chats_list, renders: "the rows every answered read gave, in the order the line above them states, each with its pill; Waiting for you above them when something waits"}
-empty:     {tag: community_chats_empty, renders: "'No conversations yet.' under All, 'Nothing in {circle} yet.' under a circle. Only when every read behind the list answered with nothing. Today the rooms list draws `community_empty` ('You are not in any community yet…') from the rooms read alone (gap `chats-empty-from-one-read`)"}
-loading:   {tag: community_chats_loading, renders: "each read in flight draws its own progress, never the empty sentence"}
-error:     {tag: community_chats_error, renders: "a read that failed is a line naming what could not be read ('Your notes couldn't be read from this device.'), beside the rows the other reads answered; a refusal says the node refused, only a failure says it did not answer"}
+populated: {tag: state_community_chats_rooms, renders: "the rows every answered read gave, in the order the line above them states, each with its pill; Waiting for you above them when something waits"}
+empty:     {tag: txt_community_chats_list_empty, renders: "'No conversations yet.' under All, 'Nothing in {circle} yet.' under a circle. Only when every read behind the list answered with nothing"}
+loading:   {tag: state_community_chats_rooms__loading, renders: "each read in flight draws its own progress, never the empty sentence"}
+error:     {tag: state_community_chats_rooms__error, renders: "a read that failed is a line naming what could not be read ('Your notes couldn't be read from this device.'), beside the rows the other reads answered; a refusal says the node refused, only a failure says it did not answer"}
 ```
 
-`community_chats_not_on_this_node` is the fifth: an id-less 404 is the route
+`state_community_chats_rooms__not_on_this_node` is the fifth: an id-less 404 is the route
 not mounted ("This node doesn't serve communities yet. It needs CIRISServer
 0.5.216 or later."), never "no rooms".
 
@@ -371,13 +368,14 @@ Founding a group (`founding`) is CSD-102's write, drawn here as one
 reads "New group" (`mobile.people_group_new`; the client lead, 2026-12-19), and
 the card is titled the same; it founds a private room and offers no public
 option. The same action is at the head of People's Groups section (CSD-005 §2).
-Today's grid keeps "Found a community".
+(The deleted grid said "Found a community".)
 
-**The tie to the Kotlin.** `CommunitiesScreens.kt` builds the rooms list's tags
-from `CommunityTags` constants and builders, and each old tag is claimed under
-`was:`:
+**The tie to the Kotlin.** The old grid's rooms list (`CommunityChatsScreen` in
+`CommunitiesScreens.kt`, deleted with the grid in phase 2 of CIRISClient#547)
+built its tags from `CommunityTags` constants and builders, and each old tag is
+claimed under `was:`:
 
-| derived (this model) | the Kotlin today |
+| derived (this model) | the old grid's list |
 |---|---|
 | `screen_community_chats` (the page) | `screen_community_chats` (`CommunityTags.CHATS`) |
 | `state_community_chats_rooms` (value: the state) | `community_chats_loading`, `community_chats_error`, `community_chats_not_on_this_node`, `community_chats_empty`, `community_chats_list` |
@@ -388,7 +386,7 @@ from `CommunityTags` constants and builders, and each old tag is claimed under
 | `card_community_chats_founding` | `card_community_create` (`CommunityTags.CREATE_CARD`) |
 | `btn_community_chats_open_room.<room>`, `btn_community_chats_open_pair.<room>` | the row itself is the press |
 | `txt_community_chats_two_people.<room>`, `txt_community_chats_room_people.<room>` | the row's meta line (`chatPeople`), drawn with no tag of its own |
-| every other instance | not drawn by the default build (§6) |
+| every other instance | not drawn by it |
 
 `ChatsScreen.kt`, the list in the destinations shell, draws the derived tags as they
 are, keyed by the room's id (its last part), the notes room's, or the person's
@@ -525,8 +523,7 @@ instances:
       not_on_this_node: "rooms = ok and rooms.kind = not_mounted"
       empty:            "rooms = ok and rooms.kind = listed and not rooms.any"
       populated:        listed
-    was: {loading: community_chats_loading, error: community_chats_error, refused: community_chats_error, not_on_this_node: community_chats_not_on_this_node, empty: community_chats_empty, populated: community_chats_list}
-  - {id: room, primitive: ItemRow, of: rooms, per: room, present: room_row, was: ["community_chat_row_$id", "row_community_chats_room.$key"]}
+  - {id: room, primitive: ItemRow, of: rooms, per: room, present: room_row, was: "row_community_chats_room.$key"}
   # The circle alone: on this list the group is the room, and the row's title is its name (§2.0).
   - {id: room_scope, primitive: ScopePill, of: rooms, per: room, present: room_row, was: "scope_community_chats_room_scope.$key"}
   # The rule the room rows are in order of, above them: by name, while no read serves a last-message time (§2.0).
@@ -534,7 +531,7 @@ instances:
   # The row's line: "Two people" under a chat of two (titled by the other person), the count under any other room.
   - {id: two_people, primitive: FieldRow, of: rooms, per: room, present: "room_row and rooms.two"}
   - {id: room_people, primitive: FieldRow, of: rooms, per: room, present: "room_row and not rooms.two"}
-  - {id: not_a_contact, primitive: FieldRow, of: rooms, per: room, present: "room_row and rooms.pair and not rooms.contact", was: ["txt_community_chats_not_a_contact.$id", "txt_community_chats_not_a_contact.$key"]}
+  - {id: not_a_contact, primitive: FieldRow, of: rooms, per: room, present: "room_row and rooms.pair and not rooms.contact", was: "txt_community_chats_not_a_contact.$key"}
   - id: notes
     primitive: StateBlock
     of: notes
@@ -802,10 +799,10 @@ Land on `CommunityChats`.
 ```yaml
 expect:
   visible: [screen_community_chats, btn_community_chats_refresh]
-  absent:  [community_chats_not_on_this_node]
+  absent:  [state_community_chats_rooms__not_on_this_node]
 ```
 
-*Cannot assert on one node:* a pair row (`community_chat_row_*` with a
+*Cannot assert on one node:* a pair row (`row_community_chats_room.*` with a
 contact) and the chat it opens need a peered contact; a room of more than two
 needs CSD-102's founding on a node with contacts. *Cannot assert at all yet:*
 the merged list, the filter, Waiting for you and New chat (§6).
@@ -851,12 +848,9 @@ the node's. Answering a waiting thing — its card's.
 ## 6. Delta: card vs code
 
 Every place the code does not do what this card says. The list this card
-describes is drawn by the destinations shell (`ChatsScreen.kt`, CIRISClient#382),
-every app's shell since CIRISClient#547; the old grid, drawn only under the
-test-mode `CIRIS_VARIANT_SHELL=circles`, draws the rooms list of one tier. A gap
-whose pattern is the grid's code stays open until that code is deleted (phase 2
-of #547; CSD-149 §6.1): a release build still carries it. Each
-entry says which build it is about.
+describes is drawn by `ChatsScreen.kt` (CIRISClient#382), in the app's one
+shell (CIRISClient#547). The gaps that were facts about the old grid's list of
+one tier closed when phase 2 of #547 deleted it.
 
 ### 6.1 Where this card and CSD-149 differ
 
@@ -873,96 +867,28 @@ the circle alone, because the row's title is the group's name. Both are proposed
   code: 'on edition 2 the top bar reads the room row (chat_with, member_count, members[].person); before the edition is known, or on a node that names none, it still falls to the chat answer''s memberKeyIds'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
   open_while: 'pairRoster\(community\?\.memberKeyIds'
-- id: not-asked-drawn-as-loading
-  card: 'before the rooms are asked for, the list is in its own idle state; loading is only while a read is in flight (CSD/5 L3)'
-  code: 'roomsOrState draws community_chats_loading for CommunityListRead.NotAsked as well as for Loading'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
-  open_while: 'CommunityListRead\.NotAsked, CommunityListRead\.Loading ->'
 - id: invite-decline-confirmed
   card: 'declining an invitation is a way out and takes one step (CC 4.5.13, 2026-12-02); only accepting is confirmed'
   code: 'the inbox''s Decline opens AnswerConfirm, as Accept does: request() asks a confirm whatever the answer'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InvitationsViewModel.kt
   open_while: '_confirming\.value = InviteAnswerAsk\(invite, accept\)'
-- id: failure-drawn-as-refusal
-  card: 'a refusal (the node answered no) and a failure (nothing readable arrived) are two states, refused and error'
-  code: 'classify folds a transport failure into CommunityReadFailure.Refused(null, message), so both draw community_chats_error'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
-  open_while: 'else -> CommunityReadFailure\.Refused\(null'
-- id: reread-keeps-list
-  card: 'a re-read is pending until the node answers, and the list shows the loading block while it is (CSD/5 L3)'
-  code: 'refresh leaves a Loaded list drawn while the re-read is in flight, with nothing saying a read is out'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
-  open_while: 'if \(_rooms\.value !is CommunityListRead\.Loaded\) _rooms\.value = CommunityListRead\.Loading'
-- id: refusal-body-says-no-answer
-  card: 'a refusal says the node refused, in its reason''s words; only a failure says the node did not answer'
-  code: 'CommunityFailureBlock draws community_read_failed_body ("The node was asked and did not answer") under every Refused, a reason id included'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
-  open_while: 'body = s\("community_read_failed_body"\),'
 - id: poll-keeps-answer
   card: 'a re-read is pending until the node answers, and each read is drawn in its own state while it is (CSD/5 L3)'
   code: 'the list reads itself again every 10 s with the rows kept while the read is out, and a quiet read that fails changes nothing: a list that went stale says so only at the next read the person asks for'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ChatsViewModel.kt
   open_while: 'private fun <T> quiet\('
-- id: chats-one-list
-  card: 'one list of every conversation the person is in, across circles, and the app opens on it (CSD-149 section 2.2)'
-  code: 'ChatsScreen.kt draws it in the destinations shell, which every app draws since CIRISClient#547; the old grid, drawn only under the test-mode CIRIS_VARIANT_SHELL=circles until phase 2 deletes it, does not: its screen lists the rooms of one tier and is placed in the Chats tab of Communities and affiliations only'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/CirclesNav.kt
-  open_while: 'Placement\(NavSurface\.CommunityChats, Tab\.CHATS'
-  blocked_on: 'CIRISClient#382'
-- id: chats-self-room-listed
-  card: 'the room the notes answer names in self_rooms is the notes-to-self row, drawn once; it is never also drawn as a room (section 2.0)'
-  code: 'ChatsScreen.kt draws it in the destinations shell, which every app draws since CIRISClient#547; the old grid, drawn only under the test-mode CIRIS_VARIANT_SHELL=circles until phase 2 deletes it, does not: its rooms list reads no notes answer, so on a 0.6 node the notes room is listed as a community of one (roomsFor, CIRISServer#1027)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
-  open_until: 'selfRooms'
-  blocked_on: 'CIRISClient#382'
-- id: chats-notes-and-agent-are-rows
-  card: 'notes to self (one row whenever the notes read answered, with no notes too) and the AI assistant''s conversation are rows of this list (section 2.0)'
-  code: 'ChatsScreen.kt draws it in the destinations shell, which every app draws since CIRISClient#547; the old grid, drawn only under the test-mode CIRIS_VARIANT_SHELL=circles until phase 2 deletes it, does not: there Notes and Interact are reached only as screens of their own, placed in the Chats tab of Just me'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/CirclesNav.kt
-  open_while: 'Placement\(NavSurface\.Notes, Tab\.CHATS'
-  blocked_on: 'CIRISClient#382'
-- id: chats-scope-pill
-  card: 'every row draws its circle as a ScopePill, with its group, whatever filter is picked'
-  code: 'ChatsScreen.kt draws it in the destinations shell, which every app draws since CIRISClient#547; the old grid, drawn only under the test-mode CIRIS_VARIANT_SHELL=circles until phase 2 deletes it, does not: its room row draws its name and its count of people, and no row carries a circle'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
-  open_until: 'scope_community_chats_'
-  blocked_on: 'CIRISClient#385'
-- id: chats-circle-filter
-  card: 'a filter row above the list, All then one per circle, local: it asks nothing and sends nothing'
-  code: 'ChatsScreen.kt draws it in the destinations shell, which every app draws since CIRISClient#547; the old grid, drawn only under the test-mode CIRIS_VARIANT_SHELL=circles until phase 2 deletes it, does not: there the circle is chosen before the list, in the shell''s bar, and the list has no filter'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
-  open_until: 'opt_community_chats_filter'
-  blocked_on: 'CIRISClient#385'
-- id: chats-newest-first
-  card: 'one order for every row, a chat between two people in it like any other, with the rule stated above the rows: by name while no node serves a last-message time, newest first with the row''s time once one does (section 2.0)'
-  code: 'ChatsScreen.kt draws it in the destinations shell, which every app draws since CIRISClient#547; the old grid, drawn only under the test-mode CIRIS_VARIANT_SHELL=circles until phase 2 deletes it, does not: it lists the communities first under "Your communities", then the chats between two people under "People", each by name, and states no rule'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
-  open_while: 'compareBy<CommunityRoom> \{ it\.isTwoPersonChat \}'
-  blocked_on: 'CIRISClient#382'
-- id: chats-empty-from-one-read
-  card: 'one sentence for nothing, drawn only when every read behind the list answered with nothing, naming the filter'
-  code: 'ChatsScreen.kt draws it in the destinations shell, which every app draws since CIRISClient#547; the old grid, drawn only under the test-mode CIRIS_VARIANT_SHELL=circles until phase 2 deletes it, does not: there the rooms read alone draws community_empty ("You are not in any community yet")'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
-  open_while: 'emptyMessage = s\("community_empty\$tierKey"\)'
-  blocked_on: 'CIRISClient#382'
 - id: chats-waiting-above
   card: 'Waiting for you above the list: invitations, contact requests and devices asking to join, each with its pill, a count only when every read answered'
-  code: 'not built in either build. The community inbox (CSD-106) is drawn at the top of the list with Accept and Decline on the row: every room''s invitations in the destinations shell, one tier''s on the old grid (CIRIS_VARIANT_SHELL=circles). No section, no pills, no count; an invitation to a two-person chat (answered on People, with the contact), an invitation to a household, contact requests and devices are not drawn here, and the list asks neither GET /v1/self/add-device nor a count'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
+  code: 'not built. The community inbox (CSD-106) is drawn at the top of the list with Accept and Decline on the row, every room''s invitations. No section, no pills, no count; an invitation to a two-person chat (answered on People, with the contact), an invitation to a household, contact requests and devices are not drawn here, and the list asks neither GET /v1/self/add-device nor a count'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatsScreen.kt
   open_while: 'InvitationsInbox\(inv, InboxInvite\.KIND_COMMUNITY'
   blocked_on: 'CIRISClient#385'
 - id: chats-other-waiting
   card: 'a ballot, a request from one of your devices, a deferral, an accord invocation and a held change to your devices also wait here (CSD-149 section 2.5); not in this model'
   code: 'each is drawn only on its own card'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatsScreen.kt
   open_until: 'waiting_for_you'
   blocked_on: 'CIRISClient#385'
-- id: chats-new-chat
-  card: 'New chat on the list: pick a person; an existing conversation opens, a new one meets the sheet'
-  code: 'ChatsScreen.kt draws it in the destinations shell, which every app draws since CIRISClient#547; the old grid, drawn only under the test-mode CIRIS_VARIANT_SHELL=circles until phase 2 deletes it, does not: there a chat with a person starts only from that person''s row on People (CSD-005 Open chat)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
-  open_until: 'btn_community_chats_new_chat'
-  blocked_on: 'CIRISClient#382'
 - id: chats-start-without-sheet
   card: 'starting a chat with a new person meets a sheet that says who will see it, before POST /v1/chat founds it (the ruling on CIRISConstitution#278)'
   code: 'New chat on the list founds it from the sheet''s confirm. Every other way in still founds it with no sheet: the chat screen sends POST /v1/chat when it opens (People''s Open chat, and again after the sheet, where the node answers with the room that exists)'

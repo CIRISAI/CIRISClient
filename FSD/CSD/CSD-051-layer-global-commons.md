@@ -29,9 +29,11 @@ surface: layer-global-commons
 screen: LayerGlobalCommons
 ```
 
-`nav_map` derives `circle_global_commons -> tab_rules ->
-nav_epistemic_layer_global_commons` — the nav tree places it exactly where its
-four siblings are placed (`CirclesNav.kt`, Rules block). The router does not
+`nav_map` derives `destination_more -> nav_more_device ->
+nav_epistemic_layer_global_commons` — CSD-149 §2.7 places it under More › this
+device, because what it opens is the node's transport settings. (The deleted
+grid placed it where its four siblings were, in Everyone › Rules, until
+CIRISClient#547.) The router does not
 agree: `Screen.LayerGlobalCommons` renders `NetworkScreen`, not `LayerHubScreen`
 (`CIRISApp.kt:4751-4753`; the stub at `:4864` reads "Screen.LayerGlobalCommons
 handled above alongside Screen.Network — renders the federation transport
@@ -127,7 +129,8 @@ the defect harder to move.
   Federation ID card is not drawn on a bare node (§2).
 * **Open**: the recommendation in §5 (route this surface to
   `LayerHubScreen(GLOBAL_COMMONS)` and move the transport hub under My things ›
-  This node) is a navigation change across two cards and the nav map.
+  This node) is a navigation change across two cards and the nav map; CSD-149
+  §2.7 has since placed this surface under More › this device.
   `GET /v1/mesh/status` is unread.
 * **Stage**: `building` (`proposed:layer_hub_scope`; no flow).
 
@@ -141,7 +144,8 @@ question.
 
 **The recommendation, so it is on the record.** `layer-global-commons` should
 route to `LayerHubScreen(scope = GLOBAL_COMMONS)` like its four siblings, and
-the transport hub should move under **My things › This node**, beside
+the transport hub should move under **My things › This node** (CSD-149 §2.7
+has since placed it under More › this device), beside
 `NetworkOps` — which is already there and is already described as "THIS node's
 local edge facts … the operator-infra slice" (`EpistemicNav.kt`, `NetworkOps`
 doc). Two network surfaces exist; exactly one of them is in a circle, and it is

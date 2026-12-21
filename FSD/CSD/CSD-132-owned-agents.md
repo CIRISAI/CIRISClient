@@ -1,4 +1,4 @@
-# CSD-132 — AI assistants you own (My things › Devices & keys)
+# CSD-132 — AI assistants you own (Me › My devices)
 
 **CSD**: CSD-132 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: the steward's ask for a browsable roster of the agents a person owns; CIRISServer#840 (owned-nodes fields, rename of any owned node)
 **Reads with**: CSD-035 (Nodes — every node, agents or not), CSD-037 (release, held for the roster's quorum), CSD-085 (claim), CSD-087 (verify a build), CSD-131 (owner requests, which confirm a managed agent)
@@ -31,7 +31,9 @@ surface: owned-agents
 screen: OwnedAgents
 ```
 
-**Its own row under My things › Devices & keys,** beside My keys and My devices (CSD-133). One card
+**A row on the page Me › My devices opens on** (`destination_me -> nav_me_devices ->
+nav_epistemic_owned_agents`, CSD-149 §2.11): the page's last, under the list of devices (CSD-133). (The
+deleted grid gave it its own row under My things › Devices & keys, until CIRISClient#547.) One card
 per agent node, agents first:
 
 | row | when | what it says |
@@ -102,7 +104,7 @@ All at the local node, owner session.
 
 ## 4. Flow (how)
 
-1. My things › Devices & keys › AI assistants you own: `screen_owned_agents`.
+1. Me › My devices › AI assistants you own: `screen_owned_agents`.
 2. A node with `agents` shows "Runs an AI assistant"; rename it (`btn_owned_agent_rename_{key}` → `input_owned_agent_name` → `btn_owned_agent_rename_save`); the card shows the new name on the re-read.
 3. On a node not yet announced, `btn_owned_agent_announce_{key}`; the card reads "Known to the federation" on the re-read.
 4. `btn_owned_agent_release_{key}` opens CSD-037's release confirm.

@@ -32,13 +32,13 @@ surface: tools
 screen: Tools
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_this_node ->
-nav_epistemic_tools`. `agentOnly` (`CirclesNav.kt:155`) — correct: a node with
+`nav_map` derives `destination_more -> nav_more_agent ->
+nav_epistemic_tools` (`ShellEntry.MORE_AGENT`, every card of which is drawn only where an AI assistant is attached) — correct: a node with
 no brain has nothing to hold a tool.
 
 **`EpistemicNav.kt:72` says otherwise and is stale.** Its comment reads *"the
 agent-only Tools child is dropped from the surfaced tree (the Tools object
-remains defined for route compatibility)"*. `CirclesNav.kt:149` lists it and
+remains defined for route compatibility)"*. `ShellEntry.MORE_AGENT` lists it and
 `nav_map` reaches it. The comment describes a shell the app does not have.
 
 ```yaml csd:shows
@@ -128,7 +128,7 @@ together, and the spinner sits above the rows rather than replacing them.
 
 ## 4. Flow (how)
 
-My things → This node → Tools, on an agent with at least one provider.
+More › the agent › Tools, on an install whose AI assistant has at least one provider.
 
 ```yaml
 expect:

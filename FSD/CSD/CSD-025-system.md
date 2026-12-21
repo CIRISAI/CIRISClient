@@ -33,8 +33,8 @@ surface: system
 screen: System
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_this_node ->
-nav_epistemic_system`. Not `agentOnly`, and correctly so: `GET /v1/node/state`
+`nav_map` derives `destination_more -> nav_more_device ->
+nav_epistemic_system`. Not agent-only (`ShellEntry.MORE_DEVICE`), and correctly so: `GET /v1/node/state`
 and `GET /v1/system/health` are the node's, and the node-state half of this
 screen is the best-built thing in this area.
 
@@ -146,7 +146,7 @@ says in a comment which three it is leaving out.
 
 ## 4. Flow (how)
 
-Open My things → This node → System on a node build.
+Open More › this device › System on an install without an AI assistant.
 
 ```yaml
 expect:
@@ -212,7 +212,7 @@ default."
    both reserved substrate families** and both are rendered read-only here,
    which is correct: `use: display-only` throughout, no `emit`.
 5. **Recommended placement: unchanged.** This card is where a person goes when
-   something feels wrong, and My things → This node is where they will look.
+   something feels wrong, and More › this device is where they will look.
 
 ## 7. Review — runtime group
 

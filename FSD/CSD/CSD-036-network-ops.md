@@ -1,4 +1,4 @@
-# CSD-036 — Network (My things › This node › Network)
+# CSD-036 — Network (More › this device › Network)
 
 **CSD**: CSD-036 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the Locked Spec, wave 1
 **Flow**: `testing/flows/drafts/csd-036-network-ops.yaml`
@@ -29,10 +29,10 @@ surface: network-ops
 screen: NetworkOps
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_this_node ->
+`nav_map` derives `destination_more -> nav_more_device ->
 nav_epistemic_network_ops`. This is the operator-infra slice; the social
-federation view is Everyone › Rules (`layer-global-commons`), reached from here
-by `btn_netops_open_hub`.
+federation view is `layer-global-commons` (CSD-051, also More › this device),
+reached from here by `btn_netops_open_hub`.
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -560,7 +560,7 @@ answered: the routes are not mounted.
 
 ## 4. Flow (how)
 
-Sign in on a node with a brain; open My things › This node › Network.
+Sign in on a node with a brain; open More › this device › Network.
 
 ```yaml
 expect:
@@ -618,8 +618,8 @@ destination (`layer-global-commons`, CSD-051).
   brain's to report. **CIRISServer#668** is that ask.
 * **Tier S is CSD-045's.** A warrant-canary declaration is not a row under the
   disk budget (CSD-045).
-* **Placement.** Correct. These are the node's own facts; This node is where the
-  Locked Spec puts the substrate.
+* **Placement.** Correct. These are the node's own facts; More › this device (CSD-149 §2.7) is
+  where the substrate is placed.
 * **Tier R is not on a 0.6 node (§2.2).** `POST /v1/admin/reader/{fold, honour,
   decline}` and the delegation read `GET /v1/admin/self` are not mounted. **Ask
   (CIRISServer, Eric):** does tier R return for 0.6.0, and in what shape? Until

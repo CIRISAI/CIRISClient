@@ -41,8 +41,8 @@ surface: sessions
 screen: Sessions
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_this_node ->
-nav_epistemic_sessions`. `agentOnly` (`CirclesNav.kt:154`), so a
+`nav_map` derives `destination_more -> nav_more_agent ->
+nav_epistemic_sessions` (`ShellEntry.MORE_AGENT`, every card of which is drawn only where an AI assistant is attached), so a
 run-without-AI install never lists the row — correctly, because every route
 below is the brain's.
 
@@ -114,7 +114,7 @@ it. The card being `agentOnly` is what keeps that from mattering.
 
 ## 4. Flow (how)
 
-My things → This node → Sessions, on an agent in WORK.
+More › the agent › Sessions, on an install with an AI assistant in WORK.
 
 ```yaml
 expect:

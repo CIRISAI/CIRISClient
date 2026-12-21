@@ -19,8 +19,9 @@ steps:
   - step_id: on_the_family_hub
     title: Family › Rules opens on the hub, and the hub carries the household
     description: >-
-      Entry: circle_family -> tab_rules -> nav_epistemic_layer_family (derived by
-      nav_map). The switcher or the empty state must be there: a hub that drew
+      Entry: written for the grid's Family › Rules, which is deleted (CIRISClient#547);
+      in the destinations shell the household is a group's page on People, and
+      none is reachable yet (CSD-103 gap `households-on-this-page`). The switcher or the empty state must be there: a hub that drew
       only its frame would be the three description-only sections CSD-050 §1
       found, under a new name.
     requires:

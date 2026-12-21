@@ -39,11 +39,11 @@ surface: services
 screen: Services
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_this_node ->
-nav_epistemic_services`. Services is listed at `CirclesNav.kt:145` and is
-**absent from the `agentOnly` set** at `CirclesNav.kt:153-155`, so a node
-install lists it — while `getServices()` calls the brain's
-`GET /v1/system/services`, which CIRISServer does not serve. §3 has the
+`nav_map` derives `destination_more -> nav_more_agent ->
+nav_epistemic_services` (`ShellEntry.MORE_AGENT`, every card of which is drawn only where an AI assistant is attached), so a node install does
+not list it. (The deleted grid listed it under This node, outside its
+`agentOnly` set, so a node install listed it, until CIRISClient#547 — while `getServices()` calls the brain's
+`GET /v1/system/services`, which CIRISServer does not serve.) §3 has the
 consequence.
 
 ```yaml csd:shows
@@ -154,7 +154,7 @@ Three fixes, and exactly one of them is right:
 
 ## 4. Flow (how)
 
-My things → This node → Services, on an agent.
+More › the agent › Services, on an install with an AI assistant.
 
 ```yaml
 expect:

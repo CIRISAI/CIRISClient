@@ -38,13 +38,14 @@ surface: health-reputation
 screen: HealthReputation
 ```
 
-`nav_map` derives `circle_local_community -> tab_decisions ->
-nav_epistemic_health_reputation`. `EnvironmentGraph` is placed in the same
-circle and tab (`CirclesNav.kt`), so the chain ends on the row, not the tab
+`nav_map` derives `destination_more -> nav_more_decisions ->
+nav_epistemic_health_reputation` (CSD-149 §2.7). `EnvironmentGraph` is on the
+same row (`ShellEntry.MORE_DECISIONS`), so the chain ends on the card's row
 (CSD-004 §2).
 
-The placement is `NEIGHBOURS_OUT` — **Local community, Communities and affiliations, and
-Everyone**. One card, three circles, and the same bytes in all three.
+The deleted grid placed it `NEIGHBOURS_OUT` — **Local community, Communities and
+affiliations, and Everyone**: one card, three circles, and the same bytes in all
+three. It is now one row, in no circle.
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -173,7 +174,7 @@ sub-section, the `min_of` relation, the maturity note, the attester row. The
 ## 6. Delta — card vs API vs CC
 
 * **One card, three circles, no cohort.** The Decisions tab is documented in
-  `CirclesNav.kt` as "how the circle is doing … standing and health", and this
+  the deleted grid (`CirclesNav.kt`, until CIRISClient#547) as "how the circle is doing … standing and health", and this
   card shows how the *agent* is doing, identically in Local community, Communities and
   Everyone. CC 4.3 rule 2 says reputation is "relative and positional, never a
   single global score"; CC 3.1.8.3 registers the two cohort-parameterised
@@ -185,7 +186,7 @@ sub-section, the `min_of` relation, the maturity note, the attester row. The
   `txt_capacity_not_per_circle`, "One score for the agent, the same in every
   circle", so a repeated identical card does not teach the person that the
   circles do not matter. Placing it in one circle instead of three stays the
-  recommendation (a nav change, `CirclesNav.kt`, not made here).
+  recommendation; CSD-149 §2.7 now places it once, under More › decisions.
 * **The pre-fetch factors are the most flattering possible reading.** Five rows
   at 1.00 under a composite of "—". **Ask (CIRISClient):** guard `FactorRow` on
   `isPreFetch` exactly as the hero is guarded, and render the empty state

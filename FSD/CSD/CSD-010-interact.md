@@ -33,10 +33,10 @@ surface: interact
 screen: Interact
 ```
 
-`nav_map` derives `circle_agent -> tab_chats`: Interact is the only card the
-Chats tab holds in Just me, so the shell shows it directly and the chain ends on
-the tab (`CirclesNav.kt:87`, `Placement(NavSurface.Interact, Tab.CHATS,
-setOf(AGENT), agentOnly = true)`).
+`nav_map` derives `destination_chats -> btn_community_chats_open_agent`: the
+AI assistant's conversation is a row of the Chats list, drawn only where an AI
+assistant is attached (CSD-110 §2.0; CSD-149 §2.7, §2.11). The bar and the rail
+also draw its own item, `destination_assistant` (CSD-149 §2.2), which opens it.
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0

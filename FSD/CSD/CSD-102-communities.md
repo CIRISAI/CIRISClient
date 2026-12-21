@@ -105,9 +105,11 @@ screen: LayerGlobalCommunities
 scopes: [layer-global-communities, layer-affiliations]
 ```
 
-`nav_map` derives `circle_global_communities -> tab_rules ->
-nav_epistemic_layer_global_communities`; the affiliations twin derives
-`circle_global_communities -> tab_rules -> nav_epistemic_layer_affiliations`.
+No press of the shell opens these two hubs as screens: what they held for one
+group is on that group's one page (CSD-103), opened from the group's row on
+People (CSD-149 §2.7, §2.11: `nav_map` plans both as `destination_people ->
+row_contacts_group.<group>`). The deleted grid reached them from Communities ›
+Rules, until CIRISClient#547.
 The section is `CommunityGovernanceSection` (`ui/screens/CommunitiesScreens.kt`)
 over `CommunitiesViewModel(tier)`, and every tag is the same at both tiers.
 

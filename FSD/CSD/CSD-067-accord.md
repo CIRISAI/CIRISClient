@@ -260,8 +260,9 @@ surface: accord
 screen: Accord
 ```
 
-`nav_map` derives `circle_global_commons -> tab_safety -> nav_epistemic_accord`
-— Everyone › Safety (`CirclesNav.kt:114`). The accord lives in exactly one
+`nav_map` derives `destination_more -> nav_more_rules -> nav_epistemic_accord`
+— More › rules (CSD-149 §2.7; the deleted grid's Everyone › Safety, until
+CIRISClient#547). The accord lives in exactly one
 place, with the trust root, the holder flow and the `accord:*` attestations,
 "because in an emergency a person should not have to know which of three tabs we
 filed it under" (`docs/FSD-ui-language.md:287`). That is the right placement and

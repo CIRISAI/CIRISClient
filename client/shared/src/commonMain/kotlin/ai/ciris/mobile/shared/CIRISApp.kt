@@ -483,9 +483,8 @@ fun CIRISApp(
     // `isAgentMode`: that one defaults to agent so copy reads naturally before
     // the probe lands, while the LANDING must default to the node surface —
     // opening on a chat with no brain behind it is the worse wrong guess.
-    // Under the destinations shell the app opens on Chats, with an AI assistant and without (CSD-149 §2.2).
-    fun homeTarget(): Screen =
-        if (shellIsDestinations()) firstPage(ShellDestination.CHATS) else homeScreen(hasAgent = clientMode?.isAgent ?: false)
+    // The app opens on Chats, with an AI assistant and without (CSD-149 §2.2).
+    fun homeTarget(): Screen = firstPage(ShellDestination.CHATS)
     /**
      * Should the WORK-STATE WAIT run — the three 150 × 200 ms polls for a
      * cognitive state (CIRISClient#48).
@@ -1530,7 +1529,6 @@ fun CIRISApp(
             selfRosterViewModel.markEvictionProposedHere(it.occurrenceKeyId)
         }
     }
-    val rosterAwaiting = selfRosterViewModel.state.collectAsState().value.awaitingThisDevice
     val contactsViewModel: ContactsViewModel = viewModel {
         // The node URL as a provider: the contact code, the add and the removal go
         // to the NODE; with an agent at the api base it does not serve them (CIRISAgent#1213).
@@ -2584,8 +2582,8 @@ fun CIRISApp(
             }
             // ─── 2.9.4 — Epistemic Commons sidebar shell ─────────────────────
             // Pre-login screens (Startup/Login/Setup/ServerConnection) have no
-            // shell and fill the window. After login the circles shell is the
-            // SOLE navigation chrome.
+            // shell and fill the window. After login the destinations shell
+            // (CSD-149) is the SOLE navigation chrome.
             val activeSurface = screenToSurface(currentScreen)
             val showSidebar = currentScreen !is Screen.Startup &&
                 currentScreen !is Screen.Login &&
@@ -3176,7 +3174,7 @@ fun CIRISApp(
                 // forced that local true at every width; with the local telling
                 // the truth again, a desktop Interact grew THREE stacked bars —
                 // the shell's, the card header, and this dropdown menu — and
-                // every destination in the menu is now a row under My things.
+                // every destination in the menu is now a row under Me or More.
                 val insideShell = ai.ciris.mobile.shared.ui.nav.LocalInsideShell.current
                 val showTopBar = !insideShell &&
                     !ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow.current
@@ -3355,12 +3353,8 @@ fun CIRISApp(
 
             is Screen.Call -> callScreen(currentScreen as Screen.Call)
             Screen.CommunityChats, Screen.AffiliationsChats -> {
-                // Captured OUTSIDE the lambdas: back must return to the tab the
-                // room was opened from, read at open time, not at back time.
-                val chatsTab = currentScreen
-                // Under the destinations shell the Chats destination is the one list of every conversation
-                // (CSD-110, CIRISClient#382), every app's since CIRISClient#547. The grid below it (CIRIS_VARIANT_SHELL=circles, test mode) draws what it always drew.
-                if (shellIsDestinations()) ai.ciris.mobile.shared.ui.screens.ChatsScreen(
+                // The Chats destination is the one list of every conversation (CSD-110, CIRISClient#382).
+                ai.ciris.mobile.shared.ui.screens.ChatsScreen(
                     viewModel = chatsViewModel,
                     founding = communityViewModel,
                     hasAgent = clientMode?.isAgent ?: false,
@@ -3396,35 +3390,6 @@ fun CIRISApp(
                             from = Screen.CommunityChats,
                         )
                     },
-                ) else
-                ai.ciris.mobile.shared.ui.screens.CommunityChatsScreen(
-                    viewModel = if (currentScreen == Screen.CommunityChats) {
-                        communityViewModel
-                    } else {
-                        affiliationsViewModel
-                    },
-                    invitations = invitationsViewModel,
-                    // A pair room is the two-person chat CSD-091 already draws.
-                    onOpenPairChat = { _, contact ->
-                        currentScreen = Screen.UserChat(
-                            contactKeyId = contact.keyId,
-                            communityId = contact.chatCommunityId,
-                            contactLabel = contact.displayName(),
-                            from = chatsTab,
-                        )
-                    },
-                    // A room of more than two is entered BY ID (CSD-091): no
-                    // POST /v1/chat, which is pair-only; the transcript route
-                    // reads an N-member room (CIRISServer#594).
-                    onOpenRoom = { room ->
-                        currentScreen = Screen.UserChat(
-                            contactKeyId = null,
-                            communityId = room.communityId,
-                            contactLabel = room.name, // a room with no name is "Chat" (the screen's fallback), never its id (CIRISClient#406),
-                            memberCount = room.memberCount,
-                            from = chatsTab,
-                        )
-                    },
                 )
             }
             // Any other screen is another destination's (destinationOf).
@@ -3442,10 +3407,9 @@ fun CIRISApp(
                 // the WIDER peer store — a delegation target need not be a
                 // contact).
                 PlatformLogger.d(TAG, "[Screen.Contacts] Rendering contacts screen (picker=${contactsPickerSourceScreen != null})")
-                // People as a destination (CSD-005 §2; CIRISClient#383), under the destinations shell only: whether this
-                // device can scan is settled here, before the screen opens, and a group's row opens that group's page.
-                val peopleDestination = if (shellIsDestinations() && contactsPickerSourceScreen == null) {
-                    // Asked only under that shell: today's grid composes nothing new here.
+                // People as a destination (CSD-005 §2; CIRISClient#383): whether this device can scan is settled here,
+                // before the screen opens, and a group's row opens that group's page.
+                val peopleDestination = if (contactsPickerSourceScreen == null) {
                     val scanPlatform = ai.ciris.mobile.shared.platform.rememberQrScanPlatform()
                     remember {
                         ai.ciris.mobile.shared.ui.screens.PeopleDestination(
@@ -3545,14 +3509,14 @@ fun CIRISApp(
                 invitations = invitationsViewModel,
             )
             // ── Communities and affiliations (CSD-103): People and Chats ──
-            // Under the destinations shell the page is one group's, the one whose row on People opened it (CSD-103 §1).
+            // The page is one group's, the one whose row on People opened it (CSD-103 §1).
             // The group itself (its rule, Leave, Moderation; CSD-102, CSD-065) is on the same page (CIRISClient#547).
             Screen.CommunityRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(
-                communityViewModel, group = groupPage.takeIf { shellIsDestinations() },
+                communityViewModel, group = groupPage,
                 onOpenModeration = { id -> moderationCommunity = id; currentScreen = Screen.Moderation },
             )
             Screen.AffiliationsRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(
-                affiliationsViewModel, group = groupPage.takeIf { shellIsDestinations() },
+                affiliationsViewModel, group = groupPage,
                 onOpenModeration = { id -> moderationCommunity = id; currentScreen = Screen.Moderation },
             )
             // Households (CSD-101): the roster on Family › People.
@@ -3568,18 +3532,45 @@ fun CIRISApp(
             // Files.
             val filesScreens: @Composable () -> Unit = {
             when (currentScreen) {
-            is Screen.Files -> when ((currentScreen as Screen.Files).cohort) {
-                // Family › Files lists the household picked in the Family hub's switcher (CSD-100): same view model.
-                "family" -> ai.ciris.mobile.shared.ui.screens.files.FilesScreen(
-                    viewModel = familyFilesViewModel, households = householdsViewModel,
-                    custody = fileCustodyViewModel,
+            is Screen.Files -> androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+                val cohort = (currentScreen as Screen.Files).cohort
+                // Which circle's files (CSD-007; CSD-149 gap `files-one-list`): the interim way to the household's and
+                // the community rooms' files, which the grid's Files tabs opened (CIRISClient#547). Each choice is drawn
+                // only once its read says this person has that circle here.
+                val householdsRead by householdsViewModel.load.collectAsState()
+                val communityRooms by communityViewModel.rooms.collectAsState()
+                val affiliationRooms by affiliationsViewModel.rooms.collectAsState()
+                LaunchedEffect(Unit) {
+                    if (householdsViewModel.load.value is ai.ciris.mobile.shared.viewmodels.HouseholdsLoad.Loading) householdsViewModel.load()
+                    if (communityViewModel.rooms.value is ai.ciris.mobile.shared.viewmodels.CommunityListRead.NotAsked) communityViewModel.refresh()
+                    if (affiliationsViewModel.rooms.value is ai.ciris.mobile.shared.viewmodels.CommunityListRead.NotAsked) affiliationsViewModel.refresh()
+                }
+                val rooms = listOf(communityRooms, affiliationRooms)
+                    .mapNotNull { (it as? ai.ciris.mobile.shared.viewmodels.CommunityListRead.Loaded)?.rooms }.flatten()
+                ai.ciris.mobile.shared.ui.screens.files.FilesCohortSwitch(
+                    choices = ai.ciris.mobile.shared.ui.screens.files.FilesCohorts.choices(
+                        current = cohort,
+                        hasHousehold = (householdsRead as? ai.ciris.mobile.shared.viewmodels.HouseholdsLoad.Loaded)?.families?.isNotEmpty() == true,
+                        communityRooms = rooms,
+                    ),
+                    current = cohort,
+                    onPick = { picked -> currentScreen = Screen.Files(picked) },
                 )
-                "community" -> ai.ciris.mobile.shared.ui.screens.files.FilesScreen(
-                    viewModel = communityFilesViewModel, custody = fileCustodyViewModel,
-                )
-                else -> ai.ciris.mobile.shared.ui.screens.files.FilesScreen(
-                    viewModel = selfFilesViewModel, custody = fileCustodyViewModel,
-                )
+                androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when (cohort) {
+                        // Family's files list the household picked in CSD-100's switcher: same view model.
+                        "family" -> ai.ciris.mobile.shared.ui.screens.files.FilesScreen(
+                            viewModel = familyFilesViewModel, households = householdsViewModel,
+                            custody = fileCustodyViewModel,
+                        )
+                        "community" -> ai.ciris.mobile.shared.ui.screens.files.FilesScreen(
+                            viewModel = communityFilesViewModel, custody = fileCustodyViewModel,
+                        )
+                        else -> ai.ciris.mobile.shared.ui.screens.files.FilesScreen(
+                            viewModel = selfFilesViewModel, custody = fileCustodyViewModel,
+                        )
+                    }
+                }
             }
             // Any other screen is another destination's (destinationOf).
             else -> {}
@@ -3606,10 +3597,9 @@ fun CIRISApp(
                     securityRow = requireSignInRow,
                     onLogout = {
                         PlatformLogger.i("CIRISApp", "[onLogout] User initiated logout")
-                        // The destinations shell has no My things: its sign-out (Me › ID, Me › preferences) asks the
-                        // same three-fact confirm My things did before signing out (CIRISClient#547). The grid keeps
-                        // its one tap here, with the confirm on My things.
-                        if (shellIsDestinations()) signOut.ask() else signOut.now()
+                        // Sign-out (Me › ID, Me › preferences) asks the three-fact confirm before signing out
+                        // (CIRISClient#547).
+                        signOut.ask()
                     },
                     onResetSetup = {
                         PlatformLogger.i("CIRISApp", "[onResetSetup] Setup reset — restarting runtime via signal")
@@ -3855,10 +3845,10 @@ fun CIRISApp(
                     viewModel = identityManagementViewModel,
                     onAddDevice = { currentScreen = Screen.IdentityManagement },
                     onClaim = { currentScreen = Screen.ClaimNode },
-                    // The destinations shell (CSD-149 §2.11, CIRISClient#544): My devices opens on this page, and
-                    // CSD-094's card and CSD-095's held changes are drawn on it. Today's grid passes neither.
-                    approveDevice = approveDeviceViewModel.takeIf { shellIsDestinations() },
-                    selfRoster = selfRosterViewModel.takeIf { shellIsDestinations() },
+                    // CSD-149 §2.11, CIRISClient#544: My devices opens on this page, and CSD-094's card and
+                    // CSD-095's held changes are drawn on it.
+                    approveDevice = approveDeviceViewModel,
+                    selfRoster = selfRosterViewModel,
                 )
             }
             is Screen.RemoteNode -> {
@@ -3890,10 +3880,9 @@ fun CIRISApp(
                     // same path Settings' onLogout takes, not a second one.
                     onLogout = {
                         PlatformLogger.i("CIRISApp", "[onLogout] User initiated logout from My Identity")
-                        // The destinations shell has no My things: its sign-out (Me › ID, Me › preferences) asks the
-                        // same three-fact confirm My things did before signing out (CIRISClient#547). The grid keeps
-                        // its one tap here, with the confirm on My things.
-                        if (shellIsDestinations()) signOut.ask() else signOut.now()
+                        // Sign-out (Me › ID, Me › preferences) asks the three-fact confirm before signing out
+                        // (CIRISClient#547).
+                        signOut.ask()
                     },
                     signInMethod = settingsViewModel.signInMethod.collectAsState().value,
                     securityRow = requireSignInRow,
@@ -5146,8 +5135,7 @@ fun CIRISApp(
             }
             } // close moreScreens
 
-            // No destination: before the shell (startup, sign-in, first run), the grid's own pages (a circle's
-            // tab, an instrument), and the screens §2.7 gives no row.
+            // No destination: before the shell (startup, sign-in, first run), and the screens §2.7 gives no row.
             val unplacedScreens: @Composable () -> Unit = unplaced@{
             when (currentScreen) {
             Screen.Startup -> {
@@ -6287,28 +6275,6 @@ fun CIRISApp(
                 hasAgent = clientMode?.isAgent ?: false,
                 onIssueClick = { url -> uriHandler.openUri(url) },
             )
-            is Screen.CircleTab -> {
-                val sc = currentScreen as Screen.CircleTab
-                val c = ai.ciris.mobile.shared.ui.nav.CohortScope.fromId(sc.circleId)
-                val tb = ai.ciris.mobile.shared.ui.nav.Tab.entries.firstOrNull { it.id == sc.tabId }
-                if (c != null && tb != null) {
-                    ai.ciris.mobile.shared.ui.shell.TabPage(
-                        circle = c, tab = tb, hasAgent = clientMode?.isAgent ?: false,
-                        onOpen = { surf -> currentScreen = surfaceToScreen(surf) },
-                    )
-                }
-            }
-            is Screen.Instrument -> {
-                val sc = currentScreen as Screen.Instrument
-                val inst = ai.ciris.mobile.shared.ui.nav.CirclesNav.instruments.firstOrNull { it.id == sc.id }
-                if (inst != null) {
-                    ai.ciris.mobile.shared.ui.shell.InstrumentPage(
-                        instrument = inst, hasAgent = clientMode?.isAgent ?: false,
-                        onOpen = { surf -> currentScreen = surfaceToScreen(surf) },
-                        badges = mapOf(ai.ciris.mobile.shared.ui.nav.NavSurface.IdentityManagement to rosterAwaiting),
-                    )
-                }
-            }
             Screen.LayerLocalCommunity -> ai.ciris.mobile.shared.ui.screens.commons.LayerHubScreen(
                 scope = ai.ciris.mobile.shared.ui.nav.CohortScope.LOCAL_COMMUNITY,
                 hasAgent = clientMode?.isAgent ?: false,
@@ -6372,76 +6338,21 @@ fun CIRISApp(
                 } // close Column(modifier = contentModifier)
             } // close mainScreenContent lambda
 
-            // ─── The shell (locked spec, wave 1) ─────────────────────────────
-            // Five circles, seven tabs, My things and Stop in the top bar. The
-            // circle is state of its own; the tab is derived from the screen
-            // (a card knows which tab it lives in). Pre-login screens have no
-            // shell and fill the window.
+            // ─── The shell (CSD-149): five destinations, the stop in the top bar ─────
+            // Pre-login screens have no shell and fill the window.
             val hasAgentNow = clientMode?.isAgent ?: false
-            val defaultCircle = if (hasAgentNow) ai.ciris.mobile.shared.ui.nav.CohortScope.AGENT
-                else ai.ciris.mobile.shared.ui.nav.CohortScope.GLOBAL_COMMUNITIES
-            var currentCircle by remember { mutableStateOf<ai.ciris.mobile.shared.ui.nav.CohortScope?>(null) }
-            var showMyThings by remember { mutableStateOf(false) }
             var showStop by remember { mutableStateOf(false) }
             val stopOutcome by interactViewModel.stopOutcome.collectAsState()
-            val circleNow = currentCircle ?: defaultCircle
-            // A placed surface pulls the circle to one it is in (a deep route,
-            // a back target); the current circle wins when it is there.
-            LaunchedEffect(currentScreen) {
-                val surf = screenToSurface(currentScreen)
-                val sc = currentScreen
-                when {
-                    sc is Screen.CircleTab -> ai.ciris.mobile.shared.ui.nav.CohortScope.fromId(sc.circleId)?.let { currentCircle = it }
-                    surf != null -> ai.ciris.mobile.shared.ui.nav.CirclesNav.circleFor(surf, circleNow)?.let { currentCircle = it }
-                }
+            // The shell reads no circle (CSD-149 §2.10): `/state` says where it stands by destination
+            // (nav_map.opening_destinations, CIRISClient#543).
+            val destinationNow = destinationOf(currentScreen)?.id ?: ""
+            LaunchedEffect(destinationNow) {
+                ai.ciris.mobile.shared.testing.TestAutomationState.destination = destinationNow
             }
-            val tabNow: ai.ciris.mobile.shared.ui.nav.Tab? = when (val sc = currentScreen) {
-                is Screen.CircleTab -> ai.ciris.mobile.shared.ui.nav.Tab.entries.firstOrNull { it.id == sc.tabId }
-                else -> activeSurface?.let { ai.ciris.mobile.shared.ui.nav.CirclesNav.tabOf(it) }
-            }
-            // Publish where the shell stands to test automation (`/state`), so
-            // a harness can see a circle hop LAND before it clicks the tab:
-            // `onTab` below runs with the `circleNow` of the composition that
-            // made it, and a tab clicked before the next frame opens the old
-            // circle's tab (the 2026-09-29 matrix run, every desktop leg).
-            if (!shellIsDestinations()) {
-                LaunchedEffect(circleNow, tabNow) {
-                    ai.ciris.mobile.shared.testing.TestAutomationState.circle = circleNow.id
-                    ai.ciris.mobile.shared.testing.TestAutomationState.tab = tabNow?.id ?: ""
-                }
-            } else {
-                // The destinations shell reads no circle (CSD-149 §2.10): `/state` says where it stands by destination,
-                // with circle and tab empty, as nav_map.opening_destinations does (CIRISClient#543).
-                val destinationNow = destinationOf(currentScreen)?.id ?: ""
-                LaunchedEffect(destinationNow) {
-                    ai.ciris.mobile.shared.testing.TestAutomationState.circle = ""
-                    ai.ciris.mobile.shared.testing.TestAutomationState.tab = ""
-                    ai.ciris.mobile.shared.testing.TestAutomationState.destination = destinationNow
-                }
-            }
-            fun openTab(c: ai.ciris.mobile.shared.ui.nav.CohortScope, t: ai.ciris.mobile.shared.ui.nav.Tab) {
-                val cards = ai.ciris.mobile.shared.ui.nav.CirclesNav.cards(c, t, hasAgentNow)
-                currentCircle = c
-                currentScreen = when {
-                    // The same Files card lists a different cohort per circle:
-                    // your own files in Just me, the picked household's in
-                    // Family, community rooms elsewhere.
-                    cards.size == 1 && cards[0] == ai.ciris.mobile.shared.ui.nav.NavSurface.Files ->
-                        Screen.Files(
-                            when (c) {
-                                ai.ciris.mobile.shared.ui.nav.CohortScope.AGENT -> "self"
-                                ai.ciris.mobile.shared.ui.nav.CohortScope.FAMILY -> "family"
-                                else -> "community"
-                            },
-                        )
-                    cards.size == 1 -> surfaceToScreen(cards[0])
-                    else -> Screen.CircleTab(c.id, t.id)
-                }
-            }
-            // Back inside the shell: a card opened from a multi-card tab returns
-            // to that tab; an instrument surface returns to its instrument; the
-            // legacy sub-screen map (network screens → the Everyone hub, etc.)
-            // still applies first.
+            // Back inside the shell: the legacy sub-screen map (network screens →
+            // the Everyone hub, etc.) applies first, then the destination's
+            // (destinationsBack: an entry's list, the page a card was opened
+            // from, the destination's first page).
             val shellBack: Screen? = run {
                 val legacy: Screen? = when (currentScreen) {
                     Screen.NetworkIdentity, Screen.NetworkTrustGraph, Screen.NetworkPeers,
@@ -6464,22 +6375,13 @@ fun CIRISApp(
                     else -> null
                 }
                 if (legacy != null) return@run legacy
-                if (shellIsDestinations()) return@run destinationsBack(currentScreen, hasAgentNow)
-                val surf = activeSurface ?: return@run null
-                val placement = ai.ciris.mobile.shared.ui.nav.CirclesNav.placementOf(surf)
-                if (placement != null) {
-                    val t = placement.tab
-                    return@run if (ai.ciris.mobile.shared.ui.nav.CirclesNav.cards(circleNow, t, hasAgentNow).size > 1)
-                        Screen.CircleTab(circleNow.id, t.id) else null
-                }
-                ai.ciris.mobile.shared.ui.nav.CirclesNav.instrumentOf(surf)?.let { Screen.Instrument(it.id) }
+                destinationsBack(currentScreen, hasAgentNow)
             }
             if (!showSidebar) {
                 mainScreenContent(androidx.compose.ui.Modifier.fillMaxSize())
-            } else if (shellIsDestinations()) {
-                // ─── The destinations shell (CSD-149, CIRISClient#543): every app's shell (CIRISClient#547) ───
-                // Five destinations, the stop in the top bar, today's screens placed by §2.7 (destinationOf). The
-                // grid below is drawn only under the test-mode CIRIS_VARIANT_SHELL=circles, until phase 2 deletes it.
+            } else {
+                // ─── The destinations shell (CSD-149, CIRISClient#543): the app's one shell (CIRISClient#547) ───
+                // Five destinations, the stop in the top bar, today's screens placed by §2.7 (destinationOf).
                 ai.ciris.mobile.shared.ui.shell.DestinationsShell(
                     screen = currentScreen,
                     hasAgent = hasAgentNow,
@@ -6506,76 +6408,6 @@ fun CIRISApp(
                         mainScreenContent(androidx.compose.ui.Modifier.fillMaxSize())
                     }
                 }
-            } else {
-                ai.ciris.mobile.shared.ui.shell.CirclesShell(
-                    circle = circleNow,
-                    tab = tabNow,
-                    hasAgent = hasAgentNow,
-                    // A chat's composer owns the bottom edge on a phone (CIRISClient#186).
-                    hostsComposer = screenHostsComposer(currentScreen),
-                    onBack = shellBack?.let { target -> { currentScreen = target } },
-                    onCircle = { c ->
-                        openTab(c, ai.ciris.mobile.shared.ui.nav.CirclesNav.landingTab(c) ?: tabNow ?: ai.ciris.mobile.shared.ui.nav.Tab.FILES)
-                    },
-                    onTab = { t -> openTab(circleNow, t) },
-                    onMyThings = { showMyThings = true },
-                    onStop = { interactViewModel.clearStopOutcome(); showStop = true },
-                    // The card's name, shown once, by the shell. A tab shows
-                    // its own list and needs no title; a card that IS its tab's
-                    // only content (Contacts in People) is titled all the same,
-                    // because the tab strip names the tab, not the card.
-                    cardTitle = activeSurface?.let { ai.ciris.mobile.shared.ui.shell.surfaceLabel(it) },
-                    // My things pages belong to no circle. Saying which one is
-                    // merely selected underneath would put a governance line
-                    // that reads "anyone can stop something" above this node's
-                    // own attestations, which is not true of them.
-                    instrument = (currentScreen as? Screen.Instrument)
-                        ?.let { sc -> ai.ciris.mobile.shared.ui.nav.CirclesNav.instruments.firstOrNull { it.id == sc.id } }
-                        ?: activeSurface?.let { ai.ciris.mobile.shared.ui.nav.CirclesNav.instrumentOf(it) },
-                    rail = {
-                        for (inst in ai.ciris.mobile.shared.ui.nav.CirclesNav.instruments(hasAgentNow)) {
-                            ai.ciris.mobile.shared.ui.shell.InstrumentRow(
-                                label = localizedString(inst.labelKey),
-                                glyph = inst.glyph,
-                                tag = inst.tag,
-                                selected = (currentScreen as? Screen.Instrument)?.id == inst.id ||
-                                    (activeSurface != null && ai.ciris.mobile.shared.ui.nav.CirclesNav.instrumentOf(activeSurface) == inst),
-                                onClick = { currentScreen = Screen.Instrument(inst.id) },
-                                badge = if (inst.id == "devices-keys") rosterAwaiting else 0,
-                            )
-                        }
-                    },
-                ) {
-                    // INSIDE THE SHELL — said with the name that means it.
-                    // Screens read this to draw no bar of their own: the shell
-                    // carries the circle, the tabs, the card's name and the one
-                    // back arrow, and `ScreenTopBar` keeps their actions.
-                    // `LocalIsCompactWindow` is left alone here on purpose: it
-                    // answers how wide the window is, and wave 1 forcing it true
-                    // at every width told every screen the desktop was a phone.
-                    CompositionLocalProvider(
-                        ai.ciris.mobile.shared.ui.nav.LocalInsideShell provides true,
-                    ) {
-                        mainScreenContent(androidx.compose.ui.Modifier.fillMaxSize())
-                    }
-                }
-            }
-
-            // The Devices & keys badge (CSD-095) is as fresh as the last read:
-            // opening My things asks again (it stands down during an answer).
-            LaunchedEffect(showMyThings) { if (showMyThings) selfRosterViewModel.refresh() }
-            if (showMyThings) {
-                ai.ciris.mobile.shared.ui.shell.MyThingsSheet(
-                    hasAgent = hasAgentNow,
-                    version = "v" + ai.ciris.mobile.shared.models.CLIENT_VERSION,
-                    brightness = brightnessPreference,
-                    onBrightness = { settingsViewModel.setBrightnessPreference(it) },
-                    onInstrument = { inst -> showMyThings = false; currentScreen = Screen.Instrument(inst.id) },
-                    onDismiss = { showMyThings = false },
-                    badges = mapOf("devices-keys" to rosterAwaiting),
-                    // Every install mode can sign out from the avatar (CIRISClient#51).
-                    onSignOut = { showMyThings = false; signOut.ask() },
-                )
             }
             ai.ciris.mobile.shared.ui.shell.SignOutConfirm(signOut)
 
@@ -7449,35 +7281,6 @@ private fun CIRISTopBar(
     )
 }
 
-/**
- * The default post-auth landing screen.
- *
- * - **Node (the attached node carries NO brain):** the app opens on
- *   CONTACTS. A node client's reason to exist is the people its owner can
- *   reach, so the landing surface is the conversation list — and when that list
- *   is empty, ContactsScreen lands with the "Add a Contact" card as the primary
- *   action rather than an empty panel, because an empty contacts list has
- *   exactly one useful next move. (This replaces the old ManageNodes landing:
- *   node administration is a thing the owner does occasionally, not the thing
- *   they opened the app for. It stays first-class in the Manage group.)
- * - **Agent (the attached node carries a brain):** the full client — the chat
- *   (AGENT_GROUP → NavSurface.Interact) is a first-class surfaced card, so the
- *   app opens on the reasoning-stream chat. Contacts stays reachable from the
- *   Manage group.
- *
- * **A FUNCTION OF THE PROBED MODE, not of the build** (CIRISServer#479). It
- * was `CIRISBuild.HAS_AGENT`, decided at compile time, which forced two
- * artifacts and meant a node that GAINED a brain kept the node landing until
- * someone reinstalled it. `hasAgent` is the probed `ClientMode`, so the same
- * installed client follows the node it is attached to.
- *
- * Defaults to the NODE landing while the probe is undetermined: opening on a
- * chat that cannot answer (no brain) is a worse first impression than opening
- * on contacts and revealing the chat a moment later.
- */
-private fun homeScreen(hasAgent: Boolean): Screen =
-    if (hasAgent) Screen.Interact else Screen.Contacts
-
 /** Keeps the app's one API client in the store its view models are kept in, so a recreated screen gets the same one. */
 internal class ApiClientHolder(val client: CIRISApiClient) : androidx.lifecycle.ViewModel()
 
@@ -7486,13 +7289,9 @@ internal class ApiClientHolder(val client: CIRISApiClient) : androidx.lifecycle.
  * pin [screenToSurface]; nothing outside this file navigates by it.
  */
 internal sealed class Screen {
-    /** A circle's tab: the list of cards that live there, or the honest empty. */
-    data class CircleTab(val circleId: String, val tabId: String) : Screen()
-    /** One of the five instruments under My things: its surfaces as rows. */
-    data class Instrument(val id: String) : Screen()
     /**
      * The destinations shell's Me (CSD-149 §2.2, CIRISClient#543): its entries, or with [entry] the list of the cards
-     * that entry holds. Drawn by the destinations shell; nothing on the old grid opens it.
+     * that entry holds.
      */
     data class MePage(val entry: String? = null) : Screen()
     /** The destinations shell's More: its six rows, or with [row] the list of the cards that row holds. */
@@ -7697,30 +7496,15 @@ private fun loginRefusalText(e: Throwable): String? {
 }
 
 /**
- * WHERE BACK GOES, FOR A CARD THAT THE TREE PLACES.
+ * WHERE BACK GOES, FOR A CARD THE SHELL PLACES.
  *
  * The shell's arrow and the platform's back button must land in the same
- * place, and the only way to keep that true as cards move is to ask the tree
- * rather than to maintain a second list. A card under an instrument returns to
- * that instrument; a card in a tab returns to the tab when the tab is a list,
- * and to nothing when the tab shows it directly (there is no list to return
- * to). Null means "this screen is not placed" — the caller decides.
- *
- * The spine moved five cards, and every hand-written back target for them was
- * silently wrong until someone pressed the button: Memory fell through to the
- * landing screen instead of This node, Constitutional to the Rules hub it no
- * longer lives in.
+ * place, and the only way to keep that true as cards move is to ask the
+ * placement (CSD-149 §2.7, [destinationsBack]) rather than to maintain a
+ * second list. Null means "this screen is on a destination's first page, or
+ * is not placed" — the caller decides.
  */
-private fun placedBackTarget(screen: Screen, hasAgent: Boolean): Screen? {
-    val surface = screenToSurface(screen) ?: return null
-    ai.ciris.mobile.shared.ui.nav.CirclesNav.instrumentOf(surface)?.let {
-        return Screen.Instrument(it.id)
-    }
-    val placement = ai.ciris.mobile.shared.ui.nav.CirclesNav.placementOf(surface) ?: return null
-    val circle = placement.circles.first()
-    val siblings = ai.ciris.mobile.shared.ui.nav.CirclesNav.cards(circle, placement.tab, hasAgent)
-    return if (siblings.size > 1) Screen.CircleTab(circle.id, placement.tab.id) else null
-}
+private fun placedBackTarget(screen: Screen, hasAgent: Boolean): Screen? = destinationsBack(screen, hasAgent)
 
 /**
  * The screens whose composer owns the bottom edge: Interact and a user/pair
@@ -7825,7 +7609,6 @@ internal fun screenToSurface(s: Screen):ai.ciris.mobile.shared.ui.nav.NavSurface
     // 3. No single parent: AddFederationId returns to whoever called it and can
     //    be auto-pushed over the landing screen.
     Screen.AddFederationId -> null
-    is Screen.CircleTab, is Screen.Instrument -> null
     is Screen.MePage, is Screen.MorePage -> null
     // Households (CSD-101)
     Screen.HouseholdMembers -> ai.ciris.mobile.shared.ui.nav.NavSurface.HouseholdMembers

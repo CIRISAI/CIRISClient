@@ -1,15 +1,13 @@
 csd: CSD-133
 flow: csd_133_my_devices
-title: The devices page lists this device, and says where a device is added in the shell it is drawn in
+title: The devices page lists this device, and a device is added on it
 description: >-
-  CSD-133's page, driven on every leg. On today's grid (My things > Devices &
-  keys > My devices) it is the intro, "Add a device" as a link to My keys,
-  Claim a device and the list. Under the destinations shell
-  (CIRIS_VARIANT_SHELL=destinations; Me > My devices opens on this page,
-  CSD-149 section 2.11, CIRISClient#544) CSD-094's card and CSD-095's held
+  CSD-133's page, driven on every leg. Me > My devices opens on this page
+  (CSD-149 section 2.11, CIRISClient#544): CSD-094's card and CSD-095's held
   changes are drawn on it above the list, and "Add a device" is that card's
-  press. One of the two shell steps runs and the other skips: the runner
-  walks to the page by the presses of the shell the app says it draws.
+  press. Until 0.6.16 the grid (My things > Devices & keys > My devices) drew
+  "Add a device" as a link to My keys instead; the grid was deleted in phase 2
+  of CIRISClient#547, and its step with it.
   NOT driven: opening the window, a request and its approval (they need a
   second device; the add-device scene and the five_devices dial drive them
   through CSD-094's model), Claim (CSD-085) and Release (CSD-037's tags).
@@ -17,7 +15,7 @@ description: >-
 # `testable` literals in ui/screens/MyDevicesScreen.kt; card_approve_device, btn_approve_device_open and
 # text_approve_device_window are AddDeviceTags in ui/screens/AddDeviceScreens.kt; card_self_roster is RosterTags.CARD
 # in ui/screens/SelfRosterCard.kt.
-client: ">=0.6.15"
+client: ">=0.6.16"
 
 steps:
   - step_id: the_page
@@ -45,24 +43,12 @@ steps:
       visible: [identity_node_list]
       absent: [identity_nodes_empty, state_my_devices_list__error, state_my_devices_list__refused]
 
-  - step_id: on_the_grid_add_a_device_is_a_link
-    optional_step: true
-    title: On today's grid "Add a device" is a link, and neither CSD-094's card nor CSD-095's is on the page
-    requires:
-      visible: [btn_my_devices_add]
-    expect:
-      visible: [btn_my_devices_add]
-      absent: [card_approve_device, card_self_roster]
-
-  - step_id: under_the_destinations_shell_a_device_is_added_here
-    optional_step: true
-    title: Under the destinations shell CSD-094's card and CSD-095's are on the page, and the link to My keys is not
+  - step_id: a_device_is_added_here
+    title: CSD-094's card and CSD-095's are on the page, and the link to My keys is not
     description: >-
       The window's line is asserted in either value: "Add a device"
       (btn_approve_device_open) is drawn while it reads closed, and the code
       while it reads open, which MyDevicesPageTest holds.
-    requires:
-      visible: [card_approve_device]
     do:
       - wait: text_approve_device_window
         wait_ms: 5000

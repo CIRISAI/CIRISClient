@@ -6,11 +6,10 @@ import ai.ciris.mobile.shared.ui.components.CIRISIcons
 /**
  * The navigable surfaces — the screens the app can show.
  *
- * This file is the INVENTORY. The one tree that places each surface in a
- * circle and a tab, or under an instrument, is `CirclesNav.kt` (the locked
- * spec, wave 1). The six collapsible rail groups, the parent/child chevrons
- * and the SOON gate that used to live here are gone with the shell they
- * belonged to.
+ * This file is the INVENTORY. Where each surface is placed is CSD-149 §2.7,
+ * in code `destinationOf` and `ShellEntry` (ShellDestination.kt). The grid of
+ * circles and tabs that placed them before (`CirclesNav.kt`) was deleted in
+ * phase 2 of CIRISClient#547.
  *
  * Origin: Figma Make `oC84aP8FdamRjISS5UPvz3` (issue #799), CIRISAgent#800.
  *
@@ -26,8 +25,8 @@ import ai.ciris.mobile.shared.ui.components.CIRISIcons
 
 /**
  * A single navigable surface: a screen the app can show. WHERE it lives —
- * which circle and tab, or which instrument under My things — is the one
- * tree in `CirclesNav.kt`. A surface no longer carries a group, a parent or a
+ * which destination, and which entry of Me or More — is CSD-149 §2.7
+ * (ShellDestination.kt). A surface no longer carries a group, a parent or a
  * gate: the two independent axes that put Config under one group while it
  * hung off a parent in another are gone, and so is the SOON badge (every
  * surface here is fully built and reachable — the locked spec's no-gating rule).
@@ -373,7 +372,7 @@ sealed class NavSurface(
     object ClientInterface : NavSurface("client-interface", "Interface", CIRISIcons.home,
         labelKey = "nav.surface.client_interface")
 
-    /** Help — under My things, always reachable. */
+    /** Help — More › help, always reachable. */
     object Help : NavSurface("help", "Help", CIRISIcons.info, labelKey = "nav.surface.help")
 
     // ── Households (CSD-101) ────────────────────────────────────────────────
@@ -421,10 +420,10 @@ sealed class NavSurface(
 }
 
 /**
- * Surfaces NOT placed in any circle or instrument — flow-only screens reached
+ * Surfaces NOT placed in any destination (CSD-149 §2.7) — flow-only screens reached
  * by direct app routing (the pre-login flow, ceremonies, the top-bar
  * utilities). Listed here so the nav module has a single authoritative
- * inventory for the no-orphans test in `CirclesNavTest`.
+ * inventory for the no-orphans test in `ShellDestinationTest`.
  *
  * IDs only (no NavSurface instances) — these aren't navigable from the shell.
  */

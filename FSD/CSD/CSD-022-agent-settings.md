@@ -27,9 +27,11 @@ surface: agent-settings
 screen: Settings
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_this_node ->
-nav_epistemic_agent_settings`. Present in BOTH modes (`CirclesNav.kt:151` —
-"Settings is every build's — language, ground, sign out"). `NavSurface.Account`
+`nav_map` derives `destination_me -> nav_me_preferences ->
+nav_epistemic_agent_settings` (CSD-149 §2.7: the app's and this device's
+preferences under Me; the agent's half is More › the agent). Present in BOTH
+modes (`ShellEntry.ME_PREFERENCES`; `ShellPlacementTest`
+`aBareNodeCanSignOutThroughMyIdentity`) — language, ground, sign out. `NavSurface.Account`
 routes to the same `Screen.Settings` from the `devices-keys` instrument under
 a different label, which `EpistemicNav.kt:139` explains.
 
@@ -140,7 +142,7 @@ error:     {tag: "proposed:settings_error", renders: "`SettingsViewModel._errorM
 
 ## 4. Flow (how)
 
-Open My things → This node → Settings, on a node build.
+Open Me › preferences › Settings, on an install without an AI assistant.
 
 ```yaml
 expect:
@@ -185,8 +187,8 @@ the verified rung is a device test.
 ## 6. Card vs API vs CC — the delta
 
 1. **Reachability, not membership — closed.**
-   `CirclesNavTest.settingsLivesUnderThisDeviceOnEveryBuild` and
-   `theNodeBuildIsASubsetOfTheAgentBuild` assert the *nav tree*: a node build
+   `ShellPlacementTest` (`aBareNodeCanSignOutThroughMyIdentity`,
+   `theNodeBuildIsASubsetOfTheAgentBuild`) asserts the *nav tree*: a node build
    has no LLM settings. `SettingsScreen` is a second door to `btn_llm_settings`
    and `btn_viz_settings` that the tree does not see, so `hasAgent` is threaded
    into `SettingsScreen`, the agent plane is gated on it, and

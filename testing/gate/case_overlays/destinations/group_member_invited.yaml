@@ -1,6 +1,8 @@
-# SINCE CIRISClient#547 (0.6.16) THE DESTINATIONS SHELL IS THE APP'S DEFAULT. "Arm B" and "under
-# CIRIS_VARIANT_SHELL=destinations" below now describe what every app draws with no variant; "today's" path and arm A
-# are the old grid, which the app draws only under the test-mode CIRIS_VARIANT_SHELL=circles (the ux_before_* specs).
+# ONE SHELL (CIRISClient#547, phase 2): the grid of circles and tabs is deleted, and every app draws CSD-149's
+# destinations shell. Each `reach:` below is that shell's presses (nav_map.hops_from). The A/B of CIRISClient#385/#546
+# ran the first journey of this file as arm A on the grid and the `_destinations` journey as arm B; arm A's recordings
+# are in docs/ux-baseline/ (its run specs under docs/ux-baseline/runs/, recordings only). Below, "arm B" and "under
+# CIRIS_VARIANT_SHELL=destinations" are that history: what they describe is now the one shell, with no variant.
 #
 # THE TASK "add someone to a group": acceptance task 4 of the UX refactor (CIRISClient#385, docs/ux-refactor-brief.md
 # "Task 4"). A JOURNEY, planned from the cards by the engine (ciris_harness.journey): where the app opens, what the
@@ -34,7 +36,7 @@ seed:
 
 cards:
   # People's list, walked by the journey under CSD-149's shell only (`group_member_invited_destinations`): the group's
-  # row is in its Groups section, which the app draws under CIRIS_VARIANT_SHELL=destinations (CIRISClient#383).
+  # row is in its Groups section (CIRISClient#383).
   CSD-005:
     auto: [load, load_notes]
     poll: [list_poll]

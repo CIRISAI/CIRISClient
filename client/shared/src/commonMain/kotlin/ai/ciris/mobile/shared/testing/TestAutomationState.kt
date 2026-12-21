@@ -43,23 +43,15 @@ object TestAutomationState {
     var nodeUrl: String = ""
 
     /**
-     * The circle and tab the shell stands in (`CohortScope.id`, `Tab.id`; ""
-     * outside the shell). Written by `CIRISApp` beside `CirclesShell`.
-     *
-     * A harness walking `circle_x -> tab_y` needs to know the circle CHANGED
-     * before it clicks the tab: `openTab` runs with the `circleNow` the last
-     * composition captured, so a tab clicked in the same frame as the circle
-     * opens the old circle's tab. The 2026-09-29 five-platform run lost four
-     * flows to that race on every desktop leg, each reported as a row that
-     * "never appeared". Nothing in `/tree` says which circle is selected
-     * (the rail's selected state is a background colour), so `/state` says.
+     * The circle and tab the old grid stood in. That shell was deleted in phase 2 of CIRISClient#547, and the
+     * destinations shell reads no circle (CSD-149 §2.10), so both are always "". Kept on `/state` so a runner that reads
+     * them (the recorded arm-A runs of CIRISClient#385) still parses the answer.
      */
-    var circle: String = ""
-    var tab: String = ""
+    val circle: String = ""
+    val tab: String = ""
     /**
-     * The destination the destinations shell stands on (CSD-149 §2.2: `chats`, `people`, `files`, `me`, `more`), under
-     * the default shell (CIRISClient#547); "" on the old grid (`CIRIS_VARIANT_SHELL=circles`) and on a screen no destination holds. The harness's
-     * shell part reads it (`testing/gate/host_adapters.py` `_Shell.place`); that shell publishes `circle` and `tab` as "".
+     * The destination the shell stands on (CSD-149 §2.2: `chats`, `people`, `files`, `me`, `more`); "" on a screen no
+     * destination holds. The harness's shell part reads it (`testing/gate/host_adapters.py` `_Shell.place`).
      */
     var destination: String = ""
 

@@ -712,7 +712,6 @@ node's English, §3.2). Proposed English, for the code writer:
 
 | key | English |
 |---|---|
-| `mobile.add_device_contact_hint_6` | On your other device, open My things › Devices & keys and choose Accept new requests. It shows a code and a QR code. Scan the QR code, or paste the code here. |
 | `mobile.add_device_match_title_6` | Check that this number and these words match the ones on your other device: |
 | `mobile.add_device_dialling` | Reaching your other device… |
 | `mobile.add_device_requested_6` | Waiting for your other device to confirm. This request runs out if it is not confirmed soon, and you can send a new one. |

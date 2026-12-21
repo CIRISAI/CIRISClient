@@ -1,11 +1,12 @@
-"""The shell hop is derived from the client, and must stay derived.
+"""The shell hop is derived from the shell's card and the client, and must stay derived.
 
 FSD/CSD_STANDARD.md §5: a flow never encodes the walk to its first screen. The
-runner does it, so a sidebar reorder is one fix instead of one per flow. That
-only holds while the runner can answer "where does Screen X live" from the
-client's own tables — the moment anyone writes that map by hand it becomes a
-second source, and it drifts the first time a surface changes group. Silently:
-a wrong hop looks exactly like a screen that failed to compose.
+runner does it, so a re-home is one fix instead of one per flow. That only
+holds while the runner can answer "where does Screen X live" from the card's
+placement map (CSD-149 §2.7, §2.11) and the client's own routes — the moment
+anyone writes that map by hand it becomes a second source, and it drifts the
+first time a surface moves. Silently: a wrong hop looks exactly like a screen
+that failed to compose.
 """
 
 from __future__ import annotations
@@ -17,58 +18,48 @@ import pytest
 
 from testing.gate import nav_map
 
-#: The four the CSD flows need (CIRISClient#45). Named explicitly because they
-#: are the reason this module exists, and because two of them were MISSING from
-#: the first version of the parser — it terminated on `\n\s*\)` and those
-#: declarations close with `,)` on the same line as their last argument. The
-#: symptom was "no sidebar route", which reads as a nav gap rather than a parser
-#: bug, and that is exactly the kind of wrong answer a derived map must not give.
-CSD_SCREENS = ["HealthReputation", "Constitutional", "LayerFamily", "LayerLocalCommunity"]
+#: Screens CSD flows start on (CIRISClient#45), one per kind of hop: a More row's list, a Me entry of one card, the
+#: group's row on People, and a destination's first page.
+CSD_SCREENS = ["HealthReputation", "IdentityManagement", "CommunityRoster", "Contacts"]
+
+KT = pathlib.Path(nav_map.CLIENT)
 
 
 @pytest.fixture(scope="module")
 def hops() -> dict[str, list[str]]:
-    return nav_map.build()
+    return nav_map.hops_for(has_agent=True)
 
 
-def test_the_tag_rules_match_the_clients_own(hops):
-    """`navTag`, `circleTag`, `Tab.tag` and `Instrument.tag` are one rule each; two copies is one too many."""
-    src = nav_map.TREE.read_text(encoding="utf-8")
-    assert 'fun navTag(surface: NavSurface): String = "nav_epistemic_" + slug(surface.id)' in src
-    assert 'fun circleTag(scope: CohortScope): String = "circle_" + slug(scope.id)' in src
-    assert 'val tag: String get() = "tab_$id"' in src
-    assert 'val tag: String get() = "nav_instrument_" + id.replace(\'-\', \'_\')' in src
-    assert 'const val MY_THINGS_TAG = "btn_my_things"' in src
+def test_the_tag_rule_matches_the_clients_own():
+    """`navTag` is one rule (NavTags.kt); two copies is one too many."""
+    src = (KT / "ui" / "nav" / "NavTags.kt").read_text(encoding="utf-8")
+    assert '"nav_epistemic_" + slug(surface.id)' in src
     assert nav_map.nav_tag("health-reputation") == "nav_epistemic_health_reputation"
-    assert nav_map.circle_tag("local-community") == "circle_local_community"
-    assert nav_map.instrument_tag("this-node") == "nav_instrument_this_node"
 
 
 @pytest.mark.parametrize("screen", CSD_SCREENS)
 def test_every_csd_screen_has_a_route(hops, screen):
     chain = hops.get(screen)
     assert chain, f"no route to {screen!r} — a CSD flow starting there cannot be reached"
-    assert chain[0].startswith("circle_") or chain[0] == nav_map.MY_THINGS, f"{screen}: a chain starts on a circle or on My things"
-    assert chain[-1].startswith(("nav_epistemic_", "tab_")), f"{screen}: the hop must end on a row or on the tab that shows it directly"
+    assert chain[0].startswith("destination_"), f"{screen}: a chain starts on a destination"
 
 
-def test_a_single_card_tab_shows_the_card_and_the_chain_ends_on_the_tab(hops):
-    """People is Contacts: in every circle but one it is the tab's only card, so
-    the shell shows it directly and there is no row to click. A chain that
-    named `nav_epistemic_contacts` there would be a ghost."""
-    assert hops["Contacts"] == ["circle_agent", "tab_people"], hops["Contacts"]
-    assert nav_map.expected_tail("contacts") == "tab_people"
-    # and a multi-card tab ends on the row
-    assert hops["Constitutional"] == ["circle_global_commons", "tab_safety", "nav_epistemic_constitutional"], hops["Constitutional"]
+def test_a_destination_s_first_page_is_one_press_and_ends_on_the_destination(hops):
+    assert hops["Contacts"] == ["destination_people"]
+    assert nav_map.expected_tail("contacts") == "destination_people"
+    assert hops["Constitutional"] == ["destination_more", "nav_more_rules", "nav_epistemic_constitutional"]
     assert nav_map.expected_tail("constitutional") == "nav_epistemic_constitutional"
+    assert nav_map.expected_tail("identity-management") == "nav_me_id"
 
 
-def test_an_instrument_surface_is_reached_through_my_things(hops):
-    assert hops["ManageNodes"] == [nav_map.MY_THINGS, "nav_instrument_this_node", "nav_epistemic_nodes"], hops["ManageNodes"]
+def test_the_grid_s_tags_are_in_no_hop(hops):
+    """The grid of circles and tabs was deleted (CIRISClient#547, phase 2)."""
+    for screen, chain in hops.items():
+        assert not any(t.startswith(("circle_", "tab_", "nav_instrument_")) or t == "btn_my_things" for t in chain), screen
 
 
 def test_the_node_build_is_a_subset(hops):
-    node = nav_map.build(has_agent=False)
+    node = nav_map.hops_for(has_agent=False)
     assert "Interact" not in node and "Interact" in hops
     for screen, chain in node.items():
         assert screen in hops, screen
@@ -117,8 +108,8 @@ def test_two_surfaces_one_screen_keeps_both_hops():
 
 def test_there_is_no_account_surface():
     """#93 deleted the Account row: sign-out lives on My Identity."""
-    assert "Account" not in nav_map.build_surfaces()
-    assert "Account" not in nav_map.build_surfaces(has_agent=False)
+    assert "Account" not in nav_map._surface_hops()
+    assert "Account" not in nav_map._surface_hops(has_agent=False)
 
 
 def test_an_undisambiguated_shared_screen_fails_loudly():
@@ -148,21 +139,22 @@ def test_a_route_table_that_parses_to_nothing_fails_loudly():
 def test_flow_only_is_derived_and_disjoint_from_the_tree():
     """screen_atlas.FLOW_ONLY was hand-written and dead: no member was ever a hop,
     so its branch never ran, and it listed a nonexistent `Manage` and missed
-    `UserChat`. Derived, it cannot do either."""
+    `UserChat`. Derived, it cannot do either. A chat with a person is a row of
+    Chats in the destinations shell (CSD-149 §2.7), so it is no longer flow-only."""
     from testing.gate import screen_atlas
 
     flow = screen_atlas.flow_only()
     screens = nav_map.screen_classes()
     assert flow <= screens, f"flow_only names screens that do not exist: {sorted(flow - screens)}"
     assert "Manage" not in flow
-    assert "UserChat" in flow
+    assert "UserChat" not in flow
     for pre in ("Startup", "Login", "Setup", "ServerConnection", "ClaimNode", "VerifyAgent", "AddFederationId"):
         assert pre in flow, pre
-    assert not flow & set(nav_map.build(has_agent=True)), "a flow-only screen the tree reaches is not flow-only"
+    assert not flow & set(nav_map.hops_for(has_agent=True)), "a flow-only screen the shell reaches is not flow-only"
     assert not flow & screen_atlas.SHELL
 
 
-# ── arm B: the destinations shell, derived from CSD-149 and nothing else ─────
+# ── the destinations shell, derived from CSD-149 and nothing else ─────────
 
 @pytest.fixture(scope="module")
 def card149() -> dict:
@@ -202,7 +194,7 @@ def test_more_s_agent_row_is_there_only_with_an_agent():
 
 
 def test_the_open_destination_is_not_pressed_again():
-    place = nav_map.opening_destinations()
+    place = nav_map.opening()
     assert nav_map.hops_destinations(place, "CommunityChats", has_agent=False) == ([], [])
     assert nav_map.hops_destinations(place, "Contacts", has_agent=False) == (["destination_people"], [False])
 
@@ -227,13 +219,12 @@ def test_a_card_drawn_on_another_card_s_page_is_reached_there():
     d = nav_map.shell_card()
     assert d["drawn_on"] == {"CSD-094": "MyDevices", "CSD-095": "MyDevices"}
     assert d["opens_on"] == {("me", "my devices"): "MyDevices"}
-    place = nav_map.opening_destinations()
+    place = nav_map.opening()
     for has_agent in (False, True):
-        assert nav_map.card_screen("CSD-094", nav_map.DESTINATIONS, has_agent) == "MyDevices"
-        assert nav_map.card_screen("CSD-094", nav_map.GRID, has_agent) == "IdentityManagement"
+        assert nav_map.card_screen("CSD-094", has_agent) == "MyDevices"
         assert nav_map.hops_destinations(place, "CSD-094", has_agent=has_agent) == (
             ["destination_me", "nav_me_devices"], [False, False])
-        assert nav_map.card_screen("CSD-037", nav_map.DESTINATIONS, has_agent) == "IdentityManagement"
+        assert nav_map.card_screen("CSD-037", has_agent) == "IdentityManagement"
 
 
 def test_the_card_on_page_tables_fail_loudly_when_broken():
@@ -253,3 +244,20 @@ def test_the_card_on_page_tables_fail_loudly_when_broken():
     assert stray != text
     with pytest.raises(ValueError, match="Your gadgets"):
         nav_map.shell_card(stray)
+
+
+def test_agent_only_cards_are_read_from_the_card():
+    """§2.7 marks the agent-only cards ("agent only"), and every card under More, the agent is one (§2.11, rule 3)."""
+    placed = nav_map.shell_card()["placed"]
+    agent_only = {s for s, p in placed.items() if p and p["agent_only"]}
+    assert {"Interact", "ClientInterface", "WiseAuthority", "LLMSettings", "Skills"} <= agent_only
+    assert not agent_only & {"Contacts", "Notes", "Files", "IdentityManagement", "Help"}
+    node = nav_map.build_destinations(has_agent=False)
+    assert "WiseAuthority" not in node and "Notes" in node
+
+
+def test_a_phone_in_a_chat_presses_back_before_a_destination():
+    in_chat = {"screen": "UserChat", "destination": "chats"}
+    assert nav_map.hops_destinations(in_chat, "Contacts", has_agent=False, compact=True) == (
+        [nav_map.BACK_TAG, "destination_people"], [False, False])
+    assert nav_map.hops_destinations(in_chat, "Contacts", has_agent=False) == (["destination_people"], [False])

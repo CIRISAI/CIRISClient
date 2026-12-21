@@ -15,34 +15,10 @@ import kotlin.test.assertTrue
 
 /**
  * THE DESTINATIONS SHELL (CSD-149, CIRISClient#543): what each press opens, where back goes, and that the frame is
- * the default (CIRISClient#547), the grid drawn only under the test-mode `CIRIS_VARIANT_SHELL=circles`, read where the
- * shell is drawn. That arm B's presses are the ones
- * the harness plans is held from the other side, against the card, by testing/test_journeys.py.
+ * the app's one shell (CIRISClient#547: the grid of circles and tabs is gone, and no variant brings it back). That
+ * its presses are the ones the harness plans is held from the other side, against the card, by testing/test_journeys.py.
  */
 class DestinationsShellTest {
-
-    @AfterTest
-    fun control() {
-        UxVariants.load(emptyMap(), testMode = true)
-    }
-
-    @Test
-    fun theShellIsTheDefaultAndTheGridIsDrawnOnlyWhenATestModeRunAsksForIt() {
-        assertTrue(shellIsDestinations(), "no variant: the destinations shell (CIRISClient#547)")
-        UxVariants.load(emptyMap(), testMode = false)
-        assertTrue(shellIsDestinations(), "a person's app draws the destinations shell")
-        UxVariants.load(mapOf("CIRIS_VARIANT_SHELL" to "destinations"), testMode = true)
-        assertTrue(shellIsDestinations())
-        assertEquals("destinations", UxVariants.reported()["CIRIS_VARIANT_SHELL"])
-        UxVariants.load(mapOf("CIRIS_VARIANT_SHELL" to "circles"), testMode = true)
-        assertFalse(shellIsDestinations(), "the recorded arm A: the grid, in test mode")
-        assertEquals("circles", UxVariants.reported()["CIRIS_VARIANT_SHELL"])
-        UxVariants.load(mapOf("CIRIS_VARIANT_SHELL" to "circles"), testMode = false)
-        assertTrue(shellIsDestinations(), "outside test mode a person's app is never put back on the grid")
-        UxVariants.load(mapOf("CIRIS_VARIANT_SHELL" to "circle"), testMode = true)
-        assertTrue(shellIsDestinations(), "a misspelt value is the default, and /state reports what was given")
-        assertEquals("circle", UxVariants.reported()["CIRIS_VARIANT_SHELL"])
-    }
 
     @Test
     fun eachDestinationOpensOnAPageItHolds() {
@@ -177,15 +153,20 @@ class DestinationsShellTest {
     }
 
     @Test
-    fun theVariantIsReadWhereTheShellIsDrawnAndTheGridIsStillTheDefault() {
+    fun theDestinationsShellIsTheOnlyShellAndNoVariantChoosesIt() {
         val src = app()
-        // iOS loads the variants in a LaunchedEffect after the first frame: a value kept from it would be the grid.
-        assertFalse(Regex("""remember\s*(\([^)]*\))?\s*\{[^}]*(shellIsDestinations|UxVariants\.of)""").containsMatchIn(src))
-        val branch = src.indexOf("} else if (shellIsDestinations()) {")
-        assertTrue(branch > 0, "the destinations shell is one branch where the shell is chosen")
-        val grid = src.indexOf("ai.ciris.mobile.shared.ui.shell.CirclesShell(", branch)
-        assertTrue(grid > branch, "the grid is the branch after it: the default")
-        assertTrue(src.contains("if (!shellIsDestinations()) {\n                LaunchedEffect(circleNow, tabNow) {"),
-            "the grid publishes its circle and tab only on the grid")
+        assertEquals(1, Regex("""ai\.ciris\.mobile\.shared\.ui\.shell\.DestinationsShell\(""").findAll(src).count(), "one shell, drawn once")
+        for (gone in listOf("CirclesShell(", "MyThingsSheet(", "shellIsDestinations", "Screen.CircleTab", "Screen.Instrument(", "UxVariants.SHELL")) {
+            assertFalse(gone in src, "$gone: the grid is back in CIRISApp.kt")
+        }
+        // A test-mode run that still says CIRIS_VARIANT_SHELL=circles (a recorded arm-A spec) changes nothing: it is
+        // echoed on /state like any variant given, and no code reads it.
+        UxVariants.load(mapOf("CIRIS_VARIANT_SHELL" to "circles"), testMode = true)
+        try {
+            assertEquals("circles", UxVariants.reported()["CIRIS_VARIANT_SHELL"])
+            assertFalse("CIRIS_VARIANT_SHELL" in UxVariants.KNOWN.map { UxVariants.PREFIX + it })
+        } finally {
+            UxVariants.load(emptyMap(), testMode = true)
+        }
     }
 }

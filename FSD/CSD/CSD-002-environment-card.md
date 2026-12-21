@@ -27,10 +27,11 @@ surface: environment-graph
 screen: EnvironmentInfo
 ```
 
-`nav_map` derives `circle_local_community -> tab_decisions ->
-nav_epistemic_environment_graph` — Local community › Decisions
-(`CirclesNav.kt:125`), sharing that tab with Health & Reputation, which is why
-the chain ends on the row rather than the tab.
+`nav_map` derives `destination_more -> nav_more_decisions ->
+nav_epistemic_environment_graph` — More › decisions (CSD-149 §2.7,
+`ShellEntry.MORE_DECISIONS`), a row beside Health & Reputation, Commons and the
+wise authority, which is why the chain ends on the row. (The deleted grid
+placed it in Local community › Decisions, until CIRISClient#547.)
 
 **Local community only**, and that is right: an open call is made to the people near
 enough to answer it. It is not in Everyone, where a broadcast need is a
@@ -127,8 +128,8 @@ Verified against ciris-server 0.5.217 and CIRISAgent `main`.
 | a Postgres-backed node | all five memory routes | CIRISServer `src/memory_api.rs:1274-1320` | **503 by design** — "memory API requires SQLite backend" |
 
 **The card is placed on both builds and two-thirds of it is agent-only.**
-`Placement(NavSurface.EnvironmentGraph, Tab.DECISIONS, setOf(LOCAL_COMMUNITY))`
-carries no `agentOnly` flag (`CirclesNav.kt:125`), so the add and delete controls
+`ShellEntry.MORE_DECISIONS` draws `EnvironmentGraph` with no AI assistant
+attached (it is not in the entry's `agentOnly` set), so the add and delete controls
 and the enrichment read are gated on an attached agent inside the screen (§7).
 
 **Two asks:**

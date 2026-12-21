@@ -59,9 +59,8 @@ steps:
     # csd-case: CSD-005 contacts=ok
     title: People composes a list and a search field
     description: >-
-      Entry: `circle_agent -> tab_people` on Just me, where Contacts is the
-      whole tab; on Family, Neighbours and Communities and Businesses the tab is
-      a list and the chain ends on `nav_epistemic_contacts` (CSD-005 §2).
+      Entry: `destination_people`, which opens on Contacts (CSD-149 §2.11,
+      rule 2; CSD-005 §2).
     requires:
       screen: Contacts
     do:

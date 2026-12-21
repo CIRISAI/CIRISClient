@@ -1,4 +1,4 @@
-# CSD-042 — Help (My things › Help)
+# CSD-042 — Help (More › help)
 
 **CSD**: CSD-042 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: the Locked Spec, wave 1
 **Flow**: unwritten — the tags below are the contract the flow will drive
@@ -32,8 +32,8 @@ surface: help
 screen: Help
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_help -> nav_epistemic_help`.
-It is the instrument's only card.
+`nav_map` derives `destination_more -> nav_more_help`: the row's only card,
+which it opens (CSD-149 §2.11).
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -98,7 +98,7 @@ one that breaks the promise the instrument makes.
 ## 4. Flow (how)
 
 On a client with **no node configured at all** — the hardest case, and the one
-this card exists for — open My things › Help.
+this card exists for — open More › help.
 
 ```yaml
 expect:
