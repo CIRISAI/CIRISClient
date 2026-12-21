@@ -4261,6 +4261,7 @@
     "settings_authentication_unknown": "أنت مسجّل الدخول على هذا الجهاز.",
     "settings_sign_in": "تسجيل الدخول",
     "identity_revoked_badge": "مُلغى",
+    "identity_not_agreed_badge": "لم يوافق بعد",
     "identity_label_button": "تسمية",
     "identity_label_field": "اسم الجهاز",
     "identity_label_hint": "أنت وحدك ترى هذا الاسم. حتى 64 حرفًا.",

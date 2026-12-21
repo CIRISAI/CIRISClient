@@ -4255,6 +4255,7 @@
     "settings_authentication_unknown": "Umeingia kwenye kifaa hiki.",
     "settings_sign_in": "Kuingia",
     "identity_revoked_badge": "Imebatilishwa",
+    "identity_not_agreed_badge": "Bado hajakubali",
     "identity_label_button": "Taja",
     "identity_label_field": "Jina la kifaa",
     "identity_label_hint": "Wewe tu ndiye unayeona jina hili. Hadi herufi 64.",

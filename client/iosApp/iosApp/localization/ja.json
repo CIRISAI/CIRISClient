@@ -4070,6 +4070,7 @@
     "sign_out_fact_back": "もう一度サインインするには",
     "sign_out_back": "ログイン画面で、前と同じ方法でもう一度サインインしてください。このデバイスのリセットもその画面にあります。",
     "identity_revoked_badge": "無効化済み",
+    "identity_not_agreed_badge": "まだ同意していません",
     "identity_label_button": "名前を付ける",
     "identity_label_field": "デバイス名",
     "identity_label_hint": "この名前はあなたにしか表示されません。最大64文字まで。",

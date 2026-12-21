@@ -4339,6 +4339,7 @@
     "settings_authentication_unknown": "మీరు ఈ పరికరంలో సైన్ ఇన్ అయ్యారు.",
     "settings_sign_in": "సైన్-ఇన్",
     "identity_revoked_badge": "రద్దు చేయబడింది",
+    "identity_not_agreed_badge": "ఇంకా అంగీకరించలేదు",
     "identity_label_button": "పేరు పెట్టు",
     "identity_label_field": "పరికరం పేరు",
     "identity_label_hint": "ఈ పేరును మీరు మాత్రమే చూస్తారు. గరిష్టంగా 64 అక్షరాలు.",

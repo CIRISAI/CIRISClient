@@ -3731,6 +3731,7 @@
     "settings_authentication_unknown": "Bạn đã đăng nhập trên thiết bị này.",
     "settings_sign_in": "Đăng nhập",
     "identity_revoked_badge": "Đã thu hồi",
+    "identity_not_agreed_badge": "Chưa đồng ý",
     "identity_label_button": "Tên",
     "identity_label_field": "Tên thiết bị",
     "identity_label_hint": "Chỉ bạn thấy tên này. Tối đa 64 ký tự.",

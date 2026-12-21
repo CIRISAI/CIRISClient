@@ -3822,6 +3822,7 @@
     "settings_authentication_unknown": "Você está conectado neste dispositivo.",
     "settings_sign_in": "Entrar",
     "identity_revoked_badge": "Revogado",
+    "identity_not_agreed_badge": "Ainda não concordou",
     "identity_label_button": "Nomear",
     "identity_label_field": "Nome do dispositivo",
     "identity_label_hint": "Somente você vê este nome. Até 64 caracteres.",

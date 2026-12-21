@@ -4370,6 +4370,7 @@
     "settings_authentication_unknown": "Kun shiga a wannan na'ura.",
     "settings_sign_in": "Shiga",
     "identity_revoked_badge": "An soke",
+    "identity_not_agreed_badge": "Bai yarda ba tukuna",
     "identity_label_button": "Suna",
     "identity_label_field": "Sunan na'ura",
     "identity_label_hint": "Ku kaɗai ke ganin sunan nan. Har zuwa haruffa 64.",

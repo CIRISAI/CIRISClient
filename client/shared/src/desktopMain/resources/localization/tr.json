@@ -4052,6 +4052,7 @@
     "approvals_alerts_off": "Onay uyarıları kapalı. Yapay zeka asistanının onayınıza ihtiyacı olduğunda haberdar olmak için sistem ayarlarınızdan CIRIS bildirimlerini açın.",
     "accord_written_by": "{who} tarafından yazıldı",
     "identity_revoked_badge": "İptal edildi",
+    "identity_not_agreed_badge": "Henüz kabul etmedi",
     "identity_label_button": "Adlandır",
     "identity_label_field": "Cihaz adı",
     "identity_label_hint": "Bu adı yalnızca siz görürsünüz. En fazla 64 karakter.",

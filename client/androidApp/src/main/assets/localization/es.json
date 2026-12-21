@@ -3905,6 +3905,7 @@
     "settings_authentication_unknown": "Has iniciado sesión en este dispositivo.",
     "settings_sign_in": "Inicio de sesión",
     "identity_revoked_badge": "Revocado",
+    "identity_not_agreed_badge": "Aún no ha aceptado",
     "identity_label_button": "Nombrar",
     "identity_label_field": "Nombre del dispositivo",
     "identity_label_hint": "Solo tú ves este nombre. Hasta 64 caracteres.",

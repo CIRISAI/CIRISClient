@@ -4502,6 +4502,7 @@
     "settings_authentication_unknown": "Sie sind auf diesem Gerät angemeldet.",
     "settings_sign_in": "Anmeldung",
     "identity_revoked_badge": "Widerrufen",
+    "identity_not_agreed_badge": "Noch nicht zugestimmt",
     "identity_label_button": "Benennen",
     "identity_label_field": "Gerätename",
     "identity_label_hint": "Nur Sie sehen diesen Namen. Bis zu 64 Zeichen.",

@@ -4390,6 +4390,7 @@
     "settings_authentication_unknown": "Vous êtes connecté sur cet appareil.",
     "settings_sign_in": "Connexion",
     "identity_revoked_badge": "Révoqué",
+    "identity_not_agreed_badge": "Pas encore d'accord",
     "identity_label_button": "Nommer",
     "identity_label_field": "Nom de l'appareil",
     "identity_label_hint": "Vous seul voyez ce nom. Jusqu'à 64 caractères.",

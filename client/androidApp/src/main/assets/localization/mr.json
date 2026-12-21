@@ -4193,6 +4193,7 @@
     "settings_authentication_unknown": "तुम्ही या डिव्हाइसवर साइन इन केलेले आहात.",
     "settings_sign_in": "साइन-इन",
     "identity_revoked_badge": "रद्द केले",
+    "identity_not_agreed_badge": "अद्याप सहमत नाही",
     "identity_label_button": "नाव द्या",
     "identity_label_field": "डिव्हाइसचे नाव",
     "identity_label_hint": "हे नाव फक्त तुम्हालाच दिसते. जास्तीत जास्त ६४ अक्षरे.",

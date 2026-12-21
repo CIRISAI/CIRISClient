@@ -4130,6 +4130,7 @@
     "settings_authentication_unknown": "በዚህ መሣሪያ ላይ ገብተዋል።",
     "settings_sign_in": "መግቢያ",
     "identity_revoked_badge": "የተሰረዘ",
+    "identity_not_agreed_badge": "ገና አልተስማማም",
     "identity_label_button": "ስም",
     "identity_label_field": "የመሣሪያ ስም",
     "identity_label_hint": "ይህን ስም እርስዎ ብቻ ያዩታል። እስከ 64 ቁምፊዎች።",

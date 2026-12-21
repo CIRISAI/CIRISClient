@@ -3682,6 +3682,7 @@
     "settings_authentication_unknown": "آپ اس آلے پر سائن اِن ہیں۔",
     "settings_sign_in": "سائن اِن",
     "identity_revoked_badge": "منسوخ شدہ",
+    "identity_not_agreed_badge": "ابھی تک متفق نہیں ہوا",
     "identity_label_button": "نام",
     "identity_label_field": "آلے کا نام",
     "identity_label_hint": "یہ نام صرف آپ دیکھتے ہیں۔ زیادہ سے زیادہ 64 حروف۔",
