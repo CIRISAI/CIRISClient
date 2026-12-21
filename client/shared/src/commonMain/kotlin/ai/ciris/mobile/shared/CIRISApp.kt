@@ -3348,11 +3348,14 @@ fun CIRISApp(
                     founding = communityViewModel,
                     hasAgent = clientMode?.isAgent ?: false,
                     invitations = invitationsViewModel,
-                    onOpenPairChat = { _, contact ->
+                    onOpenPairChat = { room, contact ->
                         currentScreen = Screen.UserChat(
                             contactKeyId = contact.keyId,
                             communityId = contact.chatCommunityId,
-                            contactLabel = contact.displayName(),
+                            // The name the row showed (CSD-091: the node's served name, then a saved one), so a chat the
+                            // list had just named never opens on "Someone you haven't named yet" while its room is read.
+                            contactLabel = ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel.chatRowTitle(room, contact)
+                                ?: contact.displayName(),
                             from = Screen.CommunityChats,
                         )
                     },

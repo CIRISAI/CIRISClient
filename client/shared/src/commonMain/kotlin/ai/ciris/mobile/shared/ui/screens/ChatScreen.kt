@@ -1115,7 +1115,8 @@ private fun MessageRow(
         // theirs — with the box that carried it.
         attesterKeyId = message.attestingKeyId.takeIf { it.isNotBlank() },
         authorKeyId = message.author?.takeIf { it.isNotBlank() },
-        timestamp = message.assertedAt.takeIf { it.isNotBlank() },
+        // When it was written, as a person reads a time (ceg.messageTime); the instant stays in the details.
+        timestamp = message.assertedAt.takeIf { it.isNotBlank() }?.let { ai.ciris.mobile.shared.ceg.messageTime(it) },
         headline = sender,
         // A message this person sent was carried by one of their own devices: "your device", never its key.
         attesterIsOwnDevice = message.mine,

@@ -210,6 +210,23 @@ fun formatDate(instant: Instant, zone: TimeZone = TimeZone.currentSystemDefault(
     return d.toString()
 }
 
+/**
+ * When a message was written, as its row shows it and its copy writes it (CSD-091): the local time, `14:05`, on
+ * the day it is read, and `2026-03-14 14:05` on any other day. The node sends the instant with its offset and to
+ * the millisecond (`2026-12-21T04:15:21.657+00:00`): a record, not something to read in a conversation, and it
+ * stays in the details the message opens. A value that does not parse as an instant is shown as it was sent.
+ */
+fun messageTime(
+    asserted: String,
+    now: Instant = kotlinx.datetime.Clock.System.now(),
+    zone: TimeZone = TimeZone.currentSystemDefault(),
+): String {
+    val at = runCatching { Instant.parse(asserted.trim()) }.getOrNull() ?: return asserted
+    val local = at.toLocalDateTime(zone)
+    val hm = "${local.hour.toString().padStart(2, '0')}:${local.minute.toString().padStart(2, '0')}"
+    return if (local.date == now.toLocalDateTime(zone).date) hm else "${local.date} $hm"
+}
+
 /** The plain label for a dimension: its gloss key when glossed, else the registry description, else the prefix. */
 fun Dimension.plainLabel(l: LocalizationManager?, binds: Map<String, String> = emptyMap()): String {
     val fromKey = labelKey?.let { l?.getString(it) }
