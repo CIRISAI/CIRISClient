@@ -4036,6 +4036,8 @@
     "community_group_book_unavailable": "Who admitted each member, and what changed when, is not served yet (CIRISServer#650). This is who is in it now.",
     "community_member_late": "Added after founding: cannot read yet",
     "community_member_remove": "Remove",
+    "community_member_removal_waiting": "Removal waiting",
+    "community_member_removal_others": "Waiting for the others",
     "community_add_open": "Add someone",
     "community_add_key": "Their key",
     "community_add_body": "They must already be a contact. Under the room's rule this may need more signatures before it takes effect.",

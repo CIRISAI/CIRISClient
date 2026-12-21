@@ -42,7 +42,7 @@ sealed interface RoomPendingRead {
         /**
          * The held removals (`leaf == "removal"`), each with the voices the node has counted for it so far
          * (CIRISClient#605, item 2). Kept here, never dropped, so the member a removal concerns can be told
-         * it waits. Where they are drawn is CSD-103's gap `held-removal-not-drawn`.
+         * it waits ([removalWait], CSD-103 `member_removal`).
          */
         val removals: List<ai.ciris.mobile.shared.models.federation.RoomPendingRow> get() = rows.filter { it.isRemoval }
 
@@ -60,6 +60,32 @@ sealed interface RoomPendingRead {
             else -> Failed(null, e.message ?: e::class.simpleName)
         }
     }
+}
+
+/**
+ * Whether a removal of one member is held, as the room's pending list says it (CSD-103 `member_removal`; the client
+ * lead's ruling on CIRISClient#605 item 2). Read from the node's row and nothing else: who has signed is the row's
+ * `voices`, and whether the reader is one of them is its `voiced`. How many the rule needs is the room row's
+ * `removal.voices_needed`, which the caller draws as sent.
+ */
+sealed interface RemovalWait {
+    /** No held removal of this member was read: the list was not read, failed, or names none. Remove is offered. */
+    data object None : RemovalWait
+
+    /**
+     * A removal of this member is held. Remove is not offered again. CSD-121 has no act that adds a voice to a held
+     * removal, so nothing is offered in its place, whether or not the reader has voiced it, and the row says it
+     * waits for the others.
+     */
+    data class Waiting(val voices: List<String>, val readerVoiced: Boolean) : RemovalWait
+
+    /** Remove is offered only where no removal of the member is held. */
+    val removeOffered: Boolean get() = this is None
+}
+
+fun removalWait(read: RoomPendingRead?, memberKey: String): RemovalWait {
+    val row = (read as? RoomPendingRead.Loaded)?.removalFor(memberKey) ?: return RemovalWait.None
+    return RemovalWait.Waiting(voices = row.voices, readerVoiced = row.voiced)
 }
 
 /**

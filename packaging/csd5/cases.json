@@ -31,7 +31,7 @@
   "CSD-095": 16,
   "CSD-101": 47,
   "CSD-102": 41,
-  "CSD-103": 20,
+  "CSD-103": 22,
   "CSD-104": 22,
   "CSD-106": 30,
   "CSD-107": 7,
@@ -6103,6 +6103,24 @@
    "id": "CSD-103 seats=failed",
    "card": "CSD-103",
    "member": "seats",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-103 pending=ok",
+   "card": "CSD-103",
+   "member": "pending",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-103 pending=failed",
+   "card": "CSD-103",
+   "member": "pending",
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,

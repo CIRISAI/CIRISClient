@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 31777 distinct states with this model; TLC
+   The Python explorer reaches 237985 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -15,8 +15,9 @@ Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_contacts(s) == [s EXCEPT !.r_contacts = "pending", !.c_contacts_other = "-"]
-Ask_group(s) == [s EXCEPT !.r_group = "pending", !.c_group_kind = "-", !.c_group_late = "-", !.c_group_full = "-", !.c_group_own = "-"]
+Ask_group(s) == [s EXCEPT !.r_group = "pending", !.c_group_kind = "-", !.c_group_late = "-", !.c_group_full = "-", !.c_group_own = "-", !.c_group_needs = "-"]
 Ask_invites(s) == [s EXCEPT !.r_invites = "pending", !.c_invites_not_mounted = "-"]
+Ask_pending(s) == [s EXCEPT !.r_pending = "pending", !.c_pending_removal = "-"]
 Ask_seats(s) == [s EXCEPT !.r_seats = "pending", !.c_seats_refused = "-"]
 Open_add(s) == [s EXCEPT !.sheet = "add"]
 Open_invite(s) == [s EXCEPT !.sheet = "invite"]
@@ -35,6 +36,7 @@ Match_group(s) == TRUE
 Match_contacts(s) == TRUE
 Match_invites(s) == TRUE
 Match_seats(s) == TRUE
+Match_pending(s) == TRUE
 
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
@@ -57,20 +59,23 @@ Init == st =
          c_group_late |-> "-",
          c_group_full |-> "-",
          c_group_own |-> "-",
+         c_group_needs |-> "-",
          r_contacts |-> "idle",
          c_contacts_other |-> "-",
          r_invites |-> "idle",
          c_invites_not_mounted |-> "-",
          r_seats |-> "idle",
          c_seats_refused |-> "-",
+         r_pending |-> "idle",
+         c_pending_removal |-> "-",
          sheet |-> "none"]
 
-Answers_group == {a \in [kind : {"shown", "refused", "gone"}, late : {"false", "true"}, full : {"false", "true"}, own : {"false", "true"}] : ((a.kind = "shown") \/ (((~(a.late = "true")) /\ (~(a.full = "true"))) /\ (~(a.own = "true"))))}
+Answers_group == {a \in [kind : {"shown", "refused", "gone"}, late : {"false", "true"}, full : {"false", "true"}, own : {"false", "true"}, needs : {"false", "true"}] : ((a.kind = "shown") \/ ((((~(a.late = "true")) /\ (~(a.full = "true"))) /\ (~(a.own = "true"))) /\ (~(a.needs = "true"))))}
 
 Answer_group ==
     /\ st.r_group = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_group = "failed"])
-       \/ \E a \in Answers_group : st' = Norm([st EXCEPT !.r_group = "ok", !.c_group_kind = a.kind, !.c_group_late = a.late, !.c_group_full = a.full, !.c_group_own = a.own])
+       \/ \E a \in Answers_group : st' = Norm([st EXCEPT !.r_group = "ok", !.c_group_kind = a.kind, !.c_group_late = a.late, !.c_group_full = a.full, !.c_group_own = a.own, !.c_group_needs = a.needs])
 
 Answers_contacts == {a \in [other : {"false", "true"}] : TRUE}
 
@@ -93,9 +98,16 @@ Answer_seats ==
     /\ \/ st' = Norm([st EXCEPT !.r_seats = "failed"])
        \/ \E a \in Answers_seats : st' = Norm([st EXCEPT !.r_seats = "ok", !.c_seats_refused = a.refused])
 
+Answers_pending == {a \in [removal : {"false", "true"}] : TRUE}
+
+Answer_pending ==
+    /\ st.r_pending = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_pending = "failed"])
+       \/ \E a \in Answers_pending : st' = Norm([st EXCEPT !.r_pending = "ok", !.c_pending_removal = a.removal])
+
 Confirm_remove ==
     /\ st.sheet = "remove"
-    /\ st' \in {Norm(t) : t \in ({Ask_group(Set_refusal_failed(Close(st)))} \cup {Ask_group(Set_adding_false(Set_done_applied(Close(st))))} \cup {Set_refusal_refused(Close(st))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_group(Set_refusal_failed(Close(st)))} \cup {Ask_pending(Ask_group(Set_adding_false(Set_done_applied(Close(st)))))} \cup {Set_refusal_refused(Close(st))})}
 
 Cancel_remove ==
     /\ st.sheet = "remove"
@@ -142,7 +154,7 @@ Press_load_door ==
     /\ st.sheet = "none"
     /\ ((st.r_group = "ok") /\ (st.c_group_kind = "shown"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_seats(Ask_invites(st))}}
+    /\ st' \in {Norm(t) : t \in {Ask_pending(Ask_seats(Ask_invites(st)))}}
 
 Press_refresh ==
     /\ st.sheet = "none"
@@ -152,7 +164,7 @@ Press_refresh ==
 
 Press_remove_open ==
     /\ st.sheet = "none"
-    /\ (((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (~(st.c_group_own = "true")))
+    /\ ((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (~(st.c_group_own = "true"))) /\ (~((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (st.r_pending = "ok")) /\ (st.c_pending_removal = "true"))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Open_remove(st)}}
 
@@ -197,6 +209,7 @@ Next ==
     \/ Answer_contacts
     \/ Answer_invites
     \/ Answer_seats
+    \/ Answer_pending
     \/ Confirm_remove
     \/ Cancel_remove
     \/ Confirm_invite
@@ -222,6 +235,7 @@ Inv_L11_answer_is_about_its_question ==
     /\ (st.r_contacts # "idle" => Match_contacts(st))
     /\ (st.r_invites # "idle" => Match_invites(st))
     /\ (st.r_seats # "idle" => Match_seats(st))
+    /\ (st.r_pending # "idle" => Match_pending(st))
 Inv_L2_group_exactly_one_state ==
     TRUE =>
     /\ ((st.r_group = "idle") \/ (st.r_group = "pending") \/ (st.r_group = "failed") \/ ((st.r_group = "ok") /\ (st.c_group_kind = "refused")) \/ ((st.r_group = "ok") /\ (st.c_group_kind = "gone")) \/ ((st.r_group = "ok") /\ (st.c_group_kind = "shown")))
@@ -252,5 +266,9 @@ Inv_L3_drawn_only_when_answered ==
     (((st.r_group = "ok") /\ (st.c_group_kind = "shown")) => st.r_group = "ok")
     /\ (((st.r_group = "ok") /\ (st.c_group_kind = "shown")) => st.r_group = "ok")
     /\ ((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (st.c_group_late = "true")) => st.r_group = "ok")
+    /\ (((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (st.r_pending = "ok")) /\ (st.c_pending_removal = "true")) => st.r_pending = "ok")
+    /\ (((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (st.r_pending = "ok")) /\ (st.c_pending_removal = "true")) => st.r_pending = "ok")
+    /\ ((((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (st.r_pending = "ok")) /\ (st.c_pending_removal = "true")) /\ (st.c_group_needs = "true")) => st.r_group = "ok")
+    /\ (((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (st.r_pending = "ok")) /\ (st.c_pending_removal = "true")) => st.r_pending = "ok")
     /\ ((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (st.c_group_full = "true")) => st.r_group = "ok")
 ================================================================

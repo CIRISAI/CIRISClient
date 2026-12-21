@@ -510,11 +510,12 @@ The cells below are cited from the pinned model, not retyped;
   room read says how many voices a removal needs (`removal.voices_needed`,
   `src/communities.rs:321`) and lists no held removal; the room's pending
   list (`GET /v1/chat/{id}/pending`, CSD-106 R7) does, as `leaf: removal`
-  rows with their voices, and the client keeps them (CIRISClient#605). How
-  one is drawn on the member it concerns is not said here, so once `group`
-  is read again Remove is offered on a member whose removal already waits
-  on the reader's voice, and nothing says so (CSD-103 gap
-  `held-removal-not-drawn`). Narrowing a role (6.5). An
+  rows with their voices. Decided (the client lead, CIRISClient#605): the
+  roster flags the member "Removal waiting" with the voices the node sent
+  and how many the rule needs, and does not offer Remove again while it is
+  held (CSD-103 `member_removal`). This page has no act that adds a voice
+  to a held removal, so none is offered in its place and the flag says
+  "Waiting for the others"; such an act, when it comes, is drawn there. Narrowing a role (6.5). An
   officer's seat, which is a role of the membership itself and is taken away
   as a removal is (CC 4.4.3.12). Quarantine, slash and takedown of
   a member, which are moderation's acts and not this page's (CSD-065); in a

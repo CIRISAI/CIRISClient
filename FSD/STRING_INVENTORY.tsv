@@ -2261,6 +2261,8 @@ mobile.community_leave	client	client	dynamic	-	88	differs:13	-
 mobile.community_limit_widened_reads	client	client	dynamic	-	-	-	-
 mobile.community_list_store_unavailable	client	client	dynamic	-	-	-	-
 mobile.community_member_late	client	client	dynamic	-	-	-	-
+mobile.community_member_removal_others	client	client	dynamic	-	-	-	-
+mobile.community_member_removal_waiting	client	client	dynamic	-	-	-	-
 mobile.community_member_remove	client	client	dynamic	-	91	differs:13	-
 mobile.community_moderation_pick	client	client	dynamic	-	201	differs:3	-
 mobile.community_moderation_pick_none	client	client	dynamic	-	-	-	-
