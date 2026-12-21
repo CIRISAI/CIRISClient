@@ -314,6 +314,7 @@ class AdminLadderViewModel(
                         outcome.refusal.refusal ?: "http ${outcome.httpStatus}",
                     )
                     is SelfStandingOutcome.Unreachable -> NodeDelegations.Unreadable(outcome.detail)
+                    is SelfStandingOutcome.NotMounted -> NodeDelegations.Unreadable("http ${outcome.httpStatus}")
                 }
             } catch (e: Exception) {
                 NodeDelegations.Unreadable(e.message)

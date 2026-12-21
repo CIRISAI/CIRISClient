@@ -178,8 +178,11 @@ class AddDeviceFlow(
     fun dismissCancel() = write { it.copy(confirmingCancel = false) }
 
     /**
-     * `DELETE /v1/setup/add-device`: 200 withdrawn; 409 `add_device.already_owned` nothing to cancel (stays
-     * locked); a refusal keeps the request live with its reason; no answer reads where the join stands.
+     * `DELETE /v1/setup/add-device` answers 200 with the request's Progress, always (CIRISServer v0.7.5
+     * `cancel_join`): `cancelled` (or none at all) is withdrawn; a request that had already ended comes back
+     * unchanged (`seated`, `denied`, `expired`, `failed`), which is "nothing left to cancel" and is shown as
+     * that end. There is no 409 for it. A refusal (`add_device.no_transport`) keeps the request live with its
+     * reason; no answer reads where the join stands.
      */
     fun confirmCancel() {
         val s = read()
@@ -196,18 +199,28 @@ class AddDeviceFlow(
         write { it.copy(confirmingCancel = false, cancelling = true, cancelError = null, cancelOutcome = null, cancelUnsure = false, cancelStillLive = false) }
         scope.launch {
             try {
-                api.cancel()
+                val p = api.cancel()
                 pollJob?.cancel()
-                PlatformLogger.i(TAG, "[addDevice] request cancelled on this device (was ${s.phase}); the other device is not told")
-                write { it.cleared(AddDeviceCancelOutcome.WITHDRAWN) }
-            } catch (e: NodeRefusal) {
-                if (e.reasonId == SetupViewModel.ADD_DEVICE_ALREADY_OWNED) {
-                    pollJob?.cancel()
-                    write { it.copy(cancelling = false, phase = AddDevicePhase.APPLIED, cancelOutcome = AddDeviceCancelOutcome.ALREADY_APPLIED) }
-                } else {
-                    PlatformLogger.w(TAG, "[addDevice] cancel refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
-                    write { it.copy(cancelling = false, cancelError = e.detail ?: e.reasonId ?: "cancel answered ${e.statusCode}") }
+                when (val after = cancelAnswer(p)) {
+                    null -> {
+                        PlatformLogger.i(TAG, "[addDevice] request cancelled on this device (was ${s.phase}); the other device is not told")
+                        write { it.cleared(AddDeviceCancelOutcome.WITHDRAWN) }
+                    }
+                    else -> {
+                        // 200 with a request that had already ended: there was nothing left to cancel.
+                        PlatformLogger.i(TAG, "[addDevice] nothing left to cancel: the request had already ended state=${p.state}")
+                        applyProgress(p, after)
+                        write {
+                            it.copy(
+                                cancelling = false,
+                                cancelOutcome = if (after == AddDevicePhase.APPLIED) AddDeviceCancelOutcome.ALREADY_APPLIED else null,
+                            )
+                        }
+                    }
                 }
+            } catch (e: NodeRefusal) {
+                PlatformLogger.w(TAG, "[addDevice] cancel refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
+                write { it.copy(cancelling = false, cancelError = e.detail ?: e.reasonId ?: "cancel answered ${e.statusCode}") }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -361,6 +374,16 @@ class AddDeviceFlow(
                 AddDevicePhase.IDLE
             }
             else -> AddDevicePhase.FAILED
+        }
+
+        /**
+         * What a 200 to the cancel says: null when the request was withdrawn (`cancelled`, or the empty
+         * Progress of a node holding no request), else the phase of the end it had already reached.
+         */
+        fun cancelAnswer(p: AddDeviceProgress): AddDevicePhase? = when (p.state) {
+            "cancelled", "", "idle" -> null
+            "dialling", "waiting_for_owner", "seating" -> null
+            else -> serverPhase(p, previous = AddDevicePhase.IDLE)
         }
 
         private fun AddDeviceSetupState.cleared(outcome: AddDeviceCancelOutcome) = copy(

@@ -8339,10 +8339,16 @@ class CIRISApiClient internal constructor(
                         !decoded.unreadableAxes.isNullOrEmpty(),
                 )
             } else {
-                ai.ciris.mobile.shared.models.selfreader.SelfStandingOutcome.Refused(
-                    refusal = adminRefusalOrNull(raw) ?: adminOpaqueRefusal(raw),
-                    httpStatus = response.status.value,
-                )
+                val refusal = adminRefusalOrNull(raw)
+                if (response.status.value == 404 && refusal == null) {
+                    // An id-less 404 is the route not mounted (every edition-2 node), not a refusal.
+                    ai.ciris.mobile.shared.models.selfreader.SelfStandingOutcome.NotMounted(response.status.value)
+                } else {
+                    ai.ciris.mobile.shared.models.selfreader.SelfStandingOutcome.Refused(
+                        refusal = refusal ?: adminOpaqueRefusal(raw),
+                        httpStatus = response.status.value,
+                    )
+                }
             }
         } catch (e: Exception) {
             // Deliberately NOT rethrown: see property 2 above.

@@ -190,6 +190,17 @@ private fun SelfDirectedCard(apiClient: CIRISApiClient) {
                 testTag = "banner_self_unreachable",
             )
 
+            // The route is not on this node (every edition-2 node): no standing, no act (CSD-045).
+            is SelfStandingOutcome.NotMounted -> ai.ciris.mobile.shared.ui.primitives.StateBlock(
+                state = ai.ciris.mobile.shared.ui.primitives.ListState.Empty(
+                    localizedString("mobile.self_standing_not_on_this_node"),
+                    glyph = ai.ciris.mobile.shared.ui.glyphs.GlyphName.INFO,
+                ),
+                // The card's derived tag (CSD-045 `standings`, state `not_on_this_node`).
+                tag = "state_node_self_standings",
+                inline = true,
+            )
+
             is SelfStandingOutcome.Refused -> SelfRBanner(
                 tone = SelfRTone.UNKNOWN,
                 title = uiText("network_ops.self.refused_title", "The node refused this read"),

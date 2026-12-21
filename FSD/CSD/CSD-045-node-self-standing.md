@@ -138,7 +138,7 @@ populated: {tag: card_self_directed, renders: "all three axes, side by side (car
 empty:     {tag: chip_self_standing_load_shed, renders: "not a whole-card state: an axis that has never been declared is a chip saying 'Never declared', and the card always shows all three"}
 loading:   {tag: progress_self_standing, renders: "the card frame with a progress affordance and no chip"}
 error:     {tag: banner_self_unreachable, renders: "'This device could not be reached — the three standings are unknown, which is not nothing in force.' A refused read is banner_self_refused; a 503 with unreadable_axes is banner_self_unreadable_axes and every other axis still renders, with the unreadable one saying 'could not read', never 'never declared'"}
-not_on_this_node: {tag: banner_self_refused, renders: "a 0.6 node mounts no /v1/admin/*: an id-less 404 is the route not mounted, and no standing is drawn (CSD/5 state `not_on_this_node`). Today the code draws it as a refusal (gap `not-on-this-node-drawn-as-refusal`)"}
+not_on_this_node: {tag: state_node_self_standings, renders: "a 0.6 node mounts no /v1/admin/*: an id-less 404 is the route not mounted (`SelfStandingOutcome.NotMounted`), 'This device doesn't keep its own standing yet' (`mobile.self_standing_not_on_this_node`), and no standing is drawn and no act offered (CSD/5 state `not_on_this_node`)"}
 ```
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
@@ -313,7 +313,7 @@ this card; the flow and CIRISAgent's five-platform gate drive the old names.
 | `card_self_directed` | `card_node_self_directed` |
 | `banner_self_unreachable` | `state_node_self_standings`, value `error`, slot `__error` |
 | `banner_self_refused` | the same, value `refused` |
-| `banner_self_not_on_this_node` (new, from `ReadFailureBlock` with `tagPrefix = "banner_self"`; today a 404 draws `banner_self_refused`) | the same, value `not_on_this_node` (gap `not-on-this-node-drawn-as-refusal`) |
+| (none before: a 404 drew `banner_self_refused`) | `state_node_self_standings`, value `not_on_this_node`, drawn under the derived tag |
 | `banner_self_unreadable_axes` | `txt_node_self_unreadable_axes` |
 | `row_self_node_key` | `txt_node_self_node_key` |
 | `chip_self_standing_{axis}` | `chip_node_self_standing.<axis>` |
@@ -359,12 +359,6 @@ node serves **none** of this card's routes.
   code: 'every act opens a ConfirmSheet (sheet_self_act, three facts) after Review and sends only from its confirm'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
   open_while: 'ConfirmSheet\('
-- id: not-on-this-node-drawn-as-refusal
-  card: 'an id-less 404 is the route not mounted (every 0.6 node): the state is not_on_this_node, and no standing is drawn'
-  code: 'getSelfStanding folds every non-2xx without standings into SelfStandingOutcome.Refused, so a 404 draws banner_self_refused ("This device refused this read") with the status'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_until: 'SelfStandingOutcome\.NotMounted'
-  blocked_on: 'a 0.6 node mounts no /v1/admin/*'
 - id: idle-drawn-as-loading
   card: 'before the standings are asked for, the card is in its own idle state; loading is only while a read is in flight (CSD/5 L3)'
   code: 'loading starts true, so the card draws its progress bar from the first frame'
@@ -453,9 +447,9 @@ with-AI legs exercise the node URL, not the agent port. The delegation-supplied
 path needs a 0.5.218 node; the typed fallback needs a 0.5.217 one, and the
 matrix should carry both until 0.5.218 is the floor.
 
-**Negative paths.** A 0.6 node (`not_on_this_node`: the 404 is the route not mounted, `banner_self_refused` today; gap `not-on-this-node-drawn-as-refusal`). An unowned node (`node_unowned`), a session that isn't the
+**Negative paths.** A 0.6 node (`not_on_this_node`: the id-less 404 is the route not mounted, `state_node_self_standings` (value `not_on_this_node`), and no act is offered; `SelfStandingNotMountedTest`). An unowned node (`node_unowned`), a session that isn't the
 owner's (`not_owner`, `authority_not_the_owner`), a missing reason, a node older
-than CIRISServer#345 (404 with no id → `not_on_this_node`; today `banner_self_refused` with the status, gap `not-on-this-node-drawn-as-refusal`),
+than CIRISServer#345 (404 with no id → `not_on_this_node`),
 and a node that reads no owner delegation (`text_self_no_owner_delegation`, the
 act unsendable).
 
@@ -480,8 +474,8 @@ declaration: it cannot today, and that is the upstream gap in §3, not a client 
   doc promises, is that a *peer* can read it. That fails: the row is a local,
   unsigned table entry (CIRISServer#675).
 - **0.6.** The API is not there: CIRISServer 0.6 parks `admin_ops`, so no node
-  of edition 2 can record these standings. Card and code disagree on how that is
-  drawn (a refusal, not `not_on_this_node`), and the code gap says so.
+  of edition 2 can record these standings. The code draws it as `not_on_this_node`
+  from the node's own id-less 404 and offers no act.
 - **Reach.** Through the agent from agent 2.12.1; node-only before that. The card uses the node address, which works on
   every agent version.
 - **Registry.** `hard_case:{kind}` cannot name the two-segment `admin_action:{op}`

@@ -271,7 +271,7 @@ enum class AddDeviceCancelOutcome {
     WITHDRAWN,
     /** A node at 0.5.231 or older has no DELETE (bare 404/405): forgotten here only. */
     LOCAL_ONLY,
-    /** 409 `add_device.already_owned`: the claim was already applied, so there was nothing to cancel. */
+    /** The cancel's 200 came back `seated`: the request had already been applied, so there was nothing left to cancel. */
     ALREADY_APPLIED,
     /** Re-sending to an unreachable device was stopped; no request had reached it. */
     STOPPED_RETRYING,

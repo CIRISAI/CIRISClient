@@ -826,7 +826,6 @@ class SetupViewModel(
         const val ADD_DEVICE_JOIN_IN_FLIGHT = "add_device.join_in_flight"
         const val ADD_DEVICE_UNREACHABLE = "add_device.unreachable"
         const val ADD_DEVICE_OWNER_ROUTE_PENDING = "add_device.owner_route_pending"
-        const val ADD_DEVICE_ALREADY_OWNED = "add_device.already_owned"
         // The held sign-in's ends (CIRISServer#980). The node's ids are English on the wire (KNOWN_UNLOCALIZED), so
         // each has the client's own sentence under `mobile.auth_oauth_*`.
         const val HOLD_EXPIRED = "auth.oauth.hold_expired"

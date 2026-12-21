@@ -3337,6 +3337,8 @@ fun CIRISApp(
                     memberCount = route.memberCount,
                     // Back to where the room was opened from (CSD-091).
                     onBack = { currentScreen = route.from ?: Screen.Contacts },
+                    // Leave (CSD-091): once the node answered, back to where the room was opened from, which re-reads its list.
+                    onLeft = { currentScreen = route.from ?: Screen.Contacts },
                     // "Where is this file" on a row that is a file (CSD-107).
                     custody = fileCustodyViewModel,
                     // The room's files panel (CSD-091, CSD-110): this room's drive only.
