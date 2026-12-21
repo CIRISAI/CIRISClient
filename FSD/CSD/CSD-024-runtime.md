@@ -56,7 +56,7 @@ fields:
     use: display-only
     type: "enum[start_round,gather_context,perform_dmas,perform_aspdma,conscience_execution,recursive_aspdma,recursive_conscience,finalize_action,perform_action,action_complete,round_complete]"
     example: "perform_aspdma"
-    renders: "Stopped at 3. Perform ASPDMA — where the last step left the AI assistant, in the bundle's step names (mobile.step_*), drawn after a step on this visit while the AI assistant is still read as paused. The values are the members of the AI assistant's StepPoint (CIRISAgent v3.0.13, schemas/services/runtime_control.py:81). Not the trace CC 3.1.5 names: an unsigned answer, kept for the visit"
+    renders: "Current Step: 3. Perform ASPDMA (mobile.runtime_current_step, mobile.step_perform_aspdma) — where the last step left the AI assistant, in the bundle's step names (mobile.step_*), drawn after a step on this visit while the AI assistant is still read as paused. The values are the members of the AI assistant's StepPoint (CIRISAgent v3.0.13, schemas/services/runtime_control.py:81). Not the trace CC 3.1.5 names: an unsigned answer, kept for the visit"
     tag: "proposed:txt_runtime_step_point"
   - ceg: x_private:step_time_ms
     use: display-only

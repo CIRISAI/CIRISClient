@@ -12,7 +12,7 @@ owner: CIRISClient
 
 **Someone outside this node asked it to do something the operator is obliged to
 do — see the ask, see the deadline, see whether it was met.** Every other card
-under This agent is about what the operator chose; this one is about what was
+under This AI assistant is about what the operator chose; this one is about what was
 asked of them. The screen's own title is "Tickets & Privacy"
 (`mobile.screen_tickets`), and the honest reading of that is: this is where a
 data-subject request lands. Serves **`duty:{kind}`** (CC 3.1.1) — *an
@@ -39,10 +39,10 @@ screen: Tickets
 ```
 
 Under the destinations shell (CSD-149), which every person's app draws, the
-screen is a page of More › This agent (`nav_more_agent`; `ShellEntry.MORE_AGENT`
+screen is a page of More › This AI assistant (`nav_more_agent`; `ShellEntry.MORE_AGENT`
 in `ShellDestination.kt`). It is offered only while the client has an AI
 assistant: `ShellEntry.cards` drops every card `CirclesNav.isAgentOnly` names.
-The test-mode circles grid has it under the This agent instrument (`CirclesNav`,
+The test-mode circles grid has it under the This AI assistant instrument (`CirclesNav`,
 `"this-agent"`, `requiresAgent = true`). **That placement is the one this card
 disputes**, see §3. Inside the shell the screen draws no back arrow of its own:
 the shell's arrow leaves it (§2.1, the draft fence).
@@ -579,7 +579,7 @@ soon as they are launched; and `startPolling` loads once and never polls.
 
 ## 4. Flow (how)
 
-More › This agent › Tickets, on an AI assistant that has handled a DSAR.
+More › This AI assistant › Tickets, on an AI assistant that has handled a DSAR.
 
 ```yaml
 expect:

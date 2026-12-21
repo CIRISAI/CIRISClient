@@ -27,9 +27,14 @@ surface: memory
 screen: Memory
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_this_node ->
-nav_epistemic_memory`. Listed as `agentOnly` (`CirclesNav.kt:154`) — **and
-that is wrong**: every route this screen calls is served by the node. See §6.
+Under the destinations shell, which every person's app draws (CSD-149),
+`nav_map` derives `destination_more -> nav_more_device -> nav_epistemic_memory`
+(More › This device › Memory, `ShellDestination.kt`, `MORE_DEVICE`); under the
+test-mode grid (`CIRIS_VARIANT_SHELL=circles`) it is `btn_my_things ->
+nav_instrument_this_node -> nav_epistemic_memory`. Both are drawn with or
+without an AI assistant: every route this screen calls is served by the node,
+and Memory is no longer in an `agentOnly` set (`CirclesNav.kt`, the
+`this-node` instrument). See §6.
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -90,12 +95,13 @@ fields:
 populated: {tag: "proposed:memory_list"}
 empty:     {tag: "proposed:memory_empty", renders: "memory_no_memories + memory_no_memories_desc + memory_try_graph — 'Nothing here yet' and a nudge toward the graph view"}
 loading:   {tag: "proposed:memory_loading", renders: "the frame with a progress affordance and no sentence (MemoryViewModel sets isLoading before both reads)"}
-error:     {tag: "proposed:memory_error", renders: "`MemoryScreenState.error` EXISTS (MemoryScreen.kt:698) and `MemoryScreen` never reads it. A failed query therefore renders memory_no_memories: 'Nothing here yet' over a node that may hold everything."}
+error:     {tag: "proposed:memory_error", renders: "the error card (`memory_error`, drawing `MemoryScreenState.error`), alone: `memoryShowsEmpty` draws memory_no_memories only after a read that succeeded. Its words are one English sentence from the view model, whatever the node answered (gap answers-one-error)"}
 ```
 
-**This is the plainest instance of the §2.2 failure in this area**, because the
-field is right there in the state object and the composable does not consult
-it. A person whose node refused the read is told their memory is empty.
+**The §2.2 failure this card was written for is closed**: a refused read is
+no longer drawn as an empty memory (`memoryShowsEmpty`, MemoryScreen.kt). What
+is left is that every answer that is not a list is the same English sentence
+(`answers-one-error`).
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
@@ -170,6 +176,8 @@ reads:
   # query_memory: a case-insensitive part of `attributes.content`, over the newest 500 memories of each scope).
   # With one folded the node forwards it (src/proxy.rs, reverse_proxy_writes) and the AI assistant answers
   # (routes/memory.py:369, any signed-in session; an OBSERVER is shown only the memories it created or took part in).
+  # routes.tsv lists only the GET of /v1/memory/{node_id}: the node's POST to that path, with `query` as the id, is
+  # this read (memory_api.rs, router: the write methods of the four paths go to write_without_brain).
   #   listed: 200 {data: [node]}.
   #   refused: 423 {detail: {kind: stopped_by_owner, message, since}}, the owner's stop (CIRISAgent
   #     middleware/held_allowlist.py); `kind` is the id. Only where an AI assistant is folded.
@@ -345,6 +353,57 @@ acts:
   - {id: back, effect: [{leave: true}]}
 ```
 
+**Where the code differs.** Each entry below is a reading of the client's
+source today, not observed on a node.
+
+```yaml csd:code_gaps
+- id: ai-mark-not-drawn
+  card: 'a memory whose words are the AI assistant''s carries the AI mark (CC 3.4.14 R1, R2) in the recent list, the search''s answer and the opened memory (recent_origin, found_origin, opened_origin)'
+  code: 'the Kotlin draws no origin chip at all (no chip_memory_*_origin tag), and the client reads no generated marking from the node, which sends none yet (§6)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt
+  open_until: 'chip_memory_(recent|found|opened)_origin'
+- id: back-never-drawn
+  card: 'the screen draws no back of its own: inside the shell the shell''s arrow leaves'
+  code: 'MemoryScreen passes btn_memory_back as ScreenTopBar''s navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt
+  open_while: 'testableClickable\("btn_memory_back"\)'
+- id: answers-one-error
+  card: 'each answer that is not a list is its own state, in the person''s language: signed in but not as the owner (refused, auth.not_the_owner), the owner''s stop (refused, notice.stop.text), no memory graph on this device (not_on_this_node), the graph could not be read (unknown); only a reply that cannot be read is error'
+  code: 'every failure of the four reads is caught as an exception and becomes one English sentence written in MemoryViewModel (Failed to load timeline:, Search failed:, Failed to load node:, then the exception''s message), drawn in memory_error; the reason id the node sends is not read'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/MemoryViewModel.kt
+  open_while: 'error = "Failed to load timeline: \$\{e\.message\}"'
+- id: stats-failure-hidden
+  card: 'the totals draw an em dash until the node answered with them, and for any answer that is not a count (L4)'
+  code: 'fetchStats swallows a failure (Don''t fail the whole load for stats failure) and the screen draws MemoryStatsCard only when stats is held, so a failed count draws nothing, and a failed Refresh keeps the last count drawn as if it were current'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt
+  open_while: 'if \(memoryState\.stats != null\) \{'
+- id: search-empty-shows-recent
+  card: 'a search''s answer is drawn in place of the recent list: loading while it is out, and a search that matches nothing says so (found, empty), never the recent list'
+  code: 'the screen draws search results only when there are some (searchResults.isNotEmpty()); a search that matched nothing, or is still out (isSearching is set and never read), draws the recent list under it, so it reads as the search''s answer'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt
+  open_while: '\} else if \(memoryState\.searchResults\.isNotEmpty\(\)\) \{'
+- id: edit-keeps-results
+  card: 'editing the search text lets go of the last search''s answer (L11): it answered another question'
+  code: 'the field''s onValueChange only sets searchQuery; the results of the earlier text stay drawn under the new text until Search or clear is pressed'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt
+  open_while: 'onValueChange = \{ searchQuery = it \}'
+- id: open-draws-no-state
+  card: 'opening a memory draws its block in place of the lists: loading while it is out, then the memory, or that no memory with this id is on this device (memory.node_not_found), or why it was not read'
+  code: 'selectNode sets isLoading, which the screen draws only when both lists are empty, so a press draws nothing until the answer; a failure, a 404 included, is the English sentence above the list it was opened from'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/MemoryViewModel.kt
+  open_while: 'error = "Failed to load node: \$\{e\.message\}"'
+- id: created-is-updated
+  card: 'when a memory was made is drawn only from what the node sent, and as not sent where it sent none'
+  code: 'getMemoryTimeline, queryMemory and getMemoryNode fill createdAt from the node''s updated_at, so the time a memory last changed is drawn as the time it was made'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'createdAt = node\.updatedAt\?\.toString\(\)'
+- id: refresh-off-no-reason
+  card: 'Refresh is off while the totals or the recent list is out, and says why (mobile.common_loading, L5)'
+  code: 'the IconButton is disabled on isLoading, which opening a memory also sets, and draws no reason; testableClickable is not passed enabled, so a driven press refreshes while it is off'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt
+  open_while: 'enabled = !memoryState\.isLoading,\s*\n\s*modifier = Modifier\.testableClickable\("btn_memory_refresh"\) \{ onRefresh\(\) \}'
+```
+
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |
@@ -360,7 +419,7 @@ acts:
 
 ## 4. Flow (how)
 
-Open My things → This node → Memory.
+Open More › This device › Memory (under the grid: My things → This node → Memory).
 
 ```yaml
 expect:
@@ -397,7 +456,9 @@ expect:
   absent: [memory_empty]
 ```
 
-The last block fails today.
+Read in source, not observed: the last block passes today (`memoryShowsEmpty`),
+with an English sentence in the card (`answers-one-error`). The search block
+fails wherever the recent list holds a memory (`search-empty-shows-recent`).
 
 ## 5. QA plan
 
@@ -411,18 +472,15 @@ holding claim (`custody:ack:v1`) and the screen does not read that as a defect.
 
 ## 6. Card vs API vs CC — the delta
 
-1. **Wrong build flag.** `Memory` is in `agentOnly` and every route it calls
-   is served by `CIRISServer`. A node-build owner cannot see what their own
-   node remembers. **Ask (this repo): remove `NavSurface.Memory` from the
-   `this-node` instrument's `agentOnly` set.** This is the mirror image of the
-   Adapters / Runtime / Telemetry defect: three cards shown that should be
-   hidden, one hidden that should be shown, all from the same list.
-2. **The error state is modelled and unread.** See §2 states.
-3. **Eight real tags, all of them controls.** `btn_memory_back`,
-   `btn_memory_refresh`, `btn_memory_clear_search`, `btn_memory_toggle_filters`,
-   `btn_memory_switch_graph`, `btn_memory_close_details`,
-   `chip_memory_node_type_all`, `input_memory_search`. Not one row, value or
-   state is tagged.
+1. **Wrong build flag — closed.** `Memory` was in `agentOnly` though every
+   route it calls is served by `CIRISServer`; it is now offered without an AI
+   assistant, in the grid and under More › This device (§2).
+2. **The error state is drawn — closed**, as one English sentence whatever the
+   node answered (`answers-one-error`).
+3. **Tags.** The controls are tagged, and so now are the list, its states and
+   each row (`memory_list`, `memory_loading`, `memory_empty`, `memory_error`,
+   `memory_row_*`, `item_memory_node_*`, the filter chips). `btn_memory_back`
+   is never drawn (`back-never-drawn`).
 4. **CC conflict — the substantive one.** The screen's `scope` and the CC
    envelope's `cohort_scope` are different axes (CC 2.3.3 names three:
    visibility, revocability, delivery) and the screen shows only the first,
@@ -431,8 +489,8 @@ holding claim (`custody:ack:v1`) and the screen does not read that as a defect.
    `/v1/memory/query` and `/v1/memory/{node_id}`,** so a person can see who
    else can read a memory before they decide it is harmless.
 5. **Recommended placement: unchanged, and the Locked Spec's reasoning holds.**
-   Memory is not a file. But it is the node's, not the agent's, and the
-   `agentOnly` flag says otherwise.
+   Memory is not a file. It is the node's, not the AI assistant's, and the
+   app now places it so (item 1).
 
 ## 7. Review — runtime group
 

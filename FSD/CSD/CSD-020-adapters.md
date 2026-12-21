@@ -63,7 +63,7 @@ fields:
     use: display-only
     type: "list[string]"
     example: ["communication", "tool", "wise_authority"]
-    renders: "What this gives the agent — Messaging · Tools · Wise Authority. Today this is `GET /v1/system/adapters/{id}`'s `services_registered`, rendered as a bare list with no statement that these ARE the agent's new abilities."
+    renders: "What this gives the AI assistant — Messaging · Tools · Wise Authority. Today this is `GET /v1/system/adapters/{id}`'s `services_registered`, rendered as a bare list with no statement that these ARE the agent's new abilities."
     tag: "adapters_services_*"
   - ceg: x_private:adapter_tools
     use: display-only
@@ -75,7 +75,7 @@ fields:
     use: display-only
     type: unconfirmed
     example: "unconfirmed"
-    renders: "Under which grant — `agency:message_io` (CC 4.4.3.4.3). NOT SENT: no adapter route carries the `delegates_to` row this adapter runs under, so the sheet says 'This node did not send this.' rather than leaving a blank."
+    renders: "Under which grant — `agency:message_io` (CC 4.4.3.4.3). NOT SENT: no adapter route carries the `delegates_to` row this adapter runs under, so the sheet says 'This device did not send this.' rather than leaving a blank."
     tag: "proposed:adapters_receipt_scope"
     blocked_by: CIRISAgent#1211
   - ceg: x_private:oauth_grant_scope
@@ -122,7 +122,7 @@ fields:
     use: display-only
     type: "enum[passed,failed,not_run]"
     example: "not_run"
-    renders: "Did not run. The agent reported success without touching the database: … (tool bus unavailable, skipped)"
+    renders: "Did not run. The AI assistant reported success without touching the database: … (tool bus unavailable, skipped)"
     tag: adapters_connector_test_result_0
 ```
 
@@ -240,11 +240,15 @@ local:
   conn_removal: {type: enum, values: [none, declined, unknown]}
   # Where the wizard is. `catalog`: the list of what can be added, before any configuration session. `none`: a session
   # asked for from a row (Re-authenticate, Edit) did not start, and there is nothing to show but why. Otherwise the
-  # kind of step the AI assistant's session is on, by its `step_type` (ConfigStepData.stepType): `discovery`, with
-  # what the scan the client runs at once found (found) or nothing (none_found); `oauth` or `device_auth` (oauth);
-  # `select`, with its options (choose); `confirm` (review); any other, a manifest's input step (form). `ready`: the
-  # sign-in moved the session past its last step, and nothing is applied until the person presses Apply.
-  at:           {type: enum, values: [catalog, none, found, none_found, oauth, choose, review, form, ready], lives_while: "dialog = wizard"}
+  # kind of step the AI assistant's session is on, named by its `step_type` (ConfigStepData.stepType), so the members
+  # are the six step types a manifest may declare (CIRISAgent v3.0.13, schemas/runtime/manifest.py:211, ConfigurationStep
+  # `step_type: Literal["discovery", "oauth", "device_auth", "select", "input", "confirm"]`), and a manifest step the
+  # card cannot draw is a member it lacks: `discovery`, with what the scan the client runs at once found, and
+  # `discovery_empty` when it found nothing; `oauth`, a sign-in in the browser; `device_auth`, a sign-in by a code the
+  # person types at the provider (RFC 8628; gap device-auth-drawn-as-oauth); `select`, with its options; `confirm`,
+  # the summary of what will be applied; `input`, a form of the manifest's fields. `ready`: the sign-in moved the
+  # session past its last step, and nothing is applied until the person presses Apply.
+  at:           {type: enum, values: [catalog, none, discovery, discovery_empty, oauth, device_auth, select, confirm, input, ready], lives_while: "dialog = wizard"}
   # What the wizard's last call came to: declined (the AI assistant said no, in a sentence: a 200 with success false
   # and its `error` or `message`, 403 "Requires ADMIN role", 404 "Adapter '<type>' not found" or "Session '<id>' not
   # found", the owner's stop) or unknown (no answer, a 5xx, or no sign-in within two minutes).
@@ -375,21 +379,21 @@ writes:
   # POST /v1/system/adapters/{adapter_type}/configure/start (adapter_config.py:258; setup or ADMIN). Opens a
   # configuration session in the agent's memory; nothing the agent does changes until `complete`. Its answer is the
   # session and its first step; for a first step of kind discovery the client runs the scan at once (a step with no
-  # data, `executeDiscoveryStepInternal`), and the kinds found / none_found are what that scan answered.
+  # data, `executeDiscoveryStepInternal`), and the kinds discovery / discovery_empty are what that scan answered.
   # 404 "Adapter '<type>' not found" (:297, :317), 403 "Requires ADMIN role" (:70-72), 500 str(e) (:322).
   start:
     via: {verb: POST, path: "/v1/system/adapters/{adapter_type}/configure/start"}
     sends: []
     row: null
     confirm: false
-    answers: [found, none_found, oauth, choose, review, form]
+    answers: [discovery, discovery_empty, oauth, device_auth, select, confirm, input]
   # The same call, made from a row: Re-authenticate (with the adapter's auth step as `start_step_id`) or Edit.
   restart:
     via: {verb: POST, path: "/v1/system/adapters/{adapter_type}/configure/start"}
     sends: []
     row: null
     confirm: false
-    answers: [found, none_found, oauth, choose, review, form]
+    answers: [discovery, discovery_empty, oauth, device_auth, select, confirm, input]
   # POST /v1/system/adapters/configure/{session_id}/step (adapter_config.py:395; setup or ADMIN), and then, as the
   # client does, GET /v1/system/adapters/configure/{session_id} (:325) for where the session is now
   # (`handleStepResult`): the kind of the next step, or `finished` when the session is past its last step, upon which
@@ -399,20 +403,24 @@ writes:
     sends: []
     row: null
     confirm: false
-    answers: [found, none_found, oauth, choose, review, form, finished]
+    answers: [discovery, discovery_empty, oauth, device_auth, select, confirm, input, finished]
   # The sign-in: the same step route with `callback_base_url` (`initiateOAuthStep`). Its answer carries the provider's
   # authorize address, which the client opens in the browser; the person signs in there, the provider calls the agent
   # back (:486, :568), and the client reads the session every second (`startOAuthPolling`) until the step moves on. So
   # it runs past its press, and its answer is where the session moved to. No authorize address is the agent declining;
   # two minutes with no move is no answer. Stopping it leaves nothing on the agent that this screen can see: the
-  # session is in its memory, and is not completed.
+  # session is in its memory, and is not completed. On a `device_auth` step the same press is the device sign-in
+  # (adapter_configuration/service.py:539-628): the step carries the address it signs in at (`portal_url`, :557; a
+  # discovery step before it keeps what was picked as `base_url`, :321, not as `portal_url`), the agent answers the provider's verification address
+  # and a `user_code` the person types there, and the client sends the step again with `poll: true` until the agent
+  # answers `complete` (the step moves on) or a refusal; `pending` is no move yet.
   authorize:
     via: {verb: POST, path: "/v1/system/adapters/configure/{session_id}/step"}
     sends: []
     row: null
     confirm: false
     in_flight: true
-    answers: [found, none_found, oauth, choose, review, form, finished]
+    answers: [discovery, discovery_empty, oauth, device_auth, select, confirm, input, finished]
     stop: {by: stop_sign_in, leaves: nothing}
   # POST /v1/system/adapters/configure/{session_id}/complete (adapter_config.py:656; setup or ADMIN). Applies the
   # session's configuration and loads the adapter, saved to start with the agent (persist true). Signs no row; undone by
@@ -436,7 +444,7 @@ defs:
   in_wizard:   "dialog = wizard"
   on_catalog:  "dialog = wizard and at = catalog"
   types_rows:  "types = ok and types.answer = listed and types.rows"
-  in_session:  "dialog = wizard and at in [found, none_found, oauth, choose, review, form, ready]"
+  in_session:  "dialog = wizard and at in [discovery, discovery_empty, oauth, device_auth, select, confirm, input, ready]"
 ```
 
 ```yaml csd:view
@@ -560,14 +568,16 @@ instances:
   - {id: wizard_declined, primitive: FieldRow, present: "in_wizard and wizard_error = declined"}
   - {id: wizard_unknown, primitive: FieldRow, present: "in_wizard and wizard_error = unknown"}
   # A discovery step: what the scan found is a list of presses (acts, `discovered`); the address field is under it.
-  - {id: nothing_found, primitive: FieldRow, present: "in_wizard and at = none_found"}
-  - {id: manual_url, primitive: Field, untracked: true, present: "in_wizard and at in [found, none_found]", was: input_manual_url}
+  - {id: nothing_found, primitive: FieldRow, present: "in_wizard and at = discovery_empty"}
+  - {id: manual_url, primitive: Field, untracked: true, present: "in_wizard and at in [discovery, discovery_empty]", was: input_manual_url}
   # A sign-in step, while the person signs in in the browser.
   - {id: waiting, primitive: FieldRow, of: authorize, present: "in_wizard and authorize = pending"}
+  # A device sign-in, while it is out: the code to type and where to type it (the answer's user_code and address).
+  - {id: user_code, primitive: FieldRow, of: authorize, present: "in_wizard and at = device_auth and authorize = pending"}
   # A select step's options, a confirm step's summary of what will be applied, an input step's fields.
-  - {id: options, primitive: FieldRow, present: "in_wizard and at = choose"}
-  - {id: collected, primitive: FieldRow, present: "in_wizard and at = review"}
-  - {id: config_field, primitive: Field, per: field, untracked: true, present: "in_wizard and at = form", was: "input_config_${field.name}"}
+  - {id: options, primitive: FieldRow, present: "in_wizard and at = select"}
+  - {id: collected, primitive: FieldRow, present: "in_wizard and at = confirm"}
+  - {id: config_field, primitive: Field, per: field, untracked: true, present: "in_wizard and at = input", was: "input_config_${field.name}"}
   # The sign-in moved the session past its last step: nothing is applied yet.
   - {id: signed_in, primitive: FieldRow, present: "in_wizard and at = ready"}
 ```
@@ -612,12 +622,13 @@ acts:
       - {set: {wizard_error: none}}
       - issue: restart
         on_ok:
-          found:      [{set: {at: found}}]
-          none_found: [{set: {at: none_found}}]
-          oauth:      [{set: {at: oauth}}]
-          choose:     [{set: {at: choose}}]
-          review:     [{set: {at: review}}]
-          form:       [{set: {at: form}}]
+          discovery:       [{set: {at: discovery}}]
+          discovery_empty: [{set: {at: discovery_empty}}]
+          oauth:           [{set: {at: oauth}}]
+          device_auth:     [{set: {at: device_auth}}]
+          select:          [{set: {at: select}}]
+          confirm:         [{set: {at: confirm}}]
+          input:           [{set: {at: input}}]
         on_refused: [{set: {at: none}}, {set: {wizard_error: declined}}]
         on_fail:    [{set: {at: none}}, {set: {wizard_error: unknown}}, {ask: adapters}]
     was: "btn_adapter_reauth_$key"
@@ -629,12 +640,13 @@ acts:
       - {set: {wizard_error: none}}
       - issue: restart
         on_ok:
-          found:      [{set: {at: found}}]
-          none_found: [{set: {at: none_found}}]
-          oauth:      [{set: {at: oauth}}]
-          choose:     [{set: {at: choose}}]
-          review:     [{set: {at: review}}]
-          form:       [{set: {at: form}}]
+          discovery:       [{set: {at: discovery}}]
+          discovery_empty: [{set: {at: discovery_empty}}]
+          oauth:           [{set: {at: oauth}}]
+          device_auth:     [{set: {at: device_auth}}]
+          select:          [{set: {at: select}}]
+          confirm:         [{set: {at: confirm}}]
+          input:           [{set: {at: input}}]
         on_refused: [{set: {at: none}}, {set: {wizard_error: declined}}]
         on_fail:    [{set: {at: none}}, {set: {wizard_error: unknown}}, {ask: adapters}]
     was: "btn_adapter_edit_config_$key"
@@ -658,12 +670,13 @@ acts:
       - {set: {wizard_error: none}}
       - issue: start
         on_ok:
-          found:      [{set: {at: found}}]
-          none_found: [{set: {at: none_found}}]
-          oauth:      [{set: {at: oauth}}]
-          choose:     [{set: {at: choose}}]
-          review:     [{set: {at: review}}]
-          form:       [{set: {at: form}}]
+          discovery:       [{set: {at: discovery}}]
+          discovery_empty: [{set: {at: discovery_empty}}]
+          oauth:           [{set: {at: oauth}}]
+          device_auth:     [{set: {at: device_auth}}]
+          select:          [{set: {at: select}}]
+          confirm:         [{set: {at: confirm}}]
+          input:           [{set: {at: input}}]
         on_refused: [{set: {wizard_error: declined}}]
         on_fail:    [{set: {wizard_error: unknown}}, {ask: types}]
     was: "item_adapter_type_${adapter.adapterType}"
@@ -679,17 +692,18 @@ acts:
   # A discovery step: pick what the scan found, or scan again when it found nothing.
   - id: discovered
     per: item
-    present: "in_wizard and at = found"
+    present: "in_wizard and at = discovery"
     effect:
       - {set: {wizard_error: none}}
       - issue: step
         on_ok:
-          found:      [{set: {at: found}}]
-          none_found: [{set: {at: none_found}}]
-          oauth:      [{set: {at: oauth}}]
-          choose:     [{set: {at: choose}}]
-          review:     [{set: {at: review}}]
-          form:       [{set: {at: form}}]
+          discovery:       [{set: {at: discovery}}]
+          discovery_empty: [{set: {at: discovery_empty}}]
+          oauth:           [{set: {at: oauth}}]
+          device_auth:     [{set: {at: device_auth}}]
+          select:          [{set: {at: select}}]
+          confirm:         [{set: {at: confirm}}]
+          input:           [{set: {at: input}}]
           finished:
             - issue: complete
               on_ok:      [{set: {dialog: closed}}, {ask: adapters}]
@@ -699,17 +713,18 @@ acts:
         on_fail:    [{set: {wizard_error: unknown}}, {ask: adapters}]
     was: "item_discovered_${item.id}"
   - id: rescan
-    present: "in_wizard and at = none_found"
+    present: "in_wizard and at = discovery_empty"
     effect:
       - {set: {wizard_error: none}}
       - issue: step
         on_ok:
-          found:      [{set: {at: found}}]
-          none_found: [{set: {at: none_found}}]
-          oauth:      [{set: {at: oauth}}]
-          choose:     [{set: {at: choose}}]
-          review:     [{set: {at: review}}]
-          form:       [{set: {at: form}}]
+          discovery:       [{set: {at: discovery}}]
+          discovery_empty: [{set: {at: discovery_empty}}]
+          oauth:           [{set: {at: oauth}}]
+          device_auth:     [{set: {at: device_auth}}]
+          select:          [{set: {at: select}}]
+          confirm:         [{set: {at: confirm}}]
+          input:           [{set: {at: input}}]
           finished:
             - issue: complete
               on_ok:      [{set: {dialog: closed}}, {ask: adapters}]
@@ -717,20 +732,21 @@ acts:
               on_fail:    [{set: {wizard_error: unknown}}, {ask: adapters}]
         on_refused: [{set: {wizard_error: declined}}]
         on_fail:    [{set: {wizard_error: unknown}}, {ask: adapters}]
-  # A sign-in step: the browser leg.
+  # A sign-in step: the browser leg (oauth), or the code typed at the provider (device_auth).
   - id: sign_in
-    present: "in_wizard and at = oauth and authorize != pending"
+    present: "in_wizard and at in [oauth, device_auth] and authorize != pending"
     effect:
       - {set: {wizard_error: none}}
       - issue: authorize
         on_ok:
-          found:      [{set: {at: found}}]
-          none_found: [{set: {at: none_found}}]
-          oauth:      [{set: {at: oauth}}]
-          choose:     [{set: {at: choose}}]
-          review:     [{set: {at: review}}]
-          form:       [{set: {at: form}}]
-          finished:   [{set: {at: ready}}]
+          discovery:       [{set: {at: discovery}}]
+          discovery_empty: [{set: {at: discovery_empty}}]
+          oauth:           [{set: {at: oauth}}]
+          device_auth:     [{set: {at: device_auth}}]
+          select:          [{set: {at: select}}]
+          confirm:         [{set: {at: confirm}}]
+          input:           [{set: {at: input}}]
+          finished:        [{set: {at: ready}}]
         on_refused: [{set: {wizard_error: declined}}]
         on_fail:    [{set: {wizard_error: unknown}}, {ask: adapters}]
     was: btn_oauth_sign_in
@@ -745,17 +761,18 @@ acts:
         on_fail:    [{set: {wizard_error: unknown}}, {ask: adapters}]
   # A confirm step: "Confirm & Apply" takes the step, and the session past its last step is completed.
   - id: apply
-    present: "in_wizard and at = review"
+    present: "in_wizard and at = confirm"
     effect:
       - {set: {wizard_error: none}}
       - issue: step
         on_ok:
-          found:      [{set: {at: found}}]
-          none_found: [{set: {at: none_found}}]
-          oauth:      [{set: {at: oauth}}]
-          choose:     [{set: {at: choose}}]
-          review:     [{set: {at: review}}]
-          form:       [{set: {at: form}}]
+          discovery:       [{set: {at: discovery}}]
+          discovery_empty: [{set: {at: discovery_empty}}]
+          oauth:           [{set: {at: oauth}}]
+          device_auth:     [{set: {at: device_auth}}]
+          select:          [{set: {at: select}}]
+          confirm:         [{set: {at: confirm}}]
+          input:           [{set: {at: input}}]
           finished:
             - issue: complete
               on_ok:      [{set: {dialog: closed}}, {ask: adapters}]
@@ -766,17 +783,18 @@ acts:
     was: btn_wizard_confirm
   # A select step: "Next", or "Complete" on the session's last step, sends the options ticked (`submitSelection`).
   - id: choose_next
-    present: "in_wizard and at = choose"
+    present: "in_wizard and at = select"
     effect:
       - {set: {wizard_error: none}}
       - issue: step
         on_ok:
-          found:      [{set: {at: found}}]
-          none_found: [{set: {at: none_found}}]
-          oauth:      [{set: {at: oauth}}]
-          choose:     [{set: {at: choose}}]
-          review:     [{set: {at: review}}]
-          form:       [{set: {at: form}}]
+          discovery:       [{set: {at: discovery}}]
+          discovery_empty: [{set: {at: discovery_empty}}]
+          oauth:           [{set: {at: oauth}}]
+          device_auth:     [{set: {at: device_auth}}]
+          select:          [{set: {at: select}}]
+          confirm:         [{set: {at: confirm}}]
+          input:           [{set: {at: input}}]
           finished:
             - issue: complete
               on_ok:      [{set: {dialog: closed}}, {ask: adapters}]
@@ -819,7 +837,7 @@ parts:
     instances: [connectors_section, connectors, connector, standing, grant, delegation, testing, test_result, connectors_entry, connector_test]
   wizard:
     inputs: [dialog, at, wizard_error, types, adapters, load, start, step, authorize, complete]
-    instances: [add_menu, wizard, types, wizard_declined, wizard_unknown, nothing_found, manual_url, waiting, options, collected, config_field, signed_in, types_entry, add, skill_studio, import_skill, add_adapter, menu_cancel, wizard_close, wizard_back, wizard_dismiss, stop_sign_in, pick_setup, pick_load, discovered, rescan, sign_in, finish, apply, choose_next]
+    instances: [add_menu, wizard, types, wizard_declined, wizard_unknown, nothing_found, manual_url, waiting, user_code, options, collected, config_field, signed_in, types_entry, add, skill_studio, import_skill, add_adapter, menu_cancel, wizard_close, wizard_back, wizard_dismiss, stop_sign_in, pick_setup, pick_load, discovered, rescan, sign_in, finish, apply, choose_next]
 ```
 
 **Reading the blocks.**
@@ -873,10 +891,16 @@ confirmed like an adapter's, and a removal the agent made clears the test line.
 types (`add_adapter`). A type with a configuration wizard starts a session
 (`pick_setup`); one without is loaded as it is (`pick_load`), and the wizard
 closes once the agent loaded it. The answer of a session's call is the kind of
-step it is on: `found` or `none_found` (discovery, after the scan the client
-runs at once), `oauth` (a sign-in), `choose` (select, with its options),
-`review` (confirm), `form` (input), and `finished` once the session is past its
-last step. A press inside a session sends the step and lands on the next kind;
+step it is on, named by the manifest's `step_type`: `discovery` (after the
+scan the client runs at once, with what it found) or `discovery_empty` (it
+found nothing), `oauth` (a sign-in in the browser), `device_auth` (a sign-in by
+a code), `select` (with its options), `confirm` (the summary of what will be
+applied), `input` (a form), and `finished` once the session is past its last
+step. Those are the six step types a manifest may declare (CIRISAgent v3.0.13,
+`schemas/runtime/manifest.py:211`), each a member of `at`, so a manifest step
+this card cannot draw is a member it lacks, found when a run is planned rather
+than on a device (CIRISHarness#94). No manifest in v3.0.13 declares a
+`device_auth` step; it is drawn because the schema allows one. A press inside a session sends the step and lands on the next kind;
 a press whose step finishes the session sends `complete` after it, which
 applies the configuration, loads the adapter and saves it to start with the AI
 assistant (`persist: true`). Re-authenticate and Edit open the wizard straight
@@ -891,7 +915,11 @@ browser, and the client reads the session until the step moves on
 (`authorize`, `in_flight: true`). While it is out the wizard says it is waiting
 (`waiting`) and offers one control, its Stop (`stop_sign_in`), which ends the
 wait and closes the wizard; it leaves nothing on the agent that this screen can
-see. A sign-in that moves the session past its last step applies nothing by
+see. On a `device_auth` step the same press asks the agent for a code: the
+answer is the provider's verification address and the code to type there,
+which the wizard draws while the sign-in is out (`user_code`), and the client
+sends the step again until it moves on. The Kotlin draws this step as the
+browser sign-in and cannot finish it (gap `device-auth-drawn-as-oauth`). A sign-in that moves the session past its last step applies nothing by
 itself: the wizard says the sign-in is done (`signed_in`), and Apply sends
 `complete` (`finish`). The registry refuses a write sent by the answer of a
 write in flight (L12), so what is applied is sent at a press.
@@ -983,6 +1011,7 @@ prints the same):
 | `btn_adapters_discovered.<item>`, `input_adapters_manual_url` | `item_discovered_<id>` (`:694`), `input_manual_url` (`:664`) |
 | `btn_adapters_sign_in` | `btn_oauth_sign_in` (`:967`) |
 | `btn_adapters_stop_sign_in`, `txt_adapters_waiting` | none: while the sign-in waits, the frame's X (`btn_wizard_dismiss`) closes the wizard and stops it, and the waiting text is untagged |
+| `txt_adapters_user_code` | none: a device sign-in's code is never drawn (gap `device-auth-drawn-as-oauth`) |
 | `btn_adapters_choose_next` | `btn_wizard_next`, or `btn_wizard_complete` on the session's last step (`:1058`), merged |
 | `btn_adapters_apply` | `btn_wizard_confirm` (`:514`) |
 | `input_adapters_config_field.<field>` | `input_config_<name>` (`:763`, `:785`, `:831`, `:845`) |
@@ -1038,28 +1067,29 @@ claims; it needs its own before the merge.
 local:
   # What the person typed in a discovery step's address field, and in an input step's field (one is modelled, a
   # required one). The dialog keeps each while its step is drawn (`manualUrl`, `fieldValues`).
-  url:   {type: text, lives_while: "dialog = wizard and at in [found, none_found]"}
-  value: {type: text, lives_while: "dialog = wizard and at = form"}
+  url:   {type: text, lives_while: "dialog = wizard and at in [discovery, discovery_empty]"}
+  value: {type: text, lives_while: "dialog = wizard and at = input"}
 view:
   # In place of the gated manual_url and config_field.
-  - {id: manual_url, primitive: Field, var: url, present: "in_wizard and at in [found, none_found]", was: input_manual_url}
-  - {id: config_field, primitive: Field, per: field, var: value, present: "in_wizard and at = form", was: "input_config_${field.name}"}
+  - {id: manual_url, primitive: Field, var: url, present: "in_wizard and at in [discovery, discovery_empty]", was: input_manual_url}
+  - {id: config_field, primitive: Field, per: field, var: value, present: "in_wizard and at = input", was: "input_config_${field.name}"}
 acts:
   # "Connect": the address typed, sent as the discovery step's answer (`submitManualUrl`).
   - id: submit_url
-    present: "in_wizard and at in [found, none_found]"
+    present: "in_wizard and at in [discovery, discovery_empty]"
     enabled: "url != blank"
     reason: mobile.adapter_url_reason
     effect:
       - {set: {wizard_error: none}}
       - issue: step
         on_ok:
-          found:      [{set: {at: found}}]
-          none_found: [{set: {at: none_found}}]
-          oauth:      [{set: {at: oauth}}]
-          choose:     [{set: {at: choose}}]
-          review:     [{set: {at: review}}]
-          form:       [{set: {at: form}}]
+          discovery:       [{set: {at: discovery}}]
+          discovery_empty: [{set: {at: discovery_empty}}]
+          oauth:           [{set: {at: oauth}}]
+          device_auth:     [{set: {at: device_auth}}]
+          select:          [{set: {at: select}}]
+          confirm:         [{set: {at: confirm}}]
+          input:           [{set: {at: input}}]
           finished:
             - issue: complete
               on_ok:      [{set: {dialog: closed}}, {ask: adapters}]
@@ -1070,19 +1100,20 @@ acts:
     was: btn_submit_manual_url
   # "Next", or "Complete" on the session's last step: the fields, sent as the input step's answer (`submitWizardStep`).
   - id: submit_form
-    present: "in_wizard and at = form"
+    present: "in_wizard and at = input"
     enabled: "value != blank"
     reason: mobile.adapter_step_required_reason
     effect:
       - {set: {wizard_error: none}}
       - issue: step
         on_ok:
-          found:      [{set: {at: found}}]
-          none_found: [{set: {at: none_found}}]
-          oauth:      [{set: {at: oauth}}]
-          choose:     [{set: {at: choose}}]
-          review:     [{set: {at: review}}]
-          form:       [{set: {at: form}}]
+          discovery:       [{set: {at: discovery}}]
+          discovery_empty: [{set: {at: discovery_empty}}]
+          oauth:           [{set: {at: oauth}}]
+          device_auth:     [{set: {at: device_auth}}]
+          select:          [{set: {at: select}}]
+          confirm:         [{set: {at: confirm}}]
+          input:           [{set: {at: input}}]
           finished:
             - issue: complete
               on_ok:      [{set: {dialog: closed}}, {ask: adapters}]
@@ -1100,7 +1131,7 @@ names what it sends (`url` from the address field, `value` from the form) and
 the two Fields stop being untracked.
 
 **Why four parts.** The card's whole state space is the product the gate prints,
-about 3.3 × 10^16, so it is walked as four parts (`FSD/CSD5.md` §7.2) that meet
+about 4.0 × 10^16, so it is walked as four parts (`FSD/CSD5.md` §7.2) that meet
 only at their crossings: the list's read, `dialog`, `at`, `wizard_error`,
 `act_result`, the connectors' read and `tested`. The page holds the list, the
 rows, the detail, the reload and the two presses that open the wizard from a
@@ -1109,8 +1140,9 @@ sheets hold both ConfirmSheets and the presses that open them, since a sheet
 slot puts every sheet and its openers in one part; the connectors hold their
 section, its read and the test; the wizard holds the menu, the catalog, every
 step and the sign-in. Each part walks the others' changes as free steps. The
-gate walks 68,592 states in all (page 33,930, sheets 20,082, wizard 9,396,
-connectors 5,184), and TLC finds the same counts with no invariant violated.
+gate walks 73,074 states in all (page 37,440, sheets 20,082, wizard 10,368,
+connectors 5,184); TLC is run on the modules `--write-tla` regenerates from
+these blocks.
 
 ### 2.2 Where the code is behind the card
 
@@ -1244,7 +1276,7 @@ entry in the same commit.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: '(?s)val completeResult = apiClient\.completeAdapterConfiguration\((?:session|updatedSession)\.sessionId\)\s*\n\s*logInfo\(method, "Config applied: success=\$\{completeResult\.success\}, message=\$\{completeResult\.message\}"\)\s*\n\s*\} catch|_wizardError\.value = "Failed to apply configuration: \$\{e\.message\}"\s*\}\s*closeWizard\(\)'
 - id: select-options-failure-spins
-  card: 'a select step is drawn with its options (at = choose); options that do not come are the wizard''s unknown line, and a step that offers none says so'
+  card: 'a select step is drawn with its options (at = select); options that do not come are the wizard''s unknown line, and a step that offers none says so'
   code: 'fetchSelectOptionsInternal only logs a failure, and keeps an empty answer as no options; with no options the step draws a spinner for ever and its Next is off with no sentence, and the person can only go back or close'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: '\} catch \(e: Exception\) \{\s*\n\s*logError\(method, "Failed to fetch select options: \$\{e\.message\}"\)\s*\n\s*\}|logInfo\(method, "No select options returned"\)\s*\n\s*\}'
@@ -1260,7 +1292,7 @@ entry in the same commit.
   open_while: '(?s)\A(?=.*fun editAdapterConfig\(adapterType: String\) \{\s*val method = "editAdapterConfig"\s*logInfo\([^\n]*\)\s*// Re-use existing wizard flow\s*startWizard\(adapterType\)\s*\})(?=.*fun startWizard\(adapterType: String\) \{(?:(?!_showWizardDialog)(?!\n    \}\n).)*\n    \}\n)'
 - id: back-does-not-stop-sign-in
   card: 'while a sign-in is out the wizard offers its Stop and nothing else (stop_sign_in ends the wait and closes the wizard); Back and X are drawn only when no sign-in is out'
-  code: 'Back stays drawn while the sign-in waits, and wizardBack only clears the session and the error: it does not cancel the poll, which runs on for up to two minutes and then sets "OAuth authentication timed out", reopening the wizard on that line long after the person went back'
+  code: 'Back stays drawn while the sign-in waits, and wizardBack only clears the session and the error: it does not cancel the poll, which runs on for up to two minutes and then sets "OAuth authentication timed out", drawn over the catalog long after the person went back (the dialog stays open after Back; only closeWizard cancels the poll)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: '(?s)fun wizardBack\(\) \{(?:(?!oauthPollJob)(?!\n    \}\n).)*\n    \}\n'
 - id: back-keeps-held-types
@@ -1273,6 +1305,11 @@ entry in the same commit.
   code: 'onOAuthStepAdvanced sends complete as soon as the poll sees the session past its last step, with no press, and closes the wizard; Apply after a sign-in is not built'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: '(?s)private suspend fun onOAuthStepAdvanced\(.{0,900}?completeAdapterConfiguration\(updatedSession\.sessionId\)'
+- id: device-auth-drawn-as-oauth
+  card: 'a device_auth step (at = device_auth) is a sign-in by a code: Sign in sends the step with the device''s address (portal_url), draws the user_code and the verification address the AI assistant answers (txt_adapters_user_code) while it waits, and sends the step again with poll true until the AI assistant says complete'
+  code: 'the dialog draws device_auth as the browser sign-in (OAuthStepContent); initiateOAuthStep sends only callback_base_url, and executeConfigurationStep reads only data.oauth_url, so the AI assistant''s answer is drawn as "Failed to get OAuth URL from server": with no portal_url sent it is success false "No portal_url provided" (adapter_configuration/service.py:599-605), and were one sent it would be verification_uri and user_code (:614-628), with no oauth_url"; the code is never drawn, and the poll reads the session, never sending the step with poll true, which is the only call that moves a device_auth step on (:561-596)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AdapterWizardDialog.kt
+  open_while: '"oauth", "device_auth" -> \{\s*\n\s*// OAuth / device auth step\s*\n\s*OAuthStepContent\('
 - id: type-press-one-tag
   card: 'a type with a configuration wizard and one that loads as it is are two presses with two tags (btn_adapters_pick_setup.<type>, btn_adapters_pick_load.<type>)'
   code: 'both are one card tagged item_adapter_type_<type>, which starts a session or loads the adapter by requires_configuration; a flow cannot tell from the tag which it presses'
@@ -1542,8 +1579,8 @@ list; `AdapterConnectorsViewModel`):
   `ConnectorDto` has no field to put one in (`AgentConnectorsTest.
   theSecretHasNowhereToLand`).
 * **Never "Connected".** The standing line says what is known:
-  `registered` → "Handed over, never tested. That is not proof the agent can
-  use it."; `healthy`/`unhealthy` → the last test's stored result;
+  `registered` → "Handed over, never tested. That is not proof the AI
+  assistant can use it." (`adapters.connector_standing_registered`); `healthy`/`unhealthy` → the last test's stored result;
   `disabled` → a mark the SQL tools never read (`:519-521`).
 * **No delegation record — said, not implied.** `adapters_connector_delegation_<i>`
   reads "None. Handing this credential over wrote no delegation or consent
@@ -1588,7 +1625,7 @@ to withdraw.
 
 **States.** `adapters_connectors` (the section) with `adapters_connector_<i>`
 rows (populated) · `adapters_connectors_empty` "No database has been handed
-to your agent this way since it last started." (empty) ·
+to your AI assistant this way since it last started." (empty) ·
 `adapters_connectors_loading` · `adapters_connectors_error` /
 `adapters_connectors_not_on_this_node` (error) · `adapters_connectors_admin_only`
 for the 403. Controls: `btn_connector_test_<i>`, `btn_connector_remove_<i>`,

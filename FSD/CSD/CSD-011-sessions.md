@@ -77,15 +77,15 @@ fields:
     example: "WORK"
     renders: "the press names the state it asks for: Return to Work asks for WORK, a session's start asks for that session (the draft fence of section 2.1). Today each press opens a dialog and the dialog's confirm sends (gap transition-behind-a-dialog)"
     tag: "proposed:btn_sessions_return_to_work"
-  - ceg: session:{kind}
-    bind: {kind: claim}
-    use: display-only
-    type: unconfirmed
-    example: "unconfirmed"
-    renders: "NOT ON THIS SCREEN. The registry family this surface is named after is about which of the person's occurrences holds an exchange (CC 3.1.3.1); nothing here reads or writes it."
-    tag: "proposed:sessions_occurrence_claim"
-    blocked_by: CIRISAgent#1210
 ```
+
+`session:{kind}` is not a field of this screen. The registry family the
+surface's name collides with (CC 3.1.3.1, which of the person's occurrences
+holds an exchange) is neither read nor written here, so it has no row above.
+An earlier draft listed it as an `unconfirmed` field `blocked_by:
+CIRISAgent#1210`; that issue is about the conversation surface's
+`trace:complete:v1`, not about sessions, and no issue asks for a
+`session:claim` route (§3).
 
 **The state vocabulary is `x_private:` because the registry has no family for
 an AI assistant's own state.** The words on the wire are the AI assistant's:
@@ -188,7 +188,6 @@ nothing moved. The model still has it as `unknown`, because a 5xx is never a
 refusal, and the state read again shows what holds.
 
 ```yaml csd:inputs
-context: [window]
 local:
   # What the last request to change the state came to, drawn until the next request or a refresh.
   #   declined: the AI assistant answered and did not move. Its answers carry a sentence and no id: 200 with
@@ -262,8 +261,6 @@ acts:
   - {id: poll, present: "health in [ok, failed]", effect: [{ask: health}]}
   # The top bar's refresh. Off while a read is out, and says why.
   - {id: refresh, enabled: "health != pending", reason: mobile.state_loading, effect: [{set: {transition_result: none}}, {ask: health}]}
-  # The top bar's arrow, drawn on a wide window (SessionsScreen.kt:62-66).
-  - {id: back, present: "window = wide", effect: [{leave: true}]}
   # Back to WORK from a session: one press, no confirm (L6; a way out).
   - id: return_to_work
     present: in_session
@@ -350,6 +347,22 @@ Kotlin starts a session from; the AI assistant's table also takes PLAY to
 SOLITUDE and WAKEUP to DREAM (`state_manager.py:66`, `:72`), which this screen
 does not offer (§7, question 2).
 
+**The back arrow is a draft too.** The screen draws no back arrow of its own:
+the shell's arrow (`btn_nav_back`, CSD-149) leaves it. `SessionsScreen` passes
+one, `btn_sessions_back`, as `ScreenTopBar`'s `navigationIcon` on a wide
+window (`SessionsScreen.kt:62-66`), and `ScreenTopBar` drops `navigationIcon`
+inside the shell (`LocalInsideShell`, `ui/shell/ScreenTopBar.kt`). The shell
+wraps every signed-in screen, Sessions included (`CIRISApp.kt`, `showSidebar`
+leaves out only Startup, Login, MeshUpgraded, Setup and ServerConnection), so
+the Kotlin's button is never drawn. The fence names it so that its tag is
+accounted for. Deleting the button closes gap `back-never-drawn`; then delete
+this fence too.
+
+```yaml csd5-draft
+acts:
+  - {id: back, effect: [{leave: true}]}
+```
+
 **What the model leaves out** (`CSD5.md` §6, and these):
 
 * *Time.* The 3 s between two reads; the 3 s the screen waits before its first
@@ -366,11 +379,9 @@ does not offer (§7, question 2).
   403 is `declined`.
 * *The words.* What the outcome line says, what the dialog says, and the
   session cards' descriptions and the warning above them (`mobile.sessions_warning`).
-* *Back inside the shell.* The top bar's arrow is drawn on a wide window
-  only (`SessionsScreen.kt:62-66`), and only where the screen is the whole
-  window: inside either shell `ScreenTopBar` drops a screen's `navigationIcon`
-  (`ui/shell/ScreenTopBar.kt`), and the shell's own arrow (`btn_nav_back`,
-  CSD-149) leaves. A flow inside the shell leaves with `btn_nav_back`.
+* *Back.* The shell's own arrow (`btn_nav_back`, CSD-149) leaves; the
+  screen's own is never drawn (the draft fence above, gap `back-never-drawn`).
+  A flow leaves with `btn_nav_back`.
 * *`entry` and `poll`.* Neither is a press. The tags derived for them,
   `btn_sessions_entry` and `btn_sessions_poll`, exist in no Kotlin and are never
   drawn.
@@ -394,7 +405,7 @@ prints the same):
 | `chip_sessions_dream_active`, `chip_sessions_play_active`, `chip_sessions_solitude_active` | none: the ACTIVE label is untagged text (gap `active-untagged`) |
 | `txt_sessions_transition_declined`, `txt_sessions_transition_unknown` | none: not built (gap `transition-outcome-undrawn`) |
 | `btn_sessions_refresh` | the same name (`:82`) |
-| `btn_sessions_back` | the same name (`:65`), on a wide window outside the shell |
+| draft: `btn_sessions_back` | the same name (`:65`), passed on a wide window and dropped by `ScreenTopBar` inside the shell, which wraps this screen: never drawn (gap `back-never-drawn`) |
 | `btn_sessions_return_to_work` | `btn_return_to_work` (`:192`), which opens the dialog whose `btn_confirm_session` sends (gap `transition-behind-a-dialog`) |
 | draft: `btn_sessions_start_dream`, `btn_sessions_start_play`, `btn_sessions_start_solitude` | `btn_initiate_${title.lowercase()}` (`:343`), built from the translated title (gap `start-tag-from-title`) |
 | no instance | `btn_confirm_session` and `btn_cancel_session` (`:380`, `:388`): the dialog the card does not have |
@@ -488,6 +499,11 @@ entry in the same commit.
   code: 'the Initiate button''s tag is built from the translated title, btn_initiate_${title.lowercase()}: btn_initiate_dream in English, btn_initiate_sueño in Spanish, btn_initiate_夢 in Japanese, so a flow written to the card finds no start outside English'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SessionsScreen.kt
   open_while: 'testableClickable\("btn_initiate_\$\{title\.lowercase\(\)\}"\)'
+- id: back-never-drawn
+  card: 'the screen draws no back arrow of its own; the shell''s arrow (btn_nav_back) leaves it'
+  code: 'SessionsScreen passes a back IconButton tagged btn_sessions_back as navigationIcon on a wide window, which ScreenTopBar drops inside the shell, and the shell wraps this screen: the button is never drawn'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SessionsScreen.kt
+  open_while: 'testableClickable\("btn_sessions_back"\)'
 ```
 
 ## 3. Contracts (who)
@@ -527,8 +543,8 @@ are on would let the screen leave those starts off and say why.
 
 ## 4. Flow (how)
 
-More › This AI assistant › Sessions, on an AI assistant in WORK, on a wide
-window, signed in as ADMIN. Before the first expect, wait one round (3 s):
+More › This AI assistant › Sessions, on an AI assistant in WORK, signed in as
+ADMIN. Before the first expect, wait one round (3 s):
 nothing is read sooner on opening (gap `first-read-waits`). After a request the
 AI assistant took, the view model reads the state again at once; after one it
 did not take, nothing is read until the next round (gap

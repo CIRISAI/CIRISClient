@@ -467,11 +467,13 @@ service's priority and strategy match the agent's bus: the screen draws none.
 **Upstream asks.**
 CIRISAgent — answer something other than a 200 with an empty list when the
 runtime control service is missing or reading the registry throws
-(`services.py:89-97, 121-127`), so that an empty list means none
-(`blocked_by: CIRISAgent#1208`). Give the 401s a reason id, as the node's own
-owner gate does (`auth.owner_gate.*`). Carry each service's breaker state, and
-the agent's `overall_health`, on the list route, whose handler already reads
-them (`services.py:101`), or say the client must read `/services/health`.
+(`services.py:89-97, 121-127`), so that an empty list means none (not yet
+filed: CIRISAgent#1208 asks for the missing fields, not this). Give the 401s a
+reason id, as the node's own owner gate does (`auth.owner_gate.*`). Carry each
+service's priority, priority group, strategy, capabilities and breaker state on
+`ServiceStatus` (`blocked_by: CIRISAgent#1208`), and the agent's
+`overall_health`, on the list route, whose handler already reads them
+(`services.py:101`), or say the client must read `/services/health`.
 CIRISClient — the gaps in §2.2.
 
 ## 6. Open questions
@@ -509,7 +511,8 @@ null and `metrics` always empty (`:809-810`). The mapper's constants are gone:
 **Still open**
 - The agent answers **200 with an empty list** when runtime control is missing or
   throws (`services.py:89-97, 121-127`), so "none" and "failed" are
-  indistinguishable from the client. `blocked_by: CIRISAgent#1208`.
+  indistinguishable from the client. No issue asks for this yet (CIRISAgent#1208
+  is the missing fields: priority, strategy, capabilities, breaker state).
 - `GET /v1/system/services/health` (breakers, the agent's verdict),
   `/selection-logic`, `PUT /services/{p}/priority` and `POST
   /services/circuit-breakers/reset` exist and are not called (§6, questions 1

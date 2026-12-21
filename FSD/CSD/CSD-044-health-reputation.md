@@ -20,7 +20,7 @@ owner: CIRISClient
 
 ## 1. Mission (why)
 
-**A person who opens this page can see how they and their agent are regarded
+**A person who opens this page can see how they and their AI assistant are regarded
 *in a circle* — and can tell a reading from a default, and a circle-specific
 standing from a global one.**
 
@@ -222,7 +222,7 @@ Not in the Kotlin today: `chip_health_reputation_provenance` (the LOCAL + FLEET
 chip, untagged text inside `card_capacity_composite`) and
 `stat_health_reputation_local` (the untagged Local · Fleet line). The two asks,
 `provenance_load` and `provenance_poll`, are not controls and draw nothing.
-CSD-004 declares the other eighteen tags of the file; its plain draft fence
+CSD-004 declares every other tag of the file (its §2.1 table); its plain draft fence
 names `screen_health_reputation` only to say that this card declares it.
 
 ```yaml csd:code_gaps

@@ -99,13 +99,13 @@ fields:
     use: display-only
     type: "enum[operational,degraded,outage]"
     example: "degraded"
-    renders: "Services: 21 of 23 healthy (mobile.system_services_health). CC 3.1.9.4 fixes the mapping operational/degraded/outage → +1/0/−1, and pins that this is an EXTERNAL observation — 'never as the substrate', because `system:*` is reserved. Never drawn today (section 2.2); whether the family fits is open (section 6)"
+    renders: "Services Health (23 Services) (mobile.system_services_health). CC 3.1.9.4 fixes the mapping operational/degraded/outage → +1/0/−1, and pins that this is an EXTERNAL observation — 'never as the substrate', because `system:*` is reserved. Never drawn today (section 2.2); whether the family fits is open (section 6)"
     tag: "proposed:system_services_health"
   - ceg: x_private:environmental_cost
     use: display-only
     type: float
     example: 0.0184
-    renders: "$0.018/h · 4.1 g CO₂/h · 12 Wh/h (mobile.telemetry_cost_hour / _co2_hour / _energy_hour) — AGENT-ONLY (§3)"
+    renders: "Cost Last Hour $0.018 · CO2 Last Hour 4.1 g · Energy Last Hour 0.012 kWh (the labels mobile.telemetry_cost_hour, mobile.telemetry_co2_hour, mobile.telemetry_energy_hour; the units are written in code today, gap words-built-in-code) — AGENT-ONLY (§3)"
     tag: system_environmental
   - ceg: x_private:channels
     use: display-only
@@ -755,7 +755,7 @@ default."
 
 ## 7. Review — runtime group
 
-Card checked against CIRISAgent `main` and CIRISServer `main`. Tests: `client/shared/src/desktopTest/.../viewmodels/RuntimeGroupReviewTest.kt`.
+Card checked against CIRISAgent v3.0.13 and CIRISServer v0.7.5, in source (§2.1). Tests: `client/shared/src/desktopTest/.../viewmodels/RuntimeGroupReviewTest.kt`.
 
 **One runtime control (System ↔ Runtime CSD-024).** This card has no
 pause/resume; Runtime is the one runtime control. The processor card is
@@ -774,8 +774,9 @@ read-only (`system_processor`, the cognitive state or "—") with
 - *No processor status from health.* Health never carries a `"paused"` status or
   a queue depth, so this card derives neither; Runtime owns processor state and
   queue depth.
-- *Channels:* a 403/500 is `system_channels_error` (`getChannelsOrThrow`), not
-  an empty list; `system_channels` / `system_environmental` are real tags.
+- *Channels:* a read that failed (any status but 2xx; the role check's 403
+  cannot be reached, §2.1) is `system_channels_error` (`getChannelsOrThrow`),
+  not an empty list; `system_channels` / `system_environmental` are real tags.
 - *Every route goes to the node.* The app sends each route to the node's read
   API, the AI assistant's included (`NodeRoutes.baseFor`, CIRISServer#1041), and
   a v0.7.5 node answers the state read itself, so the old question of which host

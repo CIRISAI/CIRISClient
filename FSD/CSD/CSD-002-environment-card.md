@@ -117,7 +117,7 @@ configuration; this screen is about a community's things.
 
 ```yaml csd:states
 populated: {tag: "proposed:state_environment_graph_list__populated", renders: "the chips with their counts, then one card per item. Nothing marks this state today (gap list-state-not-said)"}
-empty:     {tag: "proposed:state_environment_graph_list__empty", renders: "the node lists no item. Drawn today as an untagged card, 'No items yet. Tap + to add your first item.', which names a control a bare node does not draw (gap empty-says-tap-plus)"}
+empty:     {tag: "proposed:state_environment_graph_list__empty", renders: "this device lists no item. Drawn today as an untagged card, 'No items yet. Tap + to add your first item.', which names a control a bare node does not draw (gap empty-says-tap-plus)"}
 loading:   {tag: "proposed:state_environment_graph_list__loading", renders: "a spinner in place of the rows, and every number an em dash. Drawn today untagged, only while no rows are held, under chips that read (0)"}
 error:     {tag: environment_items_error, renders: "'Couldn't read this' and its second line (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock: no answer, a 5xx, or a reply that cannot be read. Under them the exception's English, 'API error: HTTP 503 ...'"}
 refused:   {tag: "proposed:state_environment_graph_list__refused", renders: "the owner's stop (a 423 whose detail.kind says so, notice.stop.text), or, from the node, a session that is not the owner's (a 403, auth.not_the_owner). Drawn today as the error block (gap refusal-drawn-as-failure)"}
@@ -502,7 +502,7 @@ entry in the same commit.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClientProtocol.kt
   open_while: 'attributes\["category"\]\?\.toString\(\) \?: "have"'
 - id: empty-says-tap-plus
-  card: 'empty says that the node lists no item, in words that name no control the page does not draw; a category with no item says that of the category'
+  card: 'empty says that this device lists no item, in words that name no control the page does not draw; a category with no item says that of the category'
   code: 'mobile.env_no_items ("No items yet. Tap + to add your first item.") is drawn for an empty list, where a bare node draws no +, and for a category with no item while others have some'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
   open_while: 'localizedString\("mobile\.env_no_items"\)'
@@ -709,7 +709,7 @@ corner where the node's gate can refuse a session that is not the owner's: on
 1. The five categories are on screen with the list; their counts are em dashes
    until the list is read, and never 0 for a list not read.
 2. Adding and removing are offered only where an AI assistant is attached.
-3. "The node lists no item", "could not read" and "refused" are three
+3. "This device lists no item", "could not read" and "refused" are three
    renderings, each with its own tag.
 4. With an AI assistant, the enrichment says its state: a read that failed is
    never drawn as a source list with nothing in it.

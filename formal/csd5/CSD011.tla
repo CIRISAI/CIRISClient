@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 50 distinct states with this model; TLC
+   The Python explorer reaches 25 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -24,13 +24,11 @@ Match_health(s) == TRUE
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
 Norm(s) == s
 
-Init == st \in {
-        [x_window |-> window0,
-         l_transition_result |-> "none",
+Init == st =
+        [l_transition_result |-> "none",
          r_health |-> "idle",
          c_health_state |-> "-",
-         sheet |-> "none"] :
-        window0 \in {"compact", "wide"}}
+         sheet |-> "none"]
 
 Answers_health == {a \in [state : {"work", "dream", "play", "solitude", "other", "none"}] : TRUE}
 
@@ -57,12 +55,6 @@ Press_refresh ==
     /\ (st.r_health # "pending")
     /\ st' \in {Norm(t) : t \in {Ask_health(Set_transition_result_none(st))}}
 
-Press_back ==
-    /\ st.sheet = "none"
-    /\ (st.x_window = "wide")
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {st}}
-
 Press_return_to_work ==
     /\ st.sheet = "none"
     /\ ((st.r_health = "ok") /\ (st.c_health_state \in {"dream", "play", "solitude"}))
@@ -74,7 +66,6 @@ Next ==
     \/ Press_entry
     \/ Press_poll
     \/ Press_refresh
-    \/ Press_back
     \/ Press_return_to_work
 Spec == Init /\ [][Next]_st
 

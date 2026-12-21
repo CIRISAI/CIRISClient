@@ -28,11 +28,11 @@ surface: agent-settings
 screen: Settings
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_this_node ->
-nav_epistemic_agent_settings`. Present in BOTH modes (`CirclesNav.kt:151` —
-"Settings is every build's — language, ground, sign out"). `NavSurface.Account`
-routes to the same `Screen.Settings` from the `devices-keys` instrument under
-a different label, which `EpistemicNav.kt:139` explains.
+`nav_map` derives `btn_my_things -> nav_instrument_devices_keys ->
+nav_epistemic_agent_settings`. Present in BOTH modes: `NavSurface.AgentSettings`
+is in the `devices-keys` instrument and not in its `agentOnly` set (`CirclesNav.kt`,
+`instruments`: "Settings is this device's too — language, ground — and every
+build's").
 
 That is the old grid's path, drawn only under `CIRIS_VARIANT_SHELL=circles` in
 test mode. Under the destinations shell, every person's app since
@@ -64,7 +64,7 @@ fields:
     use: display-only
     type: unconfirmed
     example: "unconfirmed"
-    renders: "Yorùbá — and, once the route carries it, whether THIS build's Yorùbá bundle is the signed one (CC 3.1.2, per-locale signed sub-manifest). NOT SENT today: the picker lists the 29 bundles the app shipped with and attests nothing about them."
+    renders: "Yorùbá — and, once the route carries it, whether THIS build's Yorùbá bundle is the signed one (CC 3.1.2, per-locale signed sub-manifest). NOT SENT today: the picker lists the bundles the app shipped with and attests nothing about them."
     tag: dropdown_language
     blocked_by: CIRISClient#102
   - ceg: x_private:user_location
@@ -102,7 +102,7 @@ fields:
     use: read
     type: bool
     example: true
-    renders: "Sign out — `POST /v1/auth/logout`. The one control that must work on every build."
+    renders: "Sign out. The one control that must work on every build. This screen sends nothing: it hands to the shell's sign-out, whose confirm sends `POST /v1/auth/logout` (section 3)."
     tag: btn_logout
 ```
 
@@ -323,9 +323,6 @@ acts:
   - {id: read_mode, present: "mode = agent and agent_mode = idle", effect: [{ask: agent_mode}]}
   - {id: read_place, present: "mode = agent and place = idle", effect: [{ask: place}]}
   - {id: read_setup, present: "mode = node and setup = idle", effect: [{ask: setup}]}
-  # Back to where the shell opened. Drawn at every width: its compact guard reads LocalIsCompactWindow, which
-  # nothing provides.
-  - {id: back, effect: [{leave: true}], was: btn_back}
   # Refresh reads the AI configuration again (SettingsViewModel.refresh), and nothing else.
   - {id: refresh, present: "mode = agent", effect: [{ask: config}], was: btn_refresh}
   # A failed read of the mode or of where you are is offered again, under its error.
@@ -355,8 +352,10 @@ acts:
         on_refused: [{set: {mode_result: declined}}, {ask: agent_mode}]
         on_fail: [{set: {mode_result: unknown}}, {ask: agent_mode}]
     was: btn_mode_proxy
-  # Server needs 256 GiB free where the assistant keeps its data; below that the button is off, with the free and
-  # the needed space drawn (network.mode_card.server_disk_gate), from the read's answer.
+  # Server needs the free space the read's answer names (server_minimum_disk_bytes) where the assistant keeps its
+  # data, and the answer says whether it is there (server_eligible); below it the button is off, with the free and
+  # the needed space drawn (network.mode_card.server_disk_gate), from the read's answer. The English value of that
+  # key also types the minimum by hand ("Requires ≥256 GB free disk"), beside its {required} parameter.
   - id: to_server
     present: "mode_read and agent_mode.current != server"
     slots: [reason]
@@ -369,7 +368,7 @@ acts:
         on_refused: [{set: {mode_result: declined}}, {ask: agent_mode}]
         on_fail: [{set: {mode_result: unknown}}, {ask: agent_mode}]
     was: {root: btn_mode_server, reason: tooltip_mode_disk_gate}
-  # Language: the field opens the menu of the 29 bundles; a pick sets the app's language on this device.
+  # Language: the field opens the menu of the bundles the app shipped with; a pick sets the app's language on this device.
   - {id: language, effect: [{toggle: language_open}], was: dropdown_language}
   - {id: pick_language, prefix: mi, per: language, present: language_open, effect: [{set: {language_open: false}}], was: "language_${language.code}"}
   # The search, asked after the pause in typing (not a control).
@@ -417,14 +416,14 @@ parts:
       clear_search, place_not_saved, place_unknown]
   device:
     inputs: [mode, language_open, live_background, classic_viz, theme, brightness, communities]
-    instances: [page, back, language, pick_language, communities_card, communities, communities_unanswered,
+    instances: [page, language, pick_language, communities_card, communities, communities_unanswered,
       live_background, classic_viz, theme, brightness, sign_out, data_management, consent, app_info, app_version]
 ```
 
 ### 2.2 Where the code differs from the card
 
 The model above is the screen as it should be drawn. The code draws most of it, under its old tags (the
-`was:` entries, 28 of them). Where it does something else, the difference is one entry below, and
+the `was:` entries). Where it does something else, the difference is one entry below, and
 `packaging/check_csd_code_gaps.py` proves each entry against the tree. The largest are: the whole page waits
 for the AI configuration; a failed read is drawn as values (the .env file's for the configuration, Proxy and
 0 GB for the mode, no place for where you are); a switch of the mode is confirmed and its outcome is not
@@ -470,7 +469,7 @@ said; and the one door to set up an assistant later is keyed on an answer that i
   decides: 'CIRISConstitution (the rule), Eric (the screen)'
 - id: mode-outcome-unsaid
   card: 'the outcome of a switch stays under the buttons until the next one: stored, to take effect when the assistant restarts (txt_agent_settings_mode_restart); the assistant''s no (txt_agent_settings_mode_declined); no answer, so whether it was stored is not known (txt_agent_settings_mode_unknown); and the mode is read again'
-  code: 'on success AgentModeSection marks the new mode as in effect and never reads requiresRestart (AgentModeChangeResult.Success carries it), and nothing restarts the assistant, though the confirm''s button says Restart Edge; the disk refusal and every other failure are one untagged line; the mode is not read again'
+  code: 'on success AgentModeSection marks the new mode as in effect and never reads requiresRestart (AgentModeChangeResult.Success carries it), and nothing restarts the assistant, though the confirm''s button says Restart Edge; the disk refusal is an untagged line (network.mode_card.insufficient_disk_error) and every other failure an untagged line of the answer''s or the exception''s English text; the mode is not read again'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_until: 'requiresRestart'
 - id: mode-no-answer-as-refusal
@@ -538,7 +537,18 @@ The code's confirm before a switch, as the model would hold it if it were ruled 
 it, and the one rowless write a confirm is allowed on is CSD-145's stop. It stays here, and its three tags stay
 unclaimed (`--unclaimed CSD-022`), until section 7's first question is answered (gap `mode-switch-confirmed`).
 
+The fence also holds the top bar's back arrow (`btn_back`). It is in the Kotlin, so the model must account for
+it, and it is drawn in no state a person can reach: as a gated act it would be an instance that is never present.
+The mismatch is the client's (code that cannot run), and nothing moves it into the gated blocks: deleting the arrow
+from `SettingsScreen.kt` deletes its entry here.
+
 ```yaml csd5-draft
+acts:
+  # SettingsScreen's top bar: the arrow is ScreenTopBar's navigationIcon. Inside the shell ScreenTopBar draws no
+  # navigationIcon (ui/shell/ScreenTopBar.kt, LocalInsideShell), and this screen is drawn only inside the shell (both
+  # shells in CIRISApp.kt provide LocalInsideShell; only Startup, Login, MeshUpgraded, Setup and ServerConnection are
+  # drawn without it, `showSidebar`), so btn_back is never drawn. The shell's own back leaves.
+  - {id: back, effect: [{leave: true}]}
 writes:
   set_mode: {via: {verb: PUT, path: /v1/system/agent-mode}, sends: [], row: null, confirm: true, observed_by: agent_mode}
 instances:
@@ -575,13 +585,13 @@ the folded assistant only what the node does not serve), CIRISAgent v3.0.13 (`ci
 | search a place | `GET /v1/setup/location-search?q=&limit=10` | CIRISAgent | live (`routes/setup/location.py` `search_locations`, no session; `q` of 2 to 100 characters) — `CIRISApiClient.searchLocations` from `SettingsViewModel.searchLocations`, after a 300 ms pause. Not offered on a node build (`SettingsPlanes`); a failure is drawn as no places today (gap `ground-has-no-states`) |
 | set your ground | `POST /v1/setup/location` | CIRISAgent | live (`location.py` `update_user_location`, no session): 200 `{success, message, location_display}`, and `success: false` with a sentence and no id is its no — `CIRISApiClient.updateUserLocation` from `SettingsViewModel.selectLocation`. Not offered on a node build (gap `place-outcome-transient` for how its outcome is drawn) |
 | read your ground | `GET /v1/setup/location` | CIRISAgent | live (`location.py` `get_current_location`, no session) — `CIRISApiClient.getCurrentLocation` from `SettingsViewModel.loadCurrentLocation`. **Sent on every build**, a node build included, where the node does not serve it and has no assistant to forward it to (gap `place-read-on-node`) |
-| the country list | `GET /v1/setup/countries` | CIRISAgent (`setup/location.py:237`) | live, **wired and unreached, deliberately**. It returns 252 countries with currency codes. The place picker is search-only (`location-search` already returns the country of each hit), so it does not need it, and no CC clause asks for a country list. The display-currency dropdown that once sat beside it is gone: its one reader was the wallet, removed on 2026-12-13. Wiring it would be a second source for a value that already has one (AGENTS.md). Candidate for removal from `CIRISApiClientProtocol` |
+| the country list | `GET /v1/setup/countries` | CIRISAgent (`setup/location.py:237`) | live, **wired and unreached, deliberately**. It returns every country it knows, with its currency code. The place picker is search-only (`location-search` already returns the country of each hit), so it does not need it, and no CC clause asks for a country list. The display-currency dropdown that once sat beside it is gone: its one reader was the wallet, removed on 2026-12-13. Wiring it would be a second source for a value that already has one (AGENTS.md). Candidate for removal from `CIRISApiClientProtocol` |
 | the agent's mode (client / proxy / server) | `GET` · `PUT /v1/system/agent-mode` | **CIRISAgent** (`routes/system/agent_mode.py`: `get_agent_mode` is OBSERVER, `put_agent_mode` SYSTEM_ADMIN) | live — `AgentModeSection`, agent builds only. GET answers `{data: AgentModeStatus}`. PUT answers 200 `{data, requires_restart: true}` (always true: it stores the mode and restarts nothing), 400 `{"error": "INSUFFICIENT_DISK", available_bytes, required_bytes}`, a 401 or 403 that is a sentence with no id (`dependencies/auth.py`), and a 500 that is a sentence. One step on this card (L6); the code confirms first and drops `requires_restart` (gaps `mode-switch-confirmed`, `mode-outcome-unsaid`). **This card owns it** (route map duplicate pair 9): it is the agent's configuration, like the AI configuration beside it, and nothing a node serves. The Network hub's `ModeCard` (LayerGlobalCommons, CSD-051) is the duplicate: a cohort surface calling an agent-only route, which 404s on a node build |
 | the LLM config read-back | `GET /v1/setup/config` | CIRISAgent | live (`routes/setup/config.py` `get_current_config`; once configured it needs a session, and its 401 is the sentence `Authentication required`) — `CIRISApiClient.getLlmConfig`, which skips it under `nodeSkip` and returns an empty configuration; then `GET /v1/system/llm/ciris-services/status` (`routes/system/llm_routes.py`), whose failure is read as enabled. A failed read is drawn from .env today (gap `config-failure-drawn-as-config`) |
 | the node's setup status | `GET /v1/setup/status` | **CIRISServer** | live (`src/auth/bootstrap.rs` `setup_status`, loopback, no session): the NODE's first run, `setup_required` its first run and `config_exists` the negation. The node answers it itself and never forwards it (`src/proxy.rs`, the test at :397 and :408), so the assistant's own (`routes/setup/status.py`) is never reached. Read by the shell, not this screen (`CIRISApp.kt` `brainUnconfigured`); it keys `btn_set_up_agent` (gap `set-up-door-reads-the-node`) |
 | language / theme / viz | — | **device** | `SecureStorage`; no route, correctly |
 | self-attestation | `GET /v1/setup/verify-status` · `/attestation-status` | CIRISAgent | live (`setup/attestation.py`); the node's `/v1/system/verify-status` is a different route. **Not called from this screen**: the calls are inside `TrustSecurityCard`, which nothing draws (section 2.2); the ladder is CSD-052's |
-| this build's locale manifest | — **nothing emits it** | **CIRISClient** | **missing, and ours.** CIRISVerify verifies `provenance:build_manifest:{target}:locale:{lang_code}` from v3.8.0 — `ciris-verify-core/src/federation_provenance.rs:56`, constructor `:160`, longest-prefix dispatch `:432`. What is absent is the PRODUCER: nothing in this repo outside `FSD/CSD/` names `build_manifest` — no workflow, no packaging script, no pinned `ciris-verify`. We ship the 29 bundles (AGENTS.md: "`localization/` — the OTHER thing this repo owns"), so only we can sign them. **CIRISClient#102** |
+| this build's locale manifest | — **nothing emits it** | **CIRISClient** | **missing, and ours.** CIRISVerify verifies `provenance:build_manifest:{target}:locale:{lang_code}` from v3.8.0 — `ciris-verify-core/src/federation_provenance.rs:56`, constructor `:160`, longest-prefix dispatch `:432`. What is absent is the PRODUCER: nothing in this repo outside `FSD/CSD/` names `build_manifest` — no workflow, no packaging script, no pinned `ciris-verify`. We ship the locale bundles (AGENTS.md: "`localization/` — the OTHER thing this repo owns"), so only we can sign them. **CIRISClient#102** |
 
 ### 3.1 Every route this screen calls (generated)
 
@@ -609,7 +619,7 @@ nothing when the node has no assistant.
 ## 4. Flow (how)
 
 Open Me › preferences (`nav_me_preferences`), on a node build. On the old grid, in test mode only, the
-path is My things → This node → Settings.
+path is My things → Devices & keys → Settings.
 
 ```yaml
 expect:
@@ -660,10 +670,10 @@ the verified rung is a device test.
    has no LLM settings. `SettingsScreen` is a second door to `btn_llm_settings`
    and `btn_viz_settings` that the tree does not see, so `hasAgent` is threaded
    into `SettingsScreen`, the agent plane is gated on it, and
-   `SettingsPlanesTest` pins *reachability*. The back arrow returns to
-   `homeTarget`, not Interact, on a node build.
-   (`EpistemicNav.kt:135` cites the nav test as `narrowingIsPurelySubtractive`,
-   a name that does not exist.)
+   `SettingsPlanesTest` pins *reachability*. The screen's own back arrow
+   (`btn_back`, to `homeTarget`) is never drawn: the screen is drawn only inside
+   the shell, whose `ScreenTopBar` drops a screen's `navigationIcon` (section 2.2,
+   the draft fence); the shell's back leaves.
 2. **Ground is agent-only.** Where you are is kept by the assistant, in its
    .env file, behind three `/v1/setup/location*` routes the node does not
    serve itself. This is the card the Locked Spec calls "ground" — it
@@ -686,7 +696,7 @@ the verified rung is a device test.
    called, section 2.2). Binding them, where CSD-052 draws the ladder, would
    let the receipt sheet explain what "Level 4" means in the same vocabulary
    the rest of the app uses.
-5. **Localization:** `dropdown_language` picks among 29 bundles and attests
+5. **Localization:** `dropdown_language` picks among the shipped bundles and attests
    nothing about them. `provenance:build_manifest:{target}:locale:{lang_code}`
    (CC 3.1.2) is the family that answers "is the Yorùbá you are reading the
    signed one". **Ask (CIRISVerify / this repo): carry the per-locale manifest

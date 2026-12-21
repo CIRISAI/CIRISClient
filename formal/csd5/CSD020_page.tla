@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 33930 distinct states with this model; TLC
+   The Python explorer reaches 37440 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -19,13 +19,14 @@ Ask_detail(s) == [s EXCEPT !.r_detail = "pending", !.c_detail_answer = "-", !.c_
 Set_act_result_none(s) == [s EXCEPT !.l_act_result = "none"]
 Set_act_result_reload_declined(s) == [s EXCEPT !.l_act_result = "reload_declined"]
 Set_act_result_reload_unknown(s) == [s EXCEPT !.l_act_result = "reload_unknown"]
-Set_at_choose(s) == [s EXCEPT !.l_at = "choose"]
-Set_at_form(s) == [s EXCEPT !.l_at = "form"]
-Set_at_found(s) == [s EXCEPT !.l_at = "found"]
+Set_at_confirm(s) == [s EXCEPT !.l_at = "confirm"]
+Set_at_device_auth(s) == [s EXCEPT !.l_at = "device_auth"]
+Set_at_discovery(s) == [s EXCEPT !.l_at = "discovery"]
+Set_at_discovery_empty(s) == [s EXCEPT !.l_at = "discovery_empty"]
+Set_at_input(s) == [s EXCEPT !.l_at = "input"]
 Set_at_none(s) == [s EXCEPT !.l_at = "none"]
-Set_at_none_found(s) == [s EXCEPT !.l_at = "none_found"]
 Set_at_oauth(s) == [s EXCEPT !.l_at = "oauth"]
-Set_at_review(s) == [s EXCEPT !.l_at = "review"]
+Set_at_select(s) == [s EXCEPT !.l_at = "select"]
 Set_dialog_wizard(s) == [s EXCEPT !.l_dialog = "wizard"]
 Set_wizard_error_declined(s) == [s EXCEPT !.l_wizard_error = "declined"]
 Set_wizard_error_none(s) == [s EXCEPT !.l_wizard_error = "none"]
@@ -87,7 +88,7 @@ Pick_free_at ==
     /\ st.sheet = "none"
     /\ TRUE
     /\ TRUE
-    /\ \E v \in {"catalog", "none", "found", "none_found", "oauth", "choose", "review", "form", "ready"} \ {st.l_at} :
+    /\ \E v \in {"catalog", "none", "discovery", "discovery_empty", "oauth", "device_auth", "select", "confirm", "input", "ready"} \ {st.l_at} :
          st' \in {Norm(t) : t \in {[st EXCEPT !.l_at = v]}}
 
 Pick_free_dialog ==
@@ -144,13 +145,13 @@ Press_reauth ==
     /\ st.sheet = "none"
     /\ (((((st.r_adapters = "ok") /\ (st.c_adapters_answer = "listed")) /\ (st.c_adapters_rows = "true")) /\ (st.l_dialog = "closed")) /\ (st.c_adapters_reauth \in {"offered", "needed"}))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in ({Ask_adapters(Set_wizard_error_unknown(Set_at_none(Set_wizard_error_none(Set_dialog_wizard(st)))))} \cup {Set_at_found(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_at_none_found(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_at_oauth(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_at_choose(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_at_review(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_at_form(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_wizard_error_declined(Set_at_none(Set_wizard_error_none(Set_dialog_wizard(st))))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_adapters(Set_wizard_error_unknown(Set_at_none(Set_wizard_error_none(Set_dialog_wizard(st)))))} \cup {Set_at_discovery(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_at_discovery_empty(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_at_oauth(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_at_device_auth(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_at_select(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_at_confirm(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_at_input(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_wizard_error_declined(Set_at_none(Set_wizard_error_none(Set_dialog_wizard(st))))})}
 
 Press_edit_config ==
     /\ st.sheet = "none"
     /\ (((((st.r_adapters = "ok") /\ (st.c_adapters_answer = "listed")) /\ (st.c_adapters_rows = "true")) /\ (st.l_dialog = "closed")) /\ (st.l_expanded = "true"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in ({Ask_adapters(Set_wizard_error_unknown(Set_at_none(Set_wizard_error_none(Set_dialog_wizard(st)))))} \cup {Set_at_found(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_at_none_found(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_at_oauth(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_at_choose(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_at_review(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_at_form(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_wizard_error_declined(Set_at_none(Set_wizard_error_none(Set_dialog_wizard(st))))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_adapters(Set_wizard_error_unknown(Set_at_none(Set_wizard_error_none(Set_dialog_wizard(st)))))} \cup {Set_at_discovery(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_at_discovery_empty(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_at_oauth(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_at_device_auth(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_at_select(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_at_confirm(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_at_input(Set_wizard_error_none(Set_dialog_wizard(st)))} \cup {Set_wizard_error_declined(Set_at_none(Set_wizard_error_none(Set_dialog_wizard(st))))})}
 
 Press_free_ask_adapters ==
     /\ st.sheet = "none"

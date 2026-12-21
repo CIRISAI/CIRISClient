@@ -40,10 +40,10 @@ No "reached from" column: `nav_map` derives the hop from the client's own tag
 rules, and the checker refuses this block if that route does not exist. Under
 CSD-149's destinations shell, which every person's app draws (0.6.16 and
 later), it is `destination_more -> nav_more_decisions ->
-nav_epistemic_health_reputation`: More › Decisions carries three rows, four
-with an AI assistant (Health & Reputation, Environment Graph, Commons and,
-only with an assistant, Wise Authority; `ShellDestination.kt`, `MORE_DECISIONS`
-and `ShellEntry.cards`), so the chain ends on the row, not on the place. The
+nav_epistemic_health_reputation`: More › Decisions holds several rows, an
+agent-only one drawn only with an AI assistant (the rows are
+`ShellDestination.kt`'s `MORE_DECISIONS`, filtered by `ShellEntry.cards`), so
+the chain ends on the row, not on the place. The
 page itself is offered with or without an assistant. The grid of circles,
 drawn only under `CIRIS_VARIANT_SHELL=circles` in test mode, reaches it from
 three circles' Decisions tabs (CSD-044 §2).
@@ -353,7 +353,7 @@ instances:
 
 ```yaml csd:code_gaps
 - id: node-mode-warms-up-forever
-  card: 'with no AI assistant (mode node) nothing is asked: one line, txt_health_reputation_no_assistant, says that no assistant is loaded on this node so nothing here is scored, and the hero, the factors and the attestations section are not drawn'
+  card: 'with no AI assistant (mode node) nothing is asked: one line, txt_health_reputation_no_assistant, says that no AI assistant is loaded on this device so nothing here is scored, and the hero, the factors and the attestations section are not drawn'
   code: 'refreshCapacity returns at once in node mode, so the state stays CellVizState.DEFAULT for as long as the app runs: the header pill and the attestations chip say WARMING UP, the sentence says node capacity detectors are warming up and readings will appear once initial metrics settle, and the hero and the five rows draw em dashes. No string of the bundle says there is no assistant. While the mode is not probed isNodeMode() is false (CIRISApiClient.kt:284-292), and the gate can still be unprobed when sign-in succeeds (ClientMode.kt, CIRISClient#48), so a read sent then reaches a bare node, whose 404 is drawn as LOCAL ONLY, did not answer'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
   open_until: 'txt_health_reputation_no_assistant'

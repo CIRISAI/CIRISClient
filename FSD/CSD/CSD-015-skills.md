@@ -326,6 +326,10 @@ writes:
   # POST /v1/system/adapters/import-skill (import_skill, skill_import.py:622-704; ADMIN), with auto_load true. Signs
   # no row and has a way back, the removal, so one step (L6). It sends the text and the address from the paste door,
   # or the SKILL.md the Studio builds from its draft. It answers whether the skill was loaded (auto_loaded).
+  # `row: null` is what the route does, not a family left out: the agent writes files and signs nothing.
+  # provenance:skill_import:{source} (CC 3.1.2) is the verifier's attestation (CIRISVerify), not the person's
+  # press, and no route emits it (CIRISAgent#1203, §2); admission:unit (CC 2.7.11), which lets the written
+  # skill load, is signed by a person's key and no act of this card signs one (§5, question 5).
   import_door:
     via: {verb: POST, path: /v1/system/adapters/import-skill}
     sends: [skill_md, source_url]
@@ -972,3 +976,14 @@ CIRISClient — the gaps in §2.2.
 4. *Who vouches for a skill?* The verdict is the importing agent's own scan;
    CC 3.1.2 names CIRISVerify. **CIRISVerify and CIRISAgent decide**
    (CIRISAgent#1203).
+5. *Who signs the skill's `admission:unit`?* The agent loads an imported
+   skill only under a live `admission:unit` row naming the digest of the files
+   it wrote (`unit_admission_refusal`, `skill_import.py:433-445`; CC 2.7.11),
+   a row the namespace registry reserves to a person's key, with its signers
+   and its confirm in the pinned model's `attest` cell
+   (`packaging/model/transitions.json`). No act on
+   this card signs one, and no other card does, so a `not_loaded` outcome for
+   that reason has no next step here. Whether this screen offers the
+   admission after an import, and at which scope: **the owner decides**, with
+   **CIRISConstitution** for the reading of CC 2.7.11 for a skill the person
+   imported themselves.

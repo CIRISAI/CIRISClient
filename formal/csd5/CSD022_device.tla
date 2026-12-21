@@ -67,12 +67,6 @@ Pick_brightness ==
     /\ \E v \in {"system", "light", "dark"} \ {st.l_brightness} :
          st' \in {Norm(t) : t \in {[st EXCEPT !.l_brightness = v]}}
 
-Press_back ==
-    /\ st.sheet = "none"
-    /\ TRUE
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {st}}
-
 Press_language ==
     /\ st.sheet = "none"
     /\ TRUE
@@ -109,7 +103,6 @@ Next ==
     \/ Pick_classic_viz
     \/ Pick_theme
     \/ Pick_brightness
-    \/ Press_back
     \/ Press_language
     \/ Press_pick_language
     \/ Press_sign_out

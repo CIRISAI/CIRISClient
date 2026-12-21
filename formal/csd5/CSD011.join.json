@@ -7,10 +7,8 @@
  "card": "CSD-011",
  "surface": "sessions",
  "registry_draft": 7,
- "distinct_states": 50,
- "context": [
-  "window"
- ],
+ "distinct_states": 25,
+ "context": [],
  "locals": {
   "transition_result": {
    "type": "enum",
