@@ -435,6 +435,8 @@ class TestAutomationServer(
                     // ModalBottomSheet) ARE dispatchable from the main process even
                     // though their layout positions never reach this server's element
                     // map — the popup's layout pass happens in a separate window.
+                    // A positioned one comes into view first, as a person scrolls to a button before pressing it.
+                    if (element != null) ai.ciris.mobile.shared.testing.TestAutomationHandler.reveal(request.testTag)
                     val clicked = ai.ciris.mobile.shared.platform.UiThreadClick.trigger(request.testTag)
                     if (clicked) {
                         call.respond(ActionResponse(

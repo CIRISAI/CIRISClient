@@ -290,6 +290,45 @@ object TestAutomationState {
     }
 
     /**
+     * BRING AN ELEMENT INTO VIEW BEFORE ACTING ON IT, as a person scrolls to a field before typing in it.
+     *
+     * `/input` and `/click` act on an element through its handler, wherever it sits; a field under the fold was typed
+     * into while the screen stood still, so a recording of the first run showed an empty top of the page while the
+     * username and password were filled below it. The element answers the request itself (`Modifier.testable` and its
+     * clickable variants, in test mode), once its scroll containers have moved it into view, and clears it; that clear
+     * is the acknowledgement, as for a scroll ([TestAutomationHandler.reveal]).
+     */
+    private val _revealRequests = MutableStateFlow<RevealRequest?>(null)
+    val revealRequests: StateFlow<RevealRequest?> = _revealRequests
+
+    /** The tags composed now that answer a reveal, each with how many of them: an action waits only on one that can. */
+    private val revealers = MutableStateFlow<Map<String, Int>>(emptyMap())
+
+    fun registerRevealer(testTag: String) {
+        revealers.update { it + (testTag to ((it[testTag] ?: 0) + 1)) }
+    }
+
+    fun unregisterRevealer(testTag: String) {
+        revealers.update {
+            val left = (it[testTag] ?: 0) - 1
+            if (left > 0) it + (testTag to left) else it - testTag
+        }
+    }
+
+    fun hasRevealer(testTag: String): Boolean = revealers.value.containsKey(testTag)
+
+    fun requestReveal(testTag: String): RevealRequest {
+        val request = RevealRequest(testTag, nextRequestSeq())
+        _revealRequests.value = request
+        return request
+    }
+
+    /** Take back [request] and nothing newer. */
+    fun clearRevealRequest(request: RevealRequest) {
+        _revealRequests.compareAndSet(request, null)
+    }
+
+    /**
      * WHAT THE LAST SCROLL ACTUALLY DID.
      *
      * Acknowledging that a request was consumed is not the same as saying the
@@ -315,3 +354,6 @@ object TestAutomationState {
 
 // Re-use the TextInputRequest from platform package
 typealias TextInputRequest = ai.ciris.mobile.shared.platform.TextInputRequest
+
+/** A request to bring [testTag] into view; [seq] makes two requests for one tag two requests (see [ScrollRequest.seq]). */
+data class RevealRequest(val testTag: String, val seq: Long)

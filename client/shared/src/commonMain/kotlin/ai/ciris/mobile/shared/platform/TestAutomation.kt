@@ -3,15 +3,24 @@ package ai.ciris.mobile.shared.platform
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -204,6 +213,48 @@ expect object TestAutomation {
  * three already did. Desktop's `/mouse-click` is the only consumer of these
  * coordinates, and `e2e-desktop` exercises it on every push.
  */
+/** The size an element was last measured at, read when it is asked to come into view. */
+private class Measured { var size: IntSize = IntSize.Zero }
+
+/**
+ * Room kept around an element brought into view: its label above a field, and the "More below" fade at the foot of
+ * a step (72 dp, `StepFlow`), so a field is not revealed under it.
+ */
+private val REVEAL_MARGIN = 96.dp
+
+/**
+ * Answer the automation's request to bring [tag] into view ([TestAutomationState.revealRequests]): its scroll
+ * containers move it, with [REVEAL_MARGIN] around it, and the request is cleared once they have, which is what the
+ * action waits on. In test mode only; an element already in view does not move.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Modifier.revealOnRequest(tag: String): Modifier {
+    val requester = remember { BringIntoViewRequester() }
+    val measured = remember { Measured() }
+    val margin = with(LocalDensity.current) { REVEAL_MARGIN.toPx() }
+    DisposableEffect(tag) {
+        ai.ciris.mobile.shared.testing.TestAutomationState.registerRevealer(tag)
+        onDispose { ai.ciris.mobile.shared.testing.TestAutomationState.unregisterRevealer(tag) }
+    }
+    LaunchedEffect(tag, margin) {
+        ai.ciris.mobile.shared.testing.TestAutomationState.revealRequests.collect { request ->
+            if (request == null || request.testTag != tag) return@collect
+            try {
+                val size = measured.size
+                requester.bringIntoView(Rect(0f, -margin, size.width.toFloat(), size.height + margin))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // A reveal is how the action looks, not whether it happens: the action goes ahead either way.
+            } finally {
+                ai.ciris.mobile.shared.testing.TestAutomationState.clearRevealRequest(request)
+            }
+        }
+    }
+    return this.bringIntoViewRequester(requester).onSizeChanged { measured.size = it }
+}
+
 private fun Modifier.trackPosition(tag: String, text: String?): Modifier =
     this.onGloballyPositioned { coords ->
         val bounds = coords.boundsInWindow()
@@ -228,7 +279,7 @@ fun Modifier.testable(tag: String, text: String? = null): Modifier = composed {
     DisposableEffect(tag) {
         onDispose { TestAutomation.unregisterElement(tag) }
     }
-    this.testTag(tag).trackPosition(tag, text)
+    this.testTag(tag).revealOnRequest(tag).trackPosition(tag, text)
 }
 
 /**
@@ -311,7 +362,7 @@ fun Modifier.testableClickable(
         bindClickHandler(tag, enabled) { currentOnClick() }
         onDispose { releaseClickHandler(tag) }
     }
-    this.testTag(tag).clickable(enabled = enabled) { onClick() }.trackPosition(tag, text)
+    this.testTag(tag).clickable(enabled = enabled) { onClick() }.revealOnRequest(tag).trackPosition(tag, text)
 }
 
 /**
@@ -343,7 +394,7 @@ fun Modifier.testableWithHandler(
         bindClickHandler(tag, enabled) { currentOnClick() }
         onDispose { releaseClickHandler(tag) }
     }
-    this.testTag(tag).trackPosition(tag, null)
+    this.testTag(tag).revealOnRequest(tag).trackPosition(tag, null)
 }
 
 /**
@@ -375,5 +426,5 @@ fun Modifier.testableCombinedClickable(
             TestAutomation.unregisterElement(tag)
         }
     }
-    this.testTag(tag).combinedClickable(onLongClick = onLongClick) { onClick() }.trackPosition(tag, text)
+    this.testTag(tag).combinedClickable(onLongClick = onLongClick) { onClick() }.revealOnRequest(tag).trackPosition(tag, text)
 }
