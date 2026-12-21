@@ -1,0 +1,22 @@
+# Footage of task 4 (CIRISClient#385) for people who have not seen the app: People, the group's page, and Sam Rivera
+# invited. It is ux_after_group_agent's journey with the owner's name a person's (`display_name`), and a pace a viewer
+# can follow. The seed's person and group are the journey's (group_member_invited.yaml).
+#
+#     gh workflow run harness-five-platform.yml -f spec=marketing_group -f model=mock:llm -f platforms=linux \
+#        -f capture=clips -f duration_minutes=30
+#
+# A runner films at the recorder's own rate (testing/gate/capture_parts.py); at a desk, CIRIS_CLIP_FPS=15 asks for
+# more.
+#
+# How to film, what each knob does and what to check before a clip is used: docs/filming.md.
+harness_run: 1
+run: marketing_group
+says: "task 4 with the AI assistant set up, filmed for a viewer: People, the group's page, a contact invited"
+components: {server: pin, client: pin, agent: pin}
+duration_minutes: 30
+pace: {step_s: 1.5, end_s: 4.0}
+devices:
+  app: {destination: group_member_invited_destinations, display_name: "Maya Chen"}
+stills:
+  - {name: members, device: app, after: CSD-103.group, mask: [{tag: "row_community_member_*", why: "a member's row: its key id is minted each run"}], caption: "the group's page: its members"}
+  - {name: invited, device: app, mask: [{tag: "row_community_member_*", why: "a member's row: its key id is minted each run"}, {tag: "txt_community_roster_invited", why: "the invite's deadline, to the minute"}], caption: "the invitation sent"}
