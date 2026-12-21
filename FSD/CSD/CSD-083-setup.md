@@ -595,6 +595,21 @@ destinations check passes with no entry for any of them in `other_ends`.
   and is the answer either way. A check whose answers changed while it ran is dropped; so is one the
   person stops waiting for (`agent_check_stop`), and leaving the step lets it go.
 
+**Open: the named provider rows (CIRISHarness#94).** The app draws four named rows for a provider
+with a key (OpenAI, Anthropic, Google AI, OpenRouter, `topProviders`), each with a key and a model
+field, and a run should be able to ask for one of them and a model. In the model `openai` stands for
+all four, so a plan can pick only `agent_provider.openai`. Naming the four as values of `provider`
+was tried on 2026-12-21 and takes the card to **5,477,160** states (4,580,160 stored) against the
+explorer's and TLC's bound of 3,000,000: `provider`, with seven values kept, multiplies the count by
+3.84, the provider check `test` by 3.94, the disclosure by 4.75 and the device's fact by 4.21
+(`check_csd5.py --where CSD-083`, run with the bound raised). Leaving the provider out of `test`'s
+`of:` and letting the provider go at the hand-off did not bring it under, and asking the disclosure
+and the device's fact once as the wizard opens made it larger (6,536,280). `--parts CSD-083` finds no
+independent parts. Ways that would fit: Your agent as a card of its own that CSD-083 hands off to (its
+states no longer multiplied by the four steps' answers), or a context key for the device's fact
+(CIRISConstitution's registry). **Decides: the client lead.** Until then the model's `openai` stands
+for the four rows, and the model field stays `untracked`.
+
 ### 2.3.1 The model on this device is closed (the owner's ruling, 2026-12-13)
 
 Eric, verbatim: "Disable on device LLM inference as an option behind "needs more testing, coming
