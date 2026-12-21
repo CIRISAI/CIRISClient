@@ -184,8 +184,13 @@ private fun ContactsScreenBody(
         viewModel.load().join()
         visitReadBack = true
     }
-    // The People destination asks its groups when it opens, with its contacts (CSD-005 `load`).
-    if (destination != null) LaunchedEffect(Unit) { viewModel.loadGroups() }
+    // The People destination asks its groups when it opens, with its contacts (CSD-005 `load`). Until it has, the
+    // section draws loading, never what an earlier visit left (`visitShows`).
+    var groupsAsked by remember { mutableStateOf(false) }
+    if (destination != null) LaunchedEffect(Unit) {
+        viewModel.loadGroups()
+        groupsAsked = true
+    }
     // What the last add said is about this visit: it does not outlive the screen. Leaving lets go of the outcome line too.
     DisposableEffect(Unit) { onDispose { viewModel.clearAddOutcome(); viewModel.dismissOutcome() } }
 
@@ -378,6 +383,8 @@ private fun ContactsScreenBody(
                     viewModel = viewModel,
                     requests = requests,
                     host = PeopleBodyHost(
+                        visitAnswered = visitReadBack,
+                        groupsAsked = groupsAsked,
                         addExpanded = addExpanded,
                         addKey = addKeyId,
                         onAddKey = { addKeyId = it },

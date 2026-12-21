@@ -15,6 +15,7 @@ import ai.ciris.mobile.shared.ui.screens.PeopleTags
 import ai.ciris.mobile.shared.ui.screens.addCardShown
 import ai.ciris.mobile.shared.ui.screens.addResultOf
 import ai.ciris.mobile.shared.ui.screens.peopleListState
+import ai.ciris.mobile.shared.ui.screens.visitShows
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -71,6 +72,31 @@ class PeopleListStatesTest {
         refused = addRefusalReasonId.value != null || addError.value != null,
         answered = justAdded.value != null || addOutcome.value != null,
     )
+
+    // ── A visit draws its own answer (the group clip, 2026-12-21) ─────────
+
+    @Test
+    fun aHeldEmptyListIsNotThisVisitsAnswer() {
+        // The view model is the app's: People can open over an empty answer read before someone was added elsewhere.
+        // No read of the model's is out (loading is false); what differs is whether this visit's own read is back.
+        fun drawn(visitBack: Boolean, rows: Boolean) = peopleListState(ContactsRead.Answered, loading = !visitBack, hasRows = rows)
+        assertEquals(PeopleListState.LOADING, drawn(visitBack = false, rows = false),
+            "until this visit's read is back, a held empty list draws loading, not \"No contacts yet\" and the add card")
+        assertFalse(addCardShown(open = false, state = drawn(visitBack = false, rows = false), searching = false, addLineShowing = false),
+            "the add card is not forced open over a list still being read")
+        assertEquals(PeopleListState.EMPTY, drawn(visitBack = true, rows = false), "the visit's own read answered empty: now it is empty")
+        assertEquals(PeopleListState.POPULATED, drawn(visitBack = false, rows = true), "held rows stay drawn while the visit's read is out")
+    }
+
+    @Test
+    fun aVisitsGroupsDrawLoadingUntilItHasAskedThem() {
+        val earlier = GroupsRead.Listed(emptyList())
+        assertEquals(GroupsRead.Loading, visitShows(earlier, asked = false), "an earlier visit's answer is not drawn")
+        assertEquals(GroupsRead.Loading, visitShows(GroupsRead.NotAsked, asked = false), "nor a section with nothing in it")
+        assertEquals(earlier, visitShows(earlier, asked = true))
+        assertEquals(GroupsRead.NotAsked, visitShows(GroupsRead.NotAsked, asked = true),
+            "once asked, NotAsked is the model's idle again (a node change, a sign-out)")
+    }
 
     // ── The read ──────────────────────────────────────────────────────────
 
