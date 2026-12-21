@@ -42,6 +42,7 @@ route map behind every `via:`). Do not commit the unpacked directory; fetch it.
 Every file sits at its path in this repository. At the zip root:
 
 - `manifest.json`: `{"bundle": 1, "client_version": "<VERSION>", "commit": "<sha of the tagged commit>", "files": {"<path>": "<sha256 hex>", ...}}`. `files` lists every other entry of the zip, and nothing else is in it.
+  A preview prerelease (`preview.yml`, tag `preview-<label>`) carries `ciris-client-<VERSION>+preview.g<sha>-cards.zip`, and its `client_version` is that same stamped string (`--client-version`).
 - `ciris-harness.fragment.json`: exactly the members `cards`, `registry`, `card_model`, `overlays`, `destinations`, `cases`, `dials`.
 
 To check a bundle without this repo: every `files` entry's sha256 matches, no

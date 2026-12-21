@@ -130,3 +130,15 @@ def test_a_dirty_tree_is_refused_without_allow_dirty(tmp_path: Path) -> None:
     (tree / "VERSION").write_text("0.0.1\n")
     with pytest.raises(cb.BundleError, match="dirty"):
         cb.build(tree, tmp_path / "x.zip")
+
+
+def test_a_preview_names_its_stamped_version_and_verify_holds_it_to_that(tmp_path: Path) -> None:
+    """preview.yml names every asset for `<VERSION>+preview.g<sha>`; the manifest must say the same string."""
+    v = (ROOT / "VERSION").read_text().strip() + "+preview.gabc1234"
+    out = tmp_path / f"ciris-client-{v}-cards.zip"
+    assert cb.build(ROOT, out, allow_dirty=True, client_version=v)["client_version"] == v
+    assert cb.verify(out, client_version=v) == []
+    assert cb.main(["--verify", str(out), "--client-version", v]) == 0
+    wrong = cb.verify(out, client_version=v + "x")
+    assert len(wrong) == 1 and "client_version" in wrong[0], wrong
+    assert cb.main(["--verify", str(out), "--client-version", v + "x"]) == 1
