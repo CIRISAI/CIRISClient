@@ -18,7 +18,7 @@
   "CSD-016": 7,
   "CSD-020": 86,
   "CSD-022": 24,
-  "CSD-024": 17,
+  "CSD-024": 22,
   "CSD-025": 18,
   "CSD-026": 8,
   "CSD-027": 13,
@@ -3493,11 +3493,20 @@
    "view_tags": []
   },
   {
-   "id": "CSD-024 step=done",
+   "id": "CSD-024 step=done:thinking",
    "card": "CSD-024",
    "member": "step",
    "kind": "write",
-   "outcome": "done",
+   "outcome": "done:thinking",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-024 step=done:dispatch",
+   "card": "CSD-024",
+   "member": "step",
+   "kind": "write",
+   "outcome": "done:dispatch",
    "confirm_before": false,
    "view_tags": []
   },
@@ -3517,6 +3526,42 @@
    "kind": "write",
    "outcome": "failed",
    "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-024 step_dispatch=done:thinking",
+   "card": "CSD-024",
+   "member": "step_dispatch",
+   "kind": "write",
+   "outcome": "done:thinking",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-024 step_dispatch=done:dispatch",
+   "card": "CSD-024",
+   "member": "step_dispatch",
+   "kind": "write",
+   "outcome": "done:dispatch",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-024 step_dispatch=refused",
+   "card": "CSD-024",
+   "member": "step_dispatch",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-024 step_dispatch=failed",
+   "card": "CSD-024",
+   "member": "step_dispatch",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": true,
    "view_tags": []
   },
   {

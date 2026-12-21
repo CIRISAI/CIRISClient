@@ -7,7 +7,7 @@
  "card": "CSD-024",
  "surface": "runtime",
  "registry_draft": 7,
- "distinct_states": 53,
+ "distinct_states": 105,
  "context": [],
  "locals": {
   "act_note": {
@@ -23,6 +23,15 @@
   },
   "stepped": {
    "type": "bool",
+   "lives_while": "runtime != ok or runtime.answer = paused"
+  },
+  "next_step": {
+   "type": "enum",
+   "values": [
+    "unknown",
+    "thinking",
+    "dispatch"
+   ],
    "lives_while": "runtime != ok or runtime.answer = paused"
   }
  },
@@ -136,9 +145,53 @@
      },
      "shows": [],
      "sent_from": "action",
-     "present": "paused_now",
+     "present": "paused_now and next_step = thinking",
      "enabled": null,
      "per": null
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/runtime/step"
+   }
+  },
+  "step_dispatch": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "step_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_runtime_step_sheet",
+      "fact_1": "sheet_runtime_step_sheet__fact_1",
+      "fact_2": "sheet_runtime_step_sheet__fact_2",
+      "fact_3": "sheet_runtime_step_sheet__fact_3",
+      "note": "sheet_runtime_step_sheet__note",
+      "confirm": "sheet_runtime_step_sheet__confirm",
+      "cancel": "sheet_runtime_step_sheet__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "paused_now and next_step != thinking",
+     "opened_by": [
+      {
+       "id": "step_ask",
+       "present": "paused_now and next_step != thinking",
+       "enabled": null,
+       "per": null,
+       "tags": {
+        "root": "btn_runtime_step_ask"
+       }
+      }
+     ]
     }
    ],
    "via": {
@@ -256,6 +309,16 @@
    "present": "stepped and paused_now",
    "tags": {
     "root": "txt_runtime_step_time"
+   }
+  },
+  {
+   "id": "next_action",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "paused_now and next_step = dispatch",
+   "tags": {
+    "root": "txt_runtime_next_action"
    }
   },
   {

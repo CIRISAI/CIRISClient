@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **61 cards, 599 gaps** today.
+ahead of, or behind, its code: **61 cards, 600 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -32,7 +32,7 @@ reads is not stored (`FSD/CSD5.md` §7.4), and `check_csd5.py` prints both count
 **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**55 of 106 cards are modelled**, with **1263 cases, 258 covered**.
+**55 of 106 cards are modelled**, with **1268 cases, 258 covered**.
 
 `draft` in the CSD/5 column is a whole-card draft: the card's screen is not built, so the gate
 cannot read it (the gate's tie to the code is the tags the Kotlin draws), and its three blocks
@@ -60,7 +60,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-021](CSD-021-llm-settings.md) | LLM (what the agent thinks with) | `building` | — | — | — | — | — | none yet |
 | [CSD-022](CSD-022-agent-settings.md) | Settings (every build's, and the agent's, on one screen) | `building` | yes | 2,377 (3 parts) | 24 | 0 | **19** | none yet |
 | [CSD-023](CSD-023-config.md) | Config (what this node is running, and what a root asks of it) | `building` | — | — | — | — | — | none yet |
-| [CSD-024](CSD-024-runtime.md) | Runtime (the AI assistant's reasoning, stopped mid-thought) | `building` | yes | 53 | 17 | 0 | **14** | none yet |
+| [CSD-024](CSD-024-runtime.md) | Runtime (the AI assistant's reasoning, stopped mid-thought) | `building` | yes | 105 | 22 | 0 | **15** | none yet |
 | [CSD-025](CSD-025-system.md) | System (is this node well, and how do I know) | `building` | yes | 30,326 | 18 | 0 | **21** | none yet |
 | [CSD-026](CSD-026-client-interface.md) | Interface (how this device draws the agent) | `building` | yes | 20 | 8 | 0 | **10** | none yet |
 | [CSD-027](CSD-027-memory.md) | Memory (what the node holds, as a list) | `building` | yes | 76,230 | 13 | 0 | **9** | none yet |

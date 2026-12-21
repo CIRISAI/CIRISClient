@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 53 distinct states with this model; TLC
+   The Python explorer reaches 105 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -15,13 +15,18 @@ Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_runtime(s) == [s EXCEPT !.r_runtime = "pending", !.c_runtime_answer = "-"]
+Open_step_sheet(s) == [s EXCEPT !.sheet = "step_sheet"]
 Set_act_note_none(s) == [s EXCEPT !.l_act_note = "none"]
 Set_act_note_pause_declined(s) == [s EXCEPT !.l_act_note = "pause_declined"]
 Set_act_note_resume_declined(s) == [s EXCEPT !.l_act_note = "resume_declined"]
 Set_act_note_step_declined(s) == [s EXCEPT !.l_act_note = "step_declined"]
 Set_act_note_unconfirmed(s) == [s EXCEPT !.l_act_note = "unconfirmed"]
+Set_next_step_dispatch(s) == [s EXCEPT !.l_next_step = "dispatch"]
+Set_next_step_thinking(s) == [s EXCEPT !.l_next_step = "thinking"]
+Set_next_step_unknown(s) == [s EXCEPT !.l_next_step = "unknown"]
 Set_stepped_false(s) == [s EXCEPT !.l_stepped = "false"]
 Set_stepped_true(s) == [s EXCEPT !.l_stepped = "true"]
+Drop_next_step(s) == [s EXCEPT !.l_next_step = "unknown"]
 Drop_stepped(s) == [s EXCEPT !.l_stepped = "false"]
 Match_runtime(s) == TRUE
 
@@ -29,11 +34,14 @@ Match_runtime(s) == TRUE
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
 Norm(s) ==
     LET n1 == IF ((s.r_runtime # "ok") \/ (s.c_runtime_answer = "paused")) THEN s ELSE Drop_stepped(s)
-    IN  n1
+        n2 == IF ((n1.r_runtime # "ok") \/ (n1.c_runtime_answer = "paused")) THEN n1 ELSE Drop_next_step(n1)
+        n3 == IF (((n2.r_runtime = "ok") /\ (n2.c_runtime_answer = "paused")) /\ (n2.l_next_step # "thinking")) \/ n2.sheet # "step_sheet" THEN n2 ELSE Close(n2)
+    IN  n3
 
 Init == st =
         [l_act_note |-> "none",
          l_stepped |-> "false",
+         l_next_step |-> "unknown",
          r_runtime |-> "idle",
          c_runtime_answer |-> "-",
          sheet |-> "none"]
@@ -44,6 +52,14 @@ Answer_runtime ==
     /\ st.r_runtime = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_runtime = "failed"])
        \/ \E a \in Answers_runtime : st' = Norm([st EXCEPT !.r_runtime = "ok", !.c_runtime_answer = a.answer])
+
+Confirm_step_sheet ==
+    /\ st.sheet = "step_sheet"
+    /\ st' \in {Norm(t) : t \in ({Ask_runtime(Set_next_step_unknown(Set_act_note_unconfirmed(Close(st))))} \cup {Set_next_step_thinking(Set_stepped_true(Close(st)))} \cup {Set_next_step_dispatch(Set_stepped_true(Close(st)))} \cup {Ask_runtime(Set_act_note_step_declined(Close(st)))})}
+
+Cancel_step_sheet ==
+    /\ st.sheet = "step_sheet"
+    /\ st' \in {Norm(t) : t \in {Close(st)}}
 
 Press_entry ==
     /\ st.sheet = "none"
@@ -83,12 +99,20 @@ Press_resume ==
 
 Press_step ==
     /\ st.sheet = "none"
-    /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer = "paused"))
+    /\ (((st.r_runtime = "ok") /\ (st.c_runtime_answer = "paused")) /\ (st.l_next_step = "thinking"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in ({Ask_runtime(Set_act_note_unconfirmed(Set_act_note_none(st)))} \cup {Set_stepped_true(Set_act_note_none(st))} \cup {Ask_runtime(Set_act_note_step_declined(Set_act_note_none(st)))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_runtime(Set_next_step_unknown(Set_act_note_unconfirmed(Set_act_note_none(st))))} \cup {Set_next_step_thinking(Set_stepped_true(Set_act_note_none(st)))} \cup {Set_next_step_dispatch(Set_stepped_true(Set_act_note_none(st)))} \cup {Ask_runtime(Set_act_note_step_declined(Set_act_note_none(st)))})}
+
+Press_step_ask ==
+    /\ st.sheet = "none"
+    /\ (((st.r_runtime = "ok") /\ (st.c_runtime_answer = "paused")) /\ (st.l_next_step # "thinking"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Open_step_sheet(Set_act_note_none(st))}}
 
 Next ==
     \/ Answer_runtime
+    \/ Confirm_step_sheet
+    \/ Cancel_step_sheet
     \/ Press_entry
     \/ Press_poll
     \/ Press_refresh
@@ -96,6 +120,7 @@ Next ==
     \/ Press_pause
     \/ Press_resume
     \/ Press_step
+    \/ Press_step_ask
 Spec == Init /\ [][Next]_st
 
 Inv_L11_answer_is_about_its_question ==

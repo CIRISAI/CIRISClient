@@ -318,9 +318,14 @@
   "CSD-024 runtime.answer=signed_out",
   "CSD-024 runtime=failed",
   "CSD-024 runtime=ok",
-  "CSD-024 step=done",
+  "CSD-024 step=done:dispatch",
+  "CSD-024 step=done:thinking",
   "CSD-024 step=failed",
-  "CSD-024 step=refused"
+  "CSD-024 step=refused",
+  "CSD-024 step_dispatch=done:dispatch",
+  "CSD-024 step_dispatch=done:thinking",
+  "CSD-024 step_dispatch=failed",
+  "CSD-024 step_dispatch=refused"
  ],
  "CSD-025": [
   "CSD-025 channels.answer=declined",

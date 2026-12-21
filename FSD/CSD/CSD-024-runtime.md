@@ -166,20 +166,27 @@ assistant didn't pause: {reason}"); the bundle has no sentence for a declined
 step yet (§7, question 3). A press with no answer says
 `mobile.interact_runtime_unconfirmed`, as Interact does for the same requests.
 
-**L6: one press each.** None of the three signs a row. Pause writes the owner's
+**L6: one press each, but a step that performs an action.** None of the three signs a row. Pause writes the owner's
 pause record into the AI assistant's data directory before it stops
 (`service.py:366-433`; `utils/owner_pause.py`: "a local act of the owner on
 their own agent: no signed row, no trace event"), with an entry in its own audit
 log, and the pause holds across a restart until a Resume clears it. Resume takes
 a pause back and Pause takes a resume back, so each takes one step, as the owner
 ruled for the same two requests on Interact (CSD-010 §2.3.2, 2026-12-02). A step
-lets the AI assistant take one step point of what Resume would let it do without
-end, and leaves it paused, so by the same reading it takes one step too. A step
-that reaches PERFORM_ACTION dispatches the action the AI assistant selected,
-which may speak or call a tool, and nothing takes that back; whether such a step
-should first say what it will dispatch, or be confirmed, is the owner's to
-decide (§7, question 2). The registry has no ruling that lets a confirm stand in
-front of a write that signs no row and can be undone (`rowless_confirm_unruled`).
+that stops short of PERFORM_ACTION lets the AI assistant take one step point of
+its thinking and leaves it paused, so by the same reading it takes one step too.
+A step that reaches PERFORM_ACTION dispatches the action the AI assistant
+selected, which may speak or call a tool outside the app, and nothing takes that
+back: it has no way back and is confirmed (`step_dispatch`, `way_back: none`),
+and the sheet names the action as the last step's answer gave it
+(`selected_action`), never typed. Decided by the client lead, 2026-12-21 (§7,
+question 2). Which step is which is read from the step's own answer, because the
+state read carries no step point (CIRISAgent#1483): until a step was answered on
+this visit the next one is `unknown`, and an unknown step is confirmed too, with
+the sheet saying that this device cannot see which action it may perform. The
+registry has no ruling that lets a confirm stand in front of a write that signs
+no row and can be undone (`rowless_confirm_unruled`), and none is needed: a
+thinking step stays one press.
 
 ```yaml csd:inputs
 context: []
@@ -193,6 +200,15 @@ local:
   # A step was taken on this visit and the AI assistant has not been read as anything but paused since: the step
   # point it stopped at and the time it took are drawn. Any answer that is not `paused` ends it.
   stepped: {type: bool, lives_while: "runtime != ok or runtime.answer = paused"}
+  # What the next step will do, as the AI assistant's last step answer said it (the state read carries no step point,
+  # CIRISAgent#1483), and lasting as long as the paused state it was read under:
+  #   unknown: no step was answered on this visit since the AI assistant was last read as paused, so this device cannot
+  #     see whether the next step performs an action. Confirmed, on the safe side (section 7, question 2).
+  #   thinking: the last step stopped short of FINALIZE_ACTION; the next one does not dispatch. One press.
+  #   dispatch: the last step's step_point was finalize_action, and its step_result carries `selected_action`
+  #     (StepResultFinalizeAction, schemas/services/runtime_control.py): the next step is PERFORM_ACTION. Confirmed,
+  #     naming that action.
+  next_step: {type: enum, values: [unknown, thinking, dispatch], lives_while: "runtime != ok or runtime.answer = paused"}
 reads:
   # POST /v1/system/runtime/state (CIRISAgent v3.0.13, routes/system/runtime.py:82-130, helpers.py:618-632; ADMIN),
   # passed on by the node's brain fallback (CIRISServer v0.7.5, src/compose.rs:1612-1627).
@@ -226,13 +242,25 @@ writes:
     confirm: false
     observed_by: runtime
   # POST /v1/system/runtime/step (routes/system_extensions.py:290-337; ADMIN). Signs no row. The AI assistant moves on
-  # one step point and stays paused: one step of what Resume lets it do without end, so it takes one step too (section 7,
-  # question 2). No read shows where it stopped: the step's own answer does.
+  # one step point and stays paused. No read shows where it stopped: the step's own answer does, and says what the next
+  # step will do (`answers`: dispatch when its step_point is finalize_action, else thinking).
+  # A step known to stop short of PERFORM_ACTION is thinking, taken back by nothing and harming nothing: one press.
   step:
     via: {verb: POST, path: /v1/system/runtime/step}
     sends: []
     row: null
     confirm: false
+    answers: [thinking, dispatch]
+  # The same request, when the step will (dispatch) or may (unknown) reach PERFORM_ACTION: the AI assistant dispatches
+  # the action it selected, which may speak or call a tool outside the app, and nothing takes that back. So it has no
+  # way back and is confirmed (L6; the client lead's ruling of 2026-12-21, section 7, question 2).
+  step_dispatch:
+    via: {verb: POST, path: /v1/system/runtime/step}
+    sends: []
+    row: null
+    way_back: none
+    confirm: true
+    answers: [thinking, dispatch]
 defs:
   running_now: "runtime = ok and runtime.answer = running"
   paused_now:  "runtime = ok and runtime.answer = paused"
@@ -271,10 +299,26 @@ instances:
   # Where the last step stopped and how long it took, while the AI assistant is still read as paused.
   - {id: step_point, primitive: FieldRow, present: "stepped and paused_now"}
   - {id: step_time, primitive: FieldRow, present: "stepped and paused_now"}
+  # The action the next step will perform, as the last step's answer named it (`selected_action`), never typed.
+  - {id: next_action, primitive: FieldRow, present: "paused_now and next_step = dispatch"}
   # The step points a step walks (the AI assistant's StepPoint), and what each is.
   - {id: pipeline, primitive: CardShell}
   # What the last press came to.
   - {id: act_note, primitive: FieldRow, present: "act_note != none"}
+  # Before a step that will or may perform an action. fact_1 names the action as the last step's answer gave it
+  # (next_action) when the step will dispatch; when this device cannot see where the pipeline is, it says that this
+  # step may perform an action the AI assistant has selected and this device cannot see which. Nothing is typed.
+  - id: step_sheet
+    primitive: ConfirmSheet
+    while: "paused_now and next_step != thinking"
+    shows: []
+    confirm:
+      - issue: step_dispatch
+        on_ok:
+          thinking: [{set: {stepped: true, next_step: thinking}}]
+          dispatch: [{set: {stepped: true, next_step: dispatch}}]
+        on_refused: [{set: {act_note: step_declined}}, {ask: runtime}]
+        on_fail:    [{set: {act_note: unconfirmed, next_step: unknown}}, {ask: runtime}]
 ```
 
 ```yaml csd:acts
@@ -307,16 +351,20 @@ acts:
         on_ok:      [{set: {stepped: false}}, {ask: runtime}]
         on_refused: [{set: {act_note: resume_declined}}, {ask: runtime}]
         on_fail:    [{set: {act_note: unconfirmed}}, {ask: runtime}]
-  # One step, while it says it is paused. One press.
+  # One step, while it says it is paused and the next step is known not to perform an action. One press.
   - id: step
-    present: paused_now
+    present: "paused_now and next_step = thinking"
     was: btn_pipeline_step
     effect:
       - {set: {act_note: none}}
       - issue: step
-        on_ok:      [{set: {stepped: true}}]
+        on_ok:
+          thinking: [{set: {stepped: true, next_step: thinking}}]
+          dispatch: [{set: {stepped: true, next_step: dispatch}}]
         on_refused: [{set: {act_note: step_declined}}, {ask: runtime}]
-        on_fail:    [{set: {act_note: unconfirmed}}, {ask: runtime}]
+        on_fail:    [{set: {act_note: unconfirmed, next_step: unknown}}, {ask: runtime}]
+  # The step that will (dispatch) or may (unknown) perform an action: the sheet first.
+  - {id: step_ask, present: "paused_now and next_step != thinking", effect: [{set: {act_note: none}}, {open: step_sheet}]}
 ```
 
 **Reading the blocks.** The block is in exactly one state. The processor chip,
@@ -324,7 +372,12 @@ the cognitive state and the queue depth are drawn only from an answer that says
 running or paused: a refusal, a lapsed session, a failed read or no AI
 assistant draws none of them, and none of the three controls. Pause is drawn
 only while the read says running, Resume and Step only while it says paused, so
-no control is ever drawn turned off and none needs a reason. Every outcome of a
+no control is ever drawn turned off and none needs a reason. Step is one of two
+acts on the same request: `step`, one press, once the last step's answer said
+the next one stops short of PERFORM_ACTION; `step_ask`, which opens the sheet,
+while the next step will perform the named action or this device cannot see
+whether it will (`next_step`, which also ends when the AI assistant is read as
+anything but paused). Every outcome of a
 press reads the state again, except a step that was taken: it leaves the paused
 state as read, and draws where the step stopped. The step lines last while the
 AI assistant is still read as paused; any answer that is not `paused`, a resume
@@ -377,6 +430,7 @@ prints the same):
 | `card_runtime_pipeline` | none: `H3EREPipelineCard` (`:481`) registers no tag |
 | `txt_runtime_act_note` | none: not built (gap `act-outcome-undrawn`) |
 | `btn_runtime_pause`, `btn_runtime_resume`, `btn_runtime_step` | `btn_pipeline_pause`, `btn_pipeline_resume`, `btn_pipeline_step` (`:282`, `:295`, `:308`), drawn in every state (gap `controls-drawn-off`) |
+| `btn_runtime_step_ask`, `sheet_runtime_step_sheet` and its slots, `txt_runtime_next_action` | none: Step sends at once whatever the next step does (gap `step-dispatch-unconfirmed`) |
 | `btn_runtime_refresh` | the same name (`:93`) |
 | `btn_runtime_back` | the same name (`:76`), drawn outside the shell only |
 | no instance | the stream card (gap `stream-line-from-poll`), the Tokens line (gap `step-lines-drawn-always`), the Last Step Details card (gap `step-lines-outlive`), and the task list, which is never drawn |
@@ -454,6 +508,11 @@ entry in the same commit.
   code: 'the timed read keeps the last answer drawn while it is out and replaces it when the answer lands. The code is right for a timed read; the model cannot say so (CSD5 section 6, item 1, as CSD-011 carries it). Build the code''s behaviour, not the flicker'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/RuntimeViewModel.kt
   open_while: 'delay\(POLL_INTERVAL_MS\)'
+- id: step-dispatch-unconfirmed
+  card: 'a step that will reach PERFORM_ACTION, or may (no step answered on this visit), is sent only from the confirm of a sheet that names the action from the last step''s answer (selected_action) or says this device cannot see which; only a step known to stop short of it takes one press (L6; section 7, question 2)'
+  code: 'Step (btn_pipeline_step) calls onSingleStep, which sends POST /v1/system/runtime/step at once in every case; nothing reads selected_action from the answer and no sheet stands in front of a dispatching step'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/RuntimeScreen.kt
+  open_while: 'testableClickable\("btn_pipeline_step"\) \{ onSingleStep\(\) \}'
 - id: refresh-reason
   card: 'Refresh, off while the state is being read, says why (mobile.state_loading)'
   code: 'the refresh glyph is turned off while isLoading (the person''s refresh, or a press) with no words'
@@ -656,13 +715,19 @@ Card checked against CIRISAgent v3.0.13 and CIRISServer v0.7.5, in source
    (gap `stream-line-from-poll`). The card has none; whether Runtime should open
    the reasoning stream as Interact does is a design call. Decides: the client
    lead.
-2. *A step that reaches PERFORM_ACTION.* The card takes a step in one press, by
-   the reading of the owner's ruling on pause and resume (§2.1, L6). That ruling
-   named pause and resume, not a step, and a step at PERFORM_ACTION dispatches
-   the selected action, which no request takes back. Whether that step should
-   first say what it will dispatch, or be confirmed, decides: the owner (and
-   CIRISConstitution, for a registry ruling, if a confirm is to stand in front
-   of a write that signs no row).
+2. *A step that reaches PERFORM_ACTION.* **Decided** (client lead,
+   2026-12-21): a step that will reach PERFORM_ACTION is confirmed, and the
+   confirm names the action the AI assistant is about to take, as the AI
+   assistant reports it, never typed. A performed action can act outside the app
+   and may not be undoable, so it is the `way_back: none, confirm: true` class
+   this card's batch already uses; stepping through thinking can be taken back
+   and stays one press. Where this device cannot see whether the next step
+   performs an action (no step answered on this visit; the state read carries no
+   step point), the step is confirmed on the safe side, the client lead's
+   reading: a confirm the person did not need costs one press, and a missed one
+   can let an action out unannounced. The ask that would remove the unknown case
+   is CIRISAgent#1483. The Kotlin does not confirm yet (gap
+   `step-dispatch-unconfirmed`).
 3. *A declined step's sentence.* The bundle has "The AI assistant didn't pause:
    {reason}" and "… didn't resume: {reason}", and nothing for a step. The string
    goes through the translate lane. Decides: the client lead.
