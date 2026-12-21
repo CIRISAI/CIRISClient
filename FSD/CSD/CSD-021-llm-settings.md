@@ -28,8 +28,8 @@ surface: llm-settings
 screen: LLMSettings
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_this_node ->
-nav_epistemic_llm_settings`. Correctly `agentOnly` (`CirclesNav.kt:154`) — a
+`nav_map` derives `destination_more -> nav_more_agent ->
+nav_epistemic_llm_settings`, correctly agent-only (`ShellEntry.MORE_AGENT`) — a
 bare node has no brain to give a model to.
 
 ```yaml csd:shows
@@ -162,7 +162,7 @@ from its side.
 
 ## 4. Flow (how)
 
-Open My things → This node → LLM.
+Open More › the agent › LLM.
 
 ```yaml
 expect:

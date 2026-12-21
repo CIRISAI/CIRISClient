@@ -7,11 +7,11 @@ import kotlin.test.assertTrue
 /**
  * SIGN-OUT IS ON MY IDENTITY, AND IT IS WIRED (CIRISClient#51).
  *
- * `CirclesNavTest.aBareNodeCanSignOutThroughMyIdentity` proves a bare node
- * reaches My Identity. This proves My Identity then has the control: the
+ * `ShellDestinationTest` proves a bare node reaches My Identity (Me › ID).
+ * This proves My Identity then has the control: the
  * screen carries `btn_logout`, and CIRISApp's render arm hands it the logout
  * path. There is no Compose UI test harness in this module, so it reads the
- * source — the same trade `CirclesNavCopyTest` makes for en.json.
+ * source.
  */
 class SignOutReachTest {
 
@@ -37,7 +37,7 @@ class SignOutReachTest {
             ?: error("the Screen.IdentityManagement render arm did not parse — the test is wrong, not the app")
         val args = arm.groupValues[1]
         assertTrue("onLogout =" in args, "CIRISApp does not pass onLogout to My Identity")
-        assertTrue("signOut.now()" in args, "My Identity's sign-out is not the one sign-out (auth/SignOut.kt)")
+        assertTrue("signOut.ask()" in args, "My Identity's sign-out is not the one sign-out's confirm (auth/SignOut.kt)")
     }
 
     /**

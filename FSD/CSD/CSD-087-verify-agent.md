@@ -134,8 +134,8 @@ is `sketched` rather than blocked.
 registration and revocation status is an `Everyone`/`GLOBAL_COMMONS` fact —
 `build:registered:*` and `revocation:*` are both `registry`-owned families, and
 the commons is where federation-wide records live. This screen reaches it
-through *My things › This node › manage nodes*, which frames a commons fact as a
-device setting. **Recommended placement: Everyone › Record**, alongside the
+through *More › this device › Nodes* (the deleted grid's *My things › This node
+› manage nodes*), which frames a commons fact as a device setting. **Recommended placement: Everyone › Record**, alongside the
 other federation-wide attestations, with the ManageNodes entry kept as a
 shortcut.
 

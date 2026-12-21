@@ -404,7 +404,8 @@ def check(doc: Path, reg: dict) -> list[str]:
     # THE SURFACE MUST BE REACHABLE, and the client answers that — not the CSD.
     # A CSD naming a surface the sidebar cannot reach fails here rather than at
     # 2am against a timeout, and the hop itself is never written down: it is
-    # derived from the client's own tag rules (testing/gate/nav_map.py).
+    # derived from the shell's card (CSD-149 §2.7 and §2.11) and the client's own
+    # routes (testing/gate/nav_map.py), the destinations shell's, the only one.
     surface = blocks.get("surface") or {}
     # AN UNKNOWN KEY IS A FAILURE, NOT A NO-OP. `screen_class:` was briefly the
     # convention for flow-only screens; it is not a key this checker reads, so it
@@ -431,7 +432,7 @@ def check(doc: Path, reg: dict) -> list[str]:
         try:
             sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
             from testing.gate import nav_map  # noqa: PLC0415 — optional, repo-local
-            hops = nav_map.build()
+            hops = nav_map.hops_for(has_agent=True)
         except Exception as e:  # noqa: BLE001
             problems.append(f"surface: could not derive the nav map ({type(e).__name__}: {e})")
         else:
@@ -449,8 +450,8 @@ def check(doc: Path, reg: dict) -> list[str]:
                     f"there cannot be reached, so the CSD cannot be tested"
                 )
             elif screen and sid:
-                # A surface's chain ends on its row — or on its tab, when it is
-                # the tab's only card and the shell shows it directly.
+                # A surface's chain ends on its row, on the entry that opens it,
+                # or on its destination when it is that destination's first page.
                 want = nav_map.expected_tail(sid)
                 if want is None or hops[screen][-1] != want:
                     problems.append(

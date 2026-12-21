@@ -46,13 +46,10 @@ screen: Scheduler
 ```
 
 `nav_map` derives `destination_more -> nav_more_agent -> nav_epistemic_scheduler`
-under the destinations shell (CSD-149 §2.11, the row "More: the agent", whose
-label is "This AI assistant", `nav.instrument.this_agent`). Under the old grid,
-drawn only in test mode, it is `btn_my_things -> nav_instrument_this_agent ->
-nav_epistemic_scheduler`. The row belongs to the This AI assistant instrument,
-which is `requiresAgent` (`ui/nav/CirclesNav.kt:195-203`): `/v1/scheduler/*` is
-the agent's, and the row is drawn only where the app's probed mode says an
-agent is attached.
+(CSD-149 §2.11, the row "More: the agent", whose label is "This AI assistant",
+`nav.instrument.this_agent`). Every card of that row is agent-only
+(`ShellEntry.MORE_AGENT`): `/v1/scheduler/*` is the agent's, and the row is
+drawn only where the app's probed mode says an agent is attached.
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0

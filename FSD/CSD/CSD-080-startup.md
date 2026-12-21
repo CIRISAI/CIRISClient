@@ -63,8 +63,8 @@ AGENTS.md's loud-failure rule at the key-name layer. `SURFACE_KEYS` refuses
 any key it does not read, so all three of those greens are red.
 
 **There is no nav hop, and that is the defining property of this card.**
-`testing/gate/nav_map.py` derives hops from `CirclesNav.kt` placements and the
-`NavSurface.X -> Screen.Y` table; `Screen.Startup` is in neither, and
+`testing/gate/nav_map.py` derives hops from CSD-149's placement map (§2.7, §2.11)
+and the `NavSurface.X -> Screen.Y` table; `Screen.Startup` is in neither, and
 `CIRISApp.kt:2573-2577` suppresses the sidebar entirely while it is on screen.
 The gate derives the same set: `flow_only()` (`testing/gate/screen_atlas.py:43-54`)
 is every member of `sealed class Screen` the nav map does not reach, and
@@ -751,7 +751,7 @@ saw a restart. **Ask (CIRISHarness)**: that step, on Android.
 second source that disagrees with it. `ui/nav/EpistemicNav.kt:431` lists five ids —
 `startup`, `login`, `setup`, `server-connection`, `accord-ceremony` — and its
 KDoc calls it "a single authoritative inventory for the no-orphans test in
-`CirclesNavTest`". It is not: `ClaimNode`, `AddFederationId` and `VerifyAgent`
+`ShellDestinationTest`" (`CirclesNavTest` before CIRISClient#547). It is not: `ClaimNode`, `AddFederationId` and `VerifyAgent`
 have **no `NavSurface` id at all**, so they are a third category the list cannot
 model, and `flow_only:` has nothing to cross-check against. **Ask
 (CIRISClient)**: either widen `FLOW_ONLY_SURFACES` to cover screens with no

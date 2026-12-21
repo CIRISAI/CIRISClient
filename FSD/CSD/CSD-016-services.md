@@ -46,13 +46,9 @@ screen: Services
 
 `nav_map` derives `destination_more -> nav_more_agent -> nav_epistemic_services`
 under the destinations shell (CSD-149 §2.11, the row "More: the agent", whose
-label is "This AI assistant", `nav.instrument.this_agent`). Under the old grid,
-drawn only in test mode, it is `btn_my_things -> nav_instrument_this_agent ->
-nav_epistemic_services`. The row belongs to the This AI assistant instrument,
-which is `requiresAgent` (`ui/nav/CirclesNav.kt:195-203`), and the shell's
-entry lists it only where an AI assistant is attached
-(`ShellEntry.MORE_AGENT` and `cards(hasAgent)`, `ShellDestination.kt:119-122,
-139-140`). The comment above `NavSurface.Services` still calls it "a node-infra
+label is "This AI assistant", `nav.instrument.this_agent`). The shell's entry
+lists it only where an AI assistant is attached: every card of
+`ShellEntry.MORE_AGENT` is agent-only (`cards(hasAgent)`, `ShellDestination.kt`). The comment above `NavSurface.Services` still calls it "a node-infra
 keeper" (`ui/nav/EpistemicNav.kt:72`); that is stale.
 
 ```yaml csd:shows

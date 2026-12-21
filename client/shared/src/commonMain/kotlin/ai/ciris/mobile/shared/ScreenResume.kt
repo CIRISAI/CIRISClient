@@ -42,7 +42,7 @@ internal fun heldAfter(held: Screen?, shown: Screen, landed: Boolean): Screen? =
  *
  * Not every held screen can be opened by its name alone, so:
  * - a call ended with the screen that held it, and returns to its room;
- * - a room, a circle's tab, an instrument and a files list carry everything
+ * - a room, a files list and Me's or More's own page carry everything
  *   their screen reads, and return as they are;
  * - anything else returns as the card the shell opens for it, which is the
  *   screen itself when it is a card and its card when it is a leaf entered with
@@ -50,9 +50,9 @@ internal fun heldAfter(held: Screen?, shown: Screen, landed: Boolean): Screen? =
  * - a screen with no card returns null.
  *
  * A HELD ROUTE THE SHELL NO LONGER OFFERS RETURNS NULL, never a blank page and
- * never a throw. The shell is what says a route exists: a tab or an instrument
- * must still be one it lists, and a card must still be placed in a circle or
- * under an instrument. The wallet was a card until it was removed; a route
+ * never a throw. The shell is what says a route exists: an entry of Me or More
+ * must still be one it has, and a card must still be placed in a destination
+ * (CSD-149 §2.7). The wallet was a card until it was removed; a route
  * like it, held from before, lands on home. Home is always there to land on,
  * so any failure to work the answer out is the same answer.
  */
@@ -62,19 +62,20 @@ internal fun resumeTarget(held: Screen?, backendAlreadyServing: Boolean): Screen
         when (held) {
             is Screen.Call -> held.room
             is Screen.UserChat, is Screen.Files -> held
-            is Screen.CircleTab -> held.takeIf {
-                ai.ciris.mobile.shared.ui.nav.CohortScope.fromId(it.circleId) != null &&
-                    ai.ciris.mobile.shared.ui.nav.Tab.entries.any { tab -> tab.id == it.tabId }
-            }
-            is Screen.Instrument -> held.takeIf {
-                ai.ciris.mobile.shared.ui.nav.CirclesNav.instruments.any { instrument -> instrument.id == it.id }
-            }
+            // Me's and More's own pages: an entry's list returns while the shell still has that entry.
+            is Screen.MePage -> held.takeIf { it.entry == null || ShellEntry.byId(ShellDestination.ME, it.entry) != null }
+            is Screen.MorePage -> held.takeIf { it.row == null || ShellEntry.byId(ShellDestination.MORE, it.row) != null }
             else -> screenToSurface(held)?.takeIf(::shellOffers)?.let { surfaceToScreen(it) }
         }
     }.getOrNull()
 }
 
-/** The shell lists this card: in a circle's tab, or under an instrument. */
+/**
+ * The shell lists this card (CSD-149 §2.11): an entry of Me or More holds it, or it is on the lists of Chats, People
+ * or Files. A screen that only follows the card it opens from (a ceremony) is not listed, and is not returned to.
+ */
 private fun shellOffers(surface: ai.ciris.mobile.shared.ui.nav.NavSurface): Boolean =
-    ai.ciris.mobile.shared.ui.nav.CirclesNav.placementOf(surface) != null ||
-        ai.ciris.mobile.shared.ui.nav.CirclesNav.instrumentOf(surface) != null
+    ShellEntry.holding(surface) != null || when (destinationOf(surfaceToScreen(surface))) {
+        ShellDestination.CHATS, ShellDestination.PEOPLE, ShellDestination.FILES -> true
+        else -> false
+    }

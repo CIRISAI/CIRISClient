@@ -19,8 +19,8 @@ steps:
   - step_id: just_me_files_lists
     title: Just me › Files is the drive's self room, with a row per file
     description: >-
-      Entry: circle_agent -> tab_files (derived by nav_map; the tab has one card,
-      so the shell shows it directly). A read that fails (a bare 404 included)
+      Entry: destination_files (derived by nav_map; Files opens on its card's
+      list, CSD-149 §2.11). A read that fails (a bare 404 included)
       is drawn under the screen's error tag with a retry; an empty room shows files_empty.
     requires:
       screen: Files
@@ -114,7 +114,8 @@ steps:
   - step_id: family_files_names_the_household
     title: Family › Files lists the picked household's room, and says which
     description: >-
-      Entry: circle_family -> tab_files. GET /v1/drive?cohort=family&room_id=<household>.
+      Entry: written for the grid's Family › Files, which is deleted (CIRISClient#547); in the destinations
+      shell Files is one list with a circle filter, and this step waits on that (CSD-007). GET /v1/drive?cohort=family&room_id=<household>.
       With no household there is nothing to ask: files_no_household, never files_empty.
     optional_step: true
     requires:

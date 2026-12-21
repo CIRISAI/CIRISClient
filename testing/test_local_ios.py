@@ -20,20 +20,20 @@ def test_defaults():
 
 
 def test_all_arguments():
-    a = L.parse_args(["ux_before_chat", "--server", "v0.6.13", "--capture", "clips", "--simulator", "iPhone 17",
-                      "--variant", "CIRIS_VARIANT_SHELL=destinations", "--keep-simulator", "--cache", "/tmp/c"])
+    a = L.parse_args(["ux_after_chat", "--server", "v0.6.13", "--capture", "clips", "--simulator", "iPhone 17",
+                      "--variant", "CIRIS_VARIANT_DEMO=on", "--keep-simulator", "--cache", "/tmp/c"])
     assert (a.server, a.capture, a.simulator, a.keep_simulator) == ("v0.6.13", "clips", "iPhone 17", True)
-    assert L.variants(a) == {"CIRIS_VARIANT_SHELL": "destinations"}
+    assert L.variants(a) == {"CIRIS_VARIANT_DEMO": "on"}
 
 
 @pytest.mark.parametrize("argv", [
     [],                                                                 # no spec and not --build-only
     ["capture_all", "--capture", "video"],                              # not a capture mode
-    ["capture_all", "--variant", "SHELL=destinations"],                 # not CIRIS_VARIANT_*
-    ["capture_all", "--variant", "CIRIS_VARIANT_SHELL=a b"],            # a value the harness never emits
+    ["capture_all", "--variant", "DEMO=on"],                 # not CIRIS_VARIANT_*
+    ["capture_all", "--variant", "CIRIS_VARIANT_DEMO=a b"],            # a value the harness never emits
     ["capture_all", "--variant", "CIRIS_VARIANT_X=1", "--variant", "CIRIS_VARIANT_X=2"],   # one name twice
     ["capture_all", "--cache", str(L.ROOT / "build-cache")],            # the cache inside the repository
-    ["ux_before_chat", "--model", "anthropic:claude"],                  # no real provider's key on a local leg
+    ["ux_after_chat", "--model", "anthropic:claude"],                  # no real provider's key on a local leg
 ])
 def test_refused(argv):
     with pytest.raises(SystemExit):
@@ -47,7 +47,7 @@ def test_build_only_needs_no_spec():
 def test_resolve_inputs_are_the_callers():
     """The inputs harness-five-platform.yml passes the reusable workflow, for one iOS leg."""
     a = L.parse_args(["capture_all", "--server", "v0.6.13", "--capture", "clips",
-                      "--variant", "CIRIS_VARIANT_SHELL=destinations"])
+                      "--variant", "CIRIS_VARIANT_DEMO=on"])
     i = L.resolve_inputs(a)
     assert i == {"spec": "capture_all", "mode": "run", "target": "new_id", "platforms": "ios", "server": "v0.6.13",
                  "client": "pin", "agent": "none", "model": "mock", "strictness": "strict", "capture": "clips"}
@@ -59,11 +59,11 @@ def test_resolve_inputs_are_the_callers():
 def test_exported_variables():
     """What the platform job's environment holds when `platform run` starts: the job's own, `declare`'s and the
     setup hook's, with the names platform_host.py and capture_parts.py read."""
-    a = L.parse_args(["capture_all", "--capture", "clips", "--variant", "CIRIS_VARIANT_SHELL=destinations"])
+    a = L.parse_args(["capture_all", "--capture", "clips", "--variant", "CIRIS_VARIANT_DEMO=on"])
     resolved_leg = {"capture": "clips", "mode": "run", "name": "ios", "platform": "ios", "runs_on": "macos-15",
                     "target": "new_id"}
     leg = L.leg_chunk(resolved_leg, a)
-    assert leg["variant"] == {"CIRIS_VARIANT_SHELL": "destinations"} and "variant" not in resolved_leg
+    assert leg["variant"] == {"CIRIS_VARIANT_DEMO": "on"} and "variant" not in resolved_leg
     assert leg["runs_on"] == "local" and resolved_leg["runs_on"] == "macos-15"   # never a runner it did not run on
     comps = json.dumps({"server": {"version": "v0.6.13"}})
     env = L.leg_env(outputs={"minutes": "20", "ttl_s": "2700", "components": comps}, leg=leg,
@@ -80,9 +80,9 @@ def test_exported_variables():
     assert env["HARNESS_PLATFORM"] == "ios" and env["HARNESS_SPEC"] == "capture_all"
     assert env["HARNESS_MODEL"] == "mock" and env["CIRIS_TRACE_RUN_KIND"] == "qa"
     assert env["HARNESS_SERVER_VERSION"] == "v0.6.13" and env["HARNESS_CAPTURE_DIR"] == "/o/capture"
-    assert env["CIRIS_VARIANT_SHELL"] == "destinations" and env["PYTHONPATH"] == str(L.ROOT)
+    assert env["CIRIS_VARIANT_DEMO"] == "on" and env["PYTHONPATH"] == str(L.ROOT)
     from testing.gate import bringup
-    assert bringup.ux_variants(env) == {"CIRIS_VARIANT_SHELL": "destinations"}
+    assert bringup.ux_variants(env) == {"CIRIS_VARIANT_DEMO": "on"}
 
 
 def test_no_ffmpeg_on_a_leg_that_does_not_film():
@@ -155,7 +155,7 @@ def test_materialize_extracts_only_what_is_not_on_disk(tmp_path):
 
 
 def test_a_phone_journey_runs_with_the_mock_model():
-    a = L.parse_args(["ux_before_chat", "--model", "mock:llm"])
+    a = L.parse_args(["ux_after_chat", "--model", "mock:llm"])
     assert L.resolve_inputs(a)["model"] == "mock:llm"
     env = L.leg_env(outputs={"minutes": "25", "ttl_s": "3000", "components": "{}"}, leg={}, declared={},
                     app={"app": "/a", "udid": "u", "embedded": "0.6.13"}, args=a, ffmpeg="",

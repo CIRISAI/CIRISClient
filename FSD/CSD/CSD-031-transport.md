@@ -29,8 +29,8 @@ surface: transport
 screen: Transport
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_this_node ->
-nav_epistemic_transport`. Not `agentOnly`, correctly: `GET
+`nav_map` derives `destination_more -> nav_more_device ->
+nav_epistemic_transport`. Not agent-only (`ShellEntry.MORE_DEVICE`), correctly: `GET
 /v1/federation/identity` and `PUT /v1/config/{key}` are both the node's. This
 is the only card in this area carrying a real screen-level tag
 (`screen_transport`, `TransportScreen.kt:55`).
@@ -142,7 +142,7 @@ This card's contract is the node's.
 
 ## 4. Flow (how)
 
-Open My things → This node → Transport.
+Open More › this device › Transport.
 
 ```yaml
 expect:

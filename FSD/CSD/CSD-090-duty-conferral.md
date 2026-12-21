@@ -108,8 +108,8 @@ exit: back to `Screen.Accord` (CIRISApp.kt:4179) — it interrupts, it does not 
 
 No nav hop. `DutyConferral` is in `FLOW_ONLY` (`testing/gate/screen_atlas.py:41`)
 and in `docs/atlas.json`'s `flow_only`. Its de-facto placement is a leaf of
-Accord — **Everyone › Safety**, `circle_global_commons -> tab_safety ->
-nav_epistemic_accord` (`CirclesNav.kt:101`) — and `navSurfaceForScreen` keeps
+Accord — **More › rules**, `destination_more -> nav_more_rules ->
+nav_epistemic_accord` (CSD-149 §2.7) — and `navSurfaceForScreen` keeps
 that card lit while the screen is open (`CIRISApp.kt:5941`), which is the right
 shape: conferring a duty is something you do *from* the accord, not a
 destination beside it.

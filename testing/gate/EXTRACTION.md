@@ -511,7 +511,7 @@ ciris-harness 0.9.0 could load them and not plan them, so `testing/gate/task_run
 engine's parts as a leg suite. Each row below was a request to CIRISHarness; CIRISHarness#57 (`ciris_harness.journey`)
 does all ten, and `task_run.py` and its tests are deleted. What stays here is this repository's: the journey files, the
 two host parts in `host_adapters.py` (`shell`: nav_map's opening and presses; `seed`: `task_seed.py`), the run specs
-(`harness_runs/ux_before_chat.yaml`, `ux_before_group.yaml`: the journey as the device's destination, no suite), and
+(`harness_runs/ux_after_chat.yaml`, `ux_after_group.yaml`: the journey as the device's destination, no suite), and
 `testing/test_journeys.py`, which holds the counts to the baseline's.
 
 Where the engine's word differs from the request: `ends_showing:` is `ends_on:`; the destination that makes the app
@@ -519,13 +519,10 @@ owned is the journey's `owned_by:` (else the leg's target); a still may also fol
 manifest's `destinations` is the directory. What the engine's journey does not do (as `task_run.py` did not): arm the
 case proxy, cycles, `replay`.
 
-The UX refactor (CSD-149's destinations shell, the app's default since CIRISClient#547) rides the same seam: the
-engine asks the `shell` part with no variant, so the part reads `CIRIS_VARIANT_SHELL` itself (absent, `control` or
-`destinations`: nav_map.opening_destinations, hops_destinations; `circles`, the old grid a test-mode run can still ask
-for: nav_map.opening, hops_from). What the engine does not take is a journey whose PATH differs by variant: a destination has one
-`path:` and refuses an unknown member, so the chat as a person does it under that shell is a second journey,
-`chat_with_person_destinations`. A `variants: {<name>: {path: [...]}}` member, chosen by the leg's variant, would
-let one journey carry both arms; that is a request to CIRISHarness, not code here.
+The UX refactor (CSD-149's destinations shell, the only shell since phase 2 of CIRISClient#547 deleted the grid) rides
+the same seam: the engine asks the `shell` part with no variant, and the part answers from CSD-149 (nav_map.opening,
+hops_from). During the A/B the part read `CIRIS_VARIANT_SHELL` itself to plan the grid as arm A; that is history. A
+destination has one `path:`, so the chat by another path is a second journey, `chat_with_person_destinations`.
 
 | # | file | what 0.9.0 does | what a journey needs | test that would show it |
 |---|---|---|---|---|

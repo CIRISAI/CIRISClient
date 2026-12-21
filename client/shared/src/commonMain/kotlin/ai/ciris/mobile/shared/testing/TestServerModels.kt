@@ -89,10 +89,10 @@ data class StateResponse(
     val testMode: Boolean,
     val clientMode: String,
     val nodeUrl: String,
-    /** The circle and tab the shell stands in — see `TestAutomationState.circle`. */
+    /** Always "": the old grid's circle and tab (see `TestAutomationState.circle`). */
     val circle: String = "",
     val tab: String = "",
-    /** The destination the destinations shell stands on — see `TestAutomationState.destination`. */
+    /** The destination the shell stands on — see `TestAutomationState.destination`. */
     val destination: String = "",
     /**
      * A blocking overlay the host draws OVER the app, outside Compose, so no tag

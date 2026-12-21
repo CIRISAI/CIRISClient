@@ -136,7 +136,7 @@ screen: proposed:Licensure
 
 Placement: Communities and Businesses › Rules for the issuing side (an
 affiliation's licences), and My things › Devices & keys for the holding side (my
-licences). One screen, two scopes.
+licences). (Proposed on the grid; to be re-placed by CSD-149 §2.7 when built.) One screen, two scopes.
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0

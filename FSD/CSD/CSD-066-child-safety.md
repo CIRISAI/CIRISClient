@@ -35,9 +35,10 @@ surface: child-safety
 screen: ChildSafety
 ```
 
-`nav_map` derives `circle_agent -> tab_safety` — placed for `ALL` five circles
-(`CirclesNav.kt:100`), and in Just me it is the tab's only card so the chain
-ends on the tab. That placement is half right and half wrong; §2.3.
+`nav_map` derives `destination_me -> nav_me_safety`, the entry's one card
+(CSD-149 §2.7: Me › age and safety; its watchlist opt-in belongs on a group's
+page, §2.8). The deleted grid placed it for `ALL` five circles, until
+CIRISClient#547; that placement was half right and half wrong; §2.3.
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -198,7 +199,8 @@ refusal will be the first thing that tells them.
 
 **Recommended:** split the surface. Posture stays at `Tab.SAFETY, ALL`; the
 watchlist moves to `Tab.SAFETY, NEIGHBOURS_OUT` — the same set Moderation
-already carries (`CirclesNav.kt:99`), for the same reason: a duty is held over a
+carried in the deleted grid, for the same reason (CSD-149 §2.8 since decided:
+the posture under Me, the watchlist's opt-in on the group's page): a duty is held over a
 community, and there is no community in the first two circles.
 
 ### 2.4 The screen as a function of its inputs (CSD/5)

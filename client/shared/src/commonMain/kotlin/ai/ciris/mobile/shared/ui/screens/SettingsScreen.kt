@@ -406,7 +406,7 @@ fun SettingsScreen(
                 // step 11). Kept as a simple navigation row rather than
                 // embedded sliders — the viz surface is large enough that
                 // inlining would bury the rest of the settings.
-                // Interface is agent-only (CirclesNav) — the renderer it tunes
+                // Interface is agent-only (ShellEntry.ME_PREFERENCES) — the renderer it tunes
                 // is composed only from Interact (CSD-026 §6.2).
                 if (SettingsPlanes.showsAgentPlane(hasAgent)) {
                 Spacer(modifier = Modifier.height(8.dp))

@@ -28,16 +28,12 @@ surface: agent-settings
 screen: Settings
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_devices_keys ->
-nav_epistemic_agent_settings`. Present in BOTH modes: `NavSurface.AgentSettings`
-is in the `devices-keys` instrument and not in its `agentOnly` set (`CirclesNav.kt`,
-`instruments`: "Settings is this device's too — language, ground — and every
-build's").
-
-That is the old grid's path, drawn only under `CIRIS_VARIANT_SHELL=circles` in
-test mode. Under the destinations shell, every person's app since
-CIRISClient#547, this screen is Me › preferences (`nav_me_preferences`,
-CSD-149 section 2.11). CSD-149 places its agent half under More › the agent
+`nav_map` derives `destination_me -> nav_me_preferences ->
+nav_epistemic_agent_settings`: this screen is Me › preferences (CSD-149 section
+2.11), in the app's only shell since CIRISClient#547. Present in BOTH modes:
+`NavSurface.AgentSettings` is in `ShellEntry.ME_PREFERENCES` and not in its
+agent-only set (only `ClientInterface` is), because settings are this device's
+too (language, ground) and every build's. CSD-149 places its agent half under More › the agent
 and asks whether this card becomes two (CSD-149 section 2.8, still open,
 question 1; the client lead decides).
 
@@ -618,8 +614,7 @@ nothing when the node has no assistant.
 
 ## 4. Flow (how)
 
-Open Me › preferences (`nav_me_preferences`), on a node build. On the old grid, in test mode only, the
-path is My things → Devices & keys → Settings.
+Open Me › preferences (`nav_me_preferences`), on a node build.
 
 ```yaml
 expect:
@@ -665,8 +660,8 @@ the verified rung is a device test.
 ## 6. Card vs API vs CC — the delta
 
 1. **Reachability, not membership — closed.**
-   `CirclesNavTest.settingsLivesUnderThisDeviceOnEveryBuild` and
-   `theNodeBuildIsASubsetOfTheAgentBuild` assert the *nav tree*: a node build
+   `ShellPlacementTest` (`aBareNodeCanSignOutThroughMyIdentity`,
+   `theNodeBuildIsASubsetOfTheAgentBuild`) asserts the *nav tree*: a node build
    has no LLM settings. `SettingsScreen` is a second door to `btn_llm_settings`
    and `btn_viz_settings` that the tree does not see, so `hasAgent` is threaded
    into `SettingsScreen`, the agent plane is gated on it, and

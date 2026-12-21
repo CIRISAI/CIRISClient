@@ -41,9 +41,8 @@ screen: Tickets
 Under the destinations shell (CSD-149), which every person's app draws, the
 screen is a page of More › This AI assistant (`nav_more_agent`; `ShellEntry.MORE_AGENT`
 in `ShellDestination.kt`). It is offered only while the client has an AI
-assistant: `ShellEntry.cards` drops every card `CirclesNav.isAgentOnly` names.
-The test-mode circles grid has it under the This AI assistant instrument (`CirclesNav`,
-`"this-agent"`, `requiresAgent = true`). **That placement is the one this card
+assistant: `ShellEntry.cards` drops every card `ShellEntry.isAgentOnly` names, and
+every card of `MORE_AGENT` is one. **That placement is the one this card
 disputes**, see §3. Inside the shell the screen draws no back arrow of its own:
 the shell's arrow leaves it (§2.1, the draft fence).
 

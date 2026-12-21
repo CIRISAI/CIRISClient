@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * **Agents you own** (CSD-132) — My things › Devices & keys.
+ * **Agents you own** (CSD-132) — Me › My devices, a row on that page (CSD-149 §2.11).
  *
  * The owned nodes that run an agent, each with what can be done to it: rename,
  * announce at `federation`, verify its build, and release it (held for the

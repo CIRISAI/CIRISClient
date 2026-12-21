@@ -4791,7 +4791,6 @@
     "files_details_type": "Type",
     "files_details_fingerprint": "Fingerprint",
     "files_details_added": "Added",
-    "add_device_contact_hint_6": "On your other device, open Add a device and choose Accept new requests. It shows a code and a QR code. Scan the QR code, or paste the code here.",
     "add_device_contact_hint_7": "On your other device, open Add a device and choose Accept new requests. Scan the QR code it shows, or paste its code here.",
     "add_device_send_self": "If this device can't scan, use Share or Copy beside the code on your other device to send it to yourself, then press Paste.",
     "add_device_paste": "Paste",
@@ -5358,43 +5357,11 @@
       "decisions": "Decisions",
       "record": "Record"
     },
-    "circle_sub": {
-      "agent": "only you",
-      "family": "family",
-      "local_community": "near you, coming soon",
-      "global_communities": "groups you chose",
-      "global_commons": "public"
-    },
-    "circle_rule": {
-      "agent": "nobody else",
-      "family": "hidden from everyone outside",
-      "local_community": "anyone can stop something; only a majority can undo that",
-      "global_communities": "the same brake, with shorter windows",
-      "global_commons": "public, and mostly one-way"
-    },
     "instrument": {
-      "devices_keys": "Devices & keys",
-      "everything_i_shared": "Everything I shared",
       "this_node": "This device",
-      "someone_i_trust": "Someone I trust",
       "help": "Help",
       "this_agent": "This AI assistant"
     },
-    "empty": {
-      "files": "Nothing in this circle's files yet. What you make starts in Just me and moves out only when you say so.",
-      "chats": "No conversations in this circle yet.",
-      "people": "Nobody in this circle yet.",
-      "safety": "Nothing to look after here.",
-      "rules": "No rules set for this circle.",
-      "decisions": "Nothing to decide here yet.",
-      "record": "Nothing has happened in this circle yet.",
-      "files_agent": "Nothing here yet. This is where everything starts, and nothing here is advertised.",
-      "decisions_agent": "There is nobody here to decide with. Decisions start in Family.",
-      "decisions_family": "A family decides by talking. There is nothing to vote on here.",
-      "chats_agent": "There is no AI assistant on this device, so there is nothing here to chat with. Set one up and your conversations with it will be here.",
-      "local": "Local community is coming soon. Chats and rooms are in Communities."
-    },
-    "my_things": "My things",
     "stop_everything": "Stop everything",
     "stop": {
       "title": "Stop everything?",
@@ -5411,10 +5378,7 @@
       "stopped": "Your AI assistant has stopped. Open the app again to start it.",
       "still_running": "Your AI assistant was asked to stop and is still answering. Press again if it keeps running."
     },
-    "rail_open": "Show the side panel",
-    "rail_close": "Hide the side panel",
     "back": "Back",
-    "instrument_line": "your own things — not in a circle",
     "destination": {
       "me": "Me",
       "more": "More"
@@ -6056,11 +6020,7 @@
     "agent_mode_section": {
       "subtitle": "Change how this AI assistant participates in the federation. Mirrors the Network screen.",
       "title": "AI assistant network mode"
-    },
-    "brightness": "Brightness",
-    "brightness_dark": "Dark",
-    "brightness_light": "Light",
-    "brightness_system": "System"
+    }
   },
   "settings_hide": "Hide",
   "setup": {

@@ -100,12 +100,10 @@ class NoticeStopTest {
     @Test
     fun onlyTheDestinationsShellDrawsTheNotice() {
         val app = src("CIRISApp.kt")
-        val branch = app.indexOf("} else if (shellIsDestinations()) {")
-        val grid = app.indexOf("ai.ciris.mobile.shared.ui.shell.CirclesShell(", branch)
+        val shell = app.indexOf("ai.ciris.mobile.shared.ui.shell.DestinationsShell(")
         val notice = app.indexOf("ai.ciris.mobile.shared.ui.shell.NoticePlace(")
-        assertTrue(branch in 1 until notice && notice < grid, "the notice is drawn in the destinations branch, before the grid's")
+        assertTrue(shell in 1 until notice, "the notice is drawn in the destinations shell's call")
         assertEquals(1, Regex("""NoticePlace\(""").findAll(app).count(), "and nowhere else")
-        assertFalse(src("ui/shell/CirclesShell.kt").contains("NoticePlace"), "the grid draws no notice (arm A)")
     }
 
     @Test

@@ -1,4 +1,4 @@
-# CSD-039 — Data (My things › Everything I shared › Data)
+# CSD-039 — Data (Me › your data)
 
 **CSD**: CSD-039 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the Locked Spec, wave 1
 **Flow**: the erasure half is staged at `testing/flows/drafts/csd-039-data-erasure.yaml`
@@ -120,8 +120,8 @@ surface: data
 screen: DataManagement
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_everything_i_shared ->
-nav_epistemic_data`.
+`nav_map` derives `destination_me -> nav_me_data`, the entry's one card
+(CSD-149 §2.7).
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -913,7 +913,7 @@ After the peer gap closes, these strings lose their reader on edition 2: `mobile
 
 ## 4. Flow (how)
 
-Sign in on a node with a brain; open My things › Everything I shared › Data.
+Sign in on a node with a brain; open Me › your data.
 
 ```yaml
 expect:

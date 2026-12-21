@@ -44,9 +44,8 @@ nav_epistemic_health_reputation`: More › Decisions holds several rows, an
 agent-only one drawn only with an AI assistant (the rows are
 `ShellDestination.kt`'s `MORE_DECISIONS`, filtered by `ShellEntry.cards`), so
 the chain ends on the row, not on the place. The
-page itself is offered with or without an assistant. The grid of circles,
-drawn only under `CIRIS_VARIANT_SHELL=circles` in test mode, reaches it from
-three circles' Decisions tabs (CSD-044 §2).
+page itself is offered with or without an assistant. (The deleted grid reached
+it from three circles' Decisions tabs, CSD-044 §2, until CIRISClient#547.)
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0

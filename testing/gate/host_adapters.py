@@ -19,7 +19,7 @@ the function that needs it, so registering costs nothing and a part the run neve
   platform     platform_host.ClientPlatform: the five platform legs (bringup.py's plans, run_platform.walk) behind
                the engine's platform port (ciris_harness.platform_leg), for the reusable workflow's platform job
   shell        a journey's shell (ciris_harness.journey): where a signed-in app opens and the presses to a screen,
-               nav_map's; CSD-149's destinations shell, or the old grid with CIRIS_VARIANT_SHELL=circles
+               nav_map's, from CSD-149's destinations shell, the one shell
   seed         what a journey starts from: task_seed.py's peer, contact, chat and group
   facts        what is true of the device (ciris_harness.facts): `device.on_device` from the app's /state
                `onDeviceModel`, so a phone plans a phone's first run
@@ -96,8 +96,8 @@ def record(device: str, drv, path: str):
 
 
 def navigator(has_agent: bool = False):
-    """Reach a card's screen with the nav map the flows use (`nav_map.hops_for`: the destinations shell, or the old
-    grid under CIRIS_VARIANT_SHELL=circles), the way case_flows does."""
+    """Reach a card's screen with the nav map the flows use (`nav_map.hops_for`, the destinations shell), the way
+    case_flows does."""
     def go(drv, other: dict):
         from testing.gate import nav_map, run_flows  # noqa: PLC0415
         from testing.gate.flow_helper import SyncFlowHelper  # noqa: PLC0415
@@ -155,45 +155,29 @@ def display_name(device: str, drv, name: str) -> bool:
 
 class _Shell:
     """How a person moves about the shell, for a journey (ciris_harness.journey): where a signed-in app opens, and
-    the presses that reach a screen from a place, both read by nav_map; and where the app stands, from its /state.
+    the presses that reach a screen from a place, both read by nav_map from CSD-149's §2.7 and §2.11; and where the
+    app stands, from its /state. The engine asks `opening(has_agent)` and `hops(place, screen, has_agent, window)`.
 
-    WHICH SHELL. CSD-149's destinations shell, the app's default since CIRISClient#547 (nav_map.build_destinations,
-    read from that card's §2.7 and §2.11), or, with CIRIS_VARIANT_SHELL=circles in the environment, the old grid a
-    test-mode run can still ask for (nav_map.build, read from the client's own source). The engine asks this part
-    `opening(has_agent)` and `hops(place, screen, has_agent, window)` and passes no variant, so the variant is read
-    here, at each call, the way the harness gives it: `ab_variant: CIRIS_VARIANT_SHELL=circles` is exported on a leg
-    that records the grid, and `CIRIS_VARIANT_SHELL=circles ciris-harness plan <journey>` plans the grid at a desk. A
-    misspelt variant is an error (nav_map.variant), never the default.
+    ONE SHELL. The destinations shell is the only one since CIRISClient#547's phase 2 deleted the grid of circles and
+    tabs. Arm A of CIRISClient#385's A/B planned that grid here under CIRIS_VARIANT_SHELL=circles; its recordings are
+    in docs/ux-baseline/, and a variant given now plans nothing different.
 
     The app opens on Chats and `/state` says `destination: chats` with circle and tab empty, the opening named here,
     so a leg starts where its plan does. A hop through a tag CSD-149 §2.11 still marks proposed is a prediction until
     it is drawn.
     """
 
-    def __init__(self, variant: str | None = None):
-        self._variant = variant          # None: CIRIS_VARIANT_SHELL at each call
-
-    def variant(self) -> str:
-        from testing.gate import nav_map  # noqa: PLC0415
-        return nav_map.variant(self._variant)
-
     def opening(self, has_agent: bool) -> dict:
         from testing.gate import nav_map  # noqa: PLC0415
-        if self.variant() == nav_map.DESTINATIONS:
-            return nav_map.opening_destinations()
         return nav_map.opening(has_agent)
 
     def hops(self, place: dict, screen: str, has_agent: bool, window: str, card: str | None = None):
-        """`screen` is a screen, or a card (`CSD-094`): the screen its acts are on, which under the destinations shell
-        is the page CSD-149 §2.11 draws it on (nav_map.card_screen). `card`, when the engine asks for one (a dial's
-        role on a card, CIRISHarness#74), is answered for in place of its own screen."""
+        """`screen` is a screen, or a card (`CSD-094`): the screen its acts are on, the page CSD-149 §2.11 draws it on
+        (nav_map.card_screen). `card`, when the engine asks for one (a dial's role on a card, CIRISHarness#74), is
+        answered for in place of its own screen. On a phone (`window == "compact"`) a chat puts the bar away, and the
+        plan presses the back arrow first."""
         from testing.gate import nav_map  # noqa: PLC0415
-        screen = card or screen
-        if self.variant() == nav_map.DESTINATIONS:
-            got = nav_map.hops_destinations(place, screen, has_agent=has_agent)
-            return None if got is None else got[0]
-        screen = nav_map.target_screen(screen, nav_map.GRID)
-        return nav_map.hops_from(place, screen, has_agent=has_agent, compact=window == "compact")
+        return nav_map.hops_from(place, card or screen, has_agent=has_agent, compact=window == "compact")
 
     @staticmethod
     def place(device: str, drv) -> dict:

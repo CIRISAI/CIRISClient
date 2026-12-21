@@ -2,8 +2,8 @@
 
 **CSD**: CSD-094 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: CIRISServer 0.6 `FSD/SERVER_0_6_REV19_ADD_DEVICE.md` and `REV20` §8 (edge 47's held join); CIRISServer#177 for the idea (a peer-to-peer join, not a QR scan that drives `claim-remote` at the new device)
 **Pairs with**: CSD-093 (Add this device to an existing CIRIS ID, on the new device) · CSD-133 (My devices, where the new device is listed) · CSD-037 (My keys, the page this card sits on)
-**Under the destinations shell**: this card is drawn on the page My devices opens on, CSD-133's, above the list, and "Add a device" there is this card's `device_open` (the client lead's decision of 2026-12-18, CSD-149 §6.3, 12; CSD-149 §2.11). Built behind `CIRIS_VARIANT_SHELL=destinations` (CIRISClient#544): there `MyDevicesScreen` draws `ApproveDeviceCard`, and its `device_open` reads "Add a device". On today's grid, the default, it sits on My keys, where `device_open` reads "Accept new requests", and My devices links to it.
-**Where the requests are drawn, under the destinations shell**: a request is what waits for the person's answer, so there the rows are the first thing in this card, above the window line, the code and its QR (the client lead, 2026-12-19; CIRISClient#544). A list with no row keeps the empty sentence where it was, under the window line. On today's grid the rows stay under the code, where a 1200 x 800 window shows none of them until the person scrolls (run 50469585585's stills). The model does not say this and cannot: `csd:view` is the set of instances and when each is present, and no law of the thirteen orders them. The order is held by `MyDevicesPageTest`, which reads where each is drawn. If the order of a card's parts is to be held by the gate, CSD/5 needs a way to say "before" between two instances (a question for CIRISConstitution, §6).
+**In the shell**: this card is drawn on the page My devices opens on, CSD-133's, above the list, and "Add a device" there is this card's `device_open` (the client lead's decision of 2026-12-18, CSD-149 §6.3, 12; CSD-149 §2.11). Built in CIRISClient#544 and every app's since CIRISClient#547: `MyDevicesScreen` draws `ApproveDeviceCard`, and its `device_open` reads "Add a device". (On the deleted grid it sat on My keys, where `device_open` read "Accept new requests".)
+**Where the requests are drawn**: a request is what waits for the person's answer, so there the rows are the first thing in this card, above the window line, the code and its QR (the client lead, 2026-12-19; CIRISClient#544). A list with no row keeps the empty sentence where it was, under the window line. On the deleted grid the rows stayed under the code, where a 1200 x 800 window showed none of them until the person scrolled (run 50469585585's stills). The model does not say this and cannot: `csd:view` is the set of instances and when each is present, and no law of the thirteen orders them. The order is held by `MyDevicesPageTest`, which reads where each is drawn. If the order of a card's parts is to be held by the gate, CSD/5 needs a way to say "before" between two instances (a question for CIRISConstitution, §6).
 **Flow**: `testing/flows/drafts/csd-094-approve-new-device.yaml` (floor `unreleased`; it is the 0.5 flow and is replaced with the code, §4)
 **Card**: `ui/screens/AddDeviceScreens.kt` (`ApproveDeviceCard`, `AddDeviceTags`), placed on `ui/screens/IdentityManagementScreen.kt` above the roster's older "add a key" card; `viewmodels/ApproveDeviceViewModel.kt`; wire `api/AddDeviceApi.kt` (`DeviceRequestsApi`) + `CIRISApiClient`; shapes `models/federation/AddDevice.kt`
 
@@ -47,9 +47,8 @@ surface: identity-management
 screen: IdentityManagement
 ```
 
-**Where it lives, decided by routes.** The page `nav_map` derives as
-`btn_my_things -> nav_instrument_devices_keys -> nav_epistemic_identity_management`
-(My things › Devices & keys › My keys) already holds the person's key roster
+**Where it lives, decided by routes.** My keys (`destination_me -> nav_me_id`,
+Me › ID) already holds the person's key roster
 (`GET /v1/self/occurrences`, CSD-037) and the older "add a key a device already
 made" card (`POST /v1/self/occurrence`). It sits directly above that card, which
 is named by what the person holds ("Add a key a device already made",
@@ -455,7 +454,7 @@ in CSD-133 (§6 question 6) and is not part of adding.
 Two nodes, one person; this client is device A, signed in as the owner of a claimed
 node, and device B is a first-run node with a mesh transport A can reach. The fixture
 drives B's `POST /v1/setup/add-device {code}` by API (CSD-093 §4 drives it from B's
-wizard). On A, open My things › Devices & keys › My keys.
+wizard). On A, open Me › My devices.
 
 ```yaml
 expect:

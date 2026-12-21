@@ -4668,7 +4668,6 @@
     "files_details_type": "类型",
     "files_details_fingerprint": "指纹",
     "files_details_added": "已添加",
-    "add_device_contact_hint_6": "在您的另一台设备上，打开“添加设备”并选择“接受新请求”。它会显示一个代码和一个二维码。请扫描该二维码，或将代码粘贴到此处。",
     "add_device_contact_hint_7": "在您的其他设备上，打开“添加设备”并选择“接受新请求”。扫描其显示的二维码，或将其代码粘贴到此处。",
     "add_device_send_self": "如果此设备无法扫描，请在您的其他设备上使用代码旁的“分享”或“复制”将其发送给自己，然后按“粘贴”。",
     "add_device_paste": "粘贴",
@@ -5215,43 +5214,11 @@
       "decisions": "决策",
       "record": "记录"
     },
-    "circle_sub": {
-      "agent": "仅限您",
-      "family": "家族",
-      "local_community": "您附近，即将推出",
-      "global_communities": "您选择的群组",
-      "global_commons": "公域"
-    },
-    "circle_rule": {
-      "agent": "没有其他人",
-      "family": "对外部所有人隐藏",
-      "local_community": "任何人都可以停止某事；只有多数人才能撤销该操作",
-      "global_communities": "相同的制动机制，窗口期更短",
-      "global_commons": "公开，且基本是单向的"
-    },
     "instrument": {
-      "devices_keys": "设备与密钥",
-      "everything_i_shared": "我分享的所有内容",
       "this_node": "本设备",
-      "someone_i_trust": "我信任的人",
       "help": "帮助",
       "this_agent": "此 AI 助手"
     },
-    "empty": {
-      "files": "此圈子的文件中还没有内容。您创建的内容从“仅我本人”开始，只有在您发出指示时才会向外流转。",
-      "chats": "此圈子中暂无对话。",
-      "people": "此圈子中还没有人。",
-      "safety": "此处暂无需要留意的安全事项。",
-      "rules": "此圈子尚未设置规则。",
-      "decisions": "此处暂无待决事项。",
-      "record": "此圈子中还没有发生任何事。",
-      "files_agent": "这里还没有内容。一切都从这里开始，且这里的内容不会被公开。",
-      "decisions_agent": "这里没有可以共同决策的人。决策从“家族”开始。",
-      "decisions_family": "家族通过交谈做出决策。这里没有需要投票的事项。",
-      "chats_agent": "此设备上没有 AI 助手，因此这里没有可以交谈的对象。设置一个 AI 助手后，您与它的对话将显示在这里。",
-      "local": "本地社区即将推出。聊天和聊天室位于“社区”中。"
-    },
-    "my_things": "我的内容",
     "stop_everything": "停止一切",
     "stop": {
       "title": "停止一切？",
@@ -5268,10 +5235,7 @@
       "stopped": "您的 AI 助手已停止。请再次打开应用以启动它。",
       "still_running": "已请求您的 AI 助手停止，但它仍在应答。如果它持续运行，请再次按下。"
     },
-    "rail_open": "显示侧栏",
-    "rail_close": "隐藏侧栏",
     "back": "返回",
-    "instrument_line": "您自己的内容——不在任何圈子内",
     "destination": {
       "me": "我",
       "more": "更多"
@@ -5907,11 +5871,7 @@
     "agent_mode_section": {
       "subtitle": "更改此 AI 助手参与联邦的方式。与“网络”屏幕保持同步。",
       "title": "AI 助手网络模式"
-    },
-    "brightness": "亮度",
-    "brightness_dark": "深色",
-    "brightness_light": "浅色",
-    "brightness_system": "系统"
+    }
   },
   "settings_hide": "隐藏设置",
   "setup": {

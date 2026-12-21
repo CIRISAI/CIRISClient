@@ -38,13 +38,10 @@ screen: Tools
 ```
 
 `nav_map` derives `destination_more -> nav_more_agent -> nav_epistemic_tools`
-(More › This AI assistant › Tools) under the destinations shell every app draws,
-and `btn_my_things -> nav_instrument_this_agent -> nav_epistemic_tools` under the
-test-mode grid (`CIRIS_VARIANT_SHELL=circles`). Both places are drawn only where
-an AI assistant is attached: `NavSurface.Tools` is in the `MORE_AGENT` entry
-(`ShellDestination.kt:119-122`), whose cards are filtered by `hasAgent`
-(`ShellEntry.cards`, `:139-140`), and in the "this-agent" instrument
-(`ui/nav/CirclesNav.kt:195-202`, `requiresAgent = true`). That is correct: a
+(More › This AI assistant › Tools) under the destinations shell, the app's only
+shell. It is drawn only where an AI assistant is attached: `NavSurface.Tools` is
+in the `MORE_AGENT` entry (`ShellDestination.kt`), every card of which is
+agent-only (`ShellEntry.cards(hasAgent)`, `isAgentOnly`). That is correct: a
 node with no AI assistant has nothing to hold a tool. The old top bar's Tools
 item (`menu_tools`, `CIRISApp.kt:7189-7191`) is drawn only outside the shell
 (`val showTopBar = !insideShell && …`, `:3181`), so never. The screen atlas

@@ -3,7 +3,7 @@
 **CSD**: CSD-101 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.2) · **Origin**: the plan's B5 Family; CIRISServer 0.5.216 (`/v1/families/{id}/members`)
 **Pairs with**: CSD-100 (the household itself, in the Family hub on Family › Rules) · CSD-005 (People: where a person becomes a contact first)
 **Under the destinations shell**: a group's members and invitations are on the one page every kind of group uses, CSD-103 (the client lead's decision of 2026-12-14, CSD-149 §6.3, 5; CIRISClient#383), which takes one group and draws that group (the client lead, 2026-12-18, CSD-149 §6.3, 11). This card cites it and owns no member list of its own there; the page is reached from the group's row on People (CSD-005 §2, CSD-149 §2.11) and from a chat's details (CSD-103 §1).
-**Flow**: `testing/flows/drafts/csd-101-household-members.yaml` (floor `>=0.5.225`), a draft since 0.6.16: its door, Family › People, is on the old grid only (CIRISClient#547), and no household is reachable in the destinations shell (CSD-103 gap `households-on-this-page`)
+**Flow**: `testing/flows/drafts/csd-101-household-members.yaml` (floor `>=0.5.225`), a draft since 0.6.16: its door, Family › People, went with the old grid (CIRISClient#547), and no household is reachable in the shell (CSD-103 gap `households-on-this-page`)
 
 ```yaml csd:stage
 stage: testable
@@ -31,14 +31,10 @@ surface: household-members
 screen: HouseholdMembers
 ```
 
-On the old grid, which since 0.6.16 is drawn only in test mode under
-`CIRIS_VARIANT_SHELL=circles` (CIRISClient#547), `nav_map` derives
-`circle_family -> tab_people -> nav_epistemic_household_members`: Family ›
-People holds two cards, Contacts (CSD-005) and this one, so the shell lists
-them as rows. It is placed in Family only (`CirclesNav.kt`), and is not
-agent-only: the node serves it, an edition-one node from 0.5.216 on. The
-destinations shell, which every person's app draws, reaches neither this
-roster nor the hub: `GET /v1/communities` lists no household and a 0.6 node
+No press of the shell reaches this roster or the hub (CIRISClient#547: the
+grid of circles and tabs that reached it, from Family › People beside
+Contacts, was deleted). It is not agent-only: the node serves it, an
+edition-one node from 0.5.216 on. The shell reaches neither: `GET /v1/communities` lists no household and a 0.6 node
 founds none (CSD-149 §2.11; CSD-103 gap `households-on-this-page`).
 
 **Why a card of its own in People, and not a filter on Contacts.** A contact
@@ -650,9 +646,9 @@ Unaffected: remove, role changes, and re-adding someone already active (still
 ## 4. Flow (how)
 
 `testing/flows/drafts/csd-101-household-members.yaml` (floor `>=0.5.225`,
-`shell: circles`), a draft since 0.6.16: it does not run (CIRISClient#547). Its
-one step enters by `circle_family -> tab_people -> nav_epistemic_household_members`
-on the old grid and expects the door of a node that serves no households:
+`shell: circles`), a draft since 0.6.16: it does not run, and the shell it
+drives is gone (CIRISClient#547). Its one step entered by `circle_family ->
+tab_people -> nav_epistemic_household_members` on the old grid and expected the door of a node that serves no households:
 
 ```yaml
 expect:
@@ -685,8 +681,10 @@ from the client's source and CIRISServer v0.7.5's.
 **Tested (commonTest).** The routing rule and the founder / member / quorum
 cases (`HouseholdsSupportTest`, `HouseholdsViewModelTest`), that this screen's
 confirm never sends a hub act (`theRostersConfirmNeverSendsAHouseholdAct`), and
-the placement: the roster is in Family › People beside Contacts and in no other
-circle, and Family › Rules gains no second household card (`CirclesNavTest`).
+and, until CIRISClient#547 deleted it with the grid, `CirclesNavTest` held the
+placement (Family › People beside Contacts, and no second household card in
+Family › Rules). `ShellPlacementTest` now holds that no press reaches it, as
+said above.
 No test claims a case of this card yet (`csd-case: CSD-101`).
 
 **Untested, and must be established on a live node.** Adding a real contact

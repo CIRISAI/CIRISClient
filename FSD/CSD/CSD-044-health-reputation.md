@@ -46,11 +46,9 @@ this page is a row of More › Decisions, beside Environment Graph, Commons and,
 with an AI assistant, Wise Authority (`ShellDestination.kt`, `MORE_DECISIONS`
 and `ShellEntry.cards`); the page is offered with or without one. `nav_map` derives
 `destination_more -> nav_more_decisions -> nav_epistemic_health_reputation`. It
-is opened in no circle. The grid of circles, drawn only under
-`CIRIS_VARIANT_SHELL=circles` in test mode, still places it in three circles'
-Decisions tabs (`CirclesNav.kt`, `NEIGHBOURS_OUT`: Local community, Communities
-and affiliations, and Everyone), with the same bytes in all three. Either way
-the page reads no circle: it draws the same thing wherever it is opened (§2.1).
+is opened in no circle. (The deleted grid placed it in three circles' Decisions
+tabs, with the same bytes in all three, until CIRISClient#547.) The page reads
+no circle: it draws the same thing wherever it is opened (§2.1).
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -285,8 +283,8 @@ expect:
   count: {of: "factor_row_*", eq: 5}
 ```
 
-Under the grid of circles (test mode, `CIRIS_VARIANT_SHELL=circles`), open the
-same page from Local community and then from Everyone.
+Open the page from More › Decisions. (The deleted grid opened it from Local
+community and from Everyone; it drew the same page in both.)
 
 ```yaml
 expect:
@@ -319,7 +317,7 @@ sub-section, the `min_of` relation, the maturity note, the attester row. The
 
 ## 6. Delta — card vs API vs CC
 
-* **One page, no cohort.** The grid's Decisions tab is documented in
+* **One page, no cohort.** The deleted grid's Decisions tab was documented in
   `CirclesNav.kt` as "how the circle is doing … standing and health", and this
   page shows how the *agent* is doing, identically wherever it is opened.
   CC 4.3 rule 2 says a conduct record "is relative and positional, never a

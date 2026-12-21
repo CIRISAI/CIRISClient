@@ -298,7 +298,7 @@ away*: `btn_rail_toggle` on the mark opens and closes the rail, and the circles
 fall back to the bottom bar when it is closed, because they are the one piece
 of chrome that never moves.
 
-**The shell (wave 1).** `ui/shell/CirclesShell.kt`: five circles in a fixed
+**The shell (wave 1; replaced).** This paragraph and the tags under it are the record of the grid. It was replaced by CSD-149's destinations shell (`ui/shell/DestinationsShell.kt`, every app's since 0.6.16) and deleted in phase 2 of CIRISClient#547; `testing/gate/nav_map.py` now derives every hop from CSD-149 §2.7 and §2.11. Wave 1 was `ui/shell/CirclesShell.kt`: five circles in a fixed
 bottom bar (a 208dp rail at ≥900dp, subtitles and the five instruments under
 it), the seven tabs above the content (scrolling below 700dp, all fitting
 above), My things (the avatar, top left — not a sixth circle) and Stop

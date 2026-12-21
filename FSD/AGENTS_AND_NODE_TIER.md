@@ -6,6 +6,12 @@
 **Verdict:** **neither.** Keep five circles. Split the `this-node` *instrument*
 into **This agent** and **This node**, and move two device surfaces out of it.
 
+> **History.** This document describes the grid of circles and tabs
+> (`CirclesNav.kt`, My things and its instruments), which was deleted in phase 2
+> of CIRISClient#547. Every placement below is that grid's; the app's one shell
+> is CSD-149's, and where each card is placed now is CSD-149 §2.7. Its This
+> agent / This node split lives on as More's rows "the agent" and "this device".
+
 ---
 
 ## 1. The question

@@ -35,9 +35,9 @@ from testing.gate import nav_map  # noqa: E402
 #: Where the app's automation server listens. Same port the gate drives.
 TEST_PORT = 9091
 
-#: The shell's own screens: every chain passes through them, so they are
-#: neither a nav destination nor flow-only.
-SHELL = {"CircleTab", "Instrument"}
+#: The shell's own screens: Me's entries and More's rows, and an entry's list (CSD-149 §2.11). A chain passes
+#: through them, so they are neither a card's screen nor flow-only. (The grid's were CircleTab and Instrument.)
+SHELL = {"MePage", "MorePage"}
 
 
 def flow_only() -> set[str]:
@@ -51,7 +51,7 @@ def flow_only() -> set[str]:
     live effect was the `flow_only` array in atlas.json — a coverage CLAIM that
     had come to list a `Manage` that does not exist and to miss `UserChat`.
     """
-    return nav_map.screen_classes() - set(nav_map.build(has_agent=True)) - SHELL
+    return nav_map.screen_classes() - set(nav_map.hops_for(has_agent=True)) - SHELL
 
 
 def refuse_if_port_taken() -> None:
@@ -141,9 +141,10 @@ def sign_in(drv: TestAutomationServer, user: str, password: str, settle: float) 
     return "submitted, but no nav surface appeared"
 
 
-#: The shell rail's scroll container, named so `/scroll` moves the rail and not
-#: whatever the current screen happens to scroll. Mirrors CirclesNav.RAIL_SCROLLABLE.
-NAV_RAIL = "shell_rail"
+#: The scroll containers of the shell's own pages (DestinationsShell.kt): Me's and More's rows (`screen_me`,
+#: `screen_more`) and an entry's list (`screen_<destination>_<entry>`). The rail holds five destinations and does
+#: not scroll; the grid's rail (`shell_rail`) and its tab and instrument lists went with the grid.
+SHELL_PAGES = ("screen_me", "screen_more")
 
 
 def on_screen(drv: TestAutomationServer, tag: str) -> bool:
@@ -159,23 +160,21 @@ def on_screen(drv: TestAutomationServer, tag: str) -> bool:
 
 
 def reach(drv: TestAutomationServer, tag: str, settle: float, tries: int = 16) -> None:
-    """Bring `tag` into the rail and click it.
+    """Bring `tag` into its shell page and click it.
 
-    Rewinds the rail to the top before scanning down, because the rail keeps
-    its position between screens and is usually left at the bottom: a target
+    Rewinds the page to the top before scanning down, because a page keeps
+    its position between screens and is often left at the bottom: a target
     ABOVE the viewport is never found by scrolling further down.
     """
     from testing.driver import DriverError
 
-    # The rail is not the only thing that scrolls any more. A long instrument
-    # list (This node carries twenty rows since the spine moved the machine's
-    # own surfaces there) has its own scrollable, named for the page, and a row
-    # below ITS fold is not reachable by scrolling the rail. Try the rail, then
-    # whatever page container the tree is currently showing.
+    # A long list (More › this device carries thirteen rows) has its own
+    # scrollable, named for the page, and a row below ITS fold is reached by
+    # scrolling that page. Try whatever shell page the tree is showing.
     def containers() -> list[str]:
-        found = [NAV_RAIL]
+        found: list[str] = []
         for t in drv.tags():
-            if t.startswith(("instrument_", "tab_cards_")) and t not in found:
+            if t.startswith(SHELL_PAGES) and t not in found:
                 found.append(t)
         return found
 

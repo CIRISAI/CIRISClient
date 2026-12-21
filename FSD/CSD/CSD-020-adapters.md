@@ -35,12 +35,10 @@ screen: Adapters
 
 The screen is More › This AI assistant › Adapters: `nav_map.hops_for` gives
 `destination_more -> nav_more_agent -> nav_epistemic_adapters` under the
-destinations shell (CSD-149) that every person's app draws. The old grid's
-path, `btn_my_things -> nav_instrument_this_agent -> nav_epistemic_adapters`,
-is drawn only under `CIRIS_VARIANT_SHELL=circles` in test mode. The surface is
-in the agent's instrument, which is `requiresAgent = true`
-(`ui/nav/CirclesNav.kt:196-202`), and More lists only what `hasAgent` allows
-(`ShellDestination.kt:139-145`), so a device with no AI assistant is not
+destinations shell (CSD-149), the app's only shell. The surface is in More's
+agent entry, every card of which is agent-only (`ShellEntry.MORE_AGENT`,
+`ShellDestination.kt`), and More lists only what `hasAgent` allows
+(`ShellEntry.cards`), so a device with no AI assistant is not
 offered it (§6, item 1).
 
 ```yaml csd:shows
@@ -1472,10 +1470,9 @@ reproducible without expiring a real token.
 
 ## 6. Card vs API vs CC — the delta
 
-1. **Offered without an AI assistant — closed.** Adapters is in the agent's
-   instrument (`ui/nav/CirclesNav.kt:196-202`, `requiresAgent = true`), and
-   More's agent entry lists only what `hasAgent` allows
-   (`ShellDestination.kt:139-145`), so a device with no AI assistant is not
+1. **Offered without an AI assistant — closed.** Adapters is in More's agent
+   entry, every card of which is agent-only (`ShellEntry.MORE_AGENT`), and it
+   lists only what `hasAgent` allows (`ShellEntry.cards`), so a device with no AI assistant is not
    offered it. CC 4.4.3.4.3: a node key MUST carry only `infra:*` scopes, and
    an adapter IS the `agency:message_io` surface.
 2. **A false empty — closed.** `listAdapters` throws `RouteNotOnThisHost` on a

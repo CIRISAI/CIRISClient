@@ -14,7 +14,6 @@ description: >-
 # Floor: the confirm in front of btn_logout ships in 0.6.16 (CIRISClient#593); btn_logout, sheet_sign_out and its
 # facts are literals in IdentityManagementScreen.kt and ui/shell/SignOutConfirm.kt (ConfirmSheet, tagPrefix sign_out).
 client: ">=0.6.16"
-shell: destinations
 cleanup:
   - click: btn_sign_out_cancel
     when: sheet_sign_out

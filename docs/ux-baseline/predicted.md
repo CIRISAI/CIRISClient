@@ -1,9 +1,9 @@
 # Predicted: the four tasks under the destinations shell
 
-> **Since CIRISClient#547 (0.6.16) arm B is the app.** The destinations shell is what every person's app draws, on
-> every platform; the grid (arm A) is drawn only under the test-mode `CIRIS_VARIANT_SHELL=circles`. Read
-> `CIRIS_VARIANT_SHELL=destinations` below as the default (it still selects the same shell), and give
-> `CIRIS_VARIANT_SHELL=circles` to plan or run arm A. The numbers below were taken before the switch.
+> **Arm B is the app, and arm A is gone.** The destinations shell became every app's in 0.6.16 (CIRISClient#547) and
+> the only one when phase 2 deleted the grid of circles and tabs. This page is the record of the A/B: arm A's numbers
+> cannot be planned or run again (its run specs are recordings in [runs/](runs/)), and `CIRIS_VARIANT_SHELL` below
+> selects nothing now; the commands plan the one shell without it. The numbers below were taken before the switch.
 
 ## Measured in the A/B (CIRISClient#546)
 
@@ -46,12 +46,14 @@ same as v0.10.0's, step for step):
 ```
 ciris-harness plan chat_with_person --mode node|agent [--window compact]
 ciris-harness plan group_member_invited --mode node|agent [--window compact]
-CIRIS_VARIANT_SHELL=destinations ciris-harness plan chat_with_person_destinations --mode node|agent [--window compact]
-CIRIS_VARIANT_SHELL=destinations ciris-harness plan group_member_invited --mode node|agent [--window compact]
-CIRIS_VARIANT_SHELL=destinations ciris-harness plan group_member_invited_destinations --mode node|agent [--window compact]
-python3 -m testing.gate.nav_map --screen CSD-094 [--node] [--variant destinations]
-[CIRIS_VARIANT_SHELL=destinations] python3 -m testing.gate.first_run dial plan testing/gate/dials/five_devices.yaml
+ciris-harness plan chat_with_person_destinations --mode node|agent [--window compact]
+ciris-harness plan group_member_invited_destinations --mode node|agent [--window compact]
+python3 -m testing.gate.nav_map --screen CSD-094 [--node]
+python3 -m testing.gate.first_run dial plan testing/gate/dials/five_devices.yaml
 ```
+
+Since phase 2 of CIRISClient#547 these plan the one shell; at the time of the A/B the first two planned the grid and
+the rest needed `CIRIS_VARIANT_SHELL=destinations`, as the paragraph below says.
 
 The environment variable `CIRIS_VARIANT_SHELL=destinations` (the harness's `ab_variant` form, exported on a B leg)
 selects arm B. The engine passes no variant: this repository's `shell` part (`testing/gate/host_adapters.py`) reads
@@ -120,7 +122,7 @@ run's own; a run records no screen count, so screens are the plan's.
   under arm B, each followed by the same three steps on CSD-094. The counts in the table do not move (6 and 5); what
   moves is that the plan says so itself. The plan of `ux_before_add_device` gains two steps under arm A (68, not 66)
   and one under arm B (67), and every step after the approver's first visit moves with them, so its stills are named
-  by act (`testing/gate/harness_runs/ux_before_add_device.yaml`). `testing/test_journeys.py` holds 6 and 5 through
+  by act (`docs/ux-baseline/runs/ux_before_add_device.yaml`). `testing/test_journeys.py` holds 6 and 5 through
   the dial.
 - **Arm B, measured.** The approving device's five steps in the run are `destination_me`, `nav_me_devices`, then
   CSD-094's `device_open` ("Add a device" on the devices page), `device_approve_open` and the confirm `device_approve`.

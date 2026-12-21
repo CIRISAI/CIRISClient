@@ -680,7 +680,7 @@ def freeze_case(card: Card, case: Case, r, hops: dict, debt: Underivable | None,
     p: Plan = r
     m = card.model
     chain = list(hops[p.screen])
-    other = next((s for s, c in sorted(hops.items()) if s != p.screen and c and c[0].startswith("circle_")
+    other = next((s for s, c in sorted(hops.items()) if s != p.screen and c and c[0].startswith("destination_")
                   and c[0] == chain[0] and c != chain), None)
     probes: list[dict] = []
     trig = p.trigger

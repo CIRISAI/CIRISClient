@@ -43,11 +43,10 @@ screen: SkillStudio
 
 `nav_map` derives `destination_more -> nav_more_agent -> nav_epistemic_skills`
 (More, This AI assistant, Skills) under the destinations shell every person's
-app draws (CSD-149; `ShellDestination.MORE_AGENT`, `ShellDestination.kt:119-122`).
+app draws (CSD-149; `ShellEntry.MORE_AGENT`, `ShellDestination.kt`).
 The card is offered only where an AI assistant is attached: an entry draws its
-agent-only cards only then (`ShellEntry.cards(hasAgent)`, `ShellDestination.kt:139-140`),
-and Skills is one, on the "this-agent" instrument with `requiresAgent = true`
-(`CirclesNav.kt:195-203`). That is correct: there is nothing to import a skill
+agent-only cards only then (`ShellEntry.cards(hasAgent)`), and every card of
+`MORE_AGENT` is agent-only. That is correct: there is nothing to import a skill
 into on a device without an AI assistant.
 
 **One card, two doors.** Importing a skill is one act — a skill crossing into

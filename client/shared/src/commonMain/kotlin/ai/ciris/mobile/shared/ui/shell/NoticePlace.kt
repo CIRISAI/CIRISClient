@@ -35,8 +35,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * THE NOTICE (CSD-146), in the destinations shell's place under the top bar (CSD-149 §2.1, 2): every app's shell since
- * CIRISClient#547. The old grid (`CIRIS_VARIANT_SHELL=circles`, test mode only) has no place for it.
+ * THE NOTICE (CSD-146), in the destinations shell's place under the top bar (CSD-149 §2.1, 2): the app's one shell
+ * (CIRISClient#547).
  *
  * One kind is drawn: `notice_stop`, the owner's stop, from the agent's conditions read. A notice is present only while
  * the read says the state holds (L3): a failed read draws nothing and no "all clear". It has no order and no control

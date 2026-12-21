@@ -117,7 +117,7 @@ private suspend fun readUntilListed(viewModel: IdentityManagementViewModel, afte
 }
 
 /**
- * **My devices** (CSD-133) — My things › Devices & keys; under the destinations shell, the page My devices opens on.
+ * **My devices** (CSD-133) — Me › My devices: the page that entry opens on (CSD-149 §2.11).
  *
  * The owned nodes that run no agent, each with its release (held for the
  * roster's quorum, after which the device erases itself — CSD-037). Your keys

@@ -117,7 +117,7 @@ fun ContactsScreen(
     ownIdentity: (@Composable () -> Unit)? = null,
     /**
      * People as the destinations shell's second place (CSD-005 §2, CSD-149; CIRISClient#383): the Groups section, the
-     * camera as context and the one outcome line. Null is today's grid, which draws the screen as it always has.
+     * camera as context and the one outcome line. Null is the contacts picker Delegations opens.
      */
     destination: PeopleDestination? = null,
 ) {

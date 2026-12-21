@@ -1,16 +1,16 @@
 # Acceptance task 3 (CIRISClient#385) under CSD-149's destinations shell, with an AI assistant set up: the same journey
 # as ux_after_chat.yaml (`chat_with_person_destinations`), on an app whose owner set up the assistant in the first run.
-# It is arm B of the "with an agent" rows of docs/ux-baseline/predicted.md; arm A is ux_before_chat_agent.yaml. Under
+# It is arm B of the "with an agent" rows of docs/ux-baseline/predicted.md; arm A is docs/ux-baseline/runs/ux_before_chat_agent.yaml. Under
 # the shell the app opens on Chats whether or not an assistant is attached, so the plan is the node spec's three steps
 # of the person's, with the assistant's conversation read before the person looks (CSD-110).
 #
 #     gh workflow run harness-five-platform.yml -f spec=ux_after_chat_agent -f model=mock:llm -f platforms=linux \
 #        -f capture=stills -f duration_minutes=30
 #
-# The destinations shell is the app's default since CIRISClient#547, so this runs with no variant. The A/B of the
+# The destinations shell is the one shell since CIRISClient#547, so this runs with no variant. The A/B of the
 # task (CIRISClient#546, docs/ux-baseline/ab.md) ran it on client 6bf646da under CIRIS_VARIANT_SHELL=destinations and
 # paired its arm B with arm A of ux_before_chat_agent's dispatch, on CIRISServer v0.7.1. What a with-AI leg does is said
-# in ux_before_chat_agent.yaml.
+# in docs/ux-baseline/runs/ux_before_chat_agent.yaml.
 harness_run: 1
 run: ux_after_chat_agent
 says: "task 3 under the destinations shell, with the AI assistant set up: the app opens on Chats, the chat with that person is a row, and the message is sent from it"

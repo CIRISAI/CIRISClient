@@ -180,7 +180,7 @@ def test_every_csd_surface_is_reachable():
     """
     import re as _re
     from testing.gate import nav_map
-    hops = nav_map.build()
+    hops = nav_map.hops_for(has_agent=True)
     for doc in sorted(CSD_DIR.glob("CSD-*.md")):
         m = _re.search(r"```yaml csd:surface\n(.*?)```", doc.read_text(), _re.S)
         assert m, f"{doc.name}: no csd:surface block"

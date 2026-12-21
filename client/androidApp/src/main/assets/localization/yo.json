@@ -1221,7 +1221,6 @@
     "files_details_type": "Irú",
     "files_details_fingerprint": "Ìka ọwọ́",
     "files_details_added": "Ti fi kún un",
-    "add_device_contact_hint_6": "Lórí ẹ̀rọ rẹ mìíràn, ṣí Fi ẹ̀rọ kún un kí o sì yan Gba àwọn ìbéèrè tuntun. Yóò fi kóòdù àti kóòdù QR hàn. Ṣàyẹ̀wò kóòdù QR náà, tàbí fi kóòdù náà lẹ̀ síbí.",
     "add_device_contact_hint_7": "Lórí ẹ̀rọ rẹ mìíràn, ṣí Fi ẹ̀rọ kún kí o sì yan Gba àwọn ìbéèrè tuntun. Ṣàyẹ̀wò kóòdù QR tí ó fihàn, tàbí lẹ kóòdù rẹ̀ síbí.",
     "add_device_send_self": "Tí ẹ̀rọ yìí kò bá lè ṣàyẹ̀wò, lo Fi Ránṣẹ́ tàbí Dàkọ́pì tí ó wà lẹ́gbẹ̀ẹ́ kóòdù náà lórí ẹ̀rọ rẹ mìíràn láti fi ránṣẹ́ sí ara rẹ, lẹ́yìn náà tẹ Lẹ.",
     "add_device_paste": "Lẹ",
@@ -5215,43 +5214,11 @@
       "decisions": "Àwọn Ìpinnu",
       "record": "Àkọsílẹ̀"
     },
-    "circle_sub": {
-      "agent": "ara ẹni",
-      "family": "Ìdílé",
-      "local_community": "nítòsí rẹ, ń bọ̀ láìpẹ́",
-      "global_communities": "àwọn ẹgbẹ́ tí o yàn",
-      "global_commons": "ìlú gbangba"
-    },
-    "circle_rule": {
-      "agent": "kò sí ẹnikẹ́ni mìíràn",
-      "family": "a fi pamọ́ kúrò lọ́wọ́ gbogbo ẹni tí ó wà lóde",
-      "local_community": "ẹnikẹ́ni lè dá ohunkóhun dúró; ìpín púpọ̀ nìkan ló lè ṣí i padà",
-      "global_communities": "ìdádúró kan náà, pẹ̀lú àwọn àkókò tó kúkúrú sí i",
-      "global_commons": "ìlú gbangba, ó sì máa ń lọ ní ọ̀nà kan ṣoṣo lọ́pọ̀ ìgbà"
-    },
     "instrument": {
-      "devices_keys": "Àwọn Ẹ̀rọ àti Kọ́kọ́rọ́",
-      "everything_i_shared": "Ohun gbogbo tí mo pín",
       "this_node": "Ẹ̀rọ yìí",
-      "someone_i_trust": "Ẹnìkan tí mo gbẹ́kẹ̀lé",
       "help": "Ìrànlọ́wọ́",
       "this_agent": "Olùrànlọ́wọ́ AI yìí"
     },
-    "empty": {
-      "files": "Kò sí ohunkóhun nínú àwọn fáìlù àyíká yìí síbẹ̀. Ohun tí o bá ṣe ń bẹ̀rẹ̀ ní Èmi nìkan, ó sì ń jáde nìkan nígbà tí o bá sọ pé kí ó jáde.",
-      "chats": "Kò sí ìjíròrò kankan nínú àyíká yìí síbẹ̀.",
-      "people": "Kò sí ẹnikẹ́ni nínú àyíká yìí síbẹ̀.",
-      "safety": "Kò sí ohunkóhun láti tọ́jú níbí.",
-      "rules": "Kò sí òfin tí a ti ṣèto fún àyíká yìí.",
-      "decisions": "Kò sí ohunkóhun láti pinnu níbí síbẹ̀.",
-      "record": "Kò sí ohunkóhun tí ó ṣẹlẹ̀ nínú àyíká yìí síbẹ̀.",
-      "files_agent": "Kò sí ohunkóhun níbí síbẹ̀. Níbí ni gbogbo ohun ti ń bẹ̀rẹ̀, kò sì sí ohun tí a ń kéde níbí.",
-      "decisions_agent": "Kò sí ẹnikẹ́ni níbí láti pinnu pẹ̀lú. Àwọn ìpinnu ń bẹ̀rẹ̀ ní Ìdílé.",
-      "decisions_family": "Ìdílé ń pinnu nípasẹ̀ ìsọ̀rọ̀. Kò sí ohunkóhun láti dìbò lé níbí.",
-      "chats_agent": "Kò sí olùrànlọ́wọ́ AI kankan lórí ẹ̀rọ yìí, nítorí náà kò sí ohunkóhun níhìn-ín láti bá sọ̀rọ̀. Ṣètò ọ̀kan, àwọn ìfọ̀rọ̀wérọ̀ rẹ pẹ̀lú rẹ̀ yóò sì wà níhìn-ín.",
-      "local": "Àdúgbò ìbílẹ̀ ń bọ̀ láìpẹ́. Àwọn ìfọ̀rọ̀wérọ̀ àti yàrá wà nínú Àwọn Àdúgbò."
-    },
-    "my_things": "Àwọn ohun mi",
     "stop_everything": "Dá ohun gbogbo dúró",
     "stop": {
       "title": "Dá ohun gbogbo dúró?",
@@ -5268,10 +5235,7 @@
       "stopped": "Olùrànlọ́wọ́ AI rẹ ti dúró. Ṣí app náà padà láti bẹ̀rẹ̀ ẹ̀.",
       "still_running": "A béèrè kí olùrànlọ́wọ́ AI rẹ dá dúró, ó sì ṣì ń dáhùn. Tẹ padà tí ó bá ṣì ń ṣiṣẹ́."
     },
-    "rail_open": "Ṣàfihàn apá ẹ̀gbẹ́",
-    "rail_close": "Fi apá ẹ̀gbẹ́ pamọ́",
     "back": "Padà Sẹ́yìn",
-    "instrument_line": "Àwọn ohun tirẹ — kì í ṣe apá ìyíká kan",
     "destination": {
       "me": "Èmi",
       "more": "Síi"
@@ -5907,11 +5871,7 @@
     "agent_mode_section": {
       "subtitle": "Yí bí olùrànlọ́wọ́ AI yìí ṣe ń kópa nínú Ìṣọ̀kan-Àjùmọ̀ṣe (federation) padà. Ó bá ojú-ìwé Nẹ́tíwọ́ọ̀kì mu.",
       "title": "Ipò nẹ́tíwọ́ọ̀kì olùrànlọ́wọ́ AI"
-    },
-    "brightness": "Ìmọ́lẹ̀",
-    "brightness_dark": "Òkùnkùn",
-    "brightness_light": "Ìmọ́lẹ̀",
-    "brightness_system": "Ètò"
+    }
   },
   "settings_hide": "Pamọ́",
   "setup": {

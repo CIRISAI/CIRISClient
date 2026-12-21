@@ -25,9 +25,9 @@ appears."*
 (`CIRISAgent routes/consent.py:162, 237, 309, 353, 379, 419`); CIRISServer has
 zero axum registrations for `/v1/consent/*` — its own contract note records the
 node's equivalent as a different, single endpoint, `POST /v1/auth/consent`
-(`FSD/QA_AGAINST_RUST.md:38`). The card is placed in all five circles with no
-`agentOnly` flag (`CirclesNav.kt`, `Placement(NavSurface.Consent, Tab.RULES,
-ALL)`). So on a node build every call 404s, and **a node that cannot answer
+(`FSD/QA_AGAINST_RUST.md:38`). The card is drawn on every build, agent-only nowhere
+(`ShellEntry.ME_PRIVACY`; the deleted grid placed it in all five circles,
+`Placement(NavSurface.Consent, Tab.RULES, ALL)`, until CIRISClient#547). So on a node build every call 404s, and **a node that cannot answer
 must never render like a person who has never granted anything** (CSD/3
 §2.2). The agent answers "no record" with `200 + has_consent=false`, so a 404
 means *this host has no consent route*, and
@@ -55,8 +55,8 @@ surface: consent
 screen: Consent
 ```
 
-`nav_map` derives `circle_agent -> tab_rules -> nav_epistemic_consent`, and the
-same under the other four circles.
+`nav_map` derives `destination_me -> nav_me_privacy -> nav_epistemic_consent`
+(CSD-149 §2.7: Me › privacy and consent).
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -262,18 +262,18 @@ a check whose red path has never run.
   no tag.
 
 **The placement keeps the card everywhere, with the error state.** It is not
-marked `agentOnly = true` (what `CirclesNav`'s own flag is for and what
-`Interact` does in Chats): a person's consent record is theirs whether or not a
+marked agent-only (what `ShellEntry`'s `agentOnly` is for): a person's consent record is theirs whether or not a
 brain is attached, and hiding the card on a node says the opposite. A node
 build draws `consent_not_on_this_node` instead.
 
-**And it should be one card, not five.** A consent grant is about the person, not
+**And it should be one card, not five** (done: CSD-149 §2.7 places it once,
+under Me › privacy and consent). A consent grant is about the person, not
 about a circle: `cohort_scope` and `subject_key_ids` are *independent* envelope
 concerns — CC 2.3.3 keeps *"visibility, revocability, and delivery as three
 independent concerns so they can be reasoned about — and enforced — separately"*.
-Showing the same revocability card once per visibility scope implies they vary
-together. **My things › Everything I shared** already holds `Data` and `Storage`
-and is where this belongs.
+Showing the same revocability card once per visibility scope implied they vary
+together. This card recommended **My things › Everything I shared**, beside
+`Data` and `Storage`.
 
 ## 7. The partnership queue — requests waiting on your agent
 

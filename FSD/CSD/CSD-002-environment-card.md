@@ -32,10 +32,8 @@ screen: EnvironmentInfo
 (CSD-149, CIRISClient#547), the card is a row of More › Decisions, with Health &
 Reputation, the Commons and Wise Authority (`ShellDestination.kt`,
 `ShellEntry.MORE_DECISIONS`); the row's tag is the shell's. It is not an
-agent-only card, so the row is drawn on a bare node too. The old grid, drawn only
-under the test-mode `CIRIS_VARIANT_SHELL=circles`, placed it in Local community ›
-Decisions (`CirclesNav.kt`, `Placement(NavSurface.EnvironmentGraph, Tab.DECISIONS,
-setOf(LOCAL_COMMUNITY))`).
+agent-only card, so the row is drawn on a bare node too. (The grid of circles and
+tabs placed it in Local community › Decisions until CIRISClient#547 deleted it.)
 
 **Local community in intent.** An open call is made to the people near enough to
 answer it: not to Everyone, where a broadcast need is a different mechanism with
@@ -47,7 +45,7 @@ placed.
 
 **The hub's words mislead.** The row under More › Decisions draws only the
 title, `commons.federation.environment_graph.title` ("Environment Graph";
-`TabPage.kt`, `SurfaceList`). The Local community hub's card for this screen
+`ShellParts.kt`, `SurfaceList`). The Local community hub's card for this screen
 (`LayerHubScreen.kt`, `LocalCommunityEnvironmentCard`, CSD-050's) adds
 `commons.federation.environment_graph.description` ("Lens-derived environment
 graph — manifold conformity scores per cohort…"), which describes something
@@ -656,8 +654,8 @@ Local community hub (`requires: {screen: LayerLocalCommunity}`), waits for
 second. Both tags are still drawn (`LayerHubScreen.kt`,
 `LocalCommunityEnvironmentCard`), but no destination of CSD-149's shell holds
 the hub (`ShellDestination.kt`, `Screen.LayerLocalCommunity` under "No
-destination"); only the test-mode grid places it, under Local community › Rules
-(`CirclesNav.kt`). Its return leg was left unwritten, and the shell owns back
+destination"; CSD-149 §2.8, no row), and the grid that placed it under Local
+community › Rules was deleted (CIRISClient#547). Its return leg was left unwritten, and the shell owns back
 (`btn_nav_back`). The sketch this section held before counted `item_*`, which
 are the enrichment's rows and not the circle's items, and
 `enrichment_header_*`, which nothing draws (§5).

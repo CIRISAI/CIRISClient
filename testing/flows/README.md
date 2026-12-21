@@ -87,8 +87,8 @@ there, and why, is in `drafts/README.md`.
 | `csd-047-network-content.yaml` | CSD-047 | LayerGlobalCommons → `tile_federation_content` | `two_node` | `>=0.5.225` | pass 4/4 |
 | `csd-068-provision-accord-holder.yaml` | CSD-068 | ProvisionAccordHolder (the no-token refusal) | — | `>=0.5.224` | pass 5/5 |
 | `csd-092-share-contact-code.yaml` | CSD-092 | Contacts → the contact-code card | — | `>=0.5.225` | pass 3/7, 4 skipped (0.5.218 states) |
-| `csd-101-household-members.yaml` | CSD-101 | HouseholdMembers (the bare node's empty shape; the roster is gated) | — | `>=0.5.225` | pass 2/4, 2 skipped (no household) |
-| `csd-102-two-person-chat.yaml` | CSD-102 | LayerGlobalCommunities (the fixture's two-person chat is not a row of "Your communities") | `two_node` | `>0.6.14` | not run (added 2026-12-17; no leg has run it) |
+| `csd-101-household-members.yaml` | CSD-101 | HouseholdMembers (the bare node's empty shape; the roster is gated) | — | `>=0.5.225` | pass 2/4, 2 skipped (no household). Retired to `drafts/` with the grid (CIRISClient#547) |
+| `csd-102-two-person-chat.yaml` | CSD-102 | LayerGlobalCommunities (the fixture's two-person chat is not a row of "Your communities") | `two_node` | `>0.6.14` | never run. Retired to `drafts/` with the grid (CIRISClient#547) |
 | `csd-110-two-person-chat.yaml` | CSD-110 | CommunityChats (the same chat is a row of Chats) | `two_node` | `>0.6.14` | not run (added 2026-12-17; no leg has run it) |
 
 A flow's floor is the client that carries every tag it names — checked at the
@@ -173,24 +173,22 @@ bring-up per leg and one session.
   not flow-only is `cannot-start` with "no nav hop for Screen.X"; a flow-only
   screen (pre-login, wizards, leaves) is waited for, not walked to. Hops
   between later steps are the flow's own `do:` clicks.
-  The app draws CSD-149's destinations shell by default (CIRISClient#547), so
+  The app draws one shell, CSD-149's destinations shell (CIRISClient#547), so
   the runner walks that shell's presses, CSD-149 §2.11's (`nav_map.hops_for`,
   from `nav_map.build_destinations`): the destination, then the entry or row.
-  A screen behind a tag nothing draws yet has no hop there. An app that reports
-  the old grid (`/state` `variants.CIRIS_VARIANT_SHELL: circles`, test mode
-  only) is walked by the grid's circle, tab and row, as below.
-- **The hop is always walked, and every circle and tab hop is verified.** Being
-  on the screen already says nothing about which circle it is shown in
-  (Contacts sits in every circle's People tab), and the last flow left the
-  shell wherever it left it, so the runner re-selects the hop's circle and tab
-  every time. After each `circle_*` / `tab_*` click it reads `/state` (`circle`,
-  `tab`, from client 0.5.226) until the shell says it stands there; a click
-  that succeeded is not a hop that took — `CIRISApp.openTab` runs with the
-  circle the last composition captured, and a tab clicked in the same frame
-  as the circle opens the OLD circle's tab. That race cost the 2026-09-29 run
-  four flows on every desktop leg, each reported as a row that "never
-  appeared". On a client without those `/state` fields the hop is walked
-  unverified.
+  A screen behind a tag nothing draws yet has no hop there. The grid of circles
+  and tabs, walked by circle, tab and row until 0.6.15, was deleted in phase 2
+  of CIRISClient#547.
+- **The hop is always walked, and every destination press is verified.** The
+  last flow left the shell wherever it left it, so the runner presses the
+  hop's destination every time. After each `destination_*` press it reads
+  `/state` (`destination`) until the shell says it stands there; a click that
+  succeeded is not a hop that took. The grid's version of this race (a tab
+  clicked in the same frame as its circle opened the OLD circle's tab) cost the
+  2026-09-29 run four flows on every desktop leg. On a phone a chat puts the
+  bar away (CIRISClient#186), so the runner presses `btn_nav_back` until the
+  destination is drawn. On a client without `destination` on `/state` the hop
+  is walked unverified.
 - **A flow closes what it opened, whatever its verdict.** `cleanup:` is a list
   of actions run after the flow — pass, fail or crash. A flow stops at its
   first failed step, and a card that step left open (the contact-code card

@@ -9,10 +9,8 @@ import ai.ciris.mobile.shared.ui.screens.CommunityTags
 import ai.ciris.mobile.shared.ui.screens.protocolFamily
 import ai.ciris.mobile.shared.Screen
 import ai.ciris.mobile.shared.screenToSurface
-import ai.ciris.mobile.shared.ui.nav.CirclesNav
 import ai.ciris.mobile.shared.ui.nav.CohortScope
 import ai.ciris.mobile.shared.ui.nav.NavSurface
-import ai.ciris.mobile.shared.ui.nav.Tab
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.test.assertFalse
@@ -289,33 +287,16 @@ class CommunitiesLogicTest {
     }
 
     /**
-     * `tier: community` is Neighbours and `tier: affiliations` is Communities
-     * and Businesses (CohortScope's fold); who is in it is People, the rooms
-     * are Chats, and the community itself is on that circle's Rules hub.
+     * `tier: community` and `tier: affiliations` are both the Communities circle (CohortScope's fold): who is in a
+     * group is its page on People, and its rooms are rows of the one Chats list (CSD-149 §2.7). A bare node sees both.
      */
     @Test
-    fun eachTierLivesInItsOwnCircle() {
-        val expected = mapOf(
-            NavSurface.CommunityRoster to (Tab.PEOPLE to CohortScope.GLOBAL_COMMUNITIES),
-            NavSurface.AffiliationsRoster to (Tab.PEOPLE to CohortScope.GLOBAL_COMMUNITIES),
-            NavSurface.CommunityChats to (Tab.CHATS to CohortScope.GLOBAL_COMMUNITIES),
-            NavSurface.AffiliationsChats to (Tab.CHATS to CohortScope.GLOBAL_COMMUNITIES),
-        )
-        for ((surface, where) in expected) {
-            val p = CirclesNav.placementOf(surface) ?: error("${surface.id} is not placed")
-            assertEquals(where.first, p.tab, surface.id)
-            assertEquals(setOf(where.second), p.circles, surface.id)
-            assertEquals(false, p.agentOnly, "${surface.id} calls the node only; a bare node must see it")
-        }
+    fun eachTierIsPlacedOnPeopleAndChats() {
+        assertEquals(ai.ciris.mobile.shared.ShellDestination.PEOPLE, ai.ciris.mobile.shared.destinationOf(Screen.CommunityRoster))
+        assertEquals(ai.ciris.mobile.shared.ShellDestination.PEOPLE, ai.ciris.mobile.shared.destinationOf(Screen.AffiliationsRoster))
+        assertEquals(ai.ciris.mobile.shared.ShellDestination.CHATS, ai.ciris.mobile.shared.destinationOf(Screen.CommunityChats))
         assertEquals(CohortScope.GLOBAL_COMMUNITIES.cegScope, "community")
         assertEquals(null, CohortScope.LOCAL_COMMUNITY.cegScope, "no wire token is geographic yet, so no room lands in Local community")
-        // The governance half is on the hub that already stands for the circle, not a second Rules card.
-        assertEquals(
-            listOf(NavSurface.LayerGlobalCommunities, NavSurface.LayerAffiliations),
-            CirclesNav.cards(CohortScope.GLOBAL_COMMUNITIES, Tab.RULES, hasAgent = false).take(2),
-        )
-        assertEquals(listOf(NavSurface.LayerLocalCommunity), CirclesNav.cards(CohortScope.LOCAL_COMMUNITY, Tab.RULES, hasAgent = false).take(1))
-        assertEquals(Tab.CHATS, CirclesNav.landingTab(CohortScope.GLOBAL_COMMUNITIES), "the circle opens on its lists")
     }
 
     @Test
@@ -350,14 +331,9 @@ class CommunitiesLogicTest {
         assertNull(json.decodeFromString(CommunityRoom.serializer(), """{"community_id":"x"}""").cohortSubkind)
     }
 
+    /** Local community has no row (CSD-149 §2.8): nothing place-bound is served (CSD-102 §1). */
     @Test
-    fun localCommunityHasNoRoomsRosterOrChatsAndOpensOnItsHub() {
-        assertNull(CirclesNav.landingTab(CohortScope.LOCAL_COMMUNITY), "the circle opens on its hub in Rules, not on a list")
-        assertEquals(emptyList(), CirclesNav.cards(CohortScope.LOCAL_COMMUNITY, Tab.CHATS, hasAgent = false))
-        // People is the constituent of every circle (the locked spec, pinned by CirclesNavTest): it holds the person's own
-        // Contacts here and nothing else, no local roster.
-        assertEquals(listOf(NavSurface.Contacts), CirclesNav.cards(CohortScope.LOCAL_COMMUNITY, Tab.PEOPLE, hasAgent = false))
-        assertEquals("nav.empty.local", CirclesNav.emptyKey(CohortScope.LOCAL_COMMUNITY, Tab.CHATS))
-        assertEquals("nav.empty.local", CirclesNav.emptyKey(CohortScope.LOCAL_COMMUNITY, Tab.FILES))
+    fun localCommunityHasNoRow() {
+        assertNull(ai.ciris.mobile.shared.destinationOf(Screen.LayerLocalCommunity))
     }
 }

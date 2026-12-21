@@ -1,6 +1,8 @@
-# SINCE CIRISClient#547 (0.6.16) THE DESTINATIONS SHELL IS THE APP'S DEFAULT. "Arm B" and "under
-# CIRIS_VARIANT_SHELL=destinations" below now describe what every app draws with no variant; "today's" path and arm A
-# are the old grid, which the app draws only under the test-mode CIRIS_VARIANT_SHELL=circles (the ux_before_* specs).
+# ONE SHELL (CIRISClient#547, phase 2): the grid of circles and tabs is deleted, and every app draws CSD-149's
+# destinations shell. Each `reach:` below is that shell's presses (nav_map.hops_from). The A/B of CIRISClient#385/#546
+# ran the first journey of this file as arm A on the grid and the `_destinations` journey as arm B; arm A's recordings
+# are in docs/ux-baseline/ (its run specs under docs/ux-baseline/runs/, recordings only). Below, "arm B" and "under
+# CIRIS_VARIANT_SHELL=destinations" are that history: what they describe is now the one shell, with no variant.
 #
 # THE TASK "find a chat with a person, and send a message": acceptance task 3 of the UX refactor (CIRISClient#385,
 # docs/ux-refactor-brief.md "Task 3"). A JOURNEY, planned from the cards by the engine (ciris_harness.journey): where
@@ -27,14 +29,11 @@
 #   ends_on:   what the screen draws where the person's task ends, waited for so a clip ends on it.
 #   then:      what happens after the person's last step, over the API, and what the node must hold after it.
 #
-# ARM B, THE DESTINATIONS SHELL (CSD-149). With CIRIS_VARIANT_SHELL=destinations in the environment (the harness's
-# `ab_variant`, exported on a B leg) the host's `shell` part answers from CSD-149 §2.7 and §2.11 (nav_map.opening_
-# destinations, nav_map.hops_destinations): the app opens on Chats, and a `reach:` is that shell's presses. A journey
-# has one `path:`, so the task as a person does it under that shell is its own journey, `chat_with_person_destinations`
-# below: from Chats, the chat's row. `chat_with_person` under the variant is the same path through People with that
-# shell's presses. The app draws that shell's frame under the variant (CIRISClient#543) and opens on Chats, whose list
-# is CSD-110's (CIRISClient#382), so a B leg starts where these plans do and walks the row; a step through a row
-# CSD-149 §2.11 still marks proposed is a PREDICTION from the cards.
+# THE SHELL (CSD-149). The host's `shell` part answers from CSD-149 §2.7 and §2.11 (nav_map.opening,
+# nav_map.hops_from): the app opens on Chats, and a `reach:` is that shell's presses. A journey has one `path:`, so
+# the task by each path is its own journey: `chat_with_person` through People (the path the grid's arm A measured),
+# and `chat_with_person_destinations` from Chats, the chat's row (CSD-110's list, CIRISClient#382). A step through a
+# row CSD-149 §2.11 still marks proposed is a PREDICTION from the cards.
 #
 # `holds:` takes `{name}` in a route or a value (a seed's value, or a text the run typed), `name[k=v]` in a pick, and
 # `host: peer` (any host the seed made).
@@ -68,15 +67,8 @@ cards:
     # It is not a control" (`list_poll`).
     auto: [load]
     poll: [list_poll]
-    # What the card's model draws on this path and the code does not, by the `csd:code_gaps` entry that declares it:
-    # the Groups section above the contacts (#537), its rows and pills, and the notes line under them. The contacts
-    # screen reads no groups and no notes (`people-group-rows`, blocked on CIRISClient#383); when #383 draws them the
-    # gap closes, the engine refuses this line by name, and it goes.
-    not_drawn:
-      groups: people-group-rows
-      group: people-group-rows
-      group_scope: people-group-rows
-      notes_unread: people-group-rows
+    # The Groups section above the contacts, its rows and pills, and the notes line are drawn (CIRISClient#383, #547:
+    # the gap `people-group-rows` closed with the grid), so nothing on this path is said not to be drawn.
   CSD-091:
     # The screen opens the room when it is composed (`load`); the open room reads itself again every 5 s
     # (`room_poll`). Neither is a control.
@@ -121,7 +113,7 @@ destinations:
     # Over the LAST card (CSD-091): the room is open and lists messages, nothing is held unsent, the box is empty.
     ends: &ends "populated and draft = blank and not unsent and send_result = none"
     path:
-      - reach: Contacts                      # People: where a chat with a person opens from today (CIRISClient#382)
+      - reach: Contacts                      # People: where a chat with a person opened from on the grid (CIRISClient#382)
       - card: CSD-005
         to:
           - through: chat                    # the row's "Open chat" (per contact); it leaves for the chat

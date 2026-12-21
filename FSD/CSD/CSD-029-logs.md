@@ -52,8 +52,8 @@ surface: logs
 screen: Logs
 ```
 
-`nav_map` derives `btn_my_things -> nav_instrument_this_node ->
-nav_epistemic_logs`. Not `agentOnly`: the screen is drawn on every install, and
+`nav_map` derives `destination_more -> nav_more_device ->
+nav_epistemic_logs`. Not agent-only (`ShellEntry.MORE_DEVICE`): the screen is drawn on every install, and
 on one with no agent the list is the device's lines and Download writes the
 device's own file (§2.3).
 
@@ -287,7 +287,7 @@ lines may interleave by the zone offset (not verified on a device).
 
 ## 4. Flow (how)
 
-Open My things → This node → Logs, on any install.
+Open More › this device › Logs, on any install.
 
 ```yaml
 expect:

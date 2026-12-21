@@ -1368,7 +1368,6 @@
     "files_details_type": "Typ",
     "files_details_fingerprint": "Fingerabdruck",
     "files_details_added": "Hinzugefügt",
-    "add_device_contact_hint_6": "Öffnen Sie auf Ihrem anderen Gerät „Gerät hinzufügen\" und wählen Sie „Neue Anfragen annehmen\". Dort werden ein Code und ein QR-Code angezeigt. Scannen Sie den QR-Code, oder fügen Sie den Code hier ein.",
     "add_device_contact_hint_7": "Öffnen Sie auf Ihrem anderen Gerät „Gerät hinzufügen“ und wählen Sie „Neue Anfragen akzeptieren“. Scannen Sie den angezeigten QR-Code, oder fügen Sie den Code hier ein.",
     "add_device_send_self": "Falls dieses Gerät nicht scannen kann, verwenden Sie „Teilen“ oder „Kopieren“ neben dem Code auf Ihrem anderen Gerät, um ihn an sich selbst zu senden, und tippen Sie dann auf „Einfügen“.",
     "add_device_paste": "Einfügen",
@@ -5215,43 +5214,11 @@
       "decisions": "Entscheidungen",
       "record": "Protokoll"
     },
-    "circle_sub": {
-      "agent": "Nur Sie",
-      "family": "Familie",
-      "local_community": "in Ihrer Nähe, demnächst verfügbar",
-      "global_communities": "Gruppen, die Sie gewählt haben",
-      "global_commons": "Öffentlich"
-    },
-    "circle_rule": {
-      "agent": "niemand sonst",
-      "family": "vor allen außerhalb der Familie verborgen",
-      "local_community": "jeder kann etwas stoppen; nur eine Mehrheit kann das rückgängig machen",
-      "global_communities": "die gleiche Bremse, mit kürzeren Zeitfenstern",
-      "global_commons": "öffentlich und meist einseitig"
-    },
     "instrument": {
-      "devices_keys": "Geräte & Schlüssel",
-      "everything_i_shared": "Alles, was ich geteilt habe",
       "this_node": "Dieses Gerät",
-      "someone_i_trust": "Jemand, dem ich vertraue",
       "help": "Hilfe",
       "this_agent": "Dieser KI-Assistent"
     },
-    "empty": {
-      "files": "Noch nichts in den Dateien dieses Kreises. Was Sie erstellen, beginnt in Nur ich und verlässt diesen Bereich erst, wenn Sie es sagen.",
-      "chats": "Noch keine Unterhaltungen in diesem Kreis.",
-      "people": "Noch niemand in diesem Kreis.",
-      "safety": "Hier gibt es nichts, worum man sich kümmern müsste.",
-      "rules": "Für diesen Kreis sind keine Regeln festgelegt.",
-      "decisions": "Hier gibt es noch nichts zu entscheiden.",
-      "record": "In diesem Kreis ist noch nichts passiert.",
-      "files_agent": "Noch nichts hier. Hier beginnt alles, und nichts davon wird angekündigt.",
-      "decisions_agent": "Hier ist niemand, mit dem Sie entscheiden könnten. Entscheidungen beginnen in Familie.",
-      "decisions_family": "Eine Familie entscheidet durch Gespräche. Hier gibt es nichts, worüber abgestimmt werden könnte.",
-      "chats_agent": "Auf diesem Gerät befindet sich kein KI-Assistent, daher gibt es hier nichts, womit Sie chatten können. Richten Sie einen ein, und Ihre Unterhaltungen mit ihm werden hier angezeigt.",
-      "local": "Lokale Gemeinschaft ist demnächst verfügbar. Chats und Räume befinden sich in Communities."
-    },
-    "my_things": "Meine Sachen",
     "stop_everything": "Alles stoppen",
     "stop": {
       "title": "Alles stoppen?",
@@ -5268,10 +5235,7 @@
       "stopped": "Ihr KI-Assistent wurde angehalten. Öffnen Sie die App erneut, um ihn zu starten.",
       "still_running": "Ihr KI-Assistent wurde gebeten zu stoppen und antwortet noch. Drücken Sie erneut, falls er weiterläuft."
     },
-    "rail_open": "Seitenleiste anzeigen",
-    "rail_close": "Seitenleiste ausblenden",
     "back": "Zurück",
-    "instrument_line": "Ihre eigenen Sachen – nicht in einem Kreis",
     "destination": {
       "me": "Ich",
       "more": "Mehr"
@@ -5907,11 +5871,7 @@
     "agent_mode_section": {
       "subtitle": "Ändern, wie dieser KI-Assistent an der Föderation teilnimmt. Spiegelt den Netzwerk-Bildschirm wider.",
       "title": "Netzwerkmodus des KI-Assistenten"
-    },
-    "brightness": "Helligkeit",
-    "brightness_dark": "Dunkel",
-    "brightness_light": "Hell",
-    "brightness_system": "System"
+    }
   },
   "settings_hide": "Ausblenden",
   "setup": {

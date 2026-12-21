@@ -20,9 +20,9 @@ FOUR VERDICTS PER FLOW, AND ONLY TWO OF THEM ARE GREEN.
                   nav_map has no hop to it on this build, a hop tag was missing
                   mid-walk, or the first `requires` still did not hold
 
-THE RUNNER WALKS TO THE FIRST SCREEN. Sign-in lands on Contacts; a flow for any
+THE RUNNER WALKS TO THE FIRST SCREEN. Sign-in lands on Chats; a flow for any
 other surface starts elsewhere. Before step one, the runner clicks the hop
-`nav_map` derives for the flow's first `requires: screen:` (circle, tab, row),
+`nav_map` derives for the flow's first `requires: screen:` (destination, entry, row),
 waiting for each tag. The flow never encodes the hop (FSD/CSD_STANDARD.md §5).
 Flow-only screens (pre-login, wizards, leaves) have no hop and are waited for.
     fail          it started and a step broke
@@ -153,52 +153,43 @@ async def _on_screen(helper) -> List[str]:
 
 
 async def _hop_landed(helper, tag: str, timeout: float, poll: float = 0.25) -> Optional[str]:
-    """After a circle or tab hop is clicked, wait for the shell to SAY it stands
-    there (`/state`'s `circle` / `tab`). None once it does, or on a client that
-    serves neither (an older client: the hop is walked unverified); else why.
+    """After a destination is pressed, wait for the shell to SAY it stands there (`/state`'s `destination`). None
+    once it does, or on a client that serves no `destination` (the hop is walked unverified); else why.
 
-    THE CLICK IS NOT THE HOP. `CIRISApp.openTab` runs with the `circleNow` the
-    last composition captured, so a tab clicked before the frame after the
-    circle click has recomposed opens the OLD circle's tab. Every desktop leg
-    of the 2026-09-29 run lost four flows to that: Just me's Rules tab has no
-    Wallet row, its Safety tab has one card and opens ChildSafety directly, its
-    People tab opens Contacts directly — each reported as a row that "never
-    appeared", and on macOS, where a node client signs in under Neighbours,
-    even `circle_agent -> tab_chats` landed on Rooms.
+    THE CLICK IS NOT THE HOP. A row pressed before the frame after the destination's press has recomposed is a row
+    of the destination the app was on; the grid lost four flows a leg to that (2026-09-29). The AI assistant's item
+    (`destination_assistant`) opens a conversation of Chats, not a destination of its own, so it is not verified here.
     """
-    if tag.startswith("circle_"):
-        key, want = "circle", tag[len("circle_"):].replace("_", "-")
-    elif tag.startswith("tab_"):
-        key, want = "tab", tag[len("tab_"):]
-    else:
+    if not tag.startswith("destination_") or tag == "destination_assistant":
         return None
+    want = tag[len("destination_"):]
     read = getattr(helper, "get_state", None)
     if read is None:
         return None
     deadline = time.monotonic() + timeout
     while True:
         state = await read()
-        if not isinstance(state, dict) or key not in state:
+        if not isinstance(state, dict) or "destination" not in state:
             return None
-        got = state.get(key)
+        got = state.get("destination")
         if got == want:
             return None
         if time.monotonic() >= deadline:
-            return (f"{tag!r} was clicked, but the shell still stands in {key} {got!r} "
+            return (f"{tag!r} was clicked, but the shell still stands in destination {got!r} "
                     f"after {timeout:.0f}s — the hop did not take")
         await asyncio.sleep(poll)
 
 
-async def _surface_circles(helper, tag: str, tries: int = 3) -> None:
-    """Bring the circle bar back when a phone chat has put it away.
+async def _surface_bar(helper, tag: str, tries: int = 3) -> None:
+    """Bring the destination bar back when a phone chat has put it away.
 
-    On a phone, a chat's composer owns the bottom edge and the circle bar is
-    not composed (CirclesShell: `if (!hostsComposer) BottomBar`, CIRISClient
-    #186); "the circles are back the moment you leave it, by the back arrow".
-    A with-AI setup signs the owner straight into Interact, so every flow's
-    first circle hop found nothing to click (iOS, run 39288568414). Press
-    `btn_nav_back` until the circle shows, bounded; with no back arrow, leave
-    it to the caller to name the missing hop.
+    On a phone, a chat's composer owns the bottom edge and the bar is not
+    composed (DestinationsShell: `if (!hostsComposer) BottomBar`, CIRISClient
+    #186); it is back the moment the person leaves the chat, by the back arrow.
+    A with-AI setup can leave the owner in the assistant's conversation, so a
+    flow's first destination press would find nothing to click (iOS, run
+    39288568414, on the grid). Press `btn_nav_back` until the destination shows,
+    bounded; with no back arrow, leave it to the caller to name the missing hop.
     """
     for _ in range(tries):
         if await helper.wait_for_element(tag, timeout=3000):
@@ -206,7 +197,7 @@ async def _surface_circles(helper, tag: str, tries: int = 3) -> None:
         if "btn_nav_back" not in {e.test_tag for e in await helper.get_elements()}:
             return
         print(f"   {tag} is not on screen and a back arrow is: pressing btn_nav_back "
-              f"(a phone chat hides the circle bar, #186)")
+              f"(a phone chat hides the destination bar, #186)")
         if not await helper.click("btn_nav_back", timeout=5000):
             return
         await asyncio.sleep(0.5)
@@ -235,15 +226,15 @@ async def navigate(helper, screen: str, chain: Sequence[str], *, hop_timeout: fl
     Screen.X" alone sends the reader to the wrong end of the chain, and listing
     what WAS on screen, because that is what names the cause.
 
-    Each tag is WAITED for before it is clicked: a circle's tabs compose after
-    the circle is chosen, and clicking before they exist is a race, not a test.
-    And each circle or tab hop is VERIFIED to have landed before the next is
+    Each tag is WAITED for before it is clicked: a destination's rows compose
+    after it is chosen, and clicking before they exist is a race, not a test.
+    And each destination press is VERIFIED to have landed before the next is
     clicked (`_hop_landed`): a click that succeeded is not a hop that took.
     """
     for i, tag in enumerate(chain, 1):
         where = f"hop {i} of {len(chain)} ({' -> '.join(chain)})"
-        if tag.startswith("circle_"):
-            await _surface_circles(helper, tag)
+        if tag.startswith("destination_"):
+            await _surface_bar(helper, tag)
         if "<" in tag:
             # A tag of one kind of row (CSD-149 §2.11, `btn_community_chats_open_note.<room>`): the one drawn row
             # with that head. None, or more than one, is a reason, named; a runner never guesses between rows.
@@ -261,71 +252,29 @@ async def navigate(helper, screen: str, chain: Sequence[str], *, hop_timeout: fl
         if landed:
             return f"navigation to Screen.{screen}: {landed}, {where}"
     got = await _settle_on(helper, screen, arrive_timeout)
-    if got == "CircleTab" and screen != "CircleTab":
-        # A tab with ONE card opens it directly in the wide layout (nav_map
-        # drops the row hop), but the compact layout (phones) lists the one
-        # card first. Open it when there is exactly one row; otherwise name
-        # the rows rather than guess.
-        rows = sorted({e.test_tag for e in await helper.get_elements()
-                       if e.test_tag.startswith("nav_epistemic_")})
-        # The row for THIS screen, when the list has it (Contacts sits in every
-        # circle's People tab; a tab can list several cards).
-        want = "nav_epistemic_" + re.sub(r"(?<!^)(?=[A-Z])", "_", screen).lower()
-        pick = want if want in rows else (rows[0] if len(rows) == 1 else None)
-        if pick:
-            await helper.click(pick, timeout=int(hop_timeout * 1000))
-            got = await _settle_on(helper, screen, arrive_timeout)
-        elif rows:
-            return (f"navigation to Screen.{screen}: walked {' -> '.join(chain)} and landed on "
-                    f"the tab's card list with {len(rows)} rows ({', '.join(rows)}); nav_map "
-                    f"expected one card, and none is {want!r} — was the circle hop applied?")
     if got != screen:
         return (f"navigation to Screen.{screen}: walked {' -> '.join(chain)} and landed on "
                 f"{got!r}")
     return None
 
 
-def nav_hops(has_agent: bool, shell: str = "control") -> tuple[dict, set]:
-    """(Screen -> hop, flow-only screens) for this build, from the client source.
-
-    `shell` is the app's own word for the shell it draws (`/state` `variants.CIRIS_VARIANT_SHELL`). Under the
-    default (`control`, or `destinations`; CIRISClient#547) the hops are CSD-149 section 2.11's (nav_map.build_destinations): the destination, then the entry
-    or row. A screen reached through a tag nothing draws yet (`proposed`) has no hop, so its flow cannot start and
-    says so. Under `circles`, the old grid a test-mode run can still ask for, they are the grid's (nav_map.build). Before
-    this the runner walked the grid's tags on an app that draws none of them (CIRISClient#544)."""
+def nav_hops(has_agent: bool) -> tuple[dict, set]:
+    """(Screen -> hop, flow-only screens) for this build: CSD-149 section 2.11's hops (nav_map.hops_for), the
+    destination, then the entry or row. A screen reached through a tag nothing draws yet (`proposed`) has no hop, so
+    its flow cannot start and says so."""
     from testing.gate import nav_map, screen_atlas  # noqa: PLC0415
-    return nav_map.hops_for(has_agent=has_agent, shell=shell), screen_atlas.flow_only()
-
-
-def shell_refusal(spec: FlowSpec, shell: Optional[str]) -> Optional[str]:
-    """Why `spec` cannot run on an app that draws `shell`, or None. A flow that names no shell runs in either; with
-    no shell known (an older runner, a unit test), nothing is refused. The app's default, `control`, is the
-    destinations shell (CIRISClient#547)."""
-    if spec.shell is None or shell is None:
-        return None
-    drawn = "circles" if shell == "circles" else "destinations"
-    if spec.shell == drawn:
-        return None
-    return (f"this flow's door is in the {spec.shell} shell (`shell: {spec.shell}`) and the app draws the {drawn} "
-            f"shell; give the leg CIRIS_VARIANT_SHELL={spec.shell} to run it" if spec.shell == "circles" else
-            f"this flow's door is in the {spec.shell} shell (`shell: {spec.shell}`) and the app draws the {drawn} shell")
+    return nav_map.hops_for(has_agent=has_agent), screen_atlas.flow_only()
 
 
 async def run_one(spec: FlowSpec, helper, *, platform=None, artifacts: Optional[Path] = None,
                   client_version: Optional[str] = None, start_timeout: float = 30.0,
                   hops: Optional[dict] = None, flow_only: frozenset | set = frozenset(),
-                  variables: Optional[dict] = None, variable_notes: Sequence[str] = (),
-                  shell: Optional[str] = None) -> FlowOutcome:
+                  variables: Optional[dict] = None, variable_notes: Sequence[str] = ()) -> FlowOutcome:
     """Run one flow. With `hops` (nav_map's Screen -> chain), the runner first
-    WALKS to the flow's starting screen; without, it only waits for it. `shell` is the shell the app draws
-    (`circles` or `destinations`); a flow that names another with `shell:` is refused, by name."""
+    WALKS to the flow's starting screen; without, it only waits for it."""
     refusal = check_client_floor(spec.client_floor, client_version)
     if refusal:
         print(f"\n FLOW {spec.flow} ({spec.csd_id}) — REFUSED by its floor\n   {refusal}")
-        return FlowOutcome(spec.flow, spec.csd_id, REFUSED, refusal)
-    refusal = shell_refusal(spec, shell)
-    if refusal:
-        print(f"\n FLOW {spec.flow} ({spec.csd_id}) — REFUSED by its shell\n   {refusal}")
         return FlowOutcome(spec.flow, spec.csd_id, REFUSED, refusal)
 
     start = spec.steps[0].requires.screen
@@ -335,11 +284,10 @@ async def run_one(spec: FlowSpec, helper, *, platform=None, artifacts: Optional[
         err = None
         if start in hops:
             # ALWAYS WALKED, even when the client already shows the screen.
-            # Contacts sits in every circle's People tab, and the last flow
-            # left the shell wherever it left it; being on the screen says
-            # nothing about the circle it is shown in. Re-selecting the hop's
-            # circle and tab — and verifying each landed — is what makes every
-            # flow start from a known place rather than the previous flow's.
+            # The last flow left the shell wherever it left it, a sheet or a
+            # row's page open. Pressing the hop's destination again — and
+            # verifying it landed — is what makes every flow start from a
+            # known place rather than the previous flow's.
             print(f"\n FLOW {spec.flow} — walking to Screen.{start}: {' -> '.join(hops[start])}")
             err = await navigate(helper, start, hops[start],
                                  hop_timeout=start_timeout, arrive_timeout=start_timeout)
@@ -489,22 +437,17 @@ def run_all(specs: Sequence[FlowSpec], drv, *, platform=None, artifacts: Optiona
         landed = sign_in(drv, username, password, llm=llm, artifacts=artifacts)
         print(f"  session: signed in, on {landed!r}")
 
-    hops, flow_only, shell = None, frozenset(), None
+    hops, flow_only = None, frozenset()
     if runnable and navigate_to_start:
-        # The build decides the tree: a node client has no agentOnly rows, so a
+        # The build decides the tree: a node client has no agent-only rows, so a
         # hop derived for the agent build would click tags that are not there.
-        mode, shell = "", "control"
+        mode = ""
         if drv is not None:
             try:
-                state = drv.state()
-                mode = str(state.get("clientMode", ""))
-                # The shell the app says it draws: the destinations shell unless a test-mode run asked for the old
-                # grid (`circles`, CIRISClient#547). The app draws an unknown word as its default, and so do the hops.
-                said = str((state.get("variants") or {}).get("CIRIS_VARIANT_SHELL", "") or "control")
-                shell = "circles" if said == "circles" else "control"
+                mode = str(drv.state().get("clientMode", ""))
             except Exception:  # noqa: BLE001 — unknown mode: the node tree, the subset
                 mode = ""
-        hops, flow_only = nav_hops(has_agent=mode.upper() == "AGENT", shell=shell)
+        hops, flow_only = nav_hops(has_agent=mode.upper() == "AGENT")
 
     started: dict = {}      # fixture name -> (object, vars, notes) or (None, None, [why])
 
@@ -548,7 +491,7 @@ def run_all(specs: Sequence[FlowSpec], drv, *, platform=None, artifacts: Optiona
             out.append(await run_one(s, helper, platform=platform, artifacts=artifacts,
                                      client_version=client_version, hops=hops,
                                      flow_only=flow_only, variables=variables,
-                                     variable_notes=notes, shell=shell))
+                                     variable_notes=notes))
         return out
 
     try:

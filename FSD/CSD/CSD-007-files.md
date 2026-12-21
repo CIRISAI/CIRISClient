@@ -42,11 +42,16 @@ surface: files
 screen: Files
 ```
 
-`nav_map` derives:
-
-- `circle_agent -> tab_files` (Just me: the self room)
-- `circle_family -> tab_files` (Family: the room of the household picked in the Family hub)
-- `circle_local_community -> tab_files` and `circle_global_communities -> tab_files` (every community room the person is in, grouped by room)
+`nav_map` derives `destination_files`: Files is a destination of its own and
+opens on this card (CSD-149 §2.7, §2.11), on the `self` cohort (`firstPage`,
+`Screen.Files()`). The deleted grid opened it from the Files tab of Just me,
+Family and the community circles, one cohort each, until CIRISClient#547. In
+its place a row of choices above the list (`opt_files_cohort.<cohort>`,
+`FilesCohortSwitch.kt`) opens the `family` and `community` cohorts, each drawn
+only once its read says this person has that circle here (a household; a room
+that is not a two-person chat). That row is the interim: CSD-149 §2.7 places
+one list of files across every circle under Files (CSD-149 gap
+`files-one-list`).
 
 The same card lists a different cohort per circle (`FilesCohort`: `self`,
 `family`, `community`); one view model per cohort, so one circle's files
@@ -815,7 +820,8 @@ version. Rows marked "not called" are live on the node and not wired here.
 | one file's bytes, with the plaintext digest | `GET /v1/files/{id}?cohort&room_id` | CIRISServer `src/drive.rs:3011` (handler `:2052`; `content_digest` `:2088-2089`; `Repr-Digest` on a raw read `:2136`) on v0.5.217, `:3916` (handler `:2814`) on v0.5.218. `FileQuery` (`room_from_query`): `cohort` defaults to `self` (`Cohort::parse`, `None \| Some("self")`), `room_id` is the family id or community room and is required for those; a row asked in the wrong room is 404 `drive.not_in_room`. 409 `drive.not_fetched`, 403 `drive.not_granted` are answers, not failures | called — `viewmodels/FilesViewModel.kt:205` with the ROW's own `cohort` and `room_id` as the listing named them (`CIRISApiClient.fileQuery`: `cohort` always, `room_id` unless `self`). `?room_id=` alone is asked in the self room and answered `404 drive.not_in_room`; `DriveWireTest` pins the query per cohort on both versions. The digest is checked before render |
 | add a file | `POST /v1/files` | CIRISServer `src/drive.rs:3005` (handler `:1551`); refuses over `WHOLE_READ_CAP` as `drive.too_large` (`:728`); since 0.5.217 the write gate requires an RFC 6838 type whose leading bytes agree (`drive.bad_media_type` 400, `drive.format_mismatch` 415) and a filename cleaned per RFC 6266 §4.3 (`drive.bad_filename`), CIRISServer#642 | called — `viewmodels/FilesViewModel.kt:204`; the size gate runs here first, with the node's cap, and the type declared is the SNIFFED one (`FilesViewModel.typeToDeclare`): a picker that reports no type never makes the node refuse a real PNG as `octet-stream` |
 | the node's render policy | `GET /v1/media/policy` | CIRISServer `src/drive.rs:3009` (handler `:2978`, body `src/media_gate.rs:294`; `inline_max_bytes` `:323`, `whole_read_max_bytes` `:324`, `renditions: false` `:325`); public, CIRISServer#643 | called — `viewmodels/FilesViewModel.kt:156`, once per model; narrows `MediaPolicy.RECOMMENDED` |
-| the households, for which room Family › Files lists | `GET /v1/families` | CIRISServer `src/family_api.rs` (CSD-100 §3) | called — `viewmodels/HouseholdsViewModel.kt:136`, the shared household model |
+| the households, for which room the `family` cohort lists, and whether the cohort switch offers Family | `GET /v1/families` | CIRISServer `src/family_api.rs` (CSD-100 §3) | called — `viewmodels/HouseholdsViewModel.kt`, the shared household model; Family is a choice of `opt_files_cohort` only once it answered with a household (CIRISClient#547) |
+| the person's community rooms, for whether the cohort switch offers Communities | `GET /v1/communities` | CIRISServer (CSD-103 §3) | called — `viewmodels/CommunitiesViewModel.kt` (`listCommunities`), the shared rooms models of both tiers, asked when Files opens if not yet asked; Communities is a choice only once a tier answered with a room that is not a two-person chat (CIRISClient#547, CSD-149 gap `files-one-list`) |
 | the contacts the household model names people from | `GET /v1/contacts` | the api base (CSD-005, CSD-100 §3) | called — `api/HouseholdsApi.kt:85`, by the shared household model; Files reads nothing from it |
 | this owner's key, so the roster can say "you" | `GET /v1/setup/owned-nodes` | CIRISServer (CSD-100 §3) | called — `api/HouseholdsApi.kt:86`, by the shared household model |
 | which of the person's devices the file is on | `GET /v1/files/{id}/custody?cohort&room_id` | CIRISServer v0.5.218 `src/drive.rs:3921` (handler `:2548`, the same `FileQuery`); 0.5.217 answers a bare 404 | called twice: when a receipt opens, for its "Where the bytes are" row (`FilesViewModel.openDetails`, §3.3), and from the receipt's **Where is this file** act (`btn_receipt_act_where_<id>`), with the same `fileQuery`; the card is CSD-107's |

@@ -19,8 +19,9 @@ ladder"*, and CC 3.4.5 adds the part the placement gets wrong — artifact-integ
 verification *"scores builds, manifests, licenses and certificates — **not a
 subject's conduct or capacity**"*.
 
-**The card is called Trust and sits in the Rules tab of all five circles**
-(`CirclesNav.kt`, `Placement(NavSurface.Trust, Tab.RULES, ALL)`). It is
+**The card is called Trust and sat in the Rules tab of all five circles** in the
+deleted grid (`Placement(NavSurface.Trust, Tab.RULES, ALL)`, until
+CIRISClient#547; CSD-149 §2.7 now places it once, under More › this device). It is
 `TrustPage` — "Full-page view of CIRISVerify attestation status"
 (`TrustPage.kt:55`) — a property of this one install, identical in all five
 circles, that changes not at all when you move from Just me to Everyone. CC
@@ -38,8 +39,8 @@ surface: trust
 screen: Trust
 ```
 
-`nav_map` derives `circle_agent -> tab_rules -> nav_epistemic_trust`, and the
-same chain under each of the other four circles.
+`nav_map` derives `destination_more -> nav_more_device -> nav_epistemic_trust`
+(CSD-149 §2.7).
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -192,7 +193,7 @@ node path and two exercise both.
   Attest token.
 
 **The recommendation, so it is on the record.** Trust should move to **My things
-› This node**. It is one install's integrity, identical in all five circles, and
+› This node** (done: CSD-149 §2.7 places it under More › this device). It is one install's integrity, identical in all five circles, and
 CC 3.4.5 puts artifact-integrity verification explicitly outside "a subject's
 conduct or capacity" — which is what a person opening Rules in the Local community
 circle is looking for. The word "Trust" should go with it or be given up: CSD-050

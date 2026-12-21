@@ -6,7 +6,7 @@ first, because the task needs an ID to add to. Then the phone is taken to `add_d
 CSD-094 on the desktop, CSD-083, CSD-093 and CSD-147 on the phone).
 
 - **Run:** CIRISClient run [49226253460](https://github.com/CIRISAI/CIRISClient/actions/runs/49226253460),
-  2026-12-14, spec `testing/gate/harness_runs/ux_before_add_device.yaml`, mode `scene`, `capture: marketing` (clips
+  2026-12-14, spec `docs/ux-baseline/runs/ux_before_add_device.yaml`, mode `scene`, `capture: marketing` (clips
   and stills), pace one second after each step the person takes and two seconds after each beat.
 - **Devices:** `a`, the desktop app on a Linux runner (a 1200 x 800 window); `b`, the Android app on an emulator on
   a second runner (Pixel 2 profile, Android 11, 1080 x 1920). Each device has its own node. Both nodes start as a

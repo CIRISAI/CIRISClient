@@ -10,14 +10,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * THE THREE BREAKPOINTS, AND NOTHING ELSE MOVES.
+ * THE TWO BREAKPOINTS, AND NOTHING ELSE MOVES.
  *
  * "The phone is the design; the desktop is the phone with room." On a large
- * screen three things move and nothing is added (locked spec §1, "unfolded"):
+ * screen two things move and nothing is added (locked spec §1, "unfolded";
+ * CSD-149 §2.1, 3):
  *
  *   ≥ 560 · field rows go two-column (label in a fixed left column)
- *   ≥ 700 · the seven tabs stop scrolling — all fit at once
- *   ≥ 900 · the bottom bar becomes the left rail, gaining counts and subtitles
+ *   ≥ 900 · the destination bar becomes the left rail
+ *
+ * (A third, ≥ 700, let the old grid's seven tabs stop scrolling; it went with
+ * the grid in phase 2 of CIRISClient#547.)
  *
  * Measured ONCE, at the root, from the window — not per row. A `FieldRow`
  * asks `LocalLayoutBand.current`; it never subcomposes to find out. Set by
@@ -25,20 +28,17 @@ import androidx.compose.ui.unit.dp
  * stays where it is — a different question with a different answer.
  */
 enum class LayoutBand {
-    PHONE, TWO_COLUMN, TABS_FIT, RAIL;
+    PHONE, TWO_COLUMN, RAIL;
 
     val twoColumnFields: Boolean get() = this >= TWO_COLUMN
-    val tabsFit: Boolean get() = this >= TABS_FIT
     val rail: Boolean get() = this >= RAIL
 
     companion object {
         val TWO_COLUMN_AT: Dp = 560.dp
-        val TABS_FIT_AT: Dp = 700.dp
         val RAIL_AT: Dp = 900.dp
 
         fun forWidth(width: Dp): LayoutBand = when {
             width >= RAIL_AT -> RAIL
-            width >= TABS_FIT_AT -> TABS_FIT
             width >= TWO_COLUMN_AT -> TWO_COLUMN
             else -> PHONE
         }

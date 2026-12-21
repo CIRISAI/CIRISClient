@@ -87,13 +87,13 @@ class CirisTokensContrastTest {
     }
 
     @Test
-    fun layoutBandsAreTheThreeBreakpointsAndNothingElse() {
+    fun layoutBandsAreTheTwoBreakpointsAndNothingElse() {
         assertEquals(LayoutBand.PHONE, LayoutBand.forWidth(androidx.compose.ui.unit.Dp(390f)))
         assertEquals(LayoutBand.TWO_COLUMN, LayoutBand.forWidth(androidx.compose.ui.unit.Dp(560f)))
-        assertEquals(LayoutBand.TABS_FIT, LayoutBand.forWidth(androidx.compose.ui.unit.Dp(700f)))
+        assertEquals(LayoutBand.TWO_COLUMN, LayoutBand.forWidth(androidx.compose.ui.unit.Dp(700f)))
         assertEquals(LayoutBand.RAIL, LayoutBand.forWidth(androidx.compose.ui.unit.Dp(900f)))
         assertEquals(LayoutBand.PHONE, LayoutBand.forWidth(androidx.compose.ui.unit.Dp(559f)))
-        assertTrue(LayoutBand.RAIL.twoColumnFields && LayoutBand.RAIL.tabsFit && LayoutBand.RAIL.rail)
+        assertTrue(LayoutBand.RAIL.twoColumnFields && LayoutBand.RAIL.rail)
         assertTrue(!LayoutBand.PHONE.twoColumnFields)
     }
 }

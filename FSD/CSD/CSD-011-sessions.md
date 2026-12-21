@@ -49,13 +49,10 @@ screen: Sessions
 Under CSD-149's destinations shell, the one every person's app draws, a person
 reaches it at More › This AI assistant › Sessions:
 `destination_more -> nav_more_agent -> nav_epistemic_sessions`
-(`python3 testing/gate/nav_map.py --screen Sessions`). Under the old grid, drawn
-only in test mode with `CIRIS_VARIANT_SHELL=circles`, the path is
-`btn_my_things -> nav_instrument_this_agent -> nav_epistemic_sessions`. Both
-hold the card only where an AI assistant is attached: `ShellEntry.cards(hasAgent)`
-filters out every agent-only card (`ShellDestination.kt:139-140`), and the grid's
-"This AI assistant" instrument says `requiresAgent = true` (`CirclesNav.kt:195-202`).
-So a device that runs without one has no route to it (`nav_map.py --screen
+(`python3 testing/gate/nav_map.py --screen Sessions`). It holds the card only
+where an AI assistant is attached: `ShellEntry.cards(hasAgent)` filters out every
+agent-only card, and every card of `ShellEntry.MORE_AGENT` is one
+(`ShellDestination.kt`). So a device that runs without one has no route to it (`nav_map.py --screen
 Sessions --node`: no route), which is right, because the write below is the AI
 assistant's. Interact's status line opens it as well: the state word there is a
 press (`InteractScreen.kt:928-929`, CSD-010's `open_sessions`). The old top

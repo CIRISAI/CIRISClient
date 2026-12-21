@@ -1,12 +1,14 @@
-"""The two UX tasks as engine journeys (ciris_harness.journey): find a chat with a person, add someone to a group.
+"""The UX tasks as engine journeys (ciris_harness.journey): find a chat with a person, add someone to a group, add a
+device.
 
 What is held here is this repository's side of a journey: the journey files, the run specs, and the two host parts
 (testing/gate/host_adapters.py: `shell` reads where the app opens and the presses to a screen from nav_map; `seed`
 makes the other person and the group through task_seed). The engine's own rules are held by its tests. Nothing here
-runs an app: the driven runs are the platform legs' (harness_runs/ux_before_chat.yaml, ux_before_group.yaml).
+runs an app: the driven runs are the platform legs' (harness_runs/ux_after_*.yaml).
 
-The counts are the baseline's (docs/ux-baseline/chat_with_person.md, group_member_invited.md): planned here from the
-same cards, they must not move unless a card or the shell does.
+ONE SHELL. The destinations shell (CSD-149) is the only one since phase 2 of CIRISClient#547 deleted the grid of
+circles and tabs. The grid was arm A of the A/B of CIRISClient#385 and #546; its counts and its run specs are kept as
+recordings in docs/ux-baseline/ (runs/ for the specs), and nothing here plans or runs them.
 """
 from __future__ import annotations
 
@@ -24,9 +26,7 @@ from testing.gate import host_adapters, nav_map, task_seed
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNS = ROOT / "testing" / "gate" / "harness_runs"
-#: The old grid (arm A, the recorded "before" of CIRISClient#385): drawn only under the test-mode
-#: CIRIS_VARIANT_SHELL=circles since CIRISClient#547, and planned here under that variant.
-SHELL = host_adapters._Shell(nav_map.GRID)
+SHELL = host_adapters._Shell()
 
 
 @pytest.fixture(scope="module")
@@ -40,58 +40,93 @@ def _plan(j, name, has_agent=False, window="wide"):
 
 
 def test_the_manifest_reads_every_journey_file_and_first_run_s(j):
-    assert {"new_id", "chat_with_person", "group_member_invited"} <= set(j.ov.destinations)
+    assert {"new_id", "chat_with_person", "group_member_invited", "chat_with_person_destinations",
+            "group_member_invited_destinations"} <= set(j.ov.destinations)
     assert j.ov.destinations["chat_with_person"].journey and not j.ov.destinations["new_id"].journey
 
 
-def test_the_shell_opens_where_nav_map_says():
-    assert SHELL.opening(False) == nav_map.opening(has_agent=False)
-    assert SHELL.hops(nav_map.opening(has_agent=False), "Contacts", False, "wide") == []
+@pytest.mark.parametrize("has_agent", [False, True])
+def test_the_app_opens_on_chats(has_agent):
+    assert SHELL.opening(has_agent) == nav_map.opening(has_agent) == {
+        "screen": "CommunityChats", "destination": "chats", "circle": "", "tab": ""}
+    assert SHELL.hops(nav_map.opening(has_agent), "CommunityChats", has_agent, "wide") == []
+    assert SHELL.hops(nav_map.opening(has_agent), "Contacts", has_agent, "wide") == ["destination_people"]
 
 
-@pytest.mark.parametrize("name, has_agent, window, counts", [
-    ("chat_with_person", False, "wide", {"steps": 8, "person": 3, "navigation": 0, "app": 2, "node": 3}),
-    ("chat_with_person", False, "compact", {"steps": 8, "person": 3, "navigation": 0, "app": 2, "node": 3}),
-    ("chat_with_person", True, "wide", {"steps": 9, "person": 4, "navigation": 1, "app": 2, "node": 3}),
-    # A phone is as a desktop here: People opens Contacts at once on every layout (nav_map.ONE_CARD_OPENS; measured on
-    # the local iOS leg, 2026-12-14, where the planned Contacts row press found Contacts already open).
-    ("chat_with_person", True, "compact", {"steps": 9, "person": 4, "navigation": 1, "app": 2, "node": 3}),
-    ("group_member_invited", False, "wide", {"steps": 10, "person": 6, "navigation": 2, "app": 1, "node": 3}),
-    # On a phone the agent's chat puts the circles away (#186): the back arrow first (nav_map.composer_screens;
-    # measured on the local iOS leg, 2026-12-14).
-    ("group_member_invited", True, "compact", {"steps": 12, "person": 8, "navigation": 4, "app": 1, "node": 3}),
-])
-def test_each_journey_s_counts_from_where_the_app_opens(j, name, has_agent, window, counts):
-    p = _plan(j, name, has_agent, window)
-    assert p.counts() == counts
-    assert _plan(j, name, has_agent, window).as_dict() == p.as_dict()
+def test_a_variant_given_plans_the_same_one_shell(monkeypatch):
+    """CIRIS_VARIANT_SHELL chose the shell until the grid was deleted (CIRISClient#547). A leg or a desk that still
+    exports it plans the one shell: the variant names nothing any more, and is not an error."""
+    want = SHELL.opening(False), SHELL.hops(SHELL.opening(False), "CSD-094", False, "wide")
+    for said in ("circles", "destinations", "control"):
+        monkeypatch.setenv("CIRIS_VARIANT_SHELL", said)
+        shell = host_adapters._Shell()
+        assert (shell.opening(False), shell.hops(shell.opening(False), "CSD-094", False, "wide")) == want
 
 
-def test_a_tab_of_one_card_opens_it_on_every_layout():
-    """nav_map plans no row press after a tab of one card, on a phone as on a desktop, because the app's `openTab`
-    opens that card whatever the layout. If the client grows a layout branch there, this fails first."""
-    src = nav_map.APP.read_text(encoding="utf-8")
-    body = src[src.index("fun openTab("):][:2000]
-    assert nav_map.ONE_CARD_OPENS in body
-    assert "compact" not in body.lower() and "windowsize" not in body.lower()
-    opening = nav_map.opening(has_agent=True)
-    assert nav_map.hops_from(opening, "Contacts", True, compact=True) == nav_map.hops_from(opening, "Contacts", True)
-
-
-def test_a_phone_leaves_a_chat_by_the_back_arrow_before_a_circle():
-    """On a phone, Interact and a person's chat compose no circle bar (CirclesShell `if (!hostsComposer)`), so a
-    circle press from there is preceded by the back arrow; on a desktop the rail is always there."""
+def test_a_phone_leaves_a_chat_by_the_back_arrow_before_a_destination():
+    """On a phone, Interact and a person's chat compose no destination bar (DestinationsShell `if (!hostsComposer)`),
+    so a destination press from there is preceded by the back arrow; on a desktop the rail is always there."""
     assert nav_map.composer_screens() == {"Interact", "UserChat"}
+    in_chat = {"screen": "Interact", "destination": "chats"}
+    phone = nav_map.hops_from(in_chat, "CommunityRoster", True, compact=True)
+    assert phone[0] == nav_map.BACK_TAG and phone[1:] == nav_map.hops_from(in_chat, "CommunityRoster", True)
+    assert SHELL.hops(in_chat, "Contacts", True, "compact") == [nav_map.BACK_TAG, "destination_people"]
+    assert SHELL.hops(in_chat, "Contacts", True, "wide") == ["destination_people"]
+    # from Chats' first page (where the app opens) nothing is put away
     opening = nav_map.opening(has_agent=True)
-    phone = nav_map.hops_from(opening, "CommunityRoster", True, compact=True)
-    assert phone[0] == nav_map.BACK_TAG and phone[1:] == nav_map.hops_from(opening, "CommunityRoster", True)
-    assert nav_map.hops_from(opening, "Contacts", True, compact=True) == ["tab_people"]   # no circle press, no back
+    assert nav_map.hops_from(opening, "Contacts", True, compact=True) == ["destination_people"]
 
 
-def test_the_chat_is_three_steps_of_the_person_s_and_never_a_refresh(j):
-    p = _plan(j, "chat_with_person")
-    assert [s.label for s in p.steps if s.by == "person"] == ["press chat", "type body", "press send (send done)"]
-    assert not any("refresh" in s.label for s in p.steps)
+@pytest.mark.parametrize("has_agent", [False, True])
+@pytest.mark.parametrize("window", ["wide", "compact"])
+def test_the_chat_is_found_on_the_chats_list_with_no_navigation(j, has_agent, window):
+    p = _plan(j, "chat_with_person_destinations", has_agent, window)
+    # The person's three steps do not move with the mode. The list's own reads do: the rooms and the notes, and with
+    # an AI assistant attached its conversation's read too, each answered before the person looks (CSD-110's one
+    # block per read; the journey's `until:`).
+    assert p.counts() == ({"steps": 11, "person": 3, "navigation": 0, "app": 3, "node": 5} if has_agent
+                          else {"steps": 9, "person": 3, "navigation": 0, "app": 2, "node": 4})
+    assert p.trace.contexts["CSD-110"] == {"mode": "agent" if has_agent else "node"}
+    assert [s.label for s in p.steps if s.by == "person"] == ["press open_pair", "type body", "press send (send done)"]
+
+
+@pytest.mark.parametrize("has_agent", [False, True])
+def test_the_chat_by_people_is_one_press_to_people(j, has_agent):
+    # chat_with_person, the path the grid's arm A measured, walked in the one shell: People is one press from Chats,
+    # then the row's Open chat
+    p = _plan(j, "chat_with_person", has_agent)
+    assert p.counts() == {"steps": 9, "person": 4, "navigation": 1, "app": 2, "node": 3}
+    assert [s.inst for s in p.steps if s.other.get("navigation")] == ["destination_people"]
+
+
+@pytest.mark.parametrize("has_agent", [False, True])
+@pytest.mark.parametrize("window", ["wide", "compact"])
+def test_the_group_is_reached_through_people_s_tag_and_the_group_s_row_both_drawn(j, has_agent, window):
+    p = _plan(j, "group_member_invited", has_agent, window)
+    assert p.counts() == {"steps": 10, "person": 6, "navigation": 2, "app": 1, "node": 3}
+    nav = [s.inst for s in p.steps if s.other.get("navigation")]
+    assert nav == ["destination_people", "row_contacts_group.<group>"]
+    # the engine's step carries no `proposed`; the map says the frame draws People's tag (CIRISClient#543) and the
+    # group's row, CSD-005's (CIRISClient#383; CSD-149 §2.11's last column)
+    tags, proposed = nav_map.hops_destinations(SHELL.opening(has_agent), "CommunityRoster", has_agent=has_agent)
+    assert tags == nav and proposed == [False, False]
+
+
+@pytest.mark.parametrize("has_agent", [False, True])
+@pytest.mark.parametrize("window", ["wide", "compact"])
+def test_the_group_journey_walks_people_s_card_to_the_group_s_row(j, has_agent, window):
+    """`group_member_invited_destinations` (CIRISClient#383): the group's row is CSD-005's own act, so the journey
+    walks that card (its reads included) and does not take the row as a bare shell press. The person's steps are the
+    same six as the shell-only plan above: People, the row, and the page's four."""
+    p = _plan(j, "group_member_invited_destinations", has_agent, window)
+    assert p.counts() == {"steps": 15, "person": 6, "navigation": 1, "app": 3, "node": 6}
+    assert [s.inst for s in p.steps if s.other.get("navigation")] == ["destination_people"]
+    person = [s.label.split(" (")[0] for s in p.steps if s.by == "person"]
+    assert person == ["press destination_people", "press open_group", "press add_open", "pick add_contact.contact",
+                      "press add_submit_invite", "confirm invite"]
+    row = next(s for s in p.steps if s.label.startswith("press open_group"))
+    assert "btn_contacts_open_group.$id" in row.tags       # the tag the screen draws (PeopleTags.groupOpen)
+    assert "CSD-005" not in p.not_asked()                 # nothing of People's is left unasked on this path
 
 
 def test_the_picked_contact_is_pressed_by_the_row_the_screen_draws(j):
@@ -99,38 +134,29 @@ def test_the_picked_contact_is_pressed_by_the_row_the_screen_draws(j):
     assert "row_community_add_contact_$key" in pick.tags
 
 
-def test_what_is_not_asked_of_the_app_names_a_declared_gap(j):
-    # CSD-005's Groups section (#537) is the card's and not yet the code's (`people-group-rows`, until #383).
-    assert _plan(j, "chat_with_person").not_asked() == {"CSD-005": {"groups": "people-group-rows"},
-                                                        "CSD-091": {"length_counter": "counter-past-half-ceiling"}}
-    assert _plan(j, "group_member_invited").not_asked() == {"CSD-103": {
-        "add_contact": "add-control-closes-at-the-sheet", "add_key": "add-control-closes-at-the-sheet"}}
-
-
 def test_each_journey_s_seed_is_one_the_host_makes(j):
-    for name in ("chat_with_person", "group_member_invited"):
+    for name in ("chat_with_person", "group_member_invited", "chat_with_person_destinations",
+                 "group_member_invited_destinations"):
         assert task_seed.check(jr.load(j, name).seeds) == []
         assert jr.load(j, name).owned_by_for("node") == "new_id"
         assert jr.load(j, name).owned_by_for("agent") == "new_id_with_agent"
 
 
-CHAT_STILLS = {"people": "CSD-005 contacts answered", "chat_open": "CSD-091 room answered", "sent": "end"}
-GROUP_STILLS = {"members": "CSD-103 group answered", "picker": "CSD-103 contacts answered",
-                "confirm": "CSD-103 press add_submit_invite", "invited": "end"}
+CHAT_STILLS = {"chats": "CSD-110 rooms answered", "chat_open": "CSD-091 room answered", "sent": "end"}
+GROUP_STILLS = {"people": "CSD-005 groups answered", "members": "CSD-103 group answered",
+                "picker": "CSD-103 contacts answered", "confirm": "CSD-103 press add_submit_invite", "invited": "end"}
 
 
-# The `_agent` specs are the with-AI runs of the same tasks (CIRISClient#542): the plan starts on the assistant's chat
-# and takes the shell's presses first, and each still still lands on the same act, on both windows.
-@pytest.mark.parametrize("spec, name, has_agent, window, want", [
-    ("ux_before_chat", "chat_with_person", False, "wide", CHAT_STILLS),
-    ("ux_before_group", "group_member_invited", False, "wide", GROUP_STILLS),
-    ("ux_before_chat_agent", "chat_with_person", True, "wide", CHAT_STILLS),
-    ("ux_before_chat_agent", "chat_with_person", True, "compact", CHAT_STILLS),
-    ("ux_before_group_agent", "group_member_invited", True, "wide", GROUP_STILLS),
-    ("ux_before_group_agent", "group_member_invited", True, "compact", GROUP_STILLS),
+# Each still lands on the moment its caption names, with or without an AI assistant, on both windows.
+@pytest.mark.parametrize("spec, name, has_agent, want", [
+    ("ux_after_chat", "chat_with_person_destinations", False, CHAT_STILLS),
+    ("ux_after_chat_agent", "chat_with_person_destinations", True, CHAT_STILLS),
+    ("ux_after_group", "group_member_invited_destinations", False, GROUP_STILLS),
+    ("ux_after_group_agent", "group_member_invited_destinations", True, GROUP_STILLS),
 ])
+@pytest.mark.parametrize("window", ["wide", "compact"])
 def test_each_run_spec_names_the_journey_and_its_stills_land_on_the_moment_their_caption_names(
-        j, spec, name, has_agent, window, want):
+        j, spec, name, has_agent, want, window):
     doc = run_spec.load(RUNS / f"{spec}.yaml")
     assert doc["devices"] == {"app": {"destination": name}} and "suites" not in doc
     p = _plan(j, name, has_agent, window)
@@ -142,106 +168,13 @@ def test_each_run_spec_names_the_journey_and_its_stills_land_on_the_moment_their
     assert got == want
 
 
-# ── arm B: the destinations shell (CSD-149), planned through the host's `shell` part ──────────────────────────────
-#
-# The engine passes the shell part no variant; the part reads CIRIS_VARIANT_SHELL (the harness's `ab_variant`,
-# exported on a B leg), or the variant it was made with. A journey has one `path:`, so the chat as a person does it
-# under that shell is its own journey, chat_with_person_destinations.
-
-B = host_adapters._Shell(nav_map.DESTINATIONS)
-
-
-def _plan_b(j, name, has_agent=False, window="wide", shell=B):
-    jd = jr.load(j, name)
-    return jr.plan(j, jd, shell.opening(has_agent), has_agent, window, "agent" if has_agent else "node", {}, shell)
-
-
-@pytest.mark.parametrize("has_agent", [False, True])
-def test_under_the_destinations_shell_the_app_opens_on_chats(has_agent):
-    assert B.opening(has_agent) == nav_map.opening_destinations() == {
-        "screen": "CommunityChats", "destination": "chats", "circle": "", "tab": ""}
-
-
-@pytest.mark.parametrize("has_agent", [False, True])
-@pytest.mark.parametrize("window", ["wide", "compact"])
-def test_arm_b_finds_the_chat_on_the_chats_list_with_no_navigation(j, has_agent, window):
-    p = _plan_b(j, "chat_with_person_destinations", has_agent, window)
-    # The person's three steps do not move with the mode. The list's own reads do: the rooms and the notes, and with
-    # an AI assistant attached its conversation's read too, each answered before the person looks (CSD-110's one
-    # block per read; the journey's `until:`).
-    assert p.counts() == ({"steps": 11, "person": 3, "navigation": 0, "app": 3, "node": 5} if has_agent
-                          else {"steps": 9, "person": 3, "navigation": 0, "app": 2, "node": 4})
-    assert p.trace.contexts["CSD-110"] == {"mode": "agent" if has_agent else "node"}
-    assert [s.label for s in p.steps if s.by == "person"] == ["press open_pair", "type body", "press send (send done)"]
-
-
-@pytest.mark.parametrize("has_agent", [False, True])
-def test_the_chat_s_own_path_under_arm_b_is_one_press_to_people(j, has_agent):
-    # chat_with_person walked under CSD-149's shell: People is one press from Chats, then the row's Open chat
-    p = _plan_b(j, "chat_with_person", has_agent)
-    assert p.counts() == {"steps": 9, "person": 4, "navigation": 1, "app": 2, "node": 3}
-    assert [s.inst for s in p.steps if s.other.get("navigation")] == ["destination_people"]
-
-
-@pytest.mark.parametrize("has_agent", [False, True])
-@pytest.mark.parametrize("window", ["wide", "compact"])
-def test_arm_b_reaches_the_group_through_people_s_tag_and_the_group_s_row_both_drawn(j, has_agent, window):
-    p = _plan_b(j, "group_member_invited", has_agent, window)
-    assert p.counts() == {"steps": 10, "person": 6, "navigation": 2, "app": 1, "node": 3}
-    nav = [s.inst for s in p.steps if s.other.get("navigation")]
-    assert nav == ["destination_people", "row_contacts_group.<group>"]
-    # the engine's step carries no `proposed`; the map says the frame draws People's tag (CIRISClient#543) and the
-    # group's row, CSD-005's, is drawn under the variant too (CIRISClient#383; CSD-149 §2.11's last column)
-    tags, proposed = nav_map.hops_destinations(B.opening(has_agent), "CommunityRoster", has_agent=has_agent)
-    assert tags == nav and proposed == [False, False]
-
-
-@pytest.mark.parametrize("has_agent", [False, True])
-@pytest.mark.parametrize("window", ["wide", "compact"])
-def test_arm_b_s_own_group_journey_walks_people_s_card_to_the_group_s_row(j, has_agent, window):
-    """`group_member_invited_destinations` (CIRISClient#383): the group's row is CSD-005's own act, so the journey
-    walks that card (its reads included) and does not take the row as a bare shell press. The person's steps are the
-    same six as the shell-only plan above: People, the row, and the page's four."""
-    p = _plan_b(j, "group_member_invited_destinations", has_agent, window)
-    assert p.counts() == {"steps": 15, "person": 6, "navigation": 1, "app": 3, "node": 6}
-    assert [s.inst for s in p.steps if s.other.get("navigation")] == ["destination_people"]
-    person = [s.label.split(" (")[0] for s in p.steps if s.by == "person"]
-    assert person == ["press destination_people", "press open_group", "press add_open", "pick add_contact.contact",
-                      "press add_submit_invite", "confirm invite"]
-    row = next(s for s in p.steps if s.label.startswith("press open_group"))
-    assert "btn_contacts_open_group.$id" in row.tags       # the tag the screen draws (PeopleTags.groupOpen)
-    # nothing of People's is left unasked on this path: the Groups section is drawn under the variant
-    assert "CSD-005" not in p.not_asked()
-
-
-# Arm B's specs (CIRISClient#546): each still lands on the moment its caption names under the shell, with or without
-# an AI assistant, and a moment both arms of a task take carries the same masks, so `ab compare` reads it by one rule.
-CHAT_STILLS_B = {"chats": "CSD-110 rooms answered", "chat_open": "CSD-091 room answered", "sent": "end"}
-GROUP_STILLS_B = {"people": "CSD-005 groups answered", **GROUP_STILLS}
-
-
-@pytest.mark.parametrize("spec, before, name, has_agent, want", [
-    ("ux_after_chat", "ux_before_chat", "chat_with_person_destinations", False, CHAT_STILLS_B),
-    ("ux_after_chat_agent", "ux_before_chat", "chat_with_person_destinations", True, CHAT_STILLS_B),
-    ("ux_after_group", "ux_before_group", "group_member_invited_destinations", False, GROUP_STILLS_B),
-    ("ux_after_group_agent", "ux_before_group", "group_member_invited_destinations", True, GROUP_STILLS_B),
-])
-@pytest.mark.parametrize("window", ["wide", "compact"])
-def test_arm_b_s_specs_take_their_stills_on_the_moments_and_masks_arm_a_takes(j, spec, before, name, has_agent,
-                                                                              want, window):
-    doc, a = run_spec.load(RUNS / f"{spec}.yaml"), run_spec.load(RUNS / f"{before}.yaml")
-    assert doc["devices"] == {"app": {"destination": name}} and doc["stills_floor"] == a["stills_floor"]
-    p = _plan_b(j, name, has_agent, window)
-    got = {}
-    for s in doc["stills"]:
-        after = s.get("after", "end")
-        hit = next((st for st in p.steps if stills.after_matches(after, st)), None)
-        got[s["name"]] = "end" if after == "end" else f"{hit.card} {hit.label.split(' (')[0]}"
-    assert got == want
-    masks_a = {s["name"]: s.get("mask") for s in a["stills"]}
-    for s in doc["stills"]:
-        if s["name"] in masks_a:
-            assert s.get("mask") == masks_a[s["name"]], s["name"]
+def test_no_run_spec_drives_the_deleted_grid():
+    """The grid's run specs (arm A, `ux_before_*`) are recordings in docs/ux-baseline/runs/, out of the directory the
+    workflow's `spec` input reads, and no spec left there names the grid's variant or its tags."""
+    assert not sorted(RUNS.glob("ux_before_*.yaml"))
+    for f in sorted(RUNS.glob("*.yaml")):
+        body = "\n".join(line for line in f.read_text(encoding="utf-8").splitlines() if not line.lstrip().startswith("#"))
+        assert "CIRIS_VARIANT_SHELL" not in body and "btn_my_things" not in body and "circle_" not in body, f.name
 
 
 #: Task 2's own steps on the approving device, after the navigation: Add a device (CSD-094 `device_open`), the
@@ -249,19 +182,15 @@ def test_arm_b_s_specs_take_their_stills_on_the_moments_and_masks_arm_a_takes(j,
 TASK_2_OWN_STEPS = 3
 
 
-def test_the_approving_device_reaches_the_approve_card_in_three_presses_today_and_two_under_arm_b():
+def test_the_approving_device_reaches_the_approve_card_in_two_presses():
     # CSD-149 §6.3, 12 (decided 2026-12-18): My devices opens on CSD-133's page, and CSD-094's card is drawn on it
-    # (§2.11, "One card drawn on another card's page"). Read the old way, through the keys row, arm B is 3 presses.
-    a, b = host_adapters._Shell(nav_map.GRID), B
+    # (§2.11, "One card drawn on another card's page"). The grid took three (My things, Devices & keys, My keys).
     for has_agent in (False, True):
-        assert a.hops(a.opening(has_agent), "CSD-094", has_agent, "wide") == [
-            "btn_my_things", "nav_instrument_devices_keys", "nav_epistemic_identity_management"]
-        nav = b.hops(b.opening(has_agent), "CSD-094", has_agent, "wide")
+        nav = SHELL.hops(SHELL.opening(has_agent), "CSD-094", has_agent, "wide")
         assert nav == ["destination_me", "nav_me_devices"]
-        assert len(nav) + TASK_2_OWN_STEPS == 5                                 # Task 2, arm B: five steps
-        assert len(a.hops(a.opening(has_agent), "CSD-094", has_agent, "wide")) + TASK_2_OWN_STEPS == 6
-        # the key roster is the ID entry's; the card itself is reached by its own screen on today's shell
-        assert b.hops(b.opening(has_agent), "IdentityManagement", has_agent, "wide") == ["destination_me", "nav_me_id"]
+        assert len(nav) + TASK_2_OWN_STEPS == 5                                 # Task 2: five steps
+        # the key roster is the ID entry's
+        assert SHELL.hops(SHELL.opening(has_agent), "IdentityManagement", has_agent, "wide") == ["destination_me", "nav_me_id"]
 
 
 #: Task 2 as a dial: a desktop makes the ID, then a phone is added to it; the desktop approves, on CSD-094.
@@ -272,23 +201,19 @@ TASK_2_DIAL = {"dial": "task_2", "texts": {"username": "qaadmin", "password": "Q
                                  "answers": {"visible": False}}}}
 
 
-@pytest.mark.parametrize("variant, nav", [
-    (nav_map.GRID, ["btn_my_things", "nav_instrument_devices_keys", "nav_epistemic_identity_management"]),
-    (nav_map.DESTINATIONS, ["destination_me", "nav_me_devices"]),
-])
-def test_task_2_through_the_dial_is_the_shell_s_presses_to_the_approve_card_and_its_three_steps(j, variant, nav):
+def test_task_2_through_the_dial_is_the_shell_s_presses_to_the_approve_card_and_its_three_steps(j):
     # CIRISHarness#74: the dial asks the shell for CSD-094, the card, and plans the presses to the page it is drawn on
     from ciris_harness import card_dial as cd  # noqa: PLC0415
-    shell = host_adapters._Shell(variant)
-    p = cd.resolve(cd.parse_dial(TASK_2_DIAL, ov=j.ov), j, shell=shell)
+    nav = ["destination_me", "nav_me_devices"]
+    p = cd.resolve(cd.parse_dial(TASK_2_DIAL, ov=j.ov), j, shell=SHELL)
     approver = [s for s in p.steps if s.device == "a" and s.card in (jr.SHELL, "CSD-094") and s.kind in cp.PERSON]
     assert [s.inst for s in approver if s.other.get("navigation")] == nav
-    assert nav == shell.hops(shell.opening(False), "CSD-094", False, "wide")      # the same presses as nav_map's
+    assert nav == SHELL.hops(SHELL.opening(False), "CSD-094", False, "wide")      # the same presses as nav_map's
     assert [s.inst for s in approver[len(nav):]] == ["device_open", "device_approve_open", "device_approve"]
-    assert len(approver) == len(nav) + TASK_2_OWN_STEPS == (5 if variant == nav_map.DESTINATIONS else 6)
+    assert len(approver) == len(nav) + TASK_2_OWN_STEPS == 5
 
 
-def test_arm_b_s_chat_is_the_same_task_as_arm_a_s(j):
+def test_the_chat_from_chats_is_the_same_task_as_the_chat_by_people(j):
     a, b = j.ov.destinations["chat_with_person"].body, j.ov.destinations["chat_with_person_destinations"].body
     for k in ("ends", "ends_on", "holds", "then", "unreadable"):
         assert a[k] == b[k], k
@@ -296,45 +221,24 @@ def test_arm_b_s_chat_is_the_same_task_as_arm_a_s(j):
     assert jr.load(j, "chat_with_person_destinations").seeds == jr.load(j, "chat_with_person").seeds
 
 
-def test_the_variant_comes_from_the_environment_and_a_misspelt_one_is_an_error(monkeypatch):
-    """The destinations shell is the default (CIRISClient#547): no variant, `control` and `destinations` plan it, and
-    `circles` plans the old grid."""
-    shell = host_adapters._Shell()
-    monkeypatch.delenv(nav_map.VARIANT_ENV, raising=False)
-    assert shell.variant() == "destinations" and shell.opening(False) == nav_map.opening_destinations()
-    monkeypatch.setenv(nav_map.VARIANT_ENV, "control")
-    assert shell.variant() == "destinations" and shell.opening(False)["screen"] == "CommunityChats"
-    monkeypatch.setenv(nav_map.VARIANT_ENV, "destinations")
-    assert shell.variant() == "destinations" and shell.opening(False)["screen"] == "CommunityChats"
-    monkeypatch.setenv(nav_map.VARIANT_ENV, "circles")
-    assert shell.variant() == "circles" and shell.opening(False) == nav_map.opening(has_agent=False)
-    monkeypatch.setenv(nav_map.VARIANT_ENV, "destinatons")
-    with pytest.raises(ValueError, match="destinatons"):
-        shell.opening(False)
-    with pytest.raises(jr.JourneyError, match="destinatons"):
-        jr.opening(shell, False)
-
-
-class _TodaysApp:
-    """What today's app says on /state after its first run: no destination, a circle and a tab."""
+class _App:
+    """What the app says on /state after its first run: Chats, with circle and tab empty."""
 
     def state(self):
-        return {"screen": "Contacts", "circle": "global-communities", "tab": "people"}
+        return {"screen": "CommunityChats", "destination": "chats", "circle": "", "tab": ""}
 
 
-def test_a_leg_of_arm_b_stops_before_its_first_step_on_today_s_app():
-    # The engine refuses a journey that does not start where the app opens; under arm B the shell's opening is
-    # Chats with `destination: chats`, which today's app never reports, so nothing is driven on a shell not built.
-    here = B.place("app", _TodaysApp())
-    assert not jr.at_place(here, B.opening(False))
-    assert jr.at_place(here, host_adapters._Shell(nav_map.GRID).opening(False))
+def test_a_leg_starts_where_the_app_says_it_stands():
+    # The engine refuses a journey that does not start where the app opens; the app's /state names the opening.
+    here = SHELL.place("app", _App())
+    assert jr.at_place(here, SHELL.opening(False))
 
 
-# ── Arm B's plans are what the destinations shell draws (CIRISClient#543) ───────────────────────────────────────────
+# ── The plans are what the destinations shell draws (CIRISClient#543) ─────────────────────────────────────────────
 #
-# The host's shell part plans arm B from CSD-149 (nav_map.build_destinations); the app draws it from
-# ShellDestination.kt (`destinationOf`, the `ShellEntry` table, `firstPage`) under CIRIS_VARIANT_SHELL=destinations.
-# These read the Kotlin as text, as nav_map reads CirclesNav.kt, and hold the two to the same placements and presses.
+# The host's shell part plans from CSD-149 (nav_map.build_destinations); the app draws it from ShellDestination.kt
+# (`destinationOf`, the `ShellEntry` table, `firstPage`). These read the Kotlin as text, as nav_map reads the card, and
+# hold the two to the same placements and presses.
 
 SHELL_KT = ROOT / "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ShellDestination.kt"
 
@@ -377,7 +281,7 @@ def _kotlin_chain(k: dict, screen: str, surface: str | None, has_agent: bool) ->
 
 
 @pytest.mark.parametrize("has_agent", [True, False])
-def test_the_destinations_shell_draws_what_arm_b_plans(has_agent):
+def test_the_destinations_shell_draws_what_the_plans_say(has_agent):
     k = _kotlin_shell()
     plans = nav_map.build_destinations(has_agent=has_agent)
     assert len(plans) > 40
@@ -393,9 +297,9 @@ def test_the_destinations_shell_draws_what_arm_b_plans(has_agent):
     assert not wrong, "\n".join(wrong)
 
 
-def test_the_app_opens_where_arm_b_plans_and_draws_every_tag_the_card_says_is_drawn():
+def test_the_app_opens_where_the_plans_say_and_draws_every_tag_the_card_says_is_drawn():
     k = _kotlin_shell()
-    opening = nav_map.opening_destinations()
+    opening = nav_map.opening()
     assert k["first"][opening["destination"]] == opening["screen"]
     assert {d: k["first"][d] for d in ("chats", "people", "files")} == nav_map.shell_card()["first_screen"]
     card = nav_map.shell_card()
@@ -403,7 +307,7 @@ def test_the_app_opens_where_arm_b_plans_and_draws_every_tag_the_card_says_is_dr
     drawn_by_app = ({f"destination_{d}" for d in nav_map.DESTINATION_NAMES} | {e["tag"] for e in k["entries"]}
                     | _chats_rows_drawn())
     # A row inside a destination's list is its card's screen's, not the frame's: People's group row (CIRISClient#383)
-    # is drawn where the screen's tag builder makes it and the app hands the screen its destination under the variant.
+    # is drawn where the screen's tag builder makes it and the app hands the screen its destination.
     people = (SHELL_KT.parent / "ui" / "screens" / "PeopleSupport.kt").read_text(encoding="utf-8")
     app = (SHELL_KT.parent / "CIRISApp.kt").read_text(encoding="utf-8")
     if 'fun group(id: String) = "row_contacts_group.$id"' in people and "destination = peopleDestination" in app:
@@ -440,7 +344,7 @@ def test_the_assistant_item_check_goes_red_when_the_rail_stops_drawing_it():
     assert nav_map.shell_card()["proposed"]["destination_assistant"] is False   # the card says the frame draws it
 
 
-#: The Chats list under the variant (CSD-110, CIRISClient#382): where a conversation's row is drawn.
+#: The Chats list (CSD-110, CIRISClient#382): where a conversation's row is drawn.
 CHATS_KT = SHELL_KT.parent / "ui" / "screens" / "ChatsScreen.kt"
 
 

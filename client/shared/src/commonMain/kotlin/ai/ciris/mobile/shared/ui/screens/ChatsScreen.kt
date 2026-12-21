@@ -10,7 +10,7 @@ import ai.ciris.mobile.shared.models.federation.displayName
 import ai.ciris.mobile.shared.platform.rememberTestableScrollState
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
-import ai.ciris.mobile.shared.ui.nav.CirclesNav
+import ai.ciris.mobile.shared.ui.nav.NavTags
 import ai.ciris.mobile.shared.ui.nav.CohortScope
 import ai.ciris.mobile.shared.ui.primitives.CardShell
 import ai.ciris.mobile.shared.ui.primitives.Chip
@@ -81,9 +81,8 @@ private fun refusalLine(reasonId: String?, detail: String?): String =
     reasonId?.let { id -> localizedString(id).takeIf { it != id } } ?: detail ?: reasonId.orEmpty()
 
 /**
- * CHATS (CSD-110): every conversation the person is in, in one list. Drawn under the destinations shell only
- * (CIRISClient#382), every app's shell since CIRISClient#547; the old grid (`CIRIS_VARIANT_SHELL=circles`, test mode
- * only) keeps [CommunityChatsScreen].
+ * CHATS (CSD-110): every conversation the person is in, in one list (CIRISClient#382), the Chats destination's
+ * first page (CSD-149). The old grid's per-tier list went with the grid in phase 2 of CIRISClient#547.
  *
  * A chat between two people, a room of any other size, notes to self and, where one is attached, the AI assistant's
  * conversation are rows of the one list. Each row draws its circle, whatever filter is picked. Each read is drawn in
@@ -211,7 +210,7 @@ fun ChatsScreen(
 
         // ── The circle filter: local, asks nothing, and never the statement (every row keeps its pill) ──
         FlowRow(
-            modifier = Modifier.fillMaxWidth().testable("opt_community_chats_filter", filter?.let { CirclesNav.slug(it.id) } ?: "all"),
+            modifier = Modifier.fillMaxWidth().testable("opt_community_chats_filter", filter?.let { NavTags.slug(it.id) } ?: "all"),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -222,7 +221,7 @@ fun ChatsScreen(
                 ),
             )
             for (circle in ChatsList.FILTERS) {
-                val key = CirclesNav.slug(circle.id)
+                val key = NavTags.slug(circle.id)
                 Chip(
                     ChipSpec(
                         circleName(circle), tag = "opt_community_chats_filter.$key",
