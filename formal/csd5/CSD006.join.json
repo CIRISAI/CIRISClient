@@ -1,0 +1,130 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-006",
+ "surface": "contacts",
+ "registry_draft": 7,
+ "distinct_states": 5,
+ "context": [],
+ "locals": {},
+ "reads": {
+  "row": {
+   "of": [],
+   "carries": {
+    "grant": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/contacts"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {},
+ "writes": {},
+ "drawn": [
+  {
+   "id": "receipt_subject",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "row"
+   },
+   "per": "contact",
+   "present": "row = ok",
+   "tags": {
+    "root": "txt_contacts_receipt_subject.<contact>"
+   }
+  },
+  {
+   "id": "receipt_attester",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "row"
+   },
+   "per": "contact",
+   "present": "row = ok",
+   "tags": {
+    "root": "txt_contacts_receipt_attester.<contact>"
+   }
+  },
+  {
+   "id": "receipt_scope",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "row"
+   },
+   "per": "contact",
+   "present": "row = ok",
+   "tags": {
+    "root": "txt_contacts_receipt_scope.<contact>"
+   }
+  },
+  {
+   "id": "receipt_dimension",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "row"
+   },
+   "per": "contact",
+   "present": "row = ok",
+   "tags": {
+    "root": "txt_contacts_receipt_dimension.<contact>"
+   }
+  },
+  {
+   "id": "receipt_rule",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "row"
+   },
+   "per": "contact",
+   "present": "row = ok",
+   "tags": {
+    "root": "txt_contacts_receipt_rule.<contact>"
+   }
+  },
+  {
+   "id": "receipt_for_agent",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "row"
+   },
+   "per": "contact",
+   "present": "row = ok and row.grant",
+   "tags": {
+    "root": "txt_contacts_receipt_for_agent.<contact>"
+   }
+  },
+  {
+   "id": "receipt_holders",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "row"
+   },
+   "per": "contact",
+   "present": "row = ok",
+   "tags": {
+    "root": "txt_contacts_receipt_holders.<contact>"
+   }
+  },
+  {
+   "id": "receipt_notes",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "row"
+   },
+   "per": "contact",
+   "present": "row = ok",
+   "tags": {
+    "root": "txt_contacts_receipt_notes.<contact>"
+   }
+  }
+ ]
+}

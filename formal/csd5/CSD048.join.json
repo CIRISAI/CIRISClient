@@ -1,0 +1,153 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-048",
+ "surface": "federation_interfaces",
+ "registry_draft": 7,
+ "distinct_states": 13,
+ "context": [],
+ "locals": {},
+ "reads": {
+  "metrics": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "per_medium",
+      "per_token",
+      "denied"
+     ]
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "bytes_in": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "bytes_out": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "reach": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "metrics.kind = per_medium or not metrics.rows",
+    "metrics.rows or (not metrics.bytes_in and not metrics.bytes_out and not metrics.reach)",
+    "not metrics.rows or metrics.bytes_in or metrics.bytes_out or metrics.reach"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/federation/metrics"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "listed": "metrics = ok and metrics.kind = per_medium",
+  "has_rows": "listed and metrics.rows"
+ },
+ "writes": {},
+ "drawn": [
+  {
+   "id": "page",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_federation_interfaces_page"
+   }
+  },
+  {
+   "id": "list",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "metrics"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_federation_interfaces_list",
+    "idle": "state_federation_interfaces_list__idle",
+    "loading": "state_federation_interfaces_list__loading",
+    "error": "state_federation_interfaces_list__error",
+    "refused": "state_federation_interfaces_list__refused",
+    "not_on_this_node": "state_federation_interfaces_list__not_on_this_node",
+    "empty": "state_federation_interfaces_list__empty",
+    "populated": "state_federation_interfaces_list__populated"
+   },
+   "states": {
+    "idle": "metrics = idle",
+    "loading": "metrics = pending",
+    "error": "metrics = failed",
+    "refused": "metrics = ok and metrics.kind = denied",
+    "not_on_this_node": "metrics = ok and metrics.kind = per_token",
+    "empty": "listed and not metrics.rows",
+    "populated": "has_rows"
+   }
+  },
+  {
+   "id": "transport",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "metrics"
+   },
+   "per": "transport",
+   "present": "has_rows",
+   "tags": {
+    "root": "row_federation_interfaces_transport.<transport>"
+   }
+  },
+  {
+   "id": "bytes_in",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "metrics"
+   },
+   "per": "transport",
+   "present": "has_rows",
+   "tags": {
+    "root": "stat_federation_interfaces_bytes_in.<transport>"
+   },
+   "shown": "has_rows and metrics.bytes_in",
+   "sent": "metrics.bytes_in"
+  },
+  {
+   "id": "bytes_out",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "metrics"
+   },
+   "per": "transport",
+   "present": "has_rows",
+   "tags": {
+    "root": "stat_federation_interfaces_bytes_out.<transport>"
+   },
+   "shown": "has_rows and metrics.bytes_out",
+   "sent": "metrics.bytes_out"
+  },
+  {
+   "id": "reach",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "metrics"
+   },
+   "per": "transport",
+   "present": "has_rows",
+   "tags": {
+    "root": "stat_federation_interfaces_reach.<transport>"
+   },
+   "shown": "has_rows and metrics.reach",
+   "sent": "metrics.reach"
+  }
+ ]
+}

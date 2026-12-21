@@ -1,6 +1,6 @@
 # CSD-080 — Startup (the screen before there is a shell)
 
-**CSD**: CSD-080 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: the Locked Spec, B10 (the paths every new user takes)
+**CSD**: CSD-080 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.2) · **Origin**: the Locked Spec, B10 (the paths every new user takes)
 **Flow**: unwritten — the tags below are the contract the flow will drive
 
 ```yaml csd:stage
@@ -36,12 +36,12 @@ surface: null
 screen: Startup
 flow_only: true
 entry: "cold start, or a screen recreated while the process lived — both are the router's initial value (`mutableStateOf<Screen>(Screen.Startup)`, CIRISApp.kt)"
-exit: "Login; or Setup directly under the HA addon; or, for a screen recreated over a backend that was already serving with its session open, the screen the person was on (§2.1)"
+exit: "a device with no owner: the wizard (Setup), after the mesh-upgrade notice where the node says a 0.5.x mesh was reset. A device with an owner: Login, home, home with the sign-in sheet, or, for a screen recreated over a backend that was already serving with its session open, the screen the person was on (§2.1)"
 ```
 
 **`flow_only: true` is checked in both directions**, which is the point of it:
 `Screen.Startup` must be declared in `CIRISApp.kt` (it is —
-`object Startup : Screen()`, line 5710), must **not** be sidebar-reachable, and
+`object Startup : Screen()`, line 7480), must **not** be sidebar-reachable, and
 must say how a person arrives, since no hop can
 (`check_csd_v3.py`, `SURFACE_KEYS` and the `flow_only` branch).
 
@@ -65,14 +65,15 @@ any key it does not read, so all three of those greens are red.
 **There is no nav hop, and that is the defining property of this card.**
 `testing/gate/nav_map.py` derives hops from `CirclesNav.kt` placements and the
 `NavSurface.X -> Screen.Y` table; `Screen.Startup` is in neither, and
-`CIRISApp.kt:1789-1792` suppresses the sidebar entirely while it is on screen.
-The gate names the same set: `Startup` is in `FLOW_ONLY`
-(`testing/gate/screen_atlas.py:42`) and in `docs/atlas.json`'s `flow_only`.
+`CIRISApp.kt:2573-2577` suppresses the sidebar entirely while it is on screen.
+The gate derives the same set: `flow_only()` (`testing/gate/screen_atlas.py:43-54`)
+is every member of `sealed class Screen` the nav map does not reach, and
+`Startup` is in it and in `docs/atlas.json`'s `flow_only`.
 
 CSD/3 §2.0 assumes every surface is in the sidebar and has no shape for a
-pre-shell one. `flow_only:` is that shape, and all eight cards in the
-CSD-080..087 range carry it. What it still cannot be cross-checked against is in
-§5.
+pre-shell one. `flow_only:` is that shape, and all seven cards in the
+CSD-080..087 range carry it (CSD-082 was folded into CSD-083). What it still
+cannot be cross-checked against is in §5.
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -82,22 +83,39 @@ fields:
     use: display-only
     type: string
     example: "18/22"
-    renders: "18/22 services online — the node's own count, repeated, never derived"
-    tag: "proposed:txt_startup_services"
+    renders: "18 of the 22 service lights lit and, while the count is below its total, '18/22 services online': the AI assistant's own count of its services, from the line it prints as each one starts, repeated and never worked out. Not drawn when the runtime reported no count this launch, nor once the node has said there is no AI assistant (§2.2: `services`). Not built: the grid is drawn whatever was counted (`service-lights-without-count`), and a start that counted none ends with all of them lit (`startup-lights-filled-in`)"
+    tag: "proposed:stat_startup_services"
     assert:
-      matches: {proposed:txt_startup_services: "^[0-9]+/[0-9]+$"}
+      matches: {proposed:stat_startup_services: "^[0-9]+/[0-9]+$"}
+  - ceg: x_private:startup_prep_steps
+    use: display-only
+    type: string
+    example: "5/8"
+    renders: "5 of the 8 prep lights lit and 'Preparing Environment... 5/8'; all 8 and 'Environment Ready' in green when done. The runtime's own count of its prep steps (§2.2: `prep`). Not built: a start that printed none ends with all 8 lit (`startup-lights-filled-in`)"
+    tag: "proposed:stat_startup_prep"
+  - ceg: x_private:startup_verify_steps
+    use: display-only
+    type: string
+    example: "7/11"
+    renders: "7 of the 11 attestation lights lit and 'Platform Attestation... 7/11'; 'Platform Attestation Complete' in green at 11. It counts the runtime's start-up lines and says nothing about what the attestation found (§3; §2.2: `verify`). Not built: a start that printed none ends with all 11 lit and the green line (`startup-lights-filled-in`)"
+    tag: "proposed:stat_startup_verify"
   - ceg: x_private:startup_phase
     use: display-only
-    type: "enum[INITIALIZING,LOADING_RUNTIME,PREPARING,VERIFYING,STARTING_SERVER,WAITING_SERVER,LOADING_SERVICES,CHECKING_CONFIG,FIRST_RUN_SETUP,AUTHENTICATING,WAITING_FOR_AGENT,READY,ERROR]"
-    example: "WAITING_SERVER"
-    renders: "WAITING FOR BACKEND — the phase word, teal; yellow at FIRST-TIME SETUP, green at READY, red at ERROR"
+    type: "enum[INITIALIZING,LOADING_RUNTIME,PREPARING,VERIFYING,STARTING_SERVER,LOADING_SERVICES,READY,ERROR]"
+    example: "LOADING_SERVICES"
+    renders: "LOADING SERVICES — the phase word of the start of CIRIS on this device, teal; green at READY, red at ERROR. In the language the screen is drawn in (not built: `phase-word-english`). What it reads after the start is open (§5)"
     tag: "proposed:txt_startup_phase"
+  - ceg: x_private:startup_status_line
+    use: display-only
+    type: string
+    example: "Checking setup status..."
+    renders: "one line under the lights saying what the app is doing now, in the language the screen is drawn in (not built for every line: `status-line-english`, `status-line-english-launch`)"
+    tag: "proposed:txt_startup_status"
   - ceg: x_private:client_mode
     use: display-only
     type: "enum[NODE,AGENT,unprobed]"
     example: "NODE"
-    renders: "on NODE the 22 cognitive-service lights are ABSENT, not zeroed — there is no brain to be 0/22 of"
-    tag: "proposed:row_startup_service_lights"
+    renders: "not drawn; it decides the service lights. On NODE they are ABSENT, not zeroed — there is no AI assistant to be 0/22 of. While the question is unanswered they are drawn if the runtime reported a count (§2.2: `gate`, `services`)"
   - ceg: x_private:startup_elapsed_seconds
     use: display-only
     type: int
@@ -108,36 +126,60 @@ fields:
     use: display-only
     type: bool
     example: true
-    renders: "not drawn; it is the branch — true routes to Login (or to Setup under the HA addon), false to the stored-token path"
-    tag: "proposed:txt_startup_setup_required"
+    renders: "not drawn; it is the branch — true (a device with no owner) leaves for the wizard, after the mesh-upgrade notice where the node reports one; false leaves for the session check (§2.2: `setup`)"
   - ceg: x_private:startup_already_serving
     use: display-only
     type: bool
     example: true
-    renders: "not drawn; it is the branch — true (the backend answered healthy on the FIRST check and this launch counted no lights) draws NO lights row and goes to READY at once; false is a start and draws them (§2.1)"
-    tag: "proposed:row_startup_lights"
+    renders: "not drawn; it is the branch — true (the backend answered healthy on the FIRST check and this launch counted no lights) draws NO lights row and goes to READY at once; false is a start and draws them (§2.1; §2.2: `runtime`)"
+  - ceg: x_private:startup_wiped_after_release_at
+    use: display-only
+    type: timestamp
+    example: "2026-12-01T09:30:00Z"
+    renders: "'This device was released by its previous owner and erased. Claim it with the new PIN.' Only that it happened; nothing of the former owner (§3). Where it is drawn is open (§5). Not built: `released-device-not-said`"
+    tag: "proposed:txt_startup_released"
   - ceg: x_private:startup_error
     use: display-only
     type: string
-    example: "Backend unreachable. Please restart the app."
-    renders: "ENGINE FAILED in red, the message, then Retry ABOVE the debug block — the control is above the fold, the diagnosis below it"
-    tag: "proposed:txt_startup_error"
+    example: "Timed out waiting for the services to start (0 of 22 online)."
+    renders: "'Engine Failed to Start' in red, the reason, then Retry ABOVE the diagnostics block — the control is above the fold, the diagnosis below it. The reason is the node's or the AI assistant's own where one was given, and says what did not answer where nothing did, in the person's language (not built for every reason: `error-reason-english`, `setup-failure-drawn-as-start-failure`)"
+    tag: txt_startup_error_reason
 ```
 
-**Only two tags on this screen are real**: `screen_startup`
-(`StartupScreen.kt:148`) and `btn_startup_retry` (`StartupScreen.kt:357`). The
-phase word, the elapsed counter, the prep lights, the service lights and the
-service count are all untagged, so every value this screen exists to show is
-`proposed:`. That is the honest state and it is also the gap: `screen_startup`
-exists because "/tree is empty" is indistinguishable from "nothing
-composed", and the same argument applies one level down — a harness can today
-assert that Startup composed, and nothing about what it says.
+**Ten tags on this screen are real**, all in `StartupScreen.kt`: the root
+`screen_startup` (line 165); under the error, `txt_startup_error_reason` (379),
+`txt_startup_error_hint` (387) and `btn_startup_retry` (394); and the two waits
+(`StartupNodeTags`, `StartupBrainTags`, lines 457-474): `startup_waiting_node`,
+`startup_node_unreachable`, `btn_startup_node_retry`, `startup_waiting_brain`,
+`startup_brain_unreachable`, `btn_startup_brain_retry`. The phase word, the
+elapsed counter, the status line (and the `[CONSOLIDATOR]` line the runtime
+prints, repeated under it while one is open), the language name, the prep,
+attestation and service lights and their counts are untagged, so those rows
+above are `proposed:` (`startup-lines-untagged`). `screen_startup` exists
+because "/tree is empty" is indistinguishable from "nothing composed", and the
+same argument applies one level down: a harness can today assert that Startup
+composed, that it is waiting on the node or on the kind-of-node question, and
+that it stopped with an error, and nothing about the phase, the counts or the
+status line. The tags §2.2 derives are the names the rows above use; the five
+old names (the root's, `screen_startup`, and the four of the two waits) map to
+them under `was:` and nothing is renamed now.
+
+**The phase word is the phase of the start, not of the launch.** The enum
+(`StartupPhase`, `StartupViewModel.kt:1092-1114`) declares thirteen members and
+eight are ever set. Nothing sets `WAITING_SERVER`, `CHECKING_CONFIG`,
+`FIRST_RUN_SETUP`, `AUTHENTICATING` or `WAITING_FOR_AGENT`, because the launch's
+later steps run inside an effect keyed on the phase, and changing the phase
+would cancel them (`CIRISApp.kt:2046`, `:2132`, `:2405`). So the word reads READY,
+in green, from the moment the start has answered: through the wait for the
+node, the kind-of-node question, the first-run check and the session check, and
+above the node's and the kind-of-node errors. What it should read there is open
+(§5).
 
 ```yaml csd:states
-populated: {tag: screen_startup, renders: "on a start: phase word, elapsed counter, prep lights, and — on AGENT — the 22 service lights with a count. Over a backend that was already serving (§2.1): phase word, elapsed counter and status line, and NO lights row — lit ones would be a count nobody made"}
-empty:     {tag: "proposed:txt_startup_no_services", renders: "NODE build: 'This node has no assistant services.' The 22-light row is absent rather than rendered at 0/22 — a zero is a score, an absence is a fact"}
-loading:   {tag: screen_startup, renders: "on a start: the lights counting up with NO error block and NO retry control — loading is this screen's normal state, which is why error must look different. There is no loading state over a backend that was already serving: nothing is loading"}
-error:     {tag: btn_startup_retry, renders: "'CIRIS engine failed to start', the message, Retry; plus proposed:txt_startup_error for the sentence"}
+populated: {tag: screen_startup, renders: "on a start: phase word, elapsed counter, the prep and attestation lights, and — where there is an AI assistant — its service lights. Over a backend that was already serving (§2.1): phase word, elapsed counter and status line, and NO lights row — lit ones would be a count nobody made"}
+empty:     {tag: screen_startup, renders: "there is no empty state: every read of this screen answers yes, no or a refusal, never a list. Where the node says there is no AI assistant the service lights are ABSENT rather than drawn at 0/22 — a zero is a score, an absence is a fact — and nothing is drawn in their place (§2.2: `services`)"}
+loading:   {tag: screen_startup, renders: "on a start: the lights counting up with NO error block and NO retry control — loading is this screen's normal state, which is why error must look different. Then one line at a time while the app waits for the node, asks what kind of node it is and asks whether it has an owner. There is no loading state for the start over a backend that was already serving: nothing is loading"}
+error:     {tag: btn_startup_retry, renders: "'Engine Failed to Start', the reason (txt_startup_error_reason) and Retry, for a start that failed. A first-run check that got no answer, or that the node refused, is the setup read's own error with Retry (§2.2). Today one with no answer is drawn as a failed start, title included, where nothing answers, and opens the wizard where the node answers its health; one the node refused opens the wizard (`setup-failure-drawn-as-start-failure`, `first-run-failure-read-as-fresh`, `setup-refusal-not-told-apart`). The wait for the node and the kind-of-node question each have an error of their own, with their own Retry (btn_startup_node_retry, btn_startup_brain_retry)"}
 ```
 
 `error` and `loading` are the pair that must not look alike here, not `error`
@@ -216,28 +258,341 @@ every launch, because Swift waits for the server before Compose loads. The
 lights rule also needs no lights counted, and the return needs a route the
 process held, which a new process does not have.
 
+### 2.2 The screen as a function of its inputs (CSD/5)
+
+Startup has no surface id (`surface: null`), so its tags take the flow id
+`startup` (`flow:` in `csd:view`). The blocks model the launch in the order the
+code asks (`StartupViewModel.startCIRIS`, then the
+`LaunchedEffect(phase, nodeWaitRetries)` of `CIRISApp.kt`):
+
+1. the start of CIRIS on this device (`runtime`);
+2. the wait for this device's node to answer (`node`);
+3. two questions asked of that node side by side: what kind of node it is
+   (`gate`), and whether it has an owner (`setup`, with `owner_seen`);
+4. the way out: the wizard (CSD-083), with the mesh-upgrade notice first where
+   the node says a 0.5.x mesh was reset (CSD-088), or the session check
+   (CSD-081 §4.2), which ends on Login, on home, or on the screen the person
+   was on (§2.1).
+
+**Each wait is one read.** The code asks `node`, `gate` and `setup` again and
+again until a deadline (`NodeBindWait`: 250 ms doubling to 2 s, for 90 s, or
+for the start-up budget where that is longer; the first-run check: every
+500 ms, 61 times). The model keeps one read for the whole wait: `pending` while
+it is being asked, `failed` when the deadline passed with no usable answer,
+`ok` on the first answer that settles it. Those are the code's own three states
+(`NodeWait.Idle`, `Waiting`, `TimedOut`). For `gate`, an answer that says an AI
+assistant is attached and has not answered the node yet
+(`data.agent = {folded: true, reachable: false}`) settles nothing: the read
+stays `pending` and is asked again, and past the deadline the error's last line
+is what the node said.
+
+**The session check is not modelled here.** Once the node has an owner, Startup
+stays drawn while the launch loads the kept session and asks the node about it
+(`GET /v1/auth/me`, `POST /v1/auth/refresh`, `POST /v1/auth/remember/session`;
+§3), and it leaves whatever the answers are. Which screen it leaves to is
+CSD-081 §4.2's rule, so the model has one way out for it (`to_session`), and
+those three routes are cited in §3 and are not writes of this card.
+
+**After the wizard.** Setup's last step returns to this screen while CIRIS
+restarts (`reconfiguring`, `CIRISApp.kt`). The same blocks describe it, with three
+differences the model does not hold. The wait for the node is the hold's own: it
+asks once a second for 240 s and draws no block, only the status line
+(`mobile.status_reconfiguring`). An owned node leaves for Login, because the
+restart ended the wizard's session. And the pass is drawn as the wizard's last
+step carried on, not as a cold start (`afterSetup`, `StartupScreen.kt`
+`AfterSetupHold`; decided on 2026-12-21, when the first-run footage cut from the
+wizard to two seconds of navy and back). That includes the wait before this
+screen opens, while the kind-of-node question is asked again (the Setup arm's
+hold, which `/screen` already reports as Startup). It is drawn on the person's
+ground, under the band the wizard's first and last steps draw, with the wizard's
+own words for the moment Apply is done (`mobile.setup_apply_title_done`,
+`mobile.setup_apply_done`), the app's loading mark and the same wait blocks. Its
+status line is drawn once the pass has run for four seconds, so a long wait says
+what it waits for and the usual pass of a second or two is not narrated. The
+navy, the phase word, the elapsed time and the lights are a cold start's: the
+navy continues the platform's launch window, and the lights would count a start
+this pass is not. The languages do not rotate in it: the wizard was read in the
+person's language, and the pass stays in it. Its time-out is `setup = failed`
+here, drawn as a launch's error, and its Retry starts the launch again. Under the
+Home Assistant add-on the app does not run the node: the `node` wait is skipped,
+and an owned node opens home directly. No fixture drives either.
+
+**The diagnostics block.** Under the error the screen draws the block Login and
+Interact also draw (`ui/components/DebugLogsBlock.kt`, `StartupScreen.kt:431`;
+nothing is drawn where the platform cannot make a bundle). The model keeps no
+state for it and names none of its four tags, as CSD-010 does not.
+
+```yaml csd:inputs
+context: []
+reads:
+  # The start of CIRIS on this device, as the platform runtime reports it (`StartupViewModel.startCIRIS`). It is no call of the
+  # shared API client: the progress is the backend's own console lines (the prep and verify steps, `[SERVICE n/m] STARTED`), and
+  # the wait ends when the platform's own liveness poll answers (`PythonRuntime.*.kt`: Android and iOS ask the node's
+  # GET /v1/system/health, or GET /health where the install has no AI assistant; desktop asks GET /v1/identity).
+  # `failed`: nothing answered in the runtime's time, the services did not come up in 60 s, or the backend ended its own start
+  # with a line that names no code.
+  # `kind`: `started` is a start that was shown and ended ready. `already_serving` is a backend that answered its first check with
+  # no light counted this launch (section 2.1). `refused` is the AI assistant ending its own start with a stable code on its
+  # console, `[FATAL_CODE] <code> key=value` (CIRISAgent 3.0.13 `ciris_engine/logic/utils/directory_setup.py:207-217`, the one
+  # code it prints), followed by the `[FATAL_EXIT]` that ends the wait. Only Android's shell prints that line
+  # (`apps/android/src/main/python/mobile_main.py:1336-1337`); elsewhere the same failure ends as `failed`, by the runtime's time.
+  # `prep`, `verify`, `services`: the runtime reported that count this launch. Over a backend that was already serving none was
+  # (`skipsStartupLights`, `StartupViewModel.kt:1081-1086`), which is the `where:`.
+  runtime:
+    via: local
+    of: []
+    carries:
+      kind: {type: enum, values: [started, already_serving, refused], keyed_on: fatal_code, reasons: [disk_space]}
+      prep: {type: bool, facet: data}
+      verify: {type: bool, facet: data}
+      services: {type: bool, facet: data}
+    where:
+      - "runtime.kind != already_serving or not (runtime.prep or runtime.verify or runtime.services)"
+  # GET /v1/system/health on this device's own node, asked until anything answers (`awaitNodeBound`, `isNodeReachable`; any HTTP
+  # response counts, `CIRISApiClient.isEndpointAnswering`). Where the install has no AI assistant the path is the node's
+  # GET /health. CIRISServer 0.7.5 `src/health.rs:609-614` serves both with no session.
+  node:
+    via: {verb: GET, path: /v1/system/health}
+    of: []
+  # GET /v1/system/health on this device's own node, read for what kind of node it is (`probeGateOnce`, `getNodeHealth`). The node
+  # answers 200 with `data.agent = {folded, reachable}` (CIRISServer 0.7.5 `src/health.rs:217-266`): no AI assistant attached; one
+  # attached and answering; or one attached that did not answer the node within 3 s, which is asked again and is `pending` here.
+  # `agent`: the AI assistant's screens apply (`ClientMode.AGENT`): one is attached, answering and set up. Only the AI assistant
+  # can say it is set up; the app asks the node's GET /v1/setup/status instead, which the node answers itself about its own
+  # owner (`assistant-setup-asked-of-node`).
+  gate:
+    via: {verb: GET, path: /v1/system/health}
+    of: []
+    carries:
+      agent: {type: bool, facet: data}
+  # GET /v1/setup/status on this device's own node (`checkFirstRunStatus`). CIRISServer 0.7.5 `src/auth/bootstrap.rs:1776-1819`
+  # answers 200 `{data: {is_first_run, setup_required, config_exists, ...}}` to a caller on the device itself, and
+  # `src/auth/loopback.rs:44-55` answers any other caller 403 `{error, reason_id: auth.loopback_only}` (`src/auth/refusal.rs:67-71`).
+  # The node serves this route itself: an AI assistant's route of the same name is never reached through it (`src/proxy.rs:351`,
+  # `:397-408`). `kind`: `first_run` is a node with no owner; `owned` is a node with one, by this answer or by `owner` in
+  # GET /v1/setup/owned-nodes; `refused` is that 403, which the app does not tell apart today (`setup-refusal-not-told-apart`).
+  # `prior_mesh`: the answer carries `prior_mesh` (a 0.5.x mesh was reset on this device and setup has not completed since,
+  # `src/prior_mesh.rs:279-291`). The handler sends it whatever `is_first_run` says. The app reads it with a second GET of the
+  # same route (`priorMesh`, `CIRISApp.kt:2194-2197`), and a failed second read draws no notice (CSD-088).
+  setup:
+    via: {verb: GET, path: /v1/setup/status}
+    of: []
+    carries:
+      kind: {type: enum, values: [first_run, owned, refused], keyed_on: reason_id, reasons: [auth.loopback_only]}
+      prior_mesh: {type: bool, facet: data}
+    where:
+      - "setup.kind != refused or not setup.prior_mesh"
+  # GET /v1/setup/owned-nodes on this device's own node, asked beside `setup` (`probeNodeOwnership`): `owner` is the owner on
+  # record, absent on a node nobody has claimed (CIRISServer 0.7.5 `src/auth/bootstrap.rs:1753-1770`, 200 always, behind the same
+  # 403). Nothing is drawn from it by name; what it says is part of `setup.kind`.
+  owner_seen:
+    via: {verb: GET, path: /v1/setup/owned-nodes}
+    of: []
+defs:
+  # CIRIS is serving on this device: a start that ended ready, or a backend that was already serving.
+  up: "runtime = ok and runtime.kind != refused"
+  # The node has said there is no AI assistant to draw for.
+  no_agent: "gate = ok and not gate.agent"
+  # The error block is drawn: its title, the reason, Retry and the diagnostics block.
+  stopped: "runtime = failed or (runtime = ok and runtime.kind = refused) or setup = failed or (setup = ok and setup.kind = refused)"
+```
+
+```yaml csd:view
+kotlin:
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StartupScreen.kt
+flow: startup
+instances:
+  # The screen root is a shell tag (`screen_startup`, the one tag every launch draws). It is listed so the scan accounts for it;
+  # its derived name is `card_startup_page`, and the old name stands under `was:` until the rename.
+  - {id: page, primitive: CardShell, was: screen_startup}
+  # The phase word, the seconds since the start, and the status line. Always drawn.
+  - {id: phase, primitive: FieldRow}
+  - {id: elapsed, primitive: FieldRow}
+  - {id: status, primitive: FieldRow}
+  # The name of the language the screen is drawn in, until the start has settled, while the screen turns through the languages
+  # (`!phase.settled`: drawn before the start is asked too).
+  - {id: language, primitive: FieldRow, present: "runtime = idle or runtime = pending"}
+  # The start. While it is pending, the three rows of lights and their labels are its progress: each lit light is one line the
+  # runtime printed, against a total the app knows (8, 11, and the runtime's own m of `[SERVICE n/m]`). `error` and `refused` are
+  # the error block: the title, `error_reason`, Retry, and under them the diagnostics block. `populated` is READY.
+  - id: runtime
+    primitive: StateBlock
+    of: runtime
+    states:
+      idle:          "runtime = idle"
+      loading_known: "runtime = pending"
+      error:         "runtime = failed"
+      refused:       "runtime = ok and runtime.kind = refused"
+      populated:     up
+  # The counts that stay on screen once the start has answered. Each is drawn only when the runtime reported it (L4), so none is
+  # drawn over a backend that was already serving. `services` counts the AI assistant's services, and is not drawn once the node
+  # has said there is none to draw for.
+  - {id: prep, primitive: Metric, of: runtime, present: "up and runtime.prep", shown: "up and runtime.prep", sent: runtime.prep}
+  - {id: verify, primitive: Metric, of: runtime, present: "up and runtime.verify", shown: "up and runtime.verify", sent: runtime.verify}
+  - {id: services, primitive: Metric, of: runtime, present: "up and runtime.services and not no_agent", shown: "up and runtime.services and not no_agent", sent: runtime.services}
+  # Waiting for this device's node, and no answer by the deadline (`NodeWaitBlock`). The waiting words are the status line, with
+  # a tag a runner can read; the error says where the app asked and for how long, with Retry.
+  - id: node
+    primitive: StateBlock
+    of: node
+    present: "node = pending or node = failed"
+    states:
+      loading: "node = pending"
+      error:   "node = failed"
+    was: {loading: startup_waiting_node, error: startup_node_unreachable}
+  # Asking what kind of node this is (`BrainWaitBlock`): a line while it is asked, and past the deadline an error with Retry that
+  # says no usable answer came, with what the node last said under it.
+  - id: brain
+    primitive: StateBlock
+    of: gate
+    present: "gate = pending or gate = failed"
+    states:
+      loading: "gate = pending"
+      error:   "gate = failed"
+    was: {loading: startup_waiting_brain, error: startup_brain_unreachable}
+  # Asking whether this device has an owner. `loading` is the status line; `error` and `refused` are the error block.
+  - id: setup
+    primitive: StateBlock
+    of: setup
+    present: "setup = pending or setup = failed or (setup = ok and setup.kind = refused)"
+    states:
+      loading: "setup = pending"
+      error:   "setup = failed"
+      refused: "setup = ok and setup.kind = refused"
+  # The reason under the error's title: the node's or the AI assistant's own reason where one was given, and what did not answer
+  # where nothing did. The hint is drawn for a reason that has one (out of storage: what to free, then Retry).
+  - {id: error_reason, primitive: FieldRow, present: stopped}
+  - {id: error_hint, primitive: FieldRow, of: runtime, present: "runtime = ok and runtime.kind = refused"}
+```
+
+```yaml csd:acts
+acts:
+  # The screen starts CIRIS itself when it is first drawn (`StartupScreen.kt:140-144`). Not a control.
+  - {id: start, present: "runtime = idle", effect: [{ask: runtime}]}
+  # Once CIRIS is serving, the app waits for this device's node (`awaitNodeBound`). Not a control.
+  - {id: bind, present: "up and node = idle", effect: [{ask: node}]}
+  # The node answered: what kind of node it is, and whether it has an owner, are asked. Not controls.
+  - {id: probe, present: "node = ok and gate = idle", effect: [{ask: gate}]}
+  - {id: check, present: "node = ok and setup = idle", effect: [{ask: setup}, {ask: owner_seen}]}
+  # Retry under the error: the whole launch again (`StartupViewModel.retry`), so every later answer is let go. The view model
+  # keeps the last kind-of-node answer until the probe answers again (`retry-keeps-gate`).
+  - {id: retry, present: stopped, effect: [{drop: [node, gate, setup, owner_seen]}, {ask: runtime}]}
+  # Retry on the node's error: the wait again (`retryNodeWait`).
+  - {id: node_retry, present: "node = failed", effect: [{ask: node}]}
+  # Retry on the kind-of-node error: the question again (`retryBrainProbe`).
+  - {id: brain_retry, present: "gate = failed", effect: [{ask: gate}]}
+  # The ways out. None is a control: the app leaves by itself once the answers are in.
+  # A device with no owner whose node says a 0.5.x mesh was reset: the notice first (CSD-088), whatever the kind-of-node answer.
+  - {id: to_notice, present: "setup = ok and setup.kind = first_run and setup.prior_mesh", effect: [{leave: true}]}
+  # A device with no owner: the wizard (CSD-083). It is not opened until the kind-of-node answer is in, because its steps depend
+  # on it (`composedScreen`, `ComposedScreen.kt`); until then this screen stays drawn, after the notice too.
+  - {id: to_setup, present: "setup = ok and setup.kind = first_run and gate = ok", effect: [{leave: true}]}
+  # A device with an owner: the session check, which ends on Login, on home, on home with the sign-in sheet, or on the screen the
+  # person was on (CSD-081 section 4.2; section 2.1 here).
+  - {id: to_session, present: "setup = ok and setup.kind = owned", effect: [{leave: true}]}
+```
+
+**Where the code does not draw this yet.** Each entry is checked against the
+Kotlin by `packaging/check_csd_code_gaps.py`. All of it was read from source
+(this tree, CIRISServer 0.7.5, CIRISAgent 3.0.13-stable); none of it was
+observed on a node.
+
+```yaml csd:code_gaps
+- id: startup-lights-filled-in
+  card: 'each light is a line the runtime printed, and a count is drawn only where the runtime reported it (L4; section 2.2: `prep`, `verify`, `services`)'
+  code: 'two fallbacks fill the counts in. Once the backend answers, a prep or verify count still at 0 is set to its total; then `showReadyAndComplete` sets prep and verify to their totals and, where no service was counted, lights every service light at once. A start that printed nothing ends on 8 of 8, 11 of 11, ''Platform Attestation Complete'' in green and every service lit'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/StartupViewModel.kt
+  open_while: 'ALL LIGHTS AT ONCE|FALLBACK: verify was 0|Ensure all lights are populated'
+- id: service-lights-without-count
+  card: 'the service lights are drawn only where the runtime reported a count this launch, and not once the node has said there is no AI assistant (section 2.2: `services`)'
+  code: 'the grid is drawn whenever the kind-of-node answer is not NODE, no answer yet included, whatever was counted: dark where no service printed its line, or lit by the fallback of `startup-lights-filled-in`. Two runtimes report a count the client made: the web build a constant 22 of 22 (`PythonRuntime.wasmJs.kt:35`), desktop 1 of 1 once the node answers (`PythonRuntime.desktop.kt:618-627`)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StartupScreen.kt
+  open_while: 'showServiceLights = showLights && clientMode\?\.isNode != true$'
+- id: services-wait-unbounded
+  card: 'the start is `failed` when the services did not come up in 60 s: the error block with Retry (section 2.2: `runtime`)'
+  code: 'while a `[CONSOLIDATOR]` line is open the 60 s limit does not apply. A runtime that stops before it prints the end of its consolidation, and does not answer health again, keeps the screen counting with no error and no Retry'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/StartupViewModel.kt
+  open_while: 'attempts < maxAttempts \|\| _consolidatorStatus\.value != null'
+- id: error-reason-english
+  card: 'the reason under the error''s title is in the person''s language: the node''s or the AI assistant''s own where one was given, what did not answer where nothing did'
+  code: 'a cause with no stable code (`StartupError.Raw`) has no localized text, so its English detail is drawn as it came: the runtime''s exception (desktop: ''Cannot connect to CIRIS server at <url>. Please ensure the server is running.''; iOS: ''Server not responding at <url> after 60s''), a `[FATAL]` line, or a literal of the launch'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/StartupError.kt
+  open_while: 'is StartupError\.Raw -> null'
+- id: retry-keeps-gate
+  card: 'Retry lets every later answer go, the kind-of-node answer included (section 2.2: `retry`)'
+  code: '`StartupViewModel.retry` resets the start and keeps `clientMode`: after a NODE answer, the restarted start draws no service lights until the probe answers again'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/StartupViewModel.kt
+  open_until: 'fun retry\(\) \{[^}]*(_clientMode\.value = null|setClientMode\(null\))'
+- id: assistant-setup-asked-of-node
+  card: 'the kind-of-node answer is an AI assistant (`gate.agent`) when one is attached, answering and set up, and only the AI assistant can say it is set up'
+  code: '`brainUnconfigured` is `setup_required && !has_env_file` from GET /v1/setup/status on the node''s base, and the node answers that route itself, about its own owner (CIRISServer 0.7.5 `src/auth/bootstrap.rs:1776-1819`; `src/proxy.rs:351` and `:397-408` hold that the AI assistant''s route of that name is not reached). So the value is the node''s first-run flag: a claimed node whose AI assistant still needs its wizard is drawn as an AI assistant, and an unclaimed one as having none, whatever the AI assistant would say. `NodeRoutes.TABLE` lists the route as the AI assistant''s, forwarded'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
+  open_while: 'val s = apiClient\.getSetupStatus\(\)\.data\s+s\.setup_required && !s\.has_env_file'
+- id: setup-refusal-not-told-apart
+  card: 'a setup read the node refuses (403 `auth.loopback_only`: it answers that route only to a caller on the device itself) is `setup.kind = refused`: the error block with the node''s own reason, which the bundle carries as `auth.loopback_only`, and Retry (section 2.2)'
+  code: 'the refusal is not told apart from no answer. `getSetupStatus` reads the 403 body as no data and throws; the first-run check asks again for 30 s (at once where the backend is the node alone) and then, because the node answers its health, asks `probeNodeOwnership`, which reads its own two refused reads as FRESH. The wizard opens for a device whose node would not say whether it has an owner'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StartupScreen.kt
+  open_until: 'state_startup_setup__refused'
+- id: first-run-failure-read-as-fresh
+  card: 'a first-run check with no usable answer by its deadline is `setup = failed`: the error block with Retry (section 2.2)'
+  code: 'where the node answers its health and the setup read keeps failing, `checkFirstRunStatus` ends by asking `probeNodeOwnership`, whose failed reads make FRESH (`nodeOwnershipFrom(null, null)`), logs ''treating as first-run'' and returns true: the wizard opens instead of the error'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
+  open_while: 'treating as first-run'
+- id: setup-failure-drawn-as-start-failure
+  card: 'a first-run check with no answer stops the launch with the error block, whose reason says what did not answer, in the person''s language, with Retry (section 2.2: `setup`, `error_reason`)'
+  code: 'the reason is the English line ''Backend unreachable. Please restart the app.'', which tells the person to restart the app beside a Retry, under the title ''Engine Failed to Start'' and with the lights turned red, though the start had finished. The bundle has no line for this failure'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
+  open_while: 'onErrorDetected\("Backend unreachable'
+- id: status-line-english
+  card: 'the status line is in the language the screen is drawn in'
+  code: 'the start writes English literals to it: ''Python ready'', ''Connected to CIRIS'', ''<n> / <m> services'', ''Setup required'', ''Preparing environment... <n>/8'', ''Attestation: Level <l> (<p>/<t> checks)'' and others; the rest are bundle strings'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/StartupViewModel.kt
+  open_while: '_statusMessage\.value = "'
+- id: status-line-english-launch
+  card: 'the status line is in the language the screen is drawn in'
+  code: 'the launch''s session step writes English literals to it: ''Token load timeout!'', ''Token exchange complete'', ''Token verified OK'', ''Refreshing... <n>s'', ''Running in limited mode (no LLM)'', ''No stored token, login required'', and error lines that end in the first 30 characters of an exception'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
+  open_while: 'startupViewModel\.setStatus\("'
+- id: phase-word-english
+  card: 'the phase word is in the language the screen is drawn in'
+  code: 'it is `StartupPhase.displayName`, one English word or phrase per phase (''LOADING SERVICES'', ''READY'', ''ERROR''), drawn as it is'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StartupScreen.kt
+  open_while: 'text = phase\.displayName'
+- id: startup-lines-untagged
+  card: 'the phase word, the elapsed counter, the status line, the language name and the three counts each carry the tag section 2.2 derives: `txt_startup_phase`, `txt_startup_elapsed`, `txt_startup_status`, `txt_startup_language`, `stat_startup_prep`, `stat_startup_verify`, `stat_startup_services`'
+  code: 'none of them is tagged: a runner can read that Startup composed, that it waits on the node or on the kind-of-node question, and that it stopped with an error, and nothing about the phase, the counts or the status line'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StartupScreen.kt
+  open_until: '\A(?=[\s\S]*txt_startup_phase)(?=[\s\S]*txt_startup_elapsed)(?=[\s\S]*txt_startup_status)(?=[\s\S]*txt_startup_language)(?=[\s\S]*stat_startup_prep)(?=[\s\S]*stat_startup_verify)(?=[\s\S]*stat_startup_services)'
+- id: released-device-not-said
+  card: 'after a release, while the node is unclaimed, GET /v1/setup/status carries `wiped_after_release_at` and the person is told that the device was released by its previous owner and erased (section 3)'
+  code: 'no Kotlin reads the field, which CIRISServer 0.7.5 sends (`src/auth/bootstrap.rs:1802-1808`), and the bundle has no string for the sentence'
+  where: client/shared/src/commonMain/kotlin/**/*.kt
+  open_until: 'wiped_after_release_at|wipedAfterReleaseAt'
+  blocked_on: 'section 5: where the sentence is drawn'
+```
+
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |
 |---|---|---|---|
 | liveness + service map + `data.agent.{folded,reachable}` | `GET /v1/system/health` | CIRISServer (`src/health.rs`, 0.5.168+) | live |
 | `ClientMode` (NODE / AGENT / undetermined) | derived from the above, `models/ClientMode.kt` | CIRISClient | live |
-| the node's own health, never enriched | `GET /v1/health` | CIRISServer `src/health.rs:585` — deliberately node-only (`:573-575`) and the boot drift-witness for the contract hashes it serves (`:563-565`) | live, **not called, correctly**: it cannot answer the folded question, which is why `getNodeHealth` moved to `/v1/system/health` (`CIRISApiClient.kt:6098-6103`, CIRISServer#390). The comments on the node-vs-agent gate (`CIRISApp.kt`) and on `clientMode` / `setClientMode` (`StartupViewModel.kt`) name `/v1/system/health` |
-| boot progress, as the agent reports it | `GET /v1/system/startup-status` | CIRISAgent `routes/system/health.py:947` | live, **not called** — Startup counts services from the backend's console lines (`[SERVICE n/m]`, `StartupViewModel.kt:180`), from `service_status.json` on iOS with `/v1/telemetry/unified` as its fallback (`PythonRuntime.ios.kt:230, 313-318`), and as one pseudo-service on a node (`PythonRuntime.desktop.kt:683-689`). `PythonRuntime.ios.kt:313`'s comment says this route is polled; it is not (platform source, reported). It is the agent's own answer to "how far along am I" |
-| is setup still required | `GET /v1/setup/status` | **both**: CIRISAgent `routes/setup/status.py:45` and CIRISServer `src/auth/bootstrap.rs` | live on the agent; **loopback-only on the node** (`src/auth/loopback.rs:44`, 403 off-host) |
-| "the node answers, so setup is done" | node reachability probe on `:4243` | CIRISClient | live — `CIRISApp.kt:5051-5078` stops asking `:8080` after the run-without-AI hand-off (CIRISClient#48, **CLOSED**) |
+| the node's own health, never enriched | `GET /v1/health` | CIRISServer 0.7.5 `src/health.rs:610` — deliberately node-only (`:598-600`) and the boot drift-witness for the contract hashes it serves (`:584-590`) | live, **not called, correctly**: it cannot answer the folded question, which is why `getNodeHealth` moved to `/v1/system/health` (`CIRISApiClient.kt:9165-9176`, CIRISServer#390). The comments on the node-vs-agent gate (`CIRISApp.kt`) and on `clientMode` / `setClientMode` (`StartupViewModel.kt`) name `/v1/system/health` |
+| boot progress, as the agent reports it | `GET /v1/system/startup-status` | CIRISAgent 3.0.13 `routes/system/health.py:1023` | live, **not called** — Startup counts services from the backend's console lines (`[SERVICE n/m]`, `StartupViewModel.kt:422`), from `service_status.json` on iOS with `/v1/telemetry/unified` as its fallback (`PythonRuntime.ios.kt:205-218`), and on desktop as one pseudo-service once the node answers (`PythonRuntime.desktop.kt:618-627`). `PythonRuntime.ios.kt:301`'s comment says this route is polled; it is not (`:306` reads the file). It is the agent's own answer to "how far along am I" |
+| is setup still required | `GET /v1/setup/status` | CIRISServer 0.7.5 `src/auth/bootstrap.rs:1776-1819`, served by the node itself: the agent's route of that name (CIRISAgent 3.0.13 `routes/setup/status.py:46-47`) is not reached through the node (`src/proxy.rs:351`, `:397-408`) | live; **loopback-only** (`src/auth/loopback.rs:44-55`, 403 `auth.loopback_only` to a caller off the device) |
+| whether the node has an owner | `GET /v1/setup/owned-nodes`, then `GET /v1/setup/status` | CIRISServer 0.7.5 `src/auth/bootstrap.rs:1753-1771`; asked by CIRISClient `probeNodeOwnership` (`CIRISApp.kt:7020-7042`) | live. Where the backend is the node alone (after the run-without-AI hand-off, CIRISClient#48, closed), answering is not owned: the check asks these two and a node with no owner (FRESH) is a first run (`CIRISApp.kt:6802-6837`). Two refused or failed reads make FRESH too (`first-run-failure-read-as-fresh`, `setup-refusal-not-told-apart`) |
 
-**Two upstream defects land on this screen.**
-`CIRIS_FORCE_FIRST_RUN` is re-read on every `/v1/setup/status` call, so
-`setup_required` never clears and Startup re-opens the wizard in a loop —
-**CIRISAgent#1195**, five rounds observed. And a client that did not launch the
-node guesses `<home>/claim_pin` because the AGENT's status does not declare it
-(the NODE does: `claim_pin_file` is a response field at
-`CIRISServer src/auth/bootstrap.rs:1352`, populated `:1418-1436`, and `:1426`
-says "the wizard reads claim_pin_file to locate the 0600 PIN file" — so #1196 is
-CIRISAgent-only, with zero `claim_pin` hits in `routes/setup/status.py` on `main`) —
-**CIRISAgent#1196**; it does not break Startup, but it is the reason the claim
-this screen hands off to silently skips.
+**Two upstream defects were reported against this screen, and at these
+versions neither reaches it.** `CIRIS_FORCE_FIRST_RUN` is still read on every
+first-run check of the agent (CIRISAgent 3.0.13
+`ciris_engine/logic/setup/first_run.py:178-182`, **CIRISAgent#1195**), but
+Startup asks the node's own `/v1/setup/status`, which the node answers from
+whether it has an owner. And the agent's status now declares the claim PIN file
+(`routes/setup/status.py:84`, `claim_pin_file`; **CIRISAgent#1196**), as the
+node's does (`src/auth/bootstrap.rs:1634`, set at `:1782-1786`; `:1790` says
+"the wizard reads claim_pin_file to locate the 0600 PIN file"). This is what
+the source at those versions does; whether either issue is closed was not
+checked.
 
 **Why this card and CSD-084 overlap 100% on routes.** The route map pairs them
 because both cite `/v1/system/health` and `/v1/setup/status`. The probe is
@@ -255,12 +610,18 @@ sites; the heuristic's miss is the checker's, not a missing call.
 **A released device.** When a release of this device lands (CSD-037,
 CSD-095), its node writes `released.json` in its home and stops; at its next
 boot it erases its data, keys and identity and comes back as a brand-new node,
-with a new NodeCode and claim PIN (CIRISServer `feat/release-by-roster-quorum`,
-unreleased). Between the stop and the restart nothing answers, and Startup
-shows its ordinary not-answering state. After the restart, `GET /v1/setup/status`
-carries `data.wiped_after_release_at` (RFC 3339, only when, nothing of the
-former owner) while the node is unclaimed, and Startup says: "This device was
-released by its previous owner and erased. Claim it with the new PIN."
+with a new NodeCode and claim PIN (CIRISServer 0.7.5 `src/device_release.rs`:
+the marker at `:41`, `wipe_if_released` at `:237`). Between the stop and the
+restart nothing answers, and Startup shows its ordinary not-answering state.
+After the restart, `GET /v1/setup/status` carries `data.wiped_after_release_at`
+(only when, nothing of the former owner) while the node is unclaimed
+(`src/auth/bootstrap.rs:1802-1808`, `device_release::wiped_at` at `:51`), and
+the person is told: "This device was released by its previous owner and
+erased. Claim it with the new PIN." The client reads none of it and the bundle
+has no string for it (`released-device-not-said`). Where the sentence is drawn
+is open (§5): Startup leaves for the wizard as soon as that answer is in, and
+the server's own doc gives it to "the first-run screen"
+(`src/device_release.rs:43-47`).
 
 **The session a launch opens (CIRISClient#436).** Where the person signs in
 once, Startup's token step is: the stored session; when it is missing or the
@@ -322,7 +683,8 @@ expect:
   absent: [btn_startup_retry]
 ```
 
-Cold start with the backend down for longer than the 60 × 500 ms budget.
+Cold start with the backend down for longer than the runtime's own wait
+(`runtime = failed`, §2.2).
 
 ```yaml
 expect:
@@ -331,8 +693,8 @@ expect:
 ```
 
 Press `btn_startup_retry` with the backend now up → the error block clears and
-the phase advances; the screen leaves for `Login` (or `Setup` under the HA
-addon) without a further press.
+the phase advances; the screen leaves without a further press, by one of the
+ways out of §2.2 (`to_notice`, `to_setup` or `to_session`).
 
 A screen recreated while the process lived, the backend already serving and
 the session open (§2.1).
@@ -349,8 +711,9 @@ the person was on.
 
 ## 5. QA plan
 
-**Platforms.** All five. Startup is the first screen on every one of them and
-`screen_startup` is what `wait_for_ui` keys off (`testing/gate/session_fixture.py:145`).
+**Platforms.** All five. Startup is the first screen on every one of them.
+`wait_for_ui` (`testing/driver.py:346`) waits for a tree that is not empty,
+and while Startup counts, `screen_startup` is the one element that makes it so.
 
 **Not tested here.** The phase sequence (untagged — a flow can assert arrival at
 Startup and nothing about what it says); the prep and service lights (untagged);
@@ -369,8 +732,25 @@ it was before background, and never Startup for longer than the session
 check": a process identity alone passed in the reported case while the person
 saw a restart. **Ask (CIRISHarness)**: that step, on Android.
 
+**Open, and this card's owner decides (the client lead, CIRISClient).**
+
+- **What the phase word reads after the start.** It is the phase of the
+  start, and nothing can change it later without cancelling the launch's
+  effect (§2), so it reads READY in green through the wait for the node, the
+  kind-of-node question and the first-run and session checks, and above the
+  node's and the kind-of-node errors. A green READY over an error is two
+  states at once.
+- **Where the released-device sentence is drawn** (§3). Startup leaves for
+  the wizard the moment the first-run answer is in (`to_setup`), so a line
+  drawn here is on screen for no time. The wizard's first step (CSD-083) is
+  the other place, and that card's owner decides with this one's.
+- **What a refused setup read offers besides Retry.** The node refuses that
+  read for as long as the app is not on its device, so Retry gets the same
+  refusal. The way to change the node is CSD-084's, and Startup does not open
+  it.
+
 **What is still open, and it is not in this document.** `flow_only:` has a
-second source that disagrees with it. `EpistemicNav.kt:395` lists five ids —
+second source that disagrees with it. `ui/nav/EpistemicNav.kt:431` lists five ids —
 `startup`, `login`, `setup`, `server-connection`, `accord-ceremony` — and its
 KDoc calls it "a single authoritative inventory for the no-orphans test in
 `CirclesNavTest`". It is not: `ClaimNode`, `AddFederationId` and `VerifyAgent`

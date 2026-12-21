@@ -1,0 +1,284 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-109",
+ "surface": "contacts",
+ "registry_draft": 7,
+ "distinct_states": 229,
+ "context": [],
+ "locals": {
+  "show_ignored": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "accepted",
+    "held",
+    "ignored",
+    "unignored",
+    "accept_refused",
+    "accept_failed",
+    "ignore_refused",
+    "ignore_failed",
+    "unignore_refused",
+    "unignore_failed"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "requests": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "not_served"
+     ],
+     "keyed_on": "reason_id",
+     "served_by": "node"
+    },
+    "waiting": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "ignored": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "ignorable": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "requests.kind = listed or not requests.waiting",
+    "requests.kind = listed or not requests.ignored",
+    "requests.waiting or not requests.ignorable"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/contacts/requests"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "has_list": "requests = ok and requests.kind = listed",
+  "has_waiting": "has_list and requests.waiting",
+  "has_ignored": "has_list and requests.ignored",
+  "ignored_open": "has_ignored and show_ignored",
+  "can_ignore": "has_waiting and requests.ignorable"
+ },
+ "writes": {
+  "accept": {
+   "family": "identity:occurrence",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "request_accept",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_contacts_request_accept",
+      "fact_1": "sheet_contacts_request_accept__fact_1",
+      "fact_2": "sheet_contacts_request_accept__fact_2",
+      "fact_3": "sheet_contacts_request_accept__fact_3",
+      "note": "sheet_contacts_request_accept__note",
+      "confirm": "sheet_contacts_request_accept__confirm",
+      "cancel": "sheet_contacts_request_accept__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "has_waiting",
+     "opened_by": [
+      {
+       "id": "request_accept_open",
+       "present": "has_waiting",
+       "enabled": null,
+       "per": "request",
+       "tags": {
+        "root": "btn_contacts_request_accept_open.<request>"
+       }
+      }
+     ]
+    }
+   ],
+   "observed_by": "requests.waiting",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/contacts"
+   }
+  },
+  "ignore": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "request_ignore",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_contacts_request_ignore.<request>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "can_ignore",
+     "enabled": null,
+     "per": "request"
+    }
+   ],
+   "observed_by": "requests.ignored",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/contacts/requests/{}/ignore"
+   }
+  },
+  "unignore": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "request_unignore",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_contacts_request_unignore.<ignored>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "ignored_open",
+     "enabled": null,
+     "per": "ignored"
+    }
+   ],
+   "observed_by": "requests.waiting",
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/contacts/requests/{}/ignore"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "requests",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "requests"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_contacts_requests",
+    "idle": "state_contacts_requests__idle",
+    "loading": "state_contacts_requests__loading",
+    "error": "state_contacts_requests__error",
+    "refused": "state_contacts_requests__refused",
+    "not_on_this_node": "state_contacts_requests__not_on_this_node",
+    "empty": "state_contacts_requests__empty",
+    "populated": "state_contacts_requests__populated"
+   },
+   "states": {
+    "idle": "requests = idle",
+    "loading": "requests = pending",
+    "error": "requests = failed",
+    "refused": "requests = ok and requests.kind = refused",
+    "not_on_this_node": "requests = ok and requests.kind = not_served",
+    "empty": "has_list and not requests.waiting",
+    "populated": "has_waiting"
+   }
+  },
+  {
+   "id": "request",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "requests"
+   },
+   "per": "request",
+   "present": "has_waiting",
+   "tags": {
+    "root": "row_contacts_request.<request>"
+   }
+  },
+  {
+   "id": "requests_ignored",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "requests"
+   },
+   "per": null,
+   "present": "ignored_open",
+   "tags": {
+    "root": "card_contacts_requests_ignored"
+   }
+  },
+  {
+   "id": "request_ignored",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "requests"
+   },
+   "per": "ignored",
+   "present": "ignored_open",
+   "tags": {
+    "root": "row_contacts_request_ignored.<ignored>"
+   }
+  },
+  {
+   "id": "request_notice",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "result = accepted or result = held or result = ignored or result = unignored",
+   "tags": {
+    "root": "txt_contacts_request_notice"
+   }
+  },
+  {
+   "id": "request_refusal",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "result = accept_refused or result = ignore_refused or result = unignore_refused",
+   "tags": {
+    "root": "txt_contacts_request_refusal"
+   }
+  },
+  {
+   "id": "request_not_known",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "result = accept_failed or result = ignore_failed or result = unignore_failed",
+   "tags": {
+    "root": "txt_contacts_request_not_known"
+   }
+  }
+ ]
+}
