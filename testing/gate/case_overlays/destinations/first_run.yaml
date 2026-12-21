@@ -163,12 +163,21 @@ wire:
         - {carries: {kind: joined, phase: waiting, code: true, person: true, node: none}, status: 200,
            body: {state: waiting_for_owner, digits: ["482", "913"], words: [harbor, lantern, quartz], person: case-proxy-person}}
 
+# `ends_on:` is where the person lands, waited for after the plan's last step and before the `end` still is taken
+# (ciris-harness first_run `_land`). The plan's last step is Apply's own act or the node's answer, while the app is
+# still on its way to the shell: on Windows, macOS and Android the `end` still was taken on Startup ("LOADING
+# SERVICES"), while iOS, which is quicker there, ended on Chats (CIRISAgent runs 50667551922 and 50675152654). The tag
+# is the stop, which the signed-in shell's top bar draws in every destination under BOTH shells (CSD-145, CSD-149:
+# "always on screen ... in the same place in every destination"; `CirclesNav.STOP_TAG` in DestinationsShell.kt and
+# CirclesShell.kt), so a leg under `CIRIS_VARIANT_SHELL=circles` lands as one under the destinations shell does. A
+# destination tag (`destination_chats`) is drawn by the destinations shell only.
 destinations:
   new_id:
     says: "a new CIRIS ID: this device's node has an owner, the person who ran the wizard, 18 or over, and no assistant runs"
     from: {CSD-083: [{mode: node}, {mode: agent}]}
     answers: {age: adult}
     ends: "path = new and claim_result = done and not unclaimed_finish and (mode = node or (want = no and agent_result = done))"
+    ends_on: &lands_on_shell {tag: btn_stop_everything, says: "the signed-in shell: its top bar, with the stop, is drawn"}
     holds: &owned
       - {read: GET /v1/setup/status, pick: data.setup_required, is: false, says: "the node is no longer first-run"}
       - {read: GET /v1/setup/owned-nodes, pick: owner, is_not: null, says: "the node names its owner"}
@@ -198,6 +207,7 @@ destinations:
     # answers whatever provider and key the wizard wrote; the provider picked here only has to let Next go on.
     answers: {age: adult, want: "yes"}
     ends: "path = new and claim_result = done and not unclaimed_finish and want = yes and agent_result = done"
+    ends_on: *lands_on_shell
     holds:
       - {read: GET /v1/setup/status, pick: data.setup_required, is: false, says: "the node is no longer first-run"}
       - {read: GET /v1/setup/owned-nodes, pick: owner, is_not: null, says: "the node names its owner"}
@@ -229,6 +239,7 @@ destinations:
         send: [done]
         join: [{kind: resting}, {kind: joined, phase: waiting, code: true, person: true}]
     ends: "path = existing and claim_result = done and session_result = done and (mode = node or agent_result = done)"
+    ends_on: *lands_on_shell
     takes_text: [contact, name]
     holds:
       - {read: GET /v1/setup/add-device, pick: state, is: seated, says: "the join seated"}
