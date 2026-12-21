@@ -143,7 +143,7 @@
     "device_class_unknown": "That kind of device isn't one a person's device can be.",
     "expired": "Nobody confirmed the code in time. Start again on both devices.",
     "join_in_flight": "This device is already asking to join. Wait for that request to finish, or cancel it.",
-    "join_pending": "That device already has a join waiting to finish.",
+    "join_pending": "That device already has a request waiting. Wait a moment, then make a new code and try again.",
     "malformed_body": "The request to add a device is malformed.",
     "malformed_code": "That code didn't come through whole. Show the code on your other device again and use the new one.",
     "node_owned_by_another": "This device already belongs to someone else, so it was added to you without changing who owns it.",

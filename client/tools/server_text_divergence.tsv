@@ -2,3 +2,4 @@
 # A row passes only while its hash equals sha256 of the server's CURRENT text; generate rows with --print-divergence.
 # A truncated (prefix) value can never be declared.
 id	server_text_sha256	reason
+add_device.join_pending	fc717e65b7298b9982bc95ab26aeafe8823406c01a9b044c9d3ecee0e95074d9	the server names the state; the bundle adds what to do (wait, then a new code), the only way through until CIRISServer fixes the refusal (client 0.6.19)
