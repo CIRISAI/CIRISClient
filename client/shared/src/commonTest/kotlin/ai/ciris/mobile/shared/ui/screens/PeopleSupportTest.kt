@@ -8,6 +8,7 @@ import ai.ciris.mobile.shared.models.federation.PeerTrustState
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.primitives.Fact
 import ai.ciris.mobile.shared.ui.theme.Tone
+import ai.ciris.mobile.shared.viewmodels.PeopleResult
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,6 +19,26 @@ import kotlin.test.assertTrue
 
 /** The tags are a downstream contract (CIRISAgent's gate drives them); the receipt must be honest. */
 class PeopleSupportTest {
+
+    /**
+     * After a refused add the field stays in view (client 0.6.19). The outcome line arrives above People's list and
+     * pushed the add card below the fold on a phone (Android harness, csd_005 federation-ID re-add), so a result the
+     * person answers in the field scrolls the list to the card, at its place under the groups and the contacts.
+     */
+    @Test
+    fun aRefusedOrUnansweredAddKeepsTheFieldInView() {
+        assertTrue(keepAddCardInView(PeopleResult.ADD_REFUSED, addCardShown = true))
+        assertTrue(keepAddCardInView(PeopleResult.ADD_FAILED, addCardShown = true))
+        assertTrue(keepAddCardInView(PeopleResult.DEVICE_CODE, addCardShown = true))
+        // An added contact closes the card; nothing else is an add's line; a closed card has nothing to show.
+        assertTrue(!keepAddCardInView(PeopleResult.ADDED, addCardShown = true))
+        assertTrue(!keepAddCardInView(PeopleResult.REMOVE_REFUSED, addCardShown = true))
+        assertTrue(!keepAddCardInView(PeopleResult.ADD_REFUSED, addCardShown = false))
+        // Groups, the contacts' title, then the contacts' state block where one is drawn.
+        assertEquals(2, addCardIndex(PeopleListState.POPULATED))
+        assertEquals(3, addCardIndex(PeopleListState.EMPTY))
+        assertEquals(3, addCardIndex(PeopleListState.REFUSED))
+    }
 
     @Test
     fun theContactsTagsAreUnchanged() {

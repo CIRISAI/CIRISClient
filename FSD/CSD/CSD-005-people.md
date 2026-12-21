@@ -345,6 +345,13 @@ ruling's conditions:
 * **The line is attributable to one write: it names the act it answers.** Each value of
   `result` is one act's outcome (`add_refused`, `remove_failed`, `decline_refused`), and
   the words of each say which act it was.
+* **An add's result that leaves the card open keeps the field in view** (client 0.6.19).
+  The line is above the list, so its arrival pushes the list down by its height; on a
+  phone that took the add card, and the code the person has to change, below the fold
+  (Android harness, csd_005 federation-ID re-add). On the add's refusal, its no-answer or
+  its device-code answer, while the card is drawn, the list scrolls to the card
+  (`keepAddCardInView`, `addCardIndex`, `PeopleSupportTest`). Where the person is on the
+  list is not a model value, so the model is unchanged.
 * **A refusal can be replaced by a later result before the person has read it** (the
   ruling says so plainly). Nothing false stays on screen: who is a contact is what the
   list read says, and whether an invitation waits is what the inbox read says.
