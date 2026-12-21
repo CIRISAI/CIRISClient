@@ -40,6 +40,12 @@ owner: CIRISClient
   open_until: 'STALLED'
   model: root.standing.Stalled
   blocked_on: 'O1'
+- id: lineage-head-unread
+  card: 'the lineage head is read before attaching (CC 3.2 T4a / T6); GET /v1/trust-root/lineage-head serves the head chain since 0.7.5'
+  code: 'no client method reads GET /v1/trust-root/lineage-head; the import attaches with no head'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_until: 'v1/trust-root/lineage-head'
+  blocked_on: 'CIRISServer#693'
 ```
 
 **Model.** What this card draws and offers, cited from CIRISConstitution's formal model (pinned in `packaging/model/`) and held to it by `packaging/check_csd_model.py`: a modelled state the card leaves out, or a signer, policy or confirm that differs, fails CI.
@@ -303,7 +309,7 @@ CIRISServer, O1); §1.1 lists what changes.**
 | un-trust a root | `DELETE /v1/trust-root/{root_key_id}` | `src/trust_root_api.rs:417-420` (handler `:360`) | **live on this node's own machine, called** — `untrustRoot` behind the destructive ConfirmSheet. Response `{root_key_id, withdrawn, records_retained, entrenched, banner}` (`:388-396`) → `txt_trust_root_untrust_{withdrawn,records_retained,entrenched}`; refusals `trust_root.no_root`, `.withdraw_failed` by id. From CIRISServer#726 the delete withdraws EVERY live acceptance of the root (an upgraded node held its pre-v53 edge and the labelled one; on v62 there is one acceptance edge, §1.1); "Acceptance withdrawn" is exactly true, and the copy claims nothing about the owner's acceptance. **Remote reach** `blocked_by: CIRISServer#652` |
 | this node's own acceptance, as the wire states it | `roots[].accepted` | CIRISServer | **wrong on the wire, deliberately unread** — `list_roots` fills it from `verdict.user_accepts` (`:106-109`), a field `TrustRootVerdict` does not have; it is `false` for every root including the one the node is entrenched under. CIRISServer#681. The screen reads `verdict.edge_exists` (`TrustRootTest.acceptanceIsReadFromEdgeExistsNotTheBrokenAcceptedField`) |
 | the root's kind | `roots[].root_kind` | CIRISServer / CIRISPersist | `Family` / `Key` on the wire (the enum has no `rename_all`), lowercase in the handler's doc (`:71-72`) — compared case-insensitively, shown verbatim when unknown. CIRISServer#681 |
-| the lineage head and its witness quorum | **missing** — no route serves a root's current head or the cosignatures over it | CIRISServer | **blocks** `row_trust_root_head_<root>`: CC 3.2 T4a / T6 make holding a witnessed, fresh head a MUST *before attaching*, and the acceptance edge MUST carry `attached_head_digest`; `import_root` writes the edge with neither. `blocked_by: CIRISServer#693` (the lineage-head cosign route, rc6) |
+| the lineage head and its witness quorum | `GET /v1/trust-root/lineage-head` `?since=<digest>` → the head chain since genesis, each bundle by `prev` with its Receipts (empty on 0.7.5: no charter names transparency services yet); 404 `trust_root.head_unknown`, 409 `trust_root.bundle_not_in_force` | CIRISServer 0.7.5 `src/trust_root_api.rs:371` (handler `:255`) | **served from 0.7.5, not called** (`csd:code_gaps` `lineage-head-unread`): the client reads no head before attaching, and the cosignatures over a head are still not served, so this still `row_trust_root_head_<root>`: CC 3.2 T4a / T6 make holding a witnessed, fresh head a MUST *before attaching*, and the acceptance edge MUST carry `attached_head_digest`; `import_root` writes the edge with neither. `blocked_by: CIRISServer#693` (the lineage-head cosign route, rc6) |
 | a seed's fingerprint before it is installed | **missing** — `import_root` installs and accepts in one call; `ImportResponse` carries no `root_key_id` or `fingerprint` | CIRISServer | **blocks** the T5 out-of-band step here; the sheet's `trust_root_import_note` states the limit. `blocked_by: CIRISServer#404` (the comment on that issue is this ask) |
 | who may call these | `require_loopback` and nothing else (`:422-424`) | CIRISServer | **weaker than `/v1/self/identity`** for "the most consequential local act there is" (the module's own words, `:26-29`): no owner session, no Origin check. CIRISServer#404's fix. The client already sends the owner bearer (`token`), so an owner gate lands without a client change |
 
