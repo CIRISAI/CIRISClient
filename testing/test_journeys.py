@@ -408,7 +408,36 @@ def test_the_app_opens_where_arm_b_plans_and_draws_every_tag_the_card_says_is_dr
     app = (SHELL_KT.parent / "CIRISApp.kt").read_text(encoding="utf-8")
     if 'fun group(id: String) = "row_contacts_group.$id"' in people and "destination = peopleDestination" in app:
         drawn_by_app.add("row_contacts_group.<group>")
+    drawn_by_app |= _assistant_item_drawn()
     assert drawn_by_app == drawn_by_card, (sorted(drawn_by_app ^ drawn_by_card))
+
+
+#: The frame (CSD-149 section 2.1): the bar and the rail.
+FRAME_KT = SHELL_KT.parent / "ui" / "shell" / "DestinationsShell.kt"
+
+
+def _assistant_item_drawn(shell: str | None = None, frame: str | None = None) -> set:
+    """The AI assistant's item (CSD-149 section 2.2): its tag, where the frame draws it on the bar AND the rail. One of
+    the two alone is not drawn: compact and wide differ in nothing else (section 2.1, 3)."""
+    import re
+    shell = SHELL_KT.read_text(encoding="utf-8") if shell is None else shell
+    frame = FRAME_KT.read_text(encoding="utf-8") if frame is None else frame
+    m = re.search(r'internal const val ASSISTANT_TAG = "(\w+)"', shell)
+    if not m:
+        return set()
+    bar = frame[frame.index("private fun BottomBar("):frame.index("private fun RowScope.BarItem(")]
+    rail = frame[frame.index("private fun Rail("):frame.index("private fun RailItem(")]
+    drawn = all(re.search(r"Item\(GlyphName\.\w+, [^\n]*ASSISTANT_TAG", part) for part in (bar, rail))
+    return {m.group(1)} if drawn else set()
+
+
+def test_the_assistant_item_check_goes_red_when_the_rail_stops_drawing_it():
+    frame = FRAME_KT.read_text(encoding="utf-8")
+    assert _assistant_item_drawn(frame=frame) == {"destination_assistant"}
+    rail_at = frame.index("private fun Rail(")
+    planted = frame[:rail_at] + frame[rail_at:].replace("ASSISTANT_TAG, on = assistant.on", "\"x\", on = assistant.on", 1)
+    assert planted != frame and _assistant_item_drawn(frame=planted) == set()
+    assert nav_map.shell_card()["proposed"]["destination_assistant"] is False   # the card says the frame draws it
 
 
 #: The Chats list under the variant (CSD-110, CIRISClient#382): where a conversation's row is drawn.

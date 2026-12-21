@@ -205,3 +205,10 @@ internal fun pageRows(screen: Screen, hasAgent: Boolean): List<NavSurface> {
     val entry = ShellEntry.entries.firstOrNull { it.opensOn == surface } ?: return emptyList()
     return entry.cards(hasAgent).filter { it != surface }
 }
+
+/**
+ * The AI assistant's item on the bar and the rail (CSD-149 §2.2): drawn after the five destinations where an AI assistant
+ * is attached, it opens the assistant's conversation (CSD-010). That conversation is still placed in Chats (§2.7), so
+ * this is a door to it and not a sixth destination: `/state` reads `chats` on it, and the plans reach it from Chats.
+ */
+internal const val ASSISTANT_TAG = "destination_assistant"
