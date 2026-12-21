@@ -161,6 +161,11 @@ object CommunityTags {
     fun member(id: String, key: String) = "row_community_member_${slug(id)}_$key"
     fun memberLate(id: String, key: String) = "txt_community_roster_member_late.${slug(id)}_$key"
     fun memberRemove(id: String, key: String) = "btn_community_member_remove_${slug(id)}_$key"
+    // A held removal of the member (CSD-103 `member_removal*`), each line from the node's pending row.
+    fun memberRemoval(id: String, key: String) = "txt_community_roster_member_removal.${slug(id)}_$key"
+    fun memberRemovalVoices(id: String, key: String) = "txt_community_roster_member_removal_voices.${slug(id)}_$key"
+    fun memberRemovalNeeded(id: String, key: String) = "txt_community_roster_member_removal_needed.${slug(id)}_$key"
+    fun memberRemovalOthers(id: String, key: String) = "txt_community_roster_member_removal_others.${slug(id)}_$key"
     fun addOpen(id: String) = "btn_community_add_member_open_${slug(id)}"
     const val ADD_KEY = "input_community_add_member"
     fun addContact(key: String) = "row_community_add_contact_$key"
@@ -1134,14 +1139,32 @@ fun CommunityRosterScreen(
                 else rowsThatShowTheirKey(room.members.map { knownNameOf(it.contactKey, contacts) })
                 for ((memberIndex, m) in room.members.withIndex()) {
                     val late = CommunitiesViewModel.addedAfterFounding(m, room) == true
+                    // A removal of this member the node holds (the client lead's ruling, CIRISClient#605): flagged on
+                    // the row with the voices as the room's pending list sent them, and how many the rule needs as
+                    // the room row counted it. Remove is not offered again while it waits; CSD-121 has no act that
+                    // adds a voice to a held removal, so nothing is offered in its place.
+                    val wait = ai.ciris.mobile.shared.viewmodels.removalWait(roomPendingRead[room.communityId], m.keyId)
+                    val removalFlags = if (wait !is ai.ciris.mobile.shared.viewmodels.RemovalWait.Waiting) emptyList() else listOfNotNull(
+                        RowFlag(s("community_member_removal_waiting"), tag = CommunityTags.memberRemoval(room.communityId, m.keyId), tone = Tone.DANGER),
+                        wait.voices.takeIf { it.isNotEmpty() }?.let { v ->
+                            RowFlag(
+                                localizedString("mobile.accord_halt_signers", "signers", v.joinToString(", ") { nameOf(it, contacts) }),
+                                tag = CommunityTags.memberRemovalVoices(room.communityId, m.keyId), tone = Tone.DIM,
+                            )
+                        },
+                        room.removal?.voicesNeeded?.let { n ->
+                            RowFlag(s("community_removal_voices_needed", "n", n.toString()), tag = CommunityTags.memberRemovalNeeded(room.communityId, m.keyId), tone = Tone.DIM)
+                        },
+                        RowFlag(s("community_member_removal_others"), tag = CommunityTags.memberRemovalOthers(room.communityId, m.keyId), tone = Tone.DIM),
+                    )
                     ItemRow(
                         glyph = if (m.role == "founder") GlyphName.KEY else GlyphName.PERSON,
                         title = nameOf(m.contactKey, contacts),
                         meta = if (memberIndex in keyed) shortKey(m.keyId, head = 16, tail = 0) else null,
                         chips = listOf(ChipSpec(m.role, tone = if (m.role == "founder") Tone.BRAND else Tone.INK)),
-                        flags = if (late) listOf(RowFlag(s("community_member_late"), tag = CommunityTags.memberLate(room.communityId, m.keyId), tone = Tone.DIM)) else emptyList(),
+                        flags = (if (late) listOf(RowFlag(s("community_member_late"), tag = CommunityTags.memberLate(room.communityId, m.keyId), tone = Tone.DIM)) else emptyList()) + removalFlags,
                         tag = CommunityTags.member(room.communityId, m.keyId),
-                        trailing = if (isOwnRow(room, m, myKeyId)) null else ({
+                        trailing = if (isOwnRow(room, m, myKeyId) || !wait.removeOffered) null else ({
                             Chip(ChipSpec(
                                 label = s("community_member_remove"),
                                 tag = CommunityTags.memberRemove(room.communityId, m.keyId),

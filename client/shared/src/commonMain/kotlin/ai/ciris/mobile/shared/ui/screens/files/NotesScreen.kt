@@ -394,17 +394,18 @@ private fun SaveLine(
 }
 
 /**
- * A note's receipt: what `GET /v1/notes` carries (who wrote it; the self
- * cohort, since a note lives in the self room by definition) and what it does
- * not, said as not sent.
+ * A note's receipt: what `GET /v1/notes` carries (who wrote it, the row's
+ * `cohort_scope` and its `dimension`, each as the node sent it) and what it does
+ * not, said as not sent. The scope is never the client's: it drew `self` once,
+ * while v0.7.5 sends `community` for the self room (CIRISClient#605, item 3).
  */
 internal fun noteReceipt(note: Note, acts: List<ReceiptAct>): Receipt = Receipt(
     id = note.attestationId,
     subject = Fact.NotSent,
     attester = Fact.Wire(note.authorKeyId),
-    scope = Fact.Wire("self"),
+    scope = note.cohortScope?.let { Fact.Wire(it) } ?: Fact.NotSent,
     dimension = Dim.chat,
-    dimensionValue = Fact.NotSent,
+    dimensionValue = note.dimension?.let { Fact.Wire(it) } ?: Fact.NotSent,
     rule = Fact.NotSent,
     holders = null,
     acts = acts,

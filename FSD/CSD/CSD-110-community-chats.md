@@ -62,9 +62,9 @@ scopes: [community-chats, affiliations-chats]
 
 The surface id and the screen class keep today's names: the screen is renamed
 with the code that builds the list, and its tags move then with `was:` rows.
-Today `nav_map` derives `circle_global_communities -> tab_chats`; under the
-destinations shell the list is the Chats destination's first page, which the
-app opens on (CSD-149 §2.11), so no press reaches it.
+`nav_map` derives `destination_chats`: the list is the Chats destination's first
+page, which the app opens on (CSD-149 §2.11), so a task that starts there
+presses nothing.
 
 ### 2.0 What the list holds
 
@@ -672,10 +672,10 @@ Measured on a real 0.6 node (2026-12-02):
   node founds no local room; **0.6: pending (CIRISServer#852)**. The code's
   `invitations?.takeUnless { viewModel.local }` goes with the local view model.
 * **"The Communities hub has card rows with no tags."** Read against the code:
-  every room row is an `ItemRow` that registers `community_chat_row_<slug>`
-  whether or not it can be pressed (`ItemRow.kt`, the `else -> shell.testable`
-  branch), the list registers `community_chats_list`, and the nav rows above
-  it register `nav_epistemic_<surface>` (`TabPage.kt`). No row is drawn without
+  the old grid's list (deleted in CIRISClient#547) registered
+  `community_chat_row_<slug>` on every room row whether or not it could be
+  pressed (`ItemRow.kt`, the `else -> shell.testable` branch), and
+  `community_chats_list` on the list. No row is drawn without
   a tag in this tree. What a tree reader would miss is that every one of those
   tags is built from a constant (the table in §2.1), which the CSD/5 scan cannot
   see. The 0.6 row shape is read from source (the bullets below).

@@ -120,12 +120,14 @@ reads:
     carries:
       shut_down: {type: bool}
 writes:
-  # The agent's own system shutdown, posted from the confirm with the session. No row on the node. The confirm is the card's
-  # (Eric, 2026-12-05).
+  # The agent's own system shutdown, posted from the confirm with the session. No row on the node. A stop (registry draft 7):
+  # its control is in the shell's top bar on every surface, so the person reaches it without choosing to go to it
+  # (`reach: landing`), and a restart undoes it, so it is confirmed (CC 4.5.13; Eric, 2026-12-05).
   stop:
     sends: []
     via: {verb: POST, path: /v1/system/shutdown}
     row: null
+    reach: landing
     confirm: true
     in_flight: true
     observed_by: health
@@ -331,16 +333,19 @@ platforms it has run. **CSD/5:** the gated blocks of §2.3 (flow `stop`,
    CC owner asks that the screen not present it as a stop that holds: the sheet
    says that opening the app again starts it (§2.2). Whether the label "Stop
    everything" itself promises more is Eric's.
-2. **The confirm is a ruled exception to L6.** `ui_primitives.json` L6: "Every
+2. **The confirm was a ruled exception to L6; under draft 7 it is the law.**
+   Registry draft 7 (CC 85eadc1df removed `rowless_confirm_allowed`) reads a
+   stop by where its control is drawn: this write says `reach: landing` (the
+   shell's top bar, on every surface), can be undone (a restart), and so is
+   confirmed, which the gate checks (`landing_stop_unconfirmed`,
+   `navigated_stop_confirmed`). What follows is the history. `ui_primitives.json` L6: "Every
    other write takes one step: an Action sends it and no sheet stands in front
    of it." This write puts no row (`row: null`), so no transitions cell says
    `confirm: true`, and L6 as written makes it one step (as did Eric's
    2026-12-02 word to CC, and CC 4.5.13 for row writes). The CC owner put the
    choice to Eric: (a) one step under L6, or (b) L6 gains a ruled confirm for a
-   row-null write. **Eric, 2026-12-05: confirm** (option b). For
-   CIRISConstitution to write the exception into L6, its first; until it does,
-   the gate passes `confirm: true` on a row-null write without checking L6,
-   which is a checker gap, not a ruling.
+   row-null write. **Eric, 2026-12-05: confirm** (option b). CC wrote
+   it into L6 as the stop's placement, not as a named exception.
 3. `transitions.json` has no family for the owner's stop (CIRISConstitution #251,
    item 3). This control writes no row, so it needs no cell; the signed stop
    gets its family when CIRISServer builds it.

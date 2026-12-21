@@ -86,6 +86,25 @@ class DriveV62Test {
         assertEquals("key_not_held", n.notes[1].detail)
     }
 
+    /**
+     * CSD-006, CIRISClient#605 item 3: the note's receipt draws the scope and dimension the node SENT. v0.7.5's
+     * `message_json` sends `cohort_scope: community` for the self room; the receipt drew `self`, a scope never sent.
+     */
+    @Test
+    fun a_notes_receipt_draws_the_scope_and_dimension_the_node_sent() {
+        val notes = json.decodeFromString(V62Notes.serializer(), """
+            {"self_rooms":["group-self"],"notes":[
+             {"attestation_id":"d2","author":"urn:p","body":"mine","status":"live","cohort_scope":"community","dimension":"chat:message:v1"},
+             {"attestation_id":"d3","author":"urn:p","body":"an older node","status":"live"}],"total":2}
+        """.trimIndent()).toListing().notes
+        val sent = ai.ciris.mobile.shared.ui.screens.files.noteReceipt(notes[0], emptyList())
+        assertEquals(ai.ciris.mobile.shared.ui.primitives.Fact.Wire("community"), sent.scope)
+        assertEquals(ai.ciris.mobile.shared.ui.primitives.Fact.Wire("chat:message:v1"), sent.dimensionValue)
+        val unsent = ai.ciris.mobile.shared.ui.screens.files.noteReceipt(notes[1], emptyList())
+        assertEquals(ai.ciris.mobile.shared.ui.primitives.Fact.NotSent, unsent.scope, "no scope sent is not sent, never `self`")
+        assertEquals(ai.ciris.mobile.shared.ui.primitives.Fact.NotSent, unsent.dimensionValue)
+    }
+
     /** CSD-008: Edit and Delete are offered from the row's `viewer_ops`, never from who the client thinks wrote it. */
     // csd-case: CSD-008 notes=ok
     @Test

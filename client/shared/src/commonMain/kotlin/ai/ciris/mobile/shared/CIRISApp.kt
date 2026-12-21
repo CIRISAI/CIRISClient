@@ -1884,6 +1884,22 @@ fun CIRISApp(
     suspend fun probeGateOnce() {
         val nh = apiClient.getNodeHealth(CIRISApiClient.LOCAL_NODE_URL)
         nodeVersion = nh.version
+        // IS THE AI ASSISTANT SET UP? (CIRISClient#605, item 1; brainUnconfiguredFrom). A brain with no
+        // config runs 10 of its 22 services to serve the wizard and reports cognitive_state "SETUP",
+        // which reads as an agent to a health probe and is not one. On a node that forwards the
+        // assistant's routes the assistant's own SETUP in this same folded health answers; the node's
+        // /v1/setup/status there is about the node. Elsewhere the setup status is asked as before.
+        // A failed read answers false, i.e. no downgrade. Read on every attempt, inline or retried.
+        val forwards = apiClient.getNodeCapabilities(CIRISApiClient.LOCAL_NODE_URL)
+            .hasFeature(ai.ciris.mobile.shared.models.capability.Capability.NODE_FORWARDS_AGENT_ROUTES)
+        brainUnconfigured = ai.ciris.mobile.shared.models.brainUnconfiguredFrom(
+            forwardsAgentRoutes = forwards,
+            cognitiveState = nh.cognitiveState,
+            setupStatusUnconfigured = !forwards && runCatching {
+                val s = apiClient.getSetupStatus().data
+                s.setup_required && !s.has_env_file
+            }.getOrDefault(false),
+        )
         val p = ai.ciris.mobile.shared.models.clientModeFrom(
             nh.cognitiveState, nh.serviceCount,
             nh.agentFolded, nh.agentReachable,
@@ -1981,18 +1997,9 @@ fun CIRISApp(
             // cannot answer the folded question (CIRISServer#390,
             // CIRISApiClient.getNodeHealth). The brain's /v1/system/health is
             // probed second and may upgrade the gate: AGENT iff either surface
-            // reports a cognitive_state / a non-empty service map.
-            // Is the brain configured at all? A brain with no config runs 10 of
-            // its 22 services to serve the wizard and reports cognitive_state
-            // "SETUP" — which reads as an agent to a health probe, and is not
-            // one. Only the brain can answer this, so ask before deciding.
-            // Unreachable/failed probe => false, i.e. no downgrade: the gate
-            // keeps its previous behaviour rather than guessing NODE. Asked
-            // FIRST so every gate attempt below, inline or retried, reads it.
-            brainUnconfigured = runCatching {
-                val s = apiClient.getSetupStatus().data
-                s.setup_required && !s.has_env_file
-            }.getOrDefault(false)
+            // reports a cognitive_state / a non-empty service map. Whether the
+            // brain is configured at all is read inside probeGateOnce, from the
+            // same health it reads (CIRISClient#605, item 1).
             // THE LIVE NODE ADDRESS, NOT THE PARAMETER (CIRISClient#52):
             // probeGateOnce reads CIRISApiClient.LOCAL_NODE_URL, the live answer,
             // never the frozen `nodeBaseUrl` composable parameter.
@@ -3870,12 +3877,6 @@ fun CIRISApp(
                     approveDeviceViewModel = approveDeviceViewModel,
                     selfRosterViewModel = selfRosterViewModel,
                     onBack = { currentScreen = Screen.Interact },
-                    // The repair route for a subject-blind fedID (CIRISServer#490).
-                    // The card only offers it when the node named one AND it
-                    // resolves against this node, so what arrives here is always
-                    // an openable URL.
-                    onOpenRepair = { url -> uriHandler.openUri(url) },
-                    nodeBaseUrl = nodeRoutes.value,
                     // Sign-out lives here on every build (CIRISClient#51) — the
                     // same path Settings' onLogout takes, not a second one.
                     onLogout = {
@@ -6752,11 +6753,14 @@ private suspend fun checkFirstRunStatus(
                 // wizard directly. Deliberately NOT the existing rerun-setup path:
                 // that deletes .env and restarts, and with no .env to delete it
                 // restarts into this same state — a loop.
-                val brainHasConfig = setupStatus.data.has_env_file
+                //
+                // Which of the two it is is the gate's question, not this one's
+                // (brainUnconfiguredFrom, CIRISClient#605). A `brainHasConfig`
+                // read from this status's `has_env_file` used to be logged here;
+                // it was always true, since a v0.7.5 node sends no has_env_file.
                 platformLog(
                     "checkFirstRunStatus",
-                    "[INFO] node has an OWNER → NOT first-run (brain_configured=$brainHasConfig). " +
-                        if (brainHasConfig) "Sign in." else "Brain unconfigured → node mode; set up the agent from Settings.",
+                    "[INFO] node has an OWNER → NOT first-run. Sign in; whether the AI assistant is set up is the gate's to read.",
                 )
                 return false
             }

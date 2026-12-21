@@ -116,6 +116,35 @@ const val ROLE_AGENT = "agent"
  */
 const val ROLE_FABRIC_NODE = "fabric-node"
 
+/** The `cognitive_state` an AI assistant reports while it has not been set up. */
+const val COGNITIVE_STATE_SETUP = "SETUP"
+
+/**
+ * WHO ANSWERS "IS THE AI ASSISTANT SET UP?" (CIRISClient#605, item 1; decided by the client lead).
+ *
+ * On a node that names `node:forwards-agent-routes` (server 0.7.4+), `GET /v1/setup/status` on the
+ * node's port is the NODE's own setup, about the node: it answers whether the node has an owner and
+ * sends no `has_env_file`. It can no longer tell whether the assistant is configured. The assistant's
+ * own answer arrives in the folded health instead: CIRISAgent 3.0.13 reports `cognitive_state`
+ * [COGNITIVE_STATE_SETUP] only when its processor has not started and it is in first run, and a running
+ * processor never reports it. So on such a node `SETUP` means unconfigured.
+ *
+ * Elsewhere the older reading stands. An older assistant can report `SETUP` mid-boot while configured,
+ * and it sits behind a node that does not forward its routes, so it never names the feature; there the
+ * setup-status answer (`setup_required && !has_env_file`) decides, passed in as [setupStatusUnconfigured].
+ *
+ * Gated on the feature, never on a version, as every edition gate here is.
+ *
+ * @param forwardsAgentRoutes the node names `node:forwards-agent-routes` in its conformance features.
+ * @param cognitiveState `cognitive_state` of the node's folded `/v1/system/health` (null when absent).
+ * @param setupStatusUnconfigured the older reading; a caller on a forwarding node need not ask for it.
+ */
+fun brainUnconfiguredFrom(
+    forwardsAgentRoutes: Boolean,
+    cognitiveState: String?,
+    setupStatusUnconfigured: Boolean,
+): Boolean = if (forwardsAgentRoutes) cognitiveState == COGNITIVE_STATE_SETUP else setupStatusUnconfigured
+
 /**
  * Derive the [ClientMode] from a probed `/v1/system/health` snapshot. AGENT iff
  * the server reports a `cognitive_state` (the agent enrichment) OR a non-empty
@@ -135,8 +164,8 @@ const val ROLE_FABRIC_NODE = "fabric-node"
  * @param cognitiveState the `cognitive_state` field (null when absent — the node case).
  * @param serviceCount the agent service count reported in the health envelope (0 on a node).
  * @param brainUnconfigured the brain says it still needs setup and holds no config,
- *   so its 10 first-run services are the wizard's, not an agent's. Only the brain
- *   knows this; the health envelope alone cannot distinguish it from a real agent.
+ *   so its 10 first-run services are the wizard's, not an agent's. Read it with
+ *   [brainUnconfiguredFrom]: which signal answers depends on what the node forwards.
  * @param role `data.role` — the runtime's own declaration (CIRISAgent#1111).
  *   [ROLE_AGENT] settles the question outright; anything else, including null
  *   from a runtime too old to send it, falls through to the inference below.

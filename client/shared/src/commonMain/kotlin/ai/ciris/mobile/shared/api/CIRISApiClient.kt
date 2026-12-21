@@ -18205,19 +18205,6 @@ data class SystemWarning(
     val message: String,
     val severity: String = "warning",
     val actionUrl: String? = null,
-    /**
-     * The record this warning is ABOUT, when the node names one — a
-     * `federation_keys.key_id` for the federation.* codes.
-     *
-     * Structured on purpose. [message] arrives already composed and, per
-     * `degradation::Warning`, is *never localized*, so it is the one part of a
-     * warning a consumer must not parse: extracting a key_id from an English
-     * sentence would break the first time the sentence improved, and would make
-     * the 29-language bundle a lie for anything keyed off it. A surface that
-     * needs to know WHOSE record is broken — the identity card
-     * (CIRISServer#490) — reads this or renders nothing.
-     */
-    val subjectKeyId: String? = null,
 )
 
 /**
@@ -18240,36 +18227,9 @@ internal fun parseWarnings(data: kotlinx.serialization.json.JsonObject): List<Sy
                 message = w["message"]?.jsonPrimitive?.content ?: "",
                 severity = w["severity"]?.jsonPrimitive?.content ?: "warning",
                 actionUrl = actionUrl,
-                // Two structured spellings, because the node has two reasonable
-                // ways to say it and neither is prose. `subject_key_id` is the
-                // contract (CIRISServer#490); `key_id` and the repair route's own
-                // parameter are kept because they cost nothing and are also
-                // structure. What is NOT read is `message`.
-                subjectKeyId = w["subject_key_id"]?.jsonPrimitive?.contentOrNull
-                    ?: w["key_id"]?.jsonPrimitive?.contentOrNull
-                    ?: keyIdFromActionUrl(actionUrl),
             )
         }.getOrNull()
     } ?: emptyList()
-
-/**
- * `key_id` from a repair route's query string, or null.
- *
- * `action_url` is documented as *"where to go to act on it, when there is such a
- * place"*, and for a per-record repair that place necessarily names the record.
- * Reading it from there is reading a URL parameter — a structure — not a
- * sentence. Anything it cannot parse yields null, and a null subject renders
- * nothing (see `subjectBlindKeyFor`).
- */
-internal fun keyIdFromActionUrl(actionUrl: String?): String? {
-    val query = actionUrl?.substringAfter('?', "")?.takeIf { it.isNotEmpty() } ?: return null
-    return query.split('&')
-        .asSequence()
-        .map { it.substringBefore('=') to it.substringAfter('=', "") }
-        .firstOrNull { (name, _) -> name == "key_id" || name == "subject_key_id" }
-        ?.second
-        ?.takeIf { it.isNotBlank() }
-}
 
 data class SystemHealthData(
     val status: String,

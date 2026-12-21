@@ -2260,6 +2260,8 @@ mobile.community_leave	client	client	dynamic	-	88	differs:13	-
 mobile.community_limit_widened_reads	client	client	dynamic	-	-	-	-
 mobile.community_list_store_unavailable	client	client	dynamic	-	-	-	-
 mobile.community_member_late	client	client	dynamic	-	-	-	-
+mobile.community_member_removal_others	client	client	dynamic	-	-	-	-
+mobile.community_member_removal_waiting	client	client	dynamic	-	-	-	-
 mobile.community_member_remove	client	client	dynamic	-	91	differs:13	-
 mobile.community_moderation_pick	client	client	dynamic	-	201	differs:3	-
 mobile.community_moderation_pick_none	client	client	dynamic	-	-	-	-
@@ -3251,6 +3253,7 @@ mobile.identity_no_bound_owner	client	client	literal	-	-	-	-
 mobile.identity_node_this	client	client	literal	-	230	differs:3	-
 mobile.identity_nodes_desc	client	client	literal	-	-	-	-
 mobile.identity_nodes_empty	client	client	literal	-	-	-	-
+mobile.identity_not_agreed_badge	client	client	literal	-	-	-	-
 mobile.identity_portable_button	client	client	literal	-	-	-	-
 mobile.identity_portable_danger	client	client	literal	-	-	-	-
 mobile.identity_portable_desc	client	client	literal	-	-	-	-
@@ -3276,13 +3279,6 @@ mobile.identity_release_signer	client	client	literal	-	-	-	-
 mobile.identity_release_title	client	client	literal	-	-	-	-
 mobile.identity_released	client	client	literal	-	-	-	-
 mobile.identity_released_self	client	client	literal	-	-	-	-
-mobile.identity_repair_action	client	client	literal	-	-	-	-
-mobile.identity_repair_body	client	client	literal	-	-	-	-
-mobile.identity_repair_keeps	client	client	literal	-	-	-	-
-mobile.identity_repair_key_label	client	client	literal	-	-	-	-
-mobile.identity_repair_needs	client	client	literal	-	-	-	-
-mobile.identity_repair_recoverable	client	client	literal	-	-	-	-
-mobile.identity_repair_title	client	client	literal	-	-	-	-
 mobile.identity_revoke	client	client	literal	-	224	differs:1	-
 mobile.identity_revoke_confirm	client	client	literal	-	-	-	-
 mobile.identity_revoke_confirm_body	client	client	dynamic	-	-	-	-

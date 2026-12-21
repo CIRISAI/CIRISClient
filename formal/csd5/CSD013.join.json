@@ -1,0 +1,608 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-013",
+ "surface": "tickets",
+ "registry_draft": 7,
+ "distinct_states": 48250,
+ "context": [],
+ "locals": {
+  "filters_open": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "status_filter": {
+   "type": "enum",
+   "values": [
+    "all",
+    "one"
+   ],
+   "lives_while": null
+  },
+  "type_filter": {
+   "type": "enum",
+   "values": [
+    "all",
+    "one"
+   ],
+   "lives_while": null
+  },
+  "opened": {
+   "type": "bool",
+   "lives_while": "has_rows"
+  },
+  "creating": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "email": {
+   "type": "text",
+   "lives_while": "creating"
+  },
+  "user_id": {
+   "type": "text",
+   "lives_while": "creating"
+  },
+  "notes": {
+   "type": "text",
+   "lives_while": "creating"
+  },
+  "create_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "declined",
+    "unknown"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "tickets": {
+   "of": [
+    "status_filter",
+    "type_filter"
+   ],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "urgent": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "deadline": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "completed": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "automated": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "tickets.answer = listed or not tickets.rows",
+    "tickets.rows or not tickets.urgent",
+    "tickets.rows or not tickets.deadline",
+    "tickets.rows or not tickets.completed",
+    "tickets.rows or not tickets.automated"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/tickets"
+   }
+  },
+  "stats": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "counted",
+      "refused",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    },
+    "urgent": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "stats.answer = counted or not stats.urgent"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/tickets"
+   }
+  },
+  "sops": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "sops.answer = listed or not sops.rows"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/tickets/sops"
+   }
+  },
+  "ticket_detail": {
+   "of": [],
+   "carries": {},
+   "where": [],
+   "tracked": false,
+   "via": {
+    "verb": "GET",
+    "path": "/v1/tickets/{}"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "listed": "tickets = ok and tickets.answer = listed",
+  "has_rows": "tickets = ok and tickets.answer = listed and tickets.rows",
+  "counted": "stats = ok and stats.answer = counted",
+  "has_types": "sops = ok and sops.answer = listed and sops.rows"
+ },
+ "writes": {
+  "create": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "email",
+    "user_id",
+    "notes"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "create_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_tickets_create_sheet",
+      "fact_1": "sheet_tickets_create_sheet__fact_1",
+      "fact_2": "sheet_tickets_create_sheet__fact_2",
+      "fact_3": "sheet_tickets_create_sheet__fact_3",
+      "note": "sheet_tickets_create_sheet__note",
+      "confirm": "sheet_tickets_create_sheet__confirm",
+      "cancel": "sheet_tickets_create_sheet__cancel"
+     },
+     "shows": [
+      "email",
+      "user_id",
+      "notes"
+     ],
+     "sent_from": "confirm",
+     "while": "creating",
+     "opened_by": [
+      {
+       "id": "submit",
+       "present": "creating",
+       "enabled": "email != blank",
+       "per": null,
+       "tags": {
+        "root": "btn_tickets_submit"
+       }
+      }
+     ]
+    }
+   ],
+   "observed_by": "tickets",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/tickets"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "page",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_tickets_page"
+   }
+  },
+  {
+   "id": "pending",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "stats"
+   },
+   "per": null,
+   "present": "counted",
+   "tags": {
+    "root": "stat_tickets_pending"
+   },
+   "shown": "counted",
+   "sent": null
+  },
+  {
+   "id": "in_progress",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "stats"
+   },
+   "per": null,
+   "present": "counted",
+   "tags": {
+    "root": "stat_tickets_in_progress"
+   },
+   "shown": "counted",
+   "sent": null
+  },
+  {
+   "id": "completed",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "stats"
+   },
+   "per": null,
+   "present": "counted",
+   "tags": {
+    "root": "stat_tickets_completed"
+   },
+   "shown": "counted",
+   "sent": null
+  },
+  {
+   "id": "urgent",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "stats"
+   },
+   "per": null,
+   "present": "counted and stats.urgent",
+   "tags": {
+    "root": "stat_tickets_urgent"
+   },
+   "shown": "counted",
+   "sent": null
+  },
+  {
+   "id": "request_types",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "sops"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_tickets_request_types",
+    "idle": "state_tickets_request_types__idle",
+    "loading": "state_tickets_request_types__loading",
+    "error": "state_tickets_request_types__error",
+    "refused": "state_tickets_request_types__refused",
+    "not_on_this_node": "state_tickets_request_types__not_on_this_node",
+    "empty": "state_tickets_request_types__empty",
+    "populated": "state_tickets_request_types__populated"
+   },
+   "states": {
+    "idle": "sops = idle",
+    "loading": "sops = pending",
+    "error": "sops = failed",
+    "refused": "sops = ok and sops.answer = refused",
+    "not_on_this_node": "sops = ok and sops.answer = not_here",
+    "empty": "sops = ok and sops.answer = listed and not sops.rows",
+    "populated": "has_types"
+   }
+  },
+  {
+   "id": "request_type",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "sops"
+   },
+   "per": "sop",
+   "present": "has_types",
+   "tags": {
+    "root": "row_tickets_request_type.<sop>"
+   }
+  },
+  {
+   "id": "status_filter",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "status_filter"
+   },
+   "per": null,
+   "present": "filters_open and not creating",
+   "tags": {
+    "root": "opt_tickets_status_filter.one"
+   }
+  },
+  {
+   "id": "type_filter",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "type_filter"
+   },
+   "per": null,
+   "present": "filters_open and not creating",
+   "tags": {
+    "root": "opt_tickets_type_filter.one"
+   }
+  },
+  {
+   "id": "list",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "tickets"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_tickets_list",
+    "idle": "state_tickets_list__idle",
+    "loading": "state_tickets_list__loading",
+    "error": "state_tickets_list__error",
+    "refused": "state_tickets_list__refused",
+    "not_on_this_node": "state_tickets_list__not_on_this_node",
+    "empty": "state_tickets_list__empty",
+    "populated": "state_tickets_list__populated"
+   },
+   "states": {
+    "idle": "tickets = idle",
+    "loading": "tickets = pending",
+    "error": "tickets = failed",
+    "refused": "tickets = ok and tickets.answer = refused",
+    "not_on_this_node": "tickets = ok and tickets.answer = not_here",
+    "empty": "listed and not tickets.rows",
+    "populated": "has_rows"
+   }
+  },
+  {
+   "id": "ticket",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "tickets"
+   },
+   "per": "ticket",
+   "present": "has_rows",
+   "tags": {
+    "root": "row_tickets_ticket.<ticket>"
+   }
+  },
+  {
+   "id": "ticket_status",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "tickets"
+   },
+   "per": "ticket",
+   "present": "has_rows",
+   "tags": {
+    "root": "chip_tickets_ticket_status.<ticket>"
+   }
+  },
+  {
+   "id": "ticket_type",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "tickets"
+   },
+   "per": "ticket",
+   "present": "has_rows",
+   "tags": {
+    "root": "chip_tickets_ticket_type.<ticket>"
+   }
+  },
+  {
+   "id": "ticket_sop",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "tickets"
+   },
+   "per": "ticket",
+   "present": "has_rows",
+   "tags": {
+    "root": "chip_tickets_ticket_sop.<ticket>"
+   }
+  },
+  {
+   "id": "ticket_urgent",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "tickets"
+   },
+   "per": "ticket",
+   "present": "has_rows and tickets.urgent",
+   "tags": {
+    "root": "chip_tickets_ticket_urgent.<ticket>"
+   }
+  },
+  {
+   "id": "ticket_email",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "tickets"
+   },
+   "per": "ticket",
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_tickets_ticket_email.<ticket>"
+   }
+  },
+  {
+   "id": "ticket_submitted",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "tickets"
+   },
+   "per": "ticket",
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_tickets_ticket_submitted.<ticket>"
+   }
+  },
+  {
+   "id": "ticket_priority",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "tickets"
+   },
+   "per": "ticket",
+   "present": "has_rows and opened",
+   "tags": {
+    "root": "txt_tickets_ticket_priority.<ticket>"
+   }
+  },
+  {
+   "id": "ticket_deadline",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "tickets"
+   },
+   "per": "ticket",
+   "present": "has_rows and opened and tickets.deadline",
+   "tags": {
+    "root": "txt_tickets_ticket_deadline.<ticket>"
+   }
+  },
+  {
+   "id": "ticket_updated",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "tickets"
+   },
+   "per": "ticket",
+   "present": "has_rows and opened",
+   "tags": {
+    "root": "txt_tickets_ticket_updated.<ticket>"
+   }
+  },
+  {
+   "id": "ticket_completed",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "tickets"
+   },
+   "per": "ticket",
+   "present": "has_rows and opened and tickets.completed",
+   "tags": {
+    "root": "txt_tickets_ticket_completed.<ticket>"
+   }
+  },
+  {
+   "id": "ticket_automated",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "tickets"
+   },
+   "per": "ticket",
+   "present": "has_rows and opened and tickets.automated",
+   "tags": {
+    "root": "chip_tickets_ticket_automated.<ticket>"
+   }
+  },
+  {
+   "id": "create_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "create_result = unknown",
+   "tags": {
+    "root": "txt_tickets_create_unknown"
+   }
+  },
+  {
+   "id": "create_form",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "creating",
+   "tags": {
+    "root": "card_tickets_create_form"
+   }
+  },
+  {
+   "id": "email",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "email"
+   },
+   "per": null,
+   "present": "creating",
+   "tags": {
+    "root": "input_tickets_email"
+   }
+  },
+  {
+   "id": "user_id",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "user_id"
+   },
+   "per": null,
+   "present": "creating",
+   "tags": {
+    "root": "input_tickets_user_id"
+   }
+  },
+  {
+   "id": "notes",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "notes"
+   },
+   "per": null,
+   "present": "creating",
+   "tags": {
+    "root": "input_tickets_notes"
+   }
+  },
+  {
+   "id": "create_declined",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "creating and create_result = declined",
+   "tags": {
+    "root": "txt_tickets_create_declined"
+   }
+  }
+ ]
+}

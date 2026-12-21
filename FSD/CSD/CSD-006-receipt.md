@@ -222,7 +222,12 @@ called `:1844`, `:1965`), `GET /v1/families/{id}` (`src/family_api.rs:561-568`),
 **`GET /v1/notes` is the one read that does NOT carry it** — `read_notes` in
 `src/drive.rs` never calls `envelope_of`. A note is a CEG item by the rule in §1,
 so a Notes card binding this template renders `Fact.NotSent` on every row. That
-is a row to ask for, not a reason to hide the hamburger.
+is a row to ask for, not a reason to hide the hamburger. **On 0.6 each note
+row carries two of the facts:** v0.7.5 `message_json` (`src/communities.rs:919`)
+sends `cohort_scope` (`community`, the self room being a room) and `dimension`
+(`chat:message:v1`). `noteReceipt` (`NotesScreen.kt`) draws both as sent, and
+`Fact.NotSent` where a row has none; it never draws a scope of its own (it drew
+`self` until CIRISClient#605).
 
 **The first binding reads all five off the wire.** `models/federation/Contact.kt`
 decodes the row's `grant` (`ContactGrant`: every member of `peer.rs::grant_receipt`)

@@ -107,6 +107,7 @@ bodies draws, and the list is tagged with which one it is.
 | the node list + `owner` | `GET /v1/setup/owned-nodes` | CIRISServer | live — `src/auth/bootstrap.rs:1489`, **loopback-only** (`:1501-1503`); `getOwnedNodes` from `NodeSwitcherViewModel.reload` |
 | reachability | `GET /v1/system/health` | CIRISServer | live — `src/health.rs:589`; `getNodeHealth` from `NodeSwitcherViewModel` |
 | whether the added node is set up | `GET /v1/setup/status` | CIRISAgent (front door) / CIRISServer | live — `getSetupStatus` from `NodeSwitcherViewModel` when a node is added by URL |
+| whether the node forwards the assistant's routes, which decides where "unconfigured" is read (CIRISClient#605) | `GET /v1/federation/conformance` | CIRISServer | live, every 0.6 and later node; `node:forwards-agent-routes` in `features` from 0.7.4. `getNodeCapabilities` from `NodeSwitcherViewModel.deriveModeFor` |
 | add by code | `GET /v1/federation/node-code` (`src/federation_nodecode.rs:92`) → the identity pin | CIRISServer | live — `getNodeCode` from `NodeSwitcherViewModel` |
 | claim this node | `POST /v1/setup/claim-remote` | CIRISServer | live — **CSD-085's card** (`Screen.ClaimNode`), reached from here by `btn_manage_nodes_claim`; not called from this screen |
 | mint the owner's fed-ID | `POST /v1/self/identity` | CIRISServer | live — `src/identity.rs:1945`, loopback-only; **CSD-086's card** (`Screen.AddFederationId`), reached from here by `btn_add_federation_id`; not called from this screen |

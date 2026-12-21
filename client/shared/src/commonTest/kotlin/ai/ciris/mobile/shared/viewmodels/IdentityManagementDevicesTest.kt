@@ -3,7 +3,6 @@ package ai.ciris.mobile.shared.viewmodels
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.api.SelfDevicesApi
-import ai.ciris.mobile.shared.api.SystemWarning
 import ai.ciris.mobile.shared.models.federation.AssociateResponse
 import ai.ciris.mobile.shared.models.federation.LabelOccurrenceResponse
 import ai.ciris.mobile.shared.models.federation.OwnedNodeDto
@@ -83,7 +82,6 @@ private class FakeDevices(
         nodes = nodes.filterNot { it.keyId == nodeKeyId }
         return ReleaseNodeResponse(nodeKeyId, released = true, releasedSelf = nodeKeyId == THIS_NODE)
     }
-    override suspend fun nodeWarnings(): List<SystemWarning> = emptyList()
 
     /** What the node says to a revoke of [occurrenceKeyId] sent with/without force (null = it completes). */
     var revokeError: (occurrenceKeyId: String, force: Boolean) -> NodeRefusal? = { _, _ -> null }
