@@ -1374,7 +1374,7 @@
     "setup_agent_check_stop": "Beklemeyi durdur",
     "setup_agent_check_key_rejected": "Sağlayıcı bu anahtarı kabul etmedi. Anahtarı kontrol edin veya sağlayıcıda yeni bir tane oluşturun.",
     "setup_agent_check_not_reachable": "{host} adresine ulaşılamadı. Adresi ve sunucunun çalıştığını kontrol edin.",
-    "setup_agent_check_model_not_found": "Sağlayıcıda bu model yok. Adını kontrol edin veya sağlayıcının varsayılanını kullanmak için Model alanını boş bırakın.",
+    "setup_agent_check_model_not_found": "Sağlayıcıda bu model yok. Adını kontrol edin veya sağlayıcının listesinden birini seçin.",
     "setup_agent_check_rate_limited": "Sağlayıcı şu anda istekleri geri çeviriyor. Biraz bekleyin, ardından İleri'ye tekrar basın.",
     "setup_agent_check_quota": "Bu anahtarın sağlayıcıda kalan kredisi veya kotası yok. Sağlayıcıya kredi ekleyin veya başka bir anahtar kullanın.",
     "setup_agent_check_other": "Sağlayıcı kontrol edilemedi. Söylediği aşağıdadır.",

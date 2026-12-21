@@ -4939,7 +4939,7 @@
     "setup_agent_check_stop": "Stop waiting",
     "setup_agent_check_key_rejected": "The provider did not accept this key. Check the key, or make a new one with the provider.",
     "setup_agent_check_not_reachable": "Could not reach {host}. Check the address, and that the server is running.",
-    "setup_agent_check_model_not_found": "The provider does not have this model. Check its name, or leave Model empty to use the provider's default.",
+    "setup_agent_check_model_not_found": "The provider does not have this model. Check its name, or pick one from the provider's list.",
     "setup_agent_check_rate_limited": "The provider is turning requests away for now. Wait a moment, then press Next again.",
     "setup_agent_check_quota": "This key has no credit or quota left with the provider. Add some with the provider, or use another key.",
     "setup_agent_check_other": "The provider could not be checked. What it said is below.",

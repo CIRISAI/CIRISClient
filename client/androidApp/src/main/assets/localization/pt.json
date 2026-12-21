@@ -1297,7 +1297,7 @@
     "setup_agent_check_stop": "Parar de aguardar",
     "setup_agent_check_key_rejected": "O provedor não aceitou esta chave. Verifique a chave, ou crie uma nova com o provedor.",
     "setup_agent_check_not_reachable": "Não foi possível alcançar {host}. Verifique o endereço, e se o servidor está executando.",
-    "setup_agent_check_model_not_found": "O provedor não tem esse modelo. Verifique o nome, ou deixe Modelo em branco para usar o padrão do provedor.",
+    "setup_agent_check_model_not_found": "O provedor não tem este modelo. Verifique o nome, ou escolha um da lista do provedor.",
     "setup_agent_check_rate_limited": "O provedor está recusando solicitações por enquanto. Aguarde um momento, e pressione Próximo novamente.",
     "setup_agent_check_quota": "Esta chave não tem mais crédito ou cota com o provedor. Adicione mais com o provedor, ou use outra chave.",
     "setup_agent_check_other": "Não foi possível verificar o provedor. O que ele disse está abaixo.",

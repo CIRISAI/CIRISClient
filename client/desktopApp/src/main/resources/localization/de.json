@@ -1516,7 +1516,7 @@
     "setup_agent_check_stop": "Warten beenden",
     "setup_agent_check_key_rejected": "Der Anbieter hat diesen Schlüssel nicht akzeptiert. Überprüfen Sie den Schlüssel, oder erstellen Sie einen neuen beim Anbieter.",
     "setup_agent_check_not_reachable": "{host} konnte nicht erreicht werden. Überprüfen Sie die Adresse und ob der Server läuft.",
-    "setup_agent_check_model_not_found": "Der Anbieter bietet dieses Modell nicht an. Überprüfen Sie den Namen, oder lassen Sie Modell leer, um die Standardeinstellung des Anbieters zu verwenden.",
+    "setup_agent_check_model_not_found": "Der Anbieter hat dieses Modell nicht. Überprüfen Sie den Namen, oder wählen Sie eines aus der Liste des Anbieters.",
     "setup_agent_check_rate_limited": "Der Anbieter weist derzeit Anfragen ab. Warten Sie einen Moment, und drücken Sie dann erneut auf Weiter.",
     "setup_agent_check_quota": "Dieser Schlüssel hat beim Anbieter kein Guthaben oder Kontingent mehr. Laden Sie beim Anbieter auf, oder verwenden Sie einen anderen Schlüssel.",
     "setup_agent_check_other": "Der Anbieter konnte nicht überprüft werden. Seine Antwort finden Sie unten.",

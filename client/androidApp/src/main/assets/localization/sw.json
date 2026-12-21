@@ -1168,7 +1168,7 @@
     "setup_agent_check_stop": "Acha kusubiri",
     "setup_agent_check_key_rejected": "Mtoa huduma hakukubali ufunguo huu. Angalia ufunguo, au tengeneza mpya kwa mtoa huduma.",
     "setup_agent_check_not_reachable": "Imeshindikana kufikia {host}. Angalia anwani, na kwamba seva inaendeshwa.",
-    "setup_agent_check_model_not_found": "Mtoa huduma hana muundo huu. Angalia jina lake, au acha Muundo wazi ili kutumia chaguo-msingi la mtoa huduma.",
+    "setup_agent_check_model_not_found": "Mtoa huduma hana muundo huu. Angalia jina lake, au chagua mmoja kutoka kwenye orodha ya mtoa huduma.",
     "setup_agent_check_rate_limited": "Mtoa huduma anakataa maombi kwa sasa. Subiri kidogo, kisha bonyeza Ifuatayo tena.",
     "setup_agent_check_quota": "Ufunguo huu hauna salio au kiwango kilichobaki kwa mtoa huduma. Ongeza kwa mtoa huduma, au tumia ufunguo mwingine.",
     "setup_agent_check_other": "Mtoa huduma hakuweza kukaguliwa. Aliyoyasema yapo hapa chini.",

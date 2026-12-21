@@ -1369,7 +1369,7 @@
     "setup_agent_check_stop": "Dáwọ́ dídúró",
     "setup_agent_check_key_rejected": "Olùpèsè náà kò gba kọ́kọ́rọ́ yìí. Ṣàyẹ̀wò kọ́kọ́rọ́ náà, tàbí ṣe ọ̀kan tuntun pẹ̀lú olùpèsè náà.",
     "setup_agent_check_not_reachable": "A kò lè dé ọ̀dọ̀ {host}. Ṣàyẹ̀wò àdírẹ́sì náà, kí o sì rí i dájú pé server náà ń ṣiṣẹ́.",
-    "setup_agent_check_model_not_found": "Olùpèsè náà kò ní àwòṣe yìí. Ṣàyẹ̀wò orúkọ rẹ̀, tàbí fi Àwòṣe sófo láti lo èyí tí olùpèsè náà ti ṣètò ní àkọ́kọ́.",
+    "setup_agent_check_model_not_found": "Olùpèsè kò ní àwòṣe yìí. Ṣàyẹ̀wò orúkọ rẹ̀, tàbí yan ọ̀kan láti inú àkọsílẹ̀ olùpèsè.",
     "setup_agent_check_rate_limited": "Olùpèsè náà ń kọ àwọn ìbéèrè sílẹ̀ fún ìsinsìnyí. Dúró díẹ̀, lẹ́yìn náà tẹ Tẹ̀síwájú lẹ́ẹ̀kan síi.",
     "setup_agent_check_quota": "Kọ́kọ́rọ́ yìí kò ní owó-ìnáwó tàbí ìpín tí ó kù lọ́dọ̀ olùpèsè náà. Fi díẹ̀ kún un lọ́dọ̀ olùpèsè náà, tàbí lo kọ́kọ́rọ́ mìíràn.",
     "setup_agent_check_other": "A kò lè ṣàyẹ̀wò olùpèsè náà. Ohun tí ó sọ wà ní ìsàlẹ̀.",

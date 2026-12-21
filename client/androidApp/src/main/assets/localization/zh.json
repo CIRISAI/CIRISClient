@@ -4816,7 +4816,7 @@
     "setup_agent_check_stop": "停止等待",
     "setup_agent_check_key_rejected": "提供方未接受此密钥。请检查密钥，或在提供方处创建新密钥。",
     "setup_agent_check_not_reachable": "无法连接到 {host}。请检查地址，并确认服务器正在运行。",
-    "setup_agent_check_model_not_found": "提供方没有此模型。请检查其名称，或将“模型”留空以使用提供方的默认设置。",
+    "setup_agent_check_model_not_found": "此提供方不提供该模型。请检查名称，或从提供方的列表中选择一个。",
     "setup_agent_check_rate_limited": "提供方目前正在拒绝请求。请稍等片刻，然后再次按“下一步”。",
     "setup_agent_check_quota": "此密钥在提供方处已没有余额或配额。请在提供方处充值，或使用其他密钥。",
     "setup_agent_check_other": "无法检查该提供方。其回应内容如下。",

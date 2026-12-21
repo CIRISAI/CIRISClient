@@ -1320,7 +1320,7 @@
     "setup_agent_check_stop": "Daina jira",
     "setup_agent_check_key_rejected": "Mai bada sabis bai karɓi wannan maɓalli ba. Ku duba maɓallin, ko ku yi sabo tare da mai bada sabis.",
     "setup_agent_check_not_reachable": "An kasa isa ga {host}. Ku duba adireshin, da kuma cewa sabar tana gudana.",
-    "setup_agent_check_model_not_found": "Mai ba da sabis ba shi da wannan samfuri. Ku duba sunansa, ko ku bar Samfuri a fanko don amfani da asalin mai ba da sabis.",
+    "setup_agent_check_model_not_found": "Mai bayarwa ba shi da wannan samfurin. Ku duba sunansa, ko ku zaɓi ɗaya daga jerin mai bayarwa.",
     "setup_agent_check_rate_limited": "Mai bada sabis yana ƙin buƙatu a yanzu. Ku jira ɗan lokaci, sannan ku sake danna Na gaba.",
     "setup_agent_check_quota": "Wannan maɓalli ba shi da sauran kuɗi ko iyaka tare da mai ba da sabis. Ku ƙara kuɗi ko iyaka tare da mai ba da sabis, ko ku yi amfani da wani maɓalli.",
     "setup_agent_check_other": "An kasa duba mai bada sabis. Abin da ya faɗa yana ƙasa.",

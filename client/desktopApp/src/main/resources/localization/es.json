@@ -1392,7 +1392,7 @@
     "setup_agent_check_stop": "Dejar de esperar",
     "setup_agent_check_key_rejected": "El proveedor no aceptó esta clave. Revisa la clave, o crea una nueva con el proveedor.",
     "setup_agent_check_not_reachable": "No se pudo conectar con {host}. Revisa la dirección, y que el servidor esté en ejecución.",
-    "setup_agent_check_model_not_found": "El proveedor no tiene este modelo. Revisa su nombre, o deja Modelo vacío para usar el valor predeterminado del proveedor.",
+    "setup_agent_check_model_not_found": "El proveedor no tiene este modelo. Revisa su nombre, o elige uno de la lista del proveedor.",
     "setup_agent_check_rate_limited": "El proveedor está rechazando solicitudes por ahora. Espera un momento y luego presiona Siguiente otra vez.",
     "setup_agent_check_quota": "Esta clave ya no tiene crédito ni cuota disponible con el proveedor. Agrega más con el proveedor, o usa otra clave.",
     "setup_agent_check_other": "No se pudo verificar al proveedor. Lo que respondió está abajo.",

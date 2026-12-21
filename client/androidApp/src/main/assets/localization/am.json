@@ -1419,7 +1419,7 @@
     "setup_agent_check_stop": "መጠበቅን አቁም",
     "setup_agent_check_key_rejected": "አቅራቢው ይህን ቁልፍ አልተቀበለውም። ቁልፉን ያረጋግጡ፣ ወይም ከአቅራቢው ጋር አዲስ ይፍጠሩ።",
     "setup_agent_check_not_reachable": "{host} ላይ መድረስ አልተቻለም። አድራሻውን እና አገልጋዩ እየሰራ መሆኑን ያረጋግጡ።",
-    "setup_agent_check_model_not_found": "አቅራቢው ይህን ሞዴል የለውም። ስሙን ያረጋግጡ፣ ወይም የአቅራቢውን ነባሪ ለመጠቀም ሞዴል ባዶ ይተዉት።",
+    "setup_agent_check_model_not_found": "አቅራቢው ይህን ሞዴል የለውም። ስሙን ያረጋግጡ፣ ወይም ከአቅራቢው ዝርዝር ውስጥ አንዱን ይምረጡ።",
     "setup_agent_check_rate_limited": "አቅራቢው ለአሁኑ ጥያቄዎችን ውድቅ እያደረገ ነው። ትንሽ ይጠብቁ፣ ከዚያ ቀጣይ የሚለውን እንደገና ይጫኑ።",
     "setup_agent_check_quota": "ይህ ቁልፍ ከአቅራቢው ጋር ምንም ክሬዲት ወይም ኮታ የለውም። ከአቅራቢው ጋር ይጨምሩ፣ ወይም ሌላ ቁልፍ ይጠቀሙ።",
     "setup_agent_check_other": "አቅራቢው ሊረጋገጥ አልቻለም። የተናገረው ከታች ይገኛል።",

@@ -1465,7 +1465,7 @@
     "setup_agent_check_stop": "待機を中止",
     "setup_agent_check_key_rejected": "プロバイダーはこの鍵を受け付けませんでした。鍵を確認するか、プロバイダーで新しい鍵を作成してください。",
     "setup_agent_check_not_reachable": "{host}に到達できませんでした。アドレスを確認し、サーバーが起動していることを確認してください。",
-    "setup_agent_check_model_not_found": "プロバイダーにはこのモデルがありません。名前を確認するか、モデルを空欄のままにしてプロバイダーの既定値を使用してください。",
+    "setup_agent_check_model_not_found": "プロバイダーにこのモデルはありません。名前を確認するか、プロバイダーの一覧から選択してください。",
     "setup_agent_check_rate_limited": "プロバイダーは現在リクエストを受け付けていません。しばらく待ってから、もう一度「次へ」を押してください。",
     "setup_agent_check_quota": "この鍵にはプロバイダー側のクレジットまたはクォータが残っていません。プロバイダーで追加するか、別の鍵を使用してください。",
     "setup_agent_check_other": "プロバイダーを確認できませんでした。プロバイダーの応答は以下のとおりです。",

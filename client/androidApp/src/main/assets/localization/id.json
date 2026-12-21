@@ -1445,7 +1445,7 @@
     "setup_agent_check_stop": "Hentikan menunggu",
     "setup_agent_check_key_rejected": "Penyedia tidak menerima kunci ini. Periksa kunci tersebut, atau buat yang baru dengan penyedia.",
     "setup_agent_check_not_reachable": "Tidak dapat menjangkau {host}. Periksa alamatnya, dan pastikan server sedang berjalan.",
-    "setup_agent_check_model_not_found": "Penyedia tidak memiliki model ini. Periksa namanya, atau biarkan Model kosong untuk menggunakan default penyedia.",
+    "setup_agent_check_model_not_found": "Penyedia tidak memiliki model ini. Periksa namanya, atau pilih salah satu dari daftar penyedia.",
     "setup_agent_check_rate_limited": "Penyedia sedang menolak permintaan untuk saat ini. Tunggu sebentar, lalu tekan Berikutnya lagi.",
     "setup_agent_check_quota": "Kunci ini tidak memiliki kredit atau kuota tersisa pada penyedia. Tambahkan melalui penyedia, atau gunakan kunci lain.",
     "setup_agent_check_other": "Penyedia tidak dapat diperiksa. Apa yang dikatakannya ada di bawah.",

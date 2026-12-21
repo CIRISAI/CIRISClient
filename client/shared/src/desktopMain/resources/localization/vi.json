@@ -1283,7 +1283,7 @@
     "setup_agent_check_stop": "Ngừng chờ",
     "setup_agent_check_key_rejected": "Nhà cung cấp không chấp nhận khóa này. Hãy kiểm tra khóa, hoặc tạo một khóa mới với nhà cung cấp.",
     "setup_agent_check_not_reachable": "Không thể kết nối tới {host}. Hãy kiểm tra địa chỉ, và đảm bảo máy chủ đang chạy.",
-    "setup_agent_check_model_not_found": "Nhà cung cấp không có mô hình này. Hãy kiểm tra tên của nó, hoặc để trống Mô hình để dùng mặc định của nhà cung cấp.",
+    "setup_agent_check_model_not_found": "Nhà cung cấp không có mô hình này. Hãy kiểm tra tên của nó, hoặc chọn một mô hình từ danh sách của nhà cung cấp.",
     "setup_agent_check_rate_limited": "Nhà cung cấp đang tạm thời từ chối các yêu cầu. Hãy đợi một lát, rồi nhấn Tiếp theo lần nữa.",
     "setup_agent_check_quota": "Khóa này không còn tín dụng hoặc hạn mức với nhà cung cấp. Hãy nạp thêm với nhà cung cấp, hoặc dùng một khóa khác.",
     "setup_agent_check_other": "Không thể kiểm tra nhà cung cấp. Những gì nhà cung cấp phản hồi ở bên dưới.",

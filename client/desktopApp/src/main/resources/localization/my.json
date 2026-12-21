@@ -2066,7 +2066,7 @@
     "setup_agent_check_stop": "စောင့်ဆိုင်းမှု ရပ်ပါ",
     "setup_agent_check_key_rejected": "Provider က ဤ key ကို လက်မခံပါ။ Key ကို စစ်ဆေးပါ၊ သို့မဟုတ် provider တွင် အသစ်တစ်ခု ပြုလုပ်ပါ။",
     "setup_agent_check_not_reachable": "{host} ကို ဆက်သွယ်၍ မရပါ။ Address ကို စစ်ဆေးပြီး၊ server အလုပ်လုပ်နေကြောင်း သေချာစေပါ။",
-    "setup_agent_check_model_not_found": "Provider တွင် ဤ model မရှိပါ။ ၎င်း၏ အမည်ကို စစ်ဆေးပါ၊ သို့မဟုတ် provider ၏ default ကို အသုံးပြုရန် Model ကို ဗလာထားပါ။",
+    "setup_agent_check_model_not_found": "Provider တွင် ဤမော်ဒယ် မရှိပါ။ ၎င်း၏ အမည်ကို စစ်ဆေးပါ၊ သို့မဟုတ် provider ၏ စာရင်းမှ တစ်ခုကို ရွေးပါ။",
     "setup_agent_check_rate_limited": "Provider သည် ယခုအချိန် တောင်းဆိုမှုများကို ငြင်းဆန်နေပါသည်။ ခေတ္တစောင့်ပြီး Next ကို ထပ်နှိပ်ပါ။",
     "setup_agent_check_quota": "ဤ key တွင် provider ထံ credit သို့မဟုတ် quota မကျန်တော့ပါ။ Provider တွင် ထပ်ထည့်ပါ၊ သို့မဟုတ် key အခြားတစ်ခု သုံးပါ။",
     "setup_agent_check_other": "Provider ကို စစ်ဆေး၍ မရပါ။ ၎င်း၏ အဖြေကို အောက်တွင် ဖော်ပြထားပါသည်။",
