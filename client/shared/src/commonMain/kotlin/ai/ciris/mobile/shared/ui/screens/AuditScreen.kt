@@ -748,12 +748,10 @@ data class AuditFilter(
 )
 
 /**
- * What one audit entry's integrity reads as (CSD-071). CIRISAgent 3.1 sends `integrity_valid` as true (this read
- * checked the entry against the signed chain and it is intact), false (it is not; `integrity_warnings` says why) or
- * null (not checked: many entries, those only the graph holds). An agent before 3.1 always sent true, unchecked, and
- * says nothing else; a 3.1 agent says `integrity_checked: true` beside the entries. So true is "intact" only with that
- * marker, and without it true draws nothing, as before. Null and a missing member are "not verified", never intact and
- * never a fault. No version string is read.
+ * What one audit entry's integrity reads as (CSD-071). The client reads the entry's `integrity_valid` (true, false with
+ * `integrity_warnings` saying why, or null) and the page's `integrity_checked`. True is "intact" only when the page
+ * says `integrity_checked: true`; without that marker true draws nothing. False is "not intact". Null and a missing
+ * member are "not verified", never intact and never a fault. No version string is read.
  */
 enum class AuditIntegrity {
     /** Checked and intact: drawn "Intact". */

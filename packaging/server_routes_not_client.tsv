@@ -32,9 +32,7 @@ POST	/v1/auth/device/code	agent	the node's agent auth surface (device flow); no 
 POST	/v1/auth/device/token	agent	the node's agent auth surface (device flow); no person-facing screen calls it
 POST	/v1/auth/owner/challenge	agent	the node's agent auth surface (owner sign-in); no person-facing screen calls it
 POST	/v1/auth/owner/login	agent	the node's agent auth surface (owner sign-in); no person-facing screen calls it
-POST	/v1/config	operator	operator config write on the node; the client writes /v1/config/{key} (PUT)
 GET	/v1/federation/allegiance	operator	operator federation read; no client screen
-GET	/v1/federation/people/{}/nodes	operator	operator federation read; no client screen
 GET	/v1/federation/self-transport-destination	operator	operator federation read; no client screen
 POST	/v1/federation/adopt-scrubbed	operator	operator federation write; no client screen
 POST	/v1/files/{}/move	not-client	answers 501 files.revision_awaits_persist on 0.6.0; the client offers no rename, move or replace (CSD-007)
@@ -87,3 +85,4 @@ GET	/v1/setup/add-device	scan-blind	SetupAddDevice.kt:71/226/308 `api.status()` 
 POST	/v1/setup/add-device	scan-blind	SetupAddDevice.kt:119 `api.startSix(...)` -> AddDeviceApi.kt:50 client.addDeviceStartSix (an interface)
 DELETE	/v1/setup/add-device	scan-blind	SetupAddDevice.kt:199 `api.cancel()` -> AddDeviceApi.kt:55 client.addDeviceCancel (an interface)
 POST	/v1/setup/add-device/session	scan-blind	SetupAddDevice.kt:280 `api.collectAddDeviceSession(p)` -> AddDeviceApi.kt:53-54 client.collectAddDeviceSession (an interface)
+POST	/v1/config	not-client	sets a key named in the body; the client sets keys by PUT /v1/config/{key}, which is an upsert (CIRISServer v0.7.6 src/config_api.rs, update_config). Whether Config should offer setting a key it does not list is open on CSD-023; no card asks for this route

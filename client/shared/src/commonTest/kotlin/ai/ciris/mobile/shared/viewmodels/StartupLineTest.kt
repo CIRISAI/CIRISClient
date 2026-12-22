@@ -20,7 +20,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The startup screen's heading and status line read one state (client 0.6.19).
+ * The startup screen's heading and status line read one state (client 0.7.0).
  *
  * The report: on Windows, macOS and Android a first run's `end` still showed
  * "LOADING SERVICES · 25.0s" above "CIRIS is ready" (CIRISAgent runs 50667551922

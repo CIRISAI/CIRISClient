@@ -1,0 +1,1161 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-021",
+ "surface": "llm_settings",
+ "registry_draft": 7,
+ "sum_of_part_states": 91420,
+ "distinct_states": null,
+ "parts": {
+  "add": 23220,
+  "advanced": 4200,
+  "page": 15000,
+  "sections": 49000
+ },
+ "crossings": [
+  "adapters",
+  "bus",
+  "config",
+  "hosted",
+  "owner",
+  "providers"
+ ],
+ "context": [],
+ "locals": {
+  "open_adapters": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "open_providers": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "open_add": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "open_advanced": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "said": {
+   "type": "enum",
+   "values": [
+    "none",
+    "declined",
+    "unknown"
+   ],
+   "lives_while": null
+  },
+  "adv_said": {
+   "type": "enum",
+   "values": [
+    "none",
+    "declined",
+    "unknown"
+   ],
+   "lives_while": null
+  },
+  "add_said": {
+   "type": "enum",
+   "values": [
+    "none",
+    "declined",
+    "unknown"
+   ],
+   "lives_while": null
+  },
+  "priority_open": {
+   "type": "bool",
+   "lives_while": "open_advanced and providers = ok and providers.rows"
+  },
+  "cloud_open": {
+   "type": "bool",
+   "lives_while": "open_add"
+  },
+  "cloud_type": {
+   "type": "enum",
+   "values": [
+    "openai",
+    "other"
+   ],
+   "lives_while": "open_add"
+  },
+  "cloud_key": {
+   "type": "text",
+   "lives_while": "open_add"
+  },
+  "cloud_model": {
+   "type": "enum",
+   "values": [
+    "none",
+    "picked"
+   ],
+   "lives_while": "open_add and check = ok and check.models in [live, cached]"
+  },
+  "server_pick": {
+   "type": "bool",
+   "lives_while": "open_add and discovery = ok and discovery.found and discovery.many"
+  }
+ },
+ "reads": {
+  "config": {
+   "of": [],
+   "carries": {
+    "proxy": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/setup/config"
+   }
+  },
+  "owner": {
+   "of": [],
+   "carries": {
+    "offered": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/auth/owner-hint"
+   }
+  },
+  "hosted": {
+   "of": [],
+   "carries": {
+    "allowed": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/system/llm/ciris-services/status"
+   }
+  },
+  "adapters": {
+   "of": [],
+   "carries": {
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/system/adapters"
+   }
+  },
+  "bus": {
+   "of": [],
+   "carries": {},
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/system/llm/status"
+   }
+  },
+  "providers": {
+   "of": [],
+   "carries": {
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "tripped": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "providers.rows or not providers.tripped"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/system/llm/providers"
+   }
+  },
+  "capability": {
+   "of": [],
+   "carries": {
+    "capable": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": "local"
+  },
+  "discovery": {
+   "of": [],
+   "carries": {
+    "found": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "many": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "discovery.found or not discovery.many"
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/setup/discover-local-llm"
+   }
+  },
+  "check": {
+   "of": [
+    "cloud_type",
+    "cloud_key"
+   ],
+   "carries": {
+    "models": {
+     "type": "enum",
+     "values": [
+      "live",
+      "cached",
+      "none"
+     ]
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/setup/list-models"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "proxy_on": "config = ok and config.proxy",
+  "allowed": "hosted = ok and hosted.allowed",
+  "barred": "hosted = ok and not hosted.allowed",
+  "offered": "owner = ok and owner.offered",
+  "adapter_rows": "open_adapters and adapters = ok and adapters.rows",
+  "provider_rows": "open_providers and providers = ok and providers.rows",
+  "breaker_rows": "open_advanced and providers = ok and providers.rows",
+  "cloud_form": "open_add and cloud_open",
+  "listed_models": "check = ok and check.models in [live, cached]",
+  "servers": "open_add and discovery = ok and discovery.found"
+ },
+ "writes": {
+  "reload_adapter": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "reload",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_llm_settings_reload.<adapter>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "adapter_rows",
+     "enabled": null,
+     "per": "adapter"
+    }
+   ],
+   "observed_by": "adapters",
+   "via": {
+    "verb": "PUT",
+    "path": "/v1/system/adapters/{}/reload"
+   }
+  },
+  "remove_adapter": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "remove_adapter_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_llm_settings_remove_adapter_sheet",
+      "fact_1": "sheet_llm_settings_remove_adapter_sheet__fact_1",
+      "fact_2": "sheet_llm_settings_remove_adapter_sheet__fact_2",
+      "fact_3": "sheet_llm_settings_remove_adapter_sheet__fact_3",
+      "note": "sheet_llm_settings_remove_adapter_sheet__note",
+      "confirm": "sheet_llm_settings_remove_adapter_sheet__confirm",
+      "cancel": "sheet_llm_settings_remove_adapter_sheet__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "adapter_rows",
+     "opened_by": [
+      {
+       "id": "remove_adapter",
+       "present": "adapter_rows",
+       "enabled": null,
+       "per": "adapter",
+       "tags": {
+        "root": "btn_llm_settings_remove_adapter.<adapter>"
+       }
+      }
+     ]
+    }
+   ],
+   "observed_by": "adapters",
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/system/adapters/{}"
+   }
+  },
+  "remove_provider": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "remove_provider_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_llm_settings_remove_provider_sheet",
+      "fact_1": "sheet_llm_settings_remove_provider_sheet__fact_1",
+      "fact_2": "sheet_llm_settings_remove_provider_sheet__fact_2",
+      "fact_3": "sheet_llm_settings_remove_provider_sheet__fact_3",
+      "note": "sheet_llm_settings_remove_provider_sheet__note",
+      "confirm": "sheet_llm_settings_remove_provider_sheet__confirm",
+      "cancel": "sheet_llm_settings_remove_provider_sheet__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "provider_rows",
+     "opened_by": [
+      {
+       "id": "remove_provider",
+       "present": "provider_rows",
+       "enabled": null,
+       "per": "provider",
+       "tags": {
+        "root": "btn_llm_settings_remove_provider.<provider>"
+       }
+      }
+     ]
+    }
+   ],
+   "observed_by": "providers",
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/system/llm/providers/{}"
+   }
+  },
+  "hosted_off_card": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "hosted_off_card",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_llm_settings_hosted_off_card"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "open_providers and proxy_on and allowed",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "hosted",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/llm/ciris-services/disable"
+   }
+  },
+  "hosted_off": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "switch_off",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_llm_settings_switch_off"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "open_advanced and allowed",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "hosted",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/llm/ciris-services/disable"
+   }
+  },
+  "hosted_on_card": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "hosted_on_card",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_llm_settings_hosted_on_card"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "open_providers and proxy_on and barred and offered",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "hosted"
+  },
+  "hosted_on": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "switch_on",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_llm_settings_switch_on",
+      "reason": "btn_llm_settings_switch_on__reason"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "open_advanced and barred and owner = ok",
+     "enabled": "offered",
+     "per": null
+    }
+   ],
+   "observed_by": "hosted"
+  },
+  "set_strategy": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "pick_strategy",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_llm_settings_pick_strategy.<strategy>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "open_advanced and bus = ok",
+     "enabled": null,
+     "per": "strategy"
+    }
+   ],
+   "observed_by": "bus",
+   "via": {
+    "verb": "PUT",
+    "path": "/v1/system/llm/distribution"
+   }
+  },
+  "reset_breaker": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "reset",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_llm_settings_reset.<provider>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "breaker_rows and providers.tripped",
+     "enabled": null,
+     "per": "provider"
+    }
+   ],
+   "observed_by": "providers",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/llm/providers/{}/circuit-breaker/reset"
+   }
+  },
+  "set_priority": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "set_priority",
+     "primitive": "Action",
+     "tags": {
+      "root": "mi_llm_settings_set_priority.<priority>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "breaker_rows and priority_open",
+     "enabled": null,
+     "per": "priority"
+    }
+   ],
+   "observed_by": "providers",
+   "via": {
+    "verb": "PUT",
+    "path": "/v1/system/llm/providers/{}/priority"
+   }
+  },
+  "add_cloud": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "cloud_type",
+    "cloud_key",
+    "cloud_model"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "add_cloud",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_llm_settings_add_cloud"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "cloud_form and cloud_key != blank",
+     "enabled": "cloud_model = picked",
+     "per": null
+    }
+   ],
+   "observed_by": "providers",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/llm/providers"
+   }
+  },
+  "add_server": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "add_server",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_llm_settings_add_server.<server>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "servers and not discovery.many",
+     "enabled": null,
+     "per": "server"
+    },
+    {
+     "id": "picker_add",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_llm_settings_picker_add"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "server_pick and servers and discovery.many",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "providers",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/llm/providers"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "page",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_llm_settings_page"
+   }
+  },
+  {
+   "id": "config_state",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "config"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_llm_settings_config_state",
+    "idle": "state_llm_settings_config_state__idle",
+    "loading": "state_llm_settings_config_state__loading",
+    "error": "state_llm_settings_config_state__error",
+    "populated": "state_llm_settings_config_state__populated"
+   },
+   "states": {
+    "idle": "config = idle",
+    "loading": "config = pending",
+    "error": "config = failed",
+    "populated": "config = ok"
+   }
+  },
+  {
+   "id": "mode_line",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "config"
+   },
+   "per": null,
+   "present": "config = ok",
+   "tags": {
+    "root": "txt_llm_settings_mode_line"
+   }
+  },
+  {
+   "id": "overview",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_llm_settings_overview"
+   }
+  },
+  {
+   "id": "status",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "bus"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_llm_settings_status",
+    "idle": "state_llm_settings_status__idle",
+    "loading": "state_llm_settings_status__loading",
+    "error": "state_llm_settings_status__error",
+    "populated": "state_llm_settings_status__populated"
+   },
+   "states": {
+    "idle": "bus = idle",
+    "loading": "bus = pending",
+    "error": "bus = failed",
+    "populated": "bus = ok"
+   }
+  },
+  {
+   "id": "auth",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_llm_settings_auth"
+   }
+  },
+  {
+   "id": "adapters_section",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_llm_settings_adapters_section"
+   }
+  },
+  {
+   "id": "adapters_state",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "adapters"
+   },
+   "per": null,
+   "present": "open_adapters",
+   "tags": {
+    "root": "state_llm_settings_adapters_state",
+    "idle": "state_llm_settings_adapters_state__idle",
+    "loading": "state_llm_settings_adapters_state__loading",
+    "error": "state_llm_settings_adapters_state__error",
+    "empty": "state_llm_settings_adapters_state__empty",
+    "populated": "state_llm_settings_adapters_state__populated"
+   },
+   "states": {
+    "idle": "adapters = idle",
+    "loading": "adapters = pending",
+    "error": "adapters = failed",
+    "empty": "adapters = ok and not adapters.rows",
+    "populated": "adapters = ok and adapters.rows"
+   }
+  },
+  {
+   "id": "adapter",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "adapters"
+   },
+   "per": "adapter",
+   "present": "adapter_rows",
+   "tags": {
+    "root": "row_llm_settings_adapter.<adapter>"
+   }
+  },
+  {
+   "id": "providers_section",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_llm_settings_providers_section"
+   }
+  },
+  {
+   "id": "proxy_line",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "config"
+   },
+   "per": null,
+   "present": "open_providers and proxy_on",
+   "tags": {
+    "root": "txt_llm_settings_proxy_line"
+   }
+  },
+  {
+   "id": "providers_state",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "providers"
+   },
+   "per": null,
+   "present": "open_providers",
+   "tags": {
+    "root": "state_llm_settings_providers_state",
+    "idle": "state_llm_settings_providers_state__idle",
+    "loading": "state_llm_settings_providers_state__loading",
+    "error": "state_llm_settings_providers_state__error",
+    "empty": "state_llm_settings_providers_state__empty",
+    "populated": "state_llm_settings_providers_state__populated"
+   },
+   "states": {
+    "idle": "providers = idle",
+    "loading": "providers = pending",
+    "error": "providers = failed",
+    "empty": "providers = ok and not providers.rows",
+    "populated": "providers = ok and providers.rows"
+   }
+  },
+  {
+   "id": "provider",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "providers"
+   },
+   "per": "provider",
+   "present": "provider_rows",
+   "tags": {
+    "root": "row_llm_settings_provider.<provider>"
+   }
+  },
+  {
+   "id": "hosted_card",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "open_providers and proxy_on",
+   "tags": {
+    "root": "card_llm_settings_hosted_card"
+   }
+  },
+  {
+   "id": "hosted_card_state",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "hosted"
+   },
+   "per": null,
+   "present": "open_providers and proxy_on and hosted = ok",
+   "tags": {
+    "root": "txt_llm_settings_hosted_card_state"
+   }
+  },
+  {
+   "id": "needs_provider_card",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "owner"
+   },
+   "per": null,
+   "present": "open_providers and proxy_on and barred and owner = ok and not owner.offered",
+   "tags": {
+    "root": "txt_llm_settings_needs_provider_card"
+   }
+  },
+  {
+   "id": "said_line",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "said != none",
+   "tags": {
+    "root": "txt_llm_settings_said_line"
+   }
+  },
+  {
+   "id": "add_section",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_llm_settings_add_section"
+   }
+  },
+  {
+   "id": "local_card",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "open_add",
+   "tags": {
+    "root": "card_llm_settings_local_card"
+   }
+  },
+  {
+   "id": "on_device_card",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "capability"
+   },
+   "per": null,
+   "present": "open_add and capability = ok and capability.capable",
+   "tags": {
+    "root": "txt_llm_settings_on_device_card"
+   }
+  },
+  {
+   "id": "server_card",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "open_add",
+   "tags": {
+    "root": "card_llm_settings_server_card"
+   }
+  },
+  {
+   "id": "discovery_state",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "discovery"
+   },
+   "per": null,
+   "present": "open_add",
+   "tags": {
+    "root": "state_llm_settings_discovery_state",
+    "idle": "state_llm_settings_discovery_state__idle",
+    "loading": "state_llm_settings_discovery_state__loading",
+    "error": "state_llm_settings_discovery_state__error",
+    "empty": "state_llm_settings_discovery_state__empty",
+    "populated": "state_llm_settings_discovery_state__populated"
+   },
+   "states": {
+    "idle": "discovery = idle",
+    "loading": "discovery = pending",
+    "error": "discovery = failed",
+    "empty": "discovery = ok and not discovery.found",
+    "populated": "discovery = ok and discovery.found"
+   }
+  },
+  {
+   "id": "on_device_start",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "capability"
+   },
+   "per": null,
+   "present": "open_add and capability = ok and capability.capable and (discovery = idle or (discovery = ok and not discovery.found))",
+   "tags": {
+    "root": "txt_llm_settings_on_device_start"
+   }
+  },
+  {
+   "id": "server",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "discovery"
+   },
+   "per": "server",
+   "present": "servers",
+   "tags": {
+    "root": "row_llm_settings_server.<server>"
+   }
+  },
+  {
+   "id": "server_picker",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "discovery"
+   },
+   "per": null,
+   "present": "server_pick and servers and discovery.many",
+   "tags": {
+    "root": "card_llm_settings_server_picker"
+   }
+  },
+  {
+   "id": "cloud_card",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "open_add",
+   "tags": {
+    "root": "card_llm_settings_cloud_card"
+   }
+  },
+  {
+   "id": "cloud_type",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "cloud_type"
+   },
+   "per": null,
+   "present": "cloud_form",
+   "tags": {
+    "root": "opt_llm_settings_cloud_type.other"
+   }
+  },
+  {
+   "id": "cloud_key",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "cloud_key"
+   },
+   "per": null,
+   "present": "cloud_form",
+   "tags": {
+    "root": "input_llm_settings_cloud_key"
+   }
+  },
+  {
+   "id": "check_wait",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "cloud_form and check = pending",
+   "tags": {
+    "root": "txt_llm_settings_check_wait"
+   }
+  },
+  {
+   "id": "check_result",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "check"
+   },
+   "per": null,
+   "present": "cloud_form and check = ok",
+   "tags": {
+    "root": "txt_llm_settings_check_result"
+   }
+  },
+  {
+   "id": "check_failed",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "cloud_form and check = failed",
+   "tags": {
+    "root": "txt_llm_settings_check_failed"
+   }
+  },
+  {
+   "id": "cloud_model",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "cloud_model"
+   },
+   "per": null,
+   "present": "cloud_form and listed_models",
+   "tags": {
+    "root": "opt_llm_settings_cloud_model.picked"
+   }
+  },
+  {
+   "id": "add_said_line",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "add_said != none",
+   "tags": {
+    "root": "txt_llm_settings_add_said_line"
+   }
+  },
+  {
+   "id": "advanced_section",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_llm_settings_advanced_section"
+   }
+  },
+  {
+   "id": "strategy_now",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "bus"
+   },
+   "per": null,
+   "present": "open_advanced and bus = ok",
+   "tags": {
+    "root": "txt_llm_settings_strategy_now"
+   }
+  },
+  {
+   "id": "breaker",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "providers"
+   },
+   "per": "provider",
+   "present": "breaker_rows",
+   "tags": {
+    "root": "txt_llm_settings_breaker.<provider>"
+   }
+  },
+  {
+   "id": "switch_card",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "open_advanced",
+   "tags": {
+    "root": "card_llm_settings_switch_card"
+   }
+  },
+  {
+   "id": "switch_state",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "hosted"
+   },
+   "per": null,
+   "present": "open_advanced and hosted = ok",
+   "tags": {
+    "root": "txt_llm_settings_switch_state"
+   }
+  },
+  {
+   "id": "restart_line",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "owner"
+   },
+   "per": null,
+   "present": "open_advanced and barred and offered",
+   "tags": {
+    "root": "txt_llm_settings_restart_line"
+   }
+  },
+  {
+   "id": "adv_said_line",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "adv_said != none",
+   "tags": {
+    "root": "txt_llm_settings_adv_said_line"
+   }
+  }
+ ]
+}

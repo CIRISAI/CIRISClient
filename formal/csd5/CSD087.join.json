@@ -1,0 +1,158 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-087",
+ "surface": "verify",
+ "registry_draft": 7,
+ "distinct_states": 12,
+ "context": [],
+ "locals": {
+  "hash": {
+   "type": "text",
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "caps": {
+   "of": [],
+   "carries": {
+    "declared": {
+     "type": "enum",
+     "values": [
+      "present",
+      "absent",
+      "undetermined",
+      "undeclared"
+     ]
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/federation/conformance"
+   }
+  },
+  "lookup": {
+   "of": [
+    "hash"
+   ],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "not_served",
+      "limited"
+     ],
+     "keyed_on": "error"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/registry/lookup"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "form": "caps = ok and caps.declared = present"
+ },
+ "writes": {},
+ "drawn": [
+  {
+   "id": "title",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_verify_title"
+   }
+  },
+  {
+   "id": "declared",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "caps"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_verify_declared",
+    "idle": "state_verify_declared__idle",
+    "loading": "state_verify_declared__loading",
+    "error": "state_verify_declared__error",
+    "unknown": "state_verify_declared__unknown",
+    "not_on_this_node": "state_verify_declared__not_on_this_node",
+    "populated": "state_verify_declared__populated"
+   },
+   "states": {
+    "idle": "caps = idle",
+    "loading": "caps = pending",
+    "error": "caps = failed",
+    "unknown": "caps = ok and caps.declared = undetermined",
+    "not_on_this_node": "caps = ok and caps.declared in [absent, undeclared]",
+    "populated": "form"
+   }
+  },
+  {
+   "id": "capability",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "caps = failed or (caps = ok and caps.declared != present)",
+   "tags": {
+    "root": "card_verify_capability"
+   }
+  },
+  {
+   "id": "hash",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "hash"
+   },
+   "per": null,
+   "present": "form",
+   "tags": {
+    "root": "input_verify_hash"
+   }
+  },
+  {
+   "id": "lookup",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "lookup"
+   },
+   "per": null,
+   "present": "form",
+   "tags": {
+    "root": "state_verify_lookup",
+    "idle": "state_verify_lookup__idle",
+    "loading": "state_verify_lookup__loading",
+    "error": "state_verify_lookup__error",
+    "refused": "state_verify_lookup__refused",
+    "not_on_this_node": "state_verify_lookup__not_on_this_node"
+   },
+   "states": {
+    "idle": "lookup = idle",
+    "loading": "lookup = pending",
+    "error": "lookup = failed",
+    "refused": "lookup = ok and lookup.answer = limited",
+    "not_on_this_node": "lookup = ok and lookup.answer = not_served"
+   }
+  },
+  {
+   "id": "result",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "form and lookup in [ok, failed]",
+   "tags": {
+    "root": "card_verify_result"
+   }
+  }
+ ]
+}

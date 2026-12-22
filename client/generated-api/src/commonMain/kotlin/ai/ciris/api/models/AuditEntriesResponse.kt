@@ -45,7 +45,7 @@ data class AuditEntriesResponse (
     /* Results limit */
     @SerialName(value = "limit") val limit: kotlin.Int? = 100,
 
-    /* CIRISAgent 3.1: this agent checks entries against the signed chain, so integrity_valid true means intact. Absent before 3.1.0. Hand-added (CSD-071). */
+    /* When true, an entry's integrity_valid true is drawn as intact; absent or false, it draws nothing. Hand-added (CSD-071). */
     @SerialName(value = "integrity_checked") val integrityChecked: kotlin.Boolean? = null
 
 ) {
