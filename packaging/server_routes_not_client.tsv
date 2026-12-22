@@ -46,9 +46,6 @@ GET	/v1/families/{}	not-client	no 0.6.0 screen reads it
 GET	/v1/chat/{}/files/{}	not-client	no 0.6.0 screen reads it
 POST	/v1/chat/{}/call/layers	not-client	no layer choice in the 0.6.0 client
 GET	/v1/self/sessions	not-client	no sessions list in the 0.6.0 client; candidate for CSD-133 after day one
-GET	/v1/self/owner-requests	not-client	no 0.6.0 screen; purpose to be confirmed with CIRISServer
-POST	/v1/self/owner-requests/sign	not-client	no 0.6.0 screen; purpose to be confirmed with CIRISServer
-POST	/v1/self/owner-requests/apply	not-client	no 0.6.0 screen; purpose to be confirmed with CIRISServer
 POST	/v1/self/login	not-client	client method exists with no caller (CIRISApiClient.kt:3656 selfLogin); delete after 0.6.0
 POST	/v1/accord/canonical/add	not-client	client method exists with no caller: AccordViewModel.addCanonicalServer (AccordViewModel.kt:955) is named only in comments (AccordScreen.kt:127, Attestation.kt:54); delete after 0.6.0
 POST	/v1/accord/ci-key/cosign	not-client	client method exists with no caller: AccordViewModel.cosignCiKeys (AccordViewModel.kt:1194) has no call site outside itself; delete after 0.6.0
