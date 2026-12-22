@@ -37,7 +37,17 @@
       "bad_request": "Sono necessari una chiave del detentore ed esattamente una posizione della chiave (una chiave USB o un seed).",
       "wrong_key": "La chiave sul token non è quella del detentore che hai scelto. Nulla è stato firmato.",
       "sign_failed": "Il token non ha firmato. Non è stata preparata alcuna bozza."
-    }
+    },
+    "owner_session_required": "Solo il proprietario di questo dispositivo può vedere cosa lo attende. Accedi come proprietario.",
+    "delegate_may_not_act": "Questo accesso agisce per conto del proprietario, e questo non include vedere cosa lo attende. Il proprietario deve accedere personalmente.",
+    "canonical_no_head": "Questo dispositivo non ha un'unica radice di fiducia in vigore, quindi non c'è nulla a cui aggiungere.",
+    "canonical_unknown": "Questo dispositivo non detiene alcuna radice di fiducia in sospeso di questo tipo.",
+    "canonical_unavailable": "Questo dispositivo non può leggere la radice di fiducia in questo momento. Riprova a breve.",
+    "canonical_bad_request": "Non è stato possibile leggere quella proposta. Nulla è stato inviato.",
+    "canonical_not_a_holder": "Quella chiave non è un detentore della radice di fiducia in vigore.",
+    "canonical_not_this_proposal": "Quella firma riguarda una proposta diversa. Nulla è stato inviato.",
+    "canonical_refused": "Le regole della radice di fiducia non consentono questa proposta. Nulla è cambiato.",
+    "canonical_seat_refused": "Uno dei server da aggiungere ha una registrazione non valida. Nulla è cambiato."
   },
   "adapters": {
     "navigation": {
@@ -316,7 +326,8 @@
       "ambiguous_name": "Quel nome di accesso appartiene a più di un account su questo dispositivo, quindi accedere con esso sarebbe una scommessa. Usa invece l'ID del tuo account, oppure chiedi al proprietario di questo dispositivo di risolvere il duplicato.",
       "invalid_credentials": "credenziali non valide",
       "no_password_set": "nessuna password impostata per questo account",
-      "store_unavailable": "Questo dispositivo non è riuscito a leggere il proprio archivio delle identità, quindi non è stato possibile completare l'accesso. Questo è un problema di questo dispositivo, non del tuo account."
+      "store_unavailable": "Questo dispositivo non è riuscito a leggere il proprio archivio delle identità, quindi non è stato possibile completare l'accesso. Questo è un problema di questo dispositivo, non del tuo account.",
+      "body_invalid": "Non è stato possibile leggere l'accesso, quindi non hai effettuato l'accesso. Riprova."
     },
     "loopback_only": "Questa azione può essere eseguita solo sul dispositivo stesso, non in rete.",
     "not_signed_in": "Non hai eseguito l'accesso. Accedi come proprietario di questo dispositivo, poi riprova.",
@@ -364,7 +375,8 @@
     },
     "session": {
       "invalid_token": "non è un token di sessione emesso da questo nodo — non c'è nulla da disconnettere",
-      "missing_bearer": "token bearer mancante o malformato"
+      "missing_bearer": "token bearer mancante o malformato",
+      "inactive": "Il tuo accesso è terminato. Accedi di nuovo."
     },
     "session_expired": "La tua sessione non è più valida. Accedi di nuovo per continuare.",
     "owner_gate": {
@@ -404,6 +416,9 @@
       "session_invalid": "sessione non valida o scaduta",
       "store_unavailable": "Questo dispositivo non può mantenere un accesso in questo momento (il suo archivio di sessioni sigillato non è aperto).",
       "unknown": "Questo dispositivo non è più mantenuto connesso. Accedi di nuovo."
+    },
+    "owner_hint": {
+      "store_unavailable": "Questo dispositivo non è riuscito a leggere chi ne è il proprietario in questo momento. Riprova a breve."
     }
   },
   "common_back": "Indietro",
@@ -5036,7 +5051,13 @@
     "graph_legend_partnership": "Partnership / delega — affidi un dovere A un assistente IA (o a una persona di fiducia).",
     "graph_legend_consent": "Consenso — un flusso di dati con ambito definito e revocabile da un punto all'altro.",
     "graph_legend_trust": "Fiducia — autorità delegata su un intero dominio (ad es. medico, legale).",
-    "graph_legend_delegate_steward": "Delega → assistente IA/persona · Steward → dispositivo/comunità/minore"
+    "graph_legend_delegate_steward": "Delega → assistente IA/persona · Steward → dispositivo/comunità/minore",
+    "data_left_imported_skills": "Le competenze che hai importato nell'assistente IA sono ancora presenti su questo dispositivo.",
+    "data_left_skill_drafts": "Le bozze delle competenze che stavi importando sono ancora presenti su questo dispositivo.",
+    "data_left_assistant_signing_secret": "Il segreto con cui l'assistente IA firma i propri accessi è ancora presente su questo dispositivo.",
+    "data_left_assistant_keys": "La chiave con cui l'assistente IA protegge i propri segreti memorizzati è ancora presente su questo dispositivo.",
+    "data_left_assistant_folder_not_checked": "Questo dispositivo non è riuscito a verificare la cartella propria dell'assistente IA, quindi potrebbe essere rimasto qualcosa, forse una chiave.",
+    "data_left_assistant_debug_recording": "Una registrazione di debug delle conversazioni con l'assistente IA è ancora presente su questo dispositivo."
   },
   "moderation": {
     "ladder": {
@@ -6224,7 +6245,12 @@
     "not_a_seat": "Questo dispositivo non è un seggio conteggiato nella genesi attuale.",
     "withdraw_failed": "Questo dispositivo non è riuscito a ritirare la propria accettazione di quella radice di fiducia.",
     "head_unknown": "Questo dispositivo non ha alcun bundle di fiducia con quell'impronta nella sua cronologia.",
-    "later_bundle_unconfirmed": "Questo dispositivo possiede già un bundle di fiducia. Per adottarne uno più recente, confermalo."
+    "later_bundle_unconfirmed": "Questo dispositivo possiede già un bundle di fiducia. Per adottarne uno più recente, confermalo.",
+    "accept_failed": "Questo dispositivo non è riuscito ad accettare quella radice di fiducia.",
+    "no_owner": "Questo dispositivo non ha ancora un proprietario, quindi non c'è nessuno per cui accettare una radice di fiducia.",
+    "not_held": "Questo dispositivo non detiene quella radice di fiducia, quindi non può essere accettata qui.",
+    "not_in_force": "Questo dispositivo detiene i record di quella radice di fiducia, ma non sono ancora in vigore qui, quindi non può essere accettata.",
+    "owner_pen_unavailable": "La chiave del proprietario non può essere aperta su questo dispositivo. Accetta la radice di fiducia su un dispositivo che la detiene."
   },
   "users_active": "Attivi",
   "users_api_role": "Ruolo API",
@@ -6730,7 +6756,8 @@
     "password_not_forwarded": "una password viene impostata solo sul dispositivo su cui viene digitata; rivendicare un altro dispositivo non ne richiede alcuna — l'associazione di proprietà firmata è la prova, e il proprietario accede lì con il proprio ID di federazione",
     "signer_unavailable": "Non è stato possibile aprire la tua identità per firmare la rivendicazione.",
     "target_refused": "L'altro dispositivo ha rifiutato la rivendicazione.",
-    "target_unreachable": "Non è stato possibile raggiungere l'altro dispositivo. Assicurati che sia acceso e raggiungibile, poi riprova."
+    "target_unreachable": "Non è stato possibile raggiungere l'altro dispositivo. Assicurati che sia acceso e raggiungibile, poi riprova.",
+    "key_record_missing": "Questo dispositivo detiene la tua chiave ma non la registrazione corrispondente, quindi non può ancora essere rivendicato con quella chiave. Connettiti a internet e riprova, oppure ripristina la chiave dal tuo backup."
   },
   "session": {
     "state": {
@@ -6984,7 +7011,8 @@
     "split_engine_awaits_persist": "Questo dispositivo non può ancora firmare per se stesso su una home divisa."
   },
   "self_identity": {
-    "alias_held": "Questa home detiene già una chiave con quel nome."
+    "alias_held": "Questa home detiene già una chiave con quel nome.",
+    "owner_unreadable": "Questo dispositivo non è riuscito a leggere chi ne è il proprietario, quindi non è stata creata alcuna chiave."
   },
   "server": {
     "not_in_0_6": "Questo non è ancora disponibile in questa versione."
@@ -7029,7 +7057,10 @@
     "store_unavailable": "Non è stato possibile salvare questo nome adesso. Riprova."
   },
   "ceremony": {
-    "mesh_not_running": "Questo dispositivo non è ancora connesso alla rete. Riprova tra poco."
+    "mesh_not_running": "Questo dispositivo non è ancora connesso alla rete. Riprova tra poco.",
+    "owner_only": "Solo il proprietario di questo dispositivo può farlo. Accedi come proprietario, oppure fallo direttamente sul dispositivo.",
+    "no_plan": "Il piano concordato non era presente in questa richiesta, quindi non è stata redatta alcuna bozza.",
+    "not_a_holder": "Quella chiave non è un detentore della radice di fiducia in vigore."
   },
   "device": {
     "removal_unavailable": "Questo dispositivo non può lavorare alla rimozione di un dispositivo in questo momento. Riprova tra poco.",
@@ -7042,5 +7073,49 @@
       "text": "Il tuo assistente IA su questo dispositivo è fermo. Rimane fermo finché il suo proprietario non lo riprende.",
       "not_resumed": "Il tuo assistente IA non è stato ripreso. Nulla è cambiato."
     }
+  },
+  "self_manifest": {
+    "verified": "I file di questa versione corrispondono al record pubblicato.",
+    "files_match_with_caches": "Ogni file pubblicato è invariato. Python ha anche creato proprie copie di lavoro su questo dispositivo ({caches}). Non fanno parte del record pubblicato, quindi non sono state controllate.",
+    "files_differ": "Alcuni file di questa versione differiscono dalla registrazione pubblicata. Reinstalla questa versione dalla sua fonte ufficiale.",
+    "record_withdrawn": "Il record pubblicato di questa versione è stato ritirato. Aggiorna all'ultima versione.",
+    "row_refused": "Il record di questa versione non è accettato, quindi i suoi file non possono essere controllati. Si consiglia di aggiornare all'ultima versione.",
+    "approval_refused": "L'approvazione di rilascio per questa versione non è accettata, quindi i suoi file non possono essere verificati. Si consiglia di aggiornare all'ultima versione.",
+    "not_registered": "Non è stato trovato alcun record pubblicato di questa versione, quindi i suoi file non possono essere controllati. Non è noto nulla che non vada.",
+    "nobody_asked_yet": "Questo dispositivo non è ancora riuscito a richiedere il record di questa versione. Riproverà da solo. Non è noto nulla che non vada.",
+    "record_superseded": "Il record pubblicato di questa versione è stato sostituito, e quello nuovo non è ancora arrivato qui. Questo dispositivo controllerà di nuovo da solo. Non è noto nulla che non vada.",
+    "row_waiting": "Il record di questa versione sta ancora arrivando. Questo dispositivo controllerà di nuovo da solo. Non è noto nulla che non vada.",
+    "blob_not_held": "L'elenco dei file di questa versione è ancora in arrivo. Questo dispositivo verificherà di nuovo da solo. Non risulta nulla di errato.",
+    "approval_not_held": "L'approvazione di rilascio per questa versione è ancora in arrivo. Questo dispositivo verificherà di nuovo da solo. Non risulta nulla di errato.",
+    "approval_waiting": "L'approvazione di rilascio per questa versione è ancora in fase di conferma. Questo dispositivo verificherà di nuovo da solo. Non risulta nulla di errato.",
+    "store_unavailable": "Questo dispositivo non è riuscito a leggere i propri record in questo momento. Riproverà da solo. Non è noto nulla che non vada.",
+    "not_checked_yet": "Questo dispositivo non ha ancora controllato i propri file. Lo farà da solo a breve. Non è noto nulla che non vada.",
+    "cannot_compare_yet": "Questa versione risulta registrata come pubblicata. Non può ancora confrontare i propri file con quella registrazione.",
+    "install_folder_unreadable": "Questa versione risulta registrata come pubblicata, ma questo dispositivo non è riuscito a leggere la cartella in cui è installata, quindi i suoi file non sono stati confrontati. Non è noto nulla che non vada.",
+    "files_unreadable": "Questa versione risulta registrata come pubblicata, ma non è stato possibile leggere alcuni dei suoi file, quindi il confronto non ha potuto concludersi. Non è noto nient'altro che non vada.",
+    "record_unusable": "Questa versione risulta registrata come pubblicata, ma quel record non può essere usato per confrontare i file. Non è noto nulla che non vada nei file.",
+    "no_installed_tree": "Questo dispositivo non è riuscito a trovare dove è installato, quindi i suoi file non possono essere controllati. Non è noto nulla che non vada.",
+    "phone_app": "Sui telefoni lo store delle app reimpacchetta l'app, quindi i suoi file non possono essere confrontati con il record pubblicato. Non è noto nulla che non vada.",
+    "standalone_binary": "Questo tipo di installazione non può ancora essere confrontato con un record pubblicato. Non è noto nulla che non vada.",
+    "comparison_stopped": "Questo dispositivo ha iniziato a confrontare i propri file e non è riuscito a terminare. Chiedigli di verificare di nuovo. Non risulta nulla di errato."
+  },
+  "system_data": {
+    "ownership_not_ended": "I tuoi dati qui sono stati cancellati, ma non è stato possibile porre fine alla tua proprietà di questo dispositivo, perché la tua chiave non è presente su di esso. Finché non la concludi, questo dispositivo potrebbe continuare a risultare tuo. Per concluderla, apri CIRIS su un dispositivo che ha la tua chiave, vai su Io, poi su I miei dispositivi, e rilascia questo dispositivo.",
+    "ownership_end_failed": "Nulla è stato cancellato. Questo dispositivo non è riuscito a porre fine alla tua proprietà su di esso, e cancellarlo ora lo lascerebbe risultare ancora tuo. Riprova. Se continua a fallire, il log di questo dispositivo indica il motivo."
+  },
+  "proxy": {
+    "agent_not_answering": "L'assistente IA su questo dispositivo non sta rispondendo in questo momento.",
+    "agent_answer_not_passed": "L'assistente IA ha risposto, ma questo dispositivo non è riuscito a inoltrare la risposta."
+  },
+  "block": {
+    "inviter_refused": "Hai bloccato la persona che ha inviato questo invito. Sbloccala per accettarlo, oppure rifiutalo.",
+    "refusal_undecided": "Questo dispositivo non è ancora in grado di stabilire se hai bloccato la persona che ha inviato questo. Riprova a breve.",
+    "refusal_unreadable": "Questo dispositivo non è riuscito a verificare se hai bloccato la persona che ha inviato questo. Nulla è stato inviato."
+  },
+  "peer": {
+    "block_self": "Non puoi bloccare te stesso.",
+    "block_malformed": "Non è stato possibile creare quel blocco. Nulla è cambiato.",
+    "block_store_unavailable": "Questo dispositivo non è riuscito a salvare il blocco in questo momento. Nulla è cambiato.",
+    "trust_malformed": "Non è un'impostazione di fiducia che questo dispositivo conosce. Nulla è cambiato."
   }
 }

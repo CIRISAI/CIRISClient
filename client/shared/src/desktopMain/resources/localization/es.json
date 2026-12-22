@@ -37,7 +37,17 @@
       "bad_request": "Se necesitan una clave de titular y exactamente una ubicación de clave (una llave USB o una semilla).",
       "wrong_key": "La clave del token no es la del titular que elegiste. No se firmó nada.",
       "sign_failed": "El token no firmó. No se redactó nada."
-    }
+    },
+    "owner_session_required": "Solo el propietario de este dispositivo puede ver lo que le está esperando. Inicia sesión como el propietario.",
+    "delegate_may_not_act": "Este inicio de sesión actúa en nombre del propietario, y eso no incluye ver lo que le está esperando. El propietario debe iniciar sesión él mismo.",
+    "canonical_no_head": "Este dispositivo no tiene una única raíz de confianza en vigor, así que no hay nada a lo que añadir.",
+    "canonical_unknown": "Este dispositivo no tiene esa raíz de confianza pendiente.",
+    "canonical_unavailable": "Este dispositivo no puede leer la raíz de confianza en este momento. Vuelve a intentarlo en un momento.",
+    "canonical_bad_request": "Esa propuesta no pudo leerse. No se envió nada.",
+    "canonical_not_a_holder": "Esa clave no es titular de la raíz de confianza en vigor.",
+    "canonical_not_this_proposal": "Esa firma corresponde a una propuesta diferente. No se envió nada.",
+    "canonical_refused": "Las reglas de la raíz de confianza no permiten esta propuesta. No se cambió nada.",
+    "canonical_seat_refused": "Uno de los servidores por agregar tiene un registro que no es válido. No se cambió nada."
   },
   "adapters": {
     "navigation": {
@@ -316,7 +326,8 @@
       "ambiguous_name": "Ese nombre de inicio de sesión pertenece a más de una cuenta en este dispositivo, así que iniciar sesión con él sería una suposición. Usa tu id de cuenta en su lugar, o pide al propietario de este dispositivo que resuelva la duplicidad.",
       "invalid_credentials": "credenciales no válidas",
       "no_password_set": "no hay contraseña configurada para esta cuenta",
-      "store_unavailable": "Este dispositivo no pudo leer su almacén de identidad, así que no se pudo completar el inicio de sesión. Este es un problema de este dispositivo, no de tu cuenta."
+      "store_unavailable": "Este dispositivo no pudo leer su almacén de identidad, así que no se pudo completar el inicio de sesión. Este es un problema de este dispositivo, no de tu cuenta.",
+      "body_invalid": "No se pudo leer el inicio de sesión, así que no has iniciado sesión. Inténtalo de nuevo."
     },
     "loopback_only": "Esto solo se puede hacer en el propio dispositivo, no a través de la red.",
     "not_signed_in": "No has iniciado sesión. Inicia sesión como el propietario de este dispositivo y vuelve a intentarlo.",
@@ -364,7 +375,8 @@
     },
     "session": {
       "invalid_token": "no es un token de sesión emitido por este nodo — no hay nada que cerrar",
-      "missing_bearer": "falta el token bearer o está mal formado"
+      "missing_bearer": "falta el token bearer o está mal formado",
+      "inactive": "Tu inicio de sesión ha terminado. Inicia sesión de nuevo."
     },
     "session_expired": "Tu sesión ya no es válida. Inicia sesión de nuevo para continuar.",
     "owner_gate": {
@@ -404,6 +416,9 @@
       "session_invalid": "sesión no válida o caducada",
       "store_unavailable": "Este dispositivo no puede mantener un inicio de sesión en este momento (su almacén sellado de sesiones no está abierto).",
       "unknown": "Este dispositivo ya no mantiene la sesión iniciada. Vuelve a iniciar sesión."
+    },
+    "owner_hint": {
+      "store_unavailable": "Este dispositivo no pudo leer quién es su propietario en este momento. Vuelve a intentarlo en un momento."
     }
   },
   "common_back": "Atrás",
@@ -5036,7 +5051,13 @@
     "graph_legend_partnership": "Relación de asociado / delegación — entregas un deber A un asistente de IA (o a una persona de confianza).",
     "graph_legend_consent": "Consentimiento — un flujo de datos acotado y revocable de un punto a otro.",
     "graph_legend_trust": "Confianza — autoridad delegada sobre un dominio completo (p. ej., médico, legal).",
-    "graph_legend_delegate_steward": "Delegar → asistente de IA/persona · Custodio → dispositivo/comunidad/menor"
+    "graph_legend_delegate_steward": "Delegar → asistente de IA/persona · Custodio → dispositivo/comunidad/menor",
+    "data_left_imported_skills": "Las habilidades que importaste al asistente de IA siguen en este dispositivo.",
+    "data_left_skill_drafts": "Los borradores de habilidades que estabas importando siguen en este dispositivo.",
+    "data_left_assistant_signing_secret": "El secreto con el que el asistente de IA firma sus inicios de sesión sigue en este dispositivo.",
+    "data_left_assistant_keys": "La clave con la que el asistente de IA protege sus secretos almacenados sigue en este dispositivo.",
+    "data_left_assistant_folder_not_checked": "Este dispositivo no pudo comprobar la propia carpeta del asistente de IA, así que puede que todavía haya algo allí, posiblemente una clave.",
+    "data_left_assistant_debug_recording": "Todavía hay una grabación de depuración de conversaciones con el asistente de IA en este dispositivo."
   },
   "moderation": {
     "ladder": {
@@ -6224,7 +6245,12 @@
     "not_a_seat": "Este dispositivo no es un asiento contado en la génesis actual.",
     "withdraw_failed": "Este dispositivo no pudo retirar su aceptación de esa raíz de confianza.",
     "head_unknown": "Este dispositivo no tiene ningún paquete de confianza con esa huella digital en su historial.",
-    "later_bundle_unconfirmed": "Este dispositivo ya tiene un paquete de confianza. Para adoptar uno más reciente, confírmalo."
+    "later_bundle_unconfirmed": "Este dispositivo ya tiene un paquete de confianza. Para adoptar uno más reciente, confírmalo.",
+    "accept_failed": "Este dispositivo no pudo aceptar esa raíz de confianza.",
+    "no_owner": "Este dispositivo todavía no tiene propietario, así que no hay nadie para quien aceptar una raíz de confianza.",
+    "not_held": "Este dispositivo no tiene esa raíz de confianza, así que no se puede aceptar aquí.",
+    "not_in_force": "Este dispositivo tiene los registros de esa raíz de confianza, pero todavía no están en vigor aquí, así que no se puede aceptar.",
+    "owner_pen_unavailable": "La clave del propietario no se puede abrir en este dispositivo. Acepta la raíz de confianza en un dispositivo que la tenga."
   },
   "users_active": "Activo",
   "users_api_role": "Rol de API",
@@ -6730,7 +6756,8 @@
     "password_not_forwarded": "una contraseña se establece solo en el dispositivo en el que se escribe; reclamar otro dispositivo no necesita ninguna — la vinculación de propietario firmada es la prueba, y el propietario inicia sesión ahí con su ID de federación",
     "signer_unavailable": "Tu identidad no pudo abrirse para firmar la reclamación.",
     "target_refused": "El otro dispositivo rechazó la reclamación.",
-    "target_unreachable": "No se pudo contactar con el otro dispositivo. Asegúrate de que esté encendido y accesible, luego inténtalo de nuevo."
+    "target_unreachable": "No se pudo contactar con el otro dispositivo. Asegúrate de que esté encendido y accesible, luego inténtalo de nuevo.",
+    "key_record_missing": "Este dispositivo tiene tu clave pero no el registro que le corresponde, así que todavía no puede reclamarse con esa clave. Conéctate a internet e inténtalo de nuevo, o restaura la clave desde tu copia de seguridad."
   },
   "session": {
     "state": {
@@ -6982,7 +7009,8 @@
     "peering_not_in_0_6": "Vincular dos dispositivos de esta manera no está disponible en este dispositivo. En su lugar, añade a la persona mediante su código de contacto."
   },
   "self_identity": {
-    "alias_held": "Este hogar ya tiene una clave con ese nombre."
+    "alias_held": "Este hogar ya tiene una clave con ese nombre.",
+    "owner_unreadable": "Este dispositivo no pudo leer quién es su propietario, así que no se creó ninguna clave."
   },
   "server": {
     "not_in_0_6": "Esto no está disponible en esta versión todavía."
@@ -7029,7 +7057,10 @@
     "store_unavailable": "Ese nombre no se pudo guardar en este momento. Inténtalo de nuevo."
   },
   "ceremony": {
-    "mesh_not_running": "Este dispositivo aún no está conectado a la red. Inténtalo de nuevo en un momento."
+    "mesh_not_running": "Este dispositivo aún no está conectado a la red. Inténtalo de nuevo en un momento.",
+    "owner_only": "Solo el propietario de este dispositivo puede hacer esto. Inicia sesión como el propietario, o hazlo en el propio dispositivo.",
+    "no_plan": "El plan acordado no estaba presente en esta solicitud, así que no se redactó nada.",
+    "not_a_holder": "Esa clave no es titular de la raíz de confianza en vigor."
   },
   "device": {
     "removal_unavailable": "Este dispositivo no puede trabajar en la eliminación de un dispositivo en este momento. Inténtalo de nuevo en un momento.",
@@ -7042,5 +7073,49 @@
       "text": "Tu asistente de IA en este dispositivo está detenido. Permanece detenido hasta que su propietario lo reanude.",
       "not_resumed": "Tu asistente de IA no se reanudó. No cambió nada."
     }
+  },
+  "self_manifest": {
+    "verified": "Los archivos de esta versión coinciden con el registro publicado.",
+    "files_match_with_caches": "Todos los archivos publicados siguen sin cambios. Python también ha creado sus propias copias de trabajo en este dispositivo ({caches}). No están en el registro publicado, así que no se comprobaron.",
+    "files_differ": "Algunos archivos de esta versión difieren del registro publicado. Reinstala esta versión desde su fuente oficial.",
+    "record_withdrawn": "El registro publicado de esta versión fue retirado. Actualiza a la última versión.",
+    "row_refused": "El registro de esta versión no se acepta, así que sus archivos no se pueden comprobar. Se recomienda actualizar a la última versión.",
+    "approval_refused": "La aprobación de publicación de esta versión no está aceptada, así que sus archivos no pueden comprobarse. Se recomienda actualizar a la última versión.",
+    "not_registered": "No se encontró ningún registro publicado de esta versión, así que sus archivos no se pueden comprobar. No se sabe que haya ningún problema.",
+    "nobody_asked_yet": "Este dispositivo todavía no ha podido solicitar el registro de esta versión. Lo volverá a intentar por su cuenta. No se sabe que haya ningún problema.",
+    "record_superseded": "El registro publicado de esta versión fue reemplazado, y el nuevo aún no ha llegado aquí. Este dispositivo lo volverá a comprobar por su cuenta. No se sabe que haya ningún problema.",
+    "row_waiting": "El registro de esta versión todavía está llegando. Este dispositivo lo volverá a comprobar por su cuenta. No se sabe que haya ningún problema.",
+    "blob_not_held": "La lista de archivos de esta versión todavía está llegando. Este dispositivo volverá a comprobarlo por sí mismo. No se sabe que haya ningún problema.",
+    "approval_not_held": "La aprobación de publicación de esta versión todavía está llegando. Este dispositivo volverá a comprobarlo por sí mismo. No se sabe que haya ningún problema.",
+    "approval_waiting": "La aprobación de publicación de esta versión todavía se está confirmando. Este dispositivo volverá a comprobarlo por sí mismo. No se sabe que haya ningún problema.",
+    "store_unavailable": "Este dispositivo no pudo leer sus propios registros en este momento. Lo volverá a intentar por su cuenta. No se sabe que haya ningún problema.",
+    "not_checked_yet": "Este dispositivo todavía no ha comprobado sus archivos. Lo hará por su cuenta en breve. No se sabe que haya ningún problema.",
+    "cannot_compare_yet": "Esta versión consta como publicada. Todavía no puede comparar sus propios archivos con ese registro.",
+    "install_folder_unreadable": "Esta versión consta como publicada, pero este dispositivo no pudo leer la carpeta en la que está instalada, así que sus archivos no se compararon. No se sabe que haya ningún problema.",
+    "files_unreadable": "Esta versión consta como publicada, pero algunos de sus archivos no se pudieron leer, así que la comparación no pudo terminar. No se sabe que haya ningún otro problema.",
+    "record_unusable": "Esta versión consta como publicada, pero ese registro no se puede usar para comparar archivos. No se sabe que haya ningún problema con los archivos.",
+    "no_installed_tree": "Este dispositivo no pudo encontrar dónde está instalado, así que sus archivos no se pueden comprobar. No se sabe que haya ningún problema.",
+    "phone_app": "En los teléfonos, la tienda de aplicaciones vuelve a empaquetar la aplicación, así que sus archivos no se pueden comparar con el registro publicado. No se sabe que haya ningún problema.",
+    "standalone_binary": "Este tipo de instalación todavía no se puede comparar con un registro publicado. No se sabe que haya ningún problema.",
+    "comparison_stopped": "Este dispositivo comenzó a comparar sus archivos y no pudo terminar. Pídele que vuelva a comprobarlo. No se sabe que haya ningún problema."
+  },
+  "system_data": {
+    "ownership_not_ended": "Tus datos aquí se borraron, pero no se pudo poner fin a tu propiedad de este dispositivo, porque tu clave no está en él. Hasta que la termines, este dispositivo puede seguir apareciendo como tuyo. Para terminarla, abre CIRIS en un dispositivo que tenga tu clave, ve a Yo, luego a Mis dispositivos, y libera este dispositivo.",
+    "ownership_end_failed": "No se borró nada. Este dispositivo no pudo poner fin a tu propiedad sobre él, y borrarlo ahora haría que siguiera apareciendo como tuyo. Vuelve a intentarlo. Si sigue fallando, el registro de este dispositivo indica el motivo."
+  },
+  "proxy": {
+    "agent_not_answering": "El asistente de IA de este dispositivo no está respondiendo en este momento.",
+    "agent_answer_not_passed": "El asistente de IA respondió, pero este dispositivo no pudo transmitir la respuesta."
+  },
+  "block": {
+    "inviter_refused": "Bloqueaste a la persona que envió esta invitación. Desbloquéala para aceptarla, o recházala.",
+    "refusal_undecided": "Este dispositivo todavía no puede saber si bloqueaste a la persona que envió esto. Vuelve a intentarlo en un momento.",
+    "refusal_unreadable": "Este dispositivo no pudo comprobar si bloqueaste a la persona que envió esto. No se envió nada."
+  },
+  "peer": {
+    "block_self": "No puedes bloquearte a ti mismo.",
+    "block_malformed": "No se pudo crear ese bloqueo. No se cambió nada.",
+    "block_store_unavailable": "Este dispositivo no pudo guardar el bloqueo en este momento. No se cambió nada.",
+    "trust_malformed": "Eso no es una configuración de confianza que este dispositivo conozca. No se cambió nada."
   }
 }
