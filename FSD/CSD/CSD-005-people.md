@@ -334,7 +334,7 @@ ruling's conditions:
 * **The line is attributable to one write: it names the act it answers.** Each value of
   `result` is one act's outcome (`add_refused`, `remove_failed`, `decline_refused`), and
   the words of each say which act it was.
-* **An add's result that leaves the card open keeps the field in view** (client 0.6.19).
+* **An add's result that leaves the card open keeps the field in view** (client 0.7.0).
   The line is above the list, so its arrival pushes the list down by its height; on a
   phone that took the add card, and the code the person has to change, below the fold
   (Android harness, csd_005 federation-ID re-add). On the add's refusal, its no-answer or

@@ -146,7 +146,7 @@ not become a destination of its own, is decided (§6.3, 14). Its label is the
 words of the Chats row's AI mark, "AI assistant" (`mobile.source_agent`), so
 the item is marked as an AI by its name (§2.6, 3). With it the bar holds six
 entries on a phone's width, and no label is ever cut (the client lead's
-ruling, 0.6.19). The bar measures its labels with the device's own font and
+ruling, 0.7.0). The bar measures its labels with the device's own font and
 each entry's real width. When every label fits whole in at most two lines at
 a readable size, every label is drawn, all at one size: the largest from the
 theme's label size down to 10 sp at which they all fit. When they do not all
