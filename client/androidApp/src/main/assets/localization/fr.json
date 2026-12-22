@@ -4727,6 +4727,7 @@
     "data_leftover_detail_label": "Ce que cet appareil a indiqué",
     "data_leftover_paths_label": "Ceux-ci sont restés",
     "data_leftover_title": "Certains fichiers sont restés sur cet appareil",
+    "data_wipe_key_deletes_device": "Supprime : clé de signature, entrée du magasin de clés et toutes les données. La clé du fournisseur IA et les journaux restent sur cet appareil.",
     "data_erase_agent_id_prefilled": "L'identifiant de cet assistant IA",
     "data_erase_agent_id_unread": "L'identifiant de l'assistant IA n'a pas pu être lu depuis cet appareil. Saisissez-le ici pour effacer ses traces.",
     "data_erase_reason_label": "Motif",

@@ -271,6 +271,7 @@
   "audit_context": "အကြောင်းအရာ",
   "audit_hash_chain": "Hash ကွင်းဆက်",
   "audit_integrity": "သမာဓိ",
+  "audit_integrity_intact": "ပကတိအတိုင်း ရှိပါသည်",
   "audit_integrity_not_intact": "ပျက်စီးသွားပါပြီ",
   "audit_integrity_not_verified": "အတည်မပြုရသေးပါ",
   "audit_load_more": "ထပ်ဖွင့်ကြည့်ရန်",
