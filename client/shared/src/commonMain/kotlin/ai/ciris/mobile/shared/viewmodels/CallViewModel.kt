@@ -689,8 +689,8 @@ class CallViewModel(
     }
 
     /**
-     * Rejoin pressed inside a call: under the line that says the call lost track of the room's
-     * keys, or as a failed path's Try again (CSD-134 §2.1, §2.2). This device leaves and joins
+     * Rejoin pressed inside a call: under the line that says this device can't reach the others
+     * (CSD-134 §2.4), or as a failed path's Try again (§2.1). This device leaves and joins
      * again as a new stream; the join goes out once the node has answered the leave
      * ([CallSession.join]). [from] names the control in the log: a leave with a join right
      * after it used to read the same whichever was pressed (CIRISClient#633). A press that

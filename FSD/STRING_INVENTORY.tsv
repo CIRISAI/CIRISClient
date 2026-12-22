@@ -1811,6 +1811,7 @@ mobile.call_camera_in_use	client	client	literal	-	-	-	-
 mobile.call_camera_not_started	client	client	literal	-	-	-	-
 mobile.call_camera_off	client	client	literal	-	-	-	-
 mobile.call_camera_on	client	client	literal	-	161	differs:7	-
+mobile.call_cannot_reach_others	client	client	literal	-	-	-	-
 mobile.call_chat	client	client	literal	-	-	-	-
 mobile.call_chat_hide	client	client	literal	-	-	-	-
 mobile.call_choose	client	client	literal	-	-	-	-
@@ -1936,7 +1937,6 @@ mobile.call_sharing_screen	client	client	literal	-	-	-	-
 mobile.call_sharing_window	client	client	literal	-	-	-	-
 mobile.call_someone	client	client	literal	-	163	differs:11	-
 mobile.call_someones_screen	client	client	literal	-	-	-	-
-mobile.call_stranded	client	client	literal	-	-	-	-
 mobile.call_tile_audio	client	client	literal	-	-	-	-
 mobile.call_tile_quiet	client	client	literal	-	-	-	-
 mobile.call_tile_reconnecting	client	client	literal	-	-	-	-

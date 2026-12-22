@@ -4484,7 +4484,7 @@
     "call_camera_off": "Camera off",
     "call_camera_on": "Camera on",
     "call_rejoin": "Rejoin",
-    "call_stranded": "This call lost track of the room's keys, so sound between you and the others may have stopped. Rejoin to fix it.",
+    "call_cannot_reach_others": "This device can't reach the others in this call.",
     "call_share": "Share screen",
     "call_share_stop": "Stop sharing",
     "call_share_starting": "Starting to share…",

@@ -489,9 +489,12 @@ private fun LiveCall(
             @Suppress("NAME_SHADOWING")
             // The contact's name, else the short key, as the chat names a sender.
             val nameOf: (String) -> String? = { k -> ai.ciris.mobile.shared.calls.callName(k, s.names, nameByKey) }
+            // The node said it has a link to no one in the call, and none has come up since (CSD-134
+            // §2.4). Not while this device waits to be let in, and gone with the next link or media:
+            // a line that stayed over a working call had both people press Rejoin (CIRISClient#633).
             if (s.stranded) {
                 Text(
-                    localizedString("mobile.call_stranded"),
+                    localizedString("mobile.call_cannot_reach_others"),
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.testable("txt_call_stranded"),
                 )

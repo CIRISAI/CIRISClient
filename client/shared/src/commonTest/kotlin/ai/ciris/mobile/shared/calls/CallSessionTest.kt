@@ -343,7 +343,10 @@ class CallSessionTest {
         assertFalse("zed" in assertIs<CallState.InCall>(s.state.value).attendees)
     }
 
-    /** Edge v45.0.0: a share is a second stream of kind `share`; a stranded call says so until it is joined again. */
+    /**
+     * Edge v45.0.0: a share is a second stream of kind `share`. A call the node says is stranded
+     * says so; what takes that back is `CallStrandedTest`'s.
+     */
     @Test fun aShareStreamIsAShareAndAStrandedCallSaysSo() = runTest {
         val t = FakeTransport()
         val s = CallSession("r", t, backgroundScope)
@@ -357,7 +360,8 @@ class CallSessionTest {
         runCurrent()
         assertTrue(assertIs<CallState.InCall>(s.state.value).shares.isEmpty())
         assertFalse(assertIs<CallState.InCall>(s.state.value).stranded)
-        t.socket.inbox.send(CallSocketMessage.Text("""{"type":"stranded","epoch":2,"reason":"the room's epoch could not be followed"}"""))
+        // The bare type is all the node sends (CIRISServer v0.7.6).
+        t.socket.inbox.send(CallSocketMessage.Text("""{"type":"stranded"}"""))
         runCurrent()
         assertTrue(assertIs<CallState.InCall>(s.state.value).stranded)
     }
