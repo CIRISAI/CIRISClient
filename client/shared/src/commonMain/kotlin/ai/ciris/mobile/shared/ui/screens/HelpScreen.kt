@@ -345,7 +345,7 @@ private fun getHelpSections(): List<HelpSection> = listOf(
         titleKey = "mobile.help_section_privacy",
         items = listOf(
             HelpItem("mobile.help_q_data_stored", "mobile.help_a_data_stored"),
-            HelpItem("mobile.help_q_delete_data", "mobile.help_a_delete_data"),
+            HelpItem("mobile.help_q_delete_data", "mobile.help_a_delete_my_data"),
             HelpItem("mobile.help_q_attestation", "mobile.help_a_attestation")
         )
     ),

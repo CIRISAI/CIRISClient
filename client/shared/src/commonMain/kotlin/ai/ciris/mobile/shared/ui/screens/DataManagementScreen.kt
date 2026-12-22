@@ -43,7 +43,8 @@ import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
  *     (CIRISAgent#1212).
  *  3. Erase an agent's traces on this node, and check a deletion receipt
  *     (`DataErasureSections.kt`).
- *  4. Reset the account (key preserved) and wipe the signing key.
+ *  4. Start over (the key is kept) or erase everything (the key goes too), together in one
+ *     section (`StartOverOrErase.kt`). The code and the node's routes call them reset and wipe.
  *
  * Every irreversible act here is behind a three-fact confirm (who, what
  * changes, who authorises) — and the third fact is honest about who signs:
@@ -69,6 +70,8 @@ fun DataManagementScreen(
     resetClearsAssistantFiles: Boolean = false,
     /** This app did not start the CIRIS it talks to (a device someone else runs, in a container), CSD-039. */
     hostedElsewhere: Boolean = false,
+    /** The node lists `node:reset-ends-ownership`: both acts also sign the end of the ownership (CSD-039 section 1.1). */
+    resetEndsOwnership: Boolean = false,
 ) {
     val windows = ai.ciris.mobile.shared.platform.isWindowsDesktop()
     val resetSaid = resetSaid(hasAgent, resetClearsAssistantFiles, windows, wipe = false, remote = hostedElsewhere)
@@ -84,6 +87,7 @@ fun DataManagementScreen(
     val accordFailure by viewModel.accordFailure.collectAsState()
     val communityPeer by viewModel.communityPeer.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
+    val actRefusal by viewModel.actRefusal.collectAsState()
     val isDeletingLensTraces by viewModel.isDeletingLensTraces.collectAsState()
     val lensDeletionResult by viewModel.lensDeletionResult.collectAsState()
     val isResetting by viewModel.isResetting.collectAsState()
@@ -119,56 +123,28 @@ fun DataManagementScreen(
         }
     }
 
-    // ── Reset account: three facts, two buttons (tagPrefix "reset" keeps
-    // btn_reset_confirm / btn_reset_cancel). The node does it on the owner
-    // session; nothing is signed as the person.
+    // The two confirms (StartOverOrErase.kt). tagPrefix "reset" / "wipe_key" keep btn_reset_confirm and
+    // btn_wipe_key_confirm. The node does each on the owner session.
     if (showResetDialog) {
-        ConfirmSheet(
-            title = localizedString("mobile.data_reset_confirm"),
-            facts = listOf(
-                ConfirmFact(localizedString("mobile.data_fact_who"), localizedString("mobile.data_reset_fact_who")),
-                ConfirmFact(
-                    localizedString("mobile.data_fact_changes"),
-                    localizedString("mobile.data_reset_confirm_body") + " " + localizedString("mobile.data_reset_wallet_preserved") +
-                        (resetSaid.removed?.let { " " + localizedString(it) } ?: ""),
-                ),
-                ConfirmFact(localizedString("mobile.data_fact_authorised"), localizedString("mobile.data_fact_owner_session")),
-            ),
-            note = resetSaid.note.map { localizedString(it) }.takeIf { it.isNotEmpty() }?.joinToString(" "),
-            confirmLabel = localizedString("mobile.data_reset_account"),
+        StartOverConfirm(
+            said = resetSaid,
+            endsOwnership = resetEndsOwnership,
             onConfirm = {
                 showResetDialog = false
                 viewModel.factoryReset()
             },
             onDismiss = { showResetDialog = false },
-            destructive = true,
-            tagPrefix = "reset",
         )
     }
-
-    // ── Wipe the signing key: the loudest one. tagPrefix "wipe_key" keeps
-    // btn_wipe_key_confirm / btn_wipe_key_cancel.
     if (showWipeSigningKeyDialog) {
-        ConfirmSheet(
-            title = localizedString("mobile.data_wipe_key_confirm"),
-            facts = listOf(
-                ConfirmFact(localizedString("mobile.data_fact_who"), localizedString("mobile.data_wipe_key_fact_who")),
-                ConfirmFact(
-                    localizedString("mobile.data_fact_changes"),
-                    localizedString("mobile.data_wipe_key_warning") + " " + localizedString("mobile.data_wipe_key_funds_lost") +
-                        (wipeSaid.removed?.let { " " + localizedString(it) } ?: ""),
-                ),
-                ConfirmFact(localizedString("mobile.data_fact_authorised"), localizedString("mobile.data_fact_owner_session")),
-            ),
-            note = wipeSaid.note.map { localizedString(it) }.takeIf { it.isNotEmpty() }?.joinToString(" "),
-            confirmLabel = localizedString("mobile.data_wipe_key_button"),
+        EraseEverythingConfirm(
+            said = wipeSaid,
+            endsOwnership = resetEndsOwnership,
             onConfirm = {
                 showWipeSigningKeyDialog = false
                 viewModel.wipeSigningKey()
             },
             onDismiss = { showWipeSigningKeyDialog = false },
-            destructive = true,
-            tagPrefix = "wipe_key",
         )
     }
 
@@ -272,7 +248,8 @@ fun DataManagementScreen(
             ) {
                 // A read or an act that failed, said where it stays until the
                 // next refresh — an error with a timer on it is not a state.
-                errorMessage?.let {
+                // A refused Start over or Erase everything is said beside the two, below.
+                errorMessage?.takeIf { actRefusal == null }?.let {
                     StateBlock(
                         ListState.Error(title = localizedString("mobile.state_read_failed"), detail = it),
                         tag = "data_error",
@@ -341,35 +318,18 @@ fun DataManagementScreen(
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
-                // Section 2: Reset Account (preserves the signing key)
-                Text(
-                    text = localizedString("mobile.data_reset_title"),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-
-                unknownAct?.let { UnknownActBlock(it, onReread = { viewModel.rereadUnknownAct() }) }
-
-                ResetAccountCard(
-                    isResetting = isResetting,
+                // Start over, or erase everything: both, together, in one section.
+                StartOverOrEraseSection(
+                    startOverStays = resetSaid.note,
+                    eraseStays = wipeSaid.note,
+                    isStartingOver = isResetting,
+                    isErasing = isWipingSigningKey,
                     locked = unknownAct?.locksActs == true,
-                    onResetClick = { showResetDialog = true }
-                )
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-                // Section 3: DANGER - Wipe Signing Key
-                Text(
-                    text = localizedString("mobile.data_wipe_key_title"),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.error
-                )
-
-                WipeSigningKeyCard(
-                    deletesKey = if (hasAgent && !resetClearsAssistantFiles) "mobile.data_wipe_key_deletes_device" else "mobile.data_wipe_key_deletes",
-                    isWiping = isWipingSigningKey,
-                    locked = unknownAct?.locksActs == true,
-                    onWipeClick = { showWipeSigningKeyDialog = true }
+                    unknownAct = unknownAct,
+                    onReread = { viewModel.rereadUnknownAct() },
+                    refusal = actRefusal,
+                    onStartOver = { showResetDialog = true },
+                    onErase = { showWipeSigningKeyDialog = true },
                 )
             }
         }
@@ -648,40 +608,6 @@ private fun DeleteTracesCard(
     }
 }
 
-/**
- * An act that got no answer: "No answer: it isn't known whether this was done", then what the
- * re-read says (or that it is reading, or could not tell). The acts stay locked until a read
- * has shown it did NOT happen.
- */
-@Composable
-private fun UnknownActBlock(act: ai.ciris.mobile.shared.viewmodels.UnknownAct, onReread: () -> Unit) {
-    val kind = ai.ciris.mobile.shared.viewmodels.UnknownActKind.WIPE_KEY == act.kind
-    val key = when (act.read) {
-        ai.ciris.mobile.shared.viewmodels.UnknownActRead.READING -> "mobile.data_act_reading"
-        ai.ciris.mobile.shared.viewmodels.UnknownActRead.HAPPENED -> if (kind) "mobile.data_act_reread_wipe_happened" else "mobile.data_act_reread_reset_happened"
-        ai.ciris.mobile.shared.viewmodels.UnknownActRead.NOT_HAPPENED -> if (kind) "mobile.data_act_reread_wipe_not" else "mobile.data_act_reread_reset_not"
-        ai.ciris.mobile.shared.viewmodels.UnknownActRead.UNREADABLE -> if (kind) "mobile.data_act_reread_wipe_unreadable" else "mobile.data_act_reread_reset_unreadable"
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth().testable("txt_data_act_no_answer")) {
-        StateBlock(
-            ListState.Error(title = localizedString("mobile.data_act_no_answer"), body = null, detail = null),
-            tag = "txt_data_act_no_answer_title",
-            inline = true,
-        )
-        Text(
-            text = localizedString(key),
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.testable("txt_data_act_reread_result"),
-        )
-        if (act.read == ai.ciris.mobile.shared.viewmodels.UnknownActRead.UNREADABLE) {
-            TextButton(
-                onClick = onReread,
-                modifier = Modifier.testableClickable("btn_data_act_reread") { onReread() },
-            ) { Text(localizedString("mobile.data_act_reread_button")) }
-        }
-    }
-}
-
 /** The agent's answer to a lens-deletion request, as rows: requested (never done), accepted by the lens, local consent revoked. */
 @Composable
 private fun LensDeletionOutcome(
@@ -851,131 +777,6 @@ private fun CommunityTrustSection(
     }
 }
 
-@Composable
-private fun ResetAccountCard(
-    isResetting: Boolean,
-    onResetClick: () -> Unit,
-    /** An earlier reset or wipe got no answer and its re-read has not shown it did not happen. */
-    locked: Boolean = false,
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = localizedString("mobile.data_reset_account"),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onTertiaryContainer
-            )
-
-            Text(
-                text = localizedString("mobile.data_reset_desc"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f)
-            )
-
-            Text(
-                text = localizedString("mobile.data_reset_preserves"),
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-
-            Button(
-                onClick = onResetClick,
-                enabled = !isResetting && !locked,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.tertiary
-                ),
-                modifier = Modifier.fillMaxWidth().testableClickable("btn_reset_account") {
-                    if (!isResetting && !locked) onResetClick()
-                }
-            ) {
-                if (isResetting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        color = MaterialTheme.colorScheme.onTertiary,
-                        strokeWidth = 2.dp
-                    )
-                    Spacer(Modifier.width(8.dp))
-                }
-                Text(if (isResetting) localizedString("mobile.data_resetting") else localizedString("mobile.data_reset_account"))
-            }
-        }
-    }
-}
-
-/**
- * Card for DANGER zone - wiping the agent signing key.
- */
-@Composable
-private fun WipeSigningKeyCard(
-    /** What the card says it deletes: the `.env` line only where the node removes it (CSD-039). */
-    deletesKey: String = "mobile.data_wipe_key_deletes",
-    isWiping: Boolean,
-    locked: Boolean = false,
-    onWipeClick: () -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = localizedString("mobile.data_wipe_key_danger"),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.error
-            )
-
-            Text(
-                text = localizedString("mobile.data_wipe_key_desc"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
-            )
-
-            Text(
-                text = localizedString(deletesKey),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
-            )
-
-            Button(
-                onClick = onWipeClick,
-                enabled = !isWiping && !locked,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error
-                ),
-                modifier = Modifier.fillMaxWidth().testableClickable("btn_wipe_signing_key") {
-                    if (!isWiping && !locked) onWipeClick()
-                }
-            ) {
-                if (isWiping) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        color = MaterialTheme.colorScheme.onError,
-                        strokeWidth = 2.dp
-                    )
-                    Spacer(Modifier.width(8.dp))
-                }
-                Text(if (isWiping) localizedString("mobile.data_wiping") else localizedString("mobile.data_wipe_key_button"))
-            }
-        }
-    }
-}
-
 /**
  * Card summarizing privacy practices, data retention, user rights, and contact info.
  * Ensures compliance with GDPR Arts. 13-14, CCPA, and EU AI Act transparency requirements.
@@ -1099,40 +900,3 @@ private fun InfoRow(label: String, value: String, tag: String? = null) {
         )
     }
 }
-
-/**
- * What a Reset or Wipe confirm says of what goes (CSD-039). Keys, not words.
- *
- * With `node:reset-clears-assistant-files` the node removes everything, file by file past one in use, and finishes at
- * its next start what it could not: node-only adds nothing, and with an AI assistant [removed] says in a person's
- * words what goes (chats, memories, settings, the AI provider key and its choices, the logs, older archived data) and
- * [note] that imported skills stay, which no reset removes. Without the word the node may leave the data (on Windows a file in use kept all
- * of it), so [note] says this version may not remove it (on a Windows desktop: will not, until CIRIS is updated) and
- * that the app checks afterwards; with an AI assistant, that its provider key and the logs stay; and on Wipe, that the
- * key goes even where the data stays. Removal is never promised without the word.
- */
-internal data class ResetSaid(val removed: String? = null, val note: List<String> = emptyList())
-
-internal fun resetSaid(hasAgent: Boolean, clears: Boolean, windows: Boolean, wipe: Boolean, remote: Boolean = false): ResetSaid =
-    if (clears) {
-        ResetSaid(
-            // A CIRIS someone else runs takes its AI provider key from its container's environment, which no reset
-            // removes: there the key is never promised to go.
-            removed = if (!hasAgent) null else if (remote) "mobile.data_assistant_files_removed_remote" else "mobile.data_assistant_files_removed",
-            note = if (!hasAgent) emptyList() else listOfNotNull(
-                if (remote) "mobile.data_provider_key_remote" else null,
-                "mobile.data_imported_skills_stay",
-            ),
-        )
-    } else {
-        ResetSaid(
-            note = listOfNotNull(
-                // "Will not" is this machine's Windows; a CIRIS elsewhere may run on anything.
-                if (windows && !remote) "mobile.data_reset_will_not_remove" else "mobile.data_reset_may_not_remove",
-                if (hasAgent) (if (remote) "mobile.data_provider_key_remote" else "mobile.data_assistant_files_stay") else null,
-                if (hasAgent) "mobile.data_imported_skills_stay" else null,
-                if (wipe) "mobile.data_wipe_key_goes_anyway" else null,
-            ),
-        )
-    }
-

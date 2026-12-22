@@ -232,6 +232,13 @@ class DataManagementViewModel(
     private val _lensDeletionResult = MutableStateFlow<LensDeletionResult?>(null)
     val lensDeletionResult: StateFlow<LensDeletionResult?> = _lensDeletionResult.asStateFlow()
 
+    /**
+     * A Start over or Erase everything the node REFUSED (CSD-039 section 1.1): nothing was cleared, so nothing restarts
+     * and no check after a restart is due. [errorMessage] holds the same refusal for the callers that read it.
+     */
+    private val _actRefusal = MutableStateFlow<ActRefusal?>(null)
+    val actRefusal: StateFlow<ActRefusal?> = _actRefusal.asStateFlow()
+
     // Reset state (soft reset - preserves signing key)
     private val _isResetting = MutableStateFlow(false)
     val isResetting: StateFlow<Boolean> = _isResetting.asStateFlow()
@@ -289,6 +296,7 @@ class DataManagementViewModel(
         viewModelScope.launch {
             _isLoading.value = true
             _errorMessage.value = null
+            _actRefusal.value = null
 
             try {
                 // Load lens identifier (shows agent hash and trace count)
@@ -427,6 +435,7 @@ class DataManagementViewModel(
         viewModelScope.launch {
             _isResetting.value = true
             _errorMessage.value = null
+            _actRefusal.value = null
             _unknownAct.value = null
 
             val target = try {
@@ -462,6 +471,7 @@ class DataManagementViewModel(
                         noAnswerFrom(UnknownActKind.RESET_ACCOUNT, target.keyId)
                     } else {
                         logError(method, "API reset refused: status reason=${result.reasonId}")
+                        _actRefusal.value = ActRefusal(UnknownActKind.RESET_ACCOUNT, result.reasonId, result.message)
                         _errorMessage.value = result.message
                     }
                     return@launch
@@ -504,7 +514,7 @@ class DataManagementViewModel(
                 throw e
             } catch (e: Exception) {
                 logError(method, "Failed to reset after the answer: ${e::class.simpleName}")
-                _errorMessage.value = "Failed to reset: ${e.message}"
+                _errorMessage.value = "Starting over stopped after the answer: ${e.message}"
                 _isResetting.value = false
             }
         }
@@ -604,6 +614,7 @@ class DataManagementViewModel(
         viewModelScope.launch {
             _isWipingSigningKey.value = true
             _errorMessage.value = null
+            _actRefusal.value = null
             _unknownAct.value = null
 
             try {
@@ -631,6 +642,7 @@ class DataManagementViewModel(
                         noAnswerFrom(UnknownActKind.WIPE_KEY, target.keyId)
                     } else {
                         logError(method, "API wipe refused: reason=${result.reasonId}")
+                        _actRefusal.value = ActRefusal(UnknownActKind.WIPE_KEY, result.reasonId, result.message)
                         _errorMessage.value = result.message
                     }
                     return@launch
@@ -665,7 +677,7 @@ class DataManagementViewModel(
                 throw e
             } catch (e: Exception) {
                 logError(method, "Failed to wipe signing key after the answer: ${e::class.simpleName}")
-                _errorMessage.value = "Failed to wipe signing key: ${e.message}"
+                _errorMessage.value = "The erase stopped after the answer: ${e.message}"
                 _isWipingSigningKey.value = false
             }
         }
@@ -833,5 +845,18 @@ enum class ActOutcomeState {
 private fun stateOf(finishesOnRestart: Boolean) =
     if (finishesOnRestart) ActOutcomeState.FINISHES_ON_RESTART else ActOutcomeState.STAYED
 
-/** A reset or wipe's answer, said before the restart: [paths] from `data.not_removed`, [detail] its message, never parsed. */
-data class ActOutcome(val kind: UnknownActKind, val state: ActOutcomeState, val paths: List<String>, val detail: String)
+/**
+ * A reset or wipe's answer, said before the restart: [paths] from `data.not_removed`, [detail] its message, never parsed.
+ * [noteKey]: one more line of the answer, as a bundle key. Nothing sets it yet: it is the place for the hosted device
+ * whose data was erased but whose ownership was not ended, once CIRISServer names that reason (CSD-039 section 1.1).
+ */
+data class ActOutcome(
+    val kind: UnknownActKind,
+    val state: ActOutcomeState,
+    val paths: List<String>,
+    val detail: String,
+    val noteKey: String? = null,
+)
+
+/** The node said no to a reset or a wipe: its [reasonId] when it gave one, and what the client keeps of the answer. */
+data class ActRefusal(val kind: UnknownActKind, val reasonId: String?, val detail: String)

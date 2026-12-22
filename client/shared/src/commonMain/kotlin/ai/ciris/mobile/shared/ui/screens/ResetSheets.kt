@@ -28,7 +28,7 @@ internal fun ActOutcomeSheet(left: ai.ciris.mobile.shared.viewmodels.ActOutcome,
         ai.ciris.mobile.shared.viewmodels.ActOutcomeState.FINISHES_ON_RESTART -> "mobile.data_leftover_finishes_title"
         ai.ciris.mobile.shared.viewmodels.ActOutcomeState.STAYED -> "mobile.data_leftover_title"
         ai.ciris.mobile.shared.viewmodels.ActOutcomeState.NOT_COMPLETE ->
-            if (wipe) "mobile.data_not_complete_wipe" else "mobile.data_not_complete_reset"
+            if (wipe) "mobile.data_erase_all_not_complete" else "mobile.data_start_over_not_complete"
     }
     val pathsLabel = if (state == ai.ciris.mobile.shared.viewmodels.ActOutcomeState.STAYED) {
         "mobile.data_leftover_paths_label"
@@ -43,6 +43,7 @@ internal fun ActOutcomeSheet(left: ai.ciris.mobile.shared.viewmodels.ActOutcome,
             ConfirmFact(localizedString("mobile.data_leftover_detail_label"), left.detail.ifBlank { "—" }),
         ),
         allowTwoFacts = true,
+        note = left.noteKey?.let { localizedString(it) },
         confirmLabel = localizedString(button),
         onConfirm = onContinue,
         onDismiss = onContinue,
@@ -70,7 +71,7 @@ fun ResetCheckSheet(result: ai.ciris.mobile.shared.viewmodels.ResetCheckResult, 
     val t = CirisTheme.tokens
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onClose,
-        title = { Text(localizedString(if (wipe) "mobile.data_check_title_wipe" else "mobile.data_check_title_reset")) },
+        title = { Text(localizedString(if (wipe) "mobile.data_erase_all_check_title" else "mobile.data_start_over_check_title")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val verdict = localizedString(keys.first())
@@ -97,11 +98,11 @@ internal fun resetCheckWords(result: ai.ciris.mobile.shared.viewmodels.ResetChec
     val wipe = result.kind == ai.ciris.mobile.shared.viewmodels.UnknownActKind.WIPE_KEY
     return when (result.outcome) {
         ai.ciris.mobile.shared.viewmodels.ResetCheckOutcome.DONE ->
-            listOf(if (wipe) "mobile.data_check_done_wipe" else "mobile.data_check_done_reset")
+            listOf(if (wipe) "mobile.data_erase_all_check_done" else "mobile.data_start_over_check_done")
         ai.ciris.mobile.shared.viewmodels.ResetCheckOutcome.STILL_SET_UP ->
-            listOf(if (wipe) "mobile.data_check_not_done_wipe" else "mobile.data_check_not_done_reset", "mobile.data_check_still_set_up")
+            listOf(if (wipe) "mobile.data_erase_all_check_not_done" else "mobile.data_start_over_check_not_done", "mobile.data_check_still_set_up")
         ai.ciris.mobile.shared.viewmodels.ResetCheckOutcome.OLD_SESSION_WORKS ->
-            listOf(if (wipe) "mobile.data_check_not_done_wipe" else "mobile.data_check_not_done_reset", "mobile.data_check_old_session")
+            listOf(if (wipe) "mobile.data_erase_all_check_not_done" else "mobile.data_start_over_check_not_done", "mobile.data_check_old_session")
         ai.ciris.mobile.shared.viewmodels.ResetCheckOutcome.NOT_KNOWN -> listOf("mobile.data_check_not_known")
     }
 }

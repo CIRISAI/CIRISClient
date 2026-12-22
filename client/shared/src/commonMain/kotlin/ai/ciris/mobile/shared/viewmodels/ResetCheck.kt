@@ -57,7 +57,7 @@ fun notBack(kind: UnknownActKind, tail: List<String>, desktop: Boolean, remote: 
         NotBack(headline = "mobile.data_check_stopped_remote", hint = null, tail = emptyList(), detail = detail)
     } else {
         NotBack(
-            headline = if (kind == UnknownActKind.WIPE_KEY) "mobile.data_check_not_back_wipe" else "mobile.data_check_not_back_reset",
+            headline = if (kind == UnknownActKind.WIPE_KEY) "mobile.data_erase_all_not_back" else "mobile.data_start_over_not_back",
             hint = if (tail.isNotEmpty()) null else if (desktop) "mobile.data_check_not_back_desktop" else "mobile.data_check_not_back_phone",
             tail = tail,
             detail = detail,

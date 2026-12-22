@@ -150,10 +150,10 @@ fun SettingsScreen(
     if (showResetConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showResetConfirmDialog = false },
-            title = { Text(localizedString("mobile.settings_rerun_setup_confirm_title")) },
+            title = { Text(localizedString("mobile.settings_ai_setup_again_confirm")) },
             text = {
                 Text(
-                    localizedString("mobile.settings_rerun_setup_confirm_message")
+                    localizedString("mobile.settings_ai_setup_again_body")
                 )
             },
             confirmButton = {
@@ -167,7 +167,7 @@ fun SettingsScreen(
                         viewModel.rerunSetupWizard { onResetSetup() }
                     }
                 ) {
-                    Text(localizedString("mobile.settings_rerun_setup_button"))
+                    Text(localizedString("mobile.settings_ai_setup_again"))
                 }
             },
             dismissButton = {
@@ -512,7 +512,9 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.primary
                 )
 
-                // Re-run Setup Wizard (keeps data)
+                // Set up the AI assistant again: clears its settings and keeps all data. Not Start over and not Erase
+                // everything (CSD-039 section 1.1). With no AI assistant there is nothing to set up again (CSD-022).
+                if (hasAgent) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
@@ -524,12 +526,12 @@ fun SettingsScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = localizedString("mobile.settings_rerun_setup_wizard"),
+                            text = localizedString("mobile.settings_ai_setup_again"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = localizedString("mobile.settings_rerun_setup_desc"),
+                            text = localizedString("mobile.settings_ai_setup_again_desc"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -551,9 +553,10 @@ fun SettingsScreen(
                                 )
                                 Spacer(Modifier.width(8.dp))
                             }
-                            Text(if (isResetting) localizedString("mobile.settings_resetting") else localizedString("mobile.settings_rerun_setup_wizard"))
+                            Text(if (isResetting) localizedString("mobile.settings_ai_setup_restarting") else localizedString("mobile.settings_ai_setup_again"))
                         }
                     }
+                }
                 }
 
                 Spacer(Modifier.height(8.dp))
