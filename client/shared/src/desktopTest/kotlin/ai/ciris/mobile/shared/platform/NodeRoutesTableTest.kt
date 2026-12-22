@@ -187,12 +187,15 @@ class NodeRoutesTableTest {
                 "/v1/agent/conditions" to suspend { client.getAgentConditions(); Unit },
                 "/v1/setup/status" to suspend { client.getSetupStatus(); Unit },
                 "/v1/system/llm/status" to suspend { client.getLlmBusStatus(); Unit },
+                "/v1/agent/verify-status" to suspend { client.setClientMode(ai.ciris.mobile.shared.models.ClientMode.AGENT); client.getVerifyStatus(); Unit },
+                "/v1/agent/config" to suspend { client.setClientMode(ai.ciris.mobile.shared.models.ClientMode.AGENT); client.listAssistantConfigs(); Unit },
+                "/v1/agent/config/{key}" to suspend { client.setClientMode(ai.ciris.mobile.shared.models.ClientMode.AGENT); client.getConfig("k1"); Unit },
             )
             assertEquals(NodeRoutes.TABLE.toSet(), calls.keys, "every row of the table is driven, and only those")
             val missed = mutableListOf<String>()
             for (row in NodeRoutes.TABLE) {
                 runCatching { calls.getValue(row)() }
-                val path = row.replace("{room}", "r1").replace("{id}", "a1")
+                val path = row.replace("{room}", "r1").replace("{id}", "a1").replace("{key}", "k1")
                 if (node.seen.none { it == path }) missed += "$row (node saw ${node.seen.takeLast(3)})"
             }
             assertTrue(assistant.seen.isEmpty(), "the AI assistant's port was sent: ${assistant.seen}")

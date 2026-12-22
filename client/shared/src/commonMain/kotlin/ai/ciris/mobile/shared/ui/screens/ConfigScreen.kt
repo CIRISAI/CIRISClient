@@ -268,6 +268,8 @@ fun ConfigScreen(
         EditConfigDialog(
             configKey = key,
             currentValue = currentValue,
+            masked = configData.sections.flatMap { it.items }.firstOrNull { it.key == key }?.isSensitive
+                ?: ai.ciris.mobile.shared.api.configKeyLooksSensitive(key),
             onConfirm = { newValue ->
                 onUpdateConfig(key, newValue)
                 editingConfig = null
@@ -428,13 +430,26 @@ private fun ConfigSectionCard(
     }
 }
 
+/** The tag part a config key is written as in its row's tags. */
+internal fun configTagKey(key: String): String = key.lowercase().replace(" ", "_")
+
+/**
+ * What a config row's value reads as: `********` while it is masked and not revealed, else the value. A masked value
+ * ([ConfigItem.isSensitive]: the server's flag, or the key's name when the server sent none) is drawn only after the
+ * owner presses Show (CSD-023).
+ */
+internal fun configValueShown(item: ConfigItem, revealed: Boolean): String =
+    if (item.isSensitive && !revealed) "********" else item.displayValue
+
 @Composable
-private fun ConfigItemRow(
+internal fun ConfigItemRow(
     item: ConfigItem,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var revealed by remember(item.key) { mutableStateOf(false) }
+    val tagKey = configTagKey(item.key)
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -476,9 +491,21 @@ private fun ConfigItemRow(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (item.isSensitive) {
+                        val toggle = { revealed = !revealed }
+                        TextButton(
+                            onClick = toggle,
+                            modifier = Modifier.testableClickable("btn_config_reveal_$tagKey") { toggle() }
+                        ) {
+                            Text(
+                                localizedString(if (revealed) "mobile.settings_hide" else "mobile.settings_show"),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    }
                     TextButton(
                         onClick = onEdit,
-                        modifier = Modifier.testableClickable("btn_config_edit_${item.key.lowercase().replace(" ", "_")}") { onEdit() }
+                        modifier = Modifier.testableClickable("btn_config_edit_$tagKey") { onEdit() }
                     ) {
                         Text(localizedString("mobile.common_edit"), style = MaterialTheme.typography.labelMedium)
                     }
@@ -487,7 +514,7 @@ private fun ConfigItemRow(
                         colors = ButtonDefaults.textButtonColors(
                             contentColor = MaterialTheme.colorScheme.error
                         ),
-                        modifier = Modifier.testableClickable("btn_config_delete_${item.key.lowercase().replace(" ", "_")}") { onDelete() }
+                        modifier = Modifier.testableClickable("btn_config_delete_$tagKey") { onDelete() }
                     ) {
                         Text(localizedString("mobile.common_delete"), style = MaterialTheme.typography.labelMedium)
                     }
@@ -500,9 +527,10 @@ private fun ConfigItemRow(
                 shape = RoundedCornerShape(4.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
+                val shown = configValueShown(item, revealed)
                 Text(
-                    text = if (item.isSensitive) "********" else item.displayValue,
-                    modifier = Modifier.padding(8.dp),
+                    text = shown,
+                    modifier = Modifier.padding(8.dp).testable("txt_config_value_$tagKey", text = shown),
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace,
                     maxLines = 3
@@ -525,10 +553,17 @@ private fun ConfigItemRow(
 private fun EditConfigDialog(
     configKey: String,
     currentValue: String,
+    /** A masked setting is edited behind dots until Show is pressed, and automation never holds its text. */
+    masked: Boolean,
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     var editedValue by remember { mutableStateOf(currentValue) }
+    var revealed by remember(configKey) { mutableStateOf(false) }
+    DisposableEffect(masked) {
+        if (masked) ai.ciris.mobile.shared.platform.SensitiveInputs.mark("input_config_edit_value")
+        onDispose { ai.ciris.mobile.shared.platform.SensitiveInputs.unmark("input_config_edit_value") }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -545,8 +580,25 @@ private fun EditConfigDialog(
                     onValueChange = { editedValue = it },
                     modifier = Modifier.fillMaxWidth().testable("input_config_edit_value"),
                     label = { Text(localizedString("mobile.tickets_notes_hint")) },
-                    minLines = 2,
-                    maxLines = 5
+                    visualTransformation = if (masked && !revealed) PasswordVisualTransformation() else VisualTransformation.None,
+                    trailingIcon = if (masked) {
+                        {
+                            val toggle = { revealed = !revealed }
+                            TextButton(
+                                onClick = toggle,
+                                modifier = Modifier.testableClickable("btn_config_edit_reveal") { toggle() }
+                            ) {
+                                Text(
+                                    localizedString(if (revealed) "mobile.settings_hide" else "mobile.settings_show"),
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+                        }
+                    } else null,
+                    // A password field is one line; the dots of a multi-line field would still show its shape.
+                    minLines = if (masked && !revealed) 1 else 2,
+                    maxLines = if (masked && !revealed) 1 else 5,
+                    singleLine = masked && !revealed,
                 )
             }
         },

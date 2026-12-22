@@ -98,6 +98,8 @@ class DataManagementViewModel(
     callWipeSigningKey: (suspend () -> WipeSigningKeyResult)? = null,
     /** `POST /v1/system/data/reset-account`. The client's by default. */
     callResetAccount: (suspend () -> ResetAccountResult)? = null,
+    /** The check after the restart ([ResetCheck]); secure storage and `GET /v1/auth/me` by default. */
+    resetCheckOverride: ResetCheck? = null,
     /** Which mesh the node is on, read at call time. Capture is the node's switch on `EDITION_2` only. */
     private val edition: () -> NodeEdition = { NodeEdition.UNKNOWN },
     /** The node's base URL, read at call time (the owner session writes `traces.capture` there). */
@@ -127,6 +129,14 @@ class DataManagementViewModel(
 
     private val nodeKeyIdReader: suspend () -> String? =
         readNodeKeyId ?: { runCatching { apiClient.getNodeCode().keyId }.getOrNull() }
+    /** The check after the restart: a first run, and the old session refused (CSD-039). */
+    val resetCheck: ResetCheck = resetCheckOverride
+        ?: ResetCheck(
+            SecureResetCheckStore(secureStorage),
+            sessionAccepted = { session -> apiClient.sessionLiveness(session) },
+            claimed = { apiClient.signinClaimed() },
+        )
+
     private val storedTokenDeleter: suspend () -> Result<Unit> =
         deleteStoredToken ?: { secureStorage.deleteAccessToken() }
     private val wipeSigningKeyCall: suspend () -> WipeSigningKeyResult =
@@ -235,6 +245,22 @@ class DataManagementViewModel(
 
     private val _wipeSigningKeySuccess = MutableStateFlow(false)
     val wipeSigningKeySuccess: StateFlow<Boolean> = _wipeSigningKeySuccess.asStateFlow()
+
+    /**
+     * A reset or wipe the node did, whose answer named files it could not remove (`data.not_removed`, CIRISServer
+     * 0.7.6). The screen says "these stayed" before the app restarts; [continueAfterLeftover] goes on.
+     */
+    private val _leftover = MutableStateFlow<ActOutcome?>(null)
+    val leftover: StateFlow<ActOutcome?> = _leftover.asStateFlow()
+    private var afterLeftover: (suspend () -> Unit)? = null
+
+    /** The person has read what stayed: go on to the restart the act would have made. */
+    fun continueAfterLeftover() {
+        val next = afterLeftover
+        afterLeftover = null
+        _leftover.value = null
+        if (next != null) viewModelScope.launch { next() }
+    }
 
     // Legacy aliases for backwards compatibility
     val isFactoryResetting: StateFlow<Boolean> = _isResetting
@@ -422,6 +448,12 @@ class DataManagementViewModel(
                     ResetAccountResult(false, "No answer", false, noAnswer = true)
                 }
 
+                if (!result.success && result.answered) {
+                    // The node answered that it did not complete: said so, and nothing restarts.
+                    _isResetting.value = false
+                    _leftover.value = ActOutcome(UnknownActKind.RESET_ACCOUNT, ActOutcomeState.NOT_COMPLETE, result.notRemoved, result.message)
+                    return@launch
+                }
                 if (!result.success) {
                     _isResetting.value = false
                     if (result.noAnswer) {
@@ -435,25 +467,37 @@ class DataManagementViewModel(
                     return@launch
                 }
 
-                logInfo(method, "API reset succeeded, signingKeyPreserved=${result.signingKeyPreserved}")
+                logInfo(method, "API reset succeeded, signingKeyPreserved=${result.signingKeyPreserved}, not removed=${result.notRemoved.size}")
+                // Checked after the restart, whatever the answer said: the session from before is held until then.
+                runCatching { resetCheck.arm(UnknownActKind.RESET_ACCOUNT, apiClient.getAccessToken(), result.message) }
                 forgetWiped(target)
-                _resetSuccess.value = true
+                val finish: suspend () -> Unit = {
+                    _resetSuccess.value = true
 
-                // Invoke callback for any cleanup before restart
-                onSuccess()
+                    // Invoke callback for any cleanup before restart
+                    onSuccess()
 
-                // On desktop, resetSuccess triggers onResetSetup in CIRISApp
-                // which navigates to Startup → re-checks first-run → shows setup wizard.
-                // On mobile, we need a full process restart.
-                if (!ai.ciris.mobile.shared.platform.isDesktop()) {
-                    // Small delay to let UI update
-                    kotlinx.coroutines.delay(100)
+                    // On desktop, resetSuccess triggers onResetSetup in CIRISApp
+                    // which navigates to Startup → re-checks first-run → shows setup wizard.
+                    // On mobile, we need a full process restart.
+                    if (!ai.ciris.mobile.shared.platform.isDesktop()) {
+                        // Small delay to let UI update
+                        kotlinx.coroutines.delay(100)
 
-                    // Restart the app completely
-                    logInfo(method, "Triggering app restart...")
-                    AppRestarter.restartApp()
+                        // Restart the app completely
+                        logInfo(method, "Triggering app restart...")
+                        AppRestarter.restartApp()
+                    } else {
+                        logInfo(method, "Desktop: skipping process restart, UI state flow handles navigation")
+                    }
+                }
+                if (result.notRemoved.isNotEmpty()) {
+                    // What stayed is said before the restart, which would take it off the screen.
+                    _isResetting.value = false
+                    afterLeftover = finish
+                    _leftover.value = ActOutcome(UnknownActKind.RESET_ACCOUNT, stateOf(result.finishesOnRestart), result.notRemoved, result.message)
                 } else {
-                    logInfo(method, "Desktop: skipping process restart, UI state flow handles navigation")
+                    finish()
                 }
 
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -574,6 +618,11 @@ class DataManagementViewModel(
                     WipeSigningKeyResult(false, "No answer", false, noAnswer = true)
                 }
 
+                if (!result.success && result.answered) {
+                    _isWipingSigningKey.value = false
+                    _leftover.value = ActOutcome(UnknownActKind.WIPE_KEY, ActOutcomeState.NOT_COMPLETE, result.notRemoved, result.message)
+                    return@launch
+                }
                 if (!result.success) {
                     _isWipingSigningKey.value = false
                     if (result.noAnswer) {
@@ -587,19 +636,29 @@ class DataManagementViewModel(
                     return@launch
                 }
 
-                logWarn(method, "API wipe succeeded, walletAccessDestroyed=${result.walletAccessDestroyed}")
+                logWarn(method, "API wipe succeeded, walletAccessDestroyed=${result.walletAccessDestroyed}, not removed=${result.notRemoved.size}")
+                runCatching { resetCheck.arm(UnknownActKind.WIPE_KEY, apiClient.getAccessToken(), result.message) }
                 forgetWiped(target)
-                _wipeSigningKeySuccess.value = true
+                val finish: suspend () -> Unit = {
+                    _wipeSigningKeySuccess.value = true
 
-                // Invoke callback for any cleanup before restart
-                onSuccess()
+                    // Invoke callback for any cleanup before restart
+                    onSuccess()
 
-                if (!ai.ciris.mobile.shared.platform.isDesktop()) {
-                    kotlinx.coroutines.delay(100)
-                    logInfo(method, "Triggering app restart...")
-                    AppRestarter.restartApp()
+                    if (!ai.ciris.mobile.shared.platform.isDesktop()) {
+                        kotlinx.coroutines.delay(100)
+                        logInfo(method, "Triggering app restart...")
+                        AppRestarter.restartApp()
+                    } else {
+                        logInfo(method, "Desktop: skipping process restart, UI state flow handles navigation")
+                    }
+                }
+                if (result.notRemoved.isNotEmpty()) {
+                    _isWipingSigningKey.value = false
+                    afterLeftover = finish
+                    _leftover.value = ActOutcome(UnknownActKind.WIPE_KEY, stateOf(result.finishesOnRestart), result.notRemoved, result.message)
                 } else {
-                    logInfo(method, "Desktop: skipping process restart, UI state flow handles navigation")
+                    finish()
                 }
 
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -758,3 +817,21 @@ class DataManagementViewModel(
         _wipeSigningKeySuccess.value = false
     }
 }
+
+/** What a reset or wipe that answered is said to have left (CSD-039). */
+enum class ActOutcomeState {
+    /** `not_removed` names paths and `finishes_on_restart` is true: it finishes when CIRIS restarts; never "done". */
+    FINISHES_ON_RESTART,
+
+    /** `not_removed` names paths and the node will not finish them: these stayed. */
+    STAYED,
+
+    /** `success` false in an answer: the act did not complete. Nothing restarts. */
+    NOT_COMPLETE,
+}
+
+private fun stateOf(finishesOnRestart: Boolean) =
+    if (finishesOnRestart) ActOutcomeState.FINISHES_ON_RESTART else ActOutcomeState.STAYED
+
+/** A reset or wipe's answer, said before the restart: [paths] from `data.not_removed`, [detail] its message, never parsed. */
+data class ActOutcome(val kind: UnknownActKind, val state: ActOutcomeState, val paths: List<String>, val detail: String)

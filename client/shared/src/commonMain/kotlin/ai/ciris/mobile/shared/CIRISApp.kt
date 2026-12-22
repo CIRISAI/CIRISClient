@@ -621,6 +621,8 @@ fun CIRISApp(
     // is the ONLY way out of node mode into a configured agent.
     var brainUnconfigured by remember { mutableStateOf(false) }
     var checkingFirstRun by remember { mutableStateOf(false) }
+    // What the node answered after a reset or wipe (CSD-039, ResetCheck): drawn over whatever screen the start opened.
+    var resetCheckResult by remember { mutableStateOf<ai.ciris.mobile.shared.viewmodels.ResetCheckResult?>(null) }
 
     // Post-setup RECONFIGURING hold. After /v1/setup/complete the runtime
     // reloads and the node-fold takes a while to rebind :4243, so the local
@@ -900,7 +902,7 @@ fun CIRISApp(
                         // Exchange OAuth ID token for CIRIS access token using correct provider
                         val authResponse = apiClient.nativeAuth(idToken, null, provider)
                         val cirisToken = authResponse.access_token
-                        PlatformLogger.i(TAG, " Got CIRIS access token: ${cirisToken.take(8)}...${cirisToken.takeLast(4)}")
+                        PlatformLogger.i(TAG, " Got CIRIS access token (${cirisToken.length} chars)")
 
                         // Set the CIRIS token on the API client
                         apiClient.setAccessToken(cirisToken)
@@ -2183,6 +2185,17 @@ fun CIRISApp(
 
             startupViewModel.setKeepTimerAlive(false)
             platformLog(TAG, "[INFO] First run check result: $isFirstRun")
+            // A reset or wipe is checked by what the node answers now, not by what its answer said (CSD-039).
+            // A CIRIS this app did not start never answers as a first run (its settings are its container's): there the
+            // check reads the old session and `claimed` instead (CSD-039).
+            runCatching {
+                dataManagementViewModel.resetCheck.check(
+                    isFirstRun, remote = !ai.ciris.mobile.shared.platform.isLoopbackUrl(nodeRoutes.value),
+                )
+            }.getOrNull()?.let { checked ->
+                platformLog(TAG, "[INFO][reset-check] ${checked.kind}: ${checked.outcome}")
+                resetCheckResult = checked
+            }
             // The device's sign-in setting, read (or migrated) once the node has
             // said whether this is a new install (auth/SignInLock.kt).
             isFirstRun?.let { first ->
@@ -2196,7 +2209,29 @@ fun CIRISApp(
                 // Clear the latch so the error's Retry (which restarts startup and
                 // reaches READY again) re-runs this check instead of skipping it.
                 checkingFirstRun = false
-                startupViewModel.onErrorDetected("Backend unreachable. Please restart the app.")
+                // After a reset or wipe a node that could not finish clearing refuses to start (CSD-039): said as
+                // that, with what its console said where the app kept it, else what to do.
+                val due = runCatching { dataManagementViewModel.resetCheck.due() }.getOrNull()
+                if (due != null) {
+                    // A CIRIS this app did not start (not on this machine) stays down after a reset until its
+                    // operator starts it: said as stopped, never as a failed reset.
+                    val remote = !ai.ciris.mobile.shared.platform.isLoopbackUrl(nodeRoutes.value)
+                    val nb = ai.ciris.mobile.shared.viewmodels.notBack(
+                        due.first, pythonRuntimeProtocol.recentOutput, ai.ciris.mobile.shared.platform.isDesktop(),
+                        remote = remote, detail = due.second,
+                    )
+                    val lines = buildList {
+                        add(LocalizationHelper.getString(nb.headline))
+                        if (nb.tail.isNotEmpty()) {
+                            add(LocalizationHelper.getString("mobile.data_check_not_back_output") + "\n" + nb.tail.joinToString("\n"))
+                        }
+                        nb.hint?.let { add(LocalizationHelper.getString(it)) }
+                        nb.detail?.let { add(it) }
+                    }
+                    startupViewModel.onErrorDetected(lines.joinToString("\n\n"))
+                } else {
+                    startupViewModel.onErrorDetected("Backend unreachable. Please restart the app.")
+                }
                 return@LaunchedEffect
             } else if (isFirstRun == true) {
                 // First run: a device with no owner opens the wizard, never Login
@@ -2294,7 +2329,7 @@ fun CIRISApp(
                             }
                         }
                         if (storedToken != null) {
-                            platformLog(TAG, "[INFO] Keeping this process's live session: ${storedToken.take(8)}...${storedToken.takeLast(4)}")
+                            platformLog(TAG, "[INFO] Keeping this process's live session (${storedToken.length} chars)")
                             startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_token_loaded"))
 
                             // Check token validity and refresh if needed
@@ -2589,6 +2624,9 @@ fun CIRISApp(
             ai.ciris.mobile.shared.platform.PlatformSystemBarIcons(
                 darkGround = ai.ciris.mobile.shared.platform.SystemBars.darkGround ?: (ground == Ground.INSTRUMENT),
             )
+            resetCheckResult?.let { checked ->
+                ai.ciris.mobile.shared.ui.screens.ResetCheckSheet(checked) { resetCheckResult = null }
+            }
             if (agentRoutesGate == ai.ciris.mobile.shared.platform.NodeRoutes.Gate.NODE_TOO_OLD) {
                 ai.ciris.mobile.shared.ui.screens.NodeTooOldForAppScreen()
                 return@CirisTheme
@@ -3914,6 +3952,10 @@ fun CIRISApp(
                     viewModel = dataManagementViewModel,
                     hasAgent = clientMode?.isAgent ?: false,
                     edition = nodeCapabilities.edition,
+                    resetClearsAssistantFiles = nodeCapabilities.hasFeature(
+                        ai.ciris.mobile.shared.models.capability.Capability.NODE_RESET_CLEARS_ASSISTANT_FILES,
+                    ),
+                    hostedElsewhere = !ai.ciris.mobile.shared.platform.isLoopbackUrl(nodeRoutes.value),
                     onNavigateBack = {
                         PlatformLogger.i(TAG, "[Screen.DataManagement] Navigating back to Interact")
                         currentScreen = Screen.Interact
@@ -4505,7 +4547,7 @@ fun CIRISApp(
                         configViewModel.toggleSection(section)
                     },
                     onUpdateConfig = { key, value ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Config] Update config: $key=$value")
+                        PlatformLogger.i("CIRISApp", "[Screen.Config] Update config: $key (value not logged)")
                         configViewModel.updateConfig(key, value)
                     },
                     onDeleteConfig = { key ->
@@ -5284,7 +5326,7 @@ fun CIRISApp(
                                                         loginErrorMessage = LocalizationHelper.getString(ai.ciris.mobile.shared.auth.SIGNIN_NOT_LINKED_KEY)
                                                         return@launch
                                                     }
-                                                    platformLog(TAG, "[INFO] Got CIRIS access token: ${cirisToken.take(8)}...${cirisToken.takeLast(4)}")
+                                                    platformLog(TAG, "[INFO] Got CIRIS access token (${cirisToken.length} chars)")
 
                                                     // Set the token on the API client
                                                     apiClient.setAccessToken(cirisToken)
@@ -5623,7 +5665,7 @@ fun CIRISApp(
                                 // OAuth, no CIRIS services. A user reading his own log
                                 // reasonably concluded he had a CIRIS-services token he
                                 // had never signed up for.
-                                platformLog(TAG, "[INFO] Local sign-in session token: ${cirisToken.take(8)}...${cirisToken.takeLast(4)}")
+                                platformLog(TAG, "[INFO] Local sign-in session token (${cirisToken.length} chars)")
 
                                 // Set the token on the API client, and tell the host, whose own client
                                 // (purchases, the device attestation) otherwise keeps the session before it.
@@ -5885,10 +5927,14 @@ fun CIRISApp(
                                 if (alive) url else null
                             }
 
-                            val wiped = withContext(Dispatchers.Default) {
-                                ai.ciris.mobile.shared.platform.wipeLocalData(
-                                    declaredHome,
-                                )
+                            // The check that is due after the restart is kept through the erase, which clears
+                            // the place it is stored.
+                            val wiped = dataManagementViewModel.resetCheck.keepAcross {
+                                withContext(Dispatchers.Default) {
+                                    ai.ciris.mobile.shared.platform.wipeLocalData(
+                                        declaredHome,
+                                    )
+                                }
                             }
                             platformLog(TAG, "[INFO][onResetSetup] wipeLocalData -> $wiped")
 

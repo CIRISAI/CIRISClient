@@ -23,6 +23,12 @@ expect fun getPlatform(): Platform
 expect fun isMacDesktop(): Boolean
 
 /**
+ * A desktop build running on Windows. False on every other platform. The node runs on the same machine as a desktop
+ * app, so this is also the node's platform there (CSD-039: what Reset can say before the press).
+ */
+expect fun isWindowsDesktop(): Boolean
+
+/**
  * Platform-specific logging.
  */
 expect fun platformLog(tag: String, message: String)

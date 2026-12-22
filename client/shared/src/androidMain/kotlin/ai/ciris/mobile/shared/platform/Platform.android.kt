@@ -14,6 +14,8 @@ actual fun getPlatform(): Platform = Platform.ANDROID
 
 actual fun isMacDesktop(): Boolean = false
 
+actual fun isWindowsDesktop(): Boolean = false
+
 /**
  * Android implementation of platform logging.
  */
