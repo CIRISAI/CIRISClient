@@ -61,6 +61,9 @@ object NodeRoutes {
         // The assistant's own, forwarded by the node (0.7.4).
         "/v1/agent/conditions",
         "/v1/system/llm/status",
+        // The trust read with an assistant: its merged answer, which the node passes through (CIRISAgent 3.1). The
+        // node's own `/v1/system/verify-status` answers for the node alone and cannot be forwarded (a loop).
+        "/v1/agent/verify-status",
     )
 
     /** The base every route goes to for an address the app was given. See the type's doc. */
