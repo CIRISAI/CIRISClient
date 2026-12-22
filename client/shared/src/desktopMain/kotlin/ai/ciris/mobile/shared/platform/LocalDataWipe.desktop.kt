@@ -1,7 +1,12 @@
 package ai.ciris.mobile.shared.platform
 
 import java.io.File
+import java.io.IOException
+import java.nio.file.FileVisitResult
 import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.SimpleFileVisitor
+import java.nio.file.attribute.BasicFileAttributes
 import java.util.prefs.Preferences
 
 /**
@@ -146,7 +151,7 @@ internal fun wipeGeneratedState(
     checkout: Boolean,
     attempts: Int = 5,
     pauseMs: Long = 1_000,
-    remove: (File) -> Unit = { f -> if (f.isDirectory) f.deleteRecursively() else f.delete() },
+    remove: (File) -> Unit = ::deleteWithoutFollowing,
 ): Boolean {
     var ok = true
     var removed = 0
@@ -204,6 +209,44 @@ internal fun wipeGeneratedState(
 
     println("[LocalDataWipe] ${home.absolutePath}: removed $removed generated entries, ok=$ok")
     return ok
+}
+
+/**
+ * Delete [root] and what is in it, and nothing a link in it leads to (CIRISClient#643).
+ *
+ * Kotlin's `deleteRecursively()` walks with `File.isDirectory`, which follows links: a link INSIDE a removed folder
+ * (`archive/deep/link` to a folder elsewhere) had its target's contents erased. The check on the top-level name does
+ * not see it. This walk does not follow links: a link is met as a link and only the link goes.
+ *
+ * What cannot be deleted is passed over and the rest still goes; the caller looks at what is left, retries and reports.
+ * `File.delete()`, not `Files.delete()`: on Windows the JDK's `File.delete()` also removes a read-only file.
+ *
+ * A WINDOWS JUNCTION is not a symbolic link to Java. JDK 17 reports one as a directory AND as "other"
+ * (`WindowsFileAttributes`), and a walk would go into it; later JDKs report it as "other" only. So a directory that is
+ * also "other" is deleted by its own name and not entered. On other systems no directory is "other". That is read from
+ * the JDK's source and has NOT been run on Windows: no test covers a junction. Another kind of reparse folder (a cloud
+ * drive's) is not entered either, so one that is not empty stays and the erase reports that it did not complete.
+ */
+internal fun deleteWithoutFollowing(root: File) {
+    Files.walkFileTree(root.toPath(), object : SimpleFileVisitor<Path>() {
+        override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
+            if (!attrs.isOther) return FileVisitResult.CONTINUE
+            dir.toFile().delete()
+            return FileVisitResult.SKIP_SUBTREE
+        }
+
+        override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+            file.toFile().delete()
+            return FileVisitResult.CONTINUE
+        }
+
+        override fun visitFileFailed(file: Path, exc: IOException): FileVisitResult = FileVisitResult.CONTINUE
+
+        override fun postVisitDirectory(dir: Path, exc: IOException?): FileVisitResult {
+            dir.toFile().delete()
+            return FileVisitResult.CONTINUE
+        }
+    })
 }
 
 /**

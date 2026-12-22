@@ -163,6 +163,42 @@ class LocalDataWipeTest {
         }
     }
 
+    // -- A LINK INSIDE a removed folder. The check on the top-level name never sees it. -----------------------
+
+    @Test
+    fun `a link to a folder deep inside a removed one goes and its target's contents survive`() {
+        val outside = Files.createTempDirectory("ciris-wipe-outside").toFile()
+        try {
+            val kept = File(outside, "photos/cat.jpg").apply { parentFile.mkdirs(); writeText("mine") }
+            File(home, "archive/deep").mkdirs()
+            File(home, "archive/deep/old.db").writeText("theirs")
+            val link = File(home, "archive/deep/link").toPath()
+            Files.createSymbolicLink(link, outside.toPath())
+            assertTrue(wipeGeneratedState(home, checkout = false))
+            assertTrue(kept.exists() && kept.readText() == "mine", "walked through a link inside archive/ and erased what it points at")
+            assertFalse(Files.exists(link, java.nio.file.LinkOption.NOFOLLOW_LINKS), "the link stayed")
+            assertFalse(File(home, "archive").exists())
+        } finally {
+            outside.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `a link to a file and a link to nothing inside a removed folder go and the file survives`() {
+        val outside = Files.createTempDirectory("ciris-wipe-outside").toFile()
+        try {
+            val kept = File(outside, "ledger.db").apply { writeText("mine") }
+            File(home, "data").mkdirs()
+            Files.createSymbolicLink(File(home, "data/ledger.db").toPath(), kept.toPath())
+            Files.createSymbolicLink(File(home, "data/gone").toPath(), File(outside, "not-there").toPath())
+            assertTrue(wipeGeneratedState(home, checkout = false))
+            assertEquals("mine", kept.readText())
+            assertFalse(File(home, "data").exists())
+        } finally {
+            outside.deleteRecursively()
+        }
+    }
+
     @Test
     fun `in a checkout the node's names go and tracked source stays`() {
         populate()
