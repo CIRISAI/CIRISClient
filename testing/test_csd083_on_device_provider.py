@@ -240,9 +240,8 @@ def test_every_reachable_provider_has_the_address_ciris_harness_gives():
     """The table here and the engine's agree where both name a provider (the engine gives the text the plan types)."""
     from ciris_harness import with_ai
     from testing.gate import host_adapters
-    engine = getattr(with_ai, "BASE_URLS", None)
-    if engine is None:
-        pytest.skip("ciris-harness older than CIRISHarness#98 gives no base_url")
+    engine = with_ai.BASE_URLS          # ciris-harness v0.14.3 (CIRISHarness#100) gives the leg's base_url from it
+    assert engine, "the pinned ciris-harness names no provider address"
     for provider, url in engine.items():
         assert host_adapters.OTHER_PROVIDER_ENDPOINTS[provider] == url
 
