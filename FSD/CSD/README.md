@@ -97,7 +97,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-068](CSD-068-provision-accord-holder.md) | Provision Accord Holder (the custody floor, in three steps) | `testable` | yes | 454 | 5 | 0 | **7** | `testing/flows/csd-068-provision-accord-holder.yaml` |
 | [CSD-069](CSD-069-accord-ceremony.md) | Accord Genesis Ceremony (six keys, three humans, one artifact) | `building` | yes | 5,482 | 15 | 0 | **11** | `testing/flows/drafts/csd-069-accord-ceremony.yaml` |
 | [CSD-070](CSD-070-commons.md) | Commons (1-of-N to protect, m-of-n to undo — and eight distinct zeroes) | `building` | yes | 134,928 | 13 | 0 | — | none yet |
-| [CSD-071](CSD-071-audit.md) | Audit (one card, five homes, and one list) | `building` | yes | 754 | 14 | 0 | **16** | none yet |
+| [CSD-071](CSD-071-audit.md) | Audit (one card, five homes, and one list) | `building` | yes | 5,234 | 14 | 0 | **16** | none yet |
 | [CSD-080](CSD-080-startup.md) | Startup (the screen before there is a shell) | `building` | yes | 398 | 18 | 0 | **13** | none yet |
 | [CSD-081](CSD-081-login.md) | Login (the one door, and which one it is) | `building` | yes | 22,768 | 27 | 0 | **23** | `testing/flows/drafts/csd-081-login.yaml` |
 | [CSD-083](CSD-083-setup.md) | First run: You, Secure, Private, Your agent | `building` | yes | 2,598,000 | 27 | 18 | **7** | `testing/flows/drafts/` |
