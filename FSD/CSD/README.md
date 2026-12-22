@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **74 cards, 769 gaps** today.
+ahead of, or behind, its code: **74 cards, 770 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -100,7 +100,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-071](CSD-071-audit.md) | Audit (one card, five homes, and one list) | `building` | yes | 754 | 14 | 0 | **16** | none yet |
 | [CSD-080](CSD-080-startup.md) | Startup (the screen before there is a shell) | `building` | yes | 398 | 18 | 0 | **13** | none yet |
 | [CSD-081](CSD-081-login.md) | Login (the one door, and which one it is) | `building` | yes | 22,768 | 27 | 0 | **23** | `testing/flows/drafts/csd-081-login.yaml` |
-| [CSD-083](CSD-083-setup.md) | First run: You, Secure, Private, Your agent | `building` | yes | 2,688,240 | 27 | 18 | **6** | `testing/flows/drafts/` |
+| [CSD-083](CSD-083-setup.md) | First run: You, Secure, Private, Your agent | `building` | yes | 2,598,000 | 27 | 18 | **7** | `testing/flows/drafts/` |
 | [CSD-084](CSD-084-server-connection.md) | Server connection (which node this client is talking to) | `building` | yes | 594 | 22 | 0 | **23** | none yet |
 | [CSD-085](CSD-085-claim-node.md) | Claim a node (binding a responsible party to an unowned key) | `building` | yes | 5,014 | 27 | 8 | **1** | `testing/flows/drafts/csd-085-claim-node.yaml` |
 | [CSD-086](CSD-086-add-federation-id.md) | Add Federation ID (the catch-up, not the wizard again) | `building` | yes | 797 | 17 | 0 | **8** | none yet |

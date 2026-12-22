@@ -2009,6 +2009,7 @@
     "setup_missing_hosted_token": "CIRIS က သင်၏ AI အကူအညီပေးသူကို run နိုင်ရန် ထပ်မံ ဝင်ရောက်ပါ။",
     "setup_missing_llm_provider": "Provider တစ်ခု ရွေးချယ်ပါ။",
     "setup_missing_api_key": "ဆက်လုပ်ရန် သင်၏ key ကို ထည့်သွင်းပါ။",
+    "setup_missing_base_url": "ဆက်လုပ်ရန် Provider ၏ လိပ်စာကို ထည့်သွင်းပါ။",
     "setup_missing_model": "AI အကူအညီပေးသူ အသုံးပြုမည့် မော်ဒယ်ကို ရိုက်ထည့်ပါ၊ သို့မဟုတ် ဝန်ဆောင်မှုပေးသူ၏ စာရင်းမှ တစ်ခုကို ရွေးပါ။",
     "setup_secure_eyebrow": "လုံခြုံမှု",
     "setup_secure_title": "ဤ device ကို သင့်ပိုင် ထားရှိပါ",

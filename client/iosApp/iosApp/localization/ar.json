@@ -1549,6 +1549,7 @@
     "setup_missing_hosted_token": "سجّل الدخول مرة أخرى حتى يتمكن CIRIS من تشغيل مساعد الذكاء الاصطناعي الخاص بك.",
     "setup_missing_llm_provider": "اختر مزوّداً.",
     "setup_missing_api_key": "أضف مفتاحك للمتابعة.",
+    "setup_missing_base_url": "أضف عنوان المزوّد للمتابعة.",
     "setup_missing_model": "اكتب اسم النموذج الذي سيستخدمه مساعد الذكاء الاصطناعي، أو اختر واحداً من قائمة المزوّد.",
     "setup_secure_eyebrow": "تأمين",
     "setup_secure_title": "حافظ على ملكيتك لهذا الجهاز",

@@ -1361,6 +1361,7 @@
     "setup_missing_hosted_token": "CIRIS AI ረዳትዎን እንዲያስኬድ እንደገና ይግቡ።",
     "setup_missing_llm_provider": "አቅራቢ ይምረጡ።",
     "setup_missing_api_key": "ለመቀጠል ቁልፍዎን ያክሉ።",
+    "setup_missing_base_url": "ለመቀጠል የአቅራቢውን አድራሻ ያክሉ።",
     "setup_missing_model": "AI ረዳቱ የሚጠቀምበትን ሞዴል ይተይቡ፣ ወይም ከአቅራቢው ዝርዝር ውስጥ አንዱን ይምረጡ።",
     "setup_secure_eyebrow": "ደህንነቱ የተጠበቀ",
     "setup_secure_title": "ይህን መሣሪያ የእርስዎ አድርገው ያቆዩ",

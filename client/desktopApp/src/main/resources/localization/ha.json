@@ -1262,6 +1262,7 @@
     "setup_missing_hosted_token": "Ku sake shiga domin CIRIS ta iya tafiyar da mataimakin AI ɗinku.",
     "setup_missing_llm_provider": "Zaɓi mai bada sabis.",
     "setup_missing_api_key": "Ƙara maɓallinku don ci gaba.",
+    "setup_missing_base_url": "Ƙara adireshin mai bada sabis don ci gaba.",
     "setup_missing_model": "Ku rubuta samfurin da mataimakin AI zai yi amfani da shi, ko ku zaɓi ɗaya daga jerin mai bayarwa.",
     "setup_secure_eyebrow": "Tsaro",
     "setup_secure_title": "Ku kiyaye wannan na'urar naku",

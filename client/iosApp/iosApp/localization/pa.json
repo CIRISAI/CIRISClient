@@ -1310,6 +1310,7 @@
     "setup_missing_hosted_token": "ਦੁਬਾਰਾ ਸਾਈਨ ਇਨ ਕਰੋ ਤਾਂ ਜੋ CIRIS ਤੁਹਾਡਾ AI ਸਹਾਇਕ ਚਲਾ ਸਕੇ।",
     "setup_missing_llm_provider": "ਇੱਕ ਪ੍ਰੋਵਾਈਡਰ ਚੁਣੋ।",
     "setup_missing_api_key": "ਜਾਰੀ ਰੱਖਣ ਲਈ ਆਪਣੀ ਕੁੰਜੀ ਸ਼ਾਮਲ ਕਰੋ।",
+    "setup_missing_base_url": "ਜਾਰੀ ਰੱਖਣ ਲਈ ਪ੍ਰੋਵਾਈਡਰ ਦਾ ਪਤਾ ਸ਼ਾਮਲ ਕਰੋ।",
     "setup_missing_model": "ਉਹ ਮਾਡਲ ਟਾਈਪ ਕਰੋ ਜੋ AI ਸਹਾਇਕ ਵਰਤੇਗਾ, ਜਾਂ ਪ੍ਰਦਾਤਾ ਦੀ ਸੂਚੀ ਵਿੱਚੋਂ ਇੱਕ ਚੁਣੋ।",
     "setup_secure_eyebrow": "ਸੁਰੱਖਿਅਤ",
     "setup_secure_title": "ਇਸ ਡਿਵਾਈਸ ਨੂੰ ਆਪਣਾ ਰੱਖੋ",

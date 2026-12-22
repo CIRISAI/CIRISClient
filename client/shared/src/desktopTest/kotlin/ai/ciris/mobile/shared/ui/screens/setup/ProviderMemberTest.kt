@@ -3,6 +3,10 @@ package ai.ciris.mobile.shared.ui.screens.setup
 import ai.ciris.mobile.shared.platform.Platform
 import ai.ciris.mobile.shared.testing.TestAutomationHandler
 import ai.ciris.mobile.shared.viewmodels.LOCAL_ON_DEVICE_PROVIDER_ID
+import ai.ciris.mobile.shared.viewmodels.LlmAnswers
+import ai.ciris.mobile.shared.viewmodels.LlmMode
+import ai.ciris.mobile.shared.viewmodels.OTHER_PROVIDER_ID
+import ai.ciris.mobile.shared.viewmodels.withProvider
 import ai.ciris.mobile.shared.viewmodels.onDeviceModelOffered
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -47,6 +51,24 @@ class ProviderMemberTest {
             assertEquals(id, providerMember(id))
             assertEquals(id, providerForMember(id, top))
         }
+    }
+
+    /**
+     * "Another provider" (`other_provider`) is itself an answer: the agent's `other`, whose key, address and model are
+     * drawn at once and required. A chip behind it that is already picked stays picked.
+     */
+    @Test
+    fun anotherProviderIsTheAgentsOtherAndNeedsAnAddress() {
+        val top = topProviders(Platform.DESKTOP)
+        for (from in listOf(LlmAnswers(), LlmAnswers().withProvider("openai"))) {
+            val picked = anotherProvider(from, top)
+            assertEquals(OTHER_PROVIDER_ID, picked.provider)
+            assertEquals(LlmMode.OWN, picked.mode)
+            assertTrue(picked.needsBaseUrl && !picked.keyless && picked.needsModel, "a key, an address and a model")
+        }
+        assertEquals("groq", anotherProvider(LlmAnswers().withProvider("groq"), top).provider, "a chip already picked stays")
+        assertFalse(LlmAnswers().withProvider("openai").needsBaseUrl)
+        assertFalse(LlmAnswers().withProvider("local").needsBaseUrl, "a server the person runs has its address prefilled")
     }
 
     /** The app's own account of the device's fact, for a run planned before the provider question is drawn. */

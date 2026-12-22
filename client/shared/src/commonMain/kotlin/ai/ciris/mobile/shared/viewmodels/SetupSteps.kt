@@ -102,6 +102,8 @@ enum class SetupAnswer(val step: WizardStep) {
     LLM_MODE(WizardStep.AGENT),
     LLM_PROVIDER(WizardStep.AGENT),
     LLM_API_KEY(WizardStep.AGENT),
+    /** The address of an endpoint the person names ([LlmAnswers.needsBaseUrl]): without it the key would go to OpenAI. */
+    LLM_BASE_URL(WizardStep.AGENT),
     /**
      * The model the assistant will use, wherever the step draws the model field (every provider but the model on this
      * device). The agent checks that exact model and refuses a blank one without a call (CIRISClient#600), and it will
@@ -192,6 +194,7 @@ fun missing(
                     LlmMode.OWN -> {
                         if (agent.llm.provider.isBlank()) add(SetupAnswer.LLM_PROVIDER)
                         else if (!agent.llm.keyless && agent.llm.apiKey.isEmpty()) add(SetupAnswer.LLM_API_KEY)
+                        else if (agent.llm.needsBaseUrl && agent.llm.baseUrl.isBlank()) add(SetupAnswer.LLM_BASE_URL)
                         else if (agent.llm.needsModel && agent.llm.model.isBlank()) add(SetupAnswer.LLM_MODEL)
                     }
                 }
