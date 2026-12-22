@@ -33,12 +33,26 @@ class CallSessionTest {
     ) : CallTransport {
         val socket = FakeSocket()
         var left = 0
+        /** What reached the node, in order: `join`, `leave`, and `left` when the leave is answered. */
+        val asked = mutableListOf<String>()
+        /** When set, the node's answer to a leave waits on it. */
+        var leaveGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+        /** When set, the node's answer to a join waits on it, as a real one does. */
+        var joinGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
         override suspend fun join(room: String, video: Boolean): CallJoinAnswer {
+            asked += "join"
+            joinGate?.await()
             refuse?.let { throw CallRefusal(it) }
             return answer
         }
         var leaveFails = false
-        override suspend fun leave(room: String) { left++; if (leaveFails) throw RuntimeException("timeout") }
+        override suspend fun leave(room: String) {
+            left++
+            asked += "leave"
+            leaveGate?.await()
+            if (leaveFails) throw RuntimeException("timeout")
+            asked += "left"
+        }
         override suspend fun openFrames(room: String): CallSocket = socket
     }
 
@@ -217,6 +231,48 @@ class CallSessionTest {
         assertFalse(s.leaveUnconfirmed.value, "a new call does not carry the last call's unconfirmed leave")
     }
 
+    /**
+     * Rejoin pressed inside a call leaves, then joins (CIRISClient#633). The join went out 1 to 3 ms
+     * after the leave, before the node had answered it: the two raced, and a leave that landed
+     * second took the device out of the call it had just joined.
+     */
+    @Test fun aJoinAfterALeaveGoesOutOnlyOnceTheNodeAnsweredTheLeave() = runTest {
+        val t = FakeTransport().also { it.leaveGate = kotlinx.coroutines.CompletableDeferred() }
+        val s = CallSession("r", t, backgroundScope)
+        s.join(video = false); runCurrent()
+        s.leave(); s.join(video = false); runCurrent()
+        assertEquals(listOf("join", "leave"), t.asked, "the join waits while the leave has no answer")
+        assertEquals(CallState.Joining, s.state.value, "and the screen says it is joining")
+        t.leaveGate!!.complete(Unit); runCurrent()
+        assertEquals(listOf("join", "leave", "left", "join"), t.asked)
+        assertIs<CallState.InCall>(s.state.value)
+    }
+
+    /** A node that never answers the leave does not hold the person out of the call for good. */
+    @Test fun aJoinAfterALeaveTheNodeNeverAnswersGoesOutAfterAWhile() = runTest {
+        val t = FakeTransport().also { it.leaveGate = kotlinx.coroutines.CompletableDeferred() }
+        val s = CallSession("r", t, backgroundScope)
+        s.join(video = false); runCurrent()
+        s.leave(); s.join(video = false); runCurrent()
+        testScheduler.advanceTimeBy(CallSession.LEAVE_WAIT_MS + 1); runCurrent()
+        assertEquals(listOf("join", "leave", "join"), t.asked)
+        assertIs<CallState.InCall>(s.state.value)
+    }
+
+    /** Rejoin pressed twice before the first press's join went out: one leave and one join, not two of each. */
+    @Test fun aSecondLeaveAndJoinBeforeTheFirstWentOutSendsOneJoin() = runTest {
+        val t = FakeTransport()
+        val s = CallSession("r", t, backgroundScope)
+        s.join(video = false); runCurrent()
+        t.joinGate = kotlinx.coroutines.CompletableDeferred()
+        s.leave(); s.join(video = false)
+        s.leave(); s.join(video = false)
+        runCurrent()
+        assertEquals(listOf("join", "leave", "left", "join"), t.asked)
+        t.joinGate!!.complete(Unit); runCurrent()
+        assertIs<CallState.InCall>(s.state.value)
+    }
+
     @Test fun leavingTellsTheNodeAndClosesTheSocket() = runTest {
         val t = FakeTransport()
         val s = CallSession("r", t, backgroundScope)
@@ -287,7 +343,10 @@ class CallSessionTest {
         assertFalse("zed" in assertIs<CallState.InCall>(s.state.value).attendees)
     }
 
-    /** Edge v45.0.0: a share is a second stream of kind `share`; a stranded call says so until it is joined again. */
+    /**
+     * Edge v45.0.0: a share is a second stream of kind `share`. A call the node says is stranded
+     * says so; what takes that back is `CallStrandedTest`'s.
+     */
     @Test fun aShareStreamIsAShareAndAStrandedCallSaysSo() = runTest {
         val t = FakeTransport()
         val s = CallSession("r", t, backgroundScope)
@@ -301,7 +360,8 @@ class CallSessionTest {
         runCurrent()
         assertTrue(assertIs<CallState.InCall>(s.state.value).shares.isEmpty())
         assertFalse(assertIs<CallState.InCall>(s.state.value).stranded)
-        t.socket.inbox.send(CallSocketMessage.Text("""{"type":"stranded","epoch":2,"reason":"the room's epoch could not be followed"}"""))
+        // The bare type is all the node sends (CIRISServer v0.7.6).
+        t.socket.inbox.send(CallSocketMessage.Text("""{"type":"stranded"}"""))
         runCurrent()
         assertTrue(assertIs<CallState.InCall>(s.state.value).stranded)
     }

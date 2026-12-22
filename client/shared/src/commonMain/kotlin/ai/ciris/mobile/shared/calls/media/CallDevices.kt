@@ -11,6 +11,21 @@ interface CallMediaDevices {
     suspend fun microphone(): AudioSource?
     fun speaker(): AudioSink?
     suspend fun camera(): VideoSource?
+
+    /**
+     * Why the last [camera] gave none, where this platform's own error says: a camera that is
+     * there and did not open. Null where there is no camera, or the platform does not say; the
+     * screen then keeps its general line, and never guesses a reason (CIRISClient#633).
+     */
+    val cameraFailure: MediaOpenFailure? get() = null
+}
+
+/** Why a device that is there did not open, as far as the platform's own error tells. */
+enum class MediaOpenFailure(val wire: String) {
+    /** Another program holds it. Said only where the platform's error is that (Linux: `EBUSY`). */
+    IN_USE("in_use"),
+    /** It did not open, and the error does not say another program has it. */
+    NOT_STARTED("not_started"),
 }
 
 /** The platform's devices: javax.sound on desktop, AudioRecord/AudioTrack on Android. */

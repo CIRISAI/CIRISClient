@@ -1,0 +1,137 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-046",
+ "surface": "federation_trust_graph",
+ "registry_draft": 7,
+ "distinct_states": 16,
+ "context": [],
+ "locals": {},
+ "reads": {
+  "peers": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "denied"
+     ]
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "peers.kind = listed or not peers.rows"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/federation/peers"
+   }
+  },
+  "identity": {
+   "of": [],
+   "carries": {},
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/federation/identity"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "listed": "peers = ok and peers.kind = listed",
+  "has_rows": "listed and peers.rows"
+ },
+ "writes": {},
+ "drawn": [
+  {
+   "id": "page",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_federation_trust_graph_page"
+   }
+  },
+  {
+   "id": "peers",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "peers"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_federation_trust_graph_peers",
+    "idle": "state_federation_trust_graph_peers__idle",
+    "loading": "state_federation_trust_graph_peers__loading",
+    "error": "state_federation_trust_graph_peers__error",
+    "refused": "state_federation_trust_graph_peers__refused",
+    "empty": "state_federation_trust_graph_peers__empty",
+    "populated": "state_federation_trust_graph_peers__populated"
+   },
+   "states": {
+    "idle": "peers = idle",
+    "loading": "peers = pending",
+    "error": "peers = failed",
+    "refused": "peers = ok and peers.kind = denied",
+    "empty": "listed and not peers.rows",
+    "populated": "has_rows"
+   }
+  },
+  {
+   "id": "tiers",
+   "primitive": "GraphView",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "canvas_federation_trust_graph_tiers"
+   }
+  },
+  {
+   "id": "centre",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "identity"
+   },
+   "per": null,
+   "present": "identity = ok",
+   "tags": {
+    "root": "txt_federation_trust_graph_centre"
+   }
+  },
+  {
+   "id": "count",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "peers"
+   },
+   "per": null,
+   "present": "has_rows",
+   "tags": {
+    "root": "stat_federation_trust_graph_count"
+   },
+   "shown": "has_rows",
+   "sent": "peers.rows"
+  },
+  {
+   "id": "legend",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_federation_trust_graph_legend"
+   }
+  }
+ ]
+}

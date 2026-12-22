@@ -19,5 +19,13 @@ actual fun platformCallMediaDevices(): CallMediaDevices = object : CallMediaDevi
 
     override fun speaker(): AudioSink? = if (desktopSpeakerAvailable()) DesktopSpeakerSink(echo) else null
     // Opening a device blocks (and loads the natives the first time): off the caller's thread.
-    override suspend fun camera(): VideoSource? = withContext(Dispatchers.IO) { desktopCamera() }
+    override suspend fun camera(): VideoSource? = withContext(Dispatchers.IO) {
+        val opened = openDesktopCamera()
+        logCameraNotOpened(opened)
+        cameraFailure = opened.failure
+        opened.source
+    }
+
+    @Volatile override var cameraFailure: MediaOpenFailure? = null
+        private set
 }

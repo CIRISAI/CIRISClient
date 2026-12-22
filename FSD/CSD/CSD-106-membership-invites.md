@@ -60,7 +60,7 @@ routes are the places the invitation replaces them:
 |---|---|---|---|
 | **the inviter's Invite and pending rows** — "Invited: waiting for them to accept · expires {date}" under the members, Withdraw on your own, and "Propose adding" on an accepted row of a quorum household | Family › People › Household; Local community / Communities and affiliations › People | CSD-101 (`HouseholdMembers`), CSD-103 (`CommunityRoster`) | `POST /v1/families/{id}/members`, `POST /v1/communities/{id}/members` |
 | **founding alone** — on a node that carries invitations the founding cards drop their member chips and say "you form it on your own, then invite" | Family › Rules; the two community Rules hubs | CSD-100 (`LayerFamily`), CSD-102 (`LayerLocalCommunity` / `LayerGlobalCommunities`) | `members` on `POST /v1/families` and `POST /v1/communities` |
-| **the invitee's inbox** — accept or decline | the same hubs, above the household or community list | CSD-100, CSD-102 | none; it is new |
+| **the invitee's inbox** — accept or decline | the same hubs, above the household or community list; a community invitation also above the rooms on Chats (CSD-110). CSD-149 §2.5 lists it in Waiting for you on Chats and on People, on the group's page; the household hub is not reached today (gap `household-inbox-not-reached`) | CSD-100, CSD-102 | none; it is new |
 
 The inbox sits on the hub because the person invited is by definition not in
 the group yet: its roster screen has nothing to show them, while the hub is
@@ -74,6 +74,17 @@ out: a two-person chat is answered by opening it (CSD-091, `POST /v1/chat`).
 Communities, `affiliations` → Affiliations, both in Communities and
 affiliations › Chats and Rules). A row without `tier` (no server sends it yet)
 is drawn on **both** rather than hidden from either (§6).
+
+**Where a person reaches it.** CSD-149 §2.5 lists an invitation to a household or
+a community in Waiting for you at the top of Chats (CSD-110 draws it), and keeps
+its permanent home on People, on that group's page. In today's build a community
+invitation is drawn above the rooms on Chats (`ChatsScreen.kt`), the inbox a
+person can reach. A **household** invitation is drawn nowhere a
+person can reach: only `HouseholdPanel` asks for `family` rows, only the
+`LayerFamily` arm composes it, and no press of the shell reaches that arm (the
+Family › Rules door was deleted in CIRISClient#547; CSD-100 gap
+`hub-not-reached`). Every other inbox asks for `community` rows, and `inboxFor`
+keeps only the kind it is asked for. Gap `household-inbox-not-reached`.
 
 **The invite sheet says what the new member can read.** Before an invitation is sent
 (CSD-103's invite sheet; its three facts are *who*, *what changes* and *who signs*), the
@@ -100,7 +111,11 @@ asks a three-fact confirm for Decline (§2.1, gap `decline-confirmed`). A
 declined invitation is final for that invitation; inviting again is a new one.
 Withdrawing an invitation you sent is also a way out and also one step
 (`membership:{stage}` withdraw: `confirm` false); the code asks a confirm there
-too (gap `withdraw-confirmed`).
+too (gap `withdraw-confirmed`). "Propose adding", on an accepted row of a
+household that counts signatures, is one press as well: the envelope request
+signs no row and the node keeps nothing, and the confirm belongs on the
+signature that follows, CSD-100's Sign (CIRISClient#602). The code asks a
+confirm in front of the request (gap `seat-propose-confirmed`).
 
 **Old nodes keep the direct add, detected by the route.** A bare 404 (no
 `reason_id`) on `GET …/{id}/invites` or `GET /v1/self/invites` is a node older
@@ -174,16 +189,19 @@ pending rows on a roster (`PendingInvites`), and the seat confirm
 allow and checks the thirteen laws in each (`FSD/CSD5.md`); the same model is
 `formal/csd5/CSD106.tla`. The blocks draw the screen as the code builds it
 today, on a 0.5 node and on a 0.6 node, in every place the gate can hold it.
-In four places the code as built breaks a law, and the gate refuses it: a
+In five places the code as built breaks a law, and the gate refuses it: a
 confirm sheet in front of Decline and in front of Withdraw (L6, the pinned cells
-are one step), an inbox drawn as loading before it is asked (L3), and a roster
-that draws nothing for four of its states (L2). The checked blocks draw the
+are one step), a confirm sheet in front of Propose adding (L6: the envelope
+request signs no row, so it is one step, and the confirm belongs on the cosign,
+CSD-100's Sign; CIRISClient#602), an inbox drawn as loading before it is asked
+(L3), and a roster that draws nothing for four of its states (L2). The checked blocks draw the
 right behaviour there and each difference is a `csd:code_gaps` entry (below).
 The code as built is in the `csd5-draft` fence after the acts: the gate does
 not check it (`CSD5_GUIDE.md`, the draft fence), and it is what a reader
 should believe of today's build until the gaps close.
 
-* **One context key, `circle`.** The inbox is drawn on three hubs (Family › Rules,
+* **One context key, `circle`.** The inbox is drawn on three hubs (the household
+  hub `LayerFamily`, which no press reaches today (gap `household-inbox-not-reached`),
   and the two community Rules hubs, as `family`, `community`, `affiliations`) and
   the pending rows on the matching rosters. They are different screens of one
   composable file; the model holds them in one state so the rows and the hub
@@ -204,8 +222,9 @@ should believe of today's build until the gaps close.
 * **Not in the model, and why.**
   *The send door.* "Invite someone", the contact picker, the direct-add door of a
   node without the invites route, and the invite and withdraw sheets are drawn by
-  `HouseholdsScreen.kt` and `CommunitiesScreens.kt` (CSD-101, CSD-103); the sheet
-  `seat_propose` is listed here only because the "Propose adding" press opens it.
+  `HouseholdsScreen.kt` and `CommunitiesScreens.kt` (CSD-101, CSD-103); the
+  envelope request `seat_propose` is here only because the "Propose adding" press
+  sends it. The signature that follows is CSD-100's (its held change and Sign).
   *What a roster does not draw.* `PendingInvites` draws nothing for a roster
   that is not asked, is loading, is not on this node, or is empty; the checked
   `roster` block draws a state for each (gap `roster-draws-nothing`), the draft
@@ -281,8 +300,10 @@ reads:
       - "inbox.place != none or (not inbox.affil and not inbox.expires)"
       - "not inbox.affil or inbox.place = affiliations"
   # GET {families,communities}/{id}/invites, as a roster reads it (GroupInvitesRead). 0.5.218: the
-  # family and community `list_invites`. 0.6: a household's list is `{family_id, invites: [{proposal_id,
-  # voices}], total}` and a room's is always `invites: []` (src/family_api.rs :1000, src/communities.rs :378).
+  # family and community `list_invites`. 0.6: a room's is always `invites: []` (v0.7.5 src/communities.rs:536-546).
+  # A household's was `{family_id, invites: [{proposal_id, voices}], total}` at `eb88049b` (src/family_api.rs :1000);
+  # v0.7.5 answers 501 `families.not_in_0_6` (src/compose.rs:1368-1378; CIRISServer#908), which a roster reads as
+  # refused (the household screen itself is not on this node, CSD-101).
   roster:
     via: {verb: GET, path: "/v1/communities/{community_id}/invites"}
     of: []
@@ -324,9 +345,12 @@ writes:
   # DELETE {families,communities}/{id}/invites/{proposal_id}: the proposer withdraws the proposal. The cell is
   # confirm false; the code asks a confirm first (gap `withdraw-confirmed`). 0.6: not in 0.6.0, no withdraw verb; `withdrawShown` is false off edition 1 and once the node answered the id.
   withdraw:     {via: {verb: DELETE, path: "/v1/communities/{community_id}/invites/{proposal_id}"}, sends: [], row: {family: "membership:{stage}", verb: withdraw, scope: circle}, entered_at: circle, confirm: false, observed_by: roster.state}
-  # POST /v1/families/{id}/changes/envelope {action: add}, then cosign and assemble: a quorum household seats
-  # someone who accepted. Provisional: the row is the co-signed widening, put at assemble. 0.6: pending (CIRISServer).
-  seat_propose: {via: {verb: POST, path: "/v1/families/{family_id}/changes/envelope"}, sends: [], row: {family: "membership:{stage}", verb: attest, scope: family}, entered_at: family, stage: widening, confirm: true, observed_by: roster.state}
+  # POST /v1/families/{id}/changes/envelope {action: add}: the first step of seating someone who accepted in a quorum
+  # household. The node answers an envelope to sign and keeps nothing; it signs no row (CIRISClient#602). The widening
+  # is signed at the cosign, CSD-100's Sign, and that is where the confirm belongs. A rowless step with a way back is
+  # one press; the code opens the three-fact sheet first (gap `seat-propose-confirmed`, draft fence).
+  # 0.6: pending (CIRISServer#908): v0.7.5 mounts no `…/changes/*` route (src/compose.rs:1561-1563).
+  seat_propose: {via: {verb: POST, path: "/v1/families/{family_id}/changes/envelope"}, sends: [], row: null, confirm: false}
   # POST /v1/self/decisions/{id}/answer {answer: approve} (0.5.246+); 0.6: POST /v1/chat/{id}/pending/{row}/voice,
   # a further voice on the held widening. Seating widens, so it is confirmed.
   approve_seat: {via: {verb: POST, path: "/v1/chat/{community_id}/pending/{attestation_id}/voice"}, sends: [], row: {family: "membership:{stage}", verb: attest, scope: circle}, entered_at: circle, stage: widening, confirm: true, observed_by: seats.entry}
@@ -401,16 +425,6 @@ instances:
         on_refused: [{ask: roster}, {ask: seats}]
         on_fail:    [{ask: roster}, {ask: seats}]
     was: {root: sheet_invitation_seat_approve, fact_1: invitation_seat_approve_fact_1, fact_2: invitation_seat_approve_fact_2, fact_3: invitation_seat_approve_fact_3, note: invitation_seat_approve_note, confirm: btn_invitation_seat_approve_confirm, cancel: btn_invitation_seat_approve_cancel}
-  # Drawn by HouseholdsScreen.kt (CSD-101), not by this file: the sheet a quorum household's "Propose adding" opens.
-  - id: seat_propose
-    primitive: ConfirmSheet
-    while: hub
-    shows: []
-    confirm:
-      - issue: seat_propose
-        on_ok:      [{ask: roster}]
-        on_refused: []
-        on_fail:    [{ask: roster}]
 ```
 
 ```yaml csd:acts
@@ -449,15 +463,27 @@ acts:
         on_refused: []
         on_fail:    [{ask: roster}]
     was: "btn_invitation_withdraw_$proposalId"
-  - {id: seat, per: invite, present: "rows and circle = family and roster.state = accepted_quorum", effect: [{open: seat_propose}], was: "btn_invitation_seat_$proposalId"}
+  # Propose adding: the envelope request, at the press (it signs no row). What it answers is the change CSD-100's hub
+  # carries and signs (HouseholdsViewModel.propose sets the held change and re-reads nothing); an answer that never
+  # came re-reads the household and its invitations (rereadAfterNoAnswer).
+  - id: seat
+    per: invite
+    present: "rows and circle = family and roster.state = accepted_quorum"
+    effect:
+      - issue: seat_propose
+        on_ok:      []
+        on_refused: []
+        on_fail:    [{ask: roster}]
+    was: "btn_invitation_seat_$proposalId"
   - {id: seat_reload, present: "community_hub and rows and seats = failed", effect: [{ask: seats}]}
   - {id: approve, per: invite, present: "seat_known and seats.entry in [can_approve, can_approve_counted]", effect: [{open: seat_approve}], was: "btn_invitation_seat_approve_$proposalId"}
 ```
 
-**The code as built, four places the gate refuses (a draft).** The fence below is
+**The code as built, five places the gate refuses (a draft).** The fence below is
 what `InvitesScreens.kt`, `HouseholdsScreen.kt` and `CommunitiesScreens.kt` do
 today. The gate does not read it: Decline and Withdraw each put a confirm in
-front of a write whose pinned cell is one step (L6); the inbox draws loading for
+front of a write whose pinned cell is one step (L6); Propose adding puts one in
+front of a request that signs no row (L6); the inbox draws loading for
 a read nobody has asked (L3); the roster draws nothing for four states (L2).
 Each is a gap below; when it closes, the block it names is deleted from this
 fence in the same commit and the checked block already says it.
@@ -476,7 +502,24 @@ acts:
     present: "rows and roster.state = pending and roster.withdraw"
     effect: [{open: withdraw_confirm}]
     was: "btn_invitation_withdraw_$proposalId"
+  # Propose adding: HouseholdAct.Add through HouseholdsViewModel.request opens the roster's three-fact sheet, and
+  # confirmMemberAct sends the envelope from its confirm (gap seat-propose-confirmed).
+  - id: seat
+    per: invite
+    present: "rows and circle = family and roster.state = accepted_quorum"
+    effect: [{open: seat_propose_confirm}]
+    was: "btn_invitation_seat_$proposalId"
 view:
+  # Drawn by HouseholdsScreen.kt (CSD-101), not by this file.
+  - id: seat_propose_confirm
+    primitive: ConfirmSheet
+    while: hub
+    shows: []
+    confirm:
+      - issue: seat_propose
+        on_ok:      []
+        on_refused: []
+        on_fail:    [{ask: roster}]
   - id: answer_decline
     primitive: ConfirmSheet
     while: hub
@@ -603,16 +646,20 @@ node.** The exact shapes are §3.2.
   voiced and no count the rule needs, so no "{signed} of {required}" is drawn
   there. The person a change names cannot voice it. `GET /v1/self/decisions` is
   not in 0.6.0 (501 `self.decisions_not_in_0_6` on the next wheel) (open question 3). The client reads the pending list on edition 2 (`listRoomPending`), draws each held widening as its own row (`RoomPendingRows`) and sends the voice with `voiceRoomPending`.
-* **A household cannot be invited into on 0.6.** `POST /v1/families/{id}/invites`,
+* **A household cannot be invited into on 0.6.** At `eb88049b`, `POST /v1/families/{id}/invites`,
   its `/members` alias, `DELETE …/invites/{id}`, `…/changes/cosign` and
-  `…/changes/assemble` answer 501 `families.awaits_persist_family_scope`
+  `…/changes/assemble` answered 501 `families.awaits_persist_family_scope`
   (CIRISServer: persist 62 has no family scope yet); `…/changes/envelope` still
-  builds an envelope, and `GET …/invites` answers a list of held widenings with
+  built an envelope, and `GET …/invites` answered a list of held widenings with
   no state, invitee or proposer (R5). Each held change is drawn as its own row,
   "A change to this household is waiting for more approvals" (`invites_pending_held`),
   with no invitee, no expiry and no Withdraw; it is a change waiting, never an
   invitation waiting. On edition 2 the household roster draws no Invite door and
-  says the node's own sentence for that id (`families.not_in_0_6`).
+  says the node's own sentence for that id (`families.not_in_0_6`). **At v0.7.5
+  none of the household routes is reached:** the list, the create, one household
+  and both `…/invites` routes answer 501 `families.not_in_0_6`
+  (`src/compose.rs:1368-1378`), and no member, withdraw or `…/changes/*` route is
+  mounted (`:1561-1563`). 0.6: pending (CIRISServer#908, families are not ported).
 * **A room is no longer capped at two.** `max_people` is null, and
   `community.two_people_only` is not sent. The cap in §6 is a 0.5.246 rule.
 * **A pair room's invitation is sent by `POST /v1/chat`** (CSD-091): it founds
@@ -632,6 +679,16 @@ node.** The exact shapes are §3.2.
   code: 'Decline opens AnswerConfirm with three facts and a Decline button, as Accept does: request() asks a confirm whatever the answer (the draft fence above has the block)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InvitesScreens.kt
   open_while: 'onDecline = \{ viewModel\.request\(inv, accept = false\) \}'
+- id: seat-propose-confirmed
+  card: 'Propose adding, on an accepted row of a household that counts signatures, sends the envelope request (POST /v1/families/{family_id}/changes/envelope {action: add}) at the press: it signs no row and the node keeps nothing, so it is one step, and the confirm is on the widening''s signature, CSD-100''s Sign (CIRISClient#602; section 2.1, the act seat)'
+  code: 'Propose adding asks HouseholdsViewModel.request(HouseholdAct.Add), which opens the roster''s three-fact sheet, and confirmMemberAct sends the envelope from its confirm (ActRoute.PROPOSE; the draft fence above has the block). The same path is CSD-101''s gap propose-confirmed; Sign on the hub is one press today (CSD-100 gap sign-unconfirmed), so the fix moves the confirm to Sign first'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HouseholdsScreen.kt
+  open_while: '\{ inv -> viewModel\.request\(HouseholdAct\.Add\(inv\.inviteeKeyId'
+- id: household-inbox-not-reached
+  card: 'an invitation to a household is drawn where the person invited can reach it, as a community''s is: in Waiting for you at the top of Chats and at its permanent home, People, on that group''s page (CSD-149 section 2.5)'
+  code: 'only HouseholdPanel draws the inbox''s family rows (InvitationsInbox(..., KIND_FAMILY)); only the LayerFamily arm of CIRISApp.kt composes HouseholdPanel, and no press of the shell reaches that arm (LayerFamily and HouseholdMembers open only each other; CSD-100 gap hub-not-reached). The other inboxes (Chats, ChatsScreen.kt, which a person reaches; the community hubs, CommunitiesScreens.kt) pass KIND_COMMUNITY, and inboxFor keeps only that kind, so a household invitation is drawn nowhere reachable'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatsScreen.kt
+  open_while: 'InvitationsInbox\(inv, InboxInvite\.KIND_COMMUNITY, nameOf'
 - id: withdraw-confirmed
   card: 'withdrawing an invitation you sent is a way out and takes one step (the pinned cell is membership:{stage} withdraw, confirm false)'
   code: 'the household roster and the community roster each open a three-fact ConfirmSheet before Withdraw sends (the draft fence above has the block)'
@@ -702,14 +759,14 @@ the reason id it answers).
 | the inbox | `GET /v1/self/invites` → `{invitee_key_id, invites: [{proposal_id, group_kind, group_id, group_name, is_pair_room, role, proposer_key_id, proposed_at, expires_at}]}` | CIRISServer | **live at 0.5.218** (`membership_invites.rs::inbox` :801). Live, unanswered, unwithdrawn proposals naming the owner; a delegate may read. Read by `InvitationsViewModel` through `ClientMembershipInvites` | served, **different shape**: R1 |
 | accept | `POST /v1/self/invites/{proposal_id}/accept` → `{state: "accepted", proposal_id, reply_id, group_kind, group_id, awaiting}` | CIRISServer | **live at 0.5.218** (`answer` :840). The owner's own session signs with the person key; `awaiting` says the group still seats them | served, same members, other values: R2 |
 | decline | `POST /v1/self/invites/{proposal_id}/decline` → the same, `state: "declined"` | CIRISServer | **live at 0.5.218**. Terminal. **Two doors on purpose, one client method (`declineInvite`):** group invitations (a household or community the invitee is not in yet) are declined here on the hubs; pair-room invitations (one contact asking to talk) are declined on that contact's People row (CSD-005), where Accept lives too. Recorded as a deliberate duplicate in `packaging/csd_routes_baseline.json` | served: R2 |
-| invite (household) | `POST /v1/families/{id}/invites {key_id, role?, expires_in_days?}` → **202** `{state: "invited", proposal_id, group_kind, group_id, invitee_key_id, role, expires_at}` | CIRISServer | **live at 0.5.218** (`family_api.rs::invite` :1121). A founder under `founder_only`, any member under a quorum; the invitee must be a registered key and not active. Called from CSD-101 | 0.6: pending (CIRISServer): 501 `families.awaits_persist_family_scope` |
-| a household's invitations | `GET /v1/families/{id}/invites` → `{family_id, invites: [{proposal_id, invitee_key_id, role, proposer_key_id, proposed_at, expires_at, state, reply_id}], seated_now, dek_rewrap}` | CIRISServer | **live at 0.5.218** (`list_invites` :1195). Members only. Reading it is also when a `founder_only` founder's node seats an accepted invitee and re-wraps the household's content to them. Called from CSD-101, and re-read after the hub's acts | served, **different shape**: R5 |
-| withdraw (household) | `DELETE /v1/families/{id}/invites/{proposal_id}` → `{state: "withdrawn", proposal_id, withdrawal_id}` | CIRISServer | **live at 0.5.218** (`withdraw_invite` :1269). The proposer only. Called from CSD-101 | 0.6: pending (CIRISServer): 501 `families.awaits_persist_family_scope` |
+| invite (household) | `POST /v1/families/{id}/invites {key_id, role?, expires_in_days?}` → **202** `{state: "invited", proposal_id, group_kind, group_id, invitee_key_id, role, expires_at}` | CIRISServer | **live at 0.5.218** (`family_api.rs::invite` :1121). A founder under `founder_only`, any member under a quorum; the invitee must be a registered key and not active. Called from CSD-101 | 0.6: pending (CIRISServer#908, families are not ported): v0.7.5 answers 501 `families.not_in_0_6` (`compose.rs:1368-1378`); `eb88049b` answered 501 `families.awaits_persist_family_scope` |
+| a household's invitations | `GET /v1/families/{id}/invites` → `{family_id, invites: [{proposal_id, invitee_key_id, role, proposer_key_id, proposed_at, expires_at, state, reply_id}], seated_now, dek_rewrap}` | CIRISServer | **live at 0.5.218** (`list_invites` :1195). Members only. Reading it is also when a `founder_only` founder's node seats an accepted invitee and re-wraps the household's content to them. Called from CSD-101, and re-read after the hub's acts | 0.6: pending (CIRISServer#908): v0.7.5 answers 501 `families.not_in_0_6` (`compose.rs:1368-1378`); `eb88049b` served a **different shape**, R5 |
+| withdraw (household) | `DELETE /v1/families/{id}/invites/{proposal_id}` → `{state: "withdrawn", proposal_id, withdrawal_id}` | CIRISServer | **live at 0.5.218** (`withdraw_invite` :1269). The proposer only. Called from CSD-101 | 0.6: pending (CIRISServer#908): v0.7.5 mounts no route for it (`compose.rs:1561-1563`); `eb88049b` answered 501 `families.awaits_persist_family_scope` |
 | invite (community) | `POST /v1/communities/{community_id}/invites` | CIRISServer | **live at 0.5.218** (`communities.rs::invite` :1725). A contact grant is NOT required to invite. Called from CSD-103 | served, **different shape**: R3 |
 | a room's invitations | `GET /v1/communities/{community_id}/invites` | CIRISServer | **live at 0.5.218** (`list_invites` :1808). Called from CSD-103; the GET also follows the hub's governed writes (CSD-102) | served, **always empty**: R4 |
 | withdraw (community) | `DELETE /v1/communities/{community_id}/invites/{proposal_id}` | CIRISServer | **live at 0.5.218** (`withdraw_invite` :1888). Called from CSD-103 | 0.6: not in 0.6.0 (CIRISServer, 2026-12-05), with no withdraw verb: a sent invitation lapses (the 2-hour envelope, the 7-day proposal) or is declined. The next wheel answers 501 `community.invite_withdraw_not_in_0_6`, and the client hides the Withdraw door |
-| the `…/members` alias | `POST /v1/{families,communities}/{id}/members` answers the same 202 `{state: "invited"}` | CIRISServer | **live at 0.5.218**. The client reads it as an invitation (`InviteSent`, `CommunityChangeOutcome.Invited`), never an applied add | household: 501 as above; community: the same as `…/invites` (R3) |
-| seating under a quorum | `POST /v1/families/{id}/changes/envelope {action: add, key_id}` → cosign → assemble, now a co-signed widening | CIRISServer | **live**; persist refuses it at assemble without the joiner's acceptance (`membership.awaiting_acceptance`). The household roster's "Propose adding" on an accepted row starts it (CSD-100 §2.2's ceremony). The community equivalent (`…/changes/envelope {op: add}`) is **not called** by this client (§6) | 0.6: pending (CIRISServer): the household envelope still builds one; `…/changes/cosign` and `…/changes/assemble` answer 501 `families.awaits_persist_family_scope`. A room's seat is R7, R8 |
+| the `…/members` alias | `POST /v1/{families,communities}/{id}/members` answers the same 202 `{state: "invited"}` | CIRISServer | **live at 0.5.218**. The client reads it as an invitation (`InviteSent`, `CommunityChangeOutcome.Invited`), never an applied add | household: 0.6: pending (CIRISServer#908), not mounted at v0.7.5 (`compose.rs:1561-1563`); community: the same as `…/invites` (R3) |
+| seating under a quorum | `POST /v1/families/{id}/changes/envelope {action: add, key_id}` → cosign → assemble, now a co-signed widening | CIRISServer | **live**; persist refuses it at assemble without the joiner's acceptance (`membership.awaiting_acceptance`). The household roster's "Propose adding" on an accepted row starts it (CSD-100 §2.2's ceremony). The community equivalent (`…/changes/envelope {op: add}`) is **not called** by this client (§6). The envelope signs no row; the widening is signed at the cosign (CIRISClient#602) | 0.6: pending (CIRISServer#908): v0.7.5 mounts none of `…/changes/envelope`, `…/changes/cosign`, `…/changes/assemble` (`compose.rs:1561-1563`); at `eb88049b` the envelope still built one and cosign and assemble answered 501 `families.awaits_persist_family_scope`. A room's seat is R7, R8 |
 | founding | `POST /v1/families`, `POST /v1/communities` with `members` naming anyone but the founder | CIRISServer | **refused 409 `membership.founding_member_unsigned`** at 0.5.218. The founding cards stop offering member chips on a node that carries invitations | same on 0.6 (both routes) |
 | refusals | 18 `membership.*` ids (`refused` and the flow's own, `membership_invites.rs` :105-300) | CIRISServer | **live**. Rendered by id through `NodeRefusal`; the bundle entries are the server-strings PR's (`feat/server-0.5.218-parity`); without them the node's English shows | the 0.6 ids are listed under each of R1 to R9; four have no English in `en.json` (§3.2) |
 | the rows | `membership:proposal:v1`, `membership:acceptance:v1`, `membership:decline:v1` | CIRISPersist#955 (v52) / CIRISEdge (v38 `membership`) | **shipped**; the admission rule is persist's alone | the same rows, put by `src/rooms.rs` through persist 62 |
@@ -747,7 +804,7 @@ marked) answers: 401 `auth.owner_gate.missing_bearer`, 401 `auth.owner_gate.inva
 * **R2 `POST /v1/self/invites/{proposal_id}/accept` and `…/decline`.** `{proposal_id}` is the room id. No body. 200 `{state: "accepted"|"declined", proposal_id, reply_id, group_kind: "community", group_id, awaiting}`; `awaiting` is `"the group's widening"` on accept and null on decline. Refusals: the owner gate, `membership.delegate_may_not_answer`, `membership.author_signer_unavailable`, 404 `membership.invite_not_found`, 409 `rooms.person_record_not_held`, 400 `membership.binding_key_malformed`, 413 `mailbox.envelope_invalid`, 503 `membership.no_mesh`, 503 `membership.mailbox_unavailable`, 502 `chat.write_failed`, 503 `chat.store_unavailable`.
 * **R3 `POST /v1/communities/{id}/invites`** (and `…/members`). Request `{key_id, role?, introduction?: [hex]}`; `introduction` is the invitee's `rows_hex` from R6. 202 `{state: "invited", proposal_id, group_kind: "community", group_id, invitee_key_id, role, expires_at}`: `proposal_id` is the envelope's id, `role` is echoed, `expires_at` is two hours out. Refusals: the owner gate, `community.delegate_may_not_author`, `community.author_signer_unavailable`, 400 `community.malformed`, 404 `community.not_found`, 400 `membership.invitee_malformed`, 409 `membership.invitee_has_no_binding_key`, 400 `membership.binding_key_malformed`, 413 `mailbox.envelope_invalid`, 503 `membership.no_mesh`, 503 `membership.mailbox_unavailable`, 409 `rooms.person_record_not_held`, 502 `chat.write_failed`, 503 `chat.store_unavailable`. Not yet sent: 403 `community.not_a_contact` and 409 `community.already_member` are 0.7.7: pending (CIRISServer); the client keeps their sentences, and until a node sends them the refusal draws the generic line (`mobile.community_act_failed`) with the node's detail (`RefusalLine`, `CommunitiesScreens.kt`).
 * **R4 `GET /v1/communities/{id}/invites`.** 200 `{community_id, invites: []}`, always empty: an invitation is an envelope the inviter's node does not keep. Refusals: the owner gate, 403 `community.delegation_denied`, 404 `community.not_found`.
-* **R5 `GET /v1/families/{id}/invites`.** 200 `{family_id, invites: [{proposal_id, voices}], total}`: the household's held widenings, each with the keys that have voiced it. No `state`, `invitee_key_id`, `proposer_key_id`, `expires_at`, `seated_now`, `viewer_key_id`. Refusals: 503 `family.store_unavailable`, 404 `family.not_found` for a non-member; the household routes' own gate (CSD-100). `POST …/invites`, `POST …/members`, `DELETE …/invites/{id}`, `POST …/changes/cosign`, `POST …/changes/assemble`: 501 `families.awaits_persist_family_scope`.
+* **R5 `GET /v1/families/{id}/invites`** (at `eb88049b`; v0.7.5 answers 501 `families.not_in_0_6`, CIRISServer#908). 200 `{family_id, invites: [{proposal_id, voices}], total}`: the household's held widenings, each with the keys that have voiced it. No `state`, `invitee_key_id`, `proposer_key_id`, `expires_at`, `seated_now`, `viewer_key_id`. Refusals: 503 `family.store_unavailable`, 404 `family.not_found` for a non-member; the household routes' own gate (CSD-100). `POST …/invites`, `POST …/members`, `DELETE …/invites/{id}`, `POST …/changes/cosign`, `POST …/changes/assemble`: 501 `families.awaits_persist_family_scope`.
 * **R6 `GET /v1/self/device-rows`.** 200 `{key_id, rows_hex: [hex]}`: the signed rows that introduce this person's device to another node. Refusals: the owner gate, `membership.delegate_may_not_answer`, `membership.author_signer_unavailable`, 503 with the rooms layer's reason id ("No device rows.").
 * **R7 `GET /v1/chat/{id}/pending`.** 200 `{community_id, pending: [{row, leaf, member, voices, voiced, may_voice}], waiting_on_you}`; `leaf` is `widening` or `removal` (the invitation screen draws `widening` only), `member` the key it names (nullable; in a private room it is the person's room key, so the row names a short key unless a contact holds it), `may_voice` is true when this person has not voiced it and is not its subject. Refusals: the owner gate, `community.delegate_may_not_author`, `community.author_signer_unavailable`, 404 `community.not_found`, 404 `community.not_a_member`, 503 `community.undecided`.
 * **R8 `POST /v1/chat/{id}/pending/{row}/voice`.** No body. 200 `{community_id, attestation_id, leaf, concluded, voices}`: `concluded` true seats (or removes) the person, and the client then reads the room (`GET /v1/communities/{id}`) and the pending list again. Refusals: R7's, 409 `community.not_pending`, 409 `community.already_voiced`, 409 `community.subject_may_not_voice`.
@@ -784,7 +841,7 @@ non-founder of a founder_only household invites nobody); `desktopTest`
 never decoded as an applied add, every refusal id with its status, all calls
 to the node URL, the three view models' detection).
 
-**The CSD/5 model (§2.1).** `check_csd5.py` reaches **24,178 states** and finds no law
+**The CSD/5 model (§2.1).** `check_csd5.py` reaches **24,102 states** and finds no law
 broken. TLC on `formal/csd5/CSD106.tla` must reach the same count and no violated
 invariant (CI runs it). The model has no write in flight, so no Stop.
 
@@ -885,7 +942,7 @@ cannot observe.
    `{voices_needed, floor, counted_over}` says how many, leaving is
    `POST /v1/communities/{id}/leave`, and role change and dissolve are not in
    0.6.0 (next wheel: 501 `community.changes_not_in_0_6`). Households:
-   501 `families.not_in_0_6`. Whether any comes into 0.6.0 is Eric's scope call;
+   501 `families.not_in_0_6`, and their port is CIRISServer#908. Whether any comes into 0.6.0 is Eric's scope call;
    the server lists them to him as not in the cut. The client draws none of those doors on edition 2 and says so (`community_governed_pending`).
 4. **An invitee whose device the inviter's node has no key for.** Tracked as
    CIRISServer#921 (fix: persist 62.0.3, an edge roll and a server re-pin). It

@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "45393bbdbeb82181473da259caa1e899c138db2a",
+  "commit": "1309df5794c2160ec7dcb2bcf60de493a79ce9b3",
   "date": "2026-12-22",
   "client_version": "0.7.0"
  },
@@ -108,12 +108,12 @@
    "verified": 0,
    "shipped": 0
   },
-  "model_checked": 66,
+  "model_checked": 82,
   "model_draft": 2,
-  "cases": 1500,
+  "cases": 1790,
   "cases_tested": 281,
-  "gaps": 744,
-  "cards_with_gaps": 71,
+  "gaps": 937,
+  "cards_with_gaps": 84,
   "flows_running": 11,
   "flows_agent": 3,
   "flows_draft": 37,
@@ -3148,14 +3148,79 @@
    "where": "opens from CSD-051, More › this device",
    "stage": "building",
    "model": {
-    "kind": "none"
+    "kind": "checked",
+    "states": 1948,
+    "parts": 0
    },
-   "cases": null,
+   "cases": {
+    "total": 17,
+    "tested": 0
+   },
    "gaps": [
     {
      "id": "node-code-v4",
      "card": "the node code is CIRIS-V4- over the composite key's thumbprint; no V1 code converts",
      "code": "NodeCodeCodec encodes CIRIS-V1-"
+    },
+    {
+     "id": "states-untagged",
+     "card": "each of the three blocks is in exactly one state and says which (state_network_identity_identity, state_network_identity_code_read, state_network_identity_federation_id, whose value is the state): the identity read loading while it is out, its failure as soon as it fails, the code read's failure in the code's own block",
+     "code": "only a failed identity read (federation_identity_error / _not_on_this_node, from ReadFailureBlock) and a device with no AI assistant (federation_id_card_not_on_this_node) are tagged. Loading is an untagged CircularProgressIndicator over a header of dashes, drawn while the whole chain of four reads is out and no identity is held. A failed identity read is drawn only once all four reads have ended (`identityUnread && !loading`); until then the header of dashes stands under the spinner. A failed code read is the shared dismissable banner, which draws the exception's own English (\"node-code fetch failed: 500 … for http://127.0.0.1:…\") over the code card's dash, and is not drawn at all when the identity read failed too (the banner is suppressed while the identity is unread)"
+    },
+    {
+     "id": "identity-answers-drawn-as-failed",
+     "card": "an answer whose signer_key_id is null (no mesh runs, CIRISServer src/federation_surface.rs:131-141) is the identity block's unknown state, and an answer with no peer counts (a caller that is not the node's operator, :150-157) draws the key, the capabilities and the counts as not read",
+     "code": "FederationIdentity requires a non-null signer_key_id and both peer counts, so either answer fails to decode and the screen draws \"Couldn't read this\" in place of the header (the same defect CSD-031 and CSD-051 record)"
+    },
+    {
+     "id": "not-reported-on-404",
+     "card": "GET /v1/federation/identity is the node's and always served (CIRISServer src/federation_surface.rs:112, compose.rs:1533), so a 404 is a read that failed, drawn as the error block",
+     "code": "ReadFailure.of reads the 404 in \"Federation identity fetch failed: 404 Not Found\" as not on this node, and the screen draws mobile.state_not_on_this_node, \"This isn't available here. It belongs to an AI assistant, and this device runs without one.\", which is false of a route the node serves itself"
+    },
+    {
+     "id": "total-dashed-when-canonical-unread",
+     "card": "under peer_counts_standing store_unavailable the total is a reading and is drawn; only the canonical count is the not-read dash (CIRISServer src/federation_surface.rs:60, :176-179: the canonical records could not be read, peers.len() stands)",
+     "code": "peerCountReading draws a number only under measured (or no standing), so store_unavailable draws both counts as the dash"
+    },
+    {
+     "id": "controls-without-value",
+     "card": "the \"?\" and Copy are drawn only beside a key, and the code's Copy only beside a code the node sent",
+     "code": "all three are drawn in every state the header and the code card are, disabled with no words while there is no key or no code. Their testableClickable is not given `enabled`, so a press or /click while disabled is not refused; it does nothing (each handler checks hasKey or code itself)"
+    },
+    {
+     "id": "refresh-reason",
+     "card": "Refresh, disabled while a read is out, says why (mobile.state_loading)",
+     "code": "the refresh glyph is disabled while the view model's chain of four reads is out, with no words"
+    },
+    {
+     "id": "refresh-pressable-while-busy",
+     "card": "Refresh is disabled while a read is out, to a pointer and to /click alike",
+     "code": "the IconButton is given enabled = !loading but its testableClickable is not, and testableClickable adds its own clickable(enabled = true) and automation handler: a press or /click while the chain is out runs viewModel.refresh() again and starts a second chain beside the first (TestAutomation.kt testableClickable: enabled must be the control's own)"
+    },
+    {
+     "id": "refresh-keeps-answers",
+     "card": "Refresh asks again, and until each read answers nothing of its earlier answer is drawn as this one (CSD/5 L3: the model's ask drops the old answer)",
+     "code": "refresh() never clears the identity, the code, the aggregate or the owner: while the reads are out the last answers stay drawn with no loading, and a read that fails leaves its last answer drawn, the identity under the banner and the owner's fed-ID as the header's first key"
+    },
+    {
+     "id": "answer-outlives-visit",
+     "card": "each time the screen opens it has asked nothing yet, and draws no key, code or aggregate as this visit's until this visit's reads answer",
+     "code": "the view model is the app's (`viewModel { NetworkIdentityViewModel(apiClient) }` with no key, under the app's ViewModelStoreOwner), so the screen opening again draws the last visit's answers until this visit's reads land"
+    },
+    {
+     "id": "federation-id-drawn-initializing",
+     "card": "the Federation ID block follows the aggregate read: loading while it is out, the keys for an answer, \"Identity initializing…\" for the AI assistant's 503, its refusal (the owner's stop, a 401, a 429), \"Couldn't read this\" for a failure, and not on this device for a bare 404",
+     "code": "FederationIdCard(null), \"Identity initializing…\", is drawn before the read, while it is out, for the 503, and for every refusal and failure, which refresh() swallows (runCatching) leaving the last aggregate drawn. Only RouteNotOnThisHost draws not on this device, so a device whose mode is not yet probed, which sends the request, draws a node's bare 404 as initializing too. federation_id_card_error is a tag ReadFailureBlock can build from the prefix but is never drawn here: the block is only ever given NotOnThisNode"
+    },
+    {
+     "id": "code-and-its-uses",
+     "card": "the code drawn beside the words is one those words are true of. A v0.7.5 node sends two (CIRISServer src/federation_nodecode.rs:87-112): the CIRIS-V4 code (contact_code, while its mesh is up), which POST /v1/contacts takes (:87-88) and the claim refuses (claim_remote.rs:587-595: nodecode::decode reads CIRIS-V1 only, nodecode.rs:46, :398-417; claim.node_code_invalid), and the CIRIS-V1 claim handle (code), which the claim takes and People refuses (contacts_chat.rs:1341-1348, contacts.code_without_pqc_commitment). Open, the client lead to decide: draw the V1 handle under the words it has, or both, each with its use",
+     "code": "one code is drawn and copied, shareCode (contact_code when the node sent one, else code), under one hint, \"Use this code to add this device to your own devices, or to claim it. It is not a contact code\". Both uses it names are the claim: a node code is taken only by ClaimNodeScreen and ManageNodesScreen, through NodeSwitcherViewModel.connectByNodeCode, whose NodeCodeCodec.decode reads CIRIS-V1 only (\"That is not a valid node code: unsupported NodeCode version\"), then POST /v1/setup/claim-remote, which reads CIRIS-V1 only. So with the mesh up, the usual case, the code drawn and copied is V4 and every use the words name refuses it; its one taker, adding it on People, is the use the words disclaim. Only with no mesh is the drawn code (V1) one the words are true of"
+    },
+    {
+     "id": "qr-placeholder",
+     "card": "the code is drawn as a QR (QrCode, ui/primitives/QrCode.kt, a real symbol from platform/util/QrEncoder.kt) of the QR payload the node sent with the code drawn (qr_payload with code, contact_qr_payload with contact_code), beside its text",
+     "code": "QrPlaceholder draws a 64 dp icon in a frame and encodes nothing, in every state of the code card, before any code is read and after a failed read too"
     }
    ],
    "flows": [
@@ -3181,10 +3246,91 @@
    "where": "opens from CSD-051, More › this device",
    "stage": "building",
    "model": {
-    "kind": "none"
+    "kind": "checked",
+    "states": 514,
+    "parts": 0
    },
-   "cases": null,
-   "gaps": [],
+   "cases": {
+    "total": 5,
+    "tested": 0
+   },
+   "gaps": [
+    {
+     "id": "peer-list-refusal-drawn-as-failed",
+     "card": "a 401 or 403 from the operator gate is an answer (peers.answer = declined): the list block is refused, with auth.not_signed_in, auth.session_expired or auth.not_the_owner",
+     "code": "listFederationPeers throws \"Federation peer list failed: <status>\" for every non-2xx without reading the body, and ReadFailure.of makes it Failed, so a 401 or 403 draws federation_peers_error, \"Couldn't read this … Try refreshing\", which refreshing does not fix"
+    },
+    {
+     "id": "bare-404-drawn-as-not-on-this-node",
+     "card": "a 404 on this route is a failed read and draws the error state: every node this client serves mounts it as its own (src/compose.rs:1530; since CIRISServer v0.5.35, below node_min 0.5.168)",
+     "code": "ReadFailure.of reads any message holding 404 as NotOnThisNode, and ReadFailureBlock draws it as federation_peers_not_on_this_node, an empty state with an info glyph rather than an error, with mobile.state_not_on_this_node: \"It belongs to an AI assistant, and this device runs without one\", which is not true of a route the node serves"
+    },
+    {
+     "id": "add-peer-unconfirmed",
+     "card": "the add has no way back (no route removes or changes a peer added by code), so Add opens a ConfirmSheet and the code is sent only from its confirm (L6, way_back: none)",
+     "code": "Add calls submitAddPeer, which sends the code at once; no sheet stands in front of it"
+    },
+    {
+     "id": "empty-drawn-before-ask",
+     "card": "before the first read is asked the block is idle: nothing is drawn as the answer (CSD/5 L3)",
+     "code": "the screen draws EmptyState (\"No peers yet\") whenever the list is empty, nothing is loading and no failure is held, which is so in the frames before load() sets loading"
+    },
+    {
+     "id": "reread-keeps-list",
+     "card": "asking the list again drops the old answer first: while a read is out the block is loading and no row of an earlier answer is drawn (CSD/5 L3, L11)",
+     "code": "the spinner is drawn only while the list is empty, so Refresh, a filter picked and each return to the screen (the view model is the app's, viewModel { NetworkPeersViewModel(apiClient) }) keep the previous rows drawn until the answer lands"
+    },
+    {
+     "id": "failed-reread-keeps-list",
+     "card": "a read that fails is the error block whatever was drawn before: the rows of an earlier answer are not drawn under it (CSD/5 L3; §1, a list that could not be read never looks like a list that was)",
+     "code": "when a re-read fails with rows held, the old rows stay and the dismissable banner_federation_error (ErrorBanner, NetworkIdentityScreen.kt) is drawn above them with the raw exception text; once dismissed, the old list reads as current"
+    },
+    {
+     "id": "older-answer-drawn-under-new-filter",
+     "card": "an answer is about its question (L11): the answer to the list asked under one filter is not drawn under another",
+     "code": "refresh launches a new read each time and none is cancelled or checked against the filter on its return, so when a filter is picked while a read is out the answer that lands last is drawn, under whichever chip is selected"
+    },
+    {
+     "id": "refresh-pressable-while-disabled",
+     "card": "Refresh is disabled while the read is out, and disabled means it cannot be pressed",
+     "code": "the IconButton is enabled = !loading but its testableClickable gets no enabled, so the clickable it adds and the /click handler stay live (TestAutomation.kt:340-345): a press while loading starts a second read"
+    },
+    {
+     "id": "refresh-reason",
+     "card": "Refresh, disabled while the read is out, says why (mobile.state_loading)",
+     "code": "the refresh glyph is greyed with no words, and while rows are held no spinner says a read is out either"
+    },
+    {
+     "id": "submit-pressable-while-disabled",
+     "card": "Add is disabled until a code is pasted and while a request is out, and disabled means it cannot be pressed",
+     "code": "the Button is enabled = input.isNotBlank() && !inFlight but its testableClickable gets no enabled, so the clickable it adds and the /click handler stay live (TestAutomation.kt:340-345): a press with nothing pasted draws the English \"Empty code\", and a press while a request is out sends the code a second time"
+    },
+    {
+     "id": "add-error-raw-english",
+     "card": "a refused add is drawn by its reason id, the AI assistant's `error`: INVALID_NODE_CODE (by subtype), PUBKEY_CONFLICT, BOOTSTRAP_SEEDER_UNAVAILABLE, the owner's stop (detail.kind), and a 401 or 403; on a device with no AI assistant the line says this device cannot add a peer from a code without one; each from the bundle",
+     "code": "addPeerFromNodeCode throws \"NodeCode add failed: <status>\" without reading the body, and the sheet draws the exception message as it is: English, a status code, never the reason; with no AI assistant it draws RouteNotOnThisHost's \"…is not served by this node (it runs without an agent)\""
+    },
+    {
+     "id": "add-failed-no-reread",
+     "card": "when no answer came for an add, the list is asked again (on_fail asks peers), so the screen shows what the node holds and not only that the add is unknown",
+     "code": "submitAddPeer refreshes only after a done answer; after a failure it draws the error line and leaves the list as it was"
+    },
+    {
+     "id": "add-error-row-drawn-empty",
+     "card": "the error line is drawn only when an add was refused or failed, so a flow that sees text_add_peer_error knows the add did not land",
+     "code": "AddPeerSheet always draws the tagged Text, empty when there is no error (\"so text_add_peer_error is discoverable … even when the error string hasn't arrived yet\"), so seeing the tag proves nothing"
+    },
+    {
+     "id": "filtered-empty-says-no-peers",
+     "card": "when the node answered rows and the filter or the switch hides every one, the empty block says that nothing matches what is picked, not that there are no peers",
+     "code": "EmptyState takes no argument and always draws \"No peers yet\" and \"Share your node code to invite, or add a peer's code\", under the Blocked chip and with the switch off alike"
+    },
+    {
+     "id": "words-not-from-bundle",
+     "card": "every word the screen draws or speaks is in the person's language, from the bundle",
+     "code": "Scan QR shows the English literal \"QR scanning coming soon\" although network.peers.add_peer_scan_qr_unavailable holds it; a row's trust glyph speaks the wire word (peer.trust.wire) to a screen reader"
+    }
+   ],
    "flows": [
     {
      "name": "csd_033_network_peers",
@@ -4222,10 +4368,71 @@
    "where": "opens from CSD-051, More › this device",
    "stage": "building",
    "model": {
-    "kind": "none"
+    "kind": "checked",
+    "states": 16,
+    "parts": 0
    },
-   "cases": null,
-   "gaps": [],
+   "cases": {
+    "total": 4,
+    "tested": 0
+   },
+   "gaps": [
+    {
+     "id": "trusted-not-a-ring",
+     "card": "the peers stand in three tiers around this device: canonical nearest, the ones this device has trusted next, everyone else outside (section 1)",
+     "code": "TrustGraphCanvas draws two rings: canonical peers on the inner one, and every other peer on the outer one, grouped by trust into fixed sectors (trusted top, unknown right, untrusted bottom, blocked left), so a trusted peer is no nearer than a blocked one"
+    },
+    {
+     "id": "edges-drawn-from-reads-beyond-the-list",
+     "card": "the graph is a projection of the peer list; nothing on it is computed that the list does not already carry (section 1)",
+     "code": "before it holds the list the view model asks GET /v1/federation/peers/{key_id} once per peer, four at a time, and draws each edge with an opacity from the averaged per-medium reachability, or a default of 0.45 when none was sent. At v0.7.5 the node always sends reachability null (src/federation_peers.rs:590), so every edge is the default, the graph waits for one read per peer before it draws anything, and the legend says Edge opacity reflects per-medium reachability (network.trust_graph.legend.edge_hint)"
+    },
+    {
+     "id": "centre-not-labelled",
+     "card": "the centre vertex is this device, labelled with the key id the identity read answered, and the not-read glyph when that read did not answer (txt_federation_trust_graph_centre)",
+     "code": "the screen collects vm.identity and never draws it: the centre is three circles with no label, so the identity read is asked on every load and changes nothing on screen. The view model also keeps the last identity when a re-read fails (it sets the value only on success, NetworkTrustGraphViewModel.kt:84-85), so a label drawn from it as it stands would show an earlier answer after a failed read"
+    },
+    {
+     "id": "gate-refusal-drawn-as-failed-read",
+     "card": "the operator gate's 401 or 403 is an answer and draws the refused state, state_federation_trust_graph_peers__refused, with auth.not_signed_in, auth.session_expired or auth.not_the_owner",
+     "code": "listFederationPeers throws a RuntimeException for every status that is not 2xx and drops the body, so a refusal draws federation_trust_graph_error, Couldn't read this, with the exception's English under it: Federation peer list failed: 401 Unauthorized"
+    },
+    {
+     "id": "bare-404-drawn-as-not-on-this-node",
+     "card": "a 404 on this route is a failed read and draws the error state: every v0.7.5 node mounts it as its own (src/compose.rs:1530)",
+     "code": "ReadFailure.of reads any message holding 404 as NotOnThisNode, and ReadFailureBlock draws it as federation_trust_graph_not_on_this_node, an empty state with an info glyph rather than an error, with mobile.state_not_on_this_node, which says the thing belongs to an AI assistant and this device runs without one; that is not true of a route the node serves"
+    },
+    {
+     "id": "empty-drawn-before-the-first-read",
+     "card": "before the first read is asked the block is idle; the empty sentence is drawn only for an answer (CSD/5 L3)",
+     "code": "with no peers, no read in flight and no failure the screen draws empty_trust_graph, which is the first frame, before load() has set the loading flag: nothing holds not asked apart from an empty answer"
+    },
+    {
+     "id": "refresh-keeps-rows",
+     "card": "the person's refresh is a read like the first: while it is out the block is loading, and no vertex of the earlier answer is drawn as the answer (CSD/5 L3)",
+     "code": "refresh() is load(), which keeps the peers, and the spinner is drawn only while no peers are held, so after a press of refresh the old vertices and the count line stay and nothing says a read is out"
+    },
+    {
+     "id": "failed-reread-keeps-rows",
+     "card": "a read that fails draws the error state and no vertex (CSD/5 L3, whose named break is the last answer left on screen under an error)",
+     "code": "after a refresh that fails the last peers and the count line stay drawn, with the exception's English in an untagged card above the canvas (InlineError), and the read-failure block is drawn only while no peers are held"
+    },
+    {
+     "id": "loading-untagged",
+     "card": "the block says its state in a tag, state_federation_trust_graph_peers, with state_federation_trust_graph_peers__loading while a read is out",
+     "code": "loading is a CircularProgressIndicator with no tag, and no tag carries the state as its value, so a flow cannot tell a pending read from a blank canvas"
+    },
+    {
+     "id": "parts-untagged",
+     "card": "a vertex is btn_federation_trust_graph_open_peer.<peer>, the count line is stat_federation_trust_graph_count and the legend is card_federation_trust_graph_legend",
+     "code": "a vertex is a hit test on the canvas (detectTapGestures over the drawn positions) with no tag, and the count line and the legend register none, so no flow can open a peer from the graph, count its vertices or find the legend"
+    },
+    {
+     "id": "back-from-a-vertex-lands-on-the-list",
+     "card": "a vertex opens the peer's detail, and back from it returns to the graph it was opened from",
+     "code": "back from Screen.NetworkPeerDetail goes to Screen.NetworkPeers, the list (CSD-033), whichever screen opened it, in both the legacy back map and the shell's; NetworkPeerDetail does not carry where it came from"
+    }
+   ],
    "flows": [
     {
      "name": "csd_046_network_trust_graph",
@@ -4249,10 +4456,66 @@
    "where": "opens from CSD-051, More › this device",
    "stage": "testable",
    "model": {
-    "kind": "none"
+    "kind": "checked",
+    "states": 49,
+    "parts": 0
    },
-   "cases": null,
-   "gaps": [],
+   "cases": {
+    "total": 10,
+    "tested": 0
+   },
+   "gaps": [
+    {
+     "id": "content-route-not-served",
+     "card": "the fetch is answered by this device: a 200 with the bytes, the peer's miss (CONTENT_MISS) or failure (FETCH_FAILED), or the owner gate's 401 or 403 (section 2.1)",
+     "code": "fetchFederationContent posts to /v1/federation/content/{content_id} on every node without asking the edition, and no node on 0.6 or later serves it: CIRISServer v0.7.5 does not mount it (routes.tsv; capabilities() drops fetch_content, src/federation_surface.rs:36-52), and a node with an AI assistant passes it there and gets it back (src/compose.rs:1612-1626, CIRISAgent v3.0.13 routes/node_proxy.py:102-103 and :218-287, src/proxy.rs:126-129). So content.answer is not_served on every current node"
+    },
+    {
+     "id": "absent-route-drawn-as-miss",
+     "card": "a bare 404 to the fetch is not_on_this_node: this device cannot fetch content by its digest (a sentence the bundle does not hold), never a miss at the peer",
+     "code": "mapError draws every failure whose message contains \"404\" as network.content.error.not_found, \"Content not found at this peer. Try a different peer.\", so on every node on 0.6 or later every fetch tells the person the peer lacks the bytes and to try another"
+    },
+    {
+     "id": "fetch-answers-from-exception-text",
+     "card": "the fetch's answers are told apart by what the node sent: refused keyed on `error` (CONTENT_MISS: the peer does not hold these bytes; FETCH_FAILED: the peer did not answer or could not be reached), declined (the owner gate's 401 or 403: this device's session is not the owner's), failed (mobile.state_read_failed)",
+     "code": "fetchFederationContent throws on every status but 2xx with the status and the digest in the message and never reads the body; mapError substring-matches \"404\" and \"503\" over that message, so a 64-hex digest that contains either draws not_found or edge_unavailable whatever the status. A 503 draws \"Edge unavailable.\" (network.content.error.edge_unavailable, the name of an internal part), and a 401, a 403, a timeout or no answer draws the raw English exception text"
+    },
+    {
+     "id": "content-answer-outlives-its-question",
+     "card": "the fetch's answer is about the digest and the peer it was asked for: editing the digest or picking a peer lets go of the result, the error and a fetch still out, whose answer is then not drawn (CSD/5 L11)",
+     "code": "setContentId keeps _result and _error; selectPeer clears _result but not _error, so the last peer's failure is drawn under the new peer; and nothing cancels a fetch in flight, whose answer lands under the digest or peer that replaced it"
+    },
+    {
+     "id": "fetch-keeps-old-result",
+     "card": "while a fetch is out the block is loading, and after a failure or a refusal only the error is drawn: nothing of an earlier answer is drawn as this one's (CSD/5 L3)",
+     "code": "fetch() does not clear _result and runApi sets only _error, so the last result card stays drawn while a new fetch is out and under that fetch's failure (ErrorPanel, then ResultPanel)"
+    },
+    {
+     "id": "one-error-for-two-reads",
+     "card": "each read draws its own failure in its own block: the peer list's on the pick step, the fetch's on the fetch step",
+     "code": "both reads write the base view model's one _error: a fetch's failure is drawn on the pick step as an untagged banner above the list (error?.takeUnless { listUnread }), and a peer-list refresh that failed while peers were held is drawn on the fetch step as text_content_fetch_error before any fetch"
+    },
+    {
+     "id": "peer-list-state-from-list",
+     "card": "the peer list's state follows its read: idle before the first ask, loading while one is out, error after a failure, empty only for a 200 that listed nobody (CSD/5 L3)",
+     "code": "the block is chosen from peers.isEmpty(), loading and readFailure: with no peers held, the empty sentence is also the branch before the first read is out; with peers held, a refresh keeps the old rows drawn while it is out and after it fails, with the failure as an untagged banner above them"
+    },
+    {
+     "id": "peers-refusal-drawn-as-failed",
+     "card": "the operator gate's 401 or 403 to the peer list is the block's refused state, with a sentence saying this device's session is not the owner's",
+     "code": "listFederationPeers throws on every status but 2xx with the status alone and never reads the body, so the gate's answer is drawn as a read that failed (federation_content_peers_error)"
+    },
+    {
+     "id": "fetch-reason",
+     "card": "Fetch, while disabled, says why: the digest line (network.content.fetch.invalid_id) while the field does not hold 64 hex characters, blank included, and a line of its own while a fetch is out (a sentence the bundle does not hold; the model carries one reason key, the digest line, which is not true of a fetch in flight)",
+     "code": "the line is drawn only under a digest that is filled and malformed; with the field blank the disabled button says nothing, and while a fetch is out it shows a spinner and no words (the bundle has no sentence of this screen's for a fetch in flight)"
+    },
+    {
+     "id": "controls-untagged",
+     "card": "every control and line is tagged (section 2.1, Tags): the refresh btn_federation_content_refresh, the back arrow btn_federation_content_back, Change peer btn_federation_content_change, the picked peer txt_federation_content_picked, the timeout input_federation_content_timeout, and the two blocks' roots state_federation_content_peer_list and state_federation_content_result",
+     "code": "the refresh and the back arrow are bare IconButtons, Change peer a bare TextButton, the picked-peer card, the slider and the spinners register no tag, and neither block has a root tag whose value is its state, so a flow can neither refresh, go back, nor change the timeout"
+    }
+   ],
    "flows": [
     {
      "name": "csd_047_network_content",
@@ -4474,10 +4737,66 @@
    "where": "opens from CSD-051, More › this device",
    "stage": "building",
    "model": {
-    "kind": "none"
+    "kind": "checked",
+    "states": 8,
+    "parts": 0
    },
-   "cases": null,
-   "gaps": [],
+   "cases": {
+    "total": 2,
+    "tested": 0
+   },
+   "gaps": [
+    {
+     "id": "gate-refusal-drawn-as-failed-read",
+     "card": "the operator gate's 401 or 403 is an answer and draws the refused state, state_federation_queue_snapshot__refused, with the sentence its status names (section 3.3)",
+     "code": "getFederationMetrics throws a RuntimeException for every status that is not 2xx and drops the body, so a refusal draws federation_queue_error, Couldn't read this, with Try refreshing under it and, as its detail line, the exception's English: Federation metrics fetch failed: 401 Unauthorized"
+    },
+    {
+     "id": "bare-404-drawn-as-not-on-this-node",
+     "card": "a 404 with no reason id on this route is a failed read and draws the error state: every supported node serves the route",
+     "code": "ReadFailure.of reads the 404 in the exception's message as an absent route, and ReadFailureBlock draws federation_queue_not_on_this_node with mobile.state_not_on_this_node, which says the thing belongs to an AI assistant and this device runs without one; that is not true of a route the node serves"
+    },
+    {
+     "id": "page-drawn-before-the-first-read",
+     "card": "before the first read is asked the block is idle, and no figure, no dash and no not-reported line is drawn as the answer (CSD/5 L3)",
+     "code": "with no snapshot, no read in flight and no failure the screen draws the whole page, which is the first frame, before refreshNow has set the loading flag: every figure as —, the replication card's line that this device does not report replication, and the bar's legend as Sent: 0 and Received: 0"
+    },
+    {
+     "id": "legend-draws-unread-as-zero",
+     "card": "a count nobody read is never drawn as 0 (section 1)",
+     "code": "SentReceivedBar is given the two counts with ?: 0L, so its legend draws Sent: 0 and Received: 0 whenever no snapshot is held and the page is drawn"
+    },
+    {
+     "id": "loading-untagged",
+     "card": "the block says its state in a tag, state_federation_queue_snapshot, with state_federation_queue_snapshot__loading while a read is out",
+     "code": "loading is a CircularProgressIndicator with no tag, and no tag carries the state as its value, so a flow cannot tell a pending read from a blank screen"
+    },
+    {
+     "id": "failed-reread-keeps-counters",
+     "card": "a read that fails draws the error state and no figure (CSD/5 L3, whose named break is the last answer left on screen under an error). For a timed read that fails, section 6.3 question 2 is open; exception text over old figures is neither answer",
+     "code": "after a failed poll or refresh the last snapshot stays drawn, with the exception's English in an untagged card above it (the error banner); the next read clears that text when it starts, so on a node that keeps failing it goes and comes back every 5 s"
+    },
+    {
+     "id": "refresh-keeps-counters",
+     "card": "the person's refresh is a read like the first: while it is out the block is loading, and no figure of the earlier answer is drawn as the answer (CSD/5 L3)",
+     "code": "refreshNow goes straight to the read and keeps the snapshot, and the screen draws its progress indicator only while no snapshot is held, so after a press of refresh the old figures stay and nothing says a read is out"
+    },
+    {
+     "id": "poll-keeps-answer",
+     "card": "the 5 s read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the figures go and the block is loading on every timed read",
+     "code": "the timed read keeps the snapshot while it is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, CIRISConstitution#284). Build the code's behaviour, not the flicker. What a timed read that fails leaves on screen is the gap failed-reread-keeps-counters"
+    },
+    {
+     "id": "two-reads-at-open",
+     "card": "the screen asks once when it is composed",
+     "code": "the composition calls refreshNow and startAutoRefresh together and the loop reads at once, so two reads go out at open, and the first to end clears the loading flag while the other is still out"
+    },
+    {
+     "id": "figures-tagged-as-text",
+     "card": "each figure is a Metric with its own stat_ tag (stat_federation_queue_depth and the rest of section 2.1), the throughput figures included, and the two standings are chips",
+     "code": "the figures carry text_ tags, the replication card card_queue_replication, and bytes in and bytes out carry none, so no flow can read the throughput"
+    }
+   ],
    "flows": [
     {
      "name": "csd_049_network_queue",
@@ -4504,7 +4823,18 @@
     "kind": "none"
    },
    "cases": null,
-   "gaps": [],
+   "gaps": [
+    {
+     "id": "self-and-local-hubs-no-row",
+     "card": "standing in Just me or Local community, a person reads this hub: Just me's three sections, Local community's not-available-yet explainer (section 1)",
+     "code": "destinationOf files Screen.LayerAgent and Screen.LayerLocalCommunity under No destination (CSD-149 section 2.8: no row); nothing sets currentScreen to LayerAgent, and the one assignment of LayerLocalCommunity is Environment's navigationIcon, which ScreenTopBar drops inside the shell, so LayerHubScreen at these two scopes is composed by no press of a person"
+    },
+    {
+     "id": "group-hubs-no-row",
+     "card": "standing in Family or Communities and affiliations, a person reads this hub with the circle's own group in it (section 1)",
+     "code": "destinationOf files Screen.LayerFamily, LayerGlobalCommunities and LayerAffiliations under People, but no row of People opens them: nothing sets currentScreen to the two community hubs, LayerFamily is set only from HouseholdMembers, which only the Family hub opens, and ShellPlacementTest lists all three in noRow"
+    }
+   ],
    "flows": [],
    "proof": {
     "linux": null,
@@ -4789,10 +5119,101 @@
    "where": "Me › privacy and consent",
    "stage": "building",
    "model": {
-    "kind": "none"
+    "kind": "checked",
+    "states": 123201,
+    "parts": 0
    },
-   "cases": null,
-   "gaps": [],
+   "cases": {
+    "total": 38,
+    "tested": 0
+   },
+   "gaps": [
+    {
+     "id": "stream-change-confirmed",
+     "card": "a change of the person's own stream is one step: it signs no row (the AI assistant keeps it unsigned, CIRISServer#423) and has a way back, another change, so L6 refuses a confirm in front of it (rowless_undoable_confirmed). Leaving PARTNERED, whose way back needs the AI assistant's acceptance, is open (section 2.1, the draft fence)",
+     "code": "btn_stream_temporary and btn_stream_anonymous open a three-fact ConfirmSheet (tagPrefix \"stream\") before every change, from any stream, and changeStream is sent only from its confirm"
+    },
+    {
+     "id": "leave-partnered-claims-decay",
+     "card": "what a stream change does is said as the AI assistant does it: off PARTNERED the partnership ends and the stream becomes the one picked, and being partnered again needs a new request it accepts. A change starts no decay: the decay protocol is POST /v1/consent/revoke's (routes/consent.py:286-306, service.py:514-542), which this screen does not call",
+     "code": "stream_fact_2 for leaving PARTNERED (mobile.consent_stream_leave_partnered) says the AI assistant severs your identity at once and lets what it learned fade over 90 days, and the comment above the sheet cites the revoke route's docstring for it (ConsentScreen.kt:252-256); a POST /v1/consent/grant does neither. The gloss under the options' revocation line (partnership_queue.revocable_not_undoable) says the same of ending a partnership, and the only ending this screen offers is a stream change"
+    },
+    {
+     "id": "partnership-request-without-categories",
+     "card": "a partnership request is one the AI assistant can take: CIRISAgent refuses PARTNERED with no categories (services/governance/consent/service.py:315-316, a 400 from routes/consent.py:279-283). Which categories the request names, and whether the person picks them, is open (the project owner, as the card owner); GET /v1/partnership/options names the three it always covers",
+     "code": "requestPartnership sends stream PARTNERED with categories = emptyList(), so every request this screen files is refused at v3.0.13, and the refusal is drawn nowhere (gap write-outcomes-not-drawn)"
+    },
+    {
+     "id": "write-outcomes-not-drawn",
+     "card": "what the AI assistant said to a stream change or a partnership request is drawn under the streams: a refusal (txt_consent_write_refused) or no answer (txt_consent_write_failed)",
+     "code": "changeStream and requestPartnership put a refusal and a failure alike into the view model's error and a success into successMessage; CIRISApp only logs the error and never reads successMessage, so nothing is drawn for either, and a refused request looks like a press that did nothing. Both strings are English built in code (\"Failed to change consent stream: ...\", \"Consent stream changed to ...\")"
+    },
+    {
+     "id": "failed-write-not-reread",
+     "card": "a stream change or a partnership request that got no answer reads the record again, since it may have landed (CSD5 L3, on_fail)",
+     "code": "changeStream and requestPartnership, on an exception, set the view model's error and read nothing again, so the record drawn is the one from before the press"
+    },
+    {
+     "id": "partnership-answer-consumed",
+     "card": "the AI assistant's answer to the person's partnership request is drawn: GET /v1/consent/partnership/status says rejected or deferred once and then forgets it (partnership.py:164-187), so the read that hears it must draw it",
+     "code": "readRecordFromApi asks partnership/status on every load and keeps only whether it said pending, so a load that hears rejected or deferred drops it and the next answer is none; only the 5 s poll reads the outcome, and puts it in error or successMessage, which nothing draws (gap write-outcomes-not-drawn)"
+    },
+    {
+     "id": "side-reads-fail-as-absent",
+     "card": "the partnership status, the impact report and the audit trail are each drawn only when their route answered, and a refusal or failure of one is not drawn as its absence (CSD5 L3): no pending line must not stand for \"could not ask\"",
+     "code": "readRecordFromApi catches each of the three into null or an empty list, so a refused or failed partnership status draws as no request pending, a failed impact read as no impact card and a failed audit read as no history"
+    },
+    {
+     "id": "history-one-tag",
+     "card": "an opened row's earlier answers carry one tag per state: loading, the 403, empty and the answers each their own",
+     "code": "PartnershipHistoryBlock tags the loading block, the administrators-only block and the answered column (empty or not) all partnership_history_<i>, so a flow cannot tell a read in flight from a 403 from an answer"
+    },
+    {
+     "id": "pressable-while-disabled",
+     "card": "the current stream's button and the refresh glyph, disabled, cannot be pressed (CSD5 L5)",
+     "code": "both pass enabled to their Button or IconButton and not to testableClickable, whose own clickable(enabled = true) sits on the control: a tap on the current stream's \"Current Stream\" button opens the sheet for the stream the person is on, or files another partnership request on the partnered card, and refresh can be pressed while a load is out; /click presses both too"
+    },
+    {
+     "id": "refusals-drawn-as-failed",
+     "card": "the AI assistant's no to the record read is the block's refused state: the owner's stop (423, detail.kind stopped_by_owner) with notice.stop.text, a 401 and a 429 each with its own sentence",
+     "code": "getConsentStatus throws on every status but 2xx with the status alone in the message and never reads the body, so each is drawn as a read that failed (consent_error)"
+    },
+    {
+     "id": "agent-refusals-drawn-as-failed",
+     "card": "on the partnership reads the AI assistant's 423, 401 and 429 are each block's refused state with their own sentence, as the 403 already is",
+     "code": "agentReadOf maps every status but 2xx, 403 and 404 to a failed read, so the owner's stop, a 401 and a 429 are drawn as partnership_error, partnership_options_error or the history's error"
+    },
+    {
+     "id": "reread-keeps-the-last-answer",
+     "card": "a read asked again drops its old answer, and the block is loading until the AI assistant answers (CSD5 L3): after a refresh, a stream change or the poll, the record and everything drawn from it go",
+     "code": "consent_loading is drawn only while no record and no failure is held: a re-read keeps the last record, its stream cards, the impact card, the history and the partnership section drawn until the answer lands, and loadPartnershipQueue keeps the last options answer while the queue is read again"
+    },
+    {
+     "id": "answer-outlives-visit",
+     "card": "each time the screen opens it has asked nothing yet, and draws no record and no failure until the read of this visit answers",
+     "code": "the view model is the app's and leaving the screen only stops the poll (stopPolling): opening the screen again draws the last visit's record, or its failure, until the first read of this visit lands. A session that ends does reset it (resetSession)"
+    },
+    {
+     "id": "status-drawn-without-record",
+     "card": "the status card (card_consent_status) is drawn for a record; with none the true empty says so (consent_none) and nothing claims a stream",
+     "code": "CurrentConsentBanner is drawn for every answered read and says \"NONE Mode\" when there is no record, an English literal built in code, as is \" Mode\" after every stream"
+    },
+    {
+     "id": "words-built-in-code",
+     "card": "every word the screen draws is in the person's language, from the bundle",
+     "code": "each stream card's three benefits are English written in the view model (\"No tracking\", \"Auto-forget in 14 days\", ...), an audit row's streams are joined with \"->\", and the poll's success line is English (\"Partnership approved! ...\")"
+    },
+    {
+     "id": "parts-untagged",
+     "card": "each stream card is row_consent_stream.<stream>, the pending line txt_consent_pending, the impact card card_consent_impact with stat_consent_interactions, stat_consent_patterns, stat_consent_helped and stat_consent_score, an audit entry row_consent_audit.<entry>, and the options rows txt_consent_covers and txt_consent_may_add",
+     "code": "StreamCard, PartnershipPendingBanner, ImpactDashboardCard, AuditTrailCard and the options' first two FieldRows register no tag, so a flow cannot see the streams, the pending request, the impact or the history"
+    },
+    {
+     "id": "refresh-reason",
+     "card": "Refresh, disabled while the record is out, says why (mobile.state_loading)",
+     "code": "the refresh glyph is greyed with no words"
+    }
+   ],
    "flows": [
     {
      "name": "csd_054_partnership_queue",
@@ -4816,10 +5237,96 @@
    "where": "Me › who may act for you",
    "stage": "building",
    "model": {
-    "kind": "none"
+    "kind": "checked",
+    "states": 628997,
+    "parts": 0
    },
-   "cases": null,
-   "gaps": [],
+   "cases": {
+    "total": 21,
+    "tested": 0
+   },
+   "gaps": [
+    {
+     "id": "write-pending-persist-62-10",
+     "card": "on an edition-two node a person offers, approves, refuses and revokes a grant written as Persist 62.10 shapes it (CIRISServer#995, CIRISClient#441): `delegation_purpose` in place of `goal`; the constraints off the signed row (the node may still hold the bearer to them); the grant seated only once the client key voices it; revocable by the client as well as the owner. No request shape is ruled yet, so the card writes none (section 3.1)",
+     "code": "on edition two nothing is sent to /v1/auth/device/* (every one answers 501 auth.delegation_unavailable at CIRISServer v0.7.5) and the screen draws mobile.delegations_not_yet; the 0.5 bodies carry `goal` inside `constraints` (DelegationBodies.kt)"
+    },
+    {
+     "id": "edition-wait-drawn-as-unread",
+     "card": "while the app's probe of the edition waits for its first answer the door is loading; \"could not be read\" is only a probe that got no answer, or an edition this app does not know (section 2.1, the StateBlock door)",
+     "code": "the app's capabilities start as NodeCapabilities.UNREACHABLE, whose edition is UNKNOWN, and offer() maps UNKNOWN to UNREAD, so before the first answer the screen says mobile.delegations_edition_unread (\"could not be read\")"
+    },
+    {
+     "id": "reread-keeps-rows",
+     "card": "while the list is asked again it is loading, and nothing of an earlier answer is drawn as the answer; a read that failed is the failure alone (CSD/5 L3)",
+     "code": "refresh keeps the last rows: they stay drawn beside the spinner while a read is out, and under \"Couldn't read your delegations ...\" when it fails; while the first read is out the list's root (delegations_list) is drawn empty beside the spinner"
+    },
+    {
+     "id": "state-outlives-visit",
+     "card": "each time the screen opens it has asked nothing and drawn nothing of an earlier visit: no list, no message, no offer's answer",
+     "code": "the view model is the app's (CIRISApp.kt, `viewModel { DelegationsViewModel(...) }`), so the last visit's rows or list failure, its notice or error, and the offer's answer (host, PIN, claim URL) are drawn again on opening, the list until the first read of this visit lands, the rest until the next act or Done"
+    },
+    {
+     "id": "list-refusal-as-failure",
+     "card": "the node's no to the list (401, 403, 409) is the list's refused state, said in the node's terms; a read with no answer is its error state, and the two are told apart (state_delegations_list)",
+     "code": "every exception of the list read, a refusal or no answer, becomes one listError string drawn as \"Couldn't read your delegations from this device, so this list is not complete: ...\" under delegations_list_error"
+    },
+    {
+     "id": "write-no-answer-as-refusal",
+     "card": "a write with no answer (nothing back, a 5xx) is drawn as not known, never as the node's no, and the list is read again, since the grant may have been signed (CSD/5 section 5.1, three outcomes)",
+     "code": "act() turns every exception into one error line, delegations_error, \"Couldn't <act>: <message>\" for anything but 401, 403 and a code's 404; nothing is read again after a write that failed, so a grant signed before a later error (v0.5.255 delegate emits the edge, then can still answer 500) is not shown"
+    },
+    {
+     "id": "code-cleared-before-answer",
+     "card": "Approve and Refuse take the code (and Approve its constraints) only when the node answered yes; a declined or unanswered act keeps them on screen",
+     "code": "onApprove and onDeny empty the code (and the approve constraints) at the press, before any answer, so a mistyped, expired or unanswered code is gone and must be typed again"
+    },
+    {
+     "id": "key-sent-in-create-mode",
+     "card": "an offer in mode create sends the label, the mode and the constraints, and no key: the key field is not drawn in that mode (CSD/5 L12)",
+     "code": "DelegationBodies.delegate puts `existing_key_id` whenever the key field holds text, so a key typed in mode existing rides along after the mode goes back to create, unseen (the node ignores it there)"
+    },
+    {
+     "id": "constraints-folded-away",
+     "card": "the constraints an offer or an approval sends are on screen when it is sent: the goal, the allow switch and its chips, the deny chips (CSD/5 L12)",
+     "code": "ConstraintsEditor folds its body away (`expanded`, false each time the pane is drawn), and folded it says only \"Constrained — tap to review or edit.\" while Generate and Approve still send what is set"
+    },
+    {
+     "id": "rows-keyed-by-client",
+     "card": "one row per live grant, keyed by its signed record (`attestation_id`), so two grants never share a tag (CSD/5 L1); a Revoke on a row says that it withdraws every live grant to that client, which is what the route does (v0.5.255 revoke filters by actor, device_grant.rs :1270-1275)",
+     "code": "the list draws one row per live `delegates_to` edge (live_delegations pushes each edge, :1188-1204) but keys row_delegation_ and text_delegation_record_ by the client id, so two grants to one client (two offers to the same existing key while both are live) draw two rows under one tag; the revoke sheet names the client and not that its other rows go too"
+    },
+    {
+     "id": "permits-taken-at-press",
+     "card": "\"What this delegation permits\" under an offer, and the block Copy all hands over, are the constraints that offer was made with, taken when the node answered it (section 2.1, the permits line)",
+     "code": "onCreate sets lastConstraints from the form at the press, before any answer and before the view model's own checks; when that Generate is refused, unanswered or stopped for a blank label, the offer still on screen from an earlier Generate is drawn, and copied, with constraints it was never made with"
+    },
+    {
+     "id": "existing-mode-needs-label",
+     "card": "in mode existing an offer needs the key and nothing else: the label is an echo there, which the node reads only in mode create (section 2.1, create_existing)",
+     "code": "the screen enables Generate on the key alone, and createDelegation still refuses a blank label first, sends nothing and draws \"Give it a label\" (a key pasted by hand comes with no label; one picked from Contacts gets one made from it)"
+    },
+    {
+     "id": "disabled-pressable",
+     "card": "a disabled control cannot be pressed (Generate with no label or key, Approve and Refuse with no code, every control while an act is out)",
+     "code": "each of them passes `enabled` to its Button, Switch or FilterChip and not to testableClickable, which then adds a clickable that is always enabled (TestAutomation.kt:340-353): the press runs the act anyway, and the view model's own checks are what stop an empty one"
+    },
+    {
+     "id": "disabled-reasons-unsaid",
+     "card": "a disabled Generate says why (mobile.delegations_label_required in mode create; in mode existing a sentence the bundle does not hold yet, mobile.community_add_key_needed standing in), and a disabled Approve or Refuse says mobile.delegations_code_required",
+     "code": "the buttons are greyed with no words; the sentences are drawn only by the view model after a press"
+    },
+    {
+     "id": "revoke-behind-confirm",
+     "card": "Revoke is a way out and takes one step, with no sheet in front (CC exit_is_one_step; section 2.1, the draft)",
+     "code": "Revoke opens a ConfirmSheet (who, what changes, who signs) and only its confirm sends the revoke"
+    },
+    {
+     "id": "words-built-in-code",
+     "card": "every word the screen draws is in the person's language, from the bundle, and names no wire id",
+     "code": "English literals in code: the pane titles (\"Offer a code\", \"Approve a code\", \"Manage\"), \"Generate an offer code\", \"New fed-ID\", \"Existing fed-ID\", \"Choose from Contacts\", \"Change identity (...)\", \"Or paste a key_id manually\", \"Existing fed-ID key_id\", the Copy buttons' \"Copy <label>\", \"Generate offer code\", \"Host\", \"PIN\", \"Claim URL\", \"Client\", \"Hand this URL + PIN over; it expires in N minutes.\", \"Done\", \"Copied\", the arrow's \"Back\", and the view model's \"Sign in as the owner first.\", \"Enter the existing fed-ID key_id, or switch to creating a new one.\", \"Enter the code you want to refuse (e.g. ABCD-1234).\", \"Couldn't <act>: ...\", \"Refused — the code ... can no longer be used to act for you.\" (untrue on 0.5.x, where a refused code can still be approved, section 3) and \"Revoked <id>.\"; each row draws its raw scope id (owner:act-on-behalf)"
+    }
+   ],
    "flows": [],
    "proof": {
     "linux": null,
@@ -4831,16 +5338,87 @@
   },
   {
    "id": "CSD-056",
-   "title": "Billing (a card CC keeps off the wire, filed under a circle's rules)",
+   "title": "Billing (a card CC keeps off the wire, under Me)",
    "file": "FSD/CSD/CSD-056-billing.md",
    "group": "me",
    "where": "Me › billing",
    "stage": "building",
    "model": {
-    "kind": "none"
+    "kind": "checked",
+    "states": 2581,
+    "parts": 0
    },
-   "cases": null,
-   "gaps": [],
+   "cases": {
+    "total": 24,
+    "tested": 0
+   },
+   "gaps": [
+    {
+     "id": "not-here-decided-by-mode",
+     "card": "the not-on-this-device block (billing_not_on_this_node) is the answer of a device with no AI assistant: the balance read answered with a bare 404",
+     "code": "getCredits raises RouteNotOnThisHost from the probed mode before asking (nodeSkip), so a device the probe calls a bare node never sends the read, and a 404 on a device the probe calls an AI assistant is drawn as a read that failed"
+    },
+    {
+     "id": "minus-one-is-sign-in",
+     "card": "a read with no answer is the error block (mobile.state_read_failed), a no from the AI assistant is the refused block with its own sentence, and `unlimited` draws the plan and no number",
+     "code": "each of them sets the balance to -1, which the balance card draws as mobile.login_signin_provider with the provider cut out (\"Sign in with \"); the failure itself is only a transient snackbar. The error block (billing_error) is never drawn. The lapsed billing credential (401 after the retry) sets nothing, so the balance last drawn stays under the credits banner as if it were this answer"
+    },
+    {
+     "id": "balance-summed",
+     "card": "the balance is the paid credits as the AI assistant sent them (credits_remaining); the free uses are a line of their own, and the plan is named",
+     "code": "loadBalance adds credits_remaining, free_uses_remaining and daily_free_uses_remaining into one number, drawn as \"N credits\" (English, built in code), with no free-use line and no plan"
+    },
+    {
+     "id": "refusals-drawn-as-failed",
+     "card": "the AI assistant's no is the balance block's refused state, each with its own sentence: the outage (503, detail.error billing_unavailable: the balance is unchanged), the owner's stop (423, detail.kind stopped_by_owner), the rate limiter (429, error rate_limit_exceeded)",
+     "code": "getCredits throws on every status but 2xx with the status alone in the message and never reads the body, so each is drawn as a read that failed: the balance card's \"Sign in with \" and a snackbar \"Failed to load balance: API error: HTTP 503\" (or 423, or 429), in English"
+    },
+    {
+     "id": "any-401-is-billing",
+     "card": "only a 401 whose detail.error is billing_auth_expired is the billing credential (the credits banner); a 401 for the SESSION (detail \"Invalid session token\" and the like) is the refused block, and the session's own door is the session banner",
+     "code": "isAuthFailure takes any message with \"401\" in it for the billing credential, so a session the AI assistant refused is answered with a billing renewal, a second ask and the credits banner"
+    },
+    {
+     "id": "loading-not-drawn",
+     "card": "each time the screen opens it has asked nothing yet, and while the balance read is out the block is loading and nothing of an earlier answer is drawn as the answer (CSD/5 L3)",
+     "code": "the view model is the app's (CIRISApp.kt, viewModel { BillingViewModel(...) }), so the last visit's balance is drawn until this visit's read lands; while a read is out only Refresh turns into a small untagged spinner, and the loading tag (billing_loading) is drawn only while the package list is empty"
+    },
+    {
+     "id": "packages-not-the-stores",
+     "card": "the packages and their prices are what the platform store sells (Google Play's product query, the App Store's product list), \"No products available\" when it lists none, and no packages at all on a platform with no store (desktop, web; section 5)",
+     "code": "the list is DEFAULT_PRODUCTS, three packages with US-dollar prices and English descriptions compiled into the view model, replaced only by an empty list on a bare node; the Play list BillingManager queries (androidApp) and the StoreKit list (iosApp) are never joined to it, and on desktop the packages are drawn and a press answers \"In-app purchases not available on this platform\""
+    },
+    {
+     "id": "unlimited-offers-buy",
+     "card": "where no credit provider is configured (plan unlimited) nothing is billed, and the screen offers nothing to buy",
+     "code": "the packages and their Buy buttons are drawn, and a press answers with an English snackbar, \"You have unlimited credits (BYOK mode)\""
+    },
+    {
+     "id": "purchase-outcome-not-said",
+     "card": "a purchase the store or the redeem refused, and one whose redeem got no answer, are each a line on the page that says which (txt_billing_purchase_outcome): the store's no (nothing charged) and the redeem's no (charged, not credited) are told apart, and the one with no answer asks the balance again",
+     "code": "every purchase error is a transient snackbar of English built in code (\"Purchase failed: ...\", \"Verification failed: ...\"), with the store's no, the redeem's no and no answer told apart by nothing, so a payment taken and not credited reads \"Purchase failed\"; no failure asks the balance again; the success message is set and never drawn; a press while a purchase is out is ignored with nothing drawn, and on Android a purchase the store holds as pending sends no result, so every later Buy is ignored until it clears; on iOS a pending purchase is drawn as \"Purchase failed: Purchase pending approval\"; before the store opens, a press with no valid token answers \"Please sign in to make purchases\""
+    },
+    {
+     "id": "ios-paid-purchase-not-redeemed-again",
+     "card": "a purchase the store has taken and whose redeem was refused or got no answer is redeemed again, so money taken is not left without its credits (Android does it when the app resumes, BillingManager.processPendingPurchases from MainActivity.onResume)",
+     "code": "on iOS a transaction whose redeem failed (success false, a 401, a 5xx, no answer) is left unfinished (StoreKitManager.purchase finishes only on success), and the Transaction.updates listener, which StoreKit hands unfinished and later-approved (Ask to Buy) transactions on a later launch, only records the product id; nothing iterates Transaction.unfinished. So nothing in this app redeems it again, on this or a later launch: the payment is taken and, unless the first redeem landed unanswered, the credits are not added. Whether the billing service credits it from Apple's own server notifications is not visible from this repo"
+    },
+    {
+     "id": "row-tap-buys",
+     "card": "Buy is the one control that opens the store's sheet; a package's row is shown, not pressed",
+     "code": "the whole ProductCard is clickable and its tap does what Buy does"
+    },
+    {
+     "id": "renew-words-and-outcome",
+     "card": "while a renewal is out the banner says what this device is waiting for, on its platform; a renewal that did not renew is a line on the page (txt_billing_renew_outcome)",
+     "code": "the waiting line is auth.browser_signin.waiting (\"Finish signing in with Google in your browser\") on every platform, though on Android and iOS the renewal is the native picker and on iOS it is Apple's; how a renewal failed is a transient snackbar, and a cancelled sign-in draws nothing"
+    },
+    {
+     "id": "parts-untagged",
+     "card": "the balance block is state_billing_account and its value is its state; the free uses are stat_billing_free_uses, the plan txt_billing_plan, the package list state_billing_packages with a row row_billing_package.<id>; the outcome lines are txt_billing_purchase_outcome and txt_billing_renew_outcome; the banners' sentences are txt_billing_session_expired, txt_billing_stale_line and txt_billing_waiting",
+     "code": "none of these is tagged: the balance card carries only text_billing_balance, and the banners' sentences carry btn_ tags built from their buttons' (btn_billing_refresh_signin_text, _waiting)"
+    }
+   ],
    "flows": [
     {
      "name": "csd_056_billing_without_google",
@@ -5122,9 +5700,14 @@
    "where": "More › rules",
    "stage": "testable",
    "model": {
-    "kind": "none"
+    "kind": "checked",
+    "states": 454,
+    "parts": 0
    },
-   "cases": null,
+   "cases": {
+    "total": 5,
+    "tested": 0
+   },
    "gaps": [
     {
      "id": "custody-tier",
@@ -5135,6 +5718,31 @@
      "id": "holder-registration",
      "card": "there is no registration: a holder is seated only by a bundle that names its record",
      "code": "the client still has POST /v1/accord/holder, used for edition-1 nodes only"
+    },
+    {
+     "id": "provision-no-confirm",
+     "card": "the call signs the holder's own key record, whose CC cell (key:record attest) is confirmed, so Provision opens a confirm sheet that states the key id and the USB folder, and the sheet's confirm sends (§2.3; provisional while the cell's undo is gap)",
+     "code": "btn_provision_holder_submit calls viewModel.provision() at the press; no sheet stands in front of it"
+    },
+    {
+     "id": "provision-outcome-by-text",
+     "card": "a refusal is drawn as the node's answer; a call that got no answer (a timeout, a 5xx, no connection) is drawn as not known, apart from a refusal, and the token is read again",
+     "code": "every exception, a timeout included, goes through plainLanguageError, which picks the sentence by matching substrings of the message (no reason id: the 0.5.x node sends `{error}` with none), into the one provision_holder_error line; nothing is read again"
+    },
+    {
+     "id": "submit-disabled-no-reason",
+     "card": "a disabled Provision says which step is missing (the acknowledgement, the key id or the USB folder)",
+     "code": "the button greys out and draws no reason; the three sentences (mobile.provision_holder_err_ack, _err_key_id, _err_usb) are drawn only by provision(), which the disabled button never calls"
+    },
+    {
+     "id": "fips-toggle-while-busy",
+     "card": "the step-1 acknowledgement cannot be changed while the call is running",
+     "code": "the Checkbox has enabled = !busy, but its Row's testableClickable is a clickable with no enabled, so a tap on the row toggles the acknowledgement during the call"
+    },
+    {
+     "id": "token-banner-english",
+     "card": "the token banner on this screen says its state, the tries left and Re-check in the person's language, from the locale bundle",
+     "code": "YubiKeyStatusBanner (CSD-069's file, drawn here too) writes English literals: \"CHECKING YUBIKEY…\", \"NO YUBIKEY DETECTED\", \"YUBI DETECTED — FIPS COMPLIANT — …\", \"PIN tries: … PUK tries: …\", \"⚠ STALE HOST LIBRARY — UPGRADE REQUIRED\" and the \"Re-check\" label; only its two failure lines are localized"
     }
    ],
    "flows": [
@@ -5255,14 +5863,69 @@
    "where": "opens from Accord, More › rules",
    "stage": "building",
    "model": {
-    "kind": "none"
+    "kind": "checked",
+    "states": 5482,
+    "parts": 0
    },
-   "cases": null,
+   "cases": {
+    "total": 15,
+    "tested": 0
+   },
    "gaps": [
     {
      "id": "family-envelope-ceremony",
      "card": "obsolete on v62: no family envelope, no co-signed family, no assembled genesis",
      "code": "the client still calls genesis/envelope, genesis/assemble and family/cosign, for edition-1 nodes only; a v62 or unknown node gets the offline-ceremony note instead of the screen (AccordEditionGate)"
+    },
+    {
+     "id": "provision-no-confirm",
+     "card": "a provision has the token sign the holder's own key record, whose CC cell (key:record attest) is confirmed, so Provision opens a confirm sheet that states the key id and the USB folder, and the sheet's confirm sends (section 2.4; provisional while the cell's undo is gap)",
+     "code": "btn_ceremony_provision calls viewModel.provisionCurrent() at the press; no sheet stands in front of it"
+    },
+    {
+     "id": "assemble-no-confirm",
+     "card": "Assemble puts the founders' genesis at the federation, which widens, so it opens a confirm sheet and the sheet's confirm sends (section 2.4; the row's family is provisional)",
+     "code": "btn_ceremony_assemble calls viewModel.assemble() at the press; no sheet stands in front of it"
+    },
+    {
+     "id": "ceremony-outcome-by-text",
+     "card": "a refusal is drawn as the node's answer; a call that got no answer (a timeout, a 5xx, no connection) is drawn as not known, apart from a refusal, and something is read again (the token after a provision or a co-sign, the accord family after an assemble); the touch instruction is not left on screen once the call has ended",
+     "code": "every exception of provision, co-sign and assemble goes through plainLanguageError, which picks an English sentence by matching substrings of the message (the 0.5.x node sends `{error}` with no id; a 403 from the owner gate is told \"must run on the node's own host\"), into the one accord_ceremony_error line, and several of those sentences say \"node\" to the person; nothing is read again; while a provision runs its \"Provisioning … TOUCH your YubiKey\" instruction is the accord_ceremony_notice line, and a failed provision leaves it drawn beside the error; Assemble does not clear the last co-sign's notice, so it stays beside a failed assemble"
+    },
+    {
+     "id": "register-at-answer",
+     "card": "a write is sent at a press, with its own three outcomes drawn (CSD5.md section 4, L12 and the three outcomes); the blocks have no registration, because the screen has no press for it",
+     "code": "provisionCurrent() sends POST /v1/accord/holder from the provision's answer, swallows a refusal or no answer into the notice (\"registration deferred to verify\") and advances to the next slot either way"
+    },
+    {
+     "id": "last-slot-twice",
+     "card": "one roster row per slot (L1): a slot provisioned is not provisioned again",
+     "code": "after a failed or declined envelope the last slot's form comes back; provisioning it again appends a second ProvisionedKey for the same slot, so row_ceremony_slot_<label> is drawn twice and the holder touches the token again"
+    },
+    {
+     "id": "spinner-tag-twice",
+     "card": "one progress line, drawn once (L1)",
+     "code": "spinner_ceremony_step is drawn inside whichever button is busy; while the last co-sign runs with Assemble already offered, both the co-sign and the assemble buttons draw it, so the tag is on screen twice"
+    },
+    {
+     "id": "disabled-acts-pressable",
+     "card": "a disabled Provision, Co-sign or Assemble does nothing when pressed",
+     "code": "each Button has enabled, but its testableClickable has none, and that modifier's own clickable is then enabled (TestAutomation.kt), so a press, by pointer or through the automation tree, runs the handler; provisionCurrent() and cosignCurrent() then draw an English sentence in the error line (\"Enter the holder's name, a key ID, and the USB folder first.\")"
+    },
+    {
+     "id": "disabled-no-reason",
+     "card": "a disabled Provision, Co-sign or Assemble says why beside it (the keys named in section 2.4 acts: what is missing, or that a call is running)",
+     "code": "each button greys out and draws no reason of its own; the insert note above the Provision button is drawn whatever the state, and Assemble, disabled only while a call runs, says nothing"
+    },
+    {
+     "id": "ceremony-messages-english",
+     "card": "the step notices and the plain-language errors are localized by the screen, from a key plus the node's detail (the shape ProvisionAccordHolderViewModel uses, CSD-068 section 2.2)",
+     "code": "AccordCeremonyViewModel composes its notices and errors as English literals (\"Provisioning A1… TOUCH your YubiKey…\", the plainLanguageError sentences, \"Couldn't build the genesis envelope: …\")"
+    },
+    {
+     "id": "screen-english",
+     "card": "the touch prompt and the token banner say what they say in the person's language, from the locale bundle",
+     "code": "TouchYubiKeyPrompt draws \"👆 Touch your YubiKey now\" and its sentence as English literals; the token banner's state, tries and Re-check are literals too (CSD-068 token-banner-english, the same composable)"
     }
    ],
    "flows": [
@@ -5314,10 +5977,96 @@
    "where": "More › the record",
    "stage": "building",
    "model": {
-    "kind": "none"
+    "kind": "checked",
+    "states": 5234,
+    "parts": 0
    },
-   "cases": null,
-   "gaps": [],
+   "cases": {
+    "total": 14,
+    "tested": 0
+   },
+   "gaps": [
+    {
+     "id": "circle-filter-not-built",
+     "card": "CSD-149 section 2.7 places the record once, under More, as one list with the circle filter: the person narrows it to one circle",
+     "code": "the screen reads no circle and offers no circle to pick: AuditFilter holds severity, outcome, actor, eventType, limit and offset, and getAuditEntries sends no cohort, because no route takes one (CIRISAgent v3.0.13 routes/audit.py:862-881) and a node serves no record feed at all"
+    },
+    {
+     "id": "rows-kept-under-a-reread",
+     "card": "while the first page's read is out the list block is loading and no row is drawn (CSD/5 L3); each visit starts with nothing read",
+     "code": "updateFilter and refresh keep the rows already held while the new read is out, drawn under the new filter with a small spinner under them; the view model is the app's (CIRISApp.kt:1726-1728), so a second visit draws the last visit's rows before anything is asked"
+    },
+    {
+     "id": "rows-kept-after-a-failed-read",
+     "card": "a first page that failed is the error state and draws no row (CSD/5 L3)",
+     "code": "fetchAuditEntries keeps the rows held when the call throws, so the error block is drawn above rows from an earlier answer, and a filter whose read failed leaves the rows of the last one, with Load More"
+    },
+    {
+     "id": "drawn-before-the-first-read",
+     "card": "the stats bar is drawn once a page is listed (CSD/5 L4), and empty only after the AI assistant answered and listed nothing",
+     "code": "the stats bar is drawn whenever no read has failed, so \"Showing 0 entries\" is drawn before the first answer and over the spinner; and the initial state (no rows, not loading, no failure) draws the empty block for the frame before startPolling runs"
+    },
+    {
+     "id": "stale-answer-lands",
+     "card": "an answer to an older question is never drawn: a pick, Clear or Refresh lets go of the read that was out, the next page included (CSD/5 L11)",
+     "code": "fetchAuditEntries launches a new read for each change and cancels none, so the answer for an earlier filter can land after the one for the filter now picked and be drawn under it, and a next page that was out when the filter changed is added under the new filter's rows"
+    },
+    {
+     "id": "revisit-reads-from-offset",
+     "card": "each visit asks the first page",
+     "code": "startPolling asks with the filter it holds, offset included, and stopPolling resets nothing but its start flag: after Load More, leaving and coming back reads from the last page's offset and draws only those rows, with a count of them against the whole total"
+    },
+    {
+     "id": "filters-kept-across-visits",
+     "card": "each visit starts with the filters at All and the page size at 100",
+     "code": "the filter lives in the app's view model while the filter panel (showFilters) starts closed, so a second visit lists the last filter's entries with nothing on screen saying a filter is applied"
+    },
+    {
+     "id": "empty-blames-the-filters",
+     "card": "an empty answer says that nothing has happened here yet, and not that the reader should adjust filters (section 2.1, csd:states)",
+     "code": "the empty block draws \"No audit entries found\" and \"Try adjusting the filters\" (audit_try_filters) on every empty answer, a filter applied or not"
+    },
+    {
+     "id": "refusals-drawn-as-failed",
+     "card": "the AI assistant's no is the list's refused state, each with its own sentence: the owner's stop (423, detail.kind stopped_by_owner) with notice.stop.text; a 401 with auth.not_signed_in or auth.session_expired; the rate limiter's 429 with a sentence the bundle does not hold yet",
+     "code": "getAuditEntries throws on every status but 2xx with the status alone in the message and never reads the body, so each of them is drawn as a read that failed: \"Couldn't read this\", with \"API error: HTTP 423\" (or 401, or 429) under it"
+    },
+    {
+     "id": "refresh-off-without-reason",
+     "card": "Refresh is off while a read is out, and says why (mobile.state_loading)",
+     "code": "the refresh IconButton is disabled while isLoading and draws no reason, and its testableClickable is not given enabled, so a driven press of btn_audit_refresh asks again while a read is out"
+    },
+    {
+     "id": "chain-shown-without-verification",
+     "card": "the hash chain is drawn with its verification, or not drawn (section 2, section 5 acceptance 2)",
+     "code": "an open row draws the first 24 characters of hash_chain under \"Hash Chain\" whether or not an Integrity line is drawn beside it: when the entry's integrity_valid is true and the answer does not carry integrity_checked: true, auditIntegrity reads it as UNSAID and no Integrity line is drawn, so the chain line stands with no verdict (against CIRISAgent v3.0.13, which sends no integrity_checked, every chained row whose integrity_valid is true); and POST /v1/audit/verify/{entry_id} is not called"
+    },
+    {
+     "id": "next-page-failure-drawn-as-page-failure",
+     "card": "the next page has its own block under the rows (state_audit_next_page): loading while it is out, then error, refused or not_on_this_node, the rows held staying drawn",
+     "code": "loadMore shares fetchAuditEntries' failure: a next page that fails sets the page's readFailure, so the whole page's error block is drawn above the rows held and the stats bar is hidden; the spinner drawn while it is out has no tag"
+    },
+    {
+     "id": "row-tag-not-unique",
+     "card": "each row is keyed by its entry's id, so two rows never share a tag (CSD/5 L1)",
+     "code": "a row's tag keys on the first 8 characters of the id, and the AI assistant's ids mostly begin audit_: a chain row it has no event id for is audit_<timestamp>_<actor> (routes/audit.py:631), so every such row is tagged item_audit_entry_audit_20, and a row from the graph is audit_<entry_id> or audit_<action>_<entry_id> (logic/services/graph/audit_service/service.py:434, :1171, :1746), so at most two characters of its own reach the tag; rows share tags (read from source). A row a later page repeats (section 7) shares even the whole id, so a press opens both"
+    },
+    {
+     "id": "words-built-in-code",
+     "card": "every word the screen draws is in the person's language, from the bundle",
+     "code": "the total is \"of N total\", English built in code; the open row's label \"Storage\" is a literal; the row's summary is prefixed \"Questions:\", \"Tool:\" or \"Deferred:\" in English (AuditEntryData.summaryLine); the context block's labels are English (formatContextJson); the outcome badge draws the wire word (success, failure, unknown); and the filter toggle's \"Hide Filters\" is two bundle words joined in English order"
+    },
+    {
+     "id": "time-drawn-as-sent",
+     "card": "a row's time is drawn in the person's own time and language (\"4 Sep, 11:02\", csd:shows)",
+     "code": "formattedDate and formattedTime cut the ISO string the AI assistant sent at the T and the dot: the date is drawn as 2026-09-04 and the time as 11:02:19 on the AI assistant's UTC clock (timestamp.isoformat(), routes/audit.py:69-71), not this device's, with nothing saying so"
+    },
+    {
+     "id": "back-never-drawn",
+     "card": "the screen draws no back arrow of its own; the shell's arrow leaves it",
+     "code": "AuditScreen passes a back IconButton tagged btn_audit_back as navigationIcon, which ScreenTopBar drops inside the shell, and the shell wraps this screen: the button is never drawn"
+    }
+   ],
    "flows": [],
    "proof": {
     "linux": null,
@@ -5918,10 +6667,56 @@
    "where": "opens from Login, before the shell",
    "stage": "building",
    "model": {
-    "kind": "none"
+    "kind": "checked",
+    "states": 797,
+    "parts": 0
    },
-   "cases": null,
-   "gaps": [],
+   "cases": {
+    "total": 17,
+    "tested": 0
+   },
+   "gaps": [
+    {
+     "id": "no-back-in-shell",
+     "card": "Back returns to where the catch-up was called from (`back`), on every window",
+     "code": "the arrow is ScreenTopBar's navigationIcon, drawn only on a window that is not compact (AddFederationIdScreen.kt:150-162), and inside the shell ScreenTopBar draws no navigationIcon (ui/shell/ScreenTopBar.kt:84-106). This screen is always drawn inside the shell (CIRISApp.kt:2601-2605), and the shell draws no back for it either: AddFederationId is under no destination (ShellDestination.kt:74-76), so destinationsBack is null and CIRISApp's legacy back map does not name it. The only way back is the system back (CIRISApp.kt:579); otherwise a destination, which goes elsewhere"
+    },
+    {
+     "id": "root-sends-a-body",
+     "card": "the re-root is sent with no body, so the node signs the binding with the key the mint made active (`root`)",
+     "code": "upgradeOwnerToFedId sends \"{}\" (CIRISApiClient.kt:4708-4711). CIRISServer v0.7.5 reads any body that is not all whitespace as a staged binding (src/claim_remote.rs:1171-1172), and \"{}\" lacks its required node_key_id, cohort_scope and owner_binding (StagedOwnerBinding, :1313-1326), so every re-root is refused 400 upgrade_owner.bad_request (:1193-1200) after the owner gate passes, and after the mint has already made a key and made it the active one. The chain stops there; the screen draws the refusal as exception text; the node still reads no owner binding, so Manage Nodes keeps offering the entry (and, when the catch-up opened the screen, its latch is set, so it is not offered again this launch); a second try under the same name is refused self_identity.alias_held (section 6, question 3). No legacy-owned node can finish this screen at v0.7.5. Read from source, not observed on a node"
+    },
+    {
+     "id": "error-carried-in",
+     "card": "the error lines are this screen's: what the make or the re-root came to, after its confirm (`error`, `unknown`)",
+     "code": "the block draws NodeSwitcherViewModel.error, which the view model shares with Manage Nodes and sets for a failed switch or USB save or restore (NodeSwitcherViewModel.kt:334, :370, :504, :540, :554). The screen does not clear it when it opens, so an error left on Manage Nodes is drawn here as if this screen's write had failed, until the next confirm clears it (:603)"
+    },
+    {
+     "id": "outcome-drawn-as-text",
+     "card": "a refusal is said by the node's reason id (`error`), and no answer is said as not known, with the owned-nodes list read again (`unknown`): one block each, never one as the other",
+     "code": "both are one block, \"Couldn't upgrade this account to a Fed ID: <exception message>\" (NodeSwitcherViewModel.kt:657-660): the node's English for a refusal (NodeRefusal.detail, or the raw body for the re-root, CIRISApiClient.kt:4718-4722), a transport error for no answer, and no read is asked again. The reason id is dropped where the node sends one (self_identity.alias_held, auth.loopback_only), and the owner gates and the re-root send none"
+    },
+    {
+     "id": "announce-outcome-not-here",
+     "card": "an announce that did not land is said on this screen, beside the ID it did add (`notice`, `notice_unknown`), and the person leaves by Back",
+     "code": "the screen leaves on onDone whenever the error is null (AddFederationIdScreen.kt:134-142); the line goes to NodeSwitcherViewModel._notice (:636-637), which only Manage Nodes draws, so from the catch-up and from Login a half-done upgrade says nothing; no answer and a refusal are one sentence with the exception text"
+    },
+    {
+     "id": "announce-live-while-running",
+     "card": "while the chain runs the switch is not offered: what is signed is the answer the confirm stated",
+     "code": "AnnounceDecisionCard takes no enabled and the screen passes none, so the switch stays live while upgradeInProgress; upgradeToFedId took the answer at the press (AddFederationIdScreen.kt:326), so a switch flipped mid-run is drawn and is not what is signed"
+    },
+    {
+     "id": "name-sink-live-while-running",
+     "card": "while the chain runs the name is not offered (`name` is present only when not running)",
+     "code": "the field is greyed (enabled = !inProgress, AddFederationIdScreen.kt:225), but its /input sink writes the name whatever inProgress is (:124-131), so a driven /input mid-run changes the drawn name; upgradeToFedId took the name at the press (:326), so what is drawn is not what is signed. A person cannot type into the greyed field; the test path can"
+    },
+    {
+     "id": "fact-old-root-superseded",
+     "card": "the confirm's second fact says what the node does: a new owner binding at `self` beside the ROOT account and its login, which stay (section 1); nothing is superseded",
+     "code": "both of its sentences end \"The old root is superseded, not restored.\" (en.json mobile.add_fedid_fact_changes_private and _announced): the re-root writes no row it replaces (CIRISServer v0.7.5 src/claim_remote.rs:1138-1149), and CC's table offers the binding a withdraw (ownership authorize, undo via withdraw), so \"not restored\" says more than the table"
+    }
+   ],
    "flows": [],
    "proof": {
     "linux": null,
@@ -5935,14 +6730,70 @@
    "id": "CSD-087",
    "title": "Verify an agent build (the surface shipped ahead of its API)",
    "file": "FSD/CSD/CSD-087-verify-agent.md",
-   "group": "more",
-   "where": "opens from ManageNodes, More › this device",
+   "group": "me",
+   "where": "opens from CSD-132, Me › my devices",
    "stage": "building",
    "model": {
-    "kind": "none"
+    "kind": "checked",
+    "states": 12,
+    "parts": 0
    },
-   "cases": null,
-   "gaps": [],
+   "cases": {
+    "total": 6,
+    "tested": 0
+   },
+   "gaps": [
+    {
+     "id": "registry-lookup-not-served",
+     "card": "a node that declares registry:lookup serves GET /v1/registry/lookup, and the lookup read answers with a record or with no record",
+     "code": "the client asks it (lookupAgentHash), and no host serves it: CIRISServer v0.7.5 mounts no such route and CIRISAgent v3.0.13 has none to forward to, so the lookup's only answer is a bare 404 (`lookup.answer = not_served`). A node can still declare the capability (any conferred namespaced role reaches the list), so the form can be drawn against a node that cannot answer it"
+    },
+    {
+     "id": "states-not-said",
+     "card": "the declaration and the lookup each say which state they are in, on state_verify_declared and state_verify_lookup (the states of the `declared` and `lookup` blocks of section 2.1), each with the state as its value",
+     "code": "no tag carries either state: card_verify_capability is drawn for every answer but the capability, with no value, so a flow cannot tell no answer from null from an older node; card_verify_result has no value, and nothing is drawn while a check is out"
+    },
+    {
+     "id": "unanswered-drawn-as-unreachable",
+     "card": "until the declaration is answered the notice says it is being asked (CSD/5 L3), and a re-ask (Check again, or the backoff) drops the last answer while it is out",
+     "code": "the app's probe starts as NodeCapabilities.UNREACHABLE, so before the first answer the notice says this device did not answer (mobile.verify_unreachable_*) and offers Check again; and every re-ask leaves the last answer drawn until the next one lands"
+    },
+    {
+     "id": "probe-answer-is-the-apps",
+     "card": "as modelled, the declaration is asked when the screen opens (`caps = idle`, then the probe)",
+     "code": "the declaration is the app's: asked at launch, on a node switch and until answered, and kept per node URL, so the screen opens on the last answer for this device. That is right for one question about one device; CSD/5 has no way to write a read the shell holds before a screen opens"
+    },
+    {
+     "id": "not-served-drawn-as-no-answer",
+     "card": "a 404 from the lookup is the node saying it does not serve it (`not_on_this_node`), drawn with the notice's words for that fact (mobile.verify_absent_title); a 429 from the AI assistant's rate limiter is its no (`refused`, keyed on error: rate_limit_exceeded), drawn as wait and check again (a sentence the bundle does not hold yet); only no answer is drawn as a check that could not be made",
+     "code": "lookupAgentHash turns every non-2xx into Unavailable(\"the node answered HTTP 404\", or 429) without reading the body, and the card draws it as \"Could not check\" and \"the registry did not answer\" (mobile.verify_unavailable_*), with that English reason appended"
+    },
+    {
+     "id": "resubmit-keeps-old-answer",
+     "card": "pressing Check drops the last answer while the new check is out (CSD/5 L3)",
+     "code": "submit sets inFlight and launches without clearing `result`, so pressing Check again on the same hash leaves the last verdict drawn until the new one lands"
+    },
+    {
+     "id": "edit-while-checking-waits",
+     "card": "editing the hash while a check is out lets that check go: its answer is dropped and Check is enabled for the new hash",
+     "code": "the edit clears the result, but inFlight stays set until the old check returns (up to its 10 s timeout), so Check stays disabled for the new hash; the old answer is then discarded"
+    },
+    {
+     "id": "submit-reason-not-drawn",
+     "card": "Check, disabled, says why: a build hash is needed, or a check is out (mobile.common_required stands in; the bundle has no sentence for either)",
+     "code": "the button is disabled with no words"
+    },
+    {
+     "id": "words-built-in-code",
+     "card": "every word the screen draws is in the person's language, from the bundle, and says \"this device\", not \"node\" (the registry's raw status token excepted: it is the registry's, drawn as sent)",
+     "code": "a record's date is drawn as the English \"registered <date>\", and Unavailable's reasons are English sentences built in CIRISApiClient (\"the node answered HTTP 404\", \"the node answered about a different build than the one asked about\", \"the node returned a record without the hash it verified\", or an exception's own message), appended to the bundle's sentence"
+    },
+    {
+     "id": "back-ignores-entry",
+     "card": "Back returns to the screen that opened this one: Manage nodes (CSD-035), or AI assistants you own (CSD-132)",
+     "code": "Back, and the shell's back, always go to Manage nodes, so a person who pressed Check its build on My devices lands on a screen under More they did not come from"
+    }
+   ],
    "flows": [
     {
      "name": "csd_087_verify_agent",
@@ -6129,10 +6980,71 @@
    "where": "People › contacts",
    "stage": "testable",
    "model": {
-    "kind": "none"
+    "kind": "checked",
+    "states": 160216,
+    "parts": 0
    },
-   "cases": null,
-   "gaps": [],
+   "cases": {
+    "total": 34,
+    "tested": 0
+   },
+   "gaps": [
+    {
+     "id": "announce-unconfirmed",
+     "card": "Make this device reachable opens a confirm that says what it does, and only its confirm sends POST /v1/federation/announce: the owner signs a new owner binding of this device at federation (an `ownership` authorize beside the `self` binding, which widens), and the person's device occurrence follows at federation (`identity:occurrence` attest, confirmed always)",
+     "code": "the button sends the announce at the press (onMakeReachable, ContactsViewModel.makeThisDeviceReachable), with no sheet in front of it"
+    },
+    {
+     "id": "made-reachable-promises-next-boot",
+     "card": "a done announce is said as what the node did (the ownership of this device is stated to the whole federation) and that this device does not yet go in a code; nothing is promised at the next start, because on v0.7.5 the mesh reads the kept first-run choice and not net.announce_ownership (CIRISServer#1059)",
+     "code": "the done line is mobile.contact_code_made_reachable, \"This device is reachable now. Its network address is announced the next time CIRIS starts on it.\", and the card under it still says none of your devices is reachable"
+    },
+    {
+     "id": "reach-outcome-not-told-apart",
+     "card": "an announce the node refused is said by its reason id, and one that got no answer says it is not known whether this device was made reachable: two lines, never one under the other's tag and never in an exception's words",
+     "code": "every failure, a refusal or no answer, draws \"Could not make this device reachable.\" followed by the exception's own English, under text_contact_code_reachable_status. The bundle has no English for the node's two ids, federation.announce_refused and federation.announce_failed (the rest of the route's refusals carry none, CIRISServer#1058)"
+    },
+    {
+     "id": "announce-no-reread",
+     "card": "an announce that got no answer asks GET /v1/federation/people/{fed_id}/nodes with the owner's key and says whether this node's key is in it (the owner binding is at federation) or not; 501 federation.people_nodes_not_in_62 and 503 federation.people_nodes_unavailable are said as not known",
+     "code": "no answer, like a refusal, sets the status to failed and reads nothing again; the client has no call to /v1/federation/people/{fed_id}/nodes"
+    },
+    {
+     "id": "code-failure-shows-exception",
+     "card": "a code read that got no answer draws \"No answer came back for your contact code. Close this and try again.\" and nothing else; a refused read is its own state, with the node's reason by its id",
+     "code": "after a read with no answer the block's detail is the exception's own English (loadContactCode, and recoverFromStalePicker when its re-read gets no answer); a refusal draws the node's own English (its `error` or `detail`: key ids, an encoder token) under its id; a refusal and no answer are both drawn under contact_code_error"
+    },
+    {
+     "id": "own-name-not-by-outcome",
+     "card": "the name line says loading until the name read answers, \"No name yet\" only when the node answered with no name, the node's refusal by its id, and \"could not be read\" only when no answer came",
+     "code": "before the read answers the line already says \"No name yet\" (a name of null and no failure), and a refusal and no answer both say \"Your name could not be read from this device.\""
+    },
+    {
+     "id": "own-block-holds-last-answer",
+     "card": "each opening of the card reads the name and both codes afresh, and nothing of an earlier answer is drawn while they are out or after one fails",
+     "code": "OwnIdentityViewModel is the app's, shared with Devices & keys (CSD-037): a later opening draws the last name, key and codes while the new reads are out, and keeps them when a read fails (a failed name read keeps name and keyId; a failed code read keeps the old code, which Copy long code still copies); the rename is kept too, so a field left open, or the last outcome line, is drawn again on the next opening or on Devices & keys"
+    },
+    {
+     "id": "announce-reopens-closed-card",
+     "card": "Close leaves the card: an announce still out when it closes changes nothing on People, and the card stays closed",
+     "code": "closeContactCode resets the status but does not orphan the announce; when it answers, makeThisDeviceReachable sets Done and calls loadContactCode, which sets the code Loading and so draws the card again over People (its only check is the session epoch)"
+    },
+    {
+     "id": "rename-no-reread",
+     "card": "a rename that got no answer reads the name again and draws what the node holds, beside the line that says it is not known whether the name changed",
+     "code": "no answer draws \"No answer came back, so your name may not have changed. Try again.\" and reads nothing"
+    },
+    {
+     "id": "rename-save-no-reason",
+     "card": "Save name, disabled while the field is blank or still holds the current name, draws why",
+     "code": "the button is disabled and draws no reason; the bundle has no sentence for it, and the card names names.not_a_name, the closest key"
+    },
+    {
+     "id": "rename-cancel-tag-twice",
+     "card": "the field's Cancel and the confirm's Cancel are two controls with two tags",
+     "code": "the field's Cancel is tagged btn_own_id_rename_cancel, and the ConfirmSheet with tagPrefix own_id_rename tags its Cancel btn_own_id_rename_cancel too; while the sheet is open both are drawn under one tag"
+    }
+   ],
    "flows": [
     {
      "name": "csd_092_share_contact_code",
@@ -6389,10 +7301,96 @@
    "where": "People › the household's page",
    "stage": "building",
    "model": {
-    "kind": "none"
+    "kind": "checked",
+    "states": 400068,
+    "parts": 0
    },
-   "cases": null,
-   "gaps": [],
+   "cases": {
+    "total": 60,
+    "tested": 0
+   },
+   "gaps": [
+    {
+     "id": "hub-not-reached",
+     "card": "the household is the household's page on People (CSD-149 section 2.7), reached from its row on People like every group's page (CSD-103 section 1)",
+     "code": "no press of the shell reaches Screen.LayerFamily: People draws no household row (GET /v1/communities lists none, CSD-103 gap households-on-this-page), and the one way in is the roster's Go to Rules, whose own screen nothing reaches (CSD-101)"
+    },
+    {
+     "id": "create-unconfirmed",
+     "card": "forming a household is a group:roster attest, which CC confirms at every scope: Form it opens the three facts (which household, what changes, who signs) and the node is asked only from its confirm (section 2.3, the sheet create_sheet)",
+     "code": "Form it sends POST /v1/families from the button; there is no sheet"
+    },
+    {
+     "id": "leave-confirmed",
+     "card": "leaving is the person's own resignation and a way out (membership:{stage} attest at stage resignation, the pinned cell confirm false): one step, no sheet (section 2.3, the act leave)",
+     "code": "Leave opens the three-fact sheet (HouseholdAct.Leave through HouseholdsViewModel.request and HouseholdConfirm) and sends from its confirm"
+    },
+    {
+     "id": "propose-dissolve-confirmed",
+     "card": "proposing a dissolve in a household that counts signatures (POST /v1/families/{family_id}/changes/envelope) signs no row and keeps nothing on the node: one press, and the confirm is on the signature (CIRISClient#602; section 2.3, the act dissolve_propose)",
+     "code": "Dissolve opens the three-fact sheet whatever the rule, and confirmHouseholdAct sends the proposal from its confirm (ActRoute.PROPOSE); the signature that follows is one press (gap sign-unconfirmed), so today this sheet is the only confirm before it: the fix moves the confirm to Sign first"
+    },
+    {
+     "id": "sign-unconfirmed",
+     "card": "signing an add or a removal signs the widening or the removal row (v0.5.255 family_rows, cosign): Sign it opens the three facts first (section 2.3, the sheets sign_add_sheet and sign_remove_sheet; CIRISClient#602)",
+     "code": "Sign it calls HouseholdsViewModel.sign at the press, whatever the change"
+    },
+    {
+     "id": "apply-unconfirmed",
+     "card": "making an add or a removal writes the widening or the removal, the assembler's own pen signing it: Make the change opens the three facts first (section 2.3, the sheets apply_add_sheet and apply_remove_sheet)",
+     "code": "Make the change calls HouseholdsViewModel.apply at the press, whatever the change"
+    },
+    {
+     "id": "disabled-says-nothing",
+     "card": "a control that is drawn and disabled says why: Form it with no name (family.name_empty), Make the change before enough have signed (family.quorum_pending), Open it with nothing pasted (households.change_paste_hint) (section 2.3, the acts create_submit, apply_*, import)",
+     "code": "the three buttons are drawn disabled with no sentence beside them"
+    },
+    {
+     "id": "row-signatures-dropped",
+     "card": "a change is carried with every signer's signatures as the node gave them, the threshold signature and the signatures over the rows the change writes (row_signatures, CIRISServer#908, persist v49 on 0.5.218), and Make the change sends them back, so the node can count a co-signed row (section 2.2)",
+     "code": "FamilySignatureDto keeps member_id and the two threshold signatures only; the cosign answer's row_signatures are dropped on decode, and the carried text, the next cosign and the assemble send signatures without them. At the assemble the node then finds no other signer's scrub over the row (roster_rows.rs cosignatures_for :62-86 reads only row_signatures), so the widening or removal carries the assembler's signature alone, which persist judges by the household's rule (family_api.rs :2182-2190, :2262-2267, :2288-2295): under any rule that counts signatures (a strict majority of two or more members needs at least two) the add, the removal and the role change are refused, the removal and the role change only after the record's supersede was written (:2244-2250). A dissolve signs no row and is unaffected. Read from source at CIRISServer v0.5.255, not observed on a node"
+    },
+    {
+     "id": "hub-limits-said-on-every-node",
+     "card": "the limits sentence is said only where it holds, a node that adds directly (0.5.216 and 0.5.217, section 3.2), which GET /v1/self/invites answering an id-less 404 tells (section 2.3, the FieldRow limits)",
+     "code": "the household card draws households.limits under every household, on a node that carries invitations too, where a new member and a new role do reach the other members and someone removed can be added back"
+    },
+    {
+     "id": "messages-carried-from-the-roster",
+     "card": "the hub opens with no message: the notice and the refusal it draws are what this screen's last act came to (section 2.3, the local result)",
+     "code": "the hub shares HouseholdsViewModel with the roster (CSD-101) and does not clear its notice or refusal when it opens, so what the roster's last act came to (\"Invitation sent\", \"Removed.\", a refusal) is drawn on the hub"
+    },
+    {
+     "id": "households-not-asked-drawn-as-loading",
+     "card": "before the households are asked for, the list is in its own idle state; loading is only while a read is in flight (CSD/5 L3)",
+     "code": "HouseholdsViewModel starts its list as HouseholdsLoad.Loading, so households_loading is drawn before anything is asked"
+    },
+    {
+     "id": "hub-reread-keeps-list",
+     "card": "asking again drops the last answer first (CSD5.md section 6): a re-read of the households, from Refresh or after an act, draws loading until the node answers",
+     "code": "reload sets Loading only when no list is held, so the old household, Leave and Dissolve included, stays drawn under a re-read"
+    },
+    {
+     "id": "hub-read-no-answer-as-refusal",
+     "card": "a households read that got no answer (nothing came back, or a 5xx with no reason id) is the failed read, error; refused is the node's answer with its reason id (section 2.3, the read families)",
+     "code": "reload takes every NodeRefusal but an id-less 404 and families.not_in_0_6 as the node's refusal, so a 502 with no id is drawn as \"This device wouldn't list your households.\""
+    },
+    {
+     "id": "hub-read-failure-no-retry",
+     "card": "a households read that failed or was refused offers Try again, which asks it again (section 2.3, the act retry)",
+     "code": "HouseholdsFailure draws the StateBlock with no action: the failed read says \"Try refreshing\" and nothing on the hub refreshes, since the switcher and its Refresh are drawn only once the list answered"
+    },
+    {
+     "id": "hub-edition-unknown-drawn-as-loading",
+     "card": "a node whose conformance answer names an edition this app does not know is its own end of the door, unknown, with a sentence saying so (section 2.3, the StateBlock door)",
+     "code": "reload draws HouseholdsLoad.Loading for an edition that is neither one nor two from a node that answered, and asks nothing, so households_loading spins with no end"
+    },
+    {
+     "id": "hub-edition-pending-drawn-as-error",
+     "card": "while the app's probe of the edition waits for its first answer the door draws loading; error is only a probe that got no answer (section 2.3, the StateBlock door)",
+     "code": "the app's node capabilities start as NodeCapabilities.UNREACHABLE, the value a failed probe leaves, so before the first answer the hub draws \"Couldn't read this\" (households_error)"
+    }
+   ],
    "flows": [
     {
      "name": "csd_100_household",
@@ -6755,12 +7753,17 @@
    "title": "This device's trust root (the Accord card's detail: posture, adopt a seed, un-trust)",
    "file": "FSD/CSD/CSD-105-trust-root.md",
    "group": "more",
-   "where": "opens from Accord, More › rules",
+   "where": "opens from CSD-067, More › rules",
    "stage": "building",
    "model": {
-    "kind": "none"
+    "kind": "checked",
+    "states": 881336,
+    "parts": 0
    },
-   "cases": null,
+   "cases": {
+    "total": 18,
+    "tested": 0
+   },
    "gaps": [
     {
      "id": "charter-quorum",
@@ -6781,6 +7784,51 @@
      "id": "lineage-head-unread",
      "card": "the lineage head is read before attaching (CC 3.2 T4a / T6); GET /v1/trust-root/lineage-head serves the head chain since 0.7.5",
      "code": "no client method reads GET /v1/trust-root/lineage-head; the import attaches with no head"
+    },
+    {
+     "id": "listing-wire-shape",
+     "card": "the listing is read in the shape CIRISServer v0.7.5 sends: {owner, roots[{root, bundle, owner_accepts}], entrenched, banner, held, valid, has_head, forks, other_roots, statements} (src/trust_root_api.rs:63-101); a root is named by `root` and its acceptance is `owner_accepts`",
+     "code": "TrustRootListingDto reads posture and roots[{root_key_id, root_kind, accepted, verdict}] (the 0.5 shape), so on v0.7.5 the posture reads as a state this app does not know, every root is drawn with a blank id and every line of it as not said, Un-trust is offered on every root, and it sends DELETE /v1/trust-root/ with an empty id, which no route of the node matches: the node passes it to the AI assistant or answers a bare 404 (src/compose.rs:1612-1626), drawn as trust_root_untrust_not_on_this_node, and nothing is withdrawn"
+    },
+    {
+     "id": "loopback-refusal-unread",
+     "card": "off this device the answer is the loopback sentence (trust_root_loopback_only), a fact about place, never the generic refusal block; v0.7.5 answers 403 {reason_id: auth.loopback_only} (src/auth/loopback.rs require_loopback, src/auth/refusal.rs:67-71)",
+     "code": "trustRootFailure maps a 403 to LoopbackOnly only when reason_id is absent or trust_root.loopback_required, so the v0.7.5 refusal is drawn as an unnamed refusal under trust_root_error and the loopback block is never drawn"
+    },
+    {
+     "id": "import-wire-shape",
+     "card": "adopting sends what the v0.7.5 door reads, {statements: [hex]} or {statements_base64: [...]} (src/trust_root_api.rs:114-152), and reads {placed, entrenched, banner} (:154-161); fact 2 of the confirm names the root the statements found",
+     "code": "importTrustRoot sends {bundle, allegiance_from?}, which v0.7.5 reads as no statements and refuses 400 trust_root.malformed_body (:150-151) every time; TrustRootImportResult reads installed/accepted, which v0.7.5 does not send; seedCharterRoot looks for a genesis-charter attestation a v62 seed does not carry"
+    },
+    {
+     "id": "served-bundle-frozen",
+     "card": "the seed card shows the genesis this device runs on, for the out-of-band compare of its object id (section 1.1): on v0.7.5 GET /v1/trust-root/lineage-head answers that id as `genesis`, with the head and the lineage's family_key_id (src/trust_root_api.rs:265-322, :371), and GET /v1/trust-root/statements serves the statements themselves (serve_bundle :234-247, :369)",
+     "code": "getTrustRootBundle reads GET /v1/trust-root/bundle, which v0.7.5 answers with the frozen v4 registry body for old Verify releases, the same bytes on every node (:325-334, :375). Its served_by is an object ({node_key_id, accepts_this_root}) where TrustRootBundleDto reads a string, so the decode throws and servedBundleRead(e) draws no seed card at all (TrustRoot.kt:126-128); were it read, its fingerprint would be the v4 registry's, not this device's genesis"
+    },
+    {
+     "id": "untrust-behind-confirm",
+     "card": "withdrawing this device's acceptance takes one step: the row is trust:{job}:{version} withdraw, whose pinned confirm cell is false (a way out, L6)",
+     "code": "Un-trust opens a destructive ConfirmSheet (sheet_trust_root_untrust) and sends only from its confirm"
+    },
+    {
+     "id": "refusal-ids-unread",
+     "card": "each refusal v0.7.5 sends has its own sentence: trust_root.genesis_unreadable, trust_root.malformed_body, trust_root.import_refused, trust_root.withdraw_failed, trust_root.no_root, auth.loopback_only",
+     "code": "trustRootRefusalKey knows only the 0.5 ids, so genesis_unreadable, malformed_body and import_refused are drawn as This device refused ({id})"
+    },
+    {
+     "id": "untrust-copy-way-back",
+     "card": "no copy promises a way back this screen does not offer: on v0.7.5 an import writes no acceptance (src/trust_root_api.rs:153-161) and no other route this screen reaches writes one (section 2.2)",
+     "code": "mobile.trust_root_untrust_signs tells the person that adopting the seed again restores trust"
+    },
+    {
+     "id": "adopt-copy-acceptance",
+     "card": "the adopt confirm says who signs what the import writes: on v0.7.5 the import places the holders' signed genesis statements and this device signs nothing (src/trust_root_api.rs:153-161)",
+     "code": "mobile.trust_root_import_signs says this device writes its own acceptance, and the owner's too"
+    },
+    {
+     "id": "adopt-copy-trusts",
+     "card": "fact 2 of the adopt confirm says what the import changes: on v0.7.5 it places a bundle of a lineage this device already holds (a later bundle, or the one in force again) and makes no root trusted; a first bundle of any other lineage is refused, since the route passes the door no anchor (src/trust_root_api.rs:123-128, :153)",
+     "code": "mobile.trust_root_import_what says \"It will trust {root}, and every trace:* row it serves will rest on that root\", and mobile.trust_root_import_what_unknown says it will trust the root the charter names"
     }
    ],
    "flows": [
@@ -6807,7 +7855,7 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 24178,
+    "states": 24102,
     "parts": 0
    },
    "cases": {
@@ -6819,6 +7867,16 @@
      "id": "decline-confirmed",
      "card": "declining an invitation is a way out and takes one step (CC 4.5.13, 2026-12-02; the pinned cell is confirm false at stage decline); only accepting is confirmed",
      "code": "Decline opens AnswerConfirm with three facts and a Decline button, as Accept does: request() asks a confirm whatever the answer (the draft fence above has the block)"
+    },
+    {
+     "id": "seat-propose-confirmed",
+     "card": "Propose adding, on an accepted row of a household that counts signatures, sends the envelope request (POST /v1/families/{family_id}/changes/envelope {action: add}) at the press: it signs no row and the node keeps nothing, so it is one step, and the confirm is on the widening's signature, CSD-100's Sign (CIRISClient#602; section 2.1, the act seat)",
+     "code": "Propose adding asks HouseholdsViewModel.request(HouseholdAct.Add), which opens the roster's three-fact sheet, and confirmMemberAct sends the envelope from its confirm (ActRoute.PROPOSE; the draft fence above has the block). The same path is CSD-101's gap propose-confirmed; Sign on the hub is one press today (CSD-100 gap sign-unconfirmed), so the fix moves the confirm to Sign first"
+    },
+    {
+     "id": "household-inbox-not-reached",
+     "card": "an invitation to a household is drawn where the person invited can reach it, as a community's is: in Waiting for you at the top of Chats and at its permanent home, People, on that group's page (CSD-149 section 2.5)",
+     "code": "only HouseholdPanel draws the inbox's family rows (InvitationsInbox(..., KIND_FAMILY)); only the LayerFamily arm of CIRISApp.kt composes HouseholdPanel, and no press of the shell reaches that arm (LayerFamily and HouseholdMembers open only each other; CSD-100 gap hub-not-reached). The other inboxes (Chats, ChatsScreen.kt, which a person reaches; the community hubs, CommunitiesScreens.kt) pass KIND_COMMUNITY, and inboxFor keeps only that kind, so a household invitation is drawn nowhere reachable"
     },
     {
      "id": "withdraw-confirmed",

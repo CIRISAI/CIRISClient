@@ -154,7 +154,8 @@ screen being two; `state_call_alone` while nobody else is there; `btn_call_mute`
 in words (`state_call_refused`). After leaving, `state_call_left` says why, with
 `btn_call_rejoin` unless this person was removed; each other member who left has a line
 (`row_call_departed_<member>`). No microphone or speaker once in the call:
-`txt_call_audio_unavailable`. Leaving the screen while joining or joined keeps the call,
+`txt_call_audio_unavailable`, with Try again ("A camera or a microphone that does not
+start", below). Leaving the screen while joining or joined keeps the call,
 which is then the call bar on every other screen (§2.3, CIRISClient#500). On a phone the app
 going to the background leaves the call, from any screen; on a desktop a window losing focus or
 being minimised does not (`ActiveCalls.backgroundLeavesCall`, CIRISClient#584).
@@ -189,6 +190,48 @@ picture. Found on Eric's first real call (2026-11-26): no route to the other nod
 sent nothing. Tiles are named from the join answer's `attendee_people` (each node's owner,
 through contacts), not "Someone". Turning the camera back on opens it again
 (a browser may ask again), and the first frame sent is a keyframe.
+
+**A camera or a microphone that does not start says so, with Try again (CIRISClient#633).**
+A call on a Linux desktop had its camera held by another program
+(`/dev/video0: Device or resource busy`): the log said so, and the screen said only that
+video "isn't available on this device yet", with no way to ask again (`btn_call_camera`
+is not drawn while there is no camera). The line is the same one, `txt_call_video_unavailable`,
+and its words and its value now follow what the platform's own error said:
+
+| What the platform said | The line | The tag's value |
+|---|---|---|
+| A camera is there and its error is "in use" | "The camera couldn't be started because another program is using it. Close that program, then try again." (`mobile.call_camera_in_use`) | `in_use` |
+| A camera is there and did not open, for any other error | "The camera couldn't be started, so the others can't see you." (`mobile.call_camera_not_started`) | `not_started` |
+| No reason: no camera, no encoder, or a platform that gives none | The line as it was (`mobile.call_video_unavailable_here`) | empty |
+
+**"In use" is said only where the platform's error is that, never as a guess.** Today that
+is Linux alone: a V4L2 device another program is streaming from answers `EBUSY`, which
+FFmpeg hands back as its own code, and the reason is read from that code, not from the
+text (`cameraFailureOf`, `DesktopCapture.kt`). One device answering `EBUSY` is the camera
+in use whatever the other nodes said, since a camera's metadata node is listed beside it
+and never opens. Windows (`dshow`) and macOS (`avfoundation`) give no code that means it,
+so the same fault reads there as "couldn't be started"; Android, iOS and the web hand
+back no reason at all and keep the general line. In test mode the value is still the
+supplied file's refusal (§6). **Try again** (`btn_call_camera_retry`) is under the line
+whichever it says, and asks the device once more; the line goes when the camera opens.
+Sharing a camera another program holds is not built: a direct V4L2 open cannot, and it
+would need PipeWire's camera portal, which is its own question.
+
+The microphone is the same line as before, `txt_call_audio_unavailable`. A microphone
+that is there and does not start when the call's audio does (desktop: Java Sound opens
+the line at that moment, and throws) reads "The microphone couldn't be started, so the
+others can't hear you." (`mobile.call_microphone_not_started`, value `not_started`);
+the call goes on and the others are still heard. That failure was not caught before: it
+ended the watcher of the call's state, so the call had no sound either way and nothing
+said so. No platform's error says another program has the microphone, so that is never
+said of it. **Try again** (`btn_call_microphone_retry`) asks for the microphone and the
+speaker once more. It is not drawn where the platform has no Opus codec, which no press
+brings.
+
+**Run:** the reason's rule and the two Try agains by unit test (`DesktopCaptureFailureTest`,
+`CallViewModelTest`, with devices that do not open in place of real ones). **Not run:** a
+real camera held by another program on any desktop, and a real microphone line that
+will not open.
 
 **Video is for two people (Eric, 2026-11-10; CIRISServer `fe0a93ec`; lifted at Edge 45.1).**
 The node carries video and screen share only while the call has at most two people,
@@ -324,6 +367,18 @@ real speaker, the Android ringtone and notification on a phone, the tray notice 
 desktop (its giving and taking back are held through the tray seam by
 `TrayRingNotifierTest`, with a recorder in place of the tray), and anything on iOS.
 
+**Open: a ring told to stop while its output line is starting (CIRISClient#633).**
+Measured on a hosted Linux runner (PulseAudio's null sink through ALSA, OpenJDK 17), not
+yet on a real sound card: a newly opened output line took its first 0.4 s of samples and
+then none until about 1.8 s after it was opened. If a real card does the same, a ring is
+silent for about its first 1.8 s, and a ring told to stop inside that time ends only when
+the line starts, because the ring's thread is inside the line's `write` until then (told
+to stop after 0.06 s, gone 1.76 s later). The stop flag of CIRISClient#632 works; the
+write does not return sooner. Not changed yet. To look at, after measuring a real
+PulseAudio line and a real PipeWire line: closing the line from the stop itself, which
+ends the write at once, and opening the line before the first ring, so the ring is heard
+from its start.
+
 **Not built.** The participants list as its own element, receive quality per member
 (`…/call/layers`), the two facts before joining, an active-speaker view, and saving
 (`opt_call_save_mine` disabled, `txt_call_save_unavailable`, until CIRISPersist#1067).
@@ -344,7 +399,7 @@ about people actually in the call.
 | No path to a member | A panel for that member (`row_call_path.<member>`, value = the cause): a headline naming them, then the relay clause, both networks, a port held on this router if there is one, and what the person can do. The member is **not** removed from the call; a leg can still come up |
 | The same member again, with changed facts | The panel is replaced: the latest report per member stands |
 | The path comes up | The panel goes; a short line says how (`row_call_path_restored.<member>`, value = `via`): "Connected to Ada through Ben." when another member relays it (`via: peer_relay`, `through` named from the node's `through_person` or the attendee map, else "another member"); every other path kind reads "directly", `direct_lan` as "over your local network". Re-sent when the relaying member changes |
-| Edge says trying again could help (`retryable`) | **Try again** (`row_call_path__act.<member>`) leaves and rejoins, as a new stream. Never offered where edge says it cannot help |
+| Edge says trying again could help (`retryable`) | **Try again** (`row_call_path__act.<member>`) leaves and rejoins, as a new stream; the join waits for the node's answer to the leave (§2.2). Never offered where edge says it cannot help |
 | Rate-limited (`budget_refused`) | "Try again in {seconds} s." from `retry_after_s`, or "Try again shortly." when edge gives none |
 | Details | The node's tokens, verbatim and untranslated (cause, `detail`, relay, both NAT reports axis by axis, each attempt with its counts), behind a Details toggle and in the call log |
 
@@ -567,8 +622,12 @@ reads:
       no_answer: {type: enum, values: [none, declined, timeout, unreachable]}
       # Another person in the call: `in_call` (src/call_routes.rs:1657-1666), `attendee_joined` (563).
       tiles:     {type: bool}
-      # stranded (src/call_routes.rs:908-910); video_limited = `video_allowed {allowed: false}`
-      # (1646-1655); picture = a decoded frame; departed = `attendee_left` (868, 902);
+      # stranded = the node's `{type: stranded}`: it has had people to reach in the call and a link
+      # to none of them for 5,000 ms (CIRISServer v0.7.6 `src/call_routes.rs`; edge v47.5.4
+      # `src/call/core.rs`, `STRANDED_AFTER_MS`; read by the server's session, 2026-12-22), as this
+      # client draws it (§2.4): not while waiting to be let in, not while a link is up, and until
+      # the next `leg_up`. video_limited = `video_allowed {allowed: false}`
+      # (src/call_routes.rs:1646-1655); picture = a decoded frame; departed = `attendee_left` (868, 902);
       # h264_needed = a member's frames are H.264 and this device has no decoder.
       # path_failed, path_restored, relaying_for and paused are sent only by a 0.5.x node
       # (no `edition` member): 0.6 has no emitter for media_path_failed, media_path_restored,
@@ -701,6 +760,8 @@ instances:
   - {id: in_other_call, primitive: FieldRow, of: call, per: member, present: "in_call and call.line = in_other_call", was: txt_call_in_other_call.$m}
   - {id: member_waits, primitive: FieldRow, of: call, per: member, present: "in_call and call.line = member_waits", was: txt_call_member_waits.$m}
   - {id: members_wait, primitive: FieldRow, of: call, present: "in_call and call.line = members_wait"}
+  # "This device can't reach the others in this call." (§2.4). `call.line = stranded` is this
+  # client's own value, computed from the socket ("What the model leaves out").
   - {id: stranded, primitive: FieldRow, of: call, present: "in_call and call.line = stranded"}
   - {id: video_limited, primitive: FieldRow, of: call, present: "in_call and call.line = video_limited"}
   - {id: h264_needed, primitive: FieldRow, of: call, present: "in_call and call.line = h264_needed"}
@@ -819,6 +880,11 @@ acts:
   # Local and immediate: nothing goes to the node (§2, the controls table).
   - {id: camera, present: "in_call and access.device != lacks_video", effect: []}
   - {id: mute, present: in_call, effect: []}
+  # Try again under the line that says the camera, or the call's audio, did not start
+  # (CIRISClient#633): the device is asked once more. Local: nothing goes to the node. Whether
+  # it opens this time is the device's answer, which the model does not hold beyond `access`.
+  - {id: camera_retry, present: "in_call and access.device = lacks_video", effect: []}
+  - {id: microphone_retry, present: "in_call and access.device = lacks_audio", effect: []}
   # Chat, or Hide chat while the pane is open (mobile.call_chat / mobile.call_chat_hide). Local: nothing goes to the node.
   - {id: chat, present: in_call, effect: [{toggle: chat_open}]}
   - id: leave
@@ -883,7 +949,26 @@ acts:
   sends the join together. The screen sends the join once the microphone is granted
   (stated above; the grant is the system's step in between). Try again
   drops the call, so a join the model sent under a refused microphone is not drawn.
-  Rejoin from a stranded call is one join in the model; the Kotlin leaves, then joins.
+  Rejoin from a stranded call is one join in the model; the Kotlin leaves, then joins
+  (`CallViewModel.rejoinInCall`), and the join goes out only once the node has answered
+  the leave, or after 5 s without an answer (`CallSession.LEAVE_WAIT_MS`). Until
+  CIRISClient#633 it went out 1 to 3 ms after the leave, so the two raced to the node. A
+  second press while that join is on its way does nothing.
+* **When the `stranded` line is drawn.** `call.line = stranded` is not the node's event
+  but this client's own value, computed from what the socket said (§2.4): the node said
+  `stranded`, no link was up when it did, none has come up since (nor a `stranded_over`,
+  nor anyone's media, nor the last other person leaving), and this device is not waiting
+  to be let in. The blocks need no change to hold that. Waiting to be let in is another
+  value of the same `line` (`waiting`), so the model never draws the two together; a link
+  is not an input of the model (its only trace is `reconnecting`, one more value of
+  `line`). The model walks the line and its Rejoin, present and absent; when it is which
+  is `CallStrandedTest`'s.
+* **Why a device did not start.** `access.device` holds `lacks_video` and `lacks_audio`
+  and not the reason: the reason is the value of the line's tag and picks its words
+  ("A camera or a microphone that does not start", §2), and one more value of the
+  device for each reason would take the model past the gate's 3,000,000 states. The
+  model draws `microphone_retry` wherever the audio line is drawn; the Kotlin leaves it
+  out where the platform has no Opus codec, where asking again changes nothing.
 * **Time and the platform.** "Connecting…" and "hasn't reached anyone" (`txt_call_connecting`,
   `txt_call_not_reached`) turn on a 20 s timer and are chosen at run time from two
   tags and share the one `connecting` instance; the model holds neither the `ready` event nor the timer, so it draws the line without its two wordings. The model is the desktop
@@ -1182,11 +1267,78 @@ these runs, so this may be a link nobody is sending on reaching its idle limit; 
 call with audio flowing does the same was not run, and it is why the line is drawn only
 after the node says `leg_down`, never on silence.
 
-**Open (CIRISServer): `stranded` beside `lost`.** In the run where the node said `lost` it
-also said `stranded`, which this client reads as "this call lost track of the room's keys"
-and draws with Rejoin (`call.line = stranded`), and nothing takes that line back when the
-link returns. What `stranded` means when it comes with `lost` in a call of two, and whether
-`leg_up` ends it, is the server's to say; this card draws it as before until it does.
+**"This device can't reach the others in this call": `stranded` (CIRISClient#633).** What
+the node means by it, as the server's session read it from the code on 2026-12-22
+(CIRISServer v0.7.6 `src/call_routes.rs`; edge v47.5.4 `src/call/core.rs`): the node puts
+`{"type": "stranded"}` on the call socket, with no other member, when it has attendees to
+reach and a link to none of them, once that has lasted 5,000 ms (`STRANDED_AFTER_MS`).
+Once per spell. It has nothing to do with the room's keys: `epoch` and `reason` were an
+older edge's members, the node sends neither, and this client reads past them
+(`CallStrandedTest`, and the older shape in `call_frames_v1.json`). Nothing on the socket
+takes it back. Inside edge the spell ends when a leg comes up, and what a client is told
+then is the ordinary `leg_up`: edge confirmed that a `leg_up` always follows the end of a
+spell, and plans no event of its own for it.
+
+| What the socket says | What the screen shows |
+|---|---|
+| `stranded`, with this device let in and no link up | "This device can't reach the others in this call." (`txt_call_stranded`, `mobile.call_cannot_reach_others`), and Rejoin under it (`btn_call_rejoin_stranded`) |
+| `stranded` while this device waits to be let in (after `call_waiting`, before `call_started`) | Nothing. It is kept: a device that is not in the call's group yet has no link to expect, and "Waiting to be let into the call…" already says why nothing is connected |
+| then `call_started`, and still no link | The line and Rejoin appear, at once: this client waits no time of its own |
+| `stranded` while a link is up | Nothing, and it is not kept. By the node's rule a link that comes up ends the spell, so a `stranded` read while one is up is already over |
+| `leg_up` or `leg_path_changed` for someone else's node | The line and Rejoin go, and a kept `stranded` is forgotten |
+| `stranded_over` | The same. **0.7.7: pending (CIRISServer)**; read today, so that node needs no new client |
+| someone's sound or picture arrives | The same: their media reaching this device is this device reaching them |
+| the last other person leaves (`attendee_left` with any word but `lost`) | The same: the node's meaning is "has attendees to reach", and with nobody else in the call there is nobody to reach. Someone joining later does not bring the line back; the node says `stranded` again after five seconds if it is so |
+
+**What counts as a link** is a link the node said is up: the join answer's `legs`, `leg_up`
+and `leg_path_changed`, until `leg_down` or that person's leaving (`legsUp`,
+`CallSession.kt`). A device that has only joined (`attendee_joined` with its `node`) is
+counted for who reads "Reconnecting…" and is not a link here: someone who joined and cannot
+be reached is the case this line is for.
+
+**It can show briefly in a slow join.** The line is drawn while it is true, and this client
+adds no wait of its own. In a join that takes more than five seconds to be let in, the
+device that opened the call has someone to reach and no link from its own `stranded` until
+the leg comes up: about 1.4 s by the times of the call below. The device that joined keeps
+its `stranded` while it waits, and draws it only if `call_started` is read before the first
+`leg_up`, for as long as that lasts. Either way the line goes when the link comes up.
+
+**What it was, and the call that showed it.** Until CIRISClient#633 the line was drawn at
+every `stranded`, said the call had lost track of the room's keys, and nothing took it
+back. In that call (client 0.6.18) the first join took 6.8 s to be let in, so a `stranded`
+was due at about 5 s, 1.9 s before the leg came up. The line then stayed over a working
+call for as long as it lasted, with Rejoin under it, and both people pressed it: that
+press is the leave and the join 1 to 3 ms apart in both logs. No Call or Join control
+leaves and rejoins the call this device is in (the room's Call goes back to it, and the
+live-call bar is not drawn for it). Why that join took 6.8 s is open with CIRISServer and
+CIRISEdge. With a join let in as usual (both legs up 2.6 s after the join) a v0.7.6 node
+sends no `stranded` at all (the server's `call_rejoin` run of 2026-12-22, two nodes).
+
+**Pending, and whose.** Three things would make a `stranded` rarer or shorter. None is in
+a release yet, and this client's rule does not wait for them.
+
+* `stranded_over`, sent when a leg comes up after a `stranded` was put: **0.7.7: pending
+  (CIRISServer)**.
+* The node holding a `stranded` that falls due before it has been let in, and sending it
+  only if the call is let in and still has no leg 5 s later: **0.7.7: pending
+  (CIRISServer)**. With such a node its rule and this client's agree; with an older one
+  this client's rule covers it alone.
+* The clock's start. Edge's five seconds run from the first tick the node has other
+  attendees and no link, whether or not it holds the call's group yet, so a join let in
+  after 5 s raises `stranded` with nothing wrong. Edge plans to start the clock only once
+  the node holds the group: **pending (CIRISEdge)**, in a later edge release.
+
+**`stranded` beside `lost`, in the runs above.** In the runs where the node said `lost` it
+also said `stranded`, 5 s after the one link closed, and the question was what that meant
+in a call of two and whether `leg_up` ends it. Closed: it means what is written above, and
+`leg_up` ends it. In such a run the line now shows from the `stranded` until the `leg_up`
+that also takes "Reconnecting…" back. Why seven of those eleven runs (0.7.1, edge 47.4.4)
+got neither word with the link down 8 to 16 s is as unexplained as it was, and the screen
+is right both ways.
+
+**Run:** the rules by unit test (`CallStrandedTest`, frames in place of a node; nine of
+its fourteen fail on the client as it was). **Not run:** on a node. No flow drives a call,
+and a `stranded` needs a join that takes more than five seconds to be let in.
 
 A person who leaves on purpose got `stream_ended` and `attendee_left {left:
 left}` and no `leg_down` within 4 s. `replaced`, `roster_dropped` and `call_ended` as a
@@ -1386,9 +1538,11 @@ person would have read:
   joined said `call_waiting {cause: call_waiting_to_be_let_in}`, `stranded` about 5 s in,
   and `call_ended {ended: not_let_in, reason_id: call.end.not_let_in}` 20 s after its join
   (edge's `LET_IN_WITHIN`), twice within a quarter of a second. No `leg_up` came on either
-  socket, so no `ready` either. That person reads "Waiting to be let into the call…", from
-  5 s also the line about the room's keys with Rejoin (`stranded`), and at 20 s "This device
-  couldn't be let into the call. Try calling again." with Rejoin. Pressing it opened a call
+  socket, so no `ready` either. That person read "Waiting to be let into the call…", from
+  5 s also the `stranded` line with Rejoin as it was then drawn, and at 20 s "This device
+  couldn't be let into the call. Try calling again." with Rejoin. Today the `stranded` is
+  kept and not drawn while the device waits (§2.4), so they read the first and the last.
+  Pressing that Rejoin opened a call
   of their own, which gave way to the first (`call_replaced {why: live_call}`, then
   `call_ended {ended: replaced, reason_id: call.end.replaced}`): §2.5's switch, as a 0.7.2
   node words it, and then the same wait again. Waiting 60 s after the room was made before
@@ -1403,8 +1557,12 @@ person would have read:
   most calls, so the person who started the call reads "Waiting to be let into the call…"
   for that long.
 * **`stranded` came about 5 s into every call of two**, on both sockets, with nothing lost
-  and nobody gone. The line it draws says sound may have stopped and offers Rejoin; nothing
-  takes it back. It is the open question of §2.4, now in every call: **open (CIRISServer)**.
+  and nobody gone. Closed (§2.4): in these calls no leg came up at all, so each node had
+  someone to reach and a link to no one for five seconds, which is what `stranded` says.
+  The line it drew then spoke of the room's keys and nothing took it back. Today the one
+  who opened, where it had been let in by then, reads "This device can't reach the others
+  in this call." with Rejoin, which was true of these calls; the one who joined was still
+  waiting, and for them it is kept and not drawn.
 * **`member_in_other_call`** came when both pressed call at once: the socket of the call
   that stayed said it of the other person 0.3 s after its join, with their room key as
   `member`, and their `attendee_joined` followed when their call gave way. It also came,
