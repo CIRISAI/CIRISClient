@@ -223,7 +223,9 @@
   ],
   "CSD-048": [],
   "CSD-051": [],
-  "CSD-052": [],
+  "CSD-052": [
+   "read verify"
+  ],
   "CSD-053": [
    "read nodes",
    "write revoke",
@@ -767,11 +769,6 @@
   ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SkillStudioScreen.kt": [
    "btn_skill_back"
-  ],
-  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TrustPage.kt": [
-   "btn_copy_diagnostics",
-   "item_disk_agent_mismatch",
-   "item_registry_mismatch"
   ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VizSettingsScreen.kt": [
    "btn_back"

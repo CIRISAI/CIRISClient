@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **71 cards, 741 gaps** today.
+ahead of, or behind, its code: **71 cards, 742 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -86,7 +86,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-049](CSD-049-network-queue.md) | What this node has sent, received and is still carrying (the Queue tile) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-049-network-queue.yaml` |
 | [CSD-050](CSD-050-layer-hub.md) | The layer hub (one card, four scopes) | `building` | — | — | — | — | — | none yet |
 | [CSD-051](CSD-051-layer-global-commons.md) | Everyone's Rules card opens the radio settings | `building` | yes | 40 | 9 | 0 | **9** | none yet |
-| [CSD-052](CSD-052-trust.md) | Trust (the attestation ladder, misnamed and misplaced) | `building` | yes | 162 | 9 | 0 | **14** | none yet |
+| [CSD-052](CSD-052-trust.md) | Trust (the attestation ladder, misnamed and misplaced) | `building` | yes | 4,130 | 9 | 0 | **15** | none yet |
 | [CSD-053](CSD-053-manage-consent.md) | Manage Consent (a grant, and the way back) | `building` | yes | 754 | 14 | 3 | **12** | `testing/flows/drafts/csd-053-manage-consent.yaml` |
 | [CSD-054](CSD-054-consent.md) | Consent (the subject's half, offered on a host that does not serve it) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-054-partnership-queue.yaml` |
 | [CSD-055](CSD-055-delegations.md) | Delegations (offer, approve, refuse, revoke) | `building` | — | — | — | — | — | none yet |
