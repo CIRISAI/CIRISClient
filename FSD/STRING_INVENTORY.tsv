@@ -2558,6 +2558,11 @@ mobile.data_capture_write_not_served	client	client	literal	-	-	-	-
 mobile.data_capture_write_refused	client	client	literal	-	-	-	-
 mobile.data_check_done_reset	client	client	literal	-	-	-	-
 mobile.data_check_done_wipe	client	client	literal	-	-	-	-
+mobile.data_check_not_back_desktop	client	client	literal	-	-	-	-
+mobile.data_check_not_back_output	client	client	literal	-	-	-	-
+mobile.data_check_not_back_phone	client	client	literal	-	-	-	-
+mobile.data_check_not_back_reset	client	client	literal	-	-	-	-
+mobile.data_check_not_back_wipe	client	client	literal	-	-	-	-
 mobile.data_check_not_done_reset	client	client	literal	-	-	-	-
 mobile.data_check_not_done_wipe	client	client	literal	-	-	-	-
 mobile.data_check_not_known	client	client	literal	-	-	-	-
@@ -2649,6 +2654,7 @@ mobile.data_fact_owner_session	client	client	literal	-	-	-	fact
 mobile.data_fact_signs	client	client	literal	-	1	differs:17	fact
 mobile.data_fact_who	client	client	literal	-	-	-	fact
 mobile.data_how_title	client	client	literal	-	-	-	-
+mobile.data_imported_skills_stay	client	client	literal	-	-	-	-
 mobile.data_leftover_continue	client	client	literal	-	218	differs:28	-
 mobile.data_leftover_detail_label	client	client	literal	-	-	-	-
 mobile.data_leftover_finishes_title	client	client	literal	-	-	-	-

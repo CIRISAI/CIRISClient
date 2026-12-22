@@ -64,7 +64,15 @@ class ResetWipeFactsTest {
     @Test
     fun withTheWordNothingIsHedged() {
         assertEquals(ResetSaid(), resetSaid(hasAgent = false, clears = true, windows = true, wipe = false), "node-only: nothing added")
-        assertEquals(ResetSaid(removed = "mobile.data_assistant_files_removed"), resetSaid(hasAgent = true, clears = true, windows = true, wipe = true))
+        val agent = resetSaid(hasAgent = true, clears = true, windows = true, wipe = true)
+        assertEquals(ResetSaid(removed = "mobile.data_assistant_files_removed", note = listOf("mobile.data_imported_skills_stay")), agent)
+        val en = FirstRunKit.english
+        val removed = en.getString("mobile.data_assistant_files_removed")
+        listOf("chats", "memories", "settings", "AI provider key", "choices", "logs", "older archived data").forEach {
+            assertTrue(removed.contains(it), "said in a person's words: $it")
+        }
+        assertFalse(removed.contains("skill", ignoreCase = true), "imported skills are never promised to go")
+        assertEquals("Skills you imported stay on this device.", en.getString("mobile.data_imported_skills_stay"))
     }
 
     @Test
@@ -72,7 +80,7 @@ class ResetWipeFactsTest {
         assertEquals(listOf("mobile.data_reset_may_not_remove"), resetSaid(hasAgent = false, clears = false, windows = false, wipe = false).note)
         val agent = resetSaid(hasAgent = true, clears = false, windows = false, wipe = false)
         assertNull(agent.removed, "removal is never promised without the word")
-        assertEquals(listOf("mobile.data_reset_may_not_remove", "mobile.data_assistant_files_stay"), agent.note)
+        assertEquals(listOf("mobile.data_reset_may_not_remove", "mobile.data_assistant_files_stay", "mobile.data_imported_skills_stay"), agent.note)
         val en = FirstRunKit.english
         assertTrue(en.getString("mobile.data_reset_may_not_remove").contains("may not remove its data (chats, memories, settings)"))
         assertTrue(en.getString("mobile.data_reset_may_not_remove").contains("checks afterwards"))
@@ -81,7 +89,7 @@ class ResetWipeFactsTest {
     @Test
     fun onAWindowsDesktopWithoutTheWordItWillNotRemoveAndWipeTakesTheKeyAnyway() {
         val reset = resetSaid(hasAgent = true, clears = false, windows = true, wipe = false)
-        assertEquals(listOf("mobile.data_reset_will_not_remove", "mobile.data_assistant_files_stay"), reset.note)
+        assertEquals(listOf("mobile.data_reset_will_not_remove", "mobile.data_assistant_files_stay", "mobile.data_imported_skills_stay"), reset.note)
         val wipe = resetSaid(hasAgent = false, clears = false, windows = true, wipe = true)
         assertEquals(listOf("mobile.data_reset_will_not_remove", "mobile.data_wipe_key_goes_anyway"), wipe.note)
         val en = FirstRunKit.english
@@ -247,5 +255,30 @@ class ResetWipeFactsTest {
         assertFalse(r.notDone)
         assertEquals(listOf("mobile.data_check_not_known"), resetCheckWords(r), "never said to be done")
         assertNull(ResetCheck(MemoryStore()) { false }.check(isFirstRun = true), "nothing due: nothing said")
+    }
+
+    // ── The node does not come back ──────────────────────────────────────────
+
+    @Test
+    fun aNodeThatDoesNotComeBackIsSaidWithItsOwnWordsOrWhatToDo() = runBlocking {
+        val store = MemoryStore()
+        val c = ResetCheck(store) { null }
+        assertNull(c.dueKind(), "nothing due: the start says what it always said")
+        c.arm(UnknownActKind.RESET_ACCOUNT, "sess:before")
+        assertEquals(UnknownActKind.RESET_ACCOUNT, c.dueKind())
+
+        val kept = listOf("reset not finished: close every CIRIS window or restart the computer", "old data not opened")
+        val withOutput = notBack(UnknownActKind.RESET_ACCOUNT, kept, desktop = true)
+        assertEquals("mobile.data_check_not_back_reset", withOutput.headline)
+        assertNull(withOutput.hint, "its own words, shown as they are")
+        assertEquals(kept, withOutput.tail)
+
+        assertEquals("mobile.data_check_not_back_desktop", notBack(UnknownActKind.WIPE_KEY, emptyList(), desktop = true).hint)
+        assertEquals("mobile.data_check_not_back_wipe", notBack(UnknownActKind.WIPE_KEY, emptyList(), desktop = true).headline)
+        assertEquals("mobile.data_check_not_back_phone", notBack(UnknownActKind.RESET_ACCOUNT, emptyList(), desktop = false).hint)
+        val en = FirstRunKit.english
+        assertTrue(en.getString("mobile.data_check_not_back_desktop").contains("Close every CIRIS window, or restart the computer"))
+        assertTrue(en.getString("mobile.data_check_not_back_reset").contains("did not come back"))
+        assertEquals(UnknownActKind.RESET_ACCOUNT, c.dueKind(), "still due: the check runs when the node answers")
     }
 }

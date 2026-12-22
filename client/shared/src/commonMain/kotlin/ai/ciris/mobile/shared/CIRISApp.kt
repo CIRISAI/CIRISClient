@@ -2203,7 +2203,22 @@ fun CIRISApp(
                 // Clear the latch so the error's Retry (which restarts startup and
                 // reaches READY again) re-runs this check instead of skipping it.
                 checkingFirstRun = false
-                startupViewModel.onErrorDetected("Backend unreachable. Please restart the app.")
+                // After a reset or wipe a node that could not finish clearing refuses to start (CSD-039): said as
+                // that, with what its console said where the app kept it, else what to do.
+                val due = runCatching { dataManagementViewModel.resetCheck.dueKind() }.getOrNull()
+                if (due != null) {
+                    val nb = ai.ciris.mobile.shared.viewmodels.notBack(
+                        due, pythonRuntimeProtocol.recentOutput, ai.ciris.mobile.shared.platform.isDesktop(),
+                    )
+                    val detail = if (nb.tail.isNotEmpty()) {
+                        LocalizationHelper.getString("mobile.data_check_not_back_output") + "\n" + nb.tail.joinToString("\n")
+                    } else {
+                        LocalizationHelper.getString(nb.hint!!)
+                    }
+                    startupViewModel.onErrorDetected(LocalizationHelper.getString(nb.headline) + "\n\n" + detail)
+                } else {
+                    startupViewModel.onErrorDetected("Backend unreachable. Please restart the app.")
+                }
                 return@LaunchedEffect
             } else if (isFirstRun == true) {
                 // First run: a device with no owner opens the wizard, never Login

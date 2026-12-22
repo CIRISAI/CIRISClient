@@ -863,17 +863,29 @@ not reach them.
   `/wipe-signing-key` are mounted (`src/system_data.rs`), same owner gate, same
   answers. The node answers both itself, with or without an AI assistant.
 
-**Reset and Wipe, what the client says** (`resetSaid`, `ActOutcomeSheet`,
-in `DataManagementScreen.kt`; `ResetCheckSheet.kt`, drawn by the app over whatever screen the start opens; `ResetCheck.kt`;
+**Reset and Wipe, what the client says** (`resetSaid` in
+`DataManagementScreen.kt`; `ActOutcomeSheet` and `ResetCheckSheet` in `ResetSheets.kt`, the second drawn by the app over
+whatever screen the start opens; `ResetCheck.kt`;
 `ResetWipeFactsTest`). A node can answer a reset with success and leave the
 data on the device, so the client says what the node's answer says and then
 checks what the node answers after the restart. It reads features and answers,
 never a version.
 
 * *Before the press, on a node that lists `node:reset-clears-assistant-files`.*
-  Node-only: nothing is added. With an AI assistant, What changes adds that its
-  provider key, its choices and the logs on this device are removed too
-  (`mobile.data_assistant_files_removed`).
+  Node-only: nothing is added. With an AI assistant, What changes adds, in a
+  person's words, what goes: the chats, memories and settings, the AI provider
+  key and its choices, the logs and older archived data
+  (`mobile.data_assistant_files_removed`). On such a node a reset removes the
+  data folder, the AI assistant's `.env`, `databases/` and `data_archive/`, the
+  logs, the pre-0.6 store in `archive/`, the setup sign-in session, the claim
+  PIN, the list of finished call ids and the record of the last confirmed
+  owner; a wipe removes those and the identity, the keys and `secrets/`. The
+  note says that skills the person imported stay on this device
+  (`mobile.data_imported_skills_stay`): they live under the default home's
+  `adapters/`, and no reset removes them. Also kept: on Reset the identity, the
+  keys and `secrets/`; on both, `install.json`, `setup_options.json`,
+  `operator.toml` and the halt records. The confirm promises none of these
+  goes.
 * *Before the press, on a node without it.* The confirm's note
   (`reset_note` / `wipe_key_note`) says, in this order:
   - this version of CIRIS on this device may not remove its data (chats,
@@ -882,13 +894,14 @@ never a version.
     that the data will not be removed until CIRIS is updated
     (`mobile.data_reset_will_not_remove`, `isWindowsDesktop`);
   - with an AI assistant, that the AI provider key and the logs stay
-    (`mobile.data_assistant_files_stay`);
+    (`mobile.data_assistant_files_stay`), and that imported skills stay
+    (`mobile.data_imported_skills_stay`);
   - on Wipe, that the key is removed even where the data stays
     (`mobile.data_wipe_key_goes_anyway`).
 
   With an AI assistant, the Wipe card's line also names no `.env`
   (`mobile.data_wipe_key_deletes_device`). Removal is never promised.
-* *The answer* (`sheet_data_act_leftover`; the paths are `data.not_removed`, and
+* *The answer* (`sheet_data_act_leftover`, not in the model: §2.1 leaves the reset's answer out, as it leaves out its rows; the paths are `data.not_removed`, and
   `data.message` is a detail line, never parsed):
   - `not_removed` names paths and `finishes_on_restart` is true: "This
     finishes when CIRIS restarts", never "done"; Continue
@@ -910,9 +923,18 @@ never a version.
     (`sheet_reset_check_not_done`, `txt_reset_check_verdict`, `txt_reset_check_why`);
   - the old session's answer unreadable: that it could not be checked, never
     done;
-  - the node not answering at all: nothing is said, and the check stays due.
+  - the node not answering at all: the start says that CIRIS on this device
+    did not come back after the reset (wipe)
+    (`mobile.data_check_not_back_reset` / `_wipe`), and the check stays due. A
+    0.7.6 node that could not finish clearing refuses to start and says why on
+    its console. On a desktop that started the process, the last lines the app
+    kept of that console (`PythonRuntime.recentOutput`) are shown under it as
+    they are, never parsed. Otherwise it says what to do: on a desktop, close
+    every CIRIS window or restart the computer and open CIRIS again; on a phone,
+    close CIRIS and open it again, or restart this device. The client does not
+    read `reset_pending.json`.
 
-  The check is asked once.
+  The check is asked once, and it is asked on a node that lists the word too.
 * *The lens identifier.* On the node, `GET /v1/my-data/lens-identifier` answers a
   fixed record: `agent_id_hash` (the first 16 hex digits of the SHA-256 of the
   node's key id), `agent_id`, `consent_given: false`, and nulls and zeros for the

@@ -33,6 +33,20 @@ data class ResetCheckResult(val kind: UnknownActKind, val outcome: ResetCheckOut
     val notDone: Boolean get() = outcome == ResetCheckOutcome.STILL_SET_UP || outcome == ResetCheckOutcome.OLD_SESSION_WORKS
 }
 
+/**
+ * What the start says when the node does not answer and a reset or wipe is due to be checked (CSD-039): CIRIS on this
+ * device did not come back. A node that could not finish clearing refuses to start and says why on its console: the
+ * last lines the app kept of it ([tail], where the app started the process) are shown as they are, never parsed;
+ * without them, what to do. Keys and raw lines.
+ */
+data class NotBack(val headline: String, val hint: String?, val tail: List<String>)
+
+fun notBack(kind: UnknownActKind, tail: List<String>, desktop: Boolean): NotBack = NotBack(
+    headline = if (kind == UnknownActKind.WIPE_KEY) "mobile.data_check_not_back_wipe" else "mobile.data_check_not_back_reset",
+    hint = if (tail.isNotEmpty()) null else if (desktop) "mobile.data_check_not_back_desktop" else "mobile.data_check_not_back_phone",
+    tail = tail,
+)
+
 @Serializable
 private data class PendingCheck(val kind: String, val session: String? = null)
 
@@ -66,6 +80,13 @@ class ResetCheck(
     }
 
     suspend fun disarm() = store.save(null)
+
+    /** The act whose check is due, or null: the start that finds the node not answering says it did not come back. */
+    suspend fun dueKind(): UnknownActKind? {
+        val raw = store.load() ?: return null
+        val k = runCatching { json.decodeFromString(PendingCheck.serializer(), raw).kind }.getOrNull()
+        return UnknownActKind.entries.firstOrNull { it.name == k }
+    }
 
     /**
      * The node has said whether this is a first run ([isFirstRun]; null when it could not be read). Null when no

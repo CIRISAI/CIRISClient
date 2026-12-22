@@ -1102,8 +1102,9 @@ private fun InfoRow(label: String, value: String, tag: String? = null) {
  * What a Reset or Wipe confirm says of what goes (CSD-039). Keys, not words.
  *
  * With `node:reset-clears-assistant-files` the node removes everything, file by file past one in use, and finishes at
- * its next start what it could not: node-only adds nothing, and with an AI assistant [removed] adds that its provider
- * key, its choices and the logs go too. Without the word the node may leave the data (on Windows a file in use kept all
+ * its next start what it could not: node-only adds nothing, and with an AI assistant [removed] says in a person's
+ * words what goes (chats, memories, settings, the AI provider key and its choices, the logs, older archived data) and
+ * [note] that imported skills stay, which no reset removes. Without the word the node may leave the data (on Windows a file in use kept all
  * of it), so [note] says this version may not remove it (on a Windows desktop: will not, until CIRIS is updated) and
  * that the app checks afterwards; with an AI assistant, that its provider key and the logs stay; and on Wipe, that the
  * key goes even where the data stays. Removal is never promised without the word.
@@ -1112,55 +1113,18 @@ internal data class ResetSaid(val removed: String? = null, val note: List<String
 
 internal fun resetSaid(hasAgent: Boolean, clears: Boolean, windows: Boolean, wipe: Boolean): ResetSaid =
     if (clears) {
-        ResetSaid(removed = if (hasAgent) "mobile.data_assistant_files_removed" else null)
+        ResetSaid(
+            removed = if (hasAgent) "mobile.data_assistant_files_removed" else null,
+            note = if (hasAgent) listOf("mobile.data_imported_skills_stay") else emptyList(),
+        )
     } else {
         ResetSaid(
             note = listOfNotNull(
                 if (windows) "mobile.data_reset_will_not_remove" else "mobile.data_reset_may_not_remove",
                 if (hasAgent) "mobile.data_assistant_files_stay" else null,
+                if (hasAgent) "mobile.data_imported_skills_stay" else null,
                 if (wipe) "mobile.data_wipe_key_goes_anyway" else null,
             ),
         )
     }
 
-/**
- * A reset or wipe's answer, said before the restart (CSD-039): it finishes when CIRIS restarts (never "done"), these
- * stayed, or it did not complete (nothing restarts). The paths are the node's `not_removed`; its message is a detail line.
- */
-@Composable
-internal fun ActOutcomeSheet(left: ai.ciris.mobile.shared.viewmodels.ActOutcome, onContinue: () -> Unit) {
-    val wipe = left.kind == ai.ciris.mobile.shared.viewmodels.UnknownActKind.WIPE_KEY
-    val state = left.state
-    val title = when (state) {
-        ai.ciris.mobile.shared.viewmodels.ActOutcomeState.FINISHES_ON_RESTART -> "mobile.data_leftover_finishes_title"
-        ai.ciris.mobile.shared.viewmodels.ActOutcomeState.STAYED -> "mobile.data_leftover_title"
-        ai.ciris.mobile.shared.viewmodels.ActOutcomeState.NOT_COMPLETE ->
-            if (wipe) "mobile.data_not_complete_wipe" else "mobile.data_not_complete_reset"
-    }
-    val pathsLabel = if (state == ai.ciris.mobile.shared.viewmodels.ActOutcomeState.STAYED) {
-        "mobile.data_leftover_paths_label"
-    } else {
-        "mobile.data_leftover_still_label"
-    }
-    val button = if (state == ai.ciris.mobile.shared.viewmodels.ActOutcomeState.NOT_COMPLETE) "mobile.common_ok" else "mobile.data_leftover_continue"
-    ConfirmSheet(
-        title = localizedString(title),
-        facts = listOf(
-            ConfirmFact(localizedString(pathsLabel), left.paths.joinToString("\n").ifBlank { "—" }),
-            ConfirmFact(localizedString("mobile.data_leftover_detail_label"), left.detail.ifBlank { "—" }),
-        ),
-        allowTwoFacts = true,
-        confirmLabel = localizedString(button),
-        onConfirm = onContinue,
-        onDismiss = onContinue,
-        tagPrefix = "data_act_leftover",
-        outcome = {
-            ai.ciris.mobile.shared.ui.primitives.CirisButton(
-                localizedString(button),
-                tag = "btn_data_act_leftover_continue",
-                onClick = onContinue,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-    )
-}
