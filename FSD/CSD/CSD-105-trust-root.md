@@ -80,7 +80,7 @@ owner: CIRISClient
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/TrustRoot.kt
   open_until: '"trust_root\.import_refused"'
 - id: untrust-copy-way-back
-  card: 'no copy promises a way back the node does not offer: on v0.7.5 a boot never writes back an acceptance the owner withdrew (src/mesh_genesis.rs:316-317) and an import writes no acceptance (src/trust_root_api.rs:153-161)'
+  card: 'no copy promises a way back this screen does not offer: on v0.7.5 an import writes no acceptance (src/trust_root_api.rs:153-161) and no other route this screen reaches writes one (section 2.2)'
   code: 'mobile.trust_root_untrust_signs tells the person that adopting the seed again restores trust'
   where: client/androidApp/src/main/assets/localization/en.json
   open_while: 'adopting the seed again restores trust'
@@ -425,8 +425,8 @@ no way back, which registry draft 7 confirms (`way_back: none`, `confirm: true`,
 `FSD/CSD5.md` §5.1): it is sent only from the sheet's confirm. It writes no
 acceptance and, since it roots no lineage this device does not hold, leads to
 none: an acceptance is one per lineage (`mesh_genesis.rs:125-130`), and the
-owner's is written at `self` by the boot or a claim (`mesh_genesis.rs:107-172`,
-`accept_root(... SelfScope)`), never by this route. Un-trust withdraws every live `trust:accepts:v1` edge a key on
+owner's is written at `self` by the node (`accept_root(... SelfScope)`), never
+by this route. Un-trust withdraws every live `trust:accepts:v1` edge a key on
 this device signed (`withdraw_trust_acceptance`, `mesh_genesis.rs:507-603`):
 the row is `trust:{job}:{version}` `withdraw`, whose pinned cell is
 `confirm: false` (CC `manifests/transitions.json`; the table's way back is an
@@ -437,19 +437,11 @@ CIRISConstitution (the `undo` and `confirm` cells of `trust:{job}:{version}`
 `withdraw`) and CIRISServer (whether a re-accept is offered); Eric rules if
 they differ. The pinned table says a withdrawn acceptance is undone by a new
 `authorize` at `self` by the same signer (`undo: {via: authorize}`), so the
-withdraw is a way out and its cell is `confirm: false`. v0.7.5 offers no such
-`authorize` a person can choose: no route's purpose is to write an acceptance,
-an import writes none (`trust_root_api.rs:153-161`), and the boot writes one
-only for a root the owner has NEVER accepted (`owner_ever_accepted_root`,
-`mesh_genesis.rs:316-317`, "a boot must not write it back"). Two owner-gated
-routes write one as a side effect: claiming another device from this one
-(`POST /v1/setup/claim-remote`, `claim_remote.rs:1078`) and
-`POST /v1/self/upgrade-owner` (`:1270`) both run
-`accept_trust_roots_as_owner` (`mesh_genesis.rs:107-172`), which skips only a
-LIVE acceptance and so re-trusts a root the owner withdrew, against the boot's
-rule. That is not a way back offered for this root (and the two rules
-disagreeing is CIRISServer's to settle); on a v0.7.5 node, un-trusting cannot be
-taken back from here. Per AGENTS.md the card
+withdraw is a way out and its cell is `confirm: false`. v0.7.5 offers this
+screen no such `authorize` a person can choose: an import writes no acceptance
+(`trust_root_api.rs:153-161`), and no other route this screen reaches writes
+one, so on a v0.7.5 node un-trusting cannot be taken back from here. Per
+AGENTS.md the card
 does not pick a side: it carries the pinned cell, `confirm: false`, marked
 **provisional**, records the disagreement here, and the CIRISConstitution owner
 is to be told (it is the cell's to move, or CIRISServer's to offer the
@@ -542,7 +534,7 @@ writes:
   #        "nothing to withdraw", a success.
   #   refused: 422 trust_root.withdraw_failed (:205-210; also when the owner's acceptance is live and the owner's pen
   #        is not on this device, mesh_genesis.rs:579-588), 400 trust_root.no_root (:179-185), 403 auth.loopback_only.
-  # confirm: false is the pinned cell (trust:{job}:{version} withdraw) and PROVISIONAL: v0.7.5 offers no re-accept
+  # confirm: false is the pinned cell (trust:{job}:{version} withdraw) and PROVISIONAL: v0.7.5 offers this screen no re-accept
   # (section 2.2, "Open").
   withdraw:
     via: {verb: DELETE, path: "/v1/trust-root/{root_key_id}"}

@@ -227,14 +227,9 @@ writes:
   # (:1138-1149, :1239-1265). Nothing is superseded. Any other body is read as a staged binding (CIRISServer#811,
   # :1171-1201); the client sends `{}` (gap root-sends-a-body), which lacks the staged binding's required members
   # (StagedOwnerBinding, :1313-1326), so at v0.7.5 every re-root this screen sends is the 400 below.
-  # Beside the binding, once it is applied, the same request puts down rows this card does not model, each signed
-  # with the owner's new key and none at a wider scope than `self` (:1267-1273): the owner's acceptance of every
-  # trust root in force here that the owner has no LIVE acceptance of (accept_trust_roots_as_owner,
-  # src/mesh_genesis.rs:107-172; a `trust:{job}:{version}` authorize at `self`, `accept_root(... SelfScope)`, :131,
-  # so it also re-accepts a root the owner withdrew, CSD-105 section 2); on a split home, the agent's anchor to its
-  # owner (anchor_agent_to_owner, src/node_key.rs:1458-1484); and the owner's key:record only when none is held
-  # (rebind_owner_key_record, src/auth/ownership.rs:1096-1120; the mint just put one, so none here). All are logged
-  # and non-fatal: the 200 does not say whether they landed.
+  # Beside the binding, once it is applied, the same request puts down other rows at `self` (:1267-1273). This card
+  # models none of them and the screen reads none of them: they are logged and non-fatal, and the 200 does not say
+  # whether they landed.
   #   done: 200 {owner, node_key_id, owner_binding_attestation_id} (:1281-1289).
   #   refused: 400 {error, reason_id: upgrade_owner.bad_request} for a body that is not a staged binding (:1193-1200);
   #     401/403 {error} from the owner gate (:435-465); 503 {error} "no federation ID on this node yet" (:1216-1223);
@@ -465,7 +460,7 @@ CC rules, both cards follow the source.
 | value | endpoint | owner | state |
 |---|---|---|---|
 | mint the owner's fed-ID | `POST /v1/self/identity` | CIRISServer v0.7.5 (`src/identity.rs:1415-1601`, routed `:1679`, loopback-only) | live — owner-gated once the node is owned, on the current owner session; called with `LOCAL_NODE_URL` (`NodeSwitcherViewModel.kt:611-615`). `platform-sealed` (the default) walks a ladder to software and answers 200; the only signal is `hardware_type`, which this screen does not draw. A name already held here is refused `self_identity.alias_held` (`:1463-1502`), so a second try after a failed re-root, under the same name, is refused (§6, question 3) |
-| re-root the node on it | `POST /v1/self/upgrade-owner` | CIRISServer v0.7.5 (`src/claim_remote.rs:1161-1307`, routed `:1975-1978`) | live — a new owner binding at `self`, the ROOT account and its login untouched (`NodeSwitcherViewModel.kt:618`), and beside it the owner's `self` acceptance of the trust roots in force and, on a split home, the agent's anchor (§2.1, `root`). The client sends `{}`, which v0.7.5 reads as a staged binding and refuses (gap `root-sends-a-body`); most of its refusals carry no `reason_id` (gap `outcome-drawn-as-text`) |
+| re-root the node on it | `POST /v1/self/upgrade-owner` | CIRISServer v0.7.5 (`src/claim_remote.rs:1161-1307`, routed `:1975-1978`) | live — a new owner binding at `self`, the ROOT account and its login untouched (`NodeSwitcherViewModel.kt:618`), and beside it other rows at `self` this card does not model (§2.1, `root`). The client sends `{}`, which v0.7.5 reads as a staged binding and refuses (gap `root-sends-a-body`); most of its refusals carry no `reason_id` (gap `outcome-drawn-as-text`) |
 | announce the owner-binding | `POST /v1/federation/announce` | CIRISServer v0.7.5 (handler `src/claim_remote.rs:1759-1926`, routed `:1997-2000`) | live — a new owner binding at `federation` beside the `self` one (`src/auth/ownership.rs:1706-1725`, §2.3), and the identity announce from the next boot (`NodeSwitcherViewModel.kt:624-639`). The answer's `promoted_owner_binding_attestation_id` was read as `promoted_attestation_id` (always null) and `federation_discoverable` was dropped; both fixed (`AnnounceOwnershipWireTest`) |
 | does the node already read an owner binding | `GET /v1/setup/owned-nodes` | CIRISServer v0.7.5 `src/auth/bootstrap.rs:1753-1771` (loopback-only, `:1884-1888`) | live — `NodeSwitcherViewModel.reload` (`:163-176`), `ownerHasFedId` |
 | trace opt-in | — (was `PUT /v1/my-data/accord-settings`, step 4) | CIRISAgent, via **CSD-039** | **not this card's.** The Data card reads it back, so it owns the write, and this screen says where it lives (`txt_fedid_traces_elsewhere`). Every remaining row is on the node. |
