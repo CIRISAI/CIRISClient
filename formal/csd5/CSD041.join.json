@@ -1,0 +1,1163 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-041",
+ "surface": "wise_authority",
+ "registry_draft": 7,
+ "sum_of_part_states": 178205,
+ "distinct_states": null,
+ "parts": {
+  "alerts": 5,
+  "deferrals": 29700,
+  "proposals": 116820,
+  "status": 31680
+ },
+ "crossings": [
+  "deferral_open",
+  "deferrals",
+  "proposal_open",
+  "proposals"
+ ],
+ "context": [],
+ "locals": {
+  "deferral_open": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "proposal_open": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "guidance": {
+   "type": "text",
+   "lives_while": "deferral_open"
+  },
+  "amount": {
+   "type": "text",
+   "lives_while": "proposal_open"
+  },
+  "expiry": {
+   "type": "text",
+   "lives_while": "proposal_open"
+  },
+  "reason": {
+   "type": "text",
+   "lives_while": "proposal_open"
+  },
+  "result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "approved",
+    "rejected",
+    "refused",
+    "unknown"
+   ],
+   "lives_while": null
+  },
+  "decision_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "declined",
+    "unknown"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "alerts": {
+   "of": [],
+   "carries": {
+    "blocked": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": "local"
+  },
+  "status": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "loaded",
+      "refused",
+      "declined",
+      "limited",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/wa/status"
+   }
+  },
+  "deferrals": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "declined",
+      "limited",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "unanchored": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "kind": {
+     "type": "enum",
+     "values": [
+      "plain",
+      "amendment",
+      "reapproval",
+      "base_link",
+      "unreadable"
+     ]
+    },
+    "approvable": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "digest": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "objection": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "wa_edited": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "tool": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "tool_caps": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "tool_args": {
+     "type": "enum",
+     "values": [
+      "none",
+      "listed",
+      "omitted"
+     ]
+    }
+   },
+   "where": [
+    "deferrals.answer = listed or (not deferrals.rows and not deferrals.unanchored)",
+    "deferrals.rows or (deferrals.kind = plain and not deferrals.approvable and not deferrals.digest and not deferrals.objection and not deferrals.wa_edited and not deferrals.tool and not deferrals.tool_caps and deferrals.tool_args = none)",
+    "deferrals.kind in [amendment, reapproval, base_link] or not deferrals.approvable",
+    "not (deferrals.kind in [amendment, reapproval] and deferrals.unanchored and deferrals.approvable)",
+    "deferrals.kind = base_link or not deferrals.digest",
+    "not (deferrals.kind = base_link and deferrals.approvable and not deferrals.digest)",
+    "deferrals.kind in [amendment, reapproval] or (not deferrals.objection and not deferrals.wa_edited)",
+    "deferrals.kind = plain or (not deferrals.tool and not deferrals.tool_caps and deferrals.tool_args = none)",
+    "deferrals.tool or (not deferrals.tool_caps and deferrals.tool_args = none)"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/wa/deferrals"
+   }
+  },
+  "proposals": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "declined",
+      "limited",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "asks": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "issued": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "exceeded": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "unsigned": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "proposals.answer = listed or not proposals.rows",
+    "proposals.rows or (not proposals.asks and not proposals.issued)",
+    "proposals.issued or (not proposals.exceeded and not proposals.unsigned)"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/tickets"
+   }
+  },
+  "budget": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "read",
+      "gone",
+      "refused",
+      "declined"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    },
+    "headroom": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "budget.answer = read or not budget.headroom"
+   ]
+  }
+ },
+ "previews": {},
+ "defs": {
+  "page_free": "not deferral_open and not proposal_open",
+  "st_loaded": "status = ok and status.answer = loaded",
+  "d_listed": "deferrals = ok and deferrals.answer = listed",
+  "d_rows": "deferrals = ok and deferrals.answer = listed and deferrals.rows",
+  "p_rows": "proposals = ok and proposals.answer = listed and proposals.rows",
+  "approvals": "deferrals = ok and proposals = ok and deferrals.answer = listed and (deferrals.rows or (proposals.answer = listed and proposals.rows))",
+  "plain_open": "deferral_open and deferrals = ok and deferrals.answer = listed and deferrals.rows and deferrals.kind = plain",
+  "id_open": "deferral_open and deferrals = ok and deferrals.answer = listed and deferrals.rows and deferrals.kind != plain",
+  "prop_open": "proposal_open and proposals = ok and proposals.answer = listed and proposals.rows",
+  "asks_open": "proposal_open and proposals = ok and proposals.answer = listed and proposals.rows and proposals.asks"
+ },
+ "writes": {
+  "approve": {
+   "family": "deferral:response:{outcome}",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "guidance"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "approve",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_wise_authority_approve"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "plain_open",
+     "enabled": "guidance != blank",
+     "per": null
+    }
+   ],
+   "entered_at": "self",
+   "observed_by": "deferrals",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/wa/deferrals/{}/resolve"
+   }
+  },
+  "reject": {
+   "family": "deferral:response:{outcome}",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "guidance"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "reject",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_wise_authority_reject"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "plain_open",
+     "enabled": "guidance != blank",
+     "per": null
+    }
+   ],
+   "entered_at": "self",
+   "observed_by": "deferrals",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/wa/deferrals/{}/resolve"
+   }
+  },
+  "modify": {
+   "family": "deferral:response:{outcome}",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "guidance"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "modify",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_wise_authority_modify"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "plain_open",
+     "enabled": "guidance != blank",
+     "per": null
+    }
+   ],
+   "entered_at": "self",
+   "observed_by": "deferrals",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/wa/deferrals/{}/resolve"
+   }
+  },
+  "identity_approve": {
+   "family": "deferral:response:{outcome}",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "guidance"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "identity_approve",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_wise_authority_identity_approve"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "id_open",
+     "enabled": "deferrals.approvable",
+     "per": null
+    }
+   ],
+   "entered_at": "self",
+   "observed_by": "deferrals",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/wa/deferrals/{}/resolve"
+   }
+  },
+  "identity_reject": {
+   "family": "deferral:response:{outcome}",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "guidance"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "identity_reject",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_wise_authority_identity_reject"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "id_open",
+     "enabled": "guidance != blank",
+     "per": null
+    }
+   ],
+   "entered_at": "self",
+   "observed_by": "deferrals",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/wa/deferrals/{}/resolve"
+   }
+  },
+  "grant": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "amount",
+    "expiry",
+    "reason"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "grant",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_wise_authority_grant"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "asks_open",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "proposals"
+  },
+  "grant_start": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "amount",
+    "expiry",
+    "reason"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "grant_start",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_wise_authority_grant_start"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "asks_open",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "proposals"
+  },
+  "start": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "reason"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "start",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_wise_authority_start"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "prop_open and not proposals.asks",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "proposals",
+   "via": {
+    "verb": "PATCH",
+    "path": "/v1/tickets/{}"
+   }
+  },
+  "decline": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "reason"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "decline",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_wise_authority_decline"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "prop_open",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "proposals",
+   "via": {
+    "verb": "PATCH",
+    "path": "/v1/tickets/{}"
+   }
+  },
+  "not_now": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "reason"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "not_now",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_wise_authority_not_now"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "prop_open",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "proposals",
+   "via": {
+    "verb": "PATCH",
+    "path": "/v1/tickets/{}"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "page",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_wise_authority_page"
+   }
+  },
+  {
+   "id": "alerts_off",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "alerts"
+   },
+   "per": null,
+   "present": "alerts = ok and alerts.blocked",
+   "tags": {
+    "root": "txt_wise_authority_alerts_off"
+   }
+  },
+  {
+   "id": "blocked_on_you",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "approvals",
+   "tags": {
+    "root": "card_wise_authority_blocked_on_you"
+   }
+  },
+  {
+   "id": "blocked_count",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "deferrals"
+   },
+   "per": null,
+   "present": "approvals",
+   "tags": {
+    "root": "stat_wise_authority_blocked_count"
+   },
+   "shown": "approvals",
+   "sent": null
+  },
+  {
+   "id": "approval",
+   "primitive": "ItemRow",
+   "bound_to": null,
+   "per": "approval",
+   "present": "approvals",
+   "tags": {
+    "root": "row_wise_authority_approval.<approval>"
+   }
+  },
+  {
+   "id": "approval_budget",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "proposals"
+   },
+   "per": "approval",
+   "present": "approvals and p_rows and (proposals.asks or proposals.issued)",
+   "tags": {
+    "root": "chip_wise_authority_approval_budget.<approval>"
+   }
+  },
+  {
+   "id": "outcome",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "result != none",
+   "tags": {
+    "root": "txt_wise_authority_outcome"
+   }
+  },
+  {
+   "id": "decision_declined",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "decision_result = declined",
+   "tags": {
+    "root": "txt_wise_authority_decision_declined"
+   }
+  },
+  {
+   "id": "decision_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "decision_result = unknown",
+   "tags": {
+    "root": "txt_wise_authority_decision_unknown"
+   }
+  },
+  {
+   "id": "profile",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "deferrals"
+   },
+   "per": null,
+   "present": "d_listed and deferrals.unanchored",
+   "tags": {
+    "root": "txt_wise_authority_profile"
+   }
+  },
+  {
+   "id": "status",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "status"
+   },
+   "per": null,
+   "present": "st_loaded",
+   "tags": {
+    "root": "card_wise_authority_status"
+   }
+  },
+  {
+   "id": "health",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "status"
+   },
+   "per": null,
+   "present": "st_loaded",
+   "tags": {
+    "root": "chip_wise_authority_health"
+   }
+  },
+  {
+   "id": "active_was",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "status"
+   },
+   "per": null,
+   "present": "st_loaded",
+   "tags": {
+    "root": "stat_wise_authority_active_was"
+   },
+   "shown": "st_loaded",
+   "sent": null
+  },
+  {
+   "id": "pending",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "status"
+   },
+   "per": null,
+   "present": "st_loaded",
+   "tags": {
+    "root": "stat_wise_authority_pending"
+   },
+   "shown": "st_loaded",
+   "sent": null
+  },
+  {
+   "id": "subscribers",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "status"
+   },
+   "per": null,
+   "present": "st_loaded",
+   "tags": {
+    "root": "txt_wise_authority_subscribers"
+   }
+  },
+  {
+   "id": "deferrals",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "deferrals"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_wise_authority_deferrals",
+    "idle": "state_wise_authority_deferrals__idle",
+    "loading": "state_wise_authority_deferrals__loading",
+    "error": "state_wise_authority_deferrals__error",
+    "refused": "state_wise_authority_deferrals__refused",
+    "not_on_this_node": "state_wise_authority_deferrals__not_on_this_node",
+    "empty": "state_wise_authority_deferrals__empty",
+    "populated": "state_wise_authority_deferrals__populated"
+   },
+   "states": {
+    "idle": "deferrals = idle",
+    "loading": "deferrals = pending",
+    "error": "deferrals = failed",
+    "refused": "deferrals = ok and deferrals.answer in [refused, declined, limited]",
+    "not_on_this_node": "deferrals = ok and deferrals.answer = not_here",
+    "empty": "d_listed and not deferrals.rows",
+    "populated": "d_rows"
+   }
+  },
+  {
+   "id": "deferral",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "deferrals"
+   },
+   "per": "deferral",
+   "present": "d_rows",
+   "tags": {
+    "root": "row_wise_authority_deferral.<deferral>"
+   }
+  },
+  {
+   "id": "priority",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "deferrals"
+   },
+   "per": "deferral",
+   "present": "d_rows",
+   "tags": {
+    "root": "chip_wise_authority_priority.<deferral>"
+   }
+  },
+  {
+   "id": "question",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "deferrals"
+   },
+   "per": "deferral",
+   "present": "d_rows",
+   "tags": {
+    "root": "txt_wise_authority_question.<deferral>"
+   }
+  },
+  {
+   "id": "resolve_dialog",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "plain_open",
+   "tags": {
+    "root": "card_wise_authority_resolve_dialog"
+   }
+  },
+  {
+   "id": "ask",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "deferrals"
+   },
+   "per": null,
+   "present": "plain_open",
+   "tags": {
+    "root": "txt_wise_authority_ask"
+   }
+  },
+  {
+   "id": "tool",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "deferrals"
+   },
+   "per": null,
+   "present": "plain_open and deferrals.tool",
+   "tags": {
+    "root": "card_wise_authority_tool"
+   }
+  },
+  {
+   "id": "tool_name",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "deferrals"
+   },
+   "per": null,
+   "present": "plain_open and deferrals.tool",
+   "tags": {
+    "root": "txt_wise_authority_tool_name"
+   }
+  },
+  {
+   "id": "tool_cap",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "deferrals"
+   },
+   "per": "flag",
+   "present": "plain_open and deferrals.tool and deferrals.tool_caps",
+   "tags": {
+    "root": "txt_wise_authority_tool_cap.<flag>"
+   }
+  },
+  {
+   "id": "tool_args",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "deferrals"
+   },
+   "per": null,
+   "present": "plain_open and deferrals.tool and deferrals.tool_args = listed",
+   "tags": {
+    "root": "txt_wise_authority_tool_args"
+   }
+  },
+  {
+   "id": "tool_args_omitted",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "deferrals"
+   },
+   "per": null,
+   "present": "plain_open and deferrals.tool and deferrals.tool_args = omitted",
+   "tags": {
+    "root": "txt_wise_authority_tool_args_omitted"
+   }
+  },
+  {
+   "id": "tool_scope",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "deferrals"
+   },
+   "per": null,
+   "present": "plain_open and deferrals.tool",
+   "tags": {
+    "root": "txt_wise_authority_tool_scope"
+   }
+  },
+  {
+   "id": "guidance",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "guidance"
+   },
+   "per": null,
+   "present": "plain_open",
+   "tags": {
+    "root": "input_wise_authority_guidance"
+   }
+  },
+  {
+   "id": "identity_dialog",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "id_open",
+   "tags": {
+    "root": "card_wise_authority_identity_dialog"
+   }
+  },
+  {
+   "id": "identity_title",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "deferrals"
+   },
+   "per": null,
+   "present": "id_open",
+   "tags": {
+    "root": "txt_wise_authority_identity_title"
+   }
+  },
+  {
+   "id": "objection",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "deferrals"
+   },
+   "per": null,
+   "present": "id_open and deferrals.objection",
+   "tags": {
+    "root": "txt_wise_authority_objection"
+   }
+  },
+  {
+   "id": "wa_edited",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "deferrals"
+   },
+   "per": null,
+   "present": "id_open and deferrals.wa_edited",
+   "tags": {
+    "root": "txt_wise_authority_wa_edited"
+   }
+  },
+  {
+   "id": "proposed",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "deferrals"
+   },
+   "per": null,
+   "present": "id_open and deferrals.kind in [amendment, reapproval]",
+   "tags": {
+    "root": "txt_wise_authority_proposed"
+   }
+  },
+  {
+   "id": "m1",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "deferrals"
+   },
+   "per": null,
+   "present": "id_open and deferrals.kind in [amendment, reapproval]",
+   "tags": {
+    "root": "txt_wise_authority_m1"
+   }
+  },
+  {
+   "id": "manifest_digest",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "deferrals"
+   },
+   "per": null,
+   "present": "id_open and deferrals.kind = base_link",
+   "tags": {
+    "root": "txt_wise_authority_manifest_digest"
+   }
+  },
+  {
+   "id": "identity_guidance",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "guidance"
+   },
+   "per": null,
+   "present": "id_open",
+   "tags": {
+    "root": "input_wise_authority_identity_guidance"
+   }
+  },
+  {
+   "id": "approve_blocked",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "deferrals"
+   },
+   "per": null,
+   "present": "id_open and not deferrals.approvable",
+   "tags": {
+    "root": "txt_wise_authority_approve_blocked"
+   }
+  },
+  {
+   "id": "proposal_dialog",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "prop_open",
+   "tags": {
+    "root": "card_wise_authority_proposal_dialog"
+   }
+  },
+  {
+   "id": "requested",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "proposals"
+   },
+   "per": null,
+   "present": "asks_open",
+   "tags": {
+    "root": "txt_wise_authority_requested"
+   }
+  },
+  {
+   "id": "headroom",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "budget"
+   },
+   "per": null,
+   "present": "asks_open and budget = ok and budget.answer = read and budget.headroom",
+   "tags": {
+    "root": "txt_wise_authority_headroom"
+   }
+  },
+  {
+   "id": "issued",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "proposals"
+   },
+   "per": null,
+   "present": "prop_open and proposals.issued",
+   "tags": {
+    "root": "card_wise_authority_issued"
+   }
+  },
+  {
+   "id": "remaining",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "proposals"
+   },
+   "per": null,
+   "present": "prop_open and proposals.issued",
+   "tags": {
+    "root": "txt_wise_authority_remaining"
+   }
+  },
+  {
+   "id": "exceeded",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "proposals"
+   },
+   "per": null,
+   "present": "prop_open and proposals.issued and proposals.exceeded",
+   "tags": {
+    "root": "txt_wise_authority_exceeded"
+   }
+  },
+  {
+   "id": "unsigned",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "proposals"
+   },
+   "per": null,
+   "present": "prop_open and proposals.issued and proposals.unsigned",
+   "tags": {
+    "root": "txt_wise_authority_unsigned"
+   }
+  },
+  {
+   "id": "amount",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "amount"
+   },
+   "per": null,
+   "present": "asks_open",
+   "tags": {
+    "root": "input_wise_authority_amount"
+   }
+  },
+  {
+   "id": "expiry",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "expiry"
+   },
+   "per": null,
+   "present": "asks_open",
+   "tags": {
+    "root": "input_wise_authority_expiry"
+   }
+  },
+  {
+   "id": "reason",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "reason"
+   },
+   "per": null,
+   "present": "prop_open",
+   "tags": {
+    "root": "input_wise_authority_reason"
+   }
+  }
+ ]
+}

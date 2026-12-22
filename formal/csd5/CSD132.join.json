@@ -1,0 +1,329 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-132",
+ "surface": "owned_agents",
+ "registry_draft": 7,
+ "distinct_states": 1009,
+ "context": [],
+ "locals": {
+  "labelling": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "label_draft": {
+   "type": "text",
+   "lives_while": "labelling"
+  },
+  "label_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "refused",
+    "unknown"
+   ],
+   "lives_while": null
+  },
+  "announce_confirm": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "announce_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "refused",
+    "unknown"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "owned": {
+   "of": [],
+   "carries": {
+    "refused": {
+     "type": "bool"
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "labelled": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "announced": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "not owned.refused or not owned.rows",
+    "owned.rows or not (owned.labelled or owned.announced)"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/setup/owned-nodes"
+   }
+  },
+  "roster": {
+   "of": [],
+   "carries": {},
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/self/occurrences"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "listed": "owned = ok and not owned.refused",
+  "has_rows": "listed and owned.rows",
+  "editing": "labelling and not (listed and not owned.rows)"
+ },
+ "writes": {
+  "label": {
+   "family": "device:label",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "label_draft"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "label_save",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_owned_agents_label_save"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "editing and not owned.labelled",
+     "enabled": "label_draft != blank",
+     "per": null
+    }
+   ],
+   "entered_at": "self",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/self/occurrence/label"
+   }
+  },
+  "announce": {
+   "family": "ownership:{relation}:{target_kind}:{version}",
+   "verb": "authorize",
+   "scope": "federation",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "announce_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_owned_agents_announce_sheet",
+      "fact_1": "sheet_owned_agents_announce_sheet__fact_1",
+      "fact_2": "sheet_owned_agents_announce_sheet__fact_2",
+      "fact_3": "sheet_owned_agents_announce_sheet__fact_3",
+      "note": "sheet_owned_agents_announce_sheet__note",
+      "confirm": "sheet_owned_agents_announce_sheet__confirm",
+      "cancel": "sheet_owned_agents_announce_sheet__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "announce_confirm",
+     "opened_by": [
+      {
+       "id": "announce_open",
+       "present": "has_rows and not owned.announced",
+       "enabled": "announce != pending",
+       "per": "node",
+       "tags": {
+        "root": "btn_owned_agents_announce_open.<node>"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": "self",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/self/nodes/{}/announce"
+   },
+   "in_flight": true
+  }
+ },
+ "drawn": [
+  {
+   "id": "page",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_owned_agents_page"
+   }
+  },
+  {
+   "id": "list",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "owned"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_owned_agents_list",
+    "idle": "state_owned_agents_list__idle",
+    "loading": "state_owned_agents_list__loading",
+    "error": "state_owned_agents_list__error",
+    "refused": "state_owned_agents_list__refused",
+    "empty": "state_owned_agents_list__empty",
+    "populated": "state_owned_agents_list__populated"
+   },
+   "states": {
+    "idle": "owned = idle",
+    "loading": "owned = pending",
+    "error": "owned = failed",
+    "refused": "owned = ok and owned.refused",
+    "empty": "listed and not owned.rows",
+    "populated": "has_rows"
+   }
+  },
+  {
+   "id": "agent",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "owned"
+   },
+   "per": "node",
+   "present": "has_rows",
+   "tags": {
+    "root": "row_owned_agents_agent.<node>"
+   }
+  },
+  {
+   "id": "name",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "owned"
+   },
+   "per": "node",
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_owned_agents_name.<node>"
+   }
+  },
+  {
+   "id": "key",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "owned"
+   },
+   "per": "node",
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_owned_agents_key.<node>"
+   }
+  },
+  {
+   "id": "kind",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "owned"
+   },
+   "per": "node",
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_owned_agents_kind.<node>"
+   }
+  },
+  {
+   "id": "announced_state",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "owned"
+   },
+   "per": "node",
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_owned_agents_announced_state.<node>"
+   }
+  },
+  {
+   "id": "announce_error",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "announce_result = refused",
+   "tags": {
+    "root": "txt_owned_agents_announce_error"
+   }
+  },
+  {
+   "id": "announce_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "announce_result = unknown",
+   "tags": {
+    "root": "txt_owned_agents_announce_unknown"
+   }
+  },
+  {
+   "id": "rename_dialog",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "editing",
+   "tags": {
+    "root": "card_owned_agents_rename_dialog"
+   }
+  },
+  {
+   "id": "name_field",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "label_draft"
+   },
+   "per": null,
+   "present": "editing",
+   "tags": {
+    "root": "input_owned_agents_name_field"
+   }
+  },
+  {
+   "id": "label_refusal",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "editing and label_result = refused",
+   "tags": {
+    "root": "txt_owned_agents_label_refusal"
+   }
+  },
+  {
+   "id": "label_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "editing and label_result = unknown",
+   "tags": {
+    "root": "txt_owned_agents_label_unknown"
+   }
+  }
+ ]
+}
