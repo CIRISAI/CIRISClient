@@ -23,6 +23,19 @@ private val GENERATED_STATE = listOf(
     "logs",
     "secrets",
     "startup_python_hashes.json",
+    // The rest of what the node's own wipe removes, name by name: CIRISServer v0.7.6 `Item::WIPE`
+    // (src/system_data.rs; CIRISClient#643). Without them "Erase everything" on the sign-in screen left the chats
+    // from before an upgrade (`archive`), an assistant's database and the older key folders for the next person.
+    // NOT `adapters`: imported skills stay, as they do on the node, and the screens say so.
+    "databases",
+    "archive",
+    "prior_mesh.json",
+    "owner_last_confirmed.json",
+    "calls_over.json",
+    ".device_auth_session.json",
+    "audit_keys",
+    ".secrets",
+    ".ciris_keys",
 )
 
 /**
