@@ -7,7 +7,7 @@
  "card": "CSD-052",
  "surface": "trust",
  "registry_draft": 7,
- "distinct_states": 162,
+ "distinct_states": 4130,
  "context": [
   "mode"
  ],
@@ -25,16 +25,32 @@
   "verify": {
    "of": [],
    "carries": {
-    "key": {
+    "attempted": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "diagnostics": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "hosts_unreachable": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "hosts_disagree": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "disk_mismatch": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "registry_mismatch": {
      "type": "bool",
      "facet": "data"
     }
    },
-   "where": [],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/system/verify-status"
-   }
+   "where": []
   },
   "fabric": {
    "of": [],
@@ -119,7 +135,7 @@
     "read": "verify"
    },
    "per": null,
-   "present": "answered and not verify.key",
+   "present": "answered and not verify.attempted",
    "tags": {
     "root": "txt_trust_not_attempted"
    }
@@ -158,6 +174,30 @@
    "present": "answered and tier_open",
    "tags": {
     "root": "txt_trust_tier_detail.<tier>"
+   }
+  },
+  {
+   "id": "hosts_unreachable",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "verify"
+   },
+   "per": null,
+   "present": "answered and tier_open and verify.hosts_unreachable",
+   "tags": {
+    "root": "txt_trust_hosts_unreachable"
+   }
+  },
+  {
+   "id": "hosts_disagree",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "verify"
+   },
+   "per": null,
+   "present": "answered and tier_open and verify.hosts_disagree",
+   "tags": {
+    "root": "txt_trust_hosts_disagree"
    }
   },
   {

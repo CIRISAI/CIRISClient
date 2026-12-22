@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 162 distinct states with this model; TLC
+   The Python explorer reaches 4130 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -15,7 +15,7 @@ Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_fabric(s) == [s EXCEPT !.r_fabric = "pending", !.c_fabric_answer = "-"]
-Ask_verify(s) == [s EXCEPT !.r_verify = "pending", !.c_verify_key = "-"]
+Ask_verify(s) == [s EXCEPT !.r_verify = "pending", !.c_verify_attempted = "-", !.c_verify_diagnostics = "-", !.c_verify_hosts_unreachable = "-", !.c_verify_hosts_disagree = "-", !.c_verify_disk_mismatch = "-", !.c_verify_registry_mismatch = "-"]
 Toggle_log_open(s) == [s EXCEPT !.l_log_open = IF @ = "true" THEN "false" ELSE "true"]
 Toggle_tier_open(s) == [s EXCEPT !.l_tier_open = IF @ = "true" THEN "false" ELSE "true"]
 Drop_log_open(s) == [s EXCEPT !.l_log_open = "false"]
@@ -35,18 +35,23 @@ Init == st \in {
          l_tier_open |-> "false",
          l_log_open |-> "false",
          r_verify |-> "idle",
-         c_verify_key |-> "-",
+         c_verify_attempted |-> "-",
+         c_verify_diagnostics |-> "-",
+         c_verify_hosts_unreachable |-> "-",
+         c_verify_hosts_disagree |-> "-",
+         c_verify_disk_mismatch |-> "-",
+         c_verify_registry_mismatch |-> "-",
          r_fabric |-> "idle",
          c_fabric_answer |-> "-",
          sheet |-> "none"] :
         mode0 \in {"node", "agent"}}
 
-Answers_verify == {a \in [key : {"false", "true"}] : TRUE}
+Answers_verify == {a \in [attempted : {"false", "true"}, diagnostics : {"false", "true"}, hosts_unreachable : {"false", "true"}, hosts_disagree : {"false", "true"}, disk_mismatch : {"false", "true"}, registry_mismatch : {"false", "true"}] : TRUE}
 
 Answer_verify ==
     /\ st.r_verify = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_verify = "failed"])
-       \/ \E a \in Answers_verify : st' = Norm([st EXCEPT !.r_verify = "ok", !.c_verify_key = a.key])
+       \/ \E a \in Answers_verify : st' = Norm([st EXCEPT !.r_verify = "ok", !.c_verify_attempted = a.attempted, !.c_verify_diagnostics = a.diagnostics, !.c_verify_hosts_unreachable = a.hosts_unreachable, !.c_verify_hosts_disagree = a.hosts_disagree, !.c_verify_disk_mismatch = a.disk_mismatch, !.c_verify_registry_mismatch = a.registry_mismatch])
 
 Answers_fabric == {a \in [answer : {"listed", "refused", "declined", "limited", "not_here"}] : TRUE}
 
@@ -97,6 +102,24 @@ Press_open_log ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Toggle_log_open(st)}}
 
+Press_copy_log ==
+    /\ st.sheet = "none"
+    /\ (st.r_verify = "ok")
+    /\ (st.c_verify_diagnostics = "true")
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_disk_agent_mismatch ==
+    /\ st.sheet = "none"
+    /\ (((st.r_verify = "ok") /\ (st.l_tier_open = "true")) /\ (st.c_verify_disk_mismatch = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_registry_mismatch ==
+    /\ st.sheet = "none"
+    /\ (((st.r_verify = "ok") /\ (st.l_tier_open = "true")) /\ (st.c_verify_registry_mismatch = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
 Press_learn_more ==
     /\ st.sheet = "none"
     /\ (st.r_verify = "ok")
@@ -113,6 +136,9 @@ Next ==
     \/ Press_open_tier
     \/ Press_copy_tier_log
     \/ Press_open_log
+    \/ Press_copy_log
+    \/ Press_disk_agent_mismatch
+    \/ Press_registry_mismatch
     \/ Press_learn_more
 Spec == Init /\ [][Next]_st
 
@@ -137,10 +163,12 @@ Inv_L3_ladder_honest_zero ==
 Inv_L3_drawn_only_when_answered ==
     ((st.r_verify = "ok") => st.r_verify = "ok")
     /\ ((st.r_verify = "ok") => st.r_verify = "ok")
-    /\ (((st.r_verify = "ok") /\ (~(st.c_verify_key = "true"))) => st.r_verify = "ok")
+    /\ (((st.r_verify = "ok") /\ (~(st.c_verify_attempted = "true"))) => st.r_verify = "ok")
     /\ ((st.r_verify = "ok") => st.r_verify = "ok")
     /\ ((st.r_verify = "ok") => st.r_verify = "ok")
     /\ (((st.r_verify = "ok") /\ (st.l_tier_open = "true")) => st.r_verify = "ok")
+    /\ ((((st.r_verify = "ok") /\ (st.l_tier_open = "true")) /\ (st.c_verify_hosts_unreachable = "true")) => st.r_verify = "ok")
+    /\ ((((st.r_verify = "ok") /\ (st.l_tier_open = "true")) /\ (st.c_verify_hosts_disagree = "true")) => st.r_verify = "ok")
     /\ ((st.r_verify = "ok") => st.r_verify = "ok")
     /\ (((st.r_verify = "ok") /\ (st.l_log_open = "true")) => st.r_verify = "ok")
     /\ ((((st.r_verify = "ok") /\ (st.r_fabric = "ok")) /\ (st.c_fabric_answer = "listed")) => st.r_fabric = "ok")
