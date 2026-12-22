@@ -25,8 +25,9 @@ import kotlin.test.assertTrue
  *
  * With the AI assistant's entry the phone's bottom bar has six entries, and at 320 dp "AI assistant" was drawn
  * "AI assi…". The words stay (the owner's ruling: "AI assistant", never "Assistant" alone); the label may take two lines
- * and steps its size down to a floor so that no word is broken. Rendered here as the bar draws them, in every one of the
- * 29 languages, at 320 dp, with the probe [BarLabelProbe] telling how each label was laid out.
+ * and steps its size down to a floor so that no word is broken. The Agent's stills showed the same cut on an iPhone 17 Pro
+ * (402 pt, "AI assist…"), so it is not only a small phone's. Rendered here as the bar draws them, in every one of the 29
+ * languages, at each phone width in [WIDTHS_DP], with the probe [BarLabelProbe] telling how each label was laid out.
  */
 class BottomBarNarrowTest {
     private val density = 3f
@@ -62,20 +63,25 @@ class BottomBarNarrowTest {
         return laid
     }
 
+    /** A small Android phone, a common one, an iPhone 15/16, an iPhone 17 Pro (402 pt). */
+    private val WIDTHS_DP = listOf(320, 360, 393, 402)
+
     @Test
-    fun everyLanguageFitsSixEntriesAt320dp() {
+    fun everyLanguageFitsSixEntriesAtEveryPhoneWidth() {
         val all = locales()
         assertEquals(29, all.size, "the 29 bundles")
         val cut = mutableListOf<String>()
-        for (locale in all) {
-            val labels = labels(locale)
-            val laid = render(320, labels)
-            for (label in labels) {
-                val (fits, size) = laid[label] ?: error("$locale: `$label` was never laid out")
-                if (!fits) cut += "$locale: `$label` at ${size}sp"
+        for (width in WIDTHS_DP) {
+            for (locale in all) {
+                val labels = labels(locale)
+                val laid = render(width, labels)
+                for (label in labels) {
+                    val (fits, size) = laid[label] ?: error("$width dp, $locale: `$label` was never laid out")
+                    if (!fits) cut += "$width dp, $locale: `$label` at ${size}sp"
+                }
             }
         }
-        assertTrue(cut.isEmpty(), "labels cut at 320 dp: $cut")
+        assertTrue(cut.isEmpty(), "labels cut: $cut")
     }
 
     @Test
