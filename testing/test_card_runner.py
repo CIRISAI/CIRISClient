@@ -66,7 +66,11 @@ def _short(t: cp.Trace) -> list[str]:
 
 
 def _overlay(**changes) -> cp.Journey:
+    """The merged overlay with `changes`, checked as one file. Its `parts` are dropped: with files that give a member
+    differently, `check_exits` checks each part and never reads the merged overlay, so a change planted here was not
+    seen and every planted defect came back green (CIRISClient#641)."""
     ov = copy.deepcopy(J.ov)
+    ov.parts = []
     for k, v in changes.items():
         setattr(ov, k, v)
     return cp.Journey(ov, J.reg)
