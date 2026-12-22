@@ -933,6 +933,36 @@ never a version.
     every CIRIS window or restart the computer and open CIRIS again; on a phone,
     close CIRIS and open it again, or restart this device. The client does not
     read `reset_pending.json`.
+* *A CIRIS this app did not start* (its address is not this machine's:
+  `hostedElsewhere`, `isLoopbackUrl`; a device someone else runs, in a
+  container):
+  - Its AI provider key comes from the container's environment, which no
+    reset or wipe removes. With the word, What changes names what goes without
+    the key (`mobile.data_assistant_files_removed_remote`). With or without the
+    word, the note says the key may be set by whoever runs it, and is then not
+    removed (`mobile.data_provider_key_remote`). "Will not" is said only of
+    this machine's Windows.
+  - After Reset or Wipe its process exits and stays down until its operator
+    starts it, and the new claim PIN is only inside. So when nothing answers,
+    the start says "CIRIS has stopped. Start it again to set it up. If someone
+    else runs it for you, contact them: they have to start it and give you the
+    new claim PIN" (`mobile.data_check_stopped_remote`), never a failed reset.
+    The check stays due.
+  - When it comes back, the check ignores `is_first_run` and `setup_required`:
+    a hosted CIRIS takes its settings from its container's environment and
+    answers false to both always, even new. If the old session is still
+    accepted, it is the danger verdict. If the old session is refused and
+    `GET /v1/auth/signin-state` says `claimed: false`, it is done. A refused
+    session with `claimed: true` is asked again (three reads, two seconds
+    apart): a node that cannot read its store answers true. If it is still
+    true, the check says it could not be confirmed, never failed and never
+    done (`ResetCheck.check(remote = true)`, `CIRISApiClient.signinClaimed`).
+    `managed` on the same answer is not read.
+* The act's answer's `data.message` (a neutral sentence in 0.7.6) is kept with
+  the due check and drawn as a detail line (`txt_reset_check_detail`, and under
+  "stopped" / "did not come back").
+* On a wipe the node also clears `audit_keys/`, `.secrets/` and
+  `.ciris_keys/`.
 
   The check is asked once, and it is asked on a node that lists the word too.
 * *The lens identifier.* On the node, `GET /v1/my-data/lens-identifier` answers a
@@ -989,6 +1019,7 @@ After the peer gap closes, these strings lose their reader on edition 2: `mobile
 | grant federation consent | `GET /v1/accord/canonical/servers` (`src/accord_provision.rs`, mounted on the loopback router), then `POST /v1/federation/consent` (owner-gated) — `authorFederationConsent`, `CIRISApiClient.kt` | CIRISServer | live on 0.5.x. (`/v1/accord/canonical-servers`, with a hyphen, 404s.) **0.6: both routes are mounted (the first on loopback), the first answers `{servers: []}` on a fresh node** (persist 62 holds a server canonical only by a verified conferral; "empty on a fresh node" is not observed), so the call finds no peer and throws; the route can also answer 500 `{error}`; the agent no longer grants trace sharing there, so the call has no purpose on edition 2. On v62 the canonical set is the seats of the genesis bundle in force; who this step consents to follows the bundle (O1) |
 | erase the account | `POST /v1/system/data/reset-account` | CIRISServer | live — `src/system_data.rs:379`, owner + `CapabilityVerb::Wipe`, non-delegable. Mounted on 0.6, same gate |
 | erase the signing key | `POST /v1/system/data/wipe-signing-key` | CIRISServer | live — `src/system_data.rs:383`, same gate; mounted on 0.6. Both of these go to `baseUrl`, which is the node on every install since 0.6.16, and the node answers them itself. What the confirms say follows the node's feature `node:reset-clears-assistant-files` (`Capability.NODE_RESET_CLEARS_ASSISTANT_FILES`, CIRISServer 0.7.6). From 0.7.6 both answers carry `data.not_removed` (paths still on disk when the node answered) and `data.finishes_on_restart`; the answer's `data.message` is drawn as detail, never parsed. Whatever the answer said, the app checks after the restart that the node is in first run and the old session is refused (see "Reset and Wipe, what the client says" below). The route checker attributes them to the agent because the agent serves the same paths |
+| after a reset or a wipe on a CIRIS this app did not start: does it have an owner | `GET /v1/auth/signin-state` → `claimed` (no session; every node since 0.6.11) | CIRISServer | called by `ResetCheck` (`CIRISApiClient.signinClaimed`, which reads the member as sent: absent is not false): `false` done, `true` asked again then not known |
 | after a reset or a wipe: is the session from before refused | `GET /v1/auth/me` with that session | CIRISServer | called once after the restart by `ResetCheck` (`CIRISApiClient.sessionLiveness`): 401/403 refused, 200 still accepted (the data was not removed), anything else not known |
 | which node is about to be wiped | `GET /v1/federation/node-code` → `key_id` (public, unauthenticated) | CIRISServer (`src/federation_nodecode.rs:92`) | live, mounted on 0.6; **called BEFORE** reset-account / wipe-signing-key (`wipeTarget`) — after a key wipe the key_id is gone. A failed read leaves the identity unknown and nothing is matched by key |
 | after a reset or a wipe: forget that node on this device | — (client-local: `auth/WipedNode.kt` `forgetWipedNode`) | CIRISClient | live. The server clears the node's home, never the app's secure storage; on success the VM deletes the stored + live session token and drops the switcher profile(s) pinned to the wiped key_id (a reset keeps them, token cleared — the key survived). By identity, not URL: another node at the same address stays. Touches no user-chosen file (a USB node-list or fed-ID backup) |

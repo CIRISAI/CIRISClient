@@ -79,6 +79,8 @@ fun ResetCheckSheet(result: ai.ciris.mobile.shared.viewmodels.ResetCheckResult, 
                     val why = localizedString(k)
                     Text(why, color = if (result.notDone) t.danger else t.ink, modifier = Modifier.testable("txt_reset_check_why", why))
                 }
+                // The act's answer's own sentence (0.7.6), as it came: a detail, never the verdict.
+                result.detail?.let { d -> Text(d, color = t.dim, modifier = Modifier.testable("txt_reset_check_detail", d)) }
             }
         },
         confirmButton = {

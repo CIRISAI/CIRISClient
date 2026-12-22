@@ -28,7 +28,12 @@ enum class ResetCheckOutcome {
     NOT_KNOWN,
 }
 
-data class ResetCheckResult(val kind: UnknownActKind, val outcome: ResetCheckOutcome) {
+data class ResetCheckResult(
+    val kind: UnknownActKind,
+    val outcome: ResetCheckOutcome,
+    /** The act's answer's `data.message` (0.7.6: a neutral sentence), drawn as a detail line; null when it sent none. */
+    val detail: String? = null,
+) {
     /** Said in the danger colour, with what to do. */
     val notDone: Boolean get() = outcome == ResetCheckOutcome.STILL_SET_UP || outcome == ResetCheckOutcome.OLD_SESSION_WORKS
 }
@@ -39,16 +44,28 @@ data class ResetCheckResult(val kind: UnknownActKind, val outcome: ResetCheckOut
  * last lines the app kept of it ([tail], where the app started the process) are shown as they are, never parsed;
  * without them, what to do. Keys and raw lines.
  */
-data class NotBack(val headline: String, val hint: String?, val tail: List<String>)
+data class NotBack(val headline: String, val hint: String?, val tail: List<String>, val detail: String? = null)
 
-fun notBack(kind: UnknownActKind, tail: List<String>, desktop: Boolean): NotBack = NotBack(
-    headline = if (kind == UnknownActKind.WIPE_KEY) "mobile.data_check_not_back_wipe" else "mobile.data_check_not_back_reset",
-    hint = if (tail.isNotEmpty()) null else if (desktop) "mobile.data_check_not_back_desktop" else "mobile.data_check_not_back_phone",
-    tail = tail,
-)
+/**
+ * [remote]: this app did not start the CIRIS it reset (a device someone else runs, in a container). There the process
+ * exits after a reset and stays down until its operator starts it, and the new claim PIN is only inside: a CIRIS that
+ * does not come back is not a failed reset, so it is said as stopped, with who has to start it. [detail] is the act's
+ * answer's message.
+ */
+fun notBack(kind: UnknownActKind, tail: List<String>, desktop: Boolean, remote: Boolean = false, detail: String? = null): NotBack =
+    if (remote) {
+        NotBack(headline = "mobile.data_check_stopped_remote", hint = null, tail = emptyList(), detail = detail)
+    } else {
+        NotBack(
+            headline = if (kind == UnknownActKind.WIPE_KEY) "mobile.data_check_not_back_wipe" else "mobile.data_check_not_back_reset",
+            hint = if (tail.isNotEmpty()) null else if (desktop) "mobile.data_check_not_back_desktop" else "mobile.data_check_not_back_phone",
+            tail = tail,
+            detail = detail,
+        )
+    }
 
 @Serializable
-private data class PendingCheck(val kind: String, val session: String? = null)
+private data class PendingCheck(val kind: String, val session: String? = null, val message: String? = null)
 
 /** Where the due check is kept across a restart. [SecureStorage] by default: it holds the session from before. */
 interface ResetCheckStore {
@@ -69,30 +86,48 @@ class SecureResetCheckStore(private val storage: SecureStorage) : ResetCheckStor
 
 class ResetCheck(
     private val store: ResetCheckStore,
+    /**
+     * Does the node say it has an owner? `claimed` from `GET /v1/auth/signin-state` (no session needed; every node
+     * since 0.6.11): true, false, or null for no answer or no member. Read for a CIRIS this app did not start.
+     */
+    private val claimed: suspend () -> Boolean? = { null },
+    /** How often `claimed: true` is asked again: a node that cannot read its store answers true (it fails closed). */
+    private val claimedAttempts: Int = 3,
+    private val claimedRetryMs: Long = 2_000,
     /** Does the node accept [session]? true accepted, false refused, null no answer. `GET /v1/auth/me` by default. */
     private val sessionAccepted: suspend (session: String) -> Boolean?,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
     /** The act was answered: check it after the restart. [session] is the session from before the act, or null. */
-    suspend fun arm(kind: UnknownActKind, session: String?) {
-        store.save(json.encodeToString(PendingCheck.serializer(), PendingCheck(kind.name, session)))
+    suspend fun arm(kind: UnknownActKind, session: String?, message: String? = null) {
+        store.save(json.encodeToString(PendingCheck.serializer(), PendingCheck(kind.name, session, message?.takeIf { it.isNotBlank() })))
     }
 
     suspend fun disarm() = store.save(null)
 
     /** The act whose check is due, or null: the start that finds the node not answering says it did not come back. */
-    suspend fun dueKind(): UnknownActKind? {
+    suspend fun dueKind(): UnknownActKind? = due()?.first
+
+    /** The act whose check is due and its answer's message, or null. */
+    suspend fun due(): Pair<UnknownActKind, String?>? {
         val raw = store.load() ?: return null
-        val k = runCatching { json.decodeFromString(PendingCheck.serializer(), raw).kind }.getOrNull()
-        return UnknownActKind.entries.firstOrNull { it.name == k }
+        val p = runCatching { json.decodeFromString(PendingCheck.serializer(), raw) }.getOrNull() ?: return null
+        val k = UnknownActKind.entries.firstOrNull { it.name == p.kind } ?: return null
+        return k to p.message
     }
 
     /**
      * The node has said whether this is a first run ([isFirstRun]; null when it could not be read). Null when no
      * check is due, or when the node could not be read (the check stays due: nothing can have been set up since).
+     *
+     * [remote]: this app did not start the CIRIS it reset (a device someone else runs, in a container). Its settings
+     * come from its container, so it never answers as a first run, not even new: there the first-run answer is
+     * ignored. The old session still accepted is not done; refused and `claimed: false` is done; refused and
+     * `claimed: true` is asked again a few times (a node that cannot read its store says true), then not known:
+     * never done and never failed on that alone.
      */
-    suspend fun check(isFirstRun: Boolean?): ResetCheckResult? {
+    suspend fun check(isFirstRun: Boolean?, remote: Boolean = false): ResetCheckResult? {
         val raw = store.load() ?: return null
         val due = runCatching { json.decodeFromString(PendingCheck.serializer(), raw) }.getOrNull()
         val kind = due?.kind?.let { k -> UnknownActKind.entries.firstOrNull { it.name == k } }
@@ -101,7 +136,7 @@ class ResetCheck(
             return null
         }
         if (isFirstRun == null) return null
-        val outcome = when {
+        val outcome = if (remote) remoteOutcome(due.session) else when {
             !isFirstRun -> ResetCheckOutcome.STILL_SET_UP
             due.session.isNullOrBlank() -> ResetCheckOutcome.DONE
             else -> when (sessionAccepted(due.session)) {
@@ -112,6 +147,24 @@ class ResetCheck(
         }
         // Asked once: a later start may find a new owner set up, which is not this act's answer.
         store.save(null)
-        return ResetCheckResult(kind, outcome)
+        return ResetCheckResult(kind, outcome, due.message)
+    }
+
+    private suspend fun remoteOutcome(session: String?): ResetCheckOutcome {
+        if (!session.isNullOrBlank()) {
+            when (sessionAccepted(session)) {
+                true -> return ResetCheckOutcome.OLD_SESSION_WORKS
+                null -> return ResetCheckOutcome.NOT_KNOWN
+                false -> Unit
+            }
+        }
+        repeat(claimedAttempts) { i ->
+            when (claimed()) {
+                false -> return ResetCheckOutcome.DONE
+                null -> return ResetCheckOutcome.NOT_KNOWN
+                true -> if (i < claimedAttempts - 1) kotlinx.coroutines.delay(claimedRetryMs)
+            }
+        }
+        return ResetCheckOutcome.NOT_KNOWN
     }
 }

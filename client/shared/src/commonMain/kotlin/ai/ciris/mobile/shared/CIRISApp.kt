@@ -2186,7 +2186,13 @@ fun CIRISApp(
             startupViewModel.setKeepTimerAlive(false)
             platformLog(TAG, "[INFO] First run check result: $isFirstRun")
             // A reset or wipe is checked by what the node answers now, not by what its answer said (CSD-039).
-            runCatching { dataManagementViewModel.resetCheck.check(isFirstRun) }.getOrNull()?.let { checked ->
+            // A CIRIS this app did not start never answers as a first run (its settings are its container's): there the
+            // check reads the old session and `claimed` instead (CSD-039).
+            runCatching {
+                dataManagementViewModel.resetCheck.check(
+                    isFirstRun, remote = !ai.ciris.mobile.shared.platform.isLoopbackUrl(nodeRoutes.value),
+                )
+            }.getOrNull()?.let { checked ->
                 platformLog(TAG, "[INFO][reset-check] ${checked.kind}: ${checked.outcome}")
                 resetCheckResult = checked
             }
@@ -2205,17 +2211,24 @@ fun CIRISApp(
                 checkingFirstRun = false
                 // After a reset or wipe a node that could not finish clearing refuses to start (CSD-039): said as
                 // that, with what its console said where the app kept it, else what to do.
-                val due = runCatching { dataManagementViewModel.resetCheck.dueKind() }.getOrNull()
+                val due = runCatching { dataManagementViewModel.resetCheck.due() }.getOrNull()
                 if (due != null) {
+                    // A CIRIS this app did not start (not on this machine) stays down after a reset until its
+                    // operator starts it: said as stopped, never as a failed reset.
+                    val remote = !ai.ciris.mobile.shared.platform.isLoopbackUrl(nodeRoutes.value)
                     val nb = ai.ciris.mobile.shared.viewmodels.notBack(
-                        due, pythonRuntimeProtocol.recentOutput, ai.ciris.mobile.shared.platform.isDesktop(),
+                        due.first, pythonRuntimeProtocol.recentOutput, ai.ciris.mobile.shared.platform.isDesktop(),
+                        remote = remote, detail = due.second,
                     )
-                    val detail = if (nb.tail.isNotEmpty()) {
-                        LocalizationHelper.getString("mobile.data_check_not_back_output") + "\n" + nb.tail.joinToString("\n")
-                    } else {
-                        LocalizationHelper.getString(nb.hint!!)
+                    val lines = buildList {
+                        add(LocalizationHelper.getString(nb.headline))
+                        if (nb.tail.isNotEmpty()) {
+                            add(LocalizationHelper.getString("mobile.data_check_not_back_output") + "\n" + nb.tail.joinToString("\n"))
+                        }
+                        nb.hint?.let { add(LocalizationHelper.getString(it)) }
+                        nb.detail?.let { add(it) }
                     }
-                    startupViewModel.onErrorDetected(LocalizationHelper.getString(nb.headline) + "\n\n" + detail)
+                    startupViewModel.onErrorDetected(lines.joinToString("\n\n"))
                 } else {
                     startupViewModel.onErrorDetected("Backend unreachable. Please restart the app.")
                 }
@@ -3942,6 +3955,7 @@ fun CIRISApp(
                     resetClearsAssistantFiles = nodeCapabilities.hasFeature(
                         ai.ciris.mobile.shared.models.capability.Capability.NODE_RESET_CLEARS_ASSISTANT_FILES,
                     ),
+                    hostedElsewhere = !ai.ciris.mobile.shared.platform.isLoopbackUrl(nodeRoutes.value),
                     onNavigateBack = {
                         PlatformLogger.i(TAG, "[Screen.DataManagement] Navigating back to Interact")
                         currentScreen = Screen.Interact

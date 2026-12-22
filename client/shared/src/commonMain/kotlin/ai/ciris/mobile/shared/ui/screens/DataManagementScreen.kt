@@ -67,10 +67,12 @@ fun DataManagementScreen(
     edition: ai.ciris.mobile.shared.models.capability.NodeEdition = ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN,
     /** The node lists `node:reset-clears-assistant-files`: Reset and Wipe also remove the AI assistant's files (CSD-039). */
     resetClearsAssistantFiles: Boolean = false,
+    /** This app did not start the CIRIS it talks to (a device someone else runs, in a container), CSD-039. */
+    hostedElsewhere: Boolean = false,
 ) {
     val windows = ai.ciris.mobile.shared.platform.isWindowsDesktop()
-    val resetSaid = resetSaid(hasAgent, resetClearsAssistantFiles, windows, wipe = false)
-    val wipeSaid = resetSaid(hasAgent, resetClearsAssistantFiles, windows, wipe = true)
+    val resetSaid = resetSaid(hasAgent, resetClearsAssistantFiles, windows, wipe = false, remote = hostedElsewhere)
+    val wipeSaid = resetSaid(hasAgent, resetClearsAssistantFiles, windows, wipe = true, remote = hostedElsewhere)
     val leftover by viewModel.leftover.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val unknownAct by viewModel.unknownAct.collectAsState()
@@ -1111,17 +1113,23 @@ private fun InfoRow(label: String, value: String, tag: String? = null) {
  */
 internal data class ResetSaid(val removed: String? = null, val note: List<String> = emptyList())
 
-internal fun resetSaid(hasAgent: Boolean, clears: Boolean, windows: Boolean, wipe: Boolean): ResetSaid =
+internal fun resetSaid(hasAgent: Boolean, clears: Boolean, windows: Boolean, wipe: Boolean, remote: Boolean = false): ResetSaid =
     if (clears) {
         ResetSaid(
-            removed = if (hasAgent) "mobile.data_assistant_files_removed" else null,
-            note = if (hasAgent) listOf("mobile.data_imported_skills_stay") else emptyList(),
+            // A CIRIS someone else runs takes its AI provider key from its container's environment, which no reset
+            // removes: there the key is never promised to go.
+            removed = if (!hasAgent) null else if (remote) "mobile.data_assistant_files_removed_remote" else "mobile.data_assistant_files_removed",
+            note = if (!hasAgent) emptyList() else listOfNotNull(
+                if (remote) "mobile.data_provider_key_remote" else null,
+                "mobile.data_imported_skills_stay",
+            ),
         )
     } else {
         ResetSaid(
             note = listOfNotNull(
-                if (windows) "mobile.data_reset_will_not_remove" else "mobile.data_reset_may_not_remove",
-                if (hasAgent) "mobile.data_assistant_files_stay" else null,
+                // "Will not" is this machine's Windows; a CIRIS elsewhere may run on anything.
+                if (windows && !remote) "mobile.data_reset_will_not_remove" else "mobile.data_reset_may_not_remove",
+                if (hasAgent) (if (remote) "mobile.data_provider_key_remote" else "mobile.data_assistant_files_stay") else null,
                 if (hasAgent) "mobile.data_imported_skills_stay" else null,
                 if (wipe) "mobile.data_wipe_key_goes_anyway" else null,
             ),

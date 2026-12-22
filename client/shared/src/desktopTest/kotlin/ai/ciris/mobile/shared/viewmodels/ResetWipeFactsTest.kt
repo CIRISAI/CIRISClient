@@ -281,4 +281,94 @@ class ResetWipeFactsTest {
         assertTrue(en.getString("mobile.data_check_not_back_reset").contains("did not come back"))
         assertEquals(UnknownActKind.RESET_ACCOUNT, c.dueKind(), "still due: the check runs when the node answers")
     }
+
+    // ── A CIRIS someone else runs (this app did not start it) ────────────────
+
+    @Test
+    fun aHostedCirisNeverPromisesTheProviderKeyGoes() {
+        val en = FirstRunKit.english
+        val withWord = resetSaid(hasAgent = true, clears = true, windows = false, wipe = false, remote = true)
+        assertEquals("mobile.data_assistant_files_removed_remote", withWord.removed)
+        assertFalse(en.getString(withWord.removed!!).contains("provider key"), "the key comes from its container: never promised")
+        assertEquals(listOf("mobile.data_provider_key_remote", "mobile.data_imported_skills_stay"), withWord.note)
+        assertTrue(en.getString("mobile.data_provider_key_remote").contains("whoever runs this CIRIS"))
+        val without = resetSaid(hasAgent = true, clears = false, windows = true, wipe = true, remote = true)
+        assertEquals(
+            listOf("mobile.data_reset_may_not_remove", "mobile.data_provider_key_remote", "mobile.data_imported_skills_stay", "mobile.data_wipe_key_goes_anyway"),
+            without.note,
+            "this machine's Windows says nothing of a CIRIS elsewhere",
+        )
+    }
+
+    @Test
+    fun aHostedCirisThatDoesNotComeBackHasStoppedItHasNotFailed() = runBlocking<Unit> {
+        val store = MemoryStore()
+        val c = ResetCheck(store) { null }
+        c.arm(UnknownActKind.RESET_ACCOUNT, "sess:before", "Reset complete; the process exits now.")
+        val (kind, message) = assertNotNull(c.due())
+        val nb = notBack(kind, tail = listOf("ignored"), desktop = true, remote = true, detail = message)
+        assertEquals("mobile.data_check_stopped_remote", nb.headline)
+        assertNull(nb.hint)
+        assertEquals(emptyList(), nb.tail, "no console of a process this app did not start")
+        assertEquals("Reset complete; the process exits now.", nb.detail, "the node's sentence, as detail")
+        val said = FirstRunKit.english.getString(nb.headline)
+        assertTrue(said.startsWith("CIRIS has stopped.") && said.contains("new claim PIN"), said)
+        assertFalse(said.contains("did not remove") || said.contains("did not come back"), "stopped is not a failed reset")
+        assertNotNull(store.value, "still due: it is checked when its operator starts it")
+    }
+
+    @Test
+    fun aHostedCirisWhoseOldSessionStillWorksIsNotDone() = runBlocking<Unit> {
+        val store = MemoryStore()
+        val c = ResetCheck(store, claimed = { error("not asked: the old session already says it") }) { true }
+        c.arm(UnknownActKind.WIPE_KEY, "sess:before", "Wipe complete.")
+        val r = assertNotNull(c.check(isFirstRun = false, remote = true))
+        assertEquals(ResetCheckOutcome.OLD_SESSION_WORKS, r.outcome)
+        assertTrue(r.notDone, "the danger verdict: it came back and still takes the old session")
+        assertEquals("Wipe complete.", r.detail)
+        FirstRunKit.arm()
+        FirstRunKit.Scene(600, 800, 1f) { FirstRunKit.Themed { ResetCheckSheet(r) {} } }.use { s ->
+            s.frames(8)
+            assertTrue("sheet_reset_check_not_done" in FirstRunKit.registered)
+            assertEquals("Wipe complete.", FirstRunKit.registered["txt_reset_check_detail"]?.text)
+        }
+    }
+
+    @Test
+    fun aHostedCirisRefusingTheOldSessionWithNoOwnerIsDoneWhateverItsFirstRunSays() = runBlocking<Unit> {
+        val store = MemoryStore()
+        val c = ResetCheck(store, claimed = { false }) { false }
+        c.arm(UnknownActKind.RESET_ACCOUNT, "sess:before")
+        // A hosted CIRIS answers is_first_run false and setup_required false always: its settings are its container's.
+        val r = assertNotNull(c.check(isFirstRun = false, remote = true))
+        assertEquals(ResetCheckOutcome.DONE, r.outcome, "claimed false is the proof the reset took")
+        assertFalse(r.notDone)
+    }
+
+    @Test
+    fun aHostedCirisStillClaimedIsAskedAgainThenNotConfirmedNeverFailed() = runBlocking<Unit> {
+        val store = MemoryStore()
+        var asked = 0
+        val c = ResetCheck(store, claimed = { asked++; true }, claimedAttempts = 3, claimedRetryMs = 0) { false }
+        c.arm(UnknownActKind.RESET_ACCOUNT, "sess:before")
+        val r = assertNotNull(c.check(isFirstRun = false, remote = true))
+        assertEquals(3, asked, "asked again, within a bound")
+        assertEquals(ResetCheckOutcome.NOT_KNOWN, r.outcome, "a node that cannot read its store says claimed: true")
+        assertFalse(r.notDone, "never failed on that alone")
+        assertEquals(listOf("mobile.data_check_not_known"), resetCheckWords(r), "and never done")
+
+        // A later read that says no owner is done.
+        var n = 0
+        val d = ResetCheck(MemoryStore(), claimed = { n++; n < 2 }, claimedRetryMs = 0) { false }
+        d.arm(UnknownActKind.RESET_ACCOUNT, "sess:before")
+        assertEquals(ResetCheckOutcome.DONE, d.check(isFirstRun = false, remote = true)?.outcome)
+    }
+
+    @Test
+    fun onThisMachineTheFirstRunAnswerStillDecides() = runBlocking<Unit> {
+        val store = MemoryStore()
+        val c = ResetCheck(store, claimed = { false }) { false }
+        c.arm(UnknownActKind.RESET_ACCOUNT, "sess:before")
+        assertEquals(ResetCheckOutcome.STILL_SET_UP, c.check(isFirstRun = false, remote = false)?.outcome)
+    }
 }

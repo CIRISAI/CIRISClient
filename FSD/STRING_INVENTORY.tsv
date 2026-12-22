@@ -266,7 +266,7 @@ audit_hash_chain	client	client	literal	-	16	differs:1	-
 audit_integrity	client	client	literal	-	-	-	-
 audit_integrity_intact	client	client	literal	-	-	-	-
 audit_integrity_not_intact	client	client	literal	-	-	-	-
-audit_integrity_not_verified	client	client	literal	-	17	differs:28	-
+audit_integrity_not_verified	client	client	literal	-	17	differs:17	-
 audit_load_more	client	client	literal	-	-	-	-
 audit_no_entries	client	client	literal	-	18	same	-
 audit_parameters	client	client	literal	-	19	differs:8	-
@@ -460,7 +460,7 @@ ceg.prohibited_category.label	client	client	literal	-	-	-	-
 ceg.renderer.expired	client	client	literal	-	36	differs:19	-
 ceg.renderer.granted	client	client	literal	-	37	differs:12	-
 ceg.renderer.indeterminate	client	client	literal	-	-	-	-
-ceg.renderer.not_verified	client	client	literal	-	17	differs:28	-
+ceg.renderer.not_verified	client	client	literal	-	17	differs:17	-
 ceg.renderer.partial_violation	client	client	literal	-	-	-	-
 ceg.renderer.revoked	client	client	literal	-	38	differs:20	-
 ceg.renderer.self_report	client	client	literal	-	-	-	-
@@ -2544,6 +2544,7 @@ mobile.data_act_reread_wipe_unreadable	client	client	literal	-	-	-	-
 mobile.data_agent_hash	client	client	dynamic	-	-	-	-
 mobile.data_agent_hash_label	client	client	literal	-	-	-	-
 mobile.data_assistant_files_removed	client	client	literal	-	-	-	-
+mobile.data_assistant_files_removed_remote	client	client	literal	-	-	-	-
 mobile.data_assistant_files_stay	client	client	literal	-	-	-	-
 mobile.data_billing_desc	client	client	dynamic	-	-	-	-
 mobile.data_billing_desc_full	client	client	literal	-	-	-	-
@@ -2568,6 +2569,7 @@ mobile.data_check_not_done_wipe	client	client	literal	-	-	-	-
 mobile.data_check_not_known	client	client	literal	-	-	-	-
 mobile.data_check_old_session	client	client	literal	-	-	-	-
 mobile.data_check_still_set_up	client	client	literal	-	-	-	-
+mobile.data_check_stopped_remote	client	client	literal	-	-	-	-
 mobile.data_check_title_reset	client	client	literal	-	-	-	-
 mobile.data_check_title_wipe	client	client	literal	-	-	-	-
 mobile.data_community_canonical	client	client	literal	-	-	-	-
@@ -2655,7 +2657,7 @@ mobile.data_fact_signs	client	client	literal	-	1	differs:17	fact
 mobile.data_fact_who	client	client	literal	-	-	-	fact
 mobile.data_how_title	client	client	literal	-	-	-	-
 mobile.data_imported_skills_stay	client	client	literal	-	-	-	-
-mobile.data_leftover_continue	client	client	literal	-	218	differs:28	-
+mobile.data_leftover_continue	client	client	literal	-	218	differs:5	-
 mobile.data_leftover_detail_label	client	client	literal	-	-	-	-
 mobile.data_leftover_finishes_title	client	client	literal	-	-	-	-
 mobile.data_leftover_paths_label	client	client	literal	-	-	-	-
@@ -2684,6 +2686,7 @@ mobile.data_not_complete_reset	client	client	literal	-	-	-	-
 mobile.data_not_complete_wipe	client	client	literal	-	-	-	-
 mobile.data_privacy_policy	client	client	literal	-	-	-	-
 mobile.data_processing	client	client	literal	-	-	-	-
+mobile.data_provider_key_remote	client	client	literal	-	-	-	-
 mobile.data_reason	client	client	dynamic	-	221	differs:12	-
 mobile.data_reason_placeholder	client	client	literal	-	-	-	-
 mobile.data_receipt_checked_at	client	client	literal	-	-	-	-
@@ -6212,7 +6215,7 @@ setup.ciris_mode_title	unclaimed	-	-	-	-	-	-
 setup.complete_message	unclaimed	-	-	-	-	-	-
 setup.confirm_desc	unclaimed	-	-	-	-	-	-
 setup.confirm_title	unclaimed	-	-	-	-	-	-
-setup.continue	unclaimed	-	-	-	218	differs:28	-
+setup.continue	unclaimed	-	-	-	218	differs:5	-
 setup.error_runtime	unclaimed	-	-	-	-	-	-
 setup.finish	unclaimed	-	-	-	-	-	-
 setup.llm_config_subtitle_configured	unclaimed	-	-	-	324	differs:5	-

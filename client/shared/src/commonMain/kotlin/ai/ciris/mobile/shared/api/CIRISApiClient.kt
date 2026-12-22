@@ -3955,6 +3955,26 @@ class CIRISApiClient internal constructor(
         }
     }
 
+    /**
+     * `claimed` from `GET /v1/auth/signin-state` as sent: true, false, or null when the node did not answer or sent no
+     * such member. [getSigninState]'s model defaults an absent member to false, which the check after a reset
+     * (CSD-039, ResetCheck) must not take as "no owner".
+     */
+    suspend fun signinClaimed(nodeUrl: String = baseUrl): Boolean? {
+        val client = federationHttpClient()
+        return try {
+            val response = client.get("$nodeUrl/v1/auth/signin-state")
+            if (!response.status.isSuccess()) return null
+            (Json.parseToJsonElement(response.bodyAsText()) as? JsonObject)?.get("claimed")
+                ?.let { it as? JsonPrimitive }?.takeIf { !it.isString }?.booleanOrNull
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            null
+        } finally {
+            client.close()
+        }
+    }
+
     /** The browser URL that starts a desktop sign-in for [provider]. */
     fun oauthBrowserLoginUrl(
         provider: String,

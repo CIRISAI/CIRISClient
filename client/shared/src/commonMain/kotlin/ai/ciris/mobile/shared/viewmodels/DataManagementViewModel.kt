@@ -131,7 +131,11 @@ class DataManagementViewModel(
         readNodeKeyId ?: { runCatching { apiClient.getNodeCode().keyId }.getOrNull() }
     /** The check after the restart: a first run, and the old session refused (CSD-039). */
     val resetCheck: ResetCheck = resetCheckOverride
-        ?: ResetCheck(SecureResetCheckStore(secureStorage)) { session -> apiClient.sessionLiveness(session) }
+        ?: ResetCheck(
+            SecureResetCheckStore(secureStorage),
+            sessionAccepted = { session -> apiClient.sessionLiveness(session) },
+            claimed = { apiClient.signinClaimed() },
+        )
 
     private val storedTokenDeleter: suspend () -> Result<Unit> =
         deleteStoredToken ?: { secureStorage.deleteAccessToken() }
@@ -465,7 +469,7 @@ class DataManagementViewModel(
 
                 logInfo(method, "API reset succeeded, signingKeyPreserved=${result.signingKeyPreserved}, not removed=${result.notRemoved.size}")
                 // Checked after the restart, whatever the answer said: the session from before is held until then.
-                runCatching { resetCheck.arm(UnknownActKind.RESET_ACCOUNT, apiClient.getAccessToken()) }
+                runCatching { resetCheck.arm(UnknownActKind.RESET_ACCOUNT, apiClient.getAccessToken(), result.message) }
                 forgetWiped(target)
                 val finish: suspend () -> Unit = {
                     _resetSuccess.value = true
@@ -633,7 +637,7 @@ class DataManagementViewModel(
                 }
 
                 logWarn(method, "API wipe succeeded, walletAccessDestroyed=${result.walletAccessDestroyed}, not removed=${result.notRemoved.size}")
-                runCatching { resetCheck.arm(UnknownActKind.WIPE_KEY, apiClient.getAccessToken()) }
+                runCatching { resetCheck.arm(UnknownActKind.WIPE_KEY, apiClient.getAccessToken(), result.message) }
                 forgetWiped(target)
                 val finish: suspend () -> Unit = {
                     _wipeSigningKeySuccess.value = true
