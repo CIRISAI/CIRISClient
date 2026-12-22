@@ -246,7 +246,7 @@ local:
   # Visible to the network is ON and recommended (Eric 2026-12-05; CC 4.5.13 "Announcing starts on, its cost on screen").
   visibility: {type: enum, values: [visible, only_added]}
   private_open: {type: bool, lives_while: "step = private"}
-  shaping:   {type: enum, values: [none, off, offering, shaped_only], lives_while: "step = private and private_open and options = ok"}
+  shaping:   {type: enum, values: [none, "off", offering, shaped_only], lives_while: "step = private and private_open and options = ok"}
   location:  {type: enum, values: [unanswered, "yes", "no"], lives_while: "step = private and private_open"}
   relay:     {type: enum, values: ["yes", "no"], lives_while: "step = private and private_open and options = ok"}
   traces:    {type: enum, values: [unanswered, "yes", "no"]}

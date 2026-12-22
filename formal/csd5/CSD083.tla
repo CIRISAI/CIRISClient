@@ -256,7 +256,7 @@ Pick_private_shaping ==
     /\ st.sheet = "none"
     /\ (((st.l_step = "private") /\ (st.l_private_open = "true")) /\ (st.r_options = "ok"))
     /\ TRUE
-    /\ \E v \in {"none", "False", "offering", "shaped_only"} \ {st.l_shaping} :
+    /\ \E v \in {"none", "off", "offering", "shaped_only"} \ {st.l_shaping} :
          st' \in {Norm(t) : t \in {[st EXCEPT !.l_shaping = v]}}
 
 Pick_private_location ==

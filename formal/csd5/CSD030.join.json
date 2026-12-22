@@ -1,0 +1,835 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-030",
+ "surface": "telemetry",
+ "registry_draft": 7,
+ "distinct_states": 378736,
+ "context": [],
+ "locals": {
+  "form": {
+   "type": "enum",
+   "values": [
+    "closed",
+    "add",
+    "edit"
+   ],
+   "lives_while": null
+  },
+  "name": {
+   "type": "text",
+   "lives_while": "form != closed"
+  },
+  "endpoint": {
+   "type": "text",
+   "lives_while": "form != closed"
+  },
+  "format": {
+   "type": "enum",
+   "values": [
+    "otlp",
+    "prometheus",
+    "graphite"
+   ],
+   "lives_while": "form != closed"
+  },
+  "signals": {
+   "type": "enum",
+   "values": [
+    "without_traces",
+    "with_traces",
+    "none"
+   ],
+   "lives_while": "form != closed"
+  },
+  "auth_type": {
+   "type": "enum",
+   "values": [
+    "none",
+    "bearer",
+    "basic",
+    "header"
+   ],
+   "lives_while": "form != closed"
+  },
+  "secret": {
+   "type": "text",
+   "lives_while": "form != closed and auth_type != none"
+  },
+  "header": {
+   "type": "text",
+   "lives_while": "form != closed and auth_type = header"
+  },
+  "interval": {
+   "type": "text",
+   "lives_while": "form != closed"
+  },
+  "enabled": {
+   "type": "bool",
+   "lives_while": "form != closed"
+  },
+  "result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "declined",
+    "unknown"
+   ],
+   "lives_while": null
+  },
+  "tested": {
+   "type": "enum",
+   "values": [
+    "none",
+    "answered",
+    "declined",
+    "unknown"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "overview": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "read",
+      "refused",
+      "declined",
+      "limited",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/telemetry/overview"
+   }
+  },
+  "destinations": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "declined",
+      "limited",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "active": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "destinations.answer = listed or not destinations.rows",
+    "destinations.rows or not destinations.active"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/telemetry/export/destinations"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "read_ok": "overview = ok and overview.answer = read",
+  "listed": "destinations = ok and destinations.answer = listed",
+  "has_rows": "destinations = ok and destinations.answer = listed and destinations.rows",
+  "form_full": "name != blank and endpoint != blank and interval != blank and signals != none"
+ },
+ "writes": {
+  "create": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "name",
+    "endpoint",
+    "format",
+    "signals",
+    "auth_type",
+    "secret",
+    "header",
+    "interval",
+    "enabled"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "confirm_create",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_telemetry_confirm_create",
+      "fact_1": "sheet_telemetry_confirm_create__fact_1",
+      "fact_2": "sheet_telemetry_confirm_create__fact_2",
+      "fact_3": "sheet_telemetry_confirm_create__fact_3",
+      "note": "sheet_telemetry_confirm_create__note",
+      "confirm": "sheet_telemetry_confirm_create__confirm",
+      "cancel": "sheet_telemetry_confirm_create__cancel"
+     },
+     "shows": [
+      "name",
+      "endpoint",
+      "format",
+      "signals",
+      "auth_type",
+      "secret",
+      "header",
+      "interval",
+      "enabled"
+     ],
+     "sent_from": "confirm",
+     "while": "form = add",
+     "opened_by": [
+      {
+       "id": "save",
+       "present": "form = add",
+       "enabled": "form_full",
+       "per": null,
+       "tags": {
+        "root": "btn_telemetry_save"
+       }
+      }
+     ]
+    }
+   ],
+   "observed_by": "destinations",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/telemetry/export/destinations"
+   }
+  },
+  "update": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "name",
+    "endpoint",
+    "format",
+    "signals",
+    "auth_type",
+    "secret",
+    "header",
+    "interval",
+    "enabled"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "confirm_update",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_telemetry_confirm_update",
+      "fact_1": "sheet_telemetry_confirm_update__fact_1",
+      "fact_2": "sheet_telemetry_confirm_update__fact_2",
+      "fact_3": "sheet_telemetry_confirm_update__fact_3",
+      "note": "sheet_telemetry_confirm_update__note",
+      "confirm": "sheet_telemetry_confirm_update__confirm",
+      "cancel": "sheet_telemetry_confirm_update__cancel"
+     },
+     "shows": [
+      "name",
+      "endpoint",
+      "format",
+      "signals",
+      "auth_type",
+      "secret",
+      "header",
+      "interval",
+      "enabled"
+     ],
+     "sent_from": "confirm",
+     "while": "form = edit",
+     "opened_by": [
+      {
+       "id": "save_changes",
+       "present": "form = edit",
+       "enabled": "form_full",
+       "per": null,
+       "tags": {
+        "root": "btn_telemetry_save_changes"
+       }
+      }
+     ]
+    }
+   ],
+   "observed_by": "destinations",
+   "via": {
+    "verb": "PUT",
+    "path": "/v1/telemetry/export/destinations/{}"
+   }
+  },
+  "enable": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "confirm_enable",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_telemetry_confirm_enable",
+      "fact_1": "sheet_telemetry_confirm_enable__fact_1",
+      "fact_2": "sheet_telemetry_confirm_enable__fact_2",
+      "fact_3": "sheet_telemetry_confirm_enable__fact_3",
+      "note": "sheet_telemetry_confirm_enable__note",
+      "confirm": "sheet_telemetry_confirm_enable__confirm",
+      "cancel": "sheet_telemetry_confirm_enable__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "has_rows and not destinations.active",
+     "opened_by": [
+      {
+       "id": "enable",
+       "present": "has_rows and not destinations.active and form = closed",
+       "enabled": null,
+       "per": "destination",
+       "tags": {
+        "root": "btn_telemetry_enable.<destination>"
+       }
+      }
+     ]
+    }
+   ],
+   "observed_by": "destinations",
+   "via": {
+    "verb": "PUT",
+    "path": "/v1/telemetry/export/destinations/{}"
+   }
+  },
+  "disable": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "disable",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_telemetry_disable.<destination>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "has_rows and destinations.active and form = closed",
+     "enabled": null,
+     "per": "destination"
+    }
+   ],
+   "observed_by": "destinations",
+   "via": {
+    "verb": "PUT",
+    "path": "/v1/telemetry/export/destinations/{}"
+   }
+  },
+  "delete": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "confirm_delete",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_telemetry_confirm_delete",
+      "fact_1": "sheet_telemetry_confirm_delete__fact_1",
+      "fact_2": "sheet_telemetry_confirm_delete__fact_2",
+      "fact_3": "sheet_telemetry_confirm_delete__fact_3",
+      "note": "sheet_telemetry_confirm_delete__note",
+      "confirm": "sheet_telemetry_confirm_delete__confirm",
+      "cancel": "sheet_telemetry_confirm_delete__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "has_rows",
+     "opened_by": [
+      {
+       "id": "delete",
+       "present": "has_rows and form = closed",
+       "enabled": null,
+       "per": "destination",
+       "tags": {
+        "root": "btn_telemetry_delete.<destination>"
+       }
+      }
+     ]
+    }
+   ],
+   "observed_by": "destinations",
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/telemetry/export/destinations/{}"
+   }
+  },
+  "test": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "confirm_test",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_telemetry_confirm_test",
+      "fact_1": "sheet_telemetry_confirm_test__fact_1",
+      "fact_2": "sheet_telemetry_confirm_test__fact_2",
+      "fact_3": "sheet_telemetry_confirm_test__fact_3",
+      "note": "sheet_telemetry_confirm_test__note",
+      "confirm": "sheet_telemetry_confirm_test__confirm",
+      "cancel": "sheet_telemetry_confirm_test__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "has_rows",
+     "opened_by": [
+      {
+       "id": "test",
+       "present": "has_rows and form = closed",
+       "enabled": null,
+       "per": "destination",
+       "tags": {
+        "root": "btn_telemetry_test.<destination>"
+       }
+      }
+     ]
+    }
+   ],
+   "observed_by": "destinations",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/telemetry/export/destinations/{}/test"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "page",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_telemetry_page"
+   }
+  },
+  {
+   "id": "reading",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "overview"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_telemetry_reading",
+    "idle": "state_telemetry_reading__idle",
+    "loading": "state_telemetry_reading__loading",
+    "error": "state_telemetry_reading__error",
+    "refused": "state_telemetry_reading__refused",
+    "not_on_this_node": "state_telemetry_reading__not_on_this_node",
+    "populated": "state_telemetry_reading__populated"
+   },
+   "states": {
+    "idle": "overview = idle",
+    "loading": "overview = pending",
+    "error": "overview = failed",
+    "refused": "overview = ok and overview.answer in [refused, declined, limited]",
+    "not_on_this_node": "overview = ok and overview.answer = not_here",
+    "populated": "read_ok"
+   }
+  },
+  {
+   "id": "services_online",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "overview"
+   },
+   "per": null,
+   "present": "read_ok",
+   "tags": {
+    "root": "stat_telemetry_services_online"
+   },
+   "shown": "read_ok",
+   "sent": null
+  },
+  {
+   "id": "cognitive_state",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "overview"
+   },
+   "per": null,
+   "present": "read_ok",
+   "tags": {
+    "root": "txt_telemetry_cognitive_state"
+   }
+  },
+  {
+   "id": "cpu",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "overview"
+   },
+   "per": null,
+   "present": "read_ok",
+   "tags": {
+    "root": "stat_telemetry_cpu"
+   },
+   "shown": "read_ok",
+   "sent": null
+  },
+  {
+   "id": "memory",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "overview"
+   },
+   "per": null,
+   "present": "read_ok",
+   "tags": {
+    "root": "stat_telemetry_memory"
+   },
+   "shown": "read_ok",
+   "sent": null
+  },
+  {
+   "id": "messages",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "overview"
+   },
+   "per": null,
+   "present": "read_ok",
+   "tags": {
+    "root": "stat_telemetry_messages"
+   },
+   "shown": "read_ok",
+   "sent": null
+  },
+  {
+   "id": "tasks",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "overview"
+   },
+   "per": null,
+   "present": "read_ok",
+   "tags": {
+    "root": "stat_telemetry_tasks"
+   },
+   "shown": "read_ok",
+   "sent": null
+  },
+  {
+   "id": "errors",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "overview"
+   },
+   "per": null,
+   "present": "read_ok",
+   "tags": {
+    "root": "stat_telemetry_errors"
+   },
+   "shown": "read_ok",
+   "sent": null
+  },
+  {
+   "id": "health",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "overview"
+   },
+   "per": "health_item",
+   "present": "read_ok",
+   "tags": {
+    "root": "row_telemetry_health.<health_item>"
+   }
+  },
+  {
+   "id": "destinations",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "destinations"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_telemetry_destinations",
+    "idle": "state_telemetry_destinations__idle",
+    "loading": "state_telemetry_destinations__loading",
+    "error": "state_telemetry_destinations__error",
+    "refused": "state_telemetry_destinations__refused",
+    "not_on_this_node": "state_telemetry_destinations__not_on_this_node",
+    "empty": "state_telemetry_destinations__empty",
+    "populated": "state_telemetry_destinations__populated"
+   },
+   "states": {
+    "idle": "destinations = idle",
+    "loading": "destinations = pending",
+    "error": "destinations = failed",
+    "refused": "destinations = ok and destinations.answer in [refused, declined, limited]",
+    "not_on_this_node": "destinations = ok and destinations.answer = not_here",
+    "empty": "listed and not destinations.rows",
+    "populated": "has_rows"
+   }
+  },
+  {
+   "id": "destination",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "destinations"
+   },
+   "per": "destination",
+   "present": "has_rows",
+   "tags": {
+    "root": "row_telemetry_destination.<destination>"
+   }
+  },
+  {
+   "id": "destination_endpoint",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "destinations"
+   },
+   "per": "destination",
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_telemetry_destination_endpoint.<destination>"
+   }
+  },
+  {
+   "id": "destination_signals",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "destinations"
+   },
+   "per": "destination",
+   "present": "has_rows",
+   "tags": {
+    "root": "chip_telemetry_destination_signals.<destination>"
+   }
+  },
+  {
+   "id": "destination_format",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "destinations"
+   },
+   "per": "destination",
+   "present": "has_rows",
+   "tags": {
+    "root": "chip_telemetry_destination_format.<destination>"
+   }
+  },
+  {
+   "id": "test_result",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": "destination",
+   "present": "has_rows and tested != none",
+   "tags": {
+    "root": "txt_telemetry_test_result.<destination>"
+   }
+  },
+  {
+   "id": "write_declined",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "form = closed and result = declined",
+   "tags": {
+    "root": "txt_telemetry_write_declined"
+   }
+  },
+  {
+   "id": "write_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "form = closed and result = unknown",
+   "tags": {
+    "root": "txt_telemetry_write_unknown"
+   }
+  },
+  {
+   "id": "form",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "form != closed",
+   "tags": {
+    "root": "card_telemetry_form"
+   }
+  },
+  {
+   "id": "name",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "name"
+   },
+   "per": null,
+   "present": "form != closed",
+   "tags": {
+    "root": "input_telemetry_name"
+   }
+  },
+  {
+   "id": "endpoint",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "endpoint"
+   },
+   "per": null,
+   "present": "form != closed",
+   "tags": {
+    "root": "input_telemetry_endpoint"
+   }
+  },
+  {
+   "id": "format",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "format"
+   },
+   "per": null,
+   "present": "form != closed",
+   "tags": {
+    "root": "opt_telemetry_format.graphite"
+   }
+  },
+  {
+   "id": "signals",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "signals"
+   },
+   "per": null,
+   "present": "form != closed",
+   "tags": {
+    "root": "opt_telemetry_signals.none"
+   }
+  },
+  {
+   "id": "auth_type",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "auth_type"
+   },
+   "per": null,
+   "present": "form != closed",
+   "tags": {
+    "root": "opt_telemetry_auth_type.header"
+   }
+  },
+  {
+   "id": "secret",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "secret"
+   },
+   "per": null,
+   "present": "form != closed and auth_type != none",
+   "tags": {
+    "root": "input_telemetry_secret"
+   }
+  },
+  {
+   "id": "header",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "header"
+   },
+   "per": null,
+   "present": "form != closed and auth_type = header",
+   "tags": {
+    "root": "input_telemetry_header"
+   }
+  },
+  {
+   "id": "interval",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "interval"
+   },
+   "per": null,
+   "present": "form != closed",
+   "tags": {
+    "root": "input_telemetry_interval"
+   }
+  },
+  {
+   "id": "enabled",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "enabled"
+   },
+   "per": null,
+   "present": "form != closed",
+   "tags": {
+    "root": "opt_telemetry_enabled.true"
+   }
+  },
+  {
+   "id": "form_declined",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "form != closed and result = declined",
+   "tags": {
+    "root": "txt_telemetry_form_declined"
+   }
+  }
+ ]
+}
