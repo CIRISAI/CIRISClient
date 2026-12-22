@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **61 cards, 579 gaps** today.
+ahead of, or behind, its code: **61 cards, 578 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -73,7 +73,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-035](CSD-035-nodes.md) | Nodes (More › this device › Nodes) | `building` | — | — | — | — | — | none yet |
 | [CSD-036](CSD-036-network-ops.md) | Network (More › this device › Network) | `building` | yes | 55,868 | 20 | 0 | **14** | `testing/flows/drafts/csd-036-network-ops.yaml` |
 | [CSD-037](CSD-037-identity-management.md) | My keys (Me › ID) | `sketched` | yes | 811 | 9 | 0 | **11** | `testing/flows/csd-037-devices-and-keys.yaml` |
-| [CSD-039](CSD-039-data.md) | Data (Me › your data) | `building` | yes | 200,089 | 33 | 3 | **13** | `testing/flows/drafts/csd-039-data-erasure.yaml` |
+| [CSD-039](CSD-039-data.md) | Data (Me › your data) | `building` | yes | 200,089 | 33 | 3 | **12** | `testing/flows/drafts/csd-039-data-erasure.yaml` |
 | [CSD-040](CSD-040-storage.md) | Storage (More › this device › Storage) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-040-storage.yaml` |
 | [CSD-041](CSD-041-wise-authority.md) | Wise Authority (More › decisions) | `building` | — | — | — | — | **1** | none yet |
 | [CSD-042](CSD-042-help.md) | Help (More › help) | `sketched` | — | — | — | — | — | none yet |

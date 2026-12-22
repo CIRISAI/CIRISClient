@@ -6,6 +6,8 @@ actual fun getPlatform(): Platform = Platform.WEB
 
 actual fun isMacDesktop(): Boolean = false
 
+actual fun isWindowsDesktop(): Boolean = false
+
 actual fun platformLog(tag: String, message: String) {
     println("[$tag] $message")
 }

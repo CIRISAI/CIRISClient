@@ -101,6 +101,13 @@ interface PythonRuntimeProtocol {
     val backendOwnership: BackendOwnership get() = BackendOwnership.UNDETERMINED
 
     /**
+     * The last lines the backend process this app started wrote to its console, oldest first; empty where the app
+     * does not start the process or keeps nothing of it. Shown, never parsed, when the node does not come back after
+     * a reset (CSD-039): a node that could not finish clearing refuses to start and says why there.
+     */
+    val recentOutput: List<String> get() = emptyList()
+
+    /**
      * Check if Python is already initialized
      */
     fun isInitialized(): Boolean
