@@ -13,6 +13,7 @@
     "canonical_not_a_holder": "Kọ́kọ́rọ́ yẹn kì í ṣe olùdì gbòngbò ìgbẹ́kẹ̀lé tí ó wà ní ipa.",
     "canonical_not_this_proposal": "Ìbuwọ́lù náà wà lórí àbá mìíràn. Kò sí ohun tí a ránṣẹ́.",
     "canonical_refused": "Àwọn òfin gbòngbò ìgbẹ́kẹ̀lé kò gba àbá yìí. Kò sí ohun tí ó yípadà.",
+    "canonical_seat_refused": "Ọ̀kan nínú àwọn sérfà tí a óò fi kún ní àkọsílẹ̀ tí kò tọ́. Kò sí ohun tí ó yípadà.",
     "duty": {
       "already_signed": "Olùdìmú accord yẹn ti fọwọ́ sí ìfúnniláṣẹ yìí tẹ́lẹ̀. Quorum ń ka àwọn olùdìmú ỌTỌ̀Ọ̀TỌ̀ — ìjókòó kan tí ó bá fọwọ́ sí lẹ́ẹ̀mejì ṣì jẹ́ ìjókòó kan ṣoṣo.",
       "bad_request": "A kò lè ka ìbéèrè náà. A kò fọwọ́ sí ohunkóhun, a kò sì yí ohunkóhun padà.",
@@ -45,7 +46,8 @@
       "wrong_key": "Kọ́kọ́rọ́ tí ó wà lórí àmì náà kì í ṣe olùdì tí o yàn. Kò sí ohun tí a fọwọ́ sí.",
       "sign_failed": "Àmì náà kò fọwọ́ sí. Kò sí ohun tí a kọ sílẹ̀."
     },
-    "owner_session_required": "Olóhun ẹ̀rọ yìí nìkan ni ó lè rí ohun tí ń dúró dè é. Wọlé gẹ́gẹ́ bí olóhun."
+    "owner_session_required": "Olóhun ẹ̀rọ yìí nìkan ni ó lè rí ohun tí ń dúró dè é. Wọlé gẹ́gẹ́ bí olóhun.",
+    "delegate_may_not_act": "Ìwọlé yìí ń ṣojú fún olóhun, ṣùgbọ́n èyí kò wé mọ́ rírí ohun tí ń dúró dè é. Olóhun gbọ́dọ̀ fúnra rẹ̀ wọlé."
   },
   "adapters": {
     "navigation": {

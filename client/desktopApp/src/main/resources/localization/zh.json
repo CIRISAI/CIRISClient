@@ -37,7 +37,17 @@
       "bad_request": "需要持有者密钥和恰好一个密钥位置（USB 密钥或种子）。",
       "wrong_key": "令牌上的密钥与您所选的持有者不符。未签署任何内容。",
       "sign_failed": "令牌未签署。未起草任何内容。"
-    }
+    },
+    "owner_session_required": "只有本设备的所有者才能查看待处理的内容。请以所有者身份登录。",
+    "delegate_may_not_act": "此登录是代表所有者进行的，而这不包括查看所有者待处理的内容。所有者必须亲自登录。",
+    "canonical_no_head": "本设备没有生效中的单一信任根，因此没有可添加的对象。",
+    "canonical_unknown": "本设备未持有该待处理信任根。",
+    "canonical_unavailable": "本设备目前无法读取信任根。请稍后重试。",
+    "canonical_bad_request": "无法读取该提案。未发送任何内容。",
+    "canonical_not_a_holder": "该密钥不是生效中信任根的持有者。",
+    "canonical_not_this_proposal": "该签名针对的是另一项提案。未发送任何内容。",
+    "canonical_refused": "信任根的规则不允许此提案。未做任何更改。",
+    "canonical_seat_refused": "待添加的服务器中有一项记录无效。未做任何更改。"
   },
   "adapters": {
     "navigation": {
@@ -316,7 +326,8 @@
       "ambiguous_name": "该登录名在此设备上对应多个账户，使用它登录将无法确定具体身份。请改用您的账户 ID，或请此设备的所有者解决该重复问题。",
       "invalid_credentials": "凭据无效",
       "no_password_set": "此账户未设置密码",
-      "store_unavailable": "此设备无法读取其身份存储，因此无法完成登录。这是此设备的问题，与您的账户无关。"
+      "store_unavailable": "此设备无法读取其身份存储，因此无法完成登录。这是此设备的问题，与您的账户无关。",
+      "body_invalid": "无法读取该登录请求，因此您尚未登录。请重试。"
     },
     "loopback_only": "此操作只能在设备本机上进行，不能通过网络进行。",
     "not_signed_in": "您尚未登录。请以此设备所有者的身份登录后重试。",
@@ -364,7 +375,8 @@
     },
     "session": {
       "invalid_token": "这不是本节点签发的会话令牌——没有可注销的会话",
-      "missing_bearer": "缺少 bearer 令牌或其格式不正确"
+      "missing_bearer": "缺少 bearer 令牌或其格式不正确",
+      "inactive": "您的登录已结束。请重新登录。"
     },
     "session_expired": "您的会话已失效。请重新登录以继续。",
     "owner_gate": {
@@ -404,6 +416,9 @@
       "session_invalid": "会话无效或已过期",
       "store_unavailable": "此设备目前无法保持登录状态（其密封会话存储未打开）。",
       "unknown": "此设备不再保持登录状态。请重新登录。"
+    },
+    "owner_hint": {
+      "store_unavailable": "本设备目前无法读取其所有者信息。请稍后重试。"
     }
   },
   "common_back": "返回",
@@ -5036,7 +5051,13 @@
     "graph_legend_partnership": "合作关系 / 委派 — 您将某项职责授予 AI 助手（或受信任的人）。",
     "graph_legend_consent": "同意 — 从一点到另一点的有范围限制、可撤销的数据流。",
     "graph_legend_trust": "信任 — 对整个领域（例如医疗、法律）的委派权限。",
-    "graph_legend_delegate_steward": "委派 → AI 助手/个人 · 管护 → 设备/社区/儿童"
+    "graph_legend_delegate_steward": "委派 → AI 助手/个人 · 管护 → 设备/社区/儿童",
+    "data_left_imported_skills": "您导入到 AI 助手中的技能仍留存在本设备上。",
+    "data_left_skill_drafts": "您正在导入的技能草稿仍留存在本设备上。",
+    "data_left_assistant_signing_secret": "AI 助手用来签署其登录的机密仍留存在本设备上。",
+    "data_left_assistant_keys": "AI 助手用来保护其存储机密的密钥仍留存在本设备上。",
+    "data_left_assistant_folder_not_checked": "本设备无法检查 AI 助手自身的文件夹，因此其中可能仍留有内容，可能是密钥。",
+    "data_left_assistant_debug_recording": "与 AI 助手对话的调试录音仍留存在本设备上。"
   },
   "moderation": {
     "ladder": {
@@ -6224,7 +6245,12 @@
     "not_a_seat": "本设备不是当前创世中被计入的席位。",
     "withdraw_failed": "本设备无法撤回其对该信任根的接受。",
     "head_unknown": "本设备的历史记录中没有具有该指纹的信任包。",
-    "later_bundle_unconfirmed": "本设备已持有一个信任包。若要采用更新的信任包，请先确认。"
+    "later_bundle_unconfirmed": "本设备已持有一个信任包。若要采用更新的信任包，请先确认。",
+    "accept_failed": "本设备无法接受该信任根。",
+    "no_owner": "本设备尚无所有者，因此没有人可以代为接受信任根。",
+    "not_held": "本设备未持有该信任根，因此无法在此处接受它。",
+    "not_in_force": "本设备持有该信任根的记录，但这些记录在此处尚未生效，因此无法接受它。",
+    "owner_pen_unavailable": "所有者的密钥无法在本设备上打开。请在持有该信任根的设备上接受它。"
   },
   "users_active": "活跃",
   "users_api_role": "API角色",
@@ -6730,7 +6756,8 @@
     "password_not_forwarded": "密码只设置在输入它的那台设备上；认领另一台设备无需密码——已签名的所有者绑定即是证明，所有者在那台设备上使用其联邦 ID 登录",
     "signer_unavailable": "无法打开您的身份以对该认领进行签名。",
     "target_refused": "另一台设备拒绝了该认领。",
-    "target_unreachable": "无法连接到另一台设备。请确保它已开机且可访问，然后重试。"
+    "target_unreachable": "无法连接到另一台设备。请确保它已开机且可访问，然后重试。",
+    "key_record_missing": "本设备持有您的密钥，但没有与之配套的记录，因此目前无法使用该密钥完成认领。请连接网络后重试，或从备份恢复该密钥。"
   },
   "session": {
     "state": {
@@ -6984,7 +7011,8 @@
     "split_engine_awaits_persist": "本设备尚无法在拆分的归属中为自己签名。"
   },
   "self_identity": {
-    "alias_held": "此主目录已持有以该名称命名的密钥。"
+    "alias_held": "此主目录已持有以该名称命名的密钥。",
+    "owner_unreadable": "本设备无法读取其所有者信息，因此未生成密钥。"
   },
   "server": {
     "not_in_0_6": "此功能在当前版本中尚不可用。"
@@ -7029,7 +7057,10 @@
     "store_unavailable": "该名称目前无法保存。请重试。"
   },
   "ceremony": {
-    "mesh_not_running": "本设备尚未连接到网络。请稍后重试。"
+    "mesh_not_running": "本设备尚未连接到网络。请稍后重试。",
+    "owner_only": "只有本设备的所有者才能执行此操作。请以所有者身份登录，或在该设备本身上执行此操作。",
+    "no_plan": "此请求中缺少已商定的方案，因此未起草任何内容。",
+    "not_a_holder": "该密钥不是生效中信任根的持有者。"
   },
   "device": {
     "removal_unavailable": "本设备目前无法进行移除设备的工作。请稍后重试。",
@@ -7042,5 +7073,49 @@
       "text": "此设备上的 AI 助手已停止。在其所有者将其恢复之前，它将保持停止状态。",
       "not_resumed": "您的 AI 助手未被恢复。未做任何更改。"
     }
+  },
+  "self_manifest": {
+    "verified": "此版本的文件与发布记录一致。",
+    "files_match_with_caches": "所有已发布的文件均未更改。Python 还在本设备上创建了自己的工作副本（{caches}）。这些副本不在已发布记录中，因此未被检查。",
+    "files_differ": "此版本的部分文件与已发布的记录不符。请从官方来源重新安装此版本。",
+    "record_withdrawn": "此版本的发布记录已被撤回。请更新到最新版本。",
+    "row_refused": "此版本的记录未被接受，因此无法检查其文件。建议更新到最新版本。",
+    "approval_refused": "此版本的发布批准未被接受，因此无法检查其文件。建议更新到最新版本。",
+    "not_registered": "未找到此版本的发布记录，因此无法检查其文件。目前未发现任何问题。",
+    "nobody_asked_yet": "本设备尚未能够查询此版本的记录。它会自行重试。目前未发现任何问题。",
+    "record_superseded": "此版本的发布记录已被替换，新记录尚未到达本设备。本设备会自行再次检查。目前未发现任何问题。",
+    "row_waiting": "此版本的记录仍在送达中。本设备会自行再次检查。目前未发现任何问题。",
+    "blob_not_held": "此版本的文件列表仍在送达中。本设备将自行再次检查。目前未发现任何异常。",
+    "approval_not_held": "此版本的发布批准仍在送达中。本设备将自行再次检查。目前未发现任何异常。",
+    "approval_waiting": "此版本的发布批准仍在确认中。本设备将自行再次检查。目前未发现任何异常。",
+    "store_unavailable": "本设备刚才无法读取自己的记录。它会自行重试。目前未发现任何问题。",
+    "not_checked_yet": "本设备尚未检查自己的文件。它会很快自行进行检查。目前未发现任何问题。",
+    "cannot_compare_yet": "此版本已记录为已发布。它尚无法将自身的文件与该记录进行比对。",
+    "install_folder_unreadable": "此版本的发布记录已存在，但本设备无法读取其安装所在的文件夹，因此未能比对其文件。目前未发现任何问题。",
+    "files_unreadable": "此版本的发布记录已存在，但其部分文件无法读取，因此比对未能完成。目前未发现其他问题。",
+    "record_unusable": "此版本的发布记录已存在，但该记录无法用于比对文件。文件本身未发现任何问题。",
+    "no_installed_tree": "本设备找不到自身的安装位置，因此无法检查其文件。目前未发现任何问题。",
+    "phone_app": "在手机上，应用商店会重新打包应用，因此其文件无法与发布记录进行比对。目前未发现任何问题。",
+    "standalone_binary": "此类安装方式尚无法与发布记录进行比对。目前未发现任何问题。",
+    "comparison_stopped": "本设备已开始比对其文件，但未能完成。请让它再次检查。目前未发现任何异常。"
+  },
+  "system_data": {
+    "ownership_not_ended": "此处的数据已被擦除，但由于您的密钥不在本设备上，无法终止您对本设备的所有权。在您终止所有权之前，本设备可能仍显示为您所有。要终止所有权，请在拥有您密钥的设备上打开 CIRIS，进入“我”，然后进入“我的设备”，并释放本设备。",
+    "ownership_end_failed": "未擦除任何内容。本设备无法终止您对其的所有权，此时擦除会导致其仍显示为您所有。请重试。如果持续失败，本设备的日志中会有原因说明。"
+  },
+  "proxy": {
+    "agent_not_answering": "本设备上的 AI 助手目前没有回应。",
+    "agent_answer_not_passed": "AI 助手已回答，但本设备无法转发该回答。"
+  },
+  "block": {
+    "inviter_refused": "您已屏蔽发送此邀请的人。请解除屏蔽后接受邀请，或直接拒绝该邀请。",
+    "refusal_undecided": "本设备尚无法确定您是否屏蔽了发送此内容的人。请稍后重试。",
+    "refusal_unreadable": "本设备无法检查您是否屏蔽了发送此内容的人。未发送任何内容。"
+  },
+  "peer": {
+    "block_self": "您无法屏蔽自己。",
+    "block_malformed": "无法创建该屏蔽。未做任何更改。",
+    "block_store_unavailable": "本设备目前无法保存该屏蔽。未做任何更改。",
+    "trust_malformed": "这不是本设备所识别的信任设置。未做任何更改。"
   }
 }
