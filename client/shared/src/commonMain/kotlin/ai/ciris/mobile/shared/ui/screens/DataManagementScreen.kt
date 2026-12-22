@@ -315,7 +315,8 @@ fun DataManagementScreen(
                 // nothing: the node's own id files no traces.
                 NodeTraceErasureSection(
                     controller = viewModel.erasure,
-                    prefillAgentIdHash = if (hasAgent) lensIdentifier?.agentIdHash else null,
+                    // The AI assistant's id only from its own record (federation_consents); never the device's (CSD-039).
+                    prefill = ai.ciris.mobile.shared.viewmodels.erasePrefill(hasAgent, lensIdentifier),
                 )
                 if (hasAgent) {
                     DeletionReceiptSection(controller = viewModel.erasure)

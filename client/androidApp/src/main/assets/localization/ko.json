@@ -4851,6 +4851,7 @@
     "data_erase_agent_id_label": "AI 어시스턴트 ID",
     "data_erase_agent_id_placeholder": "트레이스가 등록된 AI 어시스턴트 ID",
     "data_erase_agent_id_prefilled": "이 AI 어시스턴트의 ID",
+    "data_erase_agent_id_unread": "이 기기에서 AI 어시스턴트의 id를 읽을 수 없었습니다. 해당 AI 어시스턴트의 트레이스를 삭제하려면 여기에 입력하십시오.",
     "data_erase_reason_label": "이유",
     "data_erase_reason_placeholder": "이 트레이스를 삭제하는 이유 (이 내용은 기록됩니다)",
     "data_erase_button": "이 트레이스 삭제",

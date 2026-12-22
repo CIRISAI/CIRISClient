@@ -4418,6 +4418,7 @@
     "data_erase_agent_id_label": "Yapay zeka asistanı kimliği",
     "data_erase_agent_id_placeholder": "İzlerin kaydedildiği yapay zeka asistanı kimliği",
     "data_erase_agent_id_prefilled": "Bu yapay zeka asistanının kimliği",
+    "data_erase_agent_id_unread": "Yapay zeka asistanının kimliği bu cihazdan okunamadı. İzlerini silmek için buraya yazın.",
     "data_erase_reason_label": "Neden",
     "data_erase_reason_placeholder": "Bu izlerin neden silindiği (bu kaydedilir)",
     "data_erase_button": "Bu izleri sil",

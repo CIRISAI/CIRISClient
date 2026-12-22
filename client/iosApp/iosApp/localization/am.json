@@ -4422,6 +4422,7 @@
     "data_erase_agent_id_label": "የAI ረዳት መታወቂያ",
     "data_erase_agent_id_placeholder": "ትሬሶቹ የተመዘገቡበት የAI ረዳት መታወቂያ",
     "data_erase_agent_id_prefilled": "የዚህ AI ረዳት መታወቂያ",
+    "data_erase_agent_id_unread": "የAI ረዳት መታወቂያ ከዚህ መሣሪያ ሊነበብ አልቻለም። ዱካዎቹን ለመሰረዝ እዚህ ይጻፉት።",
     "data_erase_reason_label": "ምክንያት",
     "data_erase_reason_placeholder": "እነዚህ ዱካዎች ለምን እንደሚሰረዙ (ይህ ይመዘገባል)",
     "data_erase_button": "እነዚህን ትሬሶች አጥፋ",
