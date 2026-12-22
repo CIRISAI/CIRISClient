@@ -884,7 +884,10 @@ in 6.7 for CIRISConstitution.
     check". Left as vendored. The draft states no rule of admission and draws
     the responsible party as the node sends it; whether the affiliation
     answers alongside yet is no value its read carries, as a binding that
-    waits is not modelled (6.3).
+    waits is not modelled (6.3). CIRISConstitution has said that
+    `owner_binding_not_an_affiliation` becomes a non-conclusion ("concludes
+    nothing") rather than a door refusal; this item states the pin as it
+    stands and follows that change at the next pin.
 
 ### 6.7 Open questions
 
