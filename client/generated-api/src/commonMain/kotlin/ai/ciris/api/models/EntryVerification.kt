@@ -37,13 +37,14 @@ import kotlinx.serialization.encoding.*
 data class EntryVerification (
 
     /* Whether signature is valid */
-    @SerialName(value = "signature_valid") @Required val signatureValid: kotlin.Boolean,
+    @SerialName(value = "signature_valid") val signatureValid: kotlin.Boolean? = null,
 
     /* Whether hash chain is intact */
-    @SerialName(value = "hash_chain_valid") @Required val hashChainValid: kotlin.Boolean,
+    @SerialName(value = "hash_chain_valid") val hashChainValid: kotlin.Boolean? = null,
 
     /* When verification occurred */
-    @SerialName(value = "verified_at") @Required val verifiedAt: kotlinx.datetime.Instant,
+    /* null when not checked (CIRISAgent 3.1); the three are nullable by hand (CSD-071). */
+    @SerialName(value = "verified_at") val verifiedAt: kotlinx.datetime.Instant? = null,
 
     /* Who performed verification */
     @SerialName(value = "verifier") val verifier: kotlin.String? = "system",
