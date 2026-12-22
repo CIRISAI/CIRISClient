@@ -367,6 +367,18 @@ real speaker, the Android ringtone and notification on a phone, the tray notice 
 desktop (its giving and taking back are held through the tray seam by
 `TrayRingNotifierTest`, with a recorder in place of the tray), and anything on iOS.
 
+**Open: a ring told to stop while its output line is starting (CIRISClient#633).**
+Measured on a hosted Linux runner (PulseAudio's null sink through ALSA, OpenJDK 17), not
+yet on a real sound card: a newly opened output line took its first 0.4 s of samples and
+then none until about 1.8 s after it was opened. If a real card does the same, a ring is
+silent for about its first 1.8 s, and a ring told to stop inside that time ends only when
+the line starts, because the ring's thread is inside the line's `write` until then (told
+to stop after 0.06 s, gone 1.76 s later). The stop flag of CIRISClient#632 works; the
+write does not return sooner. Not changed yet. To look at, after measuring a real
+PulseAudio line and a real PipeWire line: closing the line from the stop itself, which
+ends the write at once, and opening the line before the first ring, so the ring is heard
+from its start.
+
 **Not built.** The participants list as its own element, receive quality per member
 (`…/call/layers`), the two facts before joining, an active-speaker view, and saving
 (`opt_call_save_mine` disabled, `txt_call_save_unavailable`, until CIRISPersist#1067).
