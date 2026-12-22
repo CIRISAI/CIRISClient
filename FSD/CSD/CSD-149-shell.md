@@ -147,9 +147,10 @@ words of the Chats row's AI mark, "AI assistant" (`mobile.source_agent`), so
 the item is marked as an AI by its name (§2.6, 3). With it the bar holds six
 entries on a phone's width, and no label is cut: a label may take two lines,
 the bar growing with it, and a word that still does not fit steps its size
-down, to 7 sp at the least. At 320 dp every label in each of the 29 languages
-is drawn whole (`BottomBarNarrowTest`; CIRISAgent run 50953197024 drew
-"AI assi…").
+down, to 7 sp at the least. At 320, 360, 393 and 402 dp every label in each
+of the 29 languages is drawn whole (`BottomBarNarrowTest`; CIRISAgent run
+50953197024 drew "AI assi…" at 320 dp, and its stills "AI assist…" on an
+iPhone 17 Pro, 402 pt).
 
 **Me also holds** who may act for the person (delegations), Billing, and the
 app's and this device's preferences. These are the client lead's placements (§2.7, §2.8),
