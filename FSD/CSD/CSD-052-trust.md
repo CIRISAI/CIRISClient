@@ -165,25 +165,23 @@ an AI assistant at 3.1 it draws the AI assistant's.
 **What the node answers, and what that leaves of the page.** The node serves
 `/v1/system/verify-status` itself: its own routes match before the brain
 fallback, and it cannot pass that path on (the AI assistant's handler of it asks
-the node for it: a loop, 3.1 `routes/verify_status.py:42-47`). The answer is one
-fixed shape (`src/health.rs:637-702`): `loaded: true`, `binary_ok: true`,
-`binary_self_check: "ok"`, `audit_ok: true`, `level_pending: false`, `max_level`
-0, 2 or 4, `key_status` and `attestation_status` by whether the node holds its
-federation key, and a `checks` map. It never sends `diagnostic_info`, `sources`,
-`env_ok`, the DNS and HTTPS flags, `module_integrity_ok`, `file_integrity_ok`,
-`registry_key_status` or any file list. Where it is read (node-only, or an AI
-assistant before 3.1), read from source and not seen on a node:
+the node for it: a loop, 3.1 `routes/verify_status.py:42-47`). Its answer
+carries no `diagnostic_info`, `sources`, `env_ok`, DNS or HTTPS flags,
+`module_integrity_ok`, `file_integrity_ok`, `registry_key_status` or file list.
+Where it is read (node-only, or an AI assistant before 3.1), the page draws the
+node's own answer, and from it, read from source and not seen on a node:
 
-- **Every node is drawn at Level 0 of 5.** Level 1 passes only when
+- **Every node is drawn at Level 0 of 5.** The client passes Level 1 only when
   `binary_self_check == "verified"` (`SetupState.kt:723`, `TrustPage.kt:1192`);
-  the node says `"ok"` (`health.rs:688`). Every higher level needs Level 1, so
-  the summary reads "Attestation Level 0/5" (gap `binary-check-vocabulary`).
+  the node's word is `"ok"` (`health.rs:688`), which that comparison does not
+  accept. Every higher level needs Level 1, so the summary reads "Attestation
+  Level 0/5" (gap `binary-check-vocabulary`).
 - **What the node did not send is drawn as failed.** The client defaults every
   absent check to `false` (`CIRISApiClient.kt:10384-10395`) and the tiers draw
   each as ✗ and count it (gap `unsent-drawn-as-failed`).
-- **The device-attestation flow never starts here.** The page asks the host for
-  Play Integrity or App Attest only when `level_pending` is true
-  (`TrustPage.kt:130-131`), and the node always says false (`health.rs:690`).
+- **The device-attestation flow does not start from the node's answer.** The
+  page asks the host for Play Integrity or App Attest only when `level_pending`
+  is true (`TrustPage.kt:130-131`), and the node's answer does not say true.
 - **Some of the page is never drawn**: the trust-root hosts' notes (L3) and the
   two file-mismatch toggles (L4) need members the node does not send, and the
   Verify Log's Copy is drawn disabled on every answered page (it needs
@@ -243,11 +241,11 @@ reads:
   # either would hide the other. `read verify` is recorded in the baseline's inputs_without_via until the map resolves it.
   #   node-only, and the fallback: GET /v1/system/verify-status, the node's own (CIRISServer v0.7.5
   #     src/health.rs:707-714, merged at src/compose.rs:1165-1174, matched before the brain fallback, :1612-1626).
-  #     "Unauthenticated like /v1/system/health" (health.rs:635-636). 200 {data: {loaded: true, binary_ok: true, version,
+  #     "Unauthenticated like /v1/system/health" (health.rs:635-636). 200 {data: {loaded, binary_ok, version,
   #     agent_version (the node's own CARGO_PKG_VERSION), role: fabric-node, hardware_type, hardware_backed,
-  #     key_storage_mode, key_status, key_id, ed25519_fingerprint, attestation_status, registry_ok, audit_ok: true,
-  #     binary_self_check: "ok", max_level, level_pending: false, attestation_mode, platform_os, platform_arch, checks,
-  #     disclaimer}} (health.rs:664-702). No refusal, and it takes no query, so Refresh's `?refresh=true` is the same read.
+  #     key_storage_mode, key_status, key_id, ed25519_fingerprint, attestation_status, registry_ok, audit_ok,
+  #     binary_self_check, max_level, level_pending, attestation_mode, platform_os, platform_arch, checks, disclaimer}}.
+  #     No refusal, and it takes no query, so Refresh's `?refresh=true` is the same read.
   #   with an AI assistant: GET /v1/agent/verify-status, which the node does not serve and so passes to its AI assistant
   #     (compose.rs:1612-1626; /v1/agent is among the AI assistant's own brain prefixes, 3.1 brain_adapter.py:75-90).
   #     CIRISAgent 3.1 (release/3.1.0, 847c694; routes/verify_status.py:203-212): it asks the node's /v1/system/verify-status
@@ -267,8 +265,8 @@ reads:
   #     Before the mode is probed, any answer but a 200 sends it to the node's route too (:10338).
   #   ok: a 200 whose data says loaded: true. What the page branches on, and from whose answer (TrustPage.kt):
   #   attempted: false exactly when the summary draws "Pending - Attestation not yet started": attestation_status
-  #     "not_attempted" and a level of 0 (:412, :451, :458). The node's: it holds no federation key (key_status "none",
-  #     attestation_status "not_attempted", health.rs:639-640, :678-680; with it "active" and "verified"). The AI
+  #     "not_attempted" and a level of 0 (:412, :451, :458). The node's: its answer says "not_attempted" when it holds
+  #     no federation key (key_status "none"). The AI
   #     assistant's: its own attestation_status (attestation.py:66), "pending" before its first attestation.
   #   diagnostics: the answer carries diagnostic_info (attestation.py:68), which enables the Verify Log's Copy (:2808-2814)
   #     and is what the fifth tier's Copy copies (:238). Never from the node.
@@ -510,7 +508,7 @@ entry in the same commit.
   code: 'Level 1 passes only on binary_self_check == "verified" (calculateActualLevel and the tier), and CIRISServer v0.7.5 sends "ok" (src/health.rs:688). Every level above needs Level 1, so wherever the node''s answer is read (node-only, and with an AI assistant before 3.1) the page is drawn "Attestation Level 0/5", and a node with its key as "Issues Detected - Verification incomplete". The AI assistant''s 3.1 answer carries its own word and leaves the node''s out (CIRISAgent 3.1 routes/verify_status.py:26-30), so with it Level 1 can pass'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupState.kt
   open_while: 'val l1Passed = binaryOk && binarySelfCheck == "verified"'
-  blocked_on: 'CIRISServer, with CIRISVerify: one word for a passed self-check ("ok" is a literal on the node; "verified" is CIRISVerify''s and the AI assistant''s word, AttestationResult.binary_self_check). CIRISAgent records the mismatch (v3.0.13 routes/verify_status.py:26-31) and from 3.1 answers its own value at /v1/agent/verify-status, which the app reads with an AI assistant (#618); node-only the app still reads the node''s "ok". Not yet asked of CIRISServer'
+  blocked_on: 'CIRISServer, with CIRISVerify: one word for a passed self-check (the node''s answer says "ok"; "verified" is CIRISVerify''s and the AI assistant''s word, AttestationResult.binary_self_check). CIRISAgent records the mismatch (v3.0.13 routes/verify_status.py:26-31) and from 3.1 answers its own value at /v1/agent/verify-status, which the app reads with an AI assistant (#618); node-only the app still reads the node''s "ok". Not yet asked of CIRISServer'
 - id: unsent-drawn-as-failed
   card: 'a check the node did not send is drawn as not reported, never as failed and never counted against a level (CSD/5 L3, L4: a not_sent fact is not a value)'
   code: 'getVerifyStatus defaults every absent check to false, and the tiers draw each with a cross in the error tone and count it: the DNS and HTTPS flags, env_ok, file_integrity_ok, module_integrity_ok, play_integrity_ok, registry_key_status (drawn "Not_checked" as pending, and still counted against Level 5), sources. CIRISServer v0.7.5 sends none of them (src/health.rs:664-702), and that answer is read node-only and with an AI assistant before 3.1. The AI assistant''s 3.1 answer sends every check flag with its own value (AttestationResult''s bools, kept by exclude_none) except registry_ok and audit_ok, which stay the node''s (NODE_OWNED, CIRISAgent 3.1 routes/verify_status.py:76-93), but may still leave registry_key_status out. The node''s own checks map, which the 3.1 answer keeps as the node''s, is misread (parseChecks expects an object per check and the node sends a bool, so each becomes ok = false) and drawn nowhere, and role is dropped'
@@ -562,9 +560,9 @@ which promises a re-run the node does not do).
 | value | endpoint | owner | state |
 |---|---|---|---|
 | the ladder, with an AI assistant | `GET /v1/agent/verify-status` | **CIRISAgent** 3.1 (`release/3.1.0` at `847c694`, unreleased; `routes/verify_status.py:203-212`): the node's `data` with the AI assistant's attestation over it, the same shape (`merge`, `:185-200`); a v0.7.5 node passes the path to its AI assistant (brain fallback, `src/compose.rs:1612-1626`) | read by `getVerifyStatus` (`CIRISApiClient.kt:10283`, the choice at `:10326-10341`) whenever the probed mode is AGENT (never by a version string), and before the mode is probed; `VerifyStatusSourceTest`. CIRISAgent v3.0.13 has no such route: a brain path it does not serve is its 404 (`routes/node_proxy.py:225-235`), and the app then reads the node's row below and does not ask again until the mode or the address changes (`CIRISApiClient.kt:287-291, 320`) |
-| the ladder, node-only (and the fallback) | `GET /v1/system/verify-status` | CIRISServer | live, the node's own, no gate (v0.7.5 `src/health.rs:637-714`, merged `src/compose.rs:1165-1174`). The node answers it **itself**, with literals (`binary_self_check: "ok"`, `level_pending: false`, `max_level` 0/2/4), and cannot pass it on: the AI assistant's handler of the same path asks the node for it (a loop, 3.1 `routes/verify_status.py:42-47`). Read node-only, after the AI assistant's 404, and, before the mode is probed, when the AI assistant's answer is not a 200 (`CIRISApiClient.kt:10328-10338`). Read with an AI assistant (CIRISClient 0.6.16 to #618), it hid the AI assistant's level and its pending device check (the owner's phone on 3.0.13: 1 of 5 where 3.0.11 read 4). CIRISAgent v3.0.13 serves this path on its own port too (`routes/verify_status.py:196-200`), which the app does not reach |
+| the ladder, node-only (and the fallback) | `GET /v1/system/verify-status` | CIRISServer | live, the node's own, no gate (v0.7.5 `src/health.rs:637-714`, merged `src/compose.rs:1165-1174`). The node answers it **itself**, and cannot pass it on: the AI assistant's handler of the same path asks the node for it (a loop, 3.1 `routes/verify_status.py:42-47`). Read node-only, after the AI assistant's 404, and, before the mode is probed, when the AI assistant's answer is not a 200 (`CIRISApiClient.kt:10328-10338`). Read with an AI assistant (CIRISClient 0.6.16 to #618), it hid the AI assistant's level and its pending device check (the owner's phone on 3.0.13: 1 of 5 where 3.0.11 read 4). CIRISAgent v3.0.13 serves this path on its own port too (`routes/verify_status.py:196-200`), which the app does not reach |
 | substrate fabric versions | `GET /v1/system/fabric` (best-effort, never gates the page, `TrustPage.kt:117-124`) | **CIRISAgent** (v3.0.13 `routes/system/fabric.py:74`) | live, **agent-only** — CIRISServer v0.7.5 does not serve it (`routes.tsv` has no `system/fabric`), so it reaches the AI assistant through the node's brain fallback and is a bare 404 on a node with none; the card then quietly does not appear |
-| the mobile device attestation (Play Integrity / App Attest) | `GET /v1/setup/verify-status` | **CIRISAgent** (v3.0.13 `routes/setup/attestation.py:297`) | live, and agent-only — correctly gated off on a node (`TrustPage.kt:88, 130-131`). It starts from this page only when the answer says `level_pending: true` and the host gave the page a device-attestation callback. The node always sends false (`health.rs:690`), so against the pins (CIRISServer v0.7.5, CIRISAgent v3.0.13, whose `/v1/agent/verify-status` is a 404) it never starts; the AI assistant's 3.1 answer says true while its device check waits (3.1 `routes/verify_status.py:8-14, 173-182`), and then it does (§2.1) |
+| the mobile device attestation (Play Integrity / App Attest) | `GET /v1/setup/verify-status` | **CIRISAgent** (v3.0.13 `routes/setup/attestation.py:297`) | live, and agent-only — correctly gated off on a node (`TrustPage.kt:88, 130-131`). It starts from this page only when the answer says `level_pending: true` and the host gave the page a device-attestation callback. The node's answer does not say true, so against the pins (CIRISServer v0.7.5, CIRISAgent v3.0.13, whose `/v1/agent/verify-status` is a 404) it never starts; the AI assistant's 3.1 answer says true while its device check waits (3.1 `routes/verify_status.py:8-14, 173-182`), and then it does (§2.1) |
 | Android: Play Integrity nonce → verify → report failure | `GET /v1/setup/play-integrity/nonce`, `POST …/verify`, `POST …/failed` | CIRISAgent v3.0.13 `routes/setup/attestation.py:544, 615, 658` | **live** — `CIRISApiClient.getPlayIntegrityNonce` / `verifyPlayIntegrity` / `reportPlayIntegrityFailed` (`CIRISApiClient.kt:15143, 15198, 15262`), driven by `androidApp/.../integrity/PlayIntegrityManager.kt:41, 96, 80`. The token then rides `GET /v1/setup/verify-status?mode=full` (`CIRISApiClient.kt:10312-10314`). Not re-read for this card |
 | iOS: App Attest nonce → verify, and its status | `GET /v1/setup/app-attest/nonce`, `POST /v1/setup/app-attest/verify`, `GET /v1/setup/attestation-status` | CIRISAgent v3.0.13 `routes/setup/attestation.py:369, 442, 336` | live, **not called — there is no iOS half in the client at all**, not dead code: zero `app-attest` or `AppAttest` call sites in `shared/` (the only `DCAppAttest` mention is a doc comment, `models/federation/SelfLogin.kt:44`). An iPhone therefore never climbs the device rung Android can |
 | (not this card) emit a CEG attestation | `POST /v1/auth/attestation` | CIRISServer v0.7.5 `src/auth/attestation.rs:29-41` — a person's client asking the node to record a claim it signed, answered with a named 501 at v0.7.5 (module doc `:1-6`), not a device attestation | mounted, **correctly not called.** It is not a "device attestation to the node", and it is not a read: verify status is rows one and two (`CIRISApiClient.kt:10326-10341`) |
@@ -705,9 +703,9 @@ different things on one destination, and neither is the one about people (gap
    4 (`license_validity`), or whether the client's ladder should say it is its
    own policy (§2). *Who decides:* CIRISVerify, with CIRISConstitution for the
    ladder's order.
-3. **What a node should send.** The node's answer cannot pass Level 2 and up
-   (it runs none of those checks and says so in a comment, `health.rs:681-685`),
-   so the page will read Level 0 or 1 on every node even once gap
+3. **What a node should send.** The node's answer does not carry the members
+   the client needs to pass Level 2 and up (§2.1), so the page will read Level
+   0 or 1 on every node even once gap
    `binary-check-vocabulary` closes. Whether the ladder should be drawn for a
    node at all, or the node's own `checks` drawn in its place, is open. *Who
    decides:* the owner (CIRISClient), with CIRISServer for the answer's shape.

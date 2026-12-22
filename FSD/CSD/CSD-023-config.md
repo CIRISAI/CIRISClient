@@ -54,7 +54,7 @@ fields:
     use: display-only
     type: bool
     example: true
-    renders: "******** with a `mobile.config_sensitive` chip in the warning tone (ConfigScreen.kt:464-476, :504). Never on this screen today: the node's ConfigEntry sends no `is_sensitive` (src/graph_config.rs:258-271, v0.7.5), and this screen reads only the node, so every value, `auth.admin_key_ids` included, is drawn in clear (§6)"
+    renders: "******** with a `mobile.config_sensitive` chip in the warning tone (ConfigScreen.kt:464-476, :504). Never on this screen today: the screen masks a value only when the node marks it sensitive, and the node's list marks none (ConfigEntry has no `is_sensitive`, src/graph_config.rs:258-271, v0.7.5), so every value is drawn as sent, `auth.admin_key_ids` included (§6)"
     tag: "proposed:chip_config_sensitive"
   - ceg: x_private:config_cohort_scope
     use: display-only
@@ -600,10 +600,11 @@ fold (CC 3.1.9.2) needs two, which the gate does not stand up.
    (`config_error`), no longer the search-miss sentence. But every non-2xx is
    drawn as that same failure, a refusal by its id included
    (`list-answers-one-error`), and a refused or failed change or delete draws
-   nothing at all (`write-outcome-not-drawn`, §2.1). **The node sends no
-   `is_sensitive`** (v0.7.5 `ConfigEntry`), so the mask the screen has for a
-   secret value never applies to the node's list. **Ask (CIRISServer):** mark
-   a key whose value must not be drawn in clear.
+   nothing at all (`write-outcome-not-drawn`, §2.1). **The screen masks a
+   value only when the node marks it sensitive**, and the node's list marks
+   none (v0.7.5 `ConfigEntry` has no `is_sensitive`), so every value is drawn
+   as sent (`auth.admin_key_ids` included). **Ask (CIRISServer):** whether to
+   mark the keys whose values the screen should mask.
 3. **CC conflict — the one substantive one.** This screen lets an owner change
    a `config:{scope}` value without showing that row's `cohort_scope`. CC
    3.4.5.1 makes that scope the difference between "your admin key ids stay on
