@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **84 cards, 937 gaps** today.
+ahead of, or behind, its code: **99 cards, 1007 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -32,13 +32,13 @@ reads is not stored (`FSD/CSD5.md` §7.4), and `check_csd5.py` prints both count
 **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**82 of 106 cards are modelled**, with **1790 cases, 273 covered**.
+**85 of 106 cards are modelled**, with **1843 cases, 273 covered**.
 
 `draft` in the CSD/5 column is a whole-card draft: the card's screen is not built, so the gate
 cannot read it (the gate's tie to the code is the tags the Kotlin draws), and its three blocks
 sit under `yaml csd5-draft:` fences. `packaging/check_csd5_drafts.py` walks them against the
 same laws with no baseline. A draft is not modelled: it has no TLA+ module and no cases.
-**2 cards are whole-card drafts**; 22 are neither.
+**15 cards are whole-card drafts**; 6 are neither.
 
 | CSD | Card | Stage | CSD/5 | States | Cases | Covered | Code gaps | Flow |
 |---|---|---|---|---|---|---|---|---|
@@ -66,7 +66,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-027](CSD-027-memory.md) | Memory (what the node holds, as a list) | `building` | yes | 76,230 | 13 | 0 | **9** | none yet |
 | [CSD-028](CSD-028-graph-memory.md) | Graph (the same memory, drawn) | `building` | yes | 912 | 2 | 0 | **12** | none yet |
 | [CSD-029](CSD-029-logs.md) | Logs (one stream of what happened on this device) | `building` | — | — | — | — | **2** | none yet |
-| [CSD-030](CSD-030-telemetry.md) | Telemetry (what the agent costs, and where that goes) | `envisioned` | — | — | — | — | — | none yet |
+| [CSD-030](CSD-030-telemetry.md) | Telemetry (what the agent costs, and where that goes) | `envisioned` | yes | 378,736 | 34 | 0 | **21** | none yet |
 | [CSD-031](CSD-031-transport.md) | Transport (how this node is reachable, and over what radio) | `building` | yes | 15,614 | 9 | 0 | **17** | none yet |
 | [CSD-032](CSD-032-network-identity.md) | This node's federation identity (the Identity tile) | `building` | yes | 1,948 | 17 | 0 | **13** | `testing/flows/drafts/csd-032-network-identity.yaml` |
 | [CSD-033](CSD-033-network-peers.md) | The peers this node holds (the Peers tile) | `building` | yes | 514 | 5 | 0 | **15** | `testing/flows/drafts/csd-033-network-peers.yaml` |
@@ -76,7 +76,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-039](CSD-039-data.md) | Data (Me › your data) | `building` | yes | 200,089 | 33 | 3 | **12** | `testing/flows/drafts/csd-039-data-erasure.yaml` |
 | [CSD-040](CSD-040-storage.md) | Storage (More › this device › Storage) | `building` | yes | 64 | 12 | 0 | **8** | `testing/flows/drafts/csd-040-storage.yaml` |
 | [CSD-041](CSD-041-wise-authority.md) | Wise Authority (More › decisions) | `building` | yes | 178,205 (4 parts) | 65 | 0 | **18** | none yet |
-| [CSD-042](CSD-042-help.md) | Help (More › help) | `sketched` | — | — | — | — | — | none yet |
+| [CSD-042](CSD-042-help.md) | Help (More › help) | `sketched` | yes | 2 | 0 | 0 | **8** | none yet |
 | [CSD-043](CSD-043-users.md) | Users (More › this device) | `building` | yes | 88,896 | 14 | 0 | **21** | none yet |
 | [CSD-044](CSD-044-health-reputation.md) | Health & Reputation, the card in its circles (Decisions) | `sketched` | yes | 7 | 2 | 0 | **5** | none yet |
 | [CSD-045](CSD-045-node-self-standing.md) | This node's own standing (shed load · stop accepting · legal compulsion) | `building` | yes | 6,937 | 11 | 0 | **5** | `testing/flows/drafts/csd-045-node-self-standing.yaml` |
@@ -106,7 +106,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-086](CSD-086-add-federation-id.md) | Add Federation ID (the catch-up, not the wizard again) | `building` | yes | 797 | 17 | 0 | **8** | none yet |
 | [CSD-087](CSD-087-verify-agent.md) | Verify an agent build (the surface shipped ahead of its API) | `building` | yes | 12 | 6 | 0 | **10** | `testing/flows/drafts/csd-087-verify-agent.yaml` |
 | [CSD-088](CSD-088-first-run.md) | First run (the wizard's order, and what every choice gives and costs) | `sketched` | yes | 1 | 0 | 0 | **1** | none yet |
-| [CSD-090](CSD-090-duty-conferral.md) | Duty Conferral (two holders hand someone the authority to moderate) | `building` | — | — | — | — | **1** | `testing/flows/drafts/csd-090-duty-conferral.yaml` |
+| [CSD-090](CSD-090-duty-conferral.md) | Duty Conferral (two holders hand someone the authority to moderate) | `building` | yes | 19,618 (5 parts) | 19 | 0 | **10** | `testing/flows/drafts/csd-090-duty-conferral.yaml` |
 | [CSD-091](CSD-091-user-chat.md) | User chat (one room, two people, every message an attestation) | `building` | yes | 12,292 | 20 | 10 | **13** | `testing/flows/drafts/csd-091-user-chat.yaml` |
 | [CSD-092](CSD-092-share-contact-code.md) | Share my contact code (a card on People) | `testable` | yes | 160,216 | 34 | 0 | **11** | `testing/flows/csd-092-share-contact-code.yaml` |
 | [CSD-093](CSD-093-show-approval-code.md) | Add this device to an existing CIRIS ID (the new device, first run) | `building` | yes | 26,392 | 25 | 10 | **2** | `testing/flows/drafts/csd-093-add-this-device.yaml` |
@@ -120,30 +120,30 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-105](CSD-105-trust-root.md) | This device's trust root (the Accord card's detail: posture, adopt a seed, un-trust) | `building` | yes | 881,336 | 18 | 0 | **13** | `testing/flows/drafts/csd-105-trust-root.yaml` |
 | [CSD-106](CSD-106-membership-invites.md) | Invitations to a household or a community (nobody joins without saying yes) | `building` | yes | 24,102 | 30 | 0 | **11** | `testing/flows/drafts/csd-106-membership-invites.yaml` |
 | [CSD-107](CSD-107-file-custody.md) | Where is this file (file custody, one card from every file surface) | `building` | yes | 2,325 | 7 | 1 | — | `testing/flows/drafts/csd-107-file-custody.yaml` |
-| [CSD-108](CSD-108-steward-purge.md) | Steward purge (remove rows that never belonged, under the global trust root) | `sketched` | — | — | — | — | — | none yet |
+| [CSD-108](CSD-108-steward-purge.md) | Steward purge (remove rows that never belonged, under the global trust root) | `sketched` | draft | — | — | — | **1** | none yet |
 | [CSD-109](CSD-109-contact-requests.md) | Contact requests (someone added you; you say yes, or ignore it) | `building` | yes | 229 | 25 | 0 | **8** | `testing/flows/drafts/csd-109-contact-requests.yaml` |
 | [CSD-110](CSD-110-community-chats.md) | Chats (every conversation the person is in, the first page of the app) | `building` | yes | 80,060 | 20 | 9 | **6** | none yet |
-| [CSD-120](CSD-120-affiliation.md) | Affiliation (an organization is a community gathered by necessity) | `envisioned` | — | — | — | — | — | none yet |
+| [CSD-120](CSD-120-affiliation.md) | Affiliation (an organization is a community gathered by necessity) | `envisioned` | draft | — | — | — | **1** | none yet |
 | [CSD-121](CSD-121-members-and-roles.md) | Members and roles (a role is a delegation, a member is a person who said yes) | `envisioned` | draft | — | — | — | **1** | none yet |
-| [CSD-122](CSD-122-licensure.md) | Licensure (any authority, under its own key, says who may practise) | `envisioned` | — | — | — | — | — | none yet |
-| [CSD-123](CSD-123-partners.md) | Partners (recognition, role, forums: the half of a partner that is not a licence) | `envisioned` | — | — | — | — | — | none yet |
+| [CSD-122](CSD-122-licensure.md) | Licensure (any authority, under its own key, says who may practise) | `envisioned` | draft | — | — | — | **1** | none yet |
+| [CSD-123](CSD-123-partners.md) | Partners (recognition, role, forums: the half of a partner that is not a licence) | `envisioned` | draft | — | — | — | **1** | none yet |
 | [CSD-124](CSD-124-authority-delegations.md) | Authority delegations (the right to issue, handed down one attenuating step at a time) | `envisioned` | — | — | — | — | — | none yet |
 | [CSD-125](CSD-125-grants.md) | Grants (access to one thing, from its owner, and never passed on) | `envisioned` | — | — | — | — | — | none yet |
 | [CSD-126](CSD-126-affiliation-keys.md) | Affiliation keys (register, rotate, revoke, escrow — and the registry holds nothing) | `envisioned` | — | — | — | — | — | none yet |
-| [CSD-131](CSD-131-owner-requests.md) | Requests from your nodes (sign or decide) | `sketched` | — | — | — | — | — | none yet |
+| [CSD-131](CSD-131-owner-requests.md) | Requests from your nodes (sign or decide) | `sketched` | draft | — | — | — | **1** | none yet |
 | [CSD-132](CSD-132-owned-agents.md) | AI assistants you own (Me › My devices) | `building` | yes | 1,009 | 14 | 0 | **8** | none yet |
 | [CSD-133](CSD-133-my-devices.md) | My devices (Me › My devices) | `building` | yes | 25 | 4 | 2 | **1** | `testing/flows/csd-133-my-devices.yaml` |
 | [CSD-134](CSD-134-calls.md) | Calls (a room's live streams, and whether this one is saved) | `sketched` | yes | 2,836,008 | 25 | 2 | **9** | none yet |
 | [CSD-135](CSD-135-feeds.md) | Feeds (what this node holds, by circle: mine, my communities', everyone's) | `sketched` | draft | — | — | — | **2** | none yet |
-| [CSD-136](CSD-136-library-article.md) | Library: an encyclopedia article (body, revisions, corrections, citations, quality) | `sketched` | — | — | — | — | — | none yet |
-| [CSD-137](CSD-137-news.md) | News (headline, publisher, byline, how long it holds, and the publisher's standing) | `sketched` | — | — | — | — | — | none yet |
+| [CSD-136](CSD-136-library-article.md) | Library: an encyclopedia article (body, revisions, corrections, citations, quality) | `sketched` | draft | — | — | — | **5** | none yet |
+| [CSD-137](CSD-137-news.md) | News (headline, publisher, byline, how long it holds, and the publisher's standing) | `sketched` | draft | — | — | — | **6** | none yet |
 | [CSD-138](CSD-138-dictionary.md) | Dictionary (no content kind exists; what must be decided first) | `envisioned` | — | — | — | — | — | none yet |
-| [CSD-139](CSD-139-posts-and-comments.md) | Posts and comments (a blog post, the comments on it, and the replies to those) | `sketched` | — | — | — | — | — | none yet |
-| [CSD-140](CSD-140-media-gallery.md) | Media gallery (images, audio, video, film and 3D shared at a circle, each with its description and AI disclosure) | `sketched` | — | — | — | — | — | none yet |
-| [CSD-141](CSD-141-events.md) | Events (a listing, who is going, and whether it is still on) | `sketched` | — | — | — | — | — | none yet |
-| [CSD-142](CSD-142-observations.md) | Observations (a notice others can support, rebut or ask to clarify) | `sketched` | — | — | — | — | — | none yet |
-| [CSD-143](CSD-143-drafts-and-bookmarks.md) | Notes, drafts and bookmarks (private until the owner shares one wider) | `sketched` | — | — | — | — | — | none yet |
-| [CSD-144](CSD-144-registry-lookups.md) | Registry lookups (a build, a partner, a revocation, the transparency witnesses) | `sketched` | — | — | — | — | — | none yet |
+| [CSD-139](CSD-139-posts-and-comments.md) | Posts and comments (a blog post, the comments on it, and the replies to those) | `sketched` | draft | — | — | — | **4** | none yet |
+| [CSD-140](CSD-140-media-gallery.md) | Media gallery (images, audio, video, film and 3D shared at a circle, each with its description and AI disclosure) | `sketched` | draft | — | — | — | **1** | none yet |
+| [CSD-141](CSD-141-events.md) | Events (a listing, who is going, and whether it is still on) | `sketched` | draft | — | — | — | **4** | none yet |
+| [CSD-142](CSD-142-observations.md) | Observations (a notice others can support, rebut or ask to clarify) | `sketched` | draft | — | — | — | **2** | none yet |
+| [CSD-143](CSD-143-drafts-and-bookmarks.md) | Notes, drafts and bookmarks (private until the owner shares one wider) | `sketched` | draft | — | — | — | **1** | none yet |
+| [CSD-144](CSD-144-registry-lookups.md) | Registry lookups (a build, a partner, a revocation, the transparency witnesses) | `sketched` | draft | — | — | — | **4** | none yet |
 | [CSD-145](CSD-145-emergency-shutdown.md) | Stop everything (stop the assistant on this device) | `sketched` | yes | 34 | 5 | 2 | **1** | none yet |
 | [CSD-146](CSD-146-notice.md) | What holds now (the notice on every screen) | `building` | yes | 32 | 5 | 5 | **4** | none yet |
 | [CSD-147](CSD-147-setup-completion.md) | First run: Review and apply | `building` | yes | 2,056,602 | 226 | 86 | **14** | — |
