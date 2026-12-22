@@ -41,6 +41,37 @@ class DesktopCaptureFailureTest {
         assertTrue("No such file" in why, "FFmpeg's own error text is in it: $why")
     }
 
+    /**
+     * What the call screen may say of a camera that did not open (CIRISClient#633). "Another
+     * program is using it" only where the platform's own error is that: Linux, `EBUSY`.
+     */
+    @Test fun inUseIsSaidOnlyWhereThePlatformsErrorSaysSo() {
+        val busy = -LINUX_EBUSY
+        // The field case: /dev/video0 busy under every option set.
+        assertEquals(MediaOpenFailure.IN_USE, cameraFailureOf(DesktopOs.LINUX, listOf(listOf(busy, busy, busy, busy))))
+        // The camera's metadata node is listed too and never opens: the camera is still the busy one.
+        assertEquals(MediaOpenFailure.IN_USE, cameraFailureOf(DesktopOs.LINUX, listOf(listOf(busy), listOf(-25, -25))))
+        // Any other error is a camera that did not start, with no reason claimed.
+        assertEquals(MediaOpenFailure.NOT_STARTED, cameraFailureOf(DesktopOs.LINUX, listOf(listOf(-2), listOf(-13))))
+        assertEquals(MediaOpenFailure.NOT_STARTED, cameraFailureOf(DesktopOs.LINUX, listOf(emptyList())))
+        // Windows and macOS give no code that means "in use": the same number is not read as one.
+        assertEquals(MediaOpenFailure.NOT_STARTED, cameraFailureOf(DesktopOs.WINDOWS, listOf(listOf(busy))))
+        assertEquals(MediaOpenFailure.NOT_STARTED, cameraFailureOf(DesktopOs.MAC, listOf(listOf(busy))))
+        // No device was tried: nothing is said of a camera that is not there.
+        assertEquals(null, cameraFailureOf(DesktopOs.LINUX, emptyList()))
+    }
+
+    @Test fun aDeviceThatDoesNotOpenKeepsFfmpegsCodeForEachOptionSet() {
+        if (!Ffmpeg.loaded) return println("[capture] skipped: ${Ffmpeg.error}")
+        val src = FfmpegCaptureSource(
+            VideoKind.CAMERA, "image2", "/no/such/camera/device0",
+            listOf(mapOf("framerate" to "15"), emptyMap()), 15,
+        )
+        assertFalse(src.open())
+        assertEquals(listOf(-2, -2), src.failureCodes, "ENOENT, as FFmpeg gave it, once per option set")
+        assertEquals(MediaOpenFailure.NOT_STARTED, cameraFailureOf(DesktopOs.LINUX, listOf(src.failureCodes)))
+    }
+
     @Test fun anInputThisFfmpegDoesNotHaveIsNamed() {
         if (!Ffmpeg.loaded) return println("[capture] skipped: ${Ffmpeg.error}")
         val src = FfmpegCaptureSource(VideoKind.CAMERA, "no_such_input", "x", listOf(emptyMap()), 15)
