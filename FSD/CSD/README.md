@@ -32,7 +32,7 @@ reads is not stored (`FSD/CSD5.md` §7.4), and `check_csd5.py` prints both count
 **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**66 of 106 cards are modelled**, with **1500 cases, 273 covered**.
+**66 of 106 cards are modelled**, with **1500 cases, 281 covered**.
 
 `draft` in the CSD/5 column is a whole-card draft: the card's screen is not built, so the gate
 cannot read it (the gate's tie to the code is the tags the Kotlin draws), and its three blocks
@@ -102,7 +102,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-081](CSD-081-login.md) | Login (the one door, and which one it is) | `building` | yes | 22,768 | 27 | 0 | **23** | `testing/flows/drafts/csd-081-login.yaml` |
 | [CSD-083](CSD-083-setup.md) | First run: You, Secure, Private, Your agent | `building` | yes | 2,598,000 | 27 | 18 | **7** | `testing/flows/drafts/` |
 | [CSD-084](CSD-084-server-connection.md) | Server connection (which node this client is talking to) | `building` | yes | 594 | 22 | 0 | **23** | none yet |
-| [CSD-085](CSD-085-claim-node.md) | Claim a node (binding a responsible party to an unowned key) | `building` | yes | 5,014 | 27 | 8 | **1** | `testing/flows/drafts/csd-085-claim-node.yaml` |
+| [CSD-085](CSD-085-claim-node.md) | Claim a node (binding a responsible party to an unowned key) | `building` | yes | 5,014 | 27 | 10 | **1** | `testing/flows/drafts/csd-085-claim-node.yaml` |
 | [CSD-086](CSD-086-add-federation-id.md) | Add Federation ID (the catch-up, not the wizard again) | `building` | — | — | — | — | — | none yet |
 | [CSD-087](CSD-087-verify-agent.md) | Verify an agent build (the surface shipped ahead of its API) | `building` | — | — | — | — | — | `testing/flows/drafts/csd-087-verify-agent.yaml` |
 | [CSD-088](CSD-088-first-run.md) | First run (the wizard's order, and what every choice gives and costs) | `sketched` | yes | 1 | 0 | 0 | **1** | none yet |
@@ -146,7 +146,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-144](CSD-144-registry-lookups.md) | Registry lookups (a build, a partner, a revocation, the transparency witnesses) | `sketched` | — | — | — | — | — | none yet |
 | [CSD-145](CSD-145-emergency-shutdown.md) | Stop everything (stop the assistant on this device) | `sketched` | yes | 34 | 5 | 2 | **1** | none yet |
 | [CSD-146](CSD-146-notice.md) | What holds now (the notice on every screen) | `building` | yes | 32 | 5 | 5 | **4** | none yet |
-| [CSD-147](CSD-147-setup-completion.md) | First run: Review and apply | `building` | yes | 2,056,602 | 226 | 86 | **14** | — |
+| [CSD-147](CSD-147-setup-completion.md) | First run: Review and apply | `building` | yes | 2,059,922 | 226 | 92 | **14** | — |
 | [CSD-149](CSD-149-shell.md) | The shell (five places named for the task; the circle is a label and a filter) | `building` | yes | 34 | 2 | 0 | **3** | none yet |
 
 ## Reserved

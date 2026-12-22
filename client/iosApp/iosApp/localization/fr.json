@@ -3685,7 +3685,6 @@
     "setup_claim_pin_file_absent": "Le fichier de code PIN de revendication de cet appareil n'est jamais apparu. Si cet appareil est déjà revendiqué, connectez-vous en tant que propriétaire ; sinon, vous pouvez le revendiquer plus tard avec le code PIN du fichier claim_pin dans le dossier personnel de CIRIS.",
     "setup_claim_not_known_still": "Aucune réponse n'est revenue ; on ne sait donc pas si cet appareil a été revendiqué. Vérifiez que CIRIS fonctionne dessus avant de réessayer.",
     "setup_claim_already_claimed": "Cet appareil est déjà revendiqué ; il n'y a donc aucun code PIN de revendication à lire. Connectez-vous en tant que propriétaire pour continuer.",
-    "setup_claim_node_too_old": "Le fichier de code PIN de revendication de cet appareil n'est jamais apparu, et CIRIS sur cet appareil est trop ancien pour dire s'il a déjà un propriétaire. Mettez à jour CIRIS sur cet appareil, puis réessayez.",
     "setup_claim_owned_title": "Cet appareil a déjà un propriétaire",
     "setup_claim_owner_upgrade": "Cet appareil a déjà un propriétaire, mais pas encore d'identifiant de fédération. Connectez-vous en tant que propriétaire ; il vous sera alors demandé d'ajouter un identifiant de fédération.",
     "setup_owner_sign_in": "Se connecter en tant que propriétaire",

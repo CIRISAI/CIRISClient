@@ -3602,7 +3602,6 @@
     "setup_claim_pin_file_absent": "Fáìlì claim PIN ẹ̀rọ yìí kò farahàn rí. Bí a bá ti gba ẹ̀rọ yìí tẹ́lẹ̀, wọlé gẹ́gẹ́ bí olóhun rẹ̀; bí bẹ́ẹ̀ kọ́ o lè gbà á lẹ́yìn náà pẹ̀lú PIN láti inú fáìlì claim_pin nínú folda ilé CIRIS.",
     "setup_claim_not_known_still": "Kò sí ìdáhùn tí ó padà wá, nítorí náà a kò mọ̀ bóyá a ti gba ẹ̀rọ yìí. Ṣàyẹ̀wò pé CIRIS ń ṣiṣẹ́ lórí rẹ̀ kí o tó tún gbìyànjú.",
     "setup_claim_already_claimed": "A ti gba ẹ̀rọ yìí tẹ́lẹ̀, nítorí náà kò sí claim PIN láti kà. Wọlé gẹ́gẹ́ bí olóhun rẹ̀ láti tẹ̀síwájú.",
-    "setup_claim_node_too_old": "Fáìlì claim PIN ẹ̀rọ yìí kò farahàn rí, CIRIS lórí ẹ̀rọ yìí sì ti gbó jù láti sọ bóyá ó ti ní olóhun tẹ́lẹ̀. Ṣe àfikún CIRIS lórí ẹ̀rọ yìí, lẹ́yìn náà gbìyànjú lẹ́ẹ̀kan sí i.",
     "setup_claim_owned_title": "Ẹ̀rọ yìí ti ní olóhun tẹ́lẹ̀",
     "setup_claim_owner_upgrade": "Ẹ̀rọ yìí ti ní olóhun tẹ́lẹ̀ ṣùgbọ́n kò tíì ní federation ID. Wọlé gẹ́gẹ́ bí olóhun rẹ̀; a ó sì béèrè lọ́wọ́ rẹ láti fi federation ID kún un.",
     "setup_owner_sign_in": "Wọlé gẹ́gẹ́ bí olówó",

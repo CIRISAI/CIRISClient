@@ -872,25 +872,23 @@ class NodeSwitcherViewModel(
                 throw e
             } catch (e: Exception) {
                 PlatformLogger.e(TAG, "[claimAdmin] failed: ${e.message}", e)
-                // Surface a clear PIN error when the claim was rejected for the
-                // PIN. The local node (or, via it, the target) returns 4xx with a
-                // body that mentions the pin (e.g. "invalid_claim_pin" / "claim
-                // pin"); claimRemote re-throws it.
+                // An answer is a NodeRefusal (its id, status and body); anything
+                // else is no answer, worded from the exception (CIRISClient#642).
                 // FOUR OUTCOMES, NOT TWO. See [ClaimFailure]: a wrong PIN, an
                 // already-owned node, an unreachable target and a malformed
                 // NodeCode need different next actions, and the previous
                 // two-way split (PIN prose, else the raw message) made the
                 // three non-PIN cases indistinguishable to an operator
                 // claiming a fleet. Classified on the server's stable codes.
-                val failure = ai.ciris.mobile.shared.models.classifyClaimFailure(e.message)
+                val refusal = e as? ai.ciris.mobile.shared.api.NodeRefusal
+                val said = refusal?.let { ai.ciris.mobile.shared.models.claimRefusalText(it.statusCode, it.reasonId, it.body) } ?: e.message
+                val failure = ai.ciris.mobile.shared.models.classifyClaimFailure(said)
                 _bootstrap.value = _bootstrap.value.copy(
                     claimInProgress = false,
                     claimFailure = failure,
-                    // The verbatim message is KEPT alongside the classification,
-                    // never replaced by it: UNKNOWN exists precisely so an
-                    // unrecognised refusal reaches the operator intact rather
-                    // than being flattened into a guess.
-                    claimErrorDetail = e.message,
+                    // What was said is KEPT whole alongside the classification,
+                    // never replaced by it.
+                    claimErrorDetail = said,
                     claimError = when (failure) {
                         // By id, through the bundle (#184): the PIN is a file,
                         // never a console, and an owned node has none at all.
@@ -903,11 +901,21 @@ class NodeSwitcherViewModel(
                         ai.ciris.mobile.shared.models.ClaimFailure.BAD_NODE_CODE ->
                             "That NodeCode could not be read — re-scan or re-paste the full CIRIS-V1- code."
                         ai.ciris.mobile.shared.models.ClaimFailure.UNKNOWN ->
-                            "Claim failed: ${e.message}"
+                            refusal?.let(::unknownClaimRefusal) ?: "Claim failed: ${e.message}"
                     },
                 )
             }
         }
+    }
+
+    /**
+     * A claim refusal that is none of the outcomes [ai.ciris.mobile.shared.models.ClaimFailure] tells apart: the
+     * bundle's sentence for its id, else the node's own English, else its status. Never a raw id.
+     */
+    private fun unknownClaimRefusal(r: ai.ciris.mobile.shared.api.NodeRefusal): String {
+        val l10n = ai.ciris.mobile.shared.localization.LocalizationHelper
+        r.reasonId?.let { id -> l10n.getString(id).takeIf { it != id && it.isNotBlank() }?.let { return it } }
+        return r.detail ?: l10n.getString("households.refusal_status", mapOf("status" to r.statusCode.toString()))
     }
 
     private val _claimAge = MutableStateFlow(ClaimAgeGate.UNREAD)

@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 2056602 distinct states with this model; TLC
+   The Python explorer reaches 2059922 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -262,7 +262,7 @@ Outcome_join ==
 
 Outcome_claim ==
     /\ st.w_claim = "pending"
-    /\ st' \in {Norm(t) : t \in ({Ask_owner_probe(Set_claim_result_failed([st EXCEPT !.w_claim = "failed"]))} \cup {Drop_owner_probe(Set_claim_result_done([st EXCEPT !.w_claim = "done"]))} \cup {Set_claim_result_refused([st EXCEPT !.w_claim = "done"])})}
+    /\ st' \in {Norm(t) : t \in ({Ask_owner_probe(Set_claim_result_failed([st EXCEPT !.w_claim = "failed"]))} \cup {Drop_owner_probe(Set_claim_result_done([st EXCEPT !.w_claim = "done"]))} \cup {Ask_owner_probe(Set_claim_result_refused([st EXCEPT !.w_claim = "done"]))})}
 
 Outcome_session ==
     /\ st.w_session = "pending"

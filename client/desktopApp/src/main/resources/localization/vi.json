@@ -2960,7 +2960,6 @@
     "setup_claim_pin_file_absent": "Tập tin mã PIN xác lập của thiết bị này chưa bao giờ xuất hiện. Nếu thiết bị này đã được xác lập quyền sở hữu, hãy đăng nhập với tư cách chủ sở hữu của nó; nếu không, bạn có thể xác lập quyền sở hữu sau này bằng mã PIN từ tập tin claim_pin trong thư mục CIRIS home.",
     "setup_claim_not_known_still": "Không có phản hồi, nên không rõ liệu thiết bị này đã được nhận hay chưa. Hãy kiểm tra rằng CIRIS đang chạy trên thiết bị đó trước khi thử lại.",
     "setup_claim_already_claimed": "Thiết bị này đã được xác lập quyền sở hữu, nên không có mã PIN xác lập nào để đọc. Hãy đăng nhập với tư cách chủ sở hữu của nó để tiếp tục.",
-    "setup_claim_node_too_old": "Tập tin mã PIN xác lập của thiết bị này chưa bao giờ xuất hiện, và CIRIS trên thiết bị này quá cũ để cho biết liệu nó đã có chủ sở hữu hay chưa. Hãy cập nhật CIRIS trên thiết bị này, rồi thử lại.",
     "setup_claim_owned_title": "Thiết bị này đã có chủ sở hữu",
     "setup_claim_owner_upgrade": "Thiết bị này đã có chủ sở hữu nhưng chưa có mã liên minh. Hãy đăng nhập với tư cách chủ sở hữu của nó; sau đó bạn sẽ được yêu cầu thêm một mã liên minh.",
     "setup_owner_sign_in": "Đăng nhập với tư cách chủ sở hữu",

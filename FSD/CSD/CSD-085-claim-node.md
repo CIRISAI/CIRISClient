@@ -347,9 +347,9 @@ acts:
 ```yaml csd:code_gaps
 - id: claim-no-answer-no-reread
   card: 'a claim that got no answer asks this device''s own node what it holds (GET /v1/setup/owned-nodes) and says what it found; the claim is never re-sent'
-  code: 'a claim that threw is worded from the exception and nothing is asked; only a claim that landed refreshes the list'
+  code: 'a claim that got no answer is worded from the exception and nothing is asked; only a claim that landed refreshes the list'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NodeSwitcherViewModel.kt
-  open_while: 'claimErrorDetail = e\.message'
+  open_while: 'Claim failed: \$\{e\.message\}'
 ```
 
 ## 3. Contracts (who)
@@ -362,7 +362,7 @@ acts:
 | the code to claim | `GET /v1/federation/node-code` | CIRISServer `src/federation_nodecode.rs` — `{code, qr_payload, key_id, alias_hint}` | live — `getNodeCode` (`NodeSwitcherViewModel.kt:675`), this device's own code for the other side to scan |
 | the claimed device picks up its session | `POST /v1/setup/claimed-session {claim_pin}` | CIRISServer 0.5.218 (loopback, 15-minute hold) | **not called from this screen.** A claim by another device succeeds WITHOUT a session (`session_pickup: "local"`); the claimed device collects it here. `ClaimRemoteResponse` lacks `cohort_scope`, `owner_binding_attestation_id`, `session_pickup`, `claimer_key_admitted`, `local_directory_updated`, and nothing handles a claim that succeeds with no session. Belongs with the approve-a-new-device pass |
 | decode + pin the target | NodeCode decode, then the target's identity probe | CIRISServer | live |
-| sign and deliver the claim | `POST {local}/v1/setup/claim-remote` | CIRISServer (`src/claim_remote.rs:386`, integ `:405`) | live — **loopback-only and first-run-gated**; owner-gated once owned. The request also takes `target_url`, which `ClaimRemoteRequest` lacks; on 0.5.218 a code with no transport hint refuses `claim.no_route` and the client has no way to give an address. 0.5.218 types every refusal (`claim.*` ×10 and `auth.claim.*` ×10); en.json has none of the `claim.*` and most of the `auth.claim.*`, and `classifyClaimFailure` string-matches a message truncated at 200 chars that can cut the id off. Queued with the 0.5.218 ids on CIRISClient#78 |
+| sign and deliver the claim | `POST {local}/v1/setup/claim-remote` | CIRISServer (`src/claim_remote.rs:386`, integ `:405`) | live — **loopback-only and first-run-gated**; owner-gated once owned. The request also takes `target_url`, which `ClaimRemoteRequest` lacks; on 0.5.218 a code with no transport hint refuses `claim.no_route` and the client has no way to give an address. Every refusal is typed (`claim.*`, `auth.claim.*`) and reaches the client as a `NodeRefusal` (id, status, body, `Retry-After`; CIRISClient#642); `classifyClaimFailure` reads the id and the whole body, and an older node by its sentence |
 | whose session this is, before the approval of the signed template's base link | `GET {node}/v1/auth/me` → `wa_id` (else `user_id`) | CIRISServer | live — read once after a remote claim, with the session held on the claimed node (`getSessionUserId`, `NodeSwitcherViewModel.anchorAfterRemoteClaim`). The approval goes ahead only when that id is the claiming identity's `wa_id`; a read that fails is "not known" and nothing is approved. Not a screen of its own: the result is one line under the claimed card |
 | receive the claim | `POST {target}/v1/setup/root` | CIRISServer (`src/auth/ownership.rs`, `src/auth/bootstrap.rs`) | live — the **one** setup route reachable off-host (405 from the LAN, not 403: measured on 0.5.190, `docs/FSD-remote-first-run-claim.md` §3.1) |
 | is the target already set up / owned | `GET /v1/setup/status`, `GET /v1/setup/owned-nodes` | CIRISServer | **wrong-host by construction** — loopback-only, 403 off-host. This client **cannot ask a remote node whether it has an owner**; the operator has to know |
@@ -413,7 +413,9 @@ The refusal text is the bundle's, by `ClaimFailure.messageKey`
 ("check the PIN in the claim_pin file in the node's home folder"), an owned
 target is `mobile.claim_node_err_already_claimed`, and a blank PIN is
 `mobile.claim_node_err_pin_blank`. None of them names a console — no console
-carries the PIN (`ClaimNodeCopyTest`).
+carries the PIN (`ClaimNodeCopyTest`). A refusal that is none of the outcomes told apart is drawn by the
+bundle's sentence for its id, else in the node's own English, else by its status, never by the raw id
+(`ClaimRefusalWireTest`).
 
 Enter a NodeCode and its live PIN, choose a cohort, submit.
 

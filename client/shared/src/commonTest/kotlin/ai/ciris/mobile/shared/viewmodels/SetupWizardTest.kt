@@ -475,7 +475,7 @@ class SetupWizardTest {
         val a = r.applied()
         assertEquals(ApplyPhase.STOPPED, a.phase)
         assertEquals(ItemOutcome.Refused("auth.claim.pin_invalid", 409, retryable = false), a.outcome(ApplyItem.CLAIM))
-        assertEquals(listOf("mint", "node-code", "claim"), r.node.calls)
+        assertEquals(listOf("mint", "node-code", "claim", "owner-probe"), r.node.calls, "who owns the device is asked after a refusal")
         assertTrue(a.items.dropWhile { it != ApplyItem.OWNER_SESSION }.all { a.outcome(it) == ItemOutcome.Waiting })
         assertFalse(r.vm.retry(ApplyItem.CLAIM), "a spent PIN is refused again every time")
     }
@@ -662,6 +662,10 @@ class SetupWizardTest {
         assertEquals(
             ItemOutcome.Failed(SetupApplyRunner.CLAIM_DID_NOT_LAND, retryable = true),
             claimWith({ claimAnswer = { throw RuntimeException("timeout") } }).first.outcome(ApplyItem.CLAIM),
+        )
+        assertEquals(
+            ItemOutcome.Failed(SetupViewModel.CLAIM_NOT_KNOWN, retryable = false),
+            claimWith({ claimAnswer = { throw RuntimeException("timeout") }; probe = { NodeOwnershipProbe.Unknown("down") } }).first.outcome(ApplyItem.CLAIM),
         )
         assertEquals(
             ItemOutcome.Failed(SetupViewModel.CLAIM_NOT_KNOWN, retryable = false),

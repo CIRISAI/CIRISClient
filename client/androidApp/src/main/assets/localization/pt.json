@@ -3094,7 +3094,6 @@
     "setup_claim_pin_file_absent": "O arquivo de PIN de reivindicação deste dispositivo nunca apareceu. Se este dispositivo já foi reivindicado, entre como seu proprietário; caso contrário, você pode reivindicá-lo mais tarde com o PIN do arquivo claim_pin na pasta inicial do CIRIS.",
     "setup_claim_not_known_still": "Nenhuma resposta voltou, então não se sabe se este dispositivo foi reivindicado. Verifique se o CIRIS está em execução nele antes de tentar novamente.",
     "setup_claim_already_claimed": "Este dispositivo já foi reivindicado, portanto não há PIN de reivindicação para ler. Entre como seu proprietário para continuar.",
-    "setup_claim_node_too_old": "O arquivo de PIN de reivindicação deste dispositivo nunca apareceu, e o CIRIS neste dispositivo é antigo demais para dizer se ele já tem proprietário. Atualize o CIRIS neste dispositivo e tente novamente.",
     "setup_claim_owned_title": "Este dispositivo já tem proprietário",
     "setup_claim_owner_upgrade": "Este dispositivo já tem proprietário, mas ainda não tem ID de federação. Entre como seu proprietário; em seguida, será solicitado que você adicione um ID de federação.",
     "setup_owner_sign_in": "Entrar como proprietário",

@@ -4410,8 +4410,9 @@ class CIRISApiClient internal constructor(
      * @param localNodeUrl base URL of THIS device's local node (defaults to
      *        [LOCAL_NODE_URL]). NOT the target node — the local node reaches the
      *        target itself.
-     * @return the parsed [ClaimRemoteResponse]; on a non-2xx the method throws
-     *         after logging so callers can surface the node's message.
+     * @return the parsed [ClaimRemoteResponse]. A non-2xx is an answer and throws a
+     *         [NodeRefusal] with the node's `reason_id`, status, body and `Retry-After`
+     *         (CIRISClient#642); any other exception is no answer.
      */
     suspend fun claimRemote(
         nodeCode: String,
@@ -4464,11 +4465,10 @@ class CIRISApiClient internal constructor(
                 setBody(bodyText)
             }
             val raw = response.bodyAsText()
-            if (!response.status.isSuccess()) {
-                logException(method, RuntimeException("status=${response.status} body=${raw.take(300)}"), "localNodeUrl=$localNodeUrl")
-                throw RuntimeException("claim-remote failed: ${response.status}: ${raw.take(200)}")
-            }
+            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw, response.headers["Retry-After"])
             decodeFederationEnvelope(raw, ClaimRemoteResponse.serializer())
+        } catch (e: NodeRefusal) {
+            throw e
         } catch (e: Exception) {
             logException(method, e, "localNodeUrl=$localNodeUrl")
             throw e

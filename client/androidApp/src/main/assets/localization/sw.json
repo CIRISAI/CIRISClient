@@ -3528,7 +3528,6 @@
     "setup_claim_pin_file_absent": "Faili la PIN la kudai la kifaa hiki halikuwahi kutokea. Ikiwa kifaa hiki tayari kimedaiwa, ingia kama mmiliki wake; vinginevyo unaweza kukidai baadaye kwa PIN kutoka faili la claim_pin lililo ndani ya folda kuu ya CIRIS.",
     "setup_claim_not_known_still": "Hakuna jibu lililorudi, kwa hivyo haijulikani kama kifaa hiki kilidaiwa. Hakikisha CIRIS inaendeshwa ndani yake kabla ya kujaribu tena.",
     "setup_claim_already_claimed": "Kifaa hiki tayari kimedaiwa, kwa hivyo hakuna PIN ya kudai ya kusoma. Ingia kama mmiliki wake ili kuendelea.",
-    "setup_claim_node_too_old": "Faili la PIN la kudai la kifaa hiki halikuwahi kutokea, na CIRIS kwenye kifaa hiki ni ya zamani mno kusema kama tayari kina mmiliki. Sasisha CIRIS kwenye kifaa hiki, kisha ujaribu tena.",
     "setup_claim_owned_title": "Kifaa hiki tayari kina mmiliki",
     "setup_claim_owner_upgrade": "Kifaa hiki tayari kina mmiliki lakini hakina kitambulisho cha shirikisho bado. Ingia kama mmiliki wake; kisha utaombwa kuongeza kitambulisho cha shirikisho.",
     "setup_owner_sign_in": "Ingia kama mmiliki",

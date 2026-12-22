@@ -3677,7 +3677,6 @@
     "setup_claim_pin_file_absent": "Fayil ɗin PIN na mallakar wannan na'urar bai taɓa bayyana ba. Idan an riga an mallaki wannan na'urar, ku shiga a matsayin mai ita; in ba haka ba za ku iya mallakar ta daga baya tare da PIN daga fayil ɗin claim_pin a cikin babban fayil ɗin gida na CIRIS.",
     "setup_claim_not_known_still": "Ba a sami amsa ba, don haka ba a san ko an yi da'awar wannan na'ura ba. Ku duba cewa CIRIS na aiki a kanta kafin ku sake gwadawa.",
     "setup_claim_already_claimed": "An riga an mallaki wannan na'urar, don haka babu PIN na mallaka da za a karanta. Ku shiga a matsayin mai ita don ci gaba.",
-    "setup_claim_node_too_old": "Fayil ɗin PIN na mallakar wannan na'urar bai taɓa bayyana ba, kuma CIRIS da ke kan wannan na'urar ya tsufa da yawa da ba zai iya cewa ko tana da mai ita ba. Sabunta CIRIS a wannan na'urar, sannan ku sake gwadawa.",
     "setup_claim_owned_title": "Wannan na'urar tana da mai ita tuni",
     "setup_claim_owner_upgrade": "Wannan na'urar tana da mai ita tuni amma ba ta da federation ID tukuna. Ku shiga a matsayin mai ita; sannan za a umarce ku da ku ƙara federation ID.",
     "setup_owner_sign_in": "Shiga a matsayin mai shi",
