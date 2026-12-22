@@ -174,8 +174,8 @@ the code, and no sentence about this device's data uses them.
 |---|---|---|
 | this page, Start over | the node (`Item::RESET`) | the key, imported skills (`adapters/`), `install.json`, `setup_options.json`, `operator.toml`, the halt records |
 | this page, Erase everything | the node (`Item::WIPE`) | the same without the key. **Removing imported skills: pending (CIRISServer)** |
-| sign-in screen, Erase everything, on Android | the app: the whole CIRIS home and every saved preference | the phone's keystore entries that wrapped the key. They open nothing once the home is gone |
-| the same, on an iPhone | the app: the whole CIRIS home, the app's keychain entries (`ai.ciris.mobile`) and the remembered Apple account | the wrapping key in the keychain, which opens nothing once the home is gone; the App Attest key id in the app's defaults |
+| sign-in screen, Erase everything, on Android | the app: the whole CIRIS home, the halt records with it (open, §6 O9), and every saved preference | the phone's keystore entries that wrapped the key. They open nothing once the home is gone |
+| the same, on an iPhone | the app: the whole CIRIS home, the halt records with it (open, §6 O9), the app's keychain entries (`ai.ciris.mobile`) and the remembered Apple account | the wrapping key in the keychain, which opens nothing once the home is gone; the App Attest key id in the app's defaults |
 | the same, on a computer | the app: the names the node's wipe removes, inside the CIRIS home, and this home's saved preferences | imported skills (`adapters/`), `install.json`, `setup_options.json`, `operator.toml`, the halt records, any file CIRIS did not write; on a Mac the wrapping key in the login keychain, which opens nothing once the home is gone |
 
 **The end of the ownership: 0.7.7, pending (CIRISServer).** A node that lists
@@ -1361,7 +1361,11 @@ from this client.
   confirm, is CC's, and the cell is provisional until then. **O7 (CIRISAgent):** at which
   scope `PUT /v1/my-data/accord-settings` places the `consent:community_trust` row it
   re-emits or withdraws; the card's draft fence cannot state it, and the cell widens by
-  scope. **O8 (CIRISConstitution):** whether a confirm in front of deleting the person's own local data (`delete`, `reset`, `wipe`, `erase`: the node clears its own home or asks the node to erase traces, and no row is signed) is a confirm the model has a name for; the pinned cells name a rowless confirm only for stopping the assistant on this device (CSD-145 `stop`). The confirms stay on the card and in the code; the four writes are recorded in `packaging/csd5/rowless_confirm_baseline.json` until CC rules. **For CIRISConstitution, two things the pinned cells do not say:** a revocation
+  scope. **O8 (CIRISConstitution):** whether a confirm in front of deleting the person's own local data (`delete`, `reset`, `wipe`, `erase`: the node clears its own home or asks the node to erase traces, and no row is signed) is a confirm the model has a name for; the pinned cells name a rowless confirm only for stopping the assistant on this device (CSD-145 `stop`). The confirms stay on the card and in the code; the four writes are recorded in `packaging/csd5/rowless_confirm_baseline.json` until CC rules. **O9 (Eric):** on a phone,
+  Erase everything on the sign-in screen removes the whole CIRIS home, and the halt records
+  with it (section 1.1); on a computer, and by either act on this page, they stay. Whether an
+  erase by someone who has not signed in may remove a halt record is open. The behaviour is
+  left as it is until he rules. **For CIRISConstitution, two things the pinned cells do not say:** a revocation
   is a new `attest` of the `revoked` stance, not the cell's `withdraw` verb on the grant;
   and the grant row sits at `self` while the traces it releases replicate at the
   federation tier. **On 0.5.x
