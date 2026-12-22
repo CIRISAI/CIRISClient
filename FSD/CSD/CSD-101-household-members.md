@@ -244,9 +244,13 @@ writes:
   add: {via: {verb: POST, path: "/v1/families/{family_id}/members"}, sends: [], row: {family: "membership:{stage}", verb: attest, scope: family}, entered_at: family, stage: widening, confirm: true, answers: [added, invited], observed_by: families}
   # DELETE /v1/families/{family_id}/members/{key_id}: a signed revocation of the membership. Stage removal, confirm true.
   remove: {via: {verb: DELETE, path: "/v1/families/{family_id}/members/{key_id}"}, sends: [], row: {family: "membership:{stage}", verb: attest, scope: family}, entered_at: family, stage: removal, confirm: true, observed_by: families}
-  # POST /v1/families/{family_id}/members/{key_id}/role {role}: a new version of the household's record with the
-  # member's role changed. group:roster supersede: the pinned cell is confirm false, and another supersede undoes it,
-  # so it is one step. The code asks a confirm first (gap `role-change-confirmed`).
+  # POST /v1/families/{family_id}/members/{key_id}/role {role}: at 0.5.216 and 0.5.217 a new version of the
+  # household's record with the member's role changed (`supersede_family`, v0.5.216 family_api.rs:1125-1145). From
+  # 0.5.218 on (persist v49, #910) it is a widening row carrying the new role, signed by the founder and put through
+  # `add_member` (v0.5.255 family_api.rs:1556-1575); the record is not rewritten. The row below is the 0.5.216 one,
+  # group:roster supersede (the pinned cell is confirm false, another supersede undoes it, so one step); whether the
+  # widening the node writes now is that row or `membership:{stage}` at stage widening (confirmed) is not settled
+  # here (open question 5). The code asks a confirm first (gap `role-change-confirmed`).
   role: {via: {verb: POST, path: "/v1/families/{family_id}/members/{key_id}/role"}, sends: [], row: {family: "group:roster", verb: supersede, scope: family}, entered_at: family, confirm: false, observed_by: families}
   # POST /v1/families/{family_id}/changes/envelope {action: add|remove|role, key_id, role?} in a household that counts
   # signatures. The answer is an envelope with its signing bytes, the signatures it needs and who may sign (section 3).
@@ -698,9 +702,11 @@ arriving from another node.
    `POST /v1/families/{id}/changes/envelope` signs nothing and the node keeps
    nothing (`models/federation/Family.kt:72-76`), so this card takes it as a
    rowless step with a way back, one press (CSD5.md L6), with the proposer's
-   confirm on their own signature at the hub. CSD-106 takes the same route
-   (`seat_propose`, its Propose adding) as the membership widening it leads
-   to, confirmed. Decides: CIRISConstitution (how L6 reads a step of a
+   confirm on their own signature at the hub. CSD-106 reads the same route
+   (`seat_propose`, its Propose adding) the same way since CIRISClient#602
+   (the upstream review): it signs no row, it is one press, and the confirm
+   belongs on the cosign, CSD-100's Sign (CSD-106 gap `seat-propose-confirmed`).
+   Decides: CIRISConstitution (how L6 reads a step of a
    cosigned change that signs no row), then the client lead for where the
    sheet goes. Until then the code's sheet stays (gap `propose-confirmed`).
 2. **Whether households come to 0.6.** CIRISServer v0.7.5 answers 501
@@ -714,3 +720,12 @@ arriving from another node.
    with." holds on 0.5.218 was not read here (its source is not in this
    checkout). Decides: CIRISServer (what 0.5.218 serves), then the client lead
    for which sentences the limits line keeps (gap `limits-said-on-every-node`).
+5. **Which row a direct role change signs.** §2.2 names `group:roster`
+   supersede, one step, which is what 0.5.216 and 0.5.217 wrote (a new version
+   of the record, `supersede_family`). From 0.5.218 on the route signs a
+   widening row carrying the new role and puts it through `add_member`
+   (v0.5.255 `family_api.rs:1556-1575`); a widening is `membership:{stage}` at
+   stage widening in the model, whose pinned cell is confirmed. Read from
+   source, not observed. Decides: CIRISConstitution (which family a household
+   role widening is), then the client lead for the `role` write and gap
+   `role-change-confirmed`.

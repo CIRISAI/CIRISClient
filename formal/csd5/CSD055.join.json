@@ -1,0 +1,706 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-055",
+ "surface": "delegations",
+ "registry_draft": 7,
+ "distinct_states": 628997,
+ "context": [],
+ "locals": {
+  "pane": {
+   "type": "enum",
+   "values": [
+    "offer",
+    "incoming",
+    "manage"
+   ],
+   "lives_while": null
+  },
+  "label": {
+   "type": "text",
+   "lives_while": null
+  },
+  "mode": {
+   "type": "enum",
+   "values": [
+    "create",
+    "existing"
+   ],
+   "lives_while": null
+  },
+  "key": {
+   "type": "text",
+   "lives_while": null
+  },
+  "offer_goal": {
+   "type": "text",
+   "lives_while": null
+  },
+  "offer_allow": {
+   "type": "enum",
+   "values": [
+    "all",
+    "none",
+    "some"
+   ],
+   "lives_while": null
+  },
+  "offer_deny": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "created": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "code": {
+   "type": "text",
+   "lives_while": null
+  },
+  "approve_goal": {
+   "type": "text",
+   "lives_while": null
+  },
+  "approve_allow": {
+   "type": "enum",
+   "values": [
+    "all",
+    "none",
+    "some"
+   ],
+   "lives_while": null
+  },
+  "approve_deny": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "created",
+    "approved",
+    "denied",
+    "declined",
+    "failed"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "edition": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "one",
+      "two",
+      "other"
+     ]
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/federation/conformance"
+   }
+  },
+  "grants": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "signed_out",
+      "not_owner",
+      "no_signer"
+     ]
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "record": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "grants.answer = listed or not grants.rows",
+    "grants.rows or not grants.record"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/auth/device/grants"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "edition_one": "edition = ok and edition.kind = one",
+  "offer_pane": "edition_one and pane = offer",
+  "incoming_pane": "edition_one and pane = incoming",
+  "manage_pane": "edition_one and pane = manage",
+  "listed": "grants = ok and grants.answer = listed",
+  "has_rows": "listed and grants.rows",
+  "shown_offer": "offer_pane and created"
+ },
+ "writes": {
+  "create": {
+   "family": "self:delegates_to",
+   "verb": "authorize",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "label",
+    "mode",
+    "offer_goal",
+    "offer_allow",
+    "offer_deny"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "create",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_delegations_create"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "offer_pane and mode = create",
+     "enabled": "label != blank",
+     "per": null
+    }
+   ],
+   "entered_at": "self",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/auth/device/delegate"
+   }
+  },
+  "create_existing": {
+   "family": "self:delegates_to",
+   "verb": "authorize",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "label",
+    "mode",
+    "key",
+    "offer_goal",
+    "offer_allow",
+    "offer_deny"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "create_existing",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_delegations_create_existing"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "offer_pane and mode = existing",
+     "enabled": "key != blank",
+     "per": null
+    }
+   ],
+   "entered_at": "self",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/auth/device/delegate"
+   }
+  },
+  "approve": {
+   "family": "self:delegates_to",
+   "verb": "authorize",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "code",
+    "approve_goal",
+    "approve_allow",
+    "approve_deny"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "approve",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_delegations_approve"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "incoming_pane",
+     "enabled": "code != blank",
+     "per": null
+    }
+   ],
+   "entered_at": "self",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/auth/device/approve"
+   }
+  },
+  "deny": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "code"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "refuse",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_delegations_refuse"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "incoming_pane",
+     "enabled": "code != blank",
+     "per": null
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/auth/device/deny"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "explainer",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_delegations_explainer"
+   }
+  },
+  {
+   "id": "door",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "edition"
+   },
+   "per": null,
+   "present": "not edition_one",
+   "tags": {
+    "root": "state_delegations_door",
+    "idle": "state_delegations_door__idle",
+    "loading": "state_delegations_door__loading",
+    "error": "state_delegations_door__error",
+    "not_on_this_node": "state_delegations_door__not_on_this_node",
+    "unknown": "state_delegations_door__unknown"
+   },
+   "states": {
+    "idle": "edition = idle",
+    "loading": "edition = pending",
+    "error": "edition = failed",
+    "not_on_this_node": "edition = ok and edition.kind = two",
+    "unknown": "edition = ok and edition.kind = other"
+   }
+  },
+  {
+   "id": "notice",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "edition_one and result in [created, approved, denied]",
+   "tags": {
+    "root": "txt_delegations_notice"
+   }
+  },
+  {
+   "id": "refusal",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "edition_one and result = declined",
+   "tags": {
+    "root": "txt_delegations_refusal"
+   }
+  },
+  {
+   "id": "not_known",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "edition_one and result = failed",
+   "tags": {
+    "root": "txt_delegations_not_known"
+   }
+  },
+  {
+   "id": "pane",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "pane"
+   },
+   "per": null,
+   "present": "edition_one",
+   "tags": {
+    "root": "opt_delegations_pane.manage"
+   }
+  },
+  {
+   "id": "label",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "label"
+   },
+   "per": null,
+   "present": "offer_pane",
+   "tags": {
+    "root": "input_delegations_label"
+   }
+  },
+  {
+   "id": "mode",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "mode"
+   },
+   "per": null,
+   "present": "offer_pane",
+   "tags": {
+    "root": "opt_delegations_mode.existing"
+   }
+  },
+  {
+   "id": "key",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "key"
+   },
+   "per": null,
+   "present": "offer_pane and mode = existing",
+   "tags": {
+    "root": "input_delegations_key"
+   }
+  },
+  {
+   "id": "offer_constraints",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "offer_pane",
+   "tags": {
+    "root": "card_delegations_offer_constraints"
+   }
+  },
+  {
+   "id": "offer_goal",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "offer_goal"
+   },
+   "per": null,
+   "present": "offer_pane",
+   "tags": {
+    "root": "input_delegations_offer_goal"
+   }
+  },
+  {
+   "id": "offer_restrict",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "offer_allow"
+   },
+   "per": null,
+   "present": "offer_pane",
+   "tags": {
+    "root": "opt_delegations_offer_restrict.some"
+   }
+  },
+  {
+   "id": "offer_allow",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "offer_allow"
+   },
+   "per": null,
+   "present": "offer_pane and offer_allow != all",
+   "tags": {
+    "root": "opt_delegations_offer_allow.some"
+   }
+  },
+  {
+   "id": "offer_deny",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "offer_deny"
+   },
+   "per": null,
+   "present": "offer_pane",
+   "tags": {
+    "root": "opt_delegations_offer_deny.true"
+   }
+  },
+  {
+   "id": "offer_never",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "offer_pane",
+   "tags": {
+    "root": "txt_delegations_offer_never"
+   }
+  },
+  {
+   "id": "created_card",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "shown_offer",
+   "tags": {
+    "root": "card_delegations_created_card"
+   }
+  },
+  {
+   "id": "offer_block",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "shown_offer",
+   "tags": {
+    "root": "card_delegations_offer_block"
+   }
+  },
+  {
+   "id": "host",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "shown_offer",
+   "tags": {
+    "root": "txt_delegations_host"
+   }
+  },
+  {
+   "id": "pin",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "shown_offer",
+   "tags": {
+    "root": "txt_delegations_pin"
+   }
+  },
+  {
+   "id": "url",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "shown_offer",
+   "tags": {
+    "root": "txt_delegations_url"
+   }
+  },
+  {
+   "id": "client",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "shown_offer",
+   "tags": {
+    "root": "txt_delegations_client"
+   }
+  },
+  {
+   "id": "permits",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "shown_offer",
+   "tags": {
+    "root": "txt_delegations_permits"
+   }
+  },
+  {
+   "id": "code",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "code"
+   },
+   "per": null,
+   "present": "incoming_pane",
+   "tags": {
+    "root": "input_delegations_code"
+   }
+  },
+  {
+   "id": "approve_constraints",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "incoming_pane",
+   "tags": {
+    "root": "card_delegations_approve_constraints"
+   }
+  },
+  {
+   "id": "approve_goal",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "approve_goal"
+   },
+   "per": null,
+   "present": "incoming_pane",
+   "tags": {
+    "root": "input_delegations_approve_goal"
+   }
+  },
+  {
+   "id": "approve_restrict",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "approve_allow"
+   },
+   "per": null,
+   "present": "incoming_pane",
+   "tags": {
+    "root": "opt_delegations_approve_restrict.some"
+   }
+  },
+  {
+   "id": "approve_allow",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "approve_allow"
+   },
+   "per": null,
+   "present": "incoming_pane and approve_allow != all",
+   "tags": {
+    "root": "opt_delegations_approve_allow.some"
+   }
+  },
+  {
+   "id": "approve_deny",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "approve_deny"
+   },
+   "per": null,
+   "present": "incoming_pane",
+   "tags": {
+    "root": "opt_delegations_approve_deny.true"
+   }
+  },
+  {
+   "id": "approve_never",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "incoming_pane",
+   "tags": {
+    "root": "txt_delegations_approve_never"
+   }
+  },
+  {
+   "id": "outbound",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "manage_pane",
+   "tags": {
+    "root": "card_delegations_outbound"
+   }
+  },
+  {
+   "id": "list",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "grants"
+   },
+   "per": null,
+   "present": "manage_pane",
+   "tags": {
+    "root": "state_delegations_list",
+    "idle": "state_delegations_list__idle",
+    "loading": "state_delegations_list__loading",
+    "error": "state_delegations_list__error",
+    "refused": "state_delegations_list__refused",
+    "empty": "state_delegations_list__empty",
+    "populated": "state_delegations_list__populated"
+   },
+   "states": {
+    "idle": "grants = idle",
+    "loading": "grants = pending",
+    "error": "grants = failed",
+    "refused": "grants = ok and grants.answer != listed",
+    "empty": "listed and not grants.rows",
+    "populated": "has_rows"
+   }
+  },
+  {
+   "id": "grant",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "grants"
+   },
+   "per": "grant",
+   "present": "manage_pane and has_rows",
+   "tags": {
+    "root": "row_delegations_grant.<grant>"
+   }
+  },
+  {
+   "id": "record",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "grants"
+   },
+   "per": "grant",
+   "present": "manage_pane and has_rows and grants.record",
+   "tags": {
+    "root": "txt_delegations_record.<grant>"
+   }
+  },
+  {
+   "id": "inbound",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "manage_pane",
+   "tags": {
+    "root": "card_delegations_inbound"
+   }
+  },
+  {
+   "id": "inbound_line",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "manage_pane",
+   "tags": {
+    "root": "txt_delegations_inbound_line"
+   }
+  }
+ ]
+}

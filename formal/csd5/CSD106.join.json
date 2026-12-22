@@ -7,7 +7,7 @@
  "card": "CSD-106",
  "surface": "layer_family",
  "registry_draft": 7,
- "distinct_states": 24178,
+ "distinct_states": 24102,
  "context": [
   "circle"
  ],
@@ -314,47 +314,29 @@
    }
   },
   "seat_propose": {
-   "family": "membership:{stage}",
-   "verb": "attest",
-   "scope": "family",
-   "confirm": true,
-   "confirm_mode": "sheet",
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
    "sends": [],
    "adds": [],
    "previewed_by": null,
    "preview_covers": [],
    "senders": [
     {
-     "id": "seat_propose",
-     "primitive": "ConfirmSheet",
+     "id": "seat",
+     "primitive": "Action",
      "tags": {
-      "root": "sheet_layer_family_seat_propose",
-      "fact_1": "sheet_layer_family_seat_propose__fact_1",
-      "fact_2": "sheet_layer_family_seat_propose__fact_2",
-      "fact_3": "sheet_layer_family_seat_propose__fact_3",
-      "note": "sheet_layer_family_seat_propose__note",
-      "confirm": "sheet_layer_family_seat_propose__confirm",
-      "cancel": "sheet_layer_family_seat_propose__cancel"
+      "root": "btn_layer_family_seat.<invite>"
      },
      "shows": [],
-     "sent_from": "confirm",
-     "while": "hub",
-     "opened_by": [
-      {
-       "id": "seat",
-       "present": "rows and circle = family and roster.state = accepted_quorum",
-       "enabled": null,
-       "per": "invite",
-       "tags": {
-        "root": "btn_layer_family_seat.<invite>"
-       }
-      }
-     ]
+     "sent_from": "action",
+     "present": "rows and circle = family and roster.state = accepted_quorum",
+     "enabled": null,
+     "per": "invite"
     }
    ],
-   "entered_at": "family",
-   "stage": "widening",
-   "observed_by": "roster.state",
    "via": {
     "verb": "POST",
     "path": "/v1/families/{}/changes/envelope"
