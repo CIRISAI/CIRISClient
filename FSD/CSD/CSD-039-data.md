@@ -176,7 +176,7 @@ the code, and no sentence about this device's data uses them.
 | this page, Erase everything | the node (`Item::WIPE`) | the same without the key. **Removing imported skills: pending (CIRISServer)** |
 | sign-in screen, Erase everything, on Android | the app: the whole CIRIS home, the halt records with it (open, §6 O9), and every saved preference | the phone's keystore entries that wrapped the key. They open nothing once the home is gone |
 | the same, on an iPhone | the app: the whole CIRIS home, the halt records with it (open, §6 O9), the app's keychain entries (`ai.ciris.mobile`) and the remembered Apple account | the wrapping key in the keychain, which opens nothing once the home is gone; the App Attest key id in the app's defaults |
-| the same, on a computer | the app: the names the node's wipe removes, inside the CIRIS home, and this home's saved preferences | imported skills (`adapters/`), `install.json`, `setup_options.json`, `operator.toml`, the halt records, any file CIRIS did not write; on a Mac the wrapping key in the login keychain, which opens nothing once the home is gone |
+| the same, on a computer | the app: the names the node's wipe removes, inside the CIRIS home, and this home's saved preferences | imported skills (`adapters/`), `install.json`, `setup_options.json`, `operator.toml`, the halt records, `run/` (the window's heartbeat: a time and a process number), any file CIRIS did not write; on a Mac the wrapping key in the login keychain, which opens nothing once the home is gone |
 
 **The end of the ownership: 0.7.7, pending (CIRISServer).** A node that lists
 the feature `node:reset-ends-ownership` in `GET /v1/federation/conformance`

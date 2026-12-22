@@ -37,8 +37,11 @@ actual fun wipeLocalData(declaredNodeHome: String?): Boolean {
     val path = "${NSHomeDirectory()}/Documents/ciris"
     val fm = NSFileManager.defaultManager
     if (fm.fileExistsAtPath(path)) {
-        runCatching { fm.removeItemAtPath(path, null) }
-        if (fm.fileExistsAtPath(path)) ok = false
+        // The app's log is in this folder: no line may put it back between the delete and the look at what is left.
+        KMPFileLogger.pausedWhile {
+            runCatching { fm.removeItemAtPath(path, null) }
+            if (fm.fileExistsAtPath(path)) ok = false
+        }
     }
 
     // 2. The Keychain service. Mirrors SecureStorage.clear()'s query; that

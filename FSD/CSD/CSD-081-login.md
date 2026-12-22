@@ -192,7 +192,8 @@ on this device goes, the key included, that first-time setup runs again, that
 other devices, other apps and other files are not affected, and that it can't be
 undone. On a computer it says first that imported skills stay on this device; on
 a phone they go with the rest, so nothing is said of them. Its confirm erases
-(`wipeLocalData`, what it leaves on each platform is CSD-039 section 1.1;
+(`wipeLocalData`, what it leaves on each platform is CSD-039 section 1.1; the
+app's own log is in the home, so it is paused for the delete and starts again after;
 on a computer a backend this app did not start is first asked to stop, and the
 erase goes ahead whatever it answers). An erase cannot be undone, so it is
 confirmed (`way_back: none`, CSD5 §5). Done, the app goes to Startup (a phone on

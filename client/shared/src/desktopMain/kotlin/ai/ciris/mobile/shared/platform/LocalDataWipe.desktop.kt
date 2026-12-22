@@ -152,7 +152,12 @@ internal fun wipeGeneratedState(
     attempts: Int = 5,
     pauseMs: Long = 1_000,
     remove: (File) -> Unit = ::deleteWithoutFollowing,
-): Boolean {
+): Boolean = KMPFileLogger.pausedWhile {
+    // The app's own log is in `logs`, which goes: no line may put it back between the delete and the look at what is left.
+    removeGenerated(home, checkout, attempts, pauseMs, remove)
+}
+
+private fun removeGenerated(home: File, checkout: Boolean, attempts: Int, pauseMs: Long, remove: (File) -> Unit): Boolean {
     var ok = true
     var removed = 0
 

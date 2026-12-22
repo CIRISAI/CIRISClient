@@ -210,6 +210,50 @@ class LocalDataWipeTest {
         (nodeWipeDirs + nodeWipeFiles).forEach { assertFalse(File(home, it).exists(), "left: $it") }
     }
 
+    // -- THE APP'S OWN LOG is in `logs`: a line written during the erase must not put it back. -----------------
+
+    @Test
+    fun `a log line written while its folder is being removed does not fail the erase, and the log starts again after`() {
+        val logs = File(home, "logs")
+        val file = File(logs, "kmp_app.log")
+        KMPFileLogger.init(logs.path)
+        KMPFileLogger.log("INFO", "Test", "before")
+        assertTrue(file.readText().contains("before"))
+
+        val logged = mutableListOf<String>()
+        val whileLogging: (File) -> Unit = { f ->
+            f.listFiles()?.forEach { it.deleteRecursively() }
+            if (f.name == "logs") KMPFileLogger.log("INFO", "Test", "during").also { logged += f.name }
+            f.delete()
+            if (f.name == "logs") KMPFileLogger.log("INFO", "Test", "between the delete and the check")
+        }
+        assertTrue(wipeGeneratedState(home, checkout = false, attempts = 1, pauseMs = 1, remove = whileLogging))
+        assertEquals(listOf("logs"), logged, "the line was asked for in the middle of the erase")
+        assertFalse(logs.exists(), "a line put the log back")
+
+        KMPFileLogger.log("INFO", "Test", "after")
+        val now = file.readText()
+        assertTrue(now.contains("after"), "the log did not start again")
+        assertFalse(now.contains("before") || now.contains("during") || now.contains("between"), now)
+    }
+
+    @Test
+    fun `lines from other threads never fail an erase`() {
+        val logs = File(home, "logs")
+        KMPFileLogger.init(logs.path)
+        val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+        val writers = List(4) { n -> Thread { while (!stop.get()) KMPFileLogger.log("INFO", "Test", "writer $n") }.apply { start() } }
+        try {
+            repeat(50) {
+                // What is written after an erase is the next run's; only the erase's own answer is asked about.
+                assertTrue(wipeGeneratedState(home, checkout = false, attempts = 1, pauseMs = 1), "erase $it failed under a running log")
+            }
+        } finally {
+            stop.set(true)
+            writers.forEach { it.join() }
+        }
+    }
+
     // -- A HELD FILE (Windows) ------------------------------------------------
     //
     // On Windows an open handle makes a delete fail outright. The Linux test

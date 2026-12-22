@@ -34,8 +34,11 @@ actual fun wipeLocalData(declaredNodeHome: String?): Boolean {
         // state we are trying to reach anyway.
         Log.w(TAG, "CIRIS_HOME not resolvable — nothing to delete there")
     } else {
-        val deleted = runCatching { deleteWithoutFollowing(home) }.getOrDefault(false)
-        val gone = !home.exists()
+        // The app's log may be in the home: no line may put it back between the delete and the look at what is left.
+        val (deleted, gone) = KMPFileLogger.pausedWhile {
+            val all = runCatching { deleteWithoutFollowing(home) }.getOrDefault(false)
+            all to !home.exists()
+        }
         Log.i(TAG, "CIRIS_HOME wipe: path=${home.absolutePath} deleted=$deleted gone=$gone")
         // It reports false if ANY child survived, so trust the
         // directory's own existence rather than the return value.
