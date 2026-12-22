@@ -211,6 +211,14 @@ data class LlmAnswers(
                 p.startsWith("mobile local") || p.startsWith("local inference")
         }
 
+    /**
+     * The step requires an address for it: an endpoint the person names ("Another provider", the agent's `other`, and the
+     * other OpenAI-compatible ids with no address of their own). The agent sends the key to the address it is given and,
+     * with none, to OpenAI's, so Next waits for one (CSD-083 `base_url`).
+     */
+    val needsBaseUrl: Boolean
+        get() = provider.lowercase() in NAMED_ENDPOINT_PROVIDER_IDS
+
     /** The step draws a model field for it: every provider but the model on this device (CIRISClient#600). */
     val needsModel: Boolean
         get() {

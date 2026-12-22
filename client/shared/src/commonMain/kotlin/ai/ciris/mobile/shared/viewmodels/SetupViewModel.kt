@@ -774,6 +774,8 @@ class SetupViewModel(
         val llm = s.changes.agent.llm
         if (listModels == null || !needsLlmCheck(s) || !llm.needsModel) return
         if (if (llm.keyless) llm.baseUrl.isBlank() else llm.apiKey.isBlank()) return
+        // An endpoint the person names is read at its address, never at OpenAI's default.
+        if (llm.needsBaseUrl && llm.baseUrl.isBlank()) return
         loadModelsOnce(llm, listModels)
     }
 

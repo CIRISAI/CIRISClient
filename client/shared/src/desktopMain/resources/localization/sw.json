@@ -1110,6 +1110,7 @@
     "setup_missing_hosted_token": "Ingia tena ili CIRIS iweze kuendesha msaidizi wako wa AI.",
     "setup_missing_llm_provider": "Chagua mtoa huduma.",
     "setup_missing_api_key": "Ongeza ufunguo wako ili kuendelea.",
+    "setup_missing_base_url": "Ongeza anwani ya mtoa huduma ili kuendelea.",
     "setup_missing_model": "Andika muundo ambao msaidizi wa AI atatumia, au chagua mmoja kutoka kwenye orodha ya mtoa huduma.",
     "setup_secure_eyebrow": "Salama",
     "setup_secure_title": "Hifadhi kifaa hiki kiwe chako",

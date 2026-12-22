@@ -53,6 +53,12 @@ val LOCAL_OLLAMA_PROVIDER_IDS = listOf("local", "openai_compatible")
 const val LOCAL_OLLAMA_BASE_URL = "http://localhost:11434/v1"
 const val LOCAL_OLLAMA_DEFAULT_MODEL = "gemma4:e2b-it-qat"
 
+/** "Another provider" (CSD-083 `other_provider`): an OpenAI-compatible endpoint the person names, the agent's `other`. */
+const val OTHER_PROVIDER_ID = "other"
+
+/** Providers whose address the person types and the agent has no default for ([LlmAnswers.needsBaseUrl]). */
+val NAMED_ENDPOINT_PROVIDER_IDS = setOf(OTHER_PROVIDER_ID, "azure")
+
 /** The providers offered for "your own provider", keyless first (a person with no key has working choices at the top). */
 val SETUP_LLM_PROVIDERS: List<Pair<String, String>> = listOf(
     "local_inference" to "Local Inference Server",

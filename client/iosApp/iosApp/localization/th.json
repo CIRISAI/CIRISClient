@@ -4740,6 +4740,7 @@
     "setup_missing_hosted_token": "ลงชื่อเข้าใช้อีกครั้งเพื่อให้ CIRIS สามารถรันผู้ช่วย AI ของคุณได้",
     "setup_missing_llm_provider": "เลือกผู้ให้บริการ",
     "setup_missing_api_key": "เพิ่มคีย์ของคุณเพื่อดำเนินการต่อ",
+    "setup_missing_base_url": "เพิ่มที่อยู่ของผู้ให้บริการเพื่อดำเนินการต่อ",
     "setup_missing_model": "พิมพ์โมเดลที่ผู้ช่วย AI จะใช้งาน หรือเลือกจากรายการของผู้ให้บริการ",
     "setup_secure_eyebrow": "ปลอดภัย",
     "setup_secure_title": "รักษาอุปกรณ์นี้ให้เป็นของคุณ",

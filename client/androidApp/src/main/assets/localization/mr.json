@@ -1198,6 +1198,7 @@
     "setup_missing_hosted_token": "CIRIS तुमचा AI सहाय्यक चालवू शकेल यासाठी पुन्हा साइन इन करा.",
     "setup_missing_llm_provider": "एक प्रदाता निवडा.",
     "setup_missing_api_key": "पुढे जाण्यासाठी तुमची की जोडा.",
+    "setup_missing_base_url": "पुढे जाण्यासाठी प्रदात्याचा पत्ता जोडा.",
     "setup_missing_model": "AI सहाय्यक वापरणार असलेले मॉडेल टाइप करा, किंवा प्रदात्याच्या यादीतून एक निवडा.",
     "setup_secure_eyebrow": "सुरक्षित",
     "setup_secure_title": "हे डिव्हाइस तुमचे ठेवा",

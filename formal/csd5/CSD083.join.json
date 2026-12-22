@@ -7,7 +7,7 @@
  "card": "CSD-083",
  "surface": "setup",
  "registry_draft": 7,
- "distinct_states": 2688240,
+ "distinct_states": 2598000,
  "context": [
   "mode"
  ],
@@ -187,18 +187,21 @@
     "none",
     "on_device",
     "local",
-    "openai",
     "other_provider"
    ],
    "lives_while": "step = review or (step = agent and (provider != on_device or on_device_open) and (provider != local or server_offered))"
   },
   "api_key": {
    "type": "text",
-   "lives_while": "step in [agent, review] and provider = openai"
+   "lives_while": "step in [agent, review] and provider = other_provider"
+  },
+  "base_url": {
+   "type": "text",
+   "lives_while": "step = agent and provider = other_provider and api_key != blank"
   },
   "model": {
    "type": "text",
-   "lives_while": "step = agent and provider in [local, openai]"
+   "lives_while": "step = agent and (provider = local or (provider = other_provider and base_url != blank))"
   },
   "agent_open": {
    "type": "bool",
@@ -323,7 +326,7 @@
   "on_device_enabled": "false",
   "on_device_open": "on_device_offered and on_device_enabled",
   "server_offered": "device = ok and not device.on_device",
-  "agent_ready": "want = no or (want = yes and (llm = hosted or (own_drawn and (provider = on_device or (provider = local and model != blank) or (provider = openai and api_key != blank and model != blank)))))",
+  "agent_ready": "want = no or (want = yes and (llm = hosted or (own_drawn and (provider = on_device or (provider = local and model != blank) or (provider = other_provider and api_key != blank and base_url != blank and model != blank)))))",
   "needs_check": "want = yes and own_drawn",
   "checked": "test = ok and test.kind = valid"
  },
@@ -736,17 +739,29 @@
     "local": "api_key"
    },
    "per": null,
-   "present": "mode = agent and step = agent and own_drawn and provider = openai",
+   "present": "mode = agent and step = agent and own_drawn and provider = other_provider",
    "tags": {
     "root": "input_setup_agent_key"
    }
   },
   {
-   "id": "agent_base_url",
+   "id": "agent_base_url_local",
    "primitive": "Field",
    "bound_to": null,
    "per": null,
    "present": "mode = agent and step = agent and own_drawn and provider = local",
+   "tags": {
+    "root": "input_setup_agent_base_url_local"
+   }
+  },
+  {
+   "id": "agent_base_url",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "base_url"
+   },
+   "per": null,
+   "present": "mode = agent and step = agent and own_drawn and provider = other_provider and api_key != blank",
    "tags": {
     "root": "input_setup_agent_base_url"
    }
@@ -758,7 +773,7 @@
     "local": "model"
    },
    "per": null,
-   "present": "mode = agent and step = agent and own_drawn and provider in [local, openai]",
+   "present": "mode = agent and step = agent and own_drawn and (provider = local or (provider = other_provider and base_url != blank))",
    "tags": {
     "root": "input_setup_agent_model"
    }
@@ -780,7 +795,7 @@
    "primitive": "Chip",
    "bound_to": null,
    "per": "model",
-   "present": "mode = agent and step = agent and own_drawn and provider in [local, openai]",
+   "present": "mode = agent and step = agent and own_drawn and (provider = local or (provider = other_provider and base_url != blank))",
    "tags": {
     "root": "chip_setup_agent_models.<model>"
    }

@@ -3047,6 +3047,7 @@
     "setup_missing_hosted_token": "CIRIS మీ AI సహాయకుడిని నడిపేలా మళ్ళీ సైన్ ఇన్ చేయండి.",
     "setup_missing_llm_provider": "ఒక ప్రొవైడర్‌ను ఎంచుకోండి.",
     "setup_missing_api_key": "కొనసాగించడానికి మీ కీని జోడించండి.",
+    "setup_missing_base_url": "కొనసాగించడానికి ప్రొవైడర్ అడ్రస్‌ను జోడించండి.",
     "setup_missing_model": "AI సహాయకుడు ఉపయోగించే నమూనాను టైప్ చేయండి, లేదా ప్రదాత జాబితా నుండి ఒకదాన్ని ఎంచుకోండి.",
     "setup_secure_eyebrow": "సురక్షితం",
     "setup_secure_title": "ఈ పరికరాన్ని మీదిగా ఉంచుకోండి",
