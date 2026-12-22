@@ -1,0 +1,472 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-092",
+ "surface": "contacts",
+ "registry_draft": 7,
+ "distinct_states": 160216,
+ "context": [],
+ "locals": {
+  "nodes": {
+   "type": "enum",
+   "values": [
+    "all",
+    "list",
+    "none"
+   ],
+   "lives_while": null
+  },
+  "reach_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "done",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  },
+  "renaming": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "draft": {
+   "type": "text",
+   "lives_while": "renaming"
+  },
+  "rename_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "done",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  },
+  "own_copied": {
+   "type": "bool",
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "code": {
+   "of": [
+    "nodes"
+   ],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "ready",
+      "unreachable",
+      "refused"
+     ],
+     "keyed_on": "reason_id"
+    },
+    "stale": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "code.kind = ready or not code.stale"
+   ]
+  },
+  "name": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "named",
+      "unnamed",
+      "refused"
+     ],
+     "keyed_on": "reason_id"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/self/name"
+   }
+  },
+  "long_code": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "code",
+      "refused"
+     ],
+     "keyed_on": "reason_id"
+    }
+   },
+   "where": []
+  },
+  "short_code": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "code",
+      "refused"
+     ],
+     "keyed_on": "reason_id"
+    }
+   },
+   "where": []
+  },
+  "bound": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused"
+     ],
+     "keyed_on": "reason_id"
+    },
+    "has_this": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "bound.kind = listed or not bound.has_this"
+   ]
+  }
+ },
+ "previews": {},
+ "defs": {
+  "shown": "code = ok and code.kind = ready",
+  "unreach": "code = ok and code.kind = unreachable",
+  "own_known": "name = ok and name.kind != refused"
+ },
+ "writes": {
+  "announce": {
+   "family": "ownership:{relation}:{target_kind}:{version}",
+   "verb": "authorize",
+   "scope": "federation",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "share_reach_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_contacts_share_reach_sheet",
+      "fact_1": "sheet_contacts_share_reach_sheet__fact_1",
+      "fact_2": "sheet_contacts_share_reach_sheet__fact_2",
+      "fact_3": "sheet_contacts_share_reach_sheet__fact_3",
+      "note": "sheet_contacts_share_reach_sheet__note",
+      "confirm": "sheet_contacts_share_reach_sheet__confirm",
+      "cancel": "sheet_contacts_share_reach_sheet__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "unreach and announce != pending",
+     "opened_by": [
+      {
+       "id": "share_reach",
+       "present": "unreach",
+       "enabled": "announce != pending",
+       "per": null,
+       "tags": {
+        "root": "btn_contacts_share_reach"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": "self",
+   "observed_by": "bound",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/federation/announce"
+   },
+   "in_flight": true
+  },
+  "rename": {
+   "family": "chat:*",
+   "verb": "attest",
+   "scope": "community",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "draft"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "own_rename_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_contacts_own_rename_sheet",
+      "fact_1": "sheet_contacts_own_rename_sheet__fact_1",
+      "fact_2": "sheet_contacts_own_rename_sheet__fact_2",
+      "fact_3": "sheet_contacts_own_rename_sheet__fact_3",
+      "note": "sheet_contacts_own_rename_sheet__note",
+      "confirm": "sheet_contacts_own_rename_sheet__confirm",
+      "cancel": "sheet_contacts_own_rename_sheet__cancel"
+     },
+     "shows": [
+      "draft"
+     ],
+     "sent_from": "confirm",
+     "while": "renaming and draft != blank",
+     "opened_by": [
+      {
+       "id": "own_rename_save",
+       "present": "renaming",
+       "enabled": "draft != blank",
+       "per": null,
+       "tags": {
+        "root": "btn_contacts_own_rename_save"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": "self",
+   "observed_by": "name",
+   "via": {
+    "verb": "PUT",
+    "path": "/v1/self/name"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "share_code",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "code"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_contacts_share_code",
+    "idle": "state_contacts_share_code__idle",
+    "loading": "state_contacts_share_code__loading",
+    "error": "state_contacts_share_code__error",
+    "refused": "state_contacts_share_code__refused",
+    "empty": "state_contacts_share_code__empty",
+    "populated": "state_contacts_share_code__populated"
+   },
+   "states": {
+    "idle": "code = idle",
+    "loading": "code = pending",
+    "error": "code = failed",
+    "refused": "code = ok and code.kind = refused",
+    "empty": "unreach",
+    "populated": "shown"
+   }
+  },
+  {
+   "id": "share_stale",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "code"
+   },
+   "per": null,
+   "present": "shown and code.stale",
+   "tags": {
+    "root": "txt_contacts_share_stale"
+   }
+  },
+  {
+   "id": "share_qr",
+   "primitive": "QrCode",
+   "bound_to": {
+    "read": "code"
+   },
+   "per": null,
+   "present": "shown",
+   "tags": {
+    "root": "qr_contacts_share_qr"
+   }
+  },
+  {
+   "id": "share_text",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "code"
+   },
+   "per": null,
+   "present": "shown",
+   "tags": {
+    "root": "txt_contacts_share_text"
+   }
+  },
+  {
+   "id": "share_included",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "code"
+   },
+   "per": null,
+   "present": "shown",
+   "tags": {
+    "root": "txt_contacts_share_included"
+   }
+  },
+  {
+   "id": "share_disclosure",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "shown",
+   "tags": {
+    "root": "txt_contacts_share_disclosure"
+   }
+  },
+  {
+   "id": "share_nodes",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "nodes"
+   },
+   "per": null,
+   "present": "shown",
+   "tags": {
+    "root": "opt_contacts_share_nodes.none"
+   }
+  },
+  {
+   "id": "share_private_note",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "shown",
+   "tags": {
+    "root": "txt_contacts_share_private_note"
+   }
+  },
+  {
+   "id": "share_reach_done",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "unreach and reach_result in [done, refused]",
+   "tags": {
+    "root": "txt_contacts_share_reach_done"
+   }
+  },
+  {
+   "id": "share_reach_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "unreach and reach_result = failed",
+   "tags": {
+    "root": "txt_contacts_share_reach_unknown"
+   }
+  },
+  {
+   "id": "share_reach_checked",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "bound"
+   },
+   "per": null,
+   "present": "unreach and reach_result = failed and bound = ok and bound.kind = listed",
+   "tags": {
+    "root": "txt_contacts_share_reach_checked"
+   }
+  },
+  {
+   "id": "own_block",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_contacts_own_block"
+   }
+  },
+  {
+   "id": "own_name",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "name"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_contacts_own_name",
+    "idle": "state_contacts_own_name__idle",
+    "loading": "state_contacts_own_name__loading",
+    "error": "state_contacts_own_name__error",
+    "refused": "state_contacts_own_name__refused",
+    "empty": "state_contacts_own_name__empty",
+    "populated": "state_contacts_own_name__populated"
+   },
+   "states": {
+    "idle": "name = idle",
+    "loading": "name = pending",
+    "error": "name = failed",
+    "refused": "name = ok and name.kind = refused",
+    "empty": "name = ok and name.kind = unnamed",
+    "populated": "name = ok and name.kind = named"
+   }
+  },
+  {
+   "id": "own_short",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "name"
+   },
+   "per": null,
+   "present": "own_known",
+   "tags": {
+    "root": "txt_contacts_own_short"
+   }
+  },
+  {
+   "id": "own_copied_line",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "own_copied",
+   "tags": {
+    "root": "txt_contacts_own_copied_line"
+   }
+  },
+  {
+   "id": "own_draft",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "draft"
+   },
+   "per": null,
+   "present": "renaming",
+   "tags": {
+    "root": "input_contacts_own_draft"
+   }
+  },
+  {
+   "id": "own_rename_outcome",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "rename_result != none and not renaming",
+   "tags": {
+    "root": "txt_contacts_own_rename_outcome"
+   }
+  }
+ ]
+}

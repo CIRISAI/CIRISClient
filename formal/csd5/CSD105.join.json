@@ -1,0 +1,644 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-105",
+ "surface": "trust_root",
+ "registry_draft": 7,
+ "distinct_states": 881336,
+ "context": [
+  "window"
+ ],
+ "locals": {
+  "seed": {
+   "type": "text",
+   "lives_while": null
+  },
+  "allegiance": {
+   "type": "text",
+   "lives_while": null
+  },
+  "too_large": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "adopt_at": {
+   "type": "enum",
+   "values": [
+    "idle",
+    "not_json",
+    "accepted",
+    "known_only",
+    "unread",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  },
+  "untrust_at": {
+   "type": "enum",
+   "values": [
+    "idle",
+    "done",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "roots": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "not_here"
+     ],
+     "keyed_on": "reason_id",
+     "served_by": "node"
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "unreadable": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "banner": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "withdrawable": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "eval_error": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "quorum": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "drill": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "holders": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "roots.answer = listed or not (roots.rows or roots.unreadable or roots.banner)",
+    "roots.rows or not (roots.withdrawable or roots.eval_error or roots.quorum or roots.drill or roots.holders)"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/trust-root"
+   }
+  },
+  "bundle": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "shown",
+      "not_in_force",
+      "not_here"
+     ],
+     "keyed_on": "reason_id",
+     "served_by": "node"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/trust-root/bundle"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "listed": "roots = ok and roots.answer = listed",
+  "has_rows": "roots = ok and roots.answer = listed and roots.rows",
+  "readable": "roots = ok and roots.answer = listed and not roots.unreadable",
+  "seed_card": "roots = ok and roots.answer = listed and bundle = ok"
+ },
+ "writes": {
+  "adopt_seed": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "seed",
+    "allegiance"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "import",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_trust_root_import",
+      "fact_1": "sheet_trust_root_import__fact_1",
+      "fact_2": "sheet_trust_root_import__fact_2",
+      "fact_3": "sheet_trust_root_import__fact_3",
+      "note": "sheet_trust_root_import__note",
+      "confirm": "sheet_trust_root_import__confirm",
+      "cancel": "sheet_trust_root_import__cancel"
+     },
+     "shows": [
+      "seed"
+     ],
+     "sent_from": "confirm",
+     "while": "seed != blank",
+     "opened_by": [
+      {
+       "id": "import_review",
+       "present": null,
+       "enabled": "seed != blank and adopt_seed != pending",
+       "per": null,
+       "tags": {
+        "root": "btn_trust_root_import_review"
+       }
+      }
+     ]
+    }
+   ],
+   "observed_by": "roots",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/trust-root/import"
+   },
+   "in_flight": true
+  },
+  "withdraw": {
+   "family": "trust:{job}:{version}",
+   "verb": "withdraw",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "untrust",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_trust_root_untrust.<root>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "has_rows and roots.withdrawable",
+     "enabled": null,
+     "per": "root"
+    }
+   ],
+   "entered_at": "self",
+   "observed_by": "roots.withdrawable",
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/trust-root/{}"
+   },
+   "in_flight": true
+  }
+ },
+ "drawn": [
+  {
+   "id": "page",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_trust_root_page"
+   }
+  },
+  {
+   "id": "roots",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "roots"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_trust_root_roots",
+    "idle": "state_trust_root_roots__idle",
+    "loading": "state_trust_root_roots__loading",
+    "error": "state_trust_root_roots__error",
+    "refused": "state_trust_root_roots__refused",
+    "not_on_this_node": "state_trust_root_roots__not_on_this_node",
+    "empty": "state_trust_root_roots__empty",
+    "populated": "state_trust_root_roots__populated"
+   },
+   "states": {
+    "idle": "roots = idle",
+    "loading": "roots = pending",
+    "error": "roots = failed",
+    "refused": "roots = ok and roots.answer = refused",
+    "not_on_this_node": "roots = ok and roots.answer = not_here",
+    "empty": "listed and not roots.rows",
+    "populated": "has_rows"
+   }
+  },
+  {
+   "id": "posture",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "roots"
+   },
+   "per": null,
+   "present": "readable",
+   "tags": {
+    "root": "card_trust_root_posture"
+   }
+  },
+  {
+   "id": "posture_state",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "roots"
+   },
+   "per": null,
+   "present": "readable",
+   "tags": {
+    "root": "txt_trust_root_posture_state"
+   }
+  },
+  {
+   "id": "posture_banner",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "roots"
+   },
+   "per": null,
+   "present": "readable and roots.banner",
+   "tags": {
+    "root": "txt_trust_root_posture_banner"
+   }
+  },
+  {
+   "id": "posture_unreadable",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "roots"
+   },
+   "per": null,
+   "present": "listed and roots.unreadable",
+   "tags": {
+    "root": "txt_trust_root_posture_unreadable"
+   }
+  },
+  {
+   "id": "served_bundle",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "bundle"
+   },
+   "per": null,
+   "present": "seed_card and bundle.answer = shown",
+   "tags": {
+    "root": "card_trust_root_served_bundle"
+   }
+  },
+  {
+   "id": "bundle_fingerprint",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "bundle"
+   },
+   "per": null,
+   "present": "seed_card and bundle.answer = shown",
+   "tags": {
+    "root": "txt_trust_root_bundle_fingerprint"
+   }
+  },
+  {
+   "id": "bundle_charter_root",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "bundle"
+   },
+   "per": null,
+   "present": "seed_card and bundle.answer = shown",
+   "tags": {
+    "root": "txt_trust_root_bundle_charter_root"
+   }
+  },
+  {
+   "id": "bundle_not_in_force",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "bundle"
+   },
+   "per": null,
+   "present": "seed_card and bundle.answer = not_in_force",
+   "tags": {
+    "root": "txt_trust_root_bundle_not_in_force"
+   }
+  },
+  {
+   "id": "root",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "roots"
+   },
+   "per": "root",
+   "present": "has_rows",
+   "tags": {
+    "root": "card_trust_root_root.<root>"
+   }
+  },
+  {
+   "id": "accepted",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "roots"
+   },
+   "per": "root",
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_trust_root_accepted.<root>"
+   }
+  },
+  {
+   "id": "eval_error",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "roots"
+   },
+   "per": "root",
+   "present": "has_rows and roots.eval_error",
+   "tags": {
+    "root": "txt_trust_root_eval_error.<root>"
+   }
+  },
+  {
+   "id": "valid",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "roots"
+   },
+   "per": "root",
+   "present": "has_rows and not roots.eval_error",
+   "tags": {
+    "root": "txt_trust_root_valid.<root>"
+   }
+  },
+  {
+   "id": "charter",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "roots"
+   },
+   "per": "root",
+   "present": "has_rows and not roots.eval_error",
+   "tags": {
+    "root": "txt_trust_root_charter.<root>"
+   }
+  },
+  {
+   "id": "quorum",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "roots"
+   },
+   "per": "root",
+   "present": "has_rows and roots.quorum",
+   "tags": {
+    "root": "txt_trust_root_quorum.<root>"
+   }
+  },
+  {
+   "id": "drill",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "roots"
+   },
+   "per": "root",
+   "present": "has_rows and roots.drill",
+   "tags": {
+    "root": "txt_trust_root_drill.<root>"
+   }
+  },
+  {
+   "id": "halt",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "roots"
+   },
+   "per": "root",
+   "present": "has_rows and not roots.eval_error",
+   "tags": {
+    "root": "txt_trust_root_halt.<root>"
+   }
+  },
+  {
+   "id": "bounded",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "roots"
+   },
+   "per": "root",
+   "present": "has_rows and not roots.eval_error",
+   "tags": {
+    "root": "txt_trust_root_bounded.<root>"
+   }
+  },
+  {
+   "id": "holder",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "roots"
+   },
+   "per": "holder",
+   "present": "has_rows and roots.holders",
+   "tags": {
+    "root": "txt_trust_root_holder.<holder>"
+   }
+  },
+  {
+   "id": "untrust_sending",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "withdraw"
+   },
+   "per": null,
+   "present": "withdraw = pending",
+   "tags": {
+    "root": "txt_trust_root_untrust_sending"
+   }
+  },
+  {
+   "id": "untrust_result",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "untrust_at = done",
+   "tags": {
+    "root": "card_trust_root_untrust_result"
+   }
+  },
+  {
+   "id": "untrust_withdrawn",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "untrust_at = done",
+   "tags": {
+    "root": "txt_trust_root_untrust_withdrawn"
+   }
+  },
+  {
+   "id": "untrust_records_retained",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "untrust_at = done",
+   "tags": {
+    "root": "txt_trust_root_untrust_records_retained"
+   }
+  },
+  {
+   "id": "untrust_entrenched",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "untrust_at = done",
+   "tags": {
+    "root": "txt_trust_root_untrust_entrenched"
+   }
+  },
+  {
+   "id": "untrust_error",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "untrust_at in [refused, failed]",
+   "tags": {
+    "root": "txt_trust_root_untrust_error"
+   }
+  },
+  {
+   "id": "adopt",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_trust_root_adopt"
+   }
+  },
+  {
+   "id": "seed",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "seed"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_trust_root_seed"
+   }
+  },
+  {
+   "id": "allegiance_from",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "allegiance"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "input_trust_root_allegiance_from"
+   }
+  },
+  {
+   "id": "pick_too_large",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "too_large",
+   "tags": {
+    "root": "txt_trust_root_pick_too_large"
+   }
+  },
+  {
+   "id": "import_not_json",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "adopt_at = not_json",
+   "tags": {
+    "root": "txt_trust_root_import_not_json"
+   }
+  },
+  {
+   "id": "import_sending",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "adopt_seed"
+   },
+   "per": null,
+   "present": "adopt_seed = pending",
+   "tags": {
+    "root": "txt_trust_root_import_sending"
+   }
+  },
+  {
+   "id": "import_installed",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "adopt_at in [accepted, known_only, unread]",
+   "tags": {
+    "root": "txt_trust_root_import_installed"
+   }
+  },
+  {
+   "id": "import_accepted",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "adopt_at in [accepted, known_only, unread]",
+   "tags": {
+    "root": "txt_trust_root_import_accepted"
+   }
+  },
+  {
+   "id": "import_not_yet_accepted",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "adopt_at = known_only",
+   "tags": {
+    "root": "txt_trust_root_import_not_yet_accepted"
+   }
+  },
+  {
+   "id": "import_error",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "adopt_at in [refused, failed]",
+   "tags": {
+    "root": "txt_trust_root_import_error"
+   }
+  }
+ ]
+}
