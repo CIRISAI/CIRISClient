@@ -328,7 +328,10 @@ reaches the other person is not the add, which writes this device alone, but the
 `POST /v1/chat`, which founds the room and invites them. It used to wait until the chat was
 opened, and ended when that chat was left, reopened or slow; the row said "is now a contact"
 all the same. Now an answered add asks it at once, except where an invitation from that person
-is already waiting: asking would accept it, and accepting has its own sheet. One request per
+is already waiting: asking would accept it, and accepting has its own sheet. The card says so
+beside its button, before the press: "Adding someone also sends them a request to chat."
+(`add_sends_request`). That adding someone by their code delivers the request is the owner's
+ruling (2026-12-22). One request per
 person is out at a time, held by the app above every screen (`ContactOpens`): the add, New chat
 (CSD-110), the chat (CSD-091) and Try again join the one that is out, and leaving a screen ends
 nothing. It waits 90 s, longer than the 30 s a node may itself wait inside that call. Coming
@@ -619,6 +622,8 @@ instances:
   - {id: search, primitive: Field, untracked: true}
   - {id: add, primitive: CardShell, present: add_card}
   - {id: add_key, primitive: Field, var: add_key, present: add_card}
+  # Said before the press, whatever the field holds: the add also sends the person a request to chat (CIRISClient#646).
+  - {id: add_sends_request, primitive: FieldRow, present: add_card}
   - {id: add_submit_reason, primitive: FieldRow, present: "add_card and add_key = blank"}
   # The scan control, only on a device that can scan. A device with no camera draws the
   # sentence that says to paste instead, and no button.
@@ -1114,7 +1119,7 @@ commit that closes it.
 ```yaml csd:code_gaps
 - id: add-sends-request
   card: 'the first open of the pair room is the confirmed step (membership:{stage} attest, confirm true, CC 4.5.13; CSD-091 section 2.3.1): the four-fact sheet comes before it, also where the add or Try again is what sends it'
-  code: 'an answered add, and Try again on the row, send POST /v1/chat with no sheet of their own; the press on Add contact is the only one (CIRISClient#646)'
+  code: 'an answered add, and Try again on the row, send POST /v1/chat with no sheet of their own; the press on Add contact is the only one. The line beside that button, "Adding someone also sends them a request to chat." (txt_contacts_add_sends_request), stands in for the sheet until the sheet question is settled (CIRISClient#646)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactsViewModel.kt
   open_while: 'if \(added\.readsAsAdded\) sendRequest\('
 - id: remove-confirmed

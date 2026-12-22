@@ -23,6 +23,8 @@ object PeopleTags {
     const val ADD_CARD = "card_contacts_add"
     const val ADD_KEY = "input_contacts_add_key"
     const val ADD_SUBMIT = "btn_contacts_add_submit"
+    /** Beside Add, before it is pressed: the add also sends the person a request (CIRISClient#646). */
+    const val ADD_SENDS_REQUEST = "txt_contacts_add_sends_request"
     const val ADD_SUBMIT_REASON = "txt_contacts_add_submit_reason"
     const val ADD_OPEN = "btn_contacts_add_open"
     const val ADD_REFUSAL = "contacts_add_refusal"

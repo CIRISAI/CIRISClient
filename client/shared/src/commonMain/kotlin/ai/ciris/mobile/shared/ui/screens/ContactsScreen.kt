@@ -960,6 +960,10 @@ internal fun AddContactCard(
         }
 
         Spacer(Modifier.height(12.dp))
+        // What the press does beyond this device, said before it (CSD-005 `add-sends-request`).
+        val sends = localizedString("mobile.contacts_add_sends_request")
+        Text(sends, style = type.body, color = t.dim, modifier = Modifier.testable(PeopleTags.ADD_SENDS_REQUEST, sends))
+        Spacer(Modifier.height(6.dp))
         CirisButton(
             label = if (busy) localizedString("mobile.contacts_add_submit_busy") else localizedString("mobile.contacts_add_submit"),
             tag = PeopleTags.ADD_SUBMIT,

@@ -456,6 +456,16 @@
    }
   },
   {
+   "id": "add_sends_request",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "add_card",
+   "tags": {
+    "root": "txt_contacts_add_sends_request"
+   }
+  },
+  {
    "id": "add_submit_reason",
    "primitive": "FieldRow",
    "bound_to": null,

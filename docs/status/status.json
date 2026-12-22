@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "3796c124d01b6d7a95f5555be3539be825b8e13a",
+  "commit": "82a9509c8e89c2e106701374d24797e6b215b3df",
   "date": "2026-12-22",
   "client_version": "0.7.0"
  },
@@ -634,7 +634,7 @@
     {
      "id": "add-sends-request",
      "card": "the first open of the pair room is the confirmed step (membership:{stage} attest, confirm true, CC 4.5.13; CSD-091 section 2.3.1): the four-fact sheet comes before it, also where the add or Try again is what sends it",
-     "code": "an answered add, and Try again on the row, send POST /v1/chat with no sheet of their own; the press on Add contact is the only one (CIRISClient#646)"
+     "code": "an answered add, and Try again on the row, send POST /v1/chat with no sheet of their own; the press on Add contact is the only one. The line beside that button, \"Adding someone also sends them a request to chat.\" (txt_contacts_add_sends_request), stands in for the sheet until the sheet question is settled (CIRISClient#646)"
     },
     {
      "id": "remove-confirmed",
