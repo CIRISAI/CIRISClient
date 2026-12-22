@@ -56,7 +56,13 @@ data class AuditEntryResponse (
     @SerialName(value = "hash_chain") val hashChain: kotlin.String? = null,
 
     /* Storage locations: graph, jsonl, sqlite */
-    @SerialName(value = "storage_sources") val storageSources: kotlin.collections.List<kotlin.String>? = null
+    @SerialName(value = "storage_sources") val storageSources: kotlin.collections.List<kotlin.String>? = null,
+
+    /* CIRISAgent 3.1: true intact, false not (see integrityWarnings), null or absent not checked. Hand-added (CSD-071). */
+    @SerialName(value = "integrity_valid") val integrityValid: kotlin.Boolean? = null,
+
+    /* Why integrityValid is false, in English, for a detail line. Hand-added (CSD-071). */
+    @SerialName(value = "integrity_warnings") val integrityWarnings: kotlin.collections.List<kotlin.String>? = null
 
 ) {
 

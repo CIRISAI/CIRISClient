@@ -13948,12 +13948,15 @@ class CIRISApiClient internal constructor(
                             ),
                             signature = entry.signature,
                             hashChain = entry.hashChain,
-                            storageSources = entry.storageSources
+                            storageSources = entry.storageSources,
+                            integrityValid = entry.integrityValid,
+                            integrityWarnings = entry.integrityWarnings.orEmpty(),
                         )
                     },
                     total = data.total,
                     offset = data.offset ?: 0,
-                    limit = data.limit ?: 100
+                    limit = data.limit ?: 100,
+                    integrityChecked = data.integrityChecked == true,
                 )
             } catch (e: Exception) {
                 logException(method, e)
@@ -16412,7 +16415,8 @@ class CIRISApiClient internal constructor(
             ResetAccountResult(
                 success = dataSuccess,
                 message = apiResponse.data?.message ?: apiResponse.message ?: "Unknown response",
-                signingKeyPreserved = apiResponse.data?.signingKeyPreserved ?: true
+                signingKeyPreserved = apiResponse.data?.signingKeyPreserved ?: true,
+                notRemoved = apiResponse.data?.notRemoved.orEmpty(),
             )
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -16500,7 +16504,8 @@ class CIRISApiClient internal constructor(
             WipeSigningKeyResult(
                 success = dataSuccess,
                 message = apiResponse.data?.message ?: apiResponse.message ?: "Unknown response",
-                walletAccessDestroyed = apiResponse.data?.walletAccessDestroyed ?: true
+                walletAccessDestroyed = apiResponse.data?.walletAccessDestroyed ?: true,
+                notRemoved = apiResponse.data?.notRemoved.orEmpty(),
             )
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -18560,7 +18565,9 @@ data class AuditEntriesData(
     val entries: List<AuditEntryApiData>,
     val total: Int,
     val offset: Int = 0,
-    val limit: Int = 100
+    val limit: Int = 100,
+    /** `integrity_checked: true` (CIRISAgent 3.1): this agent checks entries, so an entry's `true` means intact. */
+    val integrityChecked: Boolean = false,
 )
 
 data class AuditEntryApiData(
@@ -18571,7 +18578,10 @@ data class AuditEntryApiData(
     val context: AuditContextApiData?,
     val signature: String? = null,
     val hashChain: String? = null,
-    val storageSources: List<String>? = null
+    val storageSources: List<String>? = null,
+    /** true intact, false not ([integrityWarnings]), null not checked or not sent (CIRISAgent 3.1). */
+    val integrityValid: Boolean? = null,
+    val integrityWarnings: List<String> = emptyList(),
 )
 
 @Serializable
@@ -19061,6 +19071,8 @@ data class ResetAccountResult(
     val noAnswer: Boolean = false,
     /** The node's reason id when it refused with one. */
     val reasonId: String? = null,
+    /** `data.not_removed` (CIRISServer 0.7.6): paths under the home the reset could not remove. Empty when all went or unsaid. */
+    val notRemoved: List<String> = emptyList(),
 )
 
 /**
@@ -19078,7 +19090,9 @@ data class ResetAccountApiData(
     val success: Boolean? = null,
     val message: String? = null,
     @SerialName("signing_key_preserved")
-    val signingKeyPreserved: Boolean? = null
+    val signingKeyPreserved: Boolean? = null,
+    @SerialName("not_removed")
+    val notRemoved: List<String>? = null,
 )
 
 /**
@@ -19093,6 +19107,8 @@ data class WipeSigningKeyResult(
     val noAnswer: Boolean = false,
     /** The node's reason id when it refused with one. */
     val reasonId: String? = null,
+    /** `data.not_removed` (CIRISServer 0.7.6): paths under the home the wipe could not remove. Empty when all went or unsaid. */
+    val notRemoved: List<String> = emptyList(),
 )
 
 /**
@@ -19111,7 +19127,9 @@ data class WipeSigningKeyApiData(
     val message: String? = null,
     /** The server's field name today; optional, and it goes with `confirm_wallet_loss` (see `wipeSigningKey`). */
     @SerialName("wallet_access_destroyed")
-    val walletAccessDestroyed: Boolean? = null
+    val walletAccessDestroyed: Boolean? = null,
+    @SerialName("not_removed")
+    val notRemoved: List<String>? = null,
 )
 
 // ===== Location Search API Models =====

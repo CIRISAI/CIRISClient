@@ -260,8 +260,19 @@ an error (§2.1); back goes to the placed parent.
 - Filters apply only to the graph source; SQLite and JSONL rows are merged in by
   time alone (`audit.py:187-191, 262-266`), so a filtered view shows
   non-matching rows and `total` is off (CIRISAgent, not yet filed).
-- `integrity_valid` / `integrity_warnings` (per-entry tamper evidence) are not in
-  the generated model; `GET /v1/audit/entries/{id}?verify=` is uncalled. The
-  per-entry verification is the feature this card most needs.
+- **Per-entry integrity is drawn** in an entry's security block (an
+  `Integrity` row, `txt_audit_integrity_{id}`), from CIRISAgent 3.1's
+  `integrity_valid` and the answer's `integrity_checked`
+  (`auditIntegrity`, `AuditScreen.kt`; `AuditIntegrityTest`):
+  - `false`: "Not intact", with each of `integrity_warnings` as a detail line
+    in the agent's English (`txt_audit_integrity_warning_{id}_{n}`);
+  - `null`, or no member: "Not verified", never intact and never a fault
+    (many entries, those only the graph holds);
+  - `true` with `integrity_checked: true` beside the entries: "Intact";
+  - `true` without it (an agent before 3.1, whose `true` was never checked):
+    nothing is drawn, as before. No version string is read.
+  `GET /v1/audit/entries/{id}?verify=` is still uncalled; its
+  `signature_valid`, `hash_chain_valid` and `verified_at` are nullable in the
+  model (hand-edited in `generated-api`, as are the integrity members).
 
 **Stage:** `building`.

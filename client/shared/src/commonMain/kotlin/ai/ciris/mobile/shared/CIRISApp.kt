@@ -3914,6 +3914,9 @@ fun CIRISApp(
                     viewModel = dataManagementViewModel,
                     hasAgent = clientMode?.isAgent ?: false,
                     edition = nodeCapabilities.edition,
+                    resetClearsAssistantFiles = nodeCapabilities.hasFeature(
+                        ai.ciris.mobile.shared.models.capability.Capability.NODE_RESET_CLEARS_ASSISTANT_FILES,
+                    ),
                     onNavigateBack = {
                         PlatformLogger.i(TAG, "[Screen.DataManagement] Navigating back to Interact")
                         currentScreen = Screen.Interact

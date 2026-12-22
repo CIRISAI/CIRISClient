@@ -64,7 +64,11 @@ fun DataManagementScreen(
     hasAgent: Boolean = false,
     /** Which mesh the node is on. On edition 2 capture is the node's own switch (CSD-039 section 2.2). */
     edition: ai.ciris.mobile.shared.models.capability.NodeEdition = ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN,
+    /** The node lists `node:reset-clears-assistant-files`: Reset and Wipe also remove the AI assistant's files (CSD-039). */
+    resetClearsAssistantFiles: Boolean = false,
 ) {
+    val assistantFiles = assistantFilesSaid(hasAgent, resetClearsAssistantFiles)
+    val leftover by viewModel.leftover.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val unknownAct by viewModel.unknownAct.collectAsState()
     val capture by viewModel.capture.collectAsState()
@@ -120,10 +124,12 @@ fun DataManagementScreen(
                 ConfirmFact(localizedString("mobile.data_fact_who"), localizedString("mobile.data_reset_fact_who")),
                 ConfirmFact(
                     localizedString("mobile.data_fact_changes"),
-                    localizedString("mobile.data_reset_confirm_body") + " " + localizedString("mobile.data_reset_wallet_preserved"),
+                    localizedString("mobile.data_reset_confirm_body") + " " + localizedString("mobile.data_reset_wallet_preserved") +
+                        (assistantFiles.removed?.let { " " + localizedString(it) } ?: ""),
                 ),
                 ConfirmFact(localizedString("mobile.data_fact_authorised"), localizedString("mobile.data_fact_owner_session")),
             ),
+            note = assistantFiles.stays?.let { localizedString(it) },
             confirmLabel = localizedString("mobile.data_reset_account"),
             onConfirm = {
                 showResetDialog = false
@@ -144,10 +150,12 @@ fun DataManagementScreen(
                 ConfirmFact(localizedString("mobile.data_fact_who"), localizedString("mobile.data_wipe_key_fact_who")),
                 ConfirmFact(
                     localizedString("mobile.data_fact_changes"),
-                    localizedString("mobile.data_wipe_key_warning") + " " + localizedString("mobile.data_wipe_key_funds_lost"),
+                    localizedString("mobile.data_wipe_key_warning") + " " + localizedString("mobile.data_wipe_key_funds_lost") +
+                        (assistantFiles.removed?.let { " " + localizedString(it) } ?: ""),
                 ),
                 ConfirmFact(localizedString("mobile.data_fact_authorised"), localizedString("mobile.data_fact_owner_session")),
             ),
+            note = assistantFiles.stays?.let { localizedString(it) },
             confirmLabel = localizedString("mobile.data_wipe_key_button"),
             onConfirm = {
                 showWipeSigningKeyDialog = false
@@ -156,6 +164,31 @@ fun DataManagementScreen(
             onDismiss = { showWipeSigningKeyDialog = false },
             destructive = true,
             tagPrefix = "wipe_key",
+        )
+    }
+
+    // ── What a reset or wipe could not remove (`data.not_removed`), said before the restart takes the
+    // screen away. The paths are the node's names; its message is a detail line, never parsed.
+    leftover?.let { left ->
+        ConfirmSheet(
+            title = localizedString("mobile.data_leftover_title"),
+            facts = listOf(
+                ConfirmFact(localizedString("mobile.data_leftover_paths_label"), left.paths.joinToString("\n")),
+                ConfirmFact(localizedString("mobile.data_leftover_detail_label"), left.detail.ifBlank { "—" }),
+            ),
+            allowTwoFacts = true,
+            confirmLabel = localizedString("mobile.data_leftover_continue"),
+            onConfirm = { viewModel.continueAfterLeftover() },
+            onDismiss = { viewModel.continueAfterLeftover() },
+            tagPrefix = "act_leftover",
+            outcome = {
+                ai.ciris.mobile.shared.ui.primitives.CirisButton(
+                    localizedString("mobile.data_leftover_continue"),
+                    tag = "btn_act_leftover_continue",
+                    onClick = { viewModel.continueAfterLeftover() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
         )
     }
 
@@ -349,6 +382,7 @@ fun DataManagementScreen(
                 )
 
                 WipeSigningKeyCard(
+                    deletesKey = if (assistantFiles.stays != null) "mobile.data_wipe_key_deletes_device" else "mobile.data_wipe_key_deletes",
                     isWiping = isWipingSigningKey,
                     locked = unknownAct?.locksActs == true,
                     onWipeClick = { showWipeSigningKeyDialog = true }
@@ -899,6 +933,8 @@ private fun ResetAccountCard(
  */
 @Composable
 private fun WipeSigningKeyCard(
+    /** What the card says it deletes: the `.env` line only where the node removes it (CSD-039). */
+    deletesKey: String = "mobile.data_wipe_key_deletes",
     isWiping: Boolean,
     locked: Boolean = false,
     onWipeClick: () -> Unit
@@ -927,7 +963,7 @@ private fun WipeSigningKeyCard(
             )
 
             Text(
-                text = localizedString("mobile.data_wipe_key_deletes"),
+                text = localizedString(deletesKey),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
             )
@@ -1078,4 +1114,17 @@ private fun InfoRow(label: String, value: String, tag: String? = null) {
             fontWeight = FontWeight.Medium
         )
     }
+}
+
+/**
+ * What a Reset or Wipe confirm says of the AI assistant's files (CSD-039). Node-only: nothing (no change). With an AI
+ * assistant and a node that lists `node:reset-clears-assistant-files`: [removed], added to what changes. Without the
+ * word: [stays], the confirm's note, and the removal is never promised. Keys, not words.
+ */
+internal data class AssistantFilesSaid(val removed: String? = null, val stays: String? = null)
+
+internal fun assistantFilesSaid(hasAgent: Boolean, clears: Boolean): AssistantFilesSaid = when {
+    !hasAgent -> AssistantFilesSaid()
+    clears -> AssistantFilesSaid(removed = "mobile.data_assistant_files_removed")
+    else -> AssistantFilesSaid(stays = "mobile.data_assistant_files_stay")
 }
