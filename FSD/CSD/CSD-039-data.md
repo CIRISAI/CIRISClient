@@ -565,6 +565,10 @@ instances:
   - {id: erase_reaches, primitive: FieldRow, present: drawn, was: data_erase_reaches}
   - {id: erase_does_not_reach, primitive: FieldRow, present: drawn, was: data_erase_does_not_reach}
   - {id: erase_self_blocked, primitive: FieldRow, present: drawn, was: data_erase_self_blocked}
+  # With an AI assistant and a lens record that is not its own (no federation_consents: a node before 0.7.6 answered
+  # with this device's), the id could not be read and the person types it. The record's members are not in the model,
+  # so it is drawn under every page with an agent (§2.1 leaves out).
+  - {id: erase_id_unread, primitive: FieldRow, present: "drawn and mode = agent", was: txt_data_erase_id_unread}
   - {id: erase_id, primitive: Field, var: erase_id, present: drawn, was: input_erase_agent_id_hash}
   - {id: erase_reason, primitive: Field, var: erase_reason, present: drawn, was: input_erase_reason}
   - {id: erase_working, primitive: FieldRow, of: erase, present: "drawn and erase = pending", was: data_erase_working}
