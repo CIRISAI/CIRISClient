@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 2520 distinct states with this model; TLC
+   The Python explorer reaches 4032 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -14,7 +14,7 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
-Ask_list(s) == [s EXCEPT !.r_list = "pending", !.c_list_kind = "-", !.c_list_rows = "-"]
+Ask_list(s) == [s EXCEPT !.r_list = "pending", !.c_list_kind = "-", !.c_list_rows = "-", !.c_list_masked = "-"]
 Ask_mesh(s) == [s EXCEPT !.r_mesh = "pending", !.c_mesh_kind = "-", !.c_mesh_keys = "-"]
 Open_delete(s) == [s EXCEPT !.sheet = "delete"]
 Open_edit(s) == [s EXCEPT !.sheet = "edit"]
@@ -23,12 +23,16 @@ Set_editing_true(s) == [s EXCEPT !.l_editing = "true"]
 Set_write_result_failed(s) == [s EXCEPT !.l_write_result = "failed"]
 Set_write_result_none(s) == [s EXCEPT !.l_write_result = "none"]
 Set_write_result_refused(s) == [s EXCEPT !.l_write_result = "refused"]
+Toggle_edit_shown(s) == [s EXCEPT !.l_edit_shown = IF @ = "true" THEN "false" ELSE "true"]
 Toggle_mesh_key_open(s) == [s EXCEPT !.l_mesh_key_open = IF @ = "true" THEN "false" ELSE "true"]
 Toggle_mesh_open(s) == [s EXCEPT !.l_mesh_open = IF @ = "true" THEN "false" ELSE "true"]
 Toggle_section_open(s) == [s EXCEPT !.l_section_open = IF @ = "true" THEN "false" ELSE "true"]
+Toggle_value_shown(s) == [s EXCEPT !.l_value_shown = IF @ = "true" THEN "false" ELSE "true"]
+Drop_edit_shown(s) == [s EXCEPT !.l_edit_shown = "false"]
 Drop_edit_text(s) == [s EXCEPT !.l_edit_text = "blank"]
 Drop_mesh_key_open(s) == [s EXCEPT !.l_mesh_key_open = "false"]
 Drop_mesh_open(s) == [s EXCEPT !.l_mesh_open = "true"]
+Drop_value_shown(s) == [s EXCEPT !.l_value_shown = "false"]
 Match_list(s) == TRUE
 Match_mesh(s) == TRUE
 
@@ -38,9 +42,11 @@ Norm(s) ==
     LET n1 == IF (s.l_editing = "true") THEN s ELSE Drop_edit_text(s)
         n2 == IF (n1.r_list # "pending") THEN n1 ELSE Drop_mesh_open(n1)
         n3 == IF (((n2.r_mesh = "ok") /\ (n2.c_mesh_kind = "answered")) /\ (n2.c_mesh_keys = "true")) THEN n2 ELSE Drop_mesh_key_open(n2)
-        n4 == IF (n3.l_editing = "true") \/ n3.sheet # "edit" THEN n3 ELSE Close(n3)
-        n5 == IF (((n4.r_list = "ok") /\ (n4.c_list_kind = "listed")) /\ (n4.c_list_rows = "true")) \/ n4.sheet # "delete" THEN n4 ELSE Close(n4)
-    IN  n5
+        n4 == IF (((((n3.r_list = "ok") /\ (n3.c_list_kind = "listed")) /\ (n3.c_list_rows = "true")) /\ (n3.l_section_open = "true")) /\ (n3.c_list_masked = "true")) THEN n3 ELSE Drop_value_shown(n3)
+        n5 == IF ((n4.l_editing = "true") /\ (((((n4.r_list = "ok") /\ (n4.c_list_kind = "listed")) /\ (n4.c_list_rows = "true")) /\ (n4.l_section_open = "true")) /\ (n4.c_list_masked = "true"))) THEN n4 ELSE Drop_edit_shown(n4)
+        n6 == IF (n5.l_editing = "true") \/ n5.sheet # "edit" THEN n5 ELSE Close(n5)
+        n7 == IF (((n6.r_list = "ok") /\ (n6.c_list_kind = "listed")) /\ (n6.c_list_rows = "true")) \/ n6.sheet # "delete" THEN n6 ELSE Close(n6)
+    IN  n7
 
 Init == st =
         [l_query |-> "blank",
@@ -51,20 +57,23 @@ Init == st =
          l_write_result |-> "none",
          l_mesh_open |-> "true",
          l_mesh_key_open |-> "false",
+         l_value_shown |-> "false",
+         l_edit_shown |-> "false",
          r_list |-> "idle",
          c_list_kind |-> "-",
          c_list_rows |-> "-",
+         c_list_masked |-> "-",
          r_mesh |-> "idle",
          c_mesh_kind |-> "-",
          c_mesh_keys |-> "-",
          sheet |-> "none"]
 
-Answers_list == {a \in [kind : {"listed", "refused", "unreadable", "not_served"}, rows : {"false", "true"}] : ((a.kind = "listed") \/ (~(a.rows = "true")))}
+Answers_list == {a \in [kind : {"listed", "refused", "unreadable", "not_served"}, rows : {"false", "true"}, masked : {"false", "true"}] : ((a.kind = "listed") \/ (~(a.rows = "true"))) /\ ((a.rows = "true") \/ (~(a.masked = "true")))}
 
 Answer_list ==
     /\ st.r_list = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_list = "failed"])
-       \/ \E a \in Answers_list : st' = Norm([st EXCEPT !.r_list = "ok", !.c_list_kind = a.kind, !.c_list_rows = a.rows])
+       \/ \E a \in Answers_list : st' = Norm([st EXCEPT !.r_list = "ok", !.c_list_kind = a.kind, !.c_list_rows = a.rows, !.c_list_masked = a.masked])
 
 Answers_mesh == {a \in [kind : {"answered", "not_served"}, keys : {"false", "true"}] : ((a.kind = "answered") \/ (~(a.keys = "true")))}
 
@@ -136,11 +145,23 @@ Press_section_toggle ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Toggle_section_open(st)}}
 
+Press_value_reveal ==
+    /\ st.sheet = "none"
+    /\ ((((((st.r_list = "ok") /\ (st.c_list_kind = "listed")) /\ (st.c_list_rows = "true")) /\ (st.l_section_open = "true")) /\ (st.c_list_masked = "true")) /\ (~(st.l_editing = "true")))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Toggle_value_shown(st)}}
+
 Press_edit_open ==
     /\ st.sheet = "none"
     /\ (((((st.r_list = "ok") /\ (st.c_list_kind = "listed")) /\ (st.c_list_rows = "true")) /\ (st.l_section_open = "true")) /\ (~(st.l_editing = "true")))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_write_result_none(Set_editing_true(st))}}
+
+Press_edit_reveal ==
+    /\ st.sheet = "none"
+    /\ ((st.l_editing = "true") /\ (((((st.r_list = "ok") /\ (st.c_list_kind = "listed")) /\ (st.c_list_rows = "true")) /\ (st.l_section_open = "true")) /\ (st.c_list_masked = "true")))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Toggle_edit_shown(st)}}
 
 Press_edit_save ==
     /\ st.sheet = "none"
@@ -192,7 +213,9 @@ Next ==
     \/ Press_entry_mesh
     \/ Press_refresh
     \/ Press_section_toggle
+    \/ Press_value_reveal
     \/ Press_edit_open
+    \/ Press_edit_reveal
     \/ Press_edit_save
     \/ Press_edit_cancel
     \/ Press_delete_open
@@ -268,7 +291,9 @@ Inv_L3_mesh_honest_zero ==
 Inv_L3_drawn_only_when_answered ==
     ((((st.r_list = "ok") /\ (st.c_list_kind = "listed")) /\ (st.c_list_rows = "true")) => st.r_list = "ok")
     /\ (((((st.r_list = "ok") /\ (st.c_list_kind = "listed")) /\ (st.c_list_rows = "true")) /\ (st.l_section_open = "true")) => st.r_list = "ok")
-    /\ (((((st.r_list = "ok") /\ (st.c_list_kind = "listed")) /\ (st.c_list_rows = "true")) /\ (st.l_section_open = "true")) => st.r_list = "ok")
+    /\ ((((((st.r_list = "ok") /\ (st.c_list_kind = "listed")) /\ (st.c_list_rows = "true")) /\ (st.l_section_open = "true")) /\ ((~(st.c_list_masked = "true")) \/ (st.l_value_shown = "true"))) => st.r_list = "ok")
+    /\ (((((((st.r_list = "ok") /\ (st.c_list_kind = "listed")) /\ (st.c_list_rows = "true")) /\ (st.l_section_open = "true")) /\ (st.c_list_masked = "true")) /\ (~(st.l_value_shown = "true"))) => st.r_list = "ok")
+    /\ ((((((st.r_list = "ok") /\ (st.c_list_kind = "listed")) /\ (st.c_list_rows = "true")) /\ (st.l_section_open = "true")) /\ (st.c_list_masked = "true")) => st.r_list = "ok")
     /\ (((((st.r_list = "ok") /\ (st.c_list_kind = "listed")) /\ (st.c_list_rows = "true")) /\ (st.l_section_open = "true")) => st.r_list = "ok")
     /\ (((((st.r_list # "pending") /\ (st.l_mesh_open = "true")) /\ ((st.r_mesh = "ok") /\ (st.c_mesh_kind = "answered"))) /\ (st.c_mesh_keys = "true")) => st.r_mesh = "ok")
     /\ ((((((st.r_list # "pending") /\ (st.l_mesh_open = "true")) /\ ((st.r_mesh = "ok") /\ (st.c_mesh_kind = "answered"))) /\ (st.c_mesh_keys = "true")) /\ (st.l_mesh_key_open = "true")) => st.r_mesh = "ok")

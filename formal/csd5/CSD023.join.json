@@ -7,7 +7,7 @@
  "card": "CSD-023",
  "surface": "config",
  "registry_draft": 7,
- "distinct_states": 2520,
+ "distinct_states": 4032,
  "context": [],
  "locals": {
   "query": {
@@ -50,6 +50,14 @@
   "mesh_key_open": {
    "type": "bool",
    "lives_while": "mesh_answered and mesh.keys"
+  },
+  "value_shown": {
+   "type": "bool",
+   "lives_while": "masked_row"
+  },
+  "edit_shown": {
+   "type": "bool",
+   "lives_while": "editing and masked_row"
   }
  },
  "reads": {
@@ -69,10 +77,15 @@
     "rows": {
      "type": "bool",
      "facet": "data"
+    },
+    "masked": {
+     "type": "bool",
+     "facet": "data"
     }
    },
    "where": [
-    "list.kind = listed or not list.rows"
+    "list.kind = listed or not list.rows",
+    "list.rows or not list.masked"
    ],
    "via": {
     "verb": "GET",
@@ -109,6 +122,7 @@
   "listed": "list = ok and list.kind = listed",
   "listed_rows": "list = ok and list.kind = listed and list.rows",
   "setting_rows": "list = ok and list.kind = listed and list.rows and section_open",
+  "masked_row": "list = ok and list.kind = listed and list.rows and section_open and list.masked",
   "mesh_answered": "mesh = ok and mesh.kind = answered",
   "mesh_drawn": "list != pending and mesh_open"
  },
@@ -306,9 +320,33 @@
     "read": "list"
    },
    "per": "setting",
-   "present": "setting_rows",
+   "present": "setting_rows and (not list.masked or value_shown)",
    "tags": {
     "root": "txt_config_value.<setting>"
+   }
+  },
+  {
+   "id": "value_masked",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "list"
+   },
+   "per": "setting",
+   "present": "masked_row and not value_shown",
+   "tags": {
+    "root": "txt_config_value_masked.<setting>"
+   }
+  },
+  {
+   "id": "sensitive",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "list"
+   },
+   "per": "setting",
+   "present": "masked_row",
+   "tags": {
+    "root": "txt_config_sensitive.<setting>"
    }
   },
   {
