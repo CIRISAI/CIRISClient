@@ -5200,7 +5200,8 @@
     "data_left_skill_drafts": "Drafts of skills you were importing are still on this device.",
     "data_left_assistant_signing_secret": "The secret the AI assistant signs its sign-ins with is still on this device.",
     "data_left_assistant_keys": "The key the AI assistant protects its stored secrets with is still on this device.",
-    "data_left_assistant_folder_not_checked": "This device couldn't check the AI assistant's own folder, so something may still be there, possibly a key."
+    "data_left_assistant_folder_not_checked": "This device couldn't check the AI assistant's own folder, so something may still be there, possibly a key.",
+    "data_left_assistant_debug_recording": "A debug recording of conversations with the AI assistant is still on this device."
   },
   "moderation": {
     "ladder": {
