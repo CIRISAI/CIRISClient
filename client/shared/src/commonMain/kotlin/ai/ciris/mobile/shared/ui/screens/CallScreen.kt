@@ -496,8 +496,8 @@ private fun LiveCall(
                     modifier = Modifier.testable("txt_call_stranded"),
                 )
                 Button(
-                    onClick = { call.leave(); call.rejoin() },
-                    modifier = Modifier.testableClickable("btn_call_rejoin_stranded") { call.leave(); call.rejoin() },
+                    onClick = { call.rejoinInCall("stranded") },
+                    modifier = Modifier.testableClickable("btn_call_rejoin_stranded") { call.rejoinInCall("stranded") },
                 ) { Text(localizedString("mobile.call_rejoin")) }
             }
             // What a node with per-device calls says while the call goes on (CSD-134 §2.7). Each is a
@@ -521,14 +521,26 @@ private fun LiveCall(
             // In test mode a supplied file that was refused is the reason, carried in the tag.
             val suppliedRefusals by ai.ciris.mobile.shared.calls.media.SuppliedMedia.shared.refusals.collectAsState()
             if (audioUnavailable) {
+                // A microphone that is there and did not start is said as that, with a way to try
+                // again (CIRISClient#633). Why it did not is never guessed: no platform says.
+                val microphoneFailed by call.microphoneFailed.collectAsState()
                 Text(
-                    localizedString("mobile.call_audio_unavailable_here"),
+                    localizedString(
+                        if (microphoneFailed) "mobile.call_microphone_not_started" else "mobile.call_audio_unavailable_here",
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testable(
                         "txt_call_audio_unavailable",
-                        suppliedRefusals[ai.ciris.mobile.shared.calls.media.SuppliedKind.MICROPHONE],
+                        suppliedRefusals[ai.ciris.mobile.shared.calls.media.SuppliedKind.MICROPHONE]
+                            ?: if (microphoneFailed) "not_started" else null,
                     ),
                 )
+                if (call.audioRetryable) {
+                    OutlinedButton(
+                        onClick = { call.retryMicrophone() },
+                        modifier = Modifier.testableClickable("btn_call_microphone_retry") { call.retryMicrophone() },
+                    ) { Text(localizedString("mobile.call_try_again")) }
+                }
             }
             if (!s.videoAllowed) {
                 Text(
@@ -538,14 +550,28 @@ private fun LiveCall(
             }
             val videoUnavailable by call.videoUnavailable.collectAsState()
             if (videoUnavailable) {
+                // The camera is there and did not start: said as that, and as "another program is
+                // using it" only where the platform's own error is that (CIRISClient#633). With no
+                // reason from the platform the general line stays. Try again asks the device again.
+                val cameraFailure by call.cameraFailure.collectAsState()
                 Text(
-                    localizedString("mobile.call_video_unavailable_here"),
+                    localizedString(
+                        when (cameraFailure) {
+                            ai.ciris.mobile.shared.calls.media.MediaOpenFailure.IN_USE -> "mobile.call_camera_in_use"
+                            ai.ciris.mobile.shared.calls.media.MediaOpenFailure.NOT_STARTED -> "mobile.call_camera_not_started"
+                            null -> "mobile.call_video_unavailable_here"
+                        },
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testable(
                         "txt_call_video_unavailable",
-                        suppliedRefusals[ai.ciris.mobile.shared.calls.media.SuppliedKind.CAMERA],
+                        suppliedRefusals[ai.ciris.mobile.shared.calls.media.SuppliedKind.CAMERA] ?: cameraFailure?.wire,
                     ),
                 )
+                OutlinedButton(
+                    onClick = { call.retryCamera() },
+                    modifier = Modifier.testableClickable("btn_call_camera_retry") { call.retryCamera() },
+                ) { Text(localizedString("mobile.call_try_again")) }
             }
             // Until the node says ready nothing goes out: say so, rather than look like a
             // call that is up and silent (CSD-134; Eric's call of 2026-11-26).
@@ -670,7 +696,7 @@ private fun LiveCall(
                 MediaPathPanel(
                     failure = f,
                     person = personOf(f.member, f.person) ?: localizedString("mobile.call_path_unnamed"),
-                    onRetry = { call.leave(); call.rejoin() },
+                    onRetry = { call.rejoinInCall("path") },
                 )
             }
             s.pathRestored.filterKeys { it !in s.pathFailures }.entries.sortedBy { it.key }.forEach { (member, r) ->

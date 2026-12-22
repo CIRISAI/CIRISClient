@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -98,10 +99,22 @@ class CallSession(
         _state.value = CallState.Joining
         joinedVideo = video
         joinedRelay = relay
+        val mine = ++attempt
+        val leave = leaving
         scope.launch {
+            // In order (CIRISClient#633): a Rejoin pressed inside a call leaves and joins, and the
+            // join used to go out 1 to 3 ms after the leave, before the node had answered it. The
+            // two raced to the node, and a leave that landed second took this device out of the
+            // call it had just joined. The join now waits for the leave's answer, or its failure.
+            if (leave != null) {
+                withTimeoutOrNull(LEAVE_WAIT_MS) { leave.join() }
+                // That leave's "not confirmed" is the last call's; this is a new one.
+                if (attempt == mine) _leaveUnconfirmed.value = false
+            }
             val say = relay()
-            // Left while it was read: nothing was asked of the node, and nothing is.
-            if (_state.value !is CallState.Joining) return@launch
+            // Left while it was read: nothing was asked of the node, and nothing is. Nor by a join
+            // a later one replaced (a second press of Rejoin): one join goes out, the newest.
+            if (_state.value !is CallState.Joining || attempt != mine) return@launch
             val answer = try {
                 transport.join(room, video, say, alert)
             } catch (e: CallRefusal) {
@@ -124,6 +137,11 @@ class CallSession(
                 _state.value = CallState.Refused(PLUMBING)
                 return@launch
             }
+            // A newer join took over while this one was on its way: the call is that one's.
+            if (attempt != mine) {
+                s.close()
+                return@launch
+            }
             PlatformLogger.i(TAG, "[join] frames socket open")
             socket = s
             _state.value = inCallOf(answer)
@@ -137,6 +155,13 @@ class CallSession(
             reader = scope.launch { s.incoming.collect { onMessage(it) } }
         }
     }
+
+    /** Counts joins, so one that a later join replaced can tell and stop. */
+    @kotlin.concurrent.Volatile
+    private var attempt = 0
+    /** The leave the node was last told, until it answers: a join after it goes out once it has. */
+    @kotlin.concurrent.Volatile
+    private var leaving: Job? = null
 
     private val _leaveUnconfirmed = MutableStateFlow(false)
     /** This device left (its socket is closed) but the node did not answer the leave: say so, never that the node recorded it. */
@@ -155,7 +180,7 @@ class CallSession(
         // Local first: the socket is closed above, so nothing more leaves this device. Whether the
         // NODE recorded the leave is a separate fact, and only a confirmed one is claimed.
         _leaveUnconfirmed.value = false
-        if (wasIn) scope.launch {
+        if (wasIn) leaving = scope.launch {
             try { transport.leave(room, reason) } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 PlatformLogger.w(TAG, "[leave] the node did not confirm: ${e::class.simpleName}")
                 _leaveUnconfirmed.value = true
@@ -643,6 +668,8 @@ class CallSession(
 
     companion object {
         private const val TAG = "CallSession"
+        /** How long a join waits for the node's answer to the leave before it; then it goes out anyway. */
+        const val LEAVE_WAIT_MS = 5_000L
         const val PLUMBING = "call.plumbing"
 
         /** Why video is not sent in a call of more than [CallState.InCall.videoMaxPeople] people (CIRISServer 0.5.246). */

@@ -57,9 +57,11 @@ class CallViewModelTest {
         /** The call the node is in and the answer a join there gets, for a call that gives way (CSD-134 §2.5). */
         var nowIn: String? = null
         var next: CallJoinAnswer? = null
-        override suspend fun join(room: String, video: Boolean) = next ?: answer
+        var joins = 0
+        var leaves = 0
+        override suspend fun join(room: String, video: Boolean) = (next ?: answer).also { joins++ }
         override suspend fun joinedCall(room: String) = nowIn
-        override suspend fun leave(room: String) = Unit
+        override suspend fun leave(room: String) { leaves++ }
         override suspend fun openFrames(room: String): CallSocket {
             if (opens++ > 0) sockets += FakeSocket()
             return socket
@@ -88,11 +90,18 @@ class CallViewModelTest {
         /** When set, [camera] waits on it: the browser asking the person. */
         var gate: CompletableDeferred<Unit>? = null
         var asked = 0
-        override suspend fun microphone(): AudioSource? = null
-        override fun speaker(): AudioSink? = null
-        override suspend fun camera(): VideoSource {
+        var mic: AudioSource? = null
+        var sink: AudioSink? = null
+        /** When set, the camera does not open, and [failure] is what the platform's error said of it. */
+        var notOpening = false
+        var failure: ai.ciris.mobile.shared.calls.media.MediaOpenFailure? = null
+        override val cameraFailure get() = failure
+        override suspend fun microphone(): AudioSource? = mic
+        override fun speaker(): AudioSink? = sink
+        override suspend fun camera(): VideoSource? {
             asked++
             gate?.await()
+            if (notOpening) return null
             return FakeCamera().also { opened += it }
         }
         val lit get() = opened.count { it.lit }
@@ -257,6 +266,116 @@ class CallViewModelTest {
         r.vm.setCameraOff(false); runCurrent()
         assertEquals(tries + 1, r.devices.opened.size)
         assertEquals(1, r.devices.lit)
+    }
+
+    /**
+     * The camera is there and another program has it (CIRISClient#633: a Linux desktop,
+     * `/dev/video0: Device or resource busy`). The call says so, in those words only because the
+     * platform's error did, and Try again opens it once the other program has let it go.
+     */
+    @Test fun aCameraAnotherProgramHoldsSaysSoAndTryAgainOpensIt() = runTest {
+        val r = Rig(this)
+        r.devices.notOpening = true
+        r.devices.failure = ai.ciris.mobile.shared.calls.media.MediaOpenFailure.IN_USE
+        r.vm.join(video = true); runCurrent()
+        r.say(READY); runCurrent()
+        assertTrue(r.vm.videoUnavailable.value)
+        assertEquals(ai.ciris.mobile.shared.calls.media.MediaOpenFailure.IN_USE, r.vm.cameraFailure.value)
+        assertEquals(1, r.devices.asked, "not opened again on every event of the call")
+
+        // Still held: the line stays, with the reason of this try.
+        r.devices.failure = ai.ciris.mobile.shared.calls.media.MediaOpenFailure.NOT_STARTED
+        r.vm.retryCamera(); runCurrent()
+        assertEquals(2, r.devices.asked, "Try again asks the device again")
+        assertTrue(r.vm.videoUnavailable.value)
+        assertEquals(ai.ciris.mobile.shared.calls.media.MediaOpenFailure.NOT_STARTED, r.vm.cameraFailure.value)
+
+        // The other program let it go.
+        r.devices.notOpening = false
+        r.vm.retryCamera(); runCurrent()
+        assertEquals(1, r.devices.lit)
+        assertFalse(r.vm.videoUnavailable.value)
+        assertEquals(null, r.vm.cameraFailure.value)
+        r.devices.opened[0].deliver()
+        assertEquals(listOf(CallVideoCodec.AV1_SVC), r.sentCodecs, "and its picture is sent")
+
+        // Try again with the camera open is not a second opening.
+        r.vm.retryCamera(); runCurrent()
+        assertEquals(1, r.devices.opened.size)
+    }
+
+    /** Where the platform gives no reason (no camera at all, a phone, the browser), none is made up. */
+    @Test fun aCameraThatDidNotOpenWithNoReasonFromThePlatformKeepsTheGeneralLine() = runTest {
+        val r = Rig(this)
+        r.devices.notOpening = true
+        r.vm.join(video = true); runCurrent()
+        assertTrue(r.vm.videoUnavailable.value)
+        assertEquals(null, r.vm.cameraFailure.value)
+    }
+
+    /** A camera that opened and has no encoder is not a camera that failed to start. */
+    @Test fun noEncoderIsNotSaidAsACameraThatDidNotStart() = runTest {
+        val r = Rig(this)
+        r.codec = null
+        r.devices.failure = ai.ciris.mobile.shared.calls.media.MediaOpenFailure.IN_USE // of an earlier try
+        r.vm.join(video = true); runCurrent()
+        assertTrue(r.vm.videoUnavailable.value)
+        assertEquals(null, r.vm.cameraFailure.value)
+    }
+
+    /**
+     * A microphone that is there and does not start (desktop: Java Sound throws when the line
+     * will not open). It used to end the watcher of the call's state: no sound either way, no
+     * camera, and no line on screen. The call goes on, says so, and Try again starts it.
+     */
+    @Test fun aMicrophoneThatDoesNotStartLeavesTheCallGoingAndSaysSo() = runTest {
+        if (!ai.ciris.mobile.shared.calls.media.opusAvailable) return@runTest
+        val r = Rig(this)
+        var opens = true
+        var starts = 0
+        var stops = 0
+        r.devices.mic = object : AudioSource {
+            override fun start(onFrame: (ShortArray) -> Unit) { starts++; if (!opens) throw IllegalStateException("line unavailable") }
+            override fun stop() { stops++ }
+        }
+        r.devices.sink = object : AudioSink {
+            override fun play(publisher: String, pcm: ShortArray) = Unit
+            override fun remove(publisher: String) = Unit
+            override fun stop() = Unit
+        }
+        opens = false
+        r.vm.join(video = true); runCurrent()
+        r.say(READY); runCurrent()
+        assertTrue(r.vm.audioUnavailable.value, "the screen says there is no microphone sound")
+        assertIs<CallState.InCall>(r.vm.state.value)
+        // The call is still watched: a third person joins and the camera is let go, as ever.
+        assertEquals(1, r.devices.lit)
+        r.say(TOO_MANY); runCurrent()
+        assertEquals(0, r.devices.lit, "the call's events are still followed after the microphone failed")
+        assertTrue(r.vm.microphoneFailed.value)
+
+        opens = true
+        r.vm.retryMicrophone(); runCurrent()
+        assertEquals(2, starts, "Try again starts the microphone again")
+        assertFalse(r.vm.microphoneFailed.value)
+        assertFalse(r.vm.audioUnavailable.value)
+        r.vm.leave(); runCurrent()
+    }
+
+    /**
+     * Rejoin pressed inside a call (the stranded line, a failed path's Try again) leaves and joins
+     * once. A second press while the first one's join is on its way does nothing (CIRISClient#633).
+     */
+    @Test fun rejoinPressedTwiceInsideACallLeavesAndJoinsOnce() = runTest {
+        val r = Rig(this)
+        r.vm.join(video = false); runCurrent()
+        assertEquals(1, r.transport.joins)
+        r.vm.rejoinInCall("stranded")
+        r.vm.rejoinInCall("stranded")
+        runCurrent()
+        assertEquals(1, r.transport.leaves)
+        assertEquals(2, r.transport.joins)
+        assertIs<CallState.InCall>(r.vm.state.value)
     }
 
     /** The browser asks the person for the camera; by the time they answer, the call may be over. */

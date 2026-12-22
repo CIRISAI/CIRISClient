@@ -154,7 +154,8 @@ screen being two; `state_call_alone` while nobody else is there; `btn_call_mute`
 in words (`state_call_refused`). After leaving, `state_call_left` says why, with
 `btn_call_rejoin` unless this person was removed; each other member who left has a line
 (`row_call_departed_<member>`). No microphone or speaker once in the call:
-`txt_call_audio_unavailable`. Leaving the screen while joining or joined keeps the call,
+`txt_call_audio_unavailable`, with Try again ("A camera or a microphone that does not
+start", below). Leaving the screen while joining or joined keeps the call,
 which is then the call bar on every other screen (§2.3, CIRISClient#500). On a phone the app
 going to the background leaves the call, from any screen; on a desktop a window losing focus or
 being minimised does not (`ActiveCalls.backgroundLeavesCall`, CIRISClient#584).
@@ -189,6 +190,48 @@ picture. Found on Eric's first real call (2026-11-26): no route to the other nod
 sent nothing. Tiles are named from the join answer's `attendee_people` (each node's owner,
 through contacts), not "Someone". Turning the camera back on opens it again
 (a browser may ask again), and the first frame sent is a keyframe.
+
+**A camera or a microphone that does not start says so, with Try again (CIRISClient#633).**
+A call on a Linux desktop had its camera held by another program
+(`/dev/video0: Device or resource busy`): the log said so, and the screen said only that
+video "isn't available on this device yet", with no way to ask again (`btn_call_camera`
+is not drawn while there is no camera). The line is the same one, `txt_call_video_unavailable`,
+and its words and its value now follow what the platform's own error said:
+
+| What the platform said | The line | The tag's value |
+|---|---|---|
+| A camera is there and its error is "in use" | "The camera couldn't be started because another program is using it. Close that program, then try again." (`mobile.call_camera_in_use`) | `in_use` |
+| A camera is there and did not open, for any other error | "The camera couldn't be started, so the others can't see you." (`mobile.call_camera_not_started`) | `not_started` |
+| No reason: no camera, no encoder, or a platform that gives none | The line as it was (`mobile.call_video_unavailable_here`) | empty |
+
+**"In use" is said only where the platform's error is that, never as a guess.** Today that
+is Linux alone: a V4L2 device another program is streaming from answers `EBUSY`, which
+FFmpeg hands back as its own code, and the reason is read from that code, not from the
+text (`cameraFailureOf`, `DesktopCapture.kt`). One device answering `EBUSY` is the camera
+in use whatever the other nodes said, since a camera's metadata node is listed beside it
+and never opens. Windows (`dshow`) and macOS (`avfoundation`) give no code that means it,
+so the same fault reads there as "couldn't be started"; Android, iOS and the web hand
+back no reason at all and keep the general line. In test mode the value is still the
+supplied file's refusal (§6). **Try again** (`btn_call_camera_retry`) is under the line
+whichever it says, and asks the device once more; the line goes when the camera opens.
+Sharing a camera another program holds is not built: a direct V4L2 open cannot, and it
+would need PipeWire's camera portal, which is its own question.
+
+The microphone is the same line as before, `txt_call_audio_unavailable`. A microphone
+that is there and does not start when the call's audio does (desktop: Java Sound opens
+the line at that moment, and throws) reads "The microphone couldn't be started, so the
+others can't hear you." (`mobile.call_microphone_not_started`, value `not_started`);
+the call goes on and the others are still heard. That failure was not caught before: it
+ended the watcher of the call's state, so the call had no sound either way and nothing
+said so. No platform's error says another program has the microphone, so that is never
+said of it. **Try again** (`btn_call_microphone_retry`) asks for the microphone and the
+speaker once more. It is not drawn where the platform has no Opus codec, which no press
+brings.
+
+**Run:** the reason's rule and the two Try agains by unit test (`DesktopCaptureFailureTest`,
+`CallViewModelTest`, with devices that do not open in place of real ones). **Not run:** a
+real camera held by another program on any desktop, and a real microphone line that
+will not open.
 
 **Video is for two people (Eric, 2026-11-10; CIRISServer `fe0a93ec`; lifted at Edge 45.1).**
 The node carries video and screen share only while the call has at most two people,
@@ -344,7 +387,7 @@ about people actually in the call.
 | No path to a member | A panel for that member (`row_call_path.<member>`, value = the cause): a headline naming them, then the relay clause, both networks, a port held on this router if there is one, and what the person can do. The member is **not** removed from the call; a leg can still come up |
 | The same member again, with changed facts | The panel is replaced: the latest report per member stands |
 | The path comes up | The panel goes; a short line says how (`row_call_path_restored.<member>`, value = `via`): "Connected to Ada through Ben." when another member relays it (`via: peer_relay`, `through` named from the node's `through_person` or the attendee map, else "another member"); every other path kind reads "directly", `direct_lan` as "over your local network". Re-sent when the relaying member changes |
-| Edge says trying again could help (`retryable`) | **Try again** (`row_call_path__act.<member>`) leaves and rejoins, as a new stream. Never offered where edge says it cannot help |
+| Edge says trying again could help (`retryable`) | **Try again** (`row_call_path__act.<member>`) leaves and rejoins, as a new stream; the join waits for the node's answer to the leave (§2.2). Never offered where edge says it cannot help |
 | Rate-limited (`budget_refused`) | "Try again in {seconds} s." from `retry_after_s`, or "Try again shortly." when edge gives none |
 | Details | The node's tokens, verbatim and untranslated (cause, `detail`, relay, both NAT reports axis by axis, each attempt with its counts), behind a Details toggle and in the call log |
 
@@ -819,6 +862,11 @@ acts:
   # Local and immediate: nothing goes to the node (§2, the controls table).
   - {id: camera, present: "in_call and access.device != lacks_video", effect: []}
   - {id: mute, present: in_call, effect: []}
+  # Try again under the line that says the camera, or the call's audio, did not start
+  # (CIRISClient#633): the device is asked once more. Local: nothing goes to the node. Whether
+  # it opens this time is the device's answer, which the model does not hold beyond `access`.
+  - {id: camera_retry, present: "in_call and access.device = lacks_video", effect: []}
+  - {id: microphone_retry, present: "in_call and access.device = lacks_audio", effect: []}
   # Chat, or Hide chat while the pane is open (mobile.call_chat / mobile.call_chat_hide). Local: nothing goes to the node.
   - {id: chat, present: in_call, effect: [{toggle: chat_open}]}
   - id: leave
@@ -883,7 +931,17 @@ acts:
   sends the join together. The screen sends the join once the microphone is granted
   (stated above; the grant is the system's step in between). Try again
   drops the call, so a join the model sent under a refused microphone is not drawn.
-  Rejoin from a stranded call is one join in the model; the Kotlin leaves, then joins.
+  Rejoin from a stranded call is one join in the model; the Kotlin leaves, then joins
+  (`CallViewModel.rejoinInCall`), and the join goes out only once the node has answered
+  the leave, or after 5 s without an answer (`CallSession.LEAVE_WAIT_MS`). Until
+  CIRISClient#633 it went out 1 to 3 ms after the leave, so the two raced to the node. A
+  second press while that join is on its way does nothing.
+* **Why a device did not start.** `access.device` holds `lacks_video` and `lacks_audio`
+  and not the reason: the reason is the value of the line's tag and picks its words
+  ("A camera or a microphone that does not start", §2), and one more value of the
+  device for each reason would take the model past the gate's 3,000,000 states. The
+  model draws `microphone_retry` wherever the audio line is drawn; the Kotlin leaves it
+  out where the platform has no Opus codec, where asking again changes nothing.
 * **Time and the platform.** "Connecting…" and "hasn't reached anyone" (`txt_call_connecting`,
   `txt_call_not_reached`) turn on a 20 s timer and are chosen at run time from two
   tags and share the one `connecting` instance; the model holds neither the `ready` event nor the timer, so it draws the line without its two wordings. The model is the desktop
@@ -1405,6 +1463,14 @@ person would have read:
 * **`stranded` came about 5 s into every call of two**, on both sockets, with nothing lost
   and nobody gone. The line it draws says sound may have stopped and offers Rejoin; nothing
   takes it back. It is the open question of §2.4, now in every call: **open (CIRISServer)**.
+  A call of two on 0.6.18 logged a leave and a join 1 to 3 ms apart, twice on each device
+  (CIRISClient#633). No Call or Join control does that: the room's Call goes back to the
+  call this device is in, and the live-call bar is not drawn for it. The two controls
+  that leave and join in one press are this Rejoin (`btn_call_rejoin_stranded`) and the
+  0.5.x path panel's Try again, both on purpose, and the log now names which was pressed
+  (`[rejoin] ... from=stranded|path`). So while the node says `stranded` in every call of
+  two, each person is offered a Rejoin that restarts a call that was working; whether to
+  go on drawing it waits on the same answer.
 * **`member_in_other_call`** came when both pressed call at once: the socket of the call
   that stayed said it of the other person 0.3 s after its join, with their room key as
   `member`, and their `attendee_joined` followed when their call gave way. It also came,

@@ -203,6 +203,18 @@ Press_mute ==
     /\ TRUE
     /\ st' \in {Norm(Norm(t)) : t \in {st}}
 
+Press_camera_retry ==
+    /\ st.sheet = "none"
+    /\ ((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true"))) /\ (st.c_access_device = "lacks_video"))
+    /\ TRUE
+    /\ st' \in {Norm(Norm(t)) : t \in {st}}
+
+Press_microphone_retry ==
+    /\ st.sheet = "none"
+    /\ ((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true"))) /\ (st.c_access_device = "lacks_audio"))
+    /\ TRUE
+    /\ st' \in {Norm(Norm(t)) : t \in {st}}
+
 Press_chat ==
     /\ st.sheet = "none"
     /\ (((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true")))
@@ -291,6 +303,8 @@ Next ==
     \/ Press_rejoin_stranded
     \/ Press_camera
     \/ Press_mute
+    \/ Press_camera_retry
+    \/ Press_microphone_retry
     \/ Press_chat
     \/ Press_leave
     \/ Press_share

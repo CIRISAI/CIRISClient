@@ -1807,6 +1807,8 @@ mobile.call_audio_only	client	client	literal	-	-	-	-
 mobile.call_audio_unavailable_here	client	client	literal	-	-	-	-
 mobile.call_bar_people	client	client	literal	-	-	-	-
 mobile.call_bar_room	client	client	literal	-	-	-	-
+mobile.call_camera_in_use	client	client	literal	-	-	-	-
+mobile.call_camera_not_started	client	client	literal	-	-	-	-
 mobile.call_camera_off	client	client	literal	-	-	-	-
 mobile.call_camera_on	client	client	literal	-	161	differs:7	-
 mobile.call_chat	client	client	literal	-	-	-	-
@@ -1844,6 +1846,7 @@ mobile.call_member_removed	client	client	literal	-	-	-	-
 mobile.call_member_waits	client	client	literal	-	-	-	-
 mobile.call_members_wait	client	client	literal	-	-	-	-
 mobile.call_microphone_denied	client	client	literal	-	-	-	-
+mobile.call_microphone_not_started	client	client	literal	-	-	-	-
 mobile.call_mute	client	client	literal	-	-	-	-
 mobile.call_nat_full_cone	client	client	literal	-	-	-	-
 mobile.call_nat_open	client	client	literal	-	-	-	-
