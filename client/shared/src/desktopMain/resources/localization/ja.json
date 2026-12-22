@@ -4721,6 +4721,7 @@
     "data_erase_agent_id_label": "AIアシスタントID",
     "data_erase_agent_id_placeholder": "トレースが記録されたAIアシスタントID",
     "data_erase_agent_id_prefilled": "このAIアシスタントのID",
+    "data_erase_agent_id_unread": "AIアシスタントのIDをこのデバイスから読み取れませんでした。そのトレースを消去するには、そのIDをここに入力してください。",
     "data_erase_reason_label": "理由",
     "data_erase_reason_placeholder": "これらのトレースを消去する理由（これは記録されます）",
     "data_erase_button": "これらのトレースを消去",

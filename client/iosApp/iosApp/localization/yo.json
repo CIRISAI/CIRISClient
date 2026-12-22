@@ -4780,6 +4780,7 @@
     "data_erase_agent_id_label": "ID olùrànlọ́wọ́ AI",
     "data_erase_agent_id_placeholder": "ID olùrànlọ́wọ́ AI tí a fi àwọn ipa-ọ̀nà sílẹ̀ lábẹ́ rẹ̀",
     "data_erase_agent_id_prefilled": "ID olùrànlọ́wọ́ AI yìí",
+    "data_erase_agent_id_unread": "A kò lè ka id olùrànlọ́wọ́ AI náà láti inú ẹ̀rọ yìí. Tẹ ẹ sí i níhìn-ín láti pa àwọn ipa-ọ̀nà olùrànlọ́wọ́ AI náà rẹ́.",
     "data_erase_reason_label": "Ìdí",
     "data_erase_reason_placeholder": "Ìdí tí a fi ń pa àwọn ipa-ọ̀nà wọ̀nyí rẹ́ (a ń ṣe àkọsílẹ̀ èyí)",
     "data_erase_button": "Pa àwọn trace wọ̀nyí rẹ́",

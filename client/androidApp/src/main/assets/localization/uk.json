@@ -4352,6 +4352,7 @@
     "data_erase_agent_id_label": "Ідентифікатор AI-асистента",
     "data_erase_agent_id_placeholder": "Ідентифікатор AI-асистента, під яким були подані траси",
     "data_erase_agent_id_prefilled": "Ідентифікатор цього AI-асистента",
+    "data_erase_agent_id_unread": "Не вдалося прочитати ідентифікатор AI-асистента з цього пристрою. Введіть його тут, щоб стерти його сліди.",
     "data_erase_reason_label": "Причина",
     "data_erase_reason_placeholder": "Чому ці сліди стираються (це записується)",
     "data_erase_button": "Стерти ці траси",

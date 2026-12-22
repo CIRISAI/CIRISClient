@@ -4522,6 +4522,7 @@
     "data_erase_agent_id_label": "AI உதவியாளர் ஐடி",
     "data_erase_agent_id_placeholder": "தடங்கள் பதிவு செய்யப்பட்ட AI உதவியாளர் ஐடி",
     "data_erase_agent_id_prefilled": "இந்த AI உதவியாளரின் ஐடி",
+    "data_erase_agent_id_unread": "AI உதவியாளரின் அடையாளத்தை இந்தச் சாதனத்திலிருந்து படிக்க முடியவில்லை. அதன் தடயங்களை அழிக்க, அதை இங்கே தட்டச்சு செய்யவும்.",
     "data_erase_reason_label": "காரணம்",
     "data_erase_reason_placeholder": "இந்தத் தடயங்கள் ஏன் அழிக்கப்படுகின்றன (இது பதிவு செய்யப்படுகிறது)",
     "data_erase_button": "இந்தத் தடங்களை அழி",

@@ -4841,6 +4841,7 @@
     "data_erase_agent_id_label": "ID del asistente de IA",
     "data_erase_agent_id_placeholder": "El ID del asistente de IA bajo el que se registraron las trazas",
     "data_erase_agent_id_prefilled": "El ID de este asistente de IA",
+    "data_erase_agent_id_unread": "El id del asistente de IA no se pudo leer desde este dispositivo. Escríbelo aquí para borrar sus trazas.",
     "data_erase_reason_label": "Motivo",
     "data_erase_reason_placeholder": "Por qué se están borrando estas trazas (esto queda registrado)",
     "data_erase_button": "Borrar estas trazas",

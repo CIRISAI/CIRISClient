@@ -4621,6 +4621,7 @@
     "data_erase_agent_id_label": "ID dell'assistente IA",
     "data_erase_agent_id_placeholder": "L'ID dell'assistente IA sotto cui sono state registrate le tracce",
     "data_erase_agent_id_prefilled": "L'ID di questo assistente IA",
+    "data_erase_agent_id_unread": "Non è stato possibile leggere l'id dell'assistente IA da questo dispositivo. Digita l'id qui per cancellarne le tracce.",
     "data_erase_reason_label": "Motivo",
     "data_erase_reason_placeholder": "Perché queste tracce vengono cancellate (viene registrato)",
     "data_erase_button": "Elimina queste tracce",

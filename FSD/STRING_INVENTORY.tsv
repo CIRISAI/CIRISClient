@@ -2586,6 +2586,7 @@ mobile.data_endpoint	client	client	literal	-	-	-	-
 mobile.data_erase_agent_id_label	client	client	literal	-	-	-	-
 mobile.data_erase_agent_id_placeholder	client	client	literal	-	-	-	-
 mobile.data_erase_agent_id_prefilled	client	client	literal	-	-	-	-
+mobile.data_erase_agent_id_unread	client	client	literal	-	-	-	-
 mobile.data_erase_button	client	client	literal	-	-	-	-
 mobile.data_erase_confirm_button	client	client	literal	-	-	-	-
 mobile.data_erase_confirm_title	client	client	literal	-	-	-	-

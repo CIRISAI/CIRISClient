@@ -4696,6 +4696,7 @@
     "data_erase_agent_id_label": "Identifiant de l'assistant IA",
     "data_erase_agent_id_placeholder": "L'identifiant de l'assistant IA sous lequel les traces ont été déposées",
     "data_erase_agent_id_prefilled": "L'identifiant de cet assistant IA",
+    "data_erase_agent_id_unread": "L'identifiant de l'assistant IA n'a pas pu être lu depuis cet appareil. Saisissez-le ici pour effacer ses traces.",
     "data_erase_reason_label": "Motif",
     "data_erase_reason_placeholder": "Pourquoi ces traces sont effacées (cela est enregistré)",
     "data_erase_button": "Effacer ces traces",

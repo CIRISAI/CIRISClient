@@ -89,7 +89,7 @@ class PlayIntegrityManager(
             )
         }
 
-        Log.d(TAG, "Got Play Integrity token: ${token.take(50)}...")
+        Log.d(TAG, "Got Play Integrity token (${token.length} chars)")
 
         // Step 3: Verify token via Python backend
         val verifyResult = try {

@@ -4564,6 +4564,7 @@
     "data_erase_agent_id_label": "ID ИИ-ассистента",
     "data_erase_agent_id_placeholder": "ID ИИ-ассистента, под которым зарегистрированы эти трассы",
     "data_erase_agent_id_prefilled": "ID этого ИИ-ассистента",
+    "data_erase_agent_id_unread": "Не удалось прочитать id ИИ-ассистента с этого устройства. Введите его здесь, чтобы удалить его трассы.",
     "data_erase_reason_label": "Причина",
     "data_erase_reason_placeholder": "Почему эти трассы удаляются (это записывается)",
     "data_erase_button": "Удалить эти трассировки",

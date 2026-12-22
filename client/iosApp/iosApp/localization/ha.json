@@ -4715,6 +4715,7 @@
     "data_erase_agent_id_label": "ID na mataimakin AI",
     "data_erase_agent_id_placeholder": "ID na mataimakin AI da aka shigar da sawun a ƙarƙashinsa",
     "data_erase_agent_id_prefilled": "ID na wannan mataimakin AI",
+    "data_erase_agent_id_unread": "Ba a iya karanta id ɗin mataimakin AI daga wannan na'ura ba. Ku rubuta shi a nan domin share sawunsa.",
     "data_erase_reason_label": "Dalili",
     "data_erase_reason_placeholder": "Dalilin da yasa ake share waɗannan sawun (ana yin rikodin wannan)",
     "data_erase_button": "Share waɗannan trace",
