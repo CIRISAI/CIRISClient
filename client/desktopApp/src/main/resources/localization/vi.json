@@ -4853,6 +4853,7 @@
     "setup_missing_hosted_token": "Đăng nhập lại để CIRIS có thể chạy trợ lý AI của bạn.",
     "setup_missing_llm_provider": "Chọn một nhà cung cấp.",
     "setup_missing_api_key": "Thêm khóa của bạn để tiếp tục.",
+    "setup_missing_base_url": "Thêm địa chỉ của nhà cung cấp để tiếp tục.",
     "setup_missing_model": "Nhập mô hình mà trợ lý AI sẽ sử dụng, hoặc chọn một mô hình từ danh sách của nhà cung cấp.",
     "setup_secure_eyebrow": "Bảo mật",
     "setup_secure_title": "Giữ thiết bị này là của bạn",

@@ -22,7 +22,8 @@ the function that needs it, so registering costs nothing and a part the run neve
                nav_map's, from CSD-149's destinations shell, the one shell
   seed         what a journey starts from: task_seed.py's peer, contact, chat and group
   facts        what is true of the device (ciris_harness.facts): `device.on_device` from the app's /state
-               `onDeviceModel`, so a phone plans a phone's first run
+               `onDeviceModel`, so a phone plans a phone's first run; and, on a with-AI run, the provider answer the
+               run's model asks for (`ai_answers`, from HARNESS_MODEL)
   pins()       what `pin` means here for the reusable workflow's `resolve` (ciris_harness.resolve.host_pins): the
                server commit client/VENDORING.md §1 records, and this tree's own commit for the client
 """
@@ -123,9 +124,16 @@ def facts(device: str, drv) -> dict:
     planned `new_id_with_agent` picked `agent_provider.local`, which a phone does not draw (local iOS leg,
     2026-12-14: "step 17 ... opt_setup_agent_provider.local"). A /state without the member (an app older than
     v0.6.10) says nothing, so the default stands, as before; a value that is not true or false is refused by name
-    rather than guessed."""
+    rather than guessed.
+
+    On a with-AI run it also says which provider the run's model asks for (`ai_answers`, from HARNESS_MODEL, which the
+    reusable workflow and local_ios set), because the engine hands the plan the model as texts only; a provider the
+    app's form cannot reach raises here, so the run fails before any step, naming it."""
     state = drv.state()
-    out = {}
+    # The provider answer is Your agent's, which a node client never draws (CSD-083 `mode = node`): the app's probed mode
+    # (`clientMode`, NODE or AGENT, "unset" while it probes) says which it is, and so may the leg (HARNESS_CARD_MODE).
+    node = "node" in (str(state.get("clientMode") or "").lower(), os.environ.get("HARNESS_CARD_MODE", "").strip().lower())
+    out = {} if node else ai_answers(os.environ.get("HARNESS_MODEL", ""))
     for name, member in STATE_FACTS.items():
         if member not in state:
             continue
@@ -134,6 +142,43 @@ def facts(device: str, drv) -> dict:
             raise ValueError(f"device {device}: GET /state `{member}` is {value!r}, not true or false")
         out[name] = value
     return out
+
+
+#: The providers a with-AI run can reach through CSD-083's "Another provider" (`other_provider`, the agent's `other`): an
+#: OpenAI-compatible endpoint, by its address. CIRISAgent's validate-llm (release/3.1.0) sends `other` with an address to
+#: its OpenAI-compatible call at that address; `openrouter` was checked live there (valid, under 1 s). The address the
+#: plan types is the run's `base_url` text (ciris-harness gives it for openrouter, deepinfra and the mock; a local run
+#: gives it with `--text base_url=...`).
+OTHER_PROVIDER_ENDPOINTS = {
+    "openai": "https://api.openai.com/v1",
+    "openrouter": "https://openrouter.ai/api/v1",
+    "deepinfra": "https://api.deepinfra.com/v1/openai",
+}
+#: Providers the app's form cannot reach: validate-llm calls them by their own SDK, never at a typed address, and the
+#: rows the app draws for them are not in CSD-083's model (its `csd:code_gaps`, `named-provider-rows-not-modelled`).
+NOT_REACHABLE = {"anthropic": "validate-llm calls Anthropic by its own API, not at an OpenAI-compatible address",
+                 "google": "validate-llm calls Google AI by its own route, not at a typed address"}
+
+
+def ai_answers(model: str) -> dict:
+    """The CSD-083 answers a with-AI run's model asks for (`<provider>:<model id>`, the reusable workflow's `model`).
+
+    `mock` and `mock:<name>` ask nothing: the plan takes the device's own way (a desktop's server, a phone's provider
+    with a key), and the mock model answers whatever the form wrote. A provider of OTHER_PROVIDER_ENDPOINTS is reached
+    through "Another provider" (`provider: other_provider`), its address, key and model typed. Any other provider has
+    no way in through this app's form, and the run fails before any step (the engine records the part's error), by
+    name, never by picking something else: the AI step stopping on a provider nobody asked for is what CIRISAgent's
+    0.6.19 runs did (OpenAI on phones, a local server on desktops)."""
+    provider, _, mid = str(model or "").strip().partition(":")
+    if provider in ("", "mock"):
+        return {}
+    if provider in OTHER_PROVIDER_ENDPOINTS:
+        if not mid:
+            raise ValueError(f"model {model!r}: name the model after the provider (`{provider}:<model id>`)")
+        return {"provider": "other_provider"}
+    why = NOT_REACHABLE.get(provider, "no OpenAI-compatible address is known for it")
+    raise ValueError(f"model {model!r}: provider {provider!r} cannot be reached through the app's \"Another provider\" "
+                     f"form ({why}); the providers that can: {', '.join(sorted(OTHER_PROVIDER_ENDPOINTS))}")
 
 
 def _failure() -> type:

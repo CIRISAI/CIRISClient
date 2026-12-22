@@ -48,10 +48,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -238,46 +244,189 @@ private fun PageRows(rows: List<NavSurface>, onOpen: (Screen) -> Unit) {
 
 @Composable
 private fun BottomBar(open: ShellDestination?, onDestination: (ShellDestination) -> Unit, assistant: AssistantItem) {
+    val entries = buildList {
+        for (d in ShellDestination.entries) {
+            add(BarEntry(destinationGlyph(d), localizedString(destinationLabelKey(d)), d.tag, on = d == open && !assistant.on) { onDestination(d) })
+        }
+        if (assistant.drawn) add(BarEntry(GlyphName.AGENT, localizedString(ASSISTANT_LABEL_KEY), ASSISTANT_TAG, on = assistant.on, onClick = assistant.onOpen))
+    }
     val t = CirisTheme.tokens
     Column(modifier = Modifier.fillMaxWidth().background(t.raised)) {
         HorizontalDivider(thickness = CirisShape.hairlineWidth, color = t.hairline)
-        Row(
-            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-        ) {
-            for (d in ShellDestination.entries) {
-                BarItem(destinationGlyph(d), localizedString(destinationLabelKey(d)), d.tag, on = d == open && !assistant.on) {
-                    onDestination(d)
+        BarRow(entries, Modifier.navigationBarsPadding())
+    }
+}
+
+/** One entry of the bottom bar: its glyph, its words (always its accessible name), its tag, whether it is open. */
+internal class BarEntry(val glyph: GlyphName, val label: String, val tag: String, val on: Boolean, val onClick: () -> Unit)
+
+/** The size bar labels start from (the theme's label size) and the least they may be drawn at: readable, never smaller. */
+internal val BAR_LABEL_FLOOR_SP = 10f
+private const val BAR_LABEL_STEP_SP = 0.5f
+private const val BAR_SLACK_PX = 4
+private val BAR_ITEM_PAD = 4.dp
+/** The narrowest an entry drawn as its glyph alone is given, beside a selected entry that needs room for its label. */
+private val BAR_ICON_ONLY_MIN = 44.dp
+
+/** How the bar draws its labels ([barLayout]). */
+internal sealed class BarLayout {
+    /** Every label under its entry, all at [sizeSp], the entries of equal width. */
+    data class All(val sizeSp: Float) : BarLayout()
+    /** Only the open entry's label, at [sizeSp]; that entry is [selectedWidthPx] wide and the others share the rest. */
+    data class Selected(val sizeSp: Float, val selectedWidthPx: Int) : BarLayout()
+    /** Only the open entry's label, on a line of its own under the glyphs, the bar's whole width (a word no entry can hold). */
+    data class SelectedOwnLine(val sizeSp: Float) : BarLayout()
+}
+
+/**
+ * Tests only: what the bar decided ([layout]) and, for each entry, whether its label was drawn and whether the text the
+ * screen laid out is whole ([barLabelFits] on the real layout). Null in the app.
+ */
+internal object BarLabelProbe {
+    var onLayout: ((BarLayout) -> Unit)? = null
+    var onLaid: ((tag: String, label: String, fits: Boolean) -> Unit)? = null
+}
+
+/**
+ * Whether a label is drawn whole: nothing cut off ([TextLayoutResult.hasVisualOverflow]: a third line, or an ellipsis),
+ * and no word broken between two lines. A line may end after a space or a hyphen; in a script written without spaces
+ * (Thai, Burmese, Chinese, Japanese) any break is one the script allows.
+ */
+internal fun barLabelFits(layout: androidx.compose.ui.text.TextLayoutResult, text: String): Boolean {
+    if (layout.hasVisualOverflow) return false
+    for (i in 0 until layout.lineCount - 1) {
+        val end = layout.getLineEnd(i)
+        if (end <= 0 || end >= text.length) continue
+        val a = text[end - 1]
+        val b = text[end]
+        if (a.isWhitespace() || b.isWhitespace() || a == '-' || a == '\u2010') continue
+        if (unspacedScript(a) || unspacedScript(b)) continue
+        return false
+    }
+    return true
+}
+
+private fun unspacedScript(c: Char): Boolean = c.code in 0x0E00..0x0EFF || c.code in 0x1000..0x109F ||
+    c.code in 0x1780..0x17FF || c.code in 0x3000..0x9FFF || c.code in 0xF900..0xFAFF || c.code in 0xFF00..0xFFEF
+
+private fun barStyle(base: androidx.compose.ui.text.TextStyle, sizeSp: Float) =
+    base.copy(fontSize = sizeSp.sp, lineHeight = (sizeSp + 2f).sp, letterSpacing = 0.sp, textAlign = TextAlign.Center)
+
+private fun fitsAt(
+    measurer: androidx.compose.ui.text.TextMeasurer, base: androidx.compose.ui.text.TextStyle,
+    label: String, widthPx: Int, sizeSp: Float,
+): Boolean {
+    if (widthPx <= 0) return false
+    val r = measurer.measure(
+        androidx.compose.ui.text.AnnotatedString(label), barStyle(base, sizeSp), overflow = TextOverflow.Clip,
+        softWrap = true, maxLines = 2, constraints = androidx.compose.ui.unit.Constraints(maxWidth = widthPx),
+    )
+    return barLabelFits(r, label)
+}
+
+/**
+ * THE BAR MEASURES ITS LABELS (the client lead's ruling, 0.6.19; CIRISAgent run 50953197024 drew "AI assi…" at 320 dp and
+ * "AI assist…" on an iPhone 17 Pro, and a fixed rule held on one machine's fonts and not on Linux CI's). With the real font
+ * and each entry's real width: every label is drawn, all at one size, the largest from the theme's label size down to
+ * [BAR_LABEL_FLOOR_SP] at which every one fits whole in two lines. When they do not all fit, only the open entry's label is
+ * drawn: that entry is given the width its label needs (the others keep their glyphs and share the rest), and a label one
+ * word of which is wider than any entry can be takes a line of its own under the glyphs. Never an ellipsis, never a word
+ * broken, never smaller than [BAR_LABEL_FLOOR_SP].
+ */
+internal fun barLayout(
+    measurer: androidx.compose.ui.text.TextMeasurer, base: androidx.compose.ui.text.TextStyle,
+    labels: List<String>, selected: Int?, rowWidthPx: Int, padPx: Int, iconOnlyMinPx: Int,
+): BarLayout {
+    val start = maxOf(BAR_LABEL_FLOOR_SP, if (base.fontSize.isSp) base.fontSize.value else BAR_LABEL_FLOOR_SP)
+    val sizes = generateSequence(start) { it - BAR_LABEL_STEP_SP }.takeWhile { it >= BAR_LABEL_FLOOR_SP - 0.001f }.toList()
+    val n = labels.size.coerceAtLeast(1)
+    // Measured a few pixels narrower than the entry is: the row hands out its pixels by weight and rounds, so an entry may
+    // be a pixel or two narrower than its share, and a label measured to the pixel would then lose its last letters.
+    val equal = rowWidthPx / n - padPx - BAR_SLACK_PX
+    sizes.firstOrNull { size -> labels.all { fitsAt(measurer, base, it, equal, size) } }?.let { return BarLayout.All(it) }
+    if (selected == null) return BarLayout.Selected(start, rowWidthPx / n)
+    val label = labels[selected]
+    val widest = rowWidthPx - (n - 1) * iconOnlyMinPx
+    for (size in sizes) {
+        if (!fitsAt(measurer, base, label, widest - padPx - BAR_SLACK_PX, size)) continue
+        // The least width that holds it, found by halving between an equal share and the widest it can be given.
+        var lo = rowWidthPx / n
+        var hi = widest
+        while (hi - lo > 2) {
+            val mid = (lo + hi) / 2
+            if (fitsAt(measurer, base, label, mid - padPx - BAR_SLACK_PX, size)) hi = mid else lo = mid
+        }
+        return BarLayout.Selected(size, minOf(widest, maxOf(hi + BAR_SLACK_PX, rowWidthPx / n)))
+    }
+    return BarLayout.SelectedOwnLine(BAR_LABEL_FLOOR_SP)
+}
+
+/** The bar's entries in a row the bar's width, their labels as [barLayout] decides. */
+@Composable
+internal fun BarRow(entries: List<BarEntry>, modifier: Modifier = Modifier) {
+    val base = CirisTheme.type.label
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val rowPx = constraints.maxWidth
+        val padPx = with(density) { (BAR_ITEM_PAD * 2).roundToPx() }
+        val minPx = with(density) { BAR_ICON_ONLY_MIN.roundToPx() }
+        val labels = entries.map { it.label }
+        val selected = entries.indexOfFirst { it.on }.takeIf { it >= 0 }
+        val layout = remember(labels, selected, rowPx, base) { barLayout(measurer, base, labels, selected, rowPx, padPx, minPx) }
+        BarLabelProbe.onLayout?.invoke(layout)
+        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                entries.forEachIndexed { i, e ->
+                    val (weight, labelSp) = when (layout) {
+                        is BarLayout.All -> 1f to layout.sizeSp
+                        is BarLayout.Selected ->
+                            if (i == selected) {
+                                val rest = (rowPx - layout.selectedWidthPx).coerceAtLeast(1).toFloat() / (entries.size - 1).coerceAtLeast(1)
+                                (layout.selectedWidthPx / rest) to layout.sizeSp
+                            } else 1f to null
+                        is BarLayout.SelectedOwnLine -> 1f to null
+                    }
+                    BarItem(e, labelSp, Modifier.weight(weight))
                 }
             }
-            if (assistant.drawn) {
-                BarItem(GlyphName.AGENT, localizedString(ASSISTANT_LABEL_KEY), ASSISTANT_TAG, on = assistant.on, onClick = assistant.onOpen)
+            if (layout is BarLayout.SelectedOwnLine && selected != null) {
+                val e = entries[selected]
+                BarText(e, layout.sizeSp, Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp))
             }
         }
     }
 }
 
 @Composable
-private fun RowScope.BarItem(glyph: GlyphName, label: String, tag: String, on: Boolean, onClick: () -> Unit) {
+private fun BarText(e: BarEntry, sizeSp: Float, modifier: Modifier = Modifier) {
+    val t = CirisTheme.tokens
+    // BasicText, not Text: drawn with exactly the style the bar measured ([barLayout]), nothing merged in from around it.
+    androidx.compose.foundation.text.BasicText(
+        e.label,
+        style = barStyle(CirisTheme.type.label, sizeSp).copy(color = if (e.on) t.brand else t.ink),
+        maxLines = 2, overflow = TextOverflow.Clip, softWrap = true,
+        modifier = modifier,
+        onTextLayout = { r -> BarLabelProbe.onLaid?.invoke(e.tag, e.label, barLabelFits(r, e.label)) },
+    )
+}
+
+/** One entry: its glyph, and its label when [labelSp] says it is drawn. Its name and tag are the same either way. */
+@Composable
+private fun BarItem(e: BarEntry, labelSp: Float?, modifier: Modifier) {
     val t = CirisTheme.tokens
     Column(
-        modifier = Modifier
-            .weight(1f)
+        modifier = modifier
             .clip(CirisShape.card)
-            .testableClickable(tag, label) { onClick() }
-            .padding(vertical = 4.dp)
-            .alpha(if (on) 1f else 0.55f),
+            .testableClickable(e.tag, e.label) { e.onClick() }
+            .semantics(mergeDescendants = true) { contentDescription = e.label }
+            .padding(vertical = 4.dp, horizontal = BAR_ITEM_PAD)
+            .alpha(if (e.on) 1f else 0.55f),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Glyph(glyph, tint = if (on) t.brand else t.ink, size = 21.dp)
-        Text(
-            label,
-            fontSize = 10.sp, lineHeight = 12.sp,
-            color = if (on) t.brand else t.ink,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-            style = CirisTheme.type.label.copy(letterSpacing = 0.sp),
-        )
+        Glyph(e.glyph, tint = if (e.on) t.brand else t.ink, size = 21.dp)
+        if (labelSp != null) BarText(e, labelSp)
     }
 }
 

@@ -4533,6 +4533,7 @@ mobile.setup_join_new_instead	client	client	literal	-	-	-	-
 mobile.setup_join_now	client	client	literal	-	-	-	-
 mobile.setup_join_title	client	client	literal	-	-	-	-
 mobile.setup_missing_api_key	client	client	dynamic	-	-	-	-
+mobile.setup_missing_base_url	client	client	dynamic	-	-	-	-
 mobile.setup_missing_choose	client	client	dynamic	-	-	-	-
 mobile.setup_missing_contact	client	client	dynamic	-	-	-	-
 mobile.setup_missing_hosted_token	client	client	dynamic	-	-	-	-
