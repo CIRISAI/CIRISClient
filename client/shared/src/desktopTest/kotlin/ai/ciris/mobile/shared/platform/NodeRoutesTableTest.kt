@@ -187,6 +187,7 @@ class NodeRoutesTableTest {
                 "/v1/agent/conditions" to suspend { client.getAgentConditions(); Unit },
                 "/v1/setup/status" to suspend { client.getSetupStatus(); Unit },
                 "/v1/system/llm/status" to suspend { client.getLlmBusStatus(); Unit },
+                "/v1/agent/verify-status" to suspend { client.setClientMode(ai.ciris.mobile.shared.models.ClientMode.AGENT); client.getVerifyStatus(); Unit },
             )
             assertEquals(NodeRoutes.TABLE.toSet(), calls.keys, "every row of the table is driven, and only those")
             val missed = mutableListOf<String>()
