@@ -1160,6 +1160,7 @@
     "call_camera_off": "कैमरा बंद",
     "call_camera_on": "कैमरा चालू",
     "call_rejoin": "फिर से शामिल हों",
+    "call_cannot_reach_others": "यह डिवाइस इस कॉल में मौजूद अन्य लोगों तक नहीं पहुँच सकता।",
     "call_share": "स्क्रीन शेयर करें",
     "call_share_stop": "शेयर करना बंद करें",
     "call_share_starting": "शेयर करना शुरू हो रहा है…",

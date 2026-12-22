@@ -4532,6 +4532,7 @@
     "call_camera_off": "Cámara desactivada",
     "call_camera_on": "Cámara activada",
     "call_rejoin": "Volver a unirte",
+    "call_cannot_reach_others": "Este dispositivo no puede comunicarse con los demás en esta llamada.",
     "call_share": "Compartir pantalla",
     "call_share_stop": "Dejar de compartir",
     "call_share_starting": "Empezando a compartir…",

@@ -4454,6 +4454,7 @@
     "call_camera_off": "Camera tắt",
     "call_camera_on": "Camera bật",
     "call_rejoin": "Tham gia lại",
+    "call_cannot_reach_others": "Thiết bị này không thể kết nối tới những người khác trong cuộc gọi này.",
     "call_share": "Chia sẻ màn hình",
     "call_share_stop": "Dừng chia sẻ",
     "call_share_starting": "Đang bắt đầu chia sẻ…",

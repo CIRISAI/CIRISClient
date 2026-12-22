@@ -4341,6 +4341,7 @@
     "call_camera_off": "กล้องปิด",
     "call_camera_on": "กล้องเปิด",
     "call_rejoin": "เข้าร่วมใหม่",
+    "call_cannot_reach_others": "อุปกรณ์นี้ไม่สามารถติดต่อผู้อื่นในการโทรนี้ได้",
     "call_share": "แชร์หน้าจอ",
     "call_share_stop": "หยุดแชร์",
     "call_share_starting": "กำลังเริ่มแชร์…",

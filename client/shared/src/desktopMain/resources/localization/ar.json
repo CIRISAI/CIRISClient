@@ -1105,6 +1105,7 @@
     "call_camera_off": "الكاميرا متوقفة",
     "call_camera_on": "الكاميرا مفعّلة",
     "call_rejoin": "أعد الانضمام",
+    "call_cannot_reach_others": "لا يمكن لهذا الجهاز الوصول إلى الآخرين في هذه المكالمة.",
     "call_share": "مشاركة الشاشة",
     "call_share_stop": "إيقاف المشاركة",
     "call_share_starting": "جارٍ بدء المشاركة…",

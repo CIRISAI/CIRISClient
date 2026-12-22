@@ -1170,6 +1170,7 @@
     "call_camera_off": "카메라 꺼짐",
     "call_camera_on": "카메라 켜짐",
     "call_rejoin": "다시 참여하기",
+    "call_cannot_reach_others": "이 기기는 이 통화 중인 다른 사람들과 연결할 수 없습니다.",
     "call_share": "화면 공유",
     "call_share_stop": "공유 중지",
     "call_share_starting": "공유를 시작하는 중…",

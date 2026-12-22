@@ -4361,6 +4361,7 @@
     "call_camera_off": "摄像头已关闭",
     "call_camera_on": "摄像头已开启",
     "call_rejoin": "重新加入",
+    "call_cannot_reach_others": "本设备无法连接到此通话中的其他人。",
     "call_share": "共享屏幕",
     "call_share_stop": "停止共享",
     "call_share_starting": "正在开始共享……",

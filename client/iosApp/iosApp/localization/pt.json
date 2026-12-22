@@ -4492,6 +4492,7 @@
     "call_camera_off": "Câmera desligada",
     "call_camera_on": "Câmera ligada",
     "call_rejoin": "Entrar de novo",
+    "call_cannot_reach_others": "Este dispositivo não consegue alcançar as outras pessoas nesta chamada.",
     "call_share": "Compartilhar tela",
     "call_share_stop": "Parar de compartilhar",
     "call_share_starting": "Iniciando o compartilhamento…",

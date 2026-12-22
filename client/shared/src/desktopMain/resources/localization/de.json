@@ -3206,6 +3206,7 @@
     "call_camera_off": "Kamera aus",
     "call_camera_on": "Kamera an",
     "call_rejoin": "Wieder beitreten",
+    "call_cannot_reach_others": "Dieses Gerät kann die anderen in diesem Anruf nicht erreichen.",
     "call_share": "Bildschirm teilen",
     "call_share_stop": "Freigabe beenden",
     "call_share_starting": "Freigabe wird gestartet…",

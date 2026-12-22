@@ -4784,6 +4784,7 @@
     "call_camera_off": "Fotocamera spenta",
     "call_camera_on": "Fotocamera accesa",
     "call_rejoin": "Rientra",
+    "call_cannot_reach_others": "Questo dispositivo non riesce a raggiungere gli altri in questa chiamata.",
     "call_share": "Condividi schermo",
     "call_share_stop": "Interrompi condivisione",
     "call_share_starting": "Avvio della condivisione…",

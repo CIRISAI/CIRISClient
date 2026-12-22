@@ -1896,6 +1896,7 @@
     "call_camera_off": "Caméra désactivée",
     "call_camera_on": "Caméra activée",
     "call_rejoin": "Rejoindre",
+    "call_cannot_reach_others": "Cet appareil ne peut pas joindre les autres personnes de cet appel.",
     "call_share": "Partager l'écran",
     "call_share_stop": "Arrêter le partage",
     "call_share_starting": "Démarrage du partage…",

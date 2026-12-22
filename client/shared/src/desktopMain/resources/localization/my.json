@@ -1604,6 +1604,7 @@
     "call_camera_off": "ကင်မရာ ပိတ်ထားသည်",
     "call_camera_on": "ကင်မရာ ဖွင့်ထားသည်",
     "call_rejoin": "ပြန်ပါဝင်ပါ",
+    "call_cannot_reach_others": "ဤစက်သည် ဤခေါ်ဆိုမှုရှိ အခြားသူများကို ဆက်သွယ်၍ မရပါ။",
     "call_share": "စခရင် မျှဝေပါ",
     "call_share_stop": "မျှဝေခြင်း ရပ်ပါ",
     "call_share_starting": "မျှဝေရန် စတင်နေသည်…",

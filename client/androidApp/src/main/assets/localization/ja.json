@@ -4769,6 +4769,7 @@
     "data_erase_fact_erased": "このデバイス上で {hash} の下に記録されたすべてのトレースと、そのモデル呼び出し。検知結果はそのリンクを失います。",
     "child_safety_subject_unresolved": "これが誰のステータスかを特定できませんでした：応答がありませんでした。代わりにステータスは表示されません。",
     "call_rejoin": "再参加",
+    "call_cannot_reach_others": "このデバイスは、この通話の他の人に接続できません。",
     "call_share": "画面を共有",
     "call_share_stop": "共有を停止",
     "call_share_starting": "共有を開始しています…",
