@@ -1,0 +1,258 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-049",
+ "surface": "federation_queue",
+ "registry_draft": 7,
+ "distinct_states": 8,
+ "context": [],
+ "locals": {},
+ "reads": {
+  "snapshot": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "figures",
+      "denied"
+     ]
+    },
+    "depth": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "plane": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "answered or (not snapshot.depth and not snapshot.plane)"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/federation/metrics"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "answered": "snapshot.answer = figures",
+  "has": "snapshot = ok and snapshot.answer = figures"
+ },
+ "writes": {},
+ "drawn": [
+  {
+   "id": "page",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_federation_queue_page"
+   }
+  },
+  {
+   "id": "snapshot",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "snapshot"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_federation_queue_snapshot",
+    "idle": "state_federation_queue_snapshot__idle",
+    "loading": "state_federation_queue_snapshot__loading",
+    "error": "state_federation_queue_snapshot__error",
+    "refused": "state_federation_queue_snapshot__refused",
+    "populated": "state_federation_queue_snapshot__populated"
+   },
+   "states": {
+    "idle": "snapshot = idle",
+    "loading": "snapshot = pending",
+    "error": "snapshot = failed",
+    "refused": "snapshot = ok and snapshot.answer = denied",
+    "populated": "has"
+   }
+  },
+  {
+   "id": "depth",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "snapshot"
+   },
+   "per": null,
+   "present": "has",
+   "tags": {
+    "root": "stat_federation_queue_depth"
+   },
+   "shown": "has and snapshot.depth",
+   "sent": "snapshot.depth"
+  },
+  {
+   "id": "sent",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "snapshot"
+   },
+   "per": null,
+   "present": "has",
+   "tags": {
+    "root": "stat_federation_queue_sent"
+   },
+   "shown": "has",
+   "sent": null
+  },
+  {
+   "id": "received",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "snapshot"
+   },
+   "per": null,
+   "present": "has",
+   "tags": {
+    "root": "stat_federation_queue_received"
+   },
+   "shown": "has",
+   "sent": null
+  },
+  {
+   "id": "replication",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "snapshot"
+   },
+   "per": null,
+   "present": "has",
+   "tags": {
+    "root": "card_federation_queue_replication"
+   }
+  },
+  {
+   "id": "not_reported",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "snapshot"
+   },
+   "per": null,
+   "present": "has and not snapshot.plane",
+   "tags": {
+    "root": "txt_federation_queue_not_reported"
+   }
+  },
+  {
+   "id": "carriage",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "snapshot"
+   },
+   "per": null,
+   "present": "has and snapshot.plane",
+   "tags": {
+    "root": "chip_federation_queue_carriage"
+   }
+  },
+  {
+   "id": "receive",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "snapshot"
+   },
+   "per": null,
+   "present": "has and snapshot.plane",
+   "tags": {
+    "root": "chip_federation_queue_receive"
+   }
+  },
+  {
+   "id": "served",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "snapshot"
+   },
+   "per": null,
+   "present": "has and snapshot.plane",
+   "tags": {
+    "root": "stat_federation_queue_served"
+   },
+   "shown": "has and snapshot.plane",
+   "sent": "snapshot.plane"
+  },
+  {
+   "id": "applied",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "snapshot"
+   },
+   "per": null,
+   "present": "has and snapshot.plane",
+   "tags": {
+    "root": "stat_federation_queue_applied"
+   },
+   "shown": "has and snapshot.plane",
+   "sent": "snapshot.plane"
+  },
+  {
+   "id": "send_failures",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "snapshot"
+   },
+   "per": null,
+   "present": "has",
+   "tags": {
+    "root": "stat_federation_queue_send_failures"
+   },
+   "shown": "has",
+   "sent": null
+  },
+  {
+   "id": "verify_failures",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "snapshot"
+   },
+   "per": null,
+   "present": "has",
+   "tags": {
+    "root": "stat_federation_queue_verify_failures"
+   },
+   "shown": "has",
+   "sent": null
+  },
+  {
+   "id": "bytes_in",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "snapshot"
+   },
+   "per": null,
+   "present": "has",
+   "tags": {
+    "root": "stat_federation_queue_bytes_in"
+   },
+   "shown": "has",
+   "sent": null
+  },
+  {
+   "id": "bytes_out",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "snapshot"
+   },
+   "per": null,
+   "present": "has",
+   "tags": {
+    "root": "stat_federation_queue_bytes_out"
+   },
+   "shown": "has",
+   "sent": null
+  }
+ ]
+}

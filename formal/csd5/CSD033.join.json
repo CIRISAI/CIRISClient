@@ -1,0 +1,249 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-033",
+ "surface": "network_peers",
+ "registry_draft": 7,
+ "distinct_states": 514,
+ "context": [],
+ "locals": {
+  "filter": {
+   "type": "enum",
+   "values": [
+    "all",
+    "canonical",
+    "trusted",
+    "unknown",
+    "untrusted",
+    "blocked"
+   ],
+   "lives_while": null
+  },
+  "show_infra": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "adding": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "code": {
+   "type": "text",
+   "lives_while": "adding"
+  },
+  "add_error": {
+   "type": "enum",
+   "values": [
+    "none",
+    "refused",
+    "failed"
+   ],
+   "lives_while": "adding"
+  }
+ },
+ "reads": {
+  "peers": {
+   "of": [
+    "filter"
+   ],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "declined"
+     ]
+    },
+    "organic": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "canonical": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "peers.answer = listed or not (peers.organic or peers.canonical)"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/federation/peers"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "listed": "peers = ok and peers.answer = listed",
+  "has_rows": "peers = ok and peers.answer = listed and (peers.organic or (show_infra and peers.canonical))"
+ },
+ "writes": {
+  "add_peer": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "code"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "add_confirm",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_network_peers_add_confirm",
+      "fact_1": "sheet_network_peers_add_confirm__fact_1",
+      "fact_2": "sheet_network_peers_add_confirm__fact_2",
+      "fact_3": "sheet_network_peers_add_confirm__fact_3",
+      "note": "sheet_network_peers_add_confirm__note",
+      "confirm": "sheet_network_peers_add_confirm__confirm",
+      "cancel": "sheet_network_peers_add_confirm__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "adding",
+     "opened_by": [
+      {
+       "id": "add_submit",
+       "present": "adding",
+       "enabled": "code != blank",
+       "per": null,
+       "tags": {
+        "root": "btn_network_peers_add_submit"
+       }
+      }
+     ]
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/peers/add-from-code"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "page",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_network_peers_page"
+   }
+  },
+  {
+   "id": "filter",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "filter"
+   },
+   "per": null,
+   "present": "not adding",
+   "tags": {
+    "root": "opt_network_peers_filter.blocked"
+   }
+  },
+  {
+   "id": "show_infra",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "show_infra"
+   },
+   "per": null,
+   "present": "not adding",
+   "tags": {
+    "root": "opt_network_peers_show_infra.true"
+   }
+  },
+  {
+   "id": "list",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "peers"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_network_peers_list",
+    "idle": "state_network_peers_list__idle",
+    "loading": "state_network_peers_list__loading",
+    "error": "state_network_peers_list__error",
+    "refused": "state_network_peers_list__refused",
+    "empty": "state_network_peers_list__empty",
+    "populated": "state_network_peers_list__populated"
+   },
+   "states": {
+    "idle": "peers = idle",
+    "loading": "peers = pending",
+    "error": "peers = failed",
+    "refused": "peers = ok and peers.answer = declined",
+    "empty": "listed and not has_rows",
+    "populated": "has_rows"
+   }
+  },
+  {
+   "id": "peer",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "peers"
+   },
+   "per": "peer",
+   "present": "has_rows",
+   "tags": {
+    "root": "row_network_peers_peer.<peer>"
+   }
+  },
+  {
+   "id": "trust",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "peers"
+   },
+   "per": "peer",
+   "present": "has_rows",
+   "tags": {
+    "root": "chip_network_peers_trust.<peer>"
+   }
+  },
+  {
+   "id": "add_sheet",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "adding",
+   "tags": {
+    "root": "card_network_peers_add_sheet"
+   }
+  },
+  {
+   "id": "code",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "code"
+   },
+   "per": null,
+   "present": "adding",
+   "tags": {
+    "root": "input_network_peers_code"
+   }
+  },
+  {
+   "id": "add_error",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "adding and add_error != none",
+   "tags": {
+    "root": "txt_network_peers_add_error"
+   }
+  }
+ ]
+}

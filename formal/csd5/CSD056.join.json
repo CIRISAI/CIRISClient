@@ -1,0 +1,355 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-056",
+ "surface": "billing",
+ "registry_draft": 7,
+ "distinct_states": 2581,
+ "context": [],
+ "locals": {
+  "purchase_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "declined",
+    "unknown"
+   ],
+   "lives_while": null
+  },
+  "renew_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "refused",
+    "unknown"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "credits": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "balance",
+      "unlimited",
+      "expired",
+      "unavailable",
+      "stopped",
+      "declined",
+      "limited",
+      "not_here"
+     ],
+     "served_by": "agent"
+    },
+    "plan": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "credits.answer in [balance, unlimited] or not credits.plan",
+    "credits.answer != unlimited or credits.plan"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/api/billing/credits"
+   }
+  },
+  "tokens": {
+   "of": [],
+   "carries": {
+    "session": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "billing": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": "local"
+  },
+  "store": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "none"
+     ]
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "store.answer = listed or not store.rows"
+   ]
+  }
+ },
+ "previews": {},
+ "defs": {
+  "no_billing": "credits = ok and credits.answer = not_here",
+  "unlimited": "credits = ok and credits.answer = unlimited",
+  "has_balance": "credits = ok and credits.answer = balance",
+  "populated": "credits = ok and credits.answer in [balance, unlimited]",
+  "stale": "(credits = ok and credits.answer = expired) or (tokens = ok and tokens.billing)",
+  "session_dead": "tokens = ok and tokens.session",
+  "shop": "not no_billing and not unlimited and not (store = ok and store.answer = none)",
+  "has_packages": "store = ok and store.answer = listed and store.rows"
+ },
+ "writes": {
+  "purchase": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "store",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_billing_store",
+      "fact_1": "sheet_billing_store__fact_1",
+      "fact_2": "sheet_billing_store__fact_2",
+      "fact_3": "sheet_billing_store__fact_3",
+      "note": "sheet_billing_store__note",
+      "confirm": "sheet_billing_store__confirm",
+      "cancel": "sheet_billing_store__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "shop and has_packages",
+     "opened_by": [
+      {
+       "id": "buy",
+       "present": "shop and has_packages",
+       "enabled": null,
+       "per": "package",
+       "tags": {
+        "root": "btn_billing_buy.<package>"
+       }
+      }
+     ]
+    }
+   ],
+   "observed_by": "credits",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/api/billing/google-play/verify"
+   }
+  },
+  "renew": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "refresh_signin",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_billing_refresh_signin"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "stale",
+     "enabled": "renew != pending",
+     "per": null
+    }
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/auth/oauth/handoff"
+   },
+   "in_flight": true
+  }
+ },
+ "drawn": [
+  {
+   "id": "session_expired",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "tokens"
+   },
+   "per": null,
+   "present": "session_dead",
+   "tags": {
+    "root": "txt_billing_session_expired"
+   }
+  },
+  {
+   "id": "stale_line",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "stale",
+   "tags": {
+    "root": "txt_billing_stale_line"
+   }
+  },
+  {
+   "id": "waiting",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "renew"
+   },
+   "per": null,
+   "present": "stale and renew = pending",
+   "tags": {
+    "root": "txt_billing_waiting"
+   }
+  },
+  {
+   "id": "renew_outcome",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "renew_result in [refused, unknown]",
+   "tags": {
+    "root": "txt_billing_renew_outcome"
+   }
+  },
+  {
+   "id": "account",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "credits"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_billing_account",
+    "idle": "state_billing_account__idle",
+    "loading": "state_billing_account__loading",
+    "error": "state_billing_account__error",
+    "not_on_this_node": "state_billing_account__not_on_this_node",
+    "refused": "state_billing_account__refused",
+    "populated": "state_billing_account__populated"
+   },
+   "states": {
+    "idle": "credits = idle",
+    "loading": "credits = pending",
+    "error": "credits = failed",
+    "not_on_this_node": "no_billing",
+    "refused": "credits = ok and credits.answer in [expired, unavailable, stopped, declined, limited]",
+    "populated": "populated"
+   }
+  },
+  {
+   "id": "balance",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "credits"
+   },
+   "per": null,
+   "present": "has_balance",
+   "tags": {
+    "root": "stat_billing_balance"
+   },
+   "shown": "has_balance",
+   "sent": null
+  },
+  {
+   "id": "free_uses",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "credits"
+   },
+   "per": null,
+   "present": "has_balance",
+   "tags": {
+    "root": "stat_billing_free_uses"
+   },
+   "shown": "has_balance",
+   "sent": null
+  },
+  {
+   "id": "plan",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "credits"
+   },
+   "per": null,
+   "present": "populated and credits.plan",
+   "tags": {
+    "root": "txt_billing_plan"
+   }
+  },
+  {
+   "id": "packages",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "store"
+   },
+   "per": null,
+   "present": "shop",
+   "tags": {
+    "root": "state_billing_packages",
+    "idle": "state_billing_packages__idle",
+    "loading": "state_billing_packages__loading",
+    "error": "state_billing_packages__error",
+    "empty": "state_billing_packages__empty",
+    "populated": "state_billing_packages__populated"
+   },
+   "states": {
+    "idle": "store = idle",
+    "loading": "store = pending",
+    "error": "store = failed",
+    "empty": "store = ok and store.answer = listed and not store.rows",
+    "populated": "has_packages"
+   }
+  },
+  {
+   "id": "package",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "store"
+   },
+   "per": "package",
+   "present": "shop and has_packages",
+   "tags": {
+    "root": "row_billing_package.<package>"
+   }
+  },
+  {
+   "id": "purchase_outcome",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "purchase_result in [declined, unknown]",
+   "tags": {
+    "root": "txt_billing_purchase_outcome"
+   }
+  },
+  {
+   "id": "version",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_billing_version"
+   }
+  }
+ ]
+}
