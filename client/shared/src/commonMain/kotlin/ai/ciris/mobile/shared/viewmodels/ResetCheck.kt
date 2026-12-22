@@ -73,7 +73,7 @@ private data class PendingCheck(val kind: String, val session: String? = null, v
  * Kept with the storage's plain `save` / `get` / `delete`, never with `saveApiKey` / `getApiKey`: those are the
  * person's AI key, and on a desktop they read and rewrite the key's line in the home's `.env`. Through them this
  * record read the AI key as its own value, did not recognise it, and cleared it (found on a live-provider leg of
- * the 0.6.19 pair run, before any release). `ResetCheckStoreDesktopTest` holds both halves.
+ * the 0.7.0 pair run, before any release). `ResetCheckStoreDesktopTest` holds both halves.
  */
 interface ResetCheckStore {
     suspend fun load(): String?

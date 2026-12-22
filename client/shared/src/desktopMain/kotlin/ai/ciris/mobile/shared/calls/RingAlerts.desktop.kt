@@ -19,12 +19,27 @@ internal interface PcmOut {
  * its own. Not the call speaker: that one is opened for a call's voices and mixes on the
  * interface's clock, and a ring has to sound before there is a call.
  */
-internal class DesktopRingSound(private val open: () -> PcmOut? = ::defaultLine) : RingSound {
-    private var thread: Thread? = null
+internal class DesktopRingSound(
+    /** What is written: the ring's pattern, or a test's silence on the real line. */
+    private val bytes: (at: Long, count: Int) -> ByteArray = RingPattern::bytes,
+    private val open: () -> PcmOut? = ::defaultLine,
+) : RingSound {
+    /**
+     * One ring: its thread and the flag that ends it. The flag is what stops the ring; the
+     * interrupt only hurries it. The real line's `write` waits inside the JDK
+     * (`DirectAudioDevice`: `lock.wait` under `catch (InterruptedException) {}`), which takes
+     * an interrupt and clears it, and a ring spends nearly all its time in that wait. With
+     * the interrupt as the only signal, a ring told to stop there kept sounding through the
+     * call that had been answered (a field call on 0.6.18, Linux).
+     */
+    private class Ring(val thread: Thread, val on: java.util.concurrent.atomic.AtomicBoolean)
+
+    private var ring: Ring? = null
 
     @Synchronized override fun start() {
-        if (thread?.isAlive == true) return
-        thread = Thread({
+        if (ring?.on?.get() == true && ring?.thread?.isAlive == true) return
+        val on = java.util.concurrent.atomic.AtomicBoolean(true)
+        val thread = Thread({
             val out = runCatching { open() }.getOrNull()
             if (out == null) {
                 PlatformLogger.w(TAG, "[ring] no output line: the banner rings without a sound")
@@ -32,8 +47,8 @@ internal class DesktopRingSound(private val open: () -> PcmOut? = ::defaultLine)
             }
             var at = 0L
             try {
-                while (!Thread.currentThread().isInterrupted) {
-                    out.write(RingPattern.bytes(at, CHUNK))
+                while (on.get()) {
+                    out.write(bytes(at, CHUNK))
                     at += CHUNK
                 }
             } catch (_: InterruptedException) {
@@ -42,12 +57,16 @@ internal class DesktopRingSound(private val open: () -> PcmOut? = ::defaultLine)
             } finally {
                 runCatching { out.close() }
             }
-        }, "ciris-ring").apply { isDaemon = true; start() }
+        }, "ciris-ring").apply { isDaemon = true }
+        ring = Ring(thread, on)
+        thread.start()
     }
 
     @Synchronized override fun stop() {
-        thread?.interrupt()
-        thread = null
+        val r = ring ?: return
+        ring = null
+        r.on.set(false)
+        r.thread.interrupt()
     }
 
     companion object {
@@ -55,7 +74,7 @@ internal class DesktopRingSound(private val open: () -> PcmOut? = ::defaultLine)
         /** 20 ms: the ring stops within one of these. */
         const val CHUNK = RingPattern.SAMPLE_RATE / 50
 
-        private fun defaultLine(): PcmOut? {
+        internal fun defaultLine(): PcmOut? {
             val format = AudioFormat(RingPattern.SAMPLE_RATE.toFloat(), 16, 1, true, false)
             val line: SourceDataLine = AudioSystem.getSourceDataLine(format)
             // A fifth of a second of buffer: enough not to stutter, short enough to stop at once.
@@ -64,7 +83,6 @@ internal class DesktopRingSound(private val open: () -> PcmOut? = ::defaultLine)
             return object : PcmOut {
                 override fun write(bytes: ByteArray) {
                     line.write(bytes, 0, bytes.size)
-                    if (Thread.interrupted()) throw InterruptedException()
                 }
                 override fun close() {
                     line.stop(); line.flush(); line.close()

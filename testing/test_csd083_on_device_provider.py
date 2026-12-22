@@ -13,7 +13,7 @@ answer (a server the person runs, no key typed) and, on a phone, the provider wi
 address no request reaches on a mock leg; the host's `--mock-llm` agent answers whatever the wizard wrote).
 
 A run whose model names a real provider (`openrouter:<id>`) takes "Another provider" on every device: the host's `facts`
-part answers it from HARNESS_MODEL (CIRISAgent's 0.6.19 runs stopped at the AI step, picking OpenAI on phones and a local
+part answers it from HARNESS_MODEL (CIRISAgent's 0.7.0 runs stopped at the AI step, picking OpenAI on phones and a local
 server on desktops). A provider that form cannot reach fails before any step, by name.
 """
 from __future__ import annotations
@@ -175,7 +175,7 @@ def test_the_plan_types_the_model_before_next(journey, answers, key):
     assert typed and nexts and typed[0] < nexts[0], labels
 
 
-# ─── A run's model names its provider (CIRISAgent's 0.6.19 runs: every leg stopped at the AI step) ─────────────────
+# ─── A run's model names its provider (CIRISAgent's 0.7.0 runs: every leg stopped at the AI step) ─────────────────
 
 @pytest.mark.parametrize("on_device", [False, True])
 def test_an_openrouter_run_takes_another_provider_on_every_device(journey, monkeypatch, on_device):

@@ -26,7 +26,7 @@ from ciris_harness import card_plan as cp
 KEY = "r1"   # the key a `per:` instance is drawn with
 #: What the app draws once a card's chain has LEFT for the signed-in shell (an act that leaves, pressed or done by the
 #: app itself, such as Apply's Open): the shell's stop, which its top bar draws in every destination
-#: (`NavTags.STOP_TAG`). It is what the first-run destinations' `ends_on:` waits for (client 0.6.19).
+#: (`NavTags.STOP_TAG`). It is what the first-run destinations' `ends_on:` waits for (client 0.7.0).
 SHELL_TAG = "btn_stop_everything"
 
 

@@ -325,7 +325,7 @@ private fun fitsAt(
 }
 
 /**
- * THE BAR MEASURES ITS LABELS (the client lead's ruling, 0.6.19; CIRISAgent run 50953197024 drew "AI assi…" at 320 dp and
+ * THE BAR MEASURES ITS LABELS (the client lead's ruling, 0.7.0; CIRISAgent run 50953197024 drew "AI assi…" at 320 dp and
  * "AI assist…" on an iPhone 17 Pro, and a fixed rule held on one machine's fonts and not on Linux CI's). With the real font
  * and each entry's real width: every label is drawn, all at one size, the largest from the theme's label size down to
  * [BAR_LABEL_FLOOR_SP] at which every one fits whole in two lines. When they do not all fit, only the open entry's label is
