@@ -178,3 +178,21 @@ data class DeleteApiResponse(
     val data: DeleteResponse? = null,
     val error: String? = null
 )
+
+/**
+ * What the destination form may send for [type]: only what its own fields show.
+ *
+ * The form keeps the credential and the header name in memory when the person changes the type, and it
+ * sent both whatever the type: after picking None, a credential typed for Bearer still went to the node,
+ * unseen (found in the CSD-030 review). None sends neither; Bearer and Basic send the credential and no
+ * header name; Header sends both. A blank is never sent.
+ */
+fun exportAuthFor(type: AuthType, value: String, header: String): Pair<String?, String?> {
+    val v = value.takeIf { it.isNotBlank() }
+    val h = header.takeIf { it.isNotBlank() }
+    return when (type) {
+        AuthType.NONE -> null to null
+        AuthType.BEARER, AuthType.BASIC -> v to null
+        AuthType.HEADER -> v to h
+    }
+}
