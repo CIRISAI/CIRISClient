@@ -287,8 +287,14 @@ class CIRISApiClient internal constructor(
     /** The assistant answered 404 at [AGENT_VERIFY_STATUS_PATH] (before CIRISAgent 3.1): read the node's own until the mode or the address changes. */
     private var agentVerifyStatusAbsent = false
 
+    /** The assistant has no [AGENT_CONFIG_PATH] (before CIRISAgent 3.1): its settings are read at [DEVICE_CONFIG_PATH] until the mode or the address changes. */
+    private var agentConfigAbsent = false
+
     override fun setClientMode(mode: ai.ciris.mobile.shared.models.ClientMode) {
-        if (clientMode != mode) agentVerifyStatusAbsent = false
+        if (clientMode != mode) {
+            agentVerifyStatusAbsent = false
+            agentConfigAbsent = false
+        }
         clientMode = mode
         logInfo("setClientMode", "API client gate set to $mode")
     }
@@ -317,7 +323,10 @@ class CIRISApiClient internal constructor(
         val method = "updateBaseUrl"
         val base = ai.ciris.mobile.shared.platform.NodeRoutes.baseFor(newUrl)
         logInfo(method, "Updating baseUrl from $baseUrl to $base (given $newUrl)")
-        if (base != baseUrl) agentVerifyStatusAbsent = false
+        if (base != baseUrl) {
+            agentVerifyStatusAbsent = false
+            agentConfigAbsent = false
+        }
         baseUrl = base
         // Recreate all SDK API instances with the new URL
         recreateApiInstances()
@@ -368,12 +377,6 @@ class CIRISApiClient internal constructor(
             jsonSerializer = jsonConfig
         )
         wiseAuthorityApi = WiseAuthorityApi(
-            baseUrl = baseUrl,
-            httpClientEngine = engine,
-            httpClientConfig = httpClientConfig,
-            jsonSerializer = jsonConfig
-        )
-        configApi = ConfigApi(
             baseUrl = baseUrl,
             httpClientEngine = engine,
             httpClientConfig = httpClientConfig,
@@ -451,6 +454,12 @@ class CIRISApiClient internal constructor(
 
         /** The node's own trust read: node-only, and the fallback for an assistant before 3.1. */
         const val SYSTEM_VERIFY_STATUS_PATH = "/v1/system/verify-status"
+
+        /** This device's own settings (the node's, CSD-023), and the fallback for an assistant before 3.1. */
+        const val DEVICE_CONFIG_PATH = "/v1/config"
+
+        /** The AI assistant's own settings, which the node passes on (CIRISAgent 3.1; the node serves [DEVICE_CONFIG_PATH] itself). */
+        const val AGENT_CONFIG_PATH = "/v1/agent/config"
 
         private const val TAG = "CIRISApiClient"
 
@@ -639,8 +648,8 @@ class CIRISApiClient internal constructor(
         // Mask token for logging (show first 8 and last 4 chars)
         private fun maskToken(token: String?): String {
             if (token == null) return "null"
-            if (token.length <= 16) return "***"
-            return "${token.take(8)}...${token.takeLast(4)}"
+            // The length only: any part of a token in a log that can be downloaded is a part given away.
+            return "<${token.length} chars>"
         }
     }
 
@@ -764,13 +773,6 @@ class CIRISApiClient internal constructor(
         jsonSerializer = jsonConfig
     )
 
-    private var configApi = ConfigApi(
-        baseUrl = this.baseUrl,
-        httpClientEngine = engine,
-        httpClientConfig = httpClientConfig,
-        jsonSerializer = jsonConfig
-    )
-
     private var consentApi = ConsentApi(
         baseUrl = this.baseUrl,
         httpClientEngine = engine,
@@ -825,7 +827,6 @@ class CIRISApiClient internal constructor(
             telemetryApi.setBearerToken(token)
             billingApi.setBearerToken(token)
             wiseAuthorityApi.setBearerToken(token)
-            configApi.setBearerToken(token)
             consentApi.setBearerToken(token)
             auditApi.setBearerToken(token)
             memoryApi.setBearerToken(token)
@@ -10552,7 +10553,7 @@ class CIRISApiClient internal constructor(
     suspend fun pollNodeAuthStatus(deviceCode: String, portalUrl: String): NodeAuthPollResult {
         val method = "pollNodeAuthStatus"
         logInfo(method, "========== POLL START ==========")
-        logInfo(method, "deviceCode: ${deviceCode.take(16)}...")
+        logInfo(method, "deviceCode: ${deviceCode.length} chars")
         logInfo(method, "portalUrl: $portalUrl")
         val fullUrl = "$LOCAL_NODE_URL/v1/setup/connect-node/status"
         logInfo(method, "Full URL: $fullUrl")
@@ -10580,7 +10581,8 @@ class CIRISApiClient internal constructor(
                 // not, and the waiting poll retries it (SetupViewModel).
                 throw DeviceAuthRefused(DeviceAuthWire.refusalReason(root) ?: "Poll failed: HTTP ${response.status}")
             }
-            logInfo(method, "Response body (first 500 chars): ${bodyText.take(500)}")
+            // The answer itself is never logged: a completed poll carries what the device is given.
+            logInfo(method, "Response body: ${bodyText.length} chars")
             val result = DeviceAuthWire.parsePoll(root ?: throw DeviceAuthRefused("Invalid response format"))
             logInfo(method, "Parsed response: status=${result.status}, template=${result.template}, error=${result.error}")
             logInfo(method, "========== POLL END (returning result) ==========")
@@ -10804,7 +10806,7 @@ class CIRISApiClient internal constructor(
             backupApiKeySet = false,
         )
         logDebug(method, "Fetching current LLM configuration")
-        logDebug(method, "Auth header: ${authHeader()}")
+        logDebug(method, "Auth header present: ${authHeader() != null}")
 
         return try {
             // Use manual HTTP request since generated SDK doesn't include auth for this endpoint
@@ -12063,21 +12065,94 @@ class CIRISApiClient internal constructor(
     // ===== Config API =====
 
     /**
-     * `GET /v1/config` — from the agent OR the node, whose shapes differ
-     * ([parseConfigListBody], CSD-023). [host] defaults to the attached
-     * backend; Transport reads the node's radio keys at the node.
+     * THE one place a config path is decided, so no caller can aim at the wrong store (CSD-023).
+     *
+     * WHOSE SETTINGS. Every route goes to the node since 0.6.16, and the node serves `/v1/config` ITSELF (this
+     * device's own settings) and does not pass it on: a caller that meant the AI assistant's settings and wrote
+     * `/v1/config` got this device's. [ConfigScope.DEVICE] is always [DEVICE_CONFIG_PATH]. [ConfigScope.ASSISTANT]
+     * is [AGENT_CONFIG_PATH], which the node passes on (CIRISAgent 3.1), where the probed mode has an assistant;
+     * node-only, or an assistant that answered it does not have the route, reads [DEVICE_CONFIG_PATH]. A read and its
+     * write go through here, so a write lands where its read came from. [key] null is the list.
      */
-    suspend fun listConfigs(prefix: String? = null, host: String = baseUrl): ConfigListData {
-        val method = "listConfigs"
-        logInfo(method, "Listing configs, prefix=$prefix, host=$host")
+    internal fun configPath(scope: ConfigScope, key: String? = null): String {
+        val base = if (configAtAssistant(scope)) AGENT_CONFIG_PATH else DEVICE_CONFIG_PATH
+        return if (key == null) base else "$base/${key.encodeURLPathPart()}"
+    }
+
+    /** [configPath]'s decision: true when the request goes to [AGENT_CONFIG_PATH]. */
+    private fun configAtAssistant(scope: ConfigScope): Boolean =
+        scope == ConfigScope.ASSISTANT && !isNodeMode() && !agentConfigAbsent
+
+    /**
+     * One config request, sent where [configPath] says ([send] is told whether that is [AGENT_CONFIG_PATH], and writes
+     * the two URLs as literals so the route checker reads them). With [ConfigScope.ASSISTANT] the 404 of an assistant
+     * before 3.1 is learned once and the request is sent again at [DEVICE_CONFIG_PATH]. A 404 at a KEY may be the
+     * assistant's own "no such setting", so that 404 is taken as a missing route only when the list route 404s too
+     * (a list that exists never does). Before the mode is probed a refused READ falls back without being remembered,
+     * as the trust read does; a refused write never does (it would land in the other store).
+     */
+    private suspend fun configExchange(
+        client: io.ktor.client.HttpClient,
+        method: String,
+        scope: ConfigScope,
+        key: String?,
+        read: Boolean,
+        send: suspend (atAssistant: Boolean) -> io.ktor.client.statement.HttpResponse,
+    ): io.ktor.client.statement.HttpResponse {
+        if (!configAtAssistant(scope)) return send(false)
+        val first = send(true)
+        val routeMissing = first.status == HttpStatusCode.NotFound && (
+            key == null || client.get("$baseUrl$AGENT_CONFIG_PATH") {
+                authHeader()?.let { header("Authorization", it) }
+            }.status == HttpStatusCode.NotFound
+        )
+        return when {
+            routeMissing -> {
+                agentConfigAbsent = true
+                logInfo(method, "$AGENT_CONFIG_PATH: 404 (an assistant before 3.1); using $DEVICE_CONFIG_PATH, this device's settings")
+                send(false)
+            }
+            read && clientMode == null && !first.status.isSuccess() -> send(false)
+            else -> first
+        }
+    }
+
+    /**
+     * `GET /v1/config` at [host]: THIS DEVICE's settings (the node's; Config CSD-023 and Transport CSD-031 read them
+     * here). The node's and the assistant's shapes differ ([parseConfigListBody]). The AI assistant's settings are
+     * [listAssistantConfigs]. Each public function writes its own URLs, so the route checker reads which screen
+     * reaches which store; the sending and the parsing are shared.
+     */
+    suspend fun listConfigs(prefix: String? = null, host: String = baseUrl): ConfigListData =
+        configList("listConfigs", prefix) { c ->
+            c.get("$host$DEVICE_CONFIG_PATH") {
+                authHeader()?.let { header("Authorization", it) }
+                prefix?.let { parameter("prefix", it) }
+            }
+        }
+
+    /** The AI assistant's settings ([ConfigScope.ASSISTANT], [configPath]). No screen reads them today (CSD-023). */
+    suspend fun listAssistantConfigs(prefix: String? = null): ConfigListData =
+        configList("listAssistantConfigs", prefix) { c ->
+            configExchange(c, "listAssistantConfigs", ConfigScope.ASSISTANT, null, read = true) { atAssistant ->
+                c.get(if (atAssistant) "$baseUrl$AGENT_CONFIG_PATH" else "$baseUrl$DEVICE_CONFIG_PATH") {
+                    authHeader()?.let { header("Authorization", it) }
+                    prefix?.let { parameter("prefix", it) }
+                }
+            }
+        }
+
+    private suspend fun configList(
+        method: String,
+        prefix: String?,
+        send: suspend (io.ktor.client.HttpClient) -> io.ktor.client.statement.HttpResponse,
+    ): ConfigListData {
+        logInfo(method, "Listing configs, prefix=$prefix")
         val client = agentHttpClient {
             install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }
         }
         return try {
-            val response = client.get("$host/v1/config") {
-                authHeader()?.let { header("Authorization", it) }
-                prefix?.let { parameter("prefix", it) }
-            }
+            val response = send(client)
             if (!response.status.isSuccess()) {
                 logError(method, "API returned non-success status: ${response.status.value}")
                 throw RuntimeException("API error: HTTP ${response.status.value}")
@@ -12093,33 +12168,36 @@ class CIRISApiClient internal constructor(
         }
     }
 
+    /**
+     * One of the AI assistant's settings ([ConfigScope.ASSISTANT]: `GET /v1/agent/config/{key}`, or this device's
+     * `/v1/config/{key}` node-only or before CIRISAgent 3.1). No screen reads it today; the assistant's raw settings
+     * are reached through their own cards (LLM, adapters, interface), CSD-023.
+     */
     suspend fun getConfig(key: String): ConfigItemData {
         val method = "getConfig"
         logInfo(method, "Getting config: $key")
-
+        val client = agentHttpClient {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }
+        }
         return try {
-            val response = configApi.getConfigV1ConfigKeyGet(key, authHeader())
-            logDebug(method, "Response: status=${response.status}")
-
-            if (!response.success) {
-                logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+            val k = key.encodeURLPathPart()
+            val response = configExchange(client, method, ConfigScope.ASSISTANT, key, read = true) { atAssistant ->
+                client.get(if (atAssistant) "$baseUrl$AGENT_CONFIG_PATH/$k" else "$baseUrl$DEVICE_CONFIG_PATH/$k") {
+                    authHeader()?.let { header("Authorization", it) }
+                }
             }
-
-            val body = response.body()
-            val data = body.`data` ?: throw RuntimeException("API returned null data")
-            logInfo(method, "Config retrieved: key=${data.key}")
-
-            ConfigItemData(
-                key = data.key,
-                displayValue = data.`value`.toDisplayString(),
-                updatedAt = data.updatedAt,
-                updatedBy = data.updatedBy,
-                isSensitive = data.isSensitive ?: false
-            )
+            if (!response.status.isSuccess()) {
+                logError(method, "API returned non-success status: ${response.status.value}")
+                throw RuntimeException("API error: HTTP ${response.status.value}")
+            }
+            val item = parseConfigItemBody(key, response.bodyAsText())
+            logInfo(method, "Config retrieved: key=${item.key}")
+            item
         } catch (e: Exception) {
             logException(method, e, "key=$key")
             throw e
+        } finally {
+            client.close()
         }
     }
 
@@ -12127,18 +12205,44 @@ class CIRISApiClient internal constructor(
         updateConfig(key, JsonPrimitive(value), reason)
 
     /**
-     * `PUT /v1/config/{key}` with a TYPED value — the node reads booleans and
-     * integers without coercion — to the agent or the node, parsing either
-     * reply ([parseConfigItemBody], CSD-023 / CSD-031).
+     * `PUT /v1/config/{key}` at [host], THIS DEVICE's setting, with a TYPED value (the node reads booleans and
+     * integers without coercion), parsing either server's reply ([parseConfigItemBody], CSD-023 / CSD-031). The AI
+     * assistant's are written with [updateAssistantConfig].
      */
     suspend fun updateConfig(
         key: String,
         value: JsonElement,
         reason: String? = null,
         host: String = baseUrl,
+    ): ConfigItemData = configPut("updateConfig", key, value, reason) { c, body ->
+        c.put("$host$DEVICE_CONFIG_PATH/${key.encodeURLPathPart()}") {
+            authHeader()?.let { header("Authorization", it) }
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+    }
+
+    /** Write one of the AI assistant's settings where [getConfig] read it ([ConfigScope.ASSISTANT], [configPath]). */
+    suspend fun updateAssistantConfig(key: String, value: JsonElement, reason: String? = null): ConfigItemData =
+        configPut("updateAssistantConfig", key, value, reason) { c, body ->
+            val k = key.encodeURLPathPart()
+            configExchange(c, "updateAssistantConfig", ConfigScope.ASSISTANT, key, read = false) { atAssistant ->
+                c.put(if (atAssistant) "$baseUrl$AGENT_CONFIG_PATH/$k" else "$baseUrl$DEVICE_CONFIG_PATH/$k") {
+                    authHeader()?.let { header("Authorization", it) }
+                    contentType(ContentType.Application.Json)
+                    setBody(body)
+                }
+            }
+        }
+
+    private suspend fun configPut(
+        method: String,
+        key: String,
+        value: JsonElement,
+        reason: String?,
+        send: suspend (io.ktor.client.HttpClient, String) -> io.ktor.client.statement.HttpResponse,
     ): ConfigItemData {
-        val method = "updateConfig"
-        logInfo(method, "Updating config: $key at $host")
+        logInfo(method, "Updating config: $key")
         val client = agentHttpClient {
             install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }
         }
@@ -12146,12 +12250,8 @@ class CIRISApiClient internal constructor(
             val body = buildJsonObject {
                 put("value", value)
                 reason?.let { put("reason", JsonPrimitive(it)) }
-            }
-            val response = client.put("$host/v1/config/${key.encodeURLPathPart()}") {
-                authHeader()?.let { header("Authorization", it) }
-                contentType(ContentType.Application.Json)
-                setBody(body.toString())
-            }
+            }.toString()
+            val response = send(client, body)
             if (!response.status.isSuccess()) {
                 logError(method, "API returned non-success status: ${response.status.value}")
                 throw RuntimeException("API error: HTTP ${response.status.value}")
@@ -12167,7 +12267,7 @@ class CIRISApiClient internal constructor(
         }
     }
 
-    /** `DELETE /v1/config/{key}` at [host] — the node by default for This node › Config (CSD-023). */
+    /** `DELETE /v1/config/{key}` at [host]: THIS DEVICE's setting (This node › Config, CSD-023). */
     suspend fun deleteConfig(key: String, host: String = baseUrl) {
         val method = "deleteConfig"
         logInfo(method, "Deleting config: $key at $host")
@@ -12175,7 +12275,7 @@ class CIRISApiClient internal constructor(
             install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }
         }
         try {
-            val response = client.delete("$host/v1/config/${key.encodeURLPathPart()}") {
+            val response = client.delete("$host$DEVICE_CONFIG_PATH/${key.encodeURLPathPart()}") {
                 authHeader()?.let { header("Authorization", it) }
             }
             if (!response.status.isSuccess()) {

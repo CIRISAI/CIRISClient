@@ -66,6 +66,17 @@ owner: CIRISClient
   code: 'the bundle has no string under that id, so only The node refused (HTTP 501) is drawn'
   where: client/shared/src/desktopMain/resources/localization/en.json
   open_until: 'erasure_not_in_62'
+- id: lens-identifier-from-this-device
+  card: 'with an AI assistant, the erase field is pre-filled with the AI assistant''s trace id, from its own answer to the lens identifier'
+  code: 'a node before 0.7.6 answers GET /v1/my-data/lens-identifier itself with this device''s record (CIRISServer passes it on to the AI assistant from 0.7.6). The client pre-fills the field only from a record carrying federation_consents, which only the AI assistant''s does; with an AI assistant and a record without it, it pre-fills nothing, draws txt_erase_agent_id_unread (the AI assistant''s id could not be read from this device; the person types it), and never sends an erase for the device''s id (erasePrefill, refusedId). Open until 0.7.6 is the floor'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DataErasure.kt
+  open_while: 'ErasePrefill\(assistantIdUnread = true'
+  owner: CIRISServer
+- id: reset-reaches-this-device-only
+  card: 'with an AI assistant, Reset and Wipe say what they cleared, the AI assistant''s own data included'
+  code: 'Reset and Wipe call POST /v1/system/data/reset-account and /wipe-signing-key at the node (NodeRoutes), which answers them itself. Whether the AI assistant''s own data is cleared with this device''s is not shown by the client'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'client\.post\("\$baseUrl/v1/system/data/reset-account"\)'
 - id: canonical-servers
   card: 'the canonical set is the seats of the bundle in force; a fresh 0.6 node holds none, and the read answers an empty list'
   code: 'setup reads GET /v1/accord/canonical/servers and throws when it names no server'
@@ -851,12 +862,15 @@ not reach them.
   `auth.signed_request_awaits_persist` before it, for a signed request.
 * *Reset and wipe.* `POST /v1/system/data/reset-account` and
   `/wipe-signing-key` are mounted (`src/system_data.rs`), same owner gate, same
-  answers.
+  answers. The node answers both itself, with or without an AI assistant;
+  whether the AI assistant's own data is cleared is not shown by the client
+  (`reset-reaches-this-device-only`).
 * *The lens identifier.* On the node, `GET /v1/my-data/lens-identifier` answers a
   fixed record: `agent_id_hash` (the first 16 hex digits of the SHA-256 of the
   node's key id), `agent_id`, `consent_given: false`, and nulls and zeros for the
-  rest ("a node sends no CIRISLens traces"). The agent's answer, on a build with
-  one, is the one the front door gives.
+  rest ("a node sends no CIRISLens traces"). Before 0.7.6 the node answers this
+  path itself with an AI assistant too, so the client pre-fills nothing from a
+  record without `federation_consents` (`lens-identifier-from-this-device`).
 * *Agent-only routes.* `accord-settings`, `lens-traces`, the adapters route and
   the verification routes are the agent's; the agent owner said nothing about
   their 0.6 shapes, so the card keeps their 0.5 shapes and asks (§6 O5).
@@ -882,7 +896,7 @@ After the peer gap closes, these strings lose their reader on edition 2: `mobile
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the pseudonymous trace id | `GET /v1/my-data/lens-identifier` | **CIRISAgent** (`routes/my_data.py:379`) and CIRISServer (`src/system_data.rs:387`) | live on both. The node's own answer is a fixed record (`agent_id_hash`, `agent_id`, `consent_given: false`, nulls and zeros); on a build with an agent the front door gives the agent's. **0.6-branch agent:** its answer carries `federation_consents` `{capture, stance, analyze, aligned}` (§2.2); this card reads `agent_id_hash` only |
+| the pseudonymous trace id | `GET /v1/my-data/lens-identifier` | **CIRISAgent** (`routes/my_data.py:379`) and CIRISServer (`src/system_data.rs:387`) | live on both. The node's own answer is a fixed record (`agent_id_hash`, `agent_id`, `consent_given: false`, nulls and zeros). Every route goes to the node since 0.6.16; a node before 0.7.6 answers this path itself, and from 0.7.6 it passes it on to the AI assistant. The client pre-fills the erase field only from a record carrying `federation_consents` (the AI assistant's); with an AI assistant and a record without it, it says the AI assistant's id could not be read from this device, the person types it, and the device's id is never sent (`lens-identifier-from-this-device`). **0.6-branch agent:** its answer carries `federation_consents` `{capture, stance, analyze, aligned}` (§2.2); this card reads `agent_id_hash` only |
 | accord sharing settings + counters | `GET /v1/my-data/accord-settings` | **CIRISAgent only** (`routes/my_data.py:610`) | agent-only — no `accord-settings` route in CIRISServer `src/*.rs` on 0.5.217 or on 0.6 (`eb88049b`). Without an agent the card says so (`data_accord_not_on_this_node`) instead of drawing "Enable" over a read nobody got. 0.6-branch agent: shape not stated (§6 O5) |
 | the sharing switch — **this card OWNS the write** | **0.5.x:** `PUT /v1/my-data/accord-settings` `{consent_given}` (`switch_consent` → `updateAccordConsent`). **Edition 2:** `POST` (grant) / `DELETE` (revoke) `/v1/self/consent/capacity-analysis` on the node, owner session (§2.2) | **CIRISAgent only** (`routes/my_data.py:753`) on 0.5.x; **CIRISServer** (`src/capacity_consent.rs`) on edition 2 | 0.5.x: live. Edition 2: the stance **is not called yet** (`sharing-switch-writes-agent`, `capture-switch-missing`, §2.3); `switch_consent` writes capture (`PUT /v1/config/traces.capture`, §2.2). On the committed 0.6 agent that `PUT` answers 409 `capture_switch_is_node_config` when it carries `consent_given`; capture is the node's `traces.capture` (§2.2: `PUT /v1/config/traces.capture`; the agent side provisional (CIRISAgent), not yet run on a node). This card is the one door: it is the card that reads the setting back, and Manage Consent's traces switch (CSD-053) and Add Federation ID's step 4 (CSD-086) link here (`btn_open_data_sharing`, `txt_fedid_traces_elsewhere`). One act, one door |
 | `getTraceCapture` — whether traces are captured, edition 2 | `GET /v1/config/traces.capture` → entry `{key, value, version, updated_by, scope, previous_version}`; 404 is off | CIRISServer | called — `viewmodels/DataManagementViewModel.kt` (owner session; no answer or another status is *not known*, §2.2) |
@@ -904,7 +918,7 @@ After the peer gap closes, these strings lose their reader on edition 2: `mobile
 | peers / peering state | `GET /v1/federation/peers` | CIRISServer | live — `src/federation_peers.rs`, mounted on 0.6. The screen reads the first peer whose `canonical` is true, to draw its trust; on 0.6 the node holds a canonical only by a verified conferral, so a fresh node names none. That row goes on edition 2 (`community-peer-rows-on-edition-2`) |
 | grant federation consent | `GET /v1/accord/canonical/servers` (`src/accord_provision.rs`, mounted on the loopback router), then `POST /v1/federation/consent` (owner-gated) — `authorFederationConsent`, `CIRISApiClient.kt` | CIRISServer | live on 0.5.x. (`/v1/accord/canonical-servers`, with a hyphen, 404s.) **0.6: both routes are mounted (the first on loopback), the first answers `{servers: []}` on a fresh node** (persist 62 holds a server canonical only by a verified conferral; "empty on a fresh node" is not observed), so the call finds no peer and throws; the route can also answer 500 `{error}`; the agent no longer grants trace sharing there, so the call has no purpose on edition 2. On v62 the canonical set is the seats of the genesis bundle in force; who this step consents to follows the bundle (O1) |
 | erase the account | `POST /v1/system/data/reset-account` | CIRISServer | live — `src/system_data.rs:379`, owner + `CapabilityVerb::Wipe`, non-delegable. Mounted on 0.6, same gate |
-| erase the signing key | `POST /v1/system/data/wipe-signing-key` | CIRISServer | live — `src/system_data.rs:383`, same gate; mounted on 0.6. Both of these go to `baseUrl`, the front door: the node's route on a node-only install, the agent's on an agent build (the route checker attributes them to the agent for that reason) |
+| erase the signing key | `POST /v1/system/data/wipe-signing-key` | CIRISServer | live — `src/system_data.rs:383`, same gate; mounted on 0.6. Both of these go to `baseUrl`, which is the node on every install since 0.6.16, and the node answers them itself. Whether the AI assistant's own data is cleared with this device's is not shown by the client (`reset-reaches-this-device-only`). The route checker attributes them to the agent because the agent serves the same paths |
 | which node is about to be wiped | `GET /v1/federation/node-code` → `key_id` (public, unauthenticated) | CIRISServer (`src/federation_nodecode.rs:92`) | live, mounted on 0.6; **called BEFORE** reset-account / wipe-signing-key (`wipeTarget`) — after a key wipe the key_id is gone. A failed read leaves the identity unknown and nothing is matched by key |
 | after a reset or a wipe: forget that node on this device | — (client-local: `auth/WipedNode.kt` `forgetWipedNode`) | CIRISClient | live. The server clears the node's home, never the app's secure storage; on success the VM deletes the stored + live session token and drops the switcher profile(s) pinned to the wiped key_id (a reset keeps them, token cleared — the key survived). By identity, not URL: another node at the same address stays. Touches no user-chosen file (a USB node-list or fed-ID backup) |
 | after a reset or a wipe: stop the runtime | `POST /v1/system/local-shutdown`, then `GET /v1/system/health` | CIRISAgent | live; **not this card's act** — reached through `onResetSetup` (CIRISApp's `Screen.DataManagement` arm): on desktop the app asks the runtime to shut down and polls its health before Startup relaunches it. Cited here because the route checker's closure follows the arm; the card itself never calls either |

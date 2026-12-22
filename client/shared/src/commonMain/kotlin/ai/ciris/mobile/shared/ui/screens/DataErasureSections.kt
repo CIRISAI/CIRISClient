@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import ai.ciris.mobile.shared.platform.testable
 import androidx.compose.ui.unit.dp
 
 /**
@@ -50,9 +51,10 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun NodeTraceErasureSection(
     controller: DataErasureController,
-    /** The attached agent's trace id, or null on a node-only build — the node's own id files no traces. */
-    prefillAgentIdHash: String?,
+    /** What the field may hold before the person types ([erasePrefill]): the AI assistant's id only from its own record. */
+    prefill: ai.ciris.mobile.shared.viewmodels.ErasePrefill,
 ) {
+    val prefillAgentIdHash = prefill.id
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     val state by controller.traceErasure.collectAsState()
@@ -84,6 +86,15 @@ fun NodeTraceErasureSection(
             tone = Tone.DIM,
             tag = "data_erase_self_blocked",
         )
+        if (prefill.assistantIdUnread) {
+            Text(
+                localizedString("mobile.data_erase_agent_id_unread"),
+                style = type.body,
+                color = t.dim,
+                modifier = Modifier.testable("txt_erase_agent_id_unread", localizedString("mobile.data_erase_agent_id_unread")),
+            )
+            Spacer(Modifier.height(8.dp))
+        }
         FieldRow(
             label = localizedString("mobile.data_erase_agent_id_label"),
             gloss = if (!prefillAgentIdHash.isNullOrBlank() && agentIdHash == prefillAgentIdHash) {
@@ -117,8 +128,8 @@ fun NodeTraceErasureSection(
         CirisButton(
             label = localizedString("mobile.data_erase_button"),
             tag = "btn_erase_traces",
-            onClick = { if (controller.canErase(agentIdHash, reason)) confirming = true },
-            enabled = controller.canErase(agentIdHash, reason),
+            onClick = { if (controller.canErase(agentIdHash, reason, prefill.refusedId)) confirming = true },
+            enabled = controller.canErase(agentIdHash, reason, prefill.refusedId),
             danger = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -145,7 +156,7 @@ fun NodeTraceErasureSection(
             confirmLabel = localizedString("mobile.data_erase_confirm_button"),
             onConfirm = {
                 confirming = false
-                controller.eraseAgentTraces(agentIdHash, reason)
+                controller.eraseAgentTraces(agentIdHash, reason, prefill.refusedId)
             },
             onDismiss = { confirming = false },
             destructive = true,

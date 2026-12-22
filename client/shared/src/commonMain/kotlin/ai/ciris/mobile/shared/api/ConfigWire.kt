@@ -33,6 +33,40 @@ import kotlinx.serialization.json.longOrNull
 
 private val lenient = Json { ignoreUnknownKeys = true; isLenient = true }
 
+/** Whose settings a config call means; [CIRISApiClient.configPath] turns it into a path (CSD-023). */
+enum class ConfigScope {
+    /** This device's own settings (the node's): Config, Transport, the capture switch. Always `/v1/config`. */
+    DEVICE,
+
+    /** The AI assistant's own: `/v1/agent/config`, passed on by the node (CIRISAgent 3.1); `/v1/config` without one. */
+    ASSISTANT,
+}
+
+/**
+ * Words in a key that say its value is a secret or a credential. Generous on purpose: masking a plain value costs a
+ * press of Show; drawing a secret in clear cannot be undone.
+ */
+private val SENSITIVE_KEY_WORDS = listOf(
+    "key", "secret", "token", "passw", "passphrase", "credential", "auth", "private", "seed", "mnemonic",
+    "bearer", "cookie", "session", "salt", "signing", "cert", "recovery", "webhook", "dsn", "jwt", "oauth",
+)
+
+/** Short words matched only as a whole part of the key (`pin`, not `spinner`). */
+private val SENSITIVE_KEY_PARTS = setOf("pin", "otp", "pw", "pwd", "pat", "sig", "psk", "hmac")
+
+/** True when [key]'s name says its value is secret, whatever the server said. */
+fun configKeyLooksSensitive(key: String): Boolean {
+    val k = key.lowercase()
+    if (SENSITIVE_KEY_WORDS.any { it in k }) return true
+    return k.split('.', '_', '-', '/', ':', ' ').any { it in SENSITIVE_KEY_PARTS }
+}
+
+/**
+ * Is [key]'s value drawn masked? The server's `is_sensitive` when it sent one; when it sent none (the node's
+ * `ConfigEntry` has no such member: pending (CIRISServer)) the key's name decides ([configKeyLooksSensitive]).
+ */
+fun configMasked(key: String, isSensitive: Boolean?): Boolean = isSensitive ?: configKeyLooksSensitive(key)
+
 private fun JsonObject.str(key: String): String? =
     (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
@@ -74,7 +108,8 @@ private fun itemFrom(key: String, obj: JsonObject): ConfigItemData {
         displayValue = configDisplay(raw),
         updatedAt = obj.str("updated_at"),
         updatedBy = obj.str("updated_by") ?: "",
-        isSensitive = (obj["is_sensitive"] as? JsonPrimitive)?.booleanOrNull ?: false,
+        // Absent is not false: the node sends no `is_sensitive`, and [configMasked] then reads the key's name.
+        isSensitive = (obj["is_sensitive"] as? JsonPrimitive)?.booleanOrNull,
         rawValue = raw,
         editValue = configEditText(raw),
     )
