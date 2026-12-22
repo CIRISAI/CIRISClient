@@ -37,7 +37,17 @@
       "bad_request": "A holder key and exactly one key location (a USB key or a seed) are needed.",
       "wrong_key": "The key on the token is not the holder you chose. Nothing was signed.",
       "sign_failed": "The token did not sign. Nothing was drafted."
-    }
+    },
+    "owner_session_required": "Only this device's owner can see what's waiting for them. Sign in as the owner.",
+    "delegate_may_not_act": "This sign-in acts for the owner, and that doesn't include seeing what's waiting for them. The owner has to sign in themselves.",
+    "canonical_no_head": "This device has no single trust root in force, so there's nothing to add to.",
+    "canonical_unknown": "This device holds no such pending trust root.",
+    "canonical_unavailable": "This device can't read the trust root right now. Try again shortly.",
+    "canonical_bad_request": "That proposal couldn't be read. Nothing was sent.",
+    "canonical_not_a_holder": "That key isn't a holder of the trust root in force.",
+    "canonical_not_this_proposal": "That signature is over a different proposal. Nothing was sent.",
+    "canonical_refused": "The trust root's rules don't allow this proposal. Nothing changed.",
+    "canonical_seat_refused": "One of the servers to add has a record that isn't valid. Nothing changed."
   },
   "adapters": {
     "navigation": {
@@ -371,7 +381,8 @@
       "ambiguous_name": "That login name belongs to more than one account on this device, so signing in with it would be a guess. Use your account id instead, or ask this device's owner to resolve the duplicate.",
       "invalid_credentials": "invalid credentials",
       "no_password_set": "no password set for this account",
-      "store_unavailable": "This device could not read its identity store, so sign-in could not be completed. This is a problem with this device, not with your account."
+      "store_unavailable": "This device could not read its identity store, so sign-in could not be completed. This is a problem with this device, not with your account.",
+      "body_invalid": "The sign-in couldn't be read, so you're not signed in. Try again."
     },
     "not_signed_in": "You are not signed in. Sign in as this device's owner, then try again.",
     "not_the_owner": "You are signed in, but not as this device's owner. This act needs the owner account (full access).",
@@ -426,7 +437,8 @@
     },
     "session": {
       "invalid_token": "not a session token this node minted — nothing to log out",
-      "missing_bearer": "missing or malformed bearer token"
+      "missing_bearer": "missing or malformed bearer token",
+      "inactive": "Your sign-in has ended. Sign in again."
     },
     "session_expired": "Your session is no longer valid. Sign in again to continue.",
     "owner_login": {
@@ -458,6 +470,9 @@
       "session_invalid": "invalid or expired session",
       "store_unavailable": "This device can't keep a sign-in right now (its sealed session store is not open).",
       "unknown": "This device is no longer kept signed in. Sign in again."
+    },
+    "owner_hint": {
+      "store_unavailable": "This device couldn't read who owns it right now. Try again shortly."
     }
   },
   "owner_requests": {
@@ -521,7 +536,8 @@
     "password_not_forwarded": "a password is set only on the device it is typed on; claiming another device needs none — the signed owner-binding is the proof, and the owner signs in there with their federation ID",
     "signer_unavailable": "Your identity couldn't be opened to sign the claim.",
     "target_refused": "The other device refused the claim.",
-    "target_unreachable": "The other device couldn't be reached. Make sure it's on and reachable, then try again."
+    "target_unreachable": "The other device couldn't be reached. Make sure it's on and reachable, then try again.",
+    "key_record_missing": "This device holds your key but not the record that goes with it, so it can't be claimed with that key yet. Connect to the internet and try again, or restore the key from your backup."
   },
   "common_back": "Back",
   "common_cancel": "Cancel",
@@ -5179,7 +5195,12 @@
     "graph_legend_partnership": "Partnership / delegation — you hand a duty TO an AI assistant (or a trusted person).",
     "graph_legend_consent": "Consent — a scoped, revocable data flow from one point to another.",
     "graph_legend_trust": "Trust — delegated authority over a whole domain (e.g. medical, legal).",
-    "graph_legend_delegate_steward": "Delegate → AI assistant/person · Steward → device/community/child"
+    "graph_legend_delegate_steward": "Delegate → AI assistant/person · Steward → device/community/child",
+    "data_left_imported_skills": "Skills you imported into the AI assistant are still on this device.",
+    "data_left_skill_drafts": "Drafts of skills you were importing are still on this device.",
+    "data_left_assistant_signing_secret": "The secret the AI assistant signs its sign-ins with is still on this device.",
+    "data_left_assistant_keys": "The key the AI assistant protects its stored secrets with is still on this device.",
+    "data_left_assistant_folder_not_checked": "This device couldn't check the AI assistant's own folder, so something may still be there, possibly a key."
   },
   "moderation": {
     "ladder": {
@@ -6380,7 +6401,12 @@
     "not_a_seat": "This device isn't a counted seat in the current genesis.",
     "withdraw_failed": "This device couldn't withdraw its acceptance of that trust root.",
     "head_unknown": "This device has no trust bundle with that fingerprint in its history.",
-    "later_bundle_unconfirmed": "This device already has a trust bundle. To take a later one, confirm it."
+    "later_bundle_unconfirmed": "This device already has a trust bundle. To take a later one, confirm it.",
+    "accept_failed": "This device couldn't accept that trust root.",
+    "no_owner": "This device has no owner yet, so there is no one to accept a trust root for.",
+    "not_held": "This device doesn't hold that trust root, so it can't be accepted here.",
+    "not_in_force": "This device holds that trust root's records, but they aren't in force here yet, so it can't be accepted.",
+    "owner_pen_unavailable": "The owner's key can't be opened on this device. Accept the trust root on a device that holds it."
   },
   "upgrade_owner": {
     "already_owned": "This device already has an owner. An owner binding never moves an owned device to someone else.",
@@ -6984,7 +7010,8 @@
     "split_engine_awaits_persist": "This device can't sign for itself on a split home yet."
   },
   "self_identity": {
-    "alias_held": "This home already holds a key with that name."
+    "alias_held": "This home already holds a key with that name.",
+    "owner_unreadable": "This device couldn't read who owns it, so no key was made."
   },
   "server": {
     "not_in_0_6": "This isn't available in this version yet."
@@ -7029,7 +7056,10 @@
     "store_unavailable": "That name couldn't be saved right now. Try again."
   },
   "ceremony": {
-    "mesh_not_running": "This device isn't connected to the network yet. Try again in a moment."
+    "mesh_not_running": "This device isn't connected to the network yet. Try again in a moment.",
+    "owner_only": "Only this device's owner can do this. Sign in as the owner, or do it on the device itself.",
+    "no_plan": "The agreed plan was missing from this request, so nothing was drafted.",
+    "not_a_holder": "That key isn't a holder of the trust root in force."
   },
   "device": {
     "removal_unavailable": "This device can't work on removing a device right now. Try again in a moment.",
@@ -7042,5 +7072,49 @@
       "text": "Your AI assistant on this device is stopped. It stays stopped until its owner resumes it.",
       "not_resumed": "Your AI assistant was not resumed. Nothing changed."
     }
+  },
+  "self_manifest": {
+    "verified": "This version's files match the published record.",
+    "files_match_with_caches": "Every published file is unchanged. Python has also made its own working copies on this device ({caches}). They aren't in the published record, so they weren't checked.",
+    "files_differ": "Some of this version's files differ from the published record. Reinstall this version from its official source.",
+    "record_withdrawn": "This version's published record was withdrawn. Update to the latest version.",
+    "row_refused": "This version's record isn't accepted, so its files can't be checked. Updating to the latest version is recommended.",
+    "approval_refused": "The release approval for this version isn't accepted, so its files can't be checked. Updating to the latest version is recommended.",
+    "not_registered": "No published record of this version was found, so its files can't be checked. Nothing is known to be wrong.",
+    "nobody_asked_yet": "This device hasn't been able to ask for this version's record yet. It will try again by itself. Nothing is known to be wrong.",
+    "record_superseded": "The published record of this version was replaced, and the new one hasn't arrived here yet. This device will check again by itself. Nothing is known to be wrong.",
+    "row_waiting": "This version's record is still arriving. This device will check again by itself. Nothing is known to be wrong.",
+    "blob_not_held": "The list of this version's files is still arriving. This device will check again by itself. Nothing is known to be wrong.",
+    "approval_not_held": "The release approval for this version is still arriving. This device will check again by itself. Nothing is known to be wrong.",
+    "approval_waiting": "The release approval for this version is still being confirmed. This device will check again by itself. Nothing is known to be wrong.",
+    "store_unavailable": "This device couldn't read its own records just now. It will try again by itself. Nothing is known to be wrong.",
+    "not_checked_yet": "This device hasn't checked its files yet. It will do so by itself shortly. Nothing is known to be wrong.",
+    "cannot_compare_yet": "This version is on record as published. It can't compare its own files with that record yet.",
+    "install_folder_unreadable": "This version is on record as published, but this device couldn't read the folder it is installed in, so its files weren't compared. Nothing is known to be wrong.",
+    "files_unreadable": "This version is on record as published, but some of its files couldn't be read, so the comparison couldn't finish. Nothing else is known to be wrong.",
+    "record_unusable": "This version is on record as published, but that record can't be used to compare files. Nothing is known to be wrong with the files.",
+    "no_installed_tree": "This device couldn't find where it is installed, so its files can't be checked. Nothing is known to be wrong.",
+    "phone_app": "On phones the app store repackages the app, so its files can't be compared with the published record. Nothing is known to be wrong.",
+    "standalone_binary": "This kind of install can't be compared with a published record yet. Nothing is known to be wrong.",
+    "comparison_stopped": "This device started to compare its files and couldn't finish. Ask it to check again. Nothing is known to be wrong."
+  },
+  "system_data": {
+    "ownership_not_ended": "Your data here was erased, but your ownership of this device could not be ended, because your key isn't on it. Until you end it, this device may still show as yours. To end it, open CIRIS on a device that has your key, go to Me, then My devices, and release this device.",
+    "ownership_end_failed": "Nothing was erased. This device could not end your ownership of it, and erasing it now would leave it showing as yours. Try again. If it keeps failing, this device's log says why."
+  },
+  "proxy": {
+    "agent_not_answering": "The AI assistant on this device isn't answering right now.",
+    "agent_answer_not_passed": "The AI assistant answered, but this device couldn't pass the answer on."
+  },
+  "block": {
+    "inviter_refused": "You blocked the person who sent this invitation. Unblock them to accept it, or decline it.",
+    "refusal_undecided": "This device can't tell yet whether you blocked the person who sent this. Try again shortly.",
+    "refusal_unreadable": "This device couldn't check whether you blocked the person who sent this. Nothing was sent."
+  },
+  "peer": {
+    "block_self": "You can't block yourself.",
+    "block_malformed": "That block couldn't be made. Nothing changed.",
+    "block_store_unavailable": "This device couldn't save the block right now. Nothing changed.",
+    "trust_malformed": "That isn't a trust setting this device knows. Nothing changed."
   }
 }
