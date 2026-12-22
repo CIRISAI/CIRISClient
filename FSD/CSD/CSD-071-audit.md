@@ -632,12 +632,9 @@ an error (§2.1); back is the shell's, to More's rows.
   repeat or skip rows (read from source, not observed). CIRISAgent#1223 item 2
   (open) asked for the filters and named `total` as wrong; the filter half is
   answered at v3.0.13, the paging half is not filed. CIRISAgent decides.
-- `integrity_valid` is `True` by default (`routes/audit.py:66`) and only a
-  chain row sets it, from the warnings its read added (`:672-676`); a row the
-  graph or the file alone holds (`:142-151`, `:764-777`) is sent
-  `integrity_valid: true` with nothing checked. So decoding the field is not on its own the verification
-  gap `chain-shown-without-verification` asks for: a row would read as checked
-  when it was not (read from source; CIRISAgent, not filed).
+- The chain line is drawn without a verification the client can see: an open
+  row shows the start of `hash_chain`, and the client neither decodes a
+  verdict for it nor asks for one (gap `chain-shown-without-verification`).
 - `integrity_valid` / `integrity_warnings` (per-entry tamper evidence) are sent
   on every row and are not in the generated model;
   `GET /v1/audit/entries/{id}?verify=true` is uncalled. The per-entry
