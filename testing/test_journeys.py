@@ -329,7 +329,7 @@ def _assistant_item_drawn(shell: str | None = None, frame: str | None = None) ->
     m = re.search(r'internal const val ASSISTANT_TAG = "(\w+)"', shell)
     if not m:
         return set()
-    bar = frame[frame.index("private fun BottomBar("):frame.index("private fun RowScope.BarItem(")]
+    bar = frame[frame.index("private fun BottomBar("):frame.index("fun RowScope.BarItem(")]
     rail = frame[frame.index("private fun Rail("):frame.index("private fun RailItem(")]
     drawn = all(re.search(r"Item\(GlyphName\.\w+, [^\n]*ASSISTANT_TAG", part) for part in (bar, rail))
     return {m.group(1)} if drawn else set()
