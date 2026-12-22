@@ -15,6 +15,8 @@ actual fun getPlatform(): Platform = Platform.IOS
 
 actual fun isMacDesktop(): Boolean = false
 
+actual fun isWindowsDesktop(): Boolean = false
+
 /**
  * iOS implementation of platform logging.
  */

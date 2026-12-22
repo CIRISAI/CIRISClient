@@ -175,6 +175,8 @@ class AuditViewModel(
                         hashChain = entry.hashChain,
                         signature = entry.signature,
                         storageSources = entry.storageSources,
+                        integrity = ai.ciris.mobile.shared.ui.screens.auditIntegrity(entry.integrityValid, entries.integrityChecked),
+                        integrityWarnings = entry.integrityWarnings,
                         contextJson = formatContextJson(entry.context),
                         ponderQuestions = ponderQuestions,
                         toolName = toolName,
