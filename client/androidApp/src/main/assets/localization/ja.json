@@ -1408,6 +1408,7 @@
     "setup_missing_hosted_token": "CIRISがAIアシスタントを実行できるよう、再度サインインしてください。",
     "setup_missing_llm_provider": "プロバイダーを選択してください。",
     "setup_missing_api_key": "続けるにはキーを追加してください。",
+    "setup_missing_base_url": "続けるにはプロバイダーのアドレスを追加してください。",
     "setup_missing_model": "AIアシスタントが使用するモデルを入力するか、プロバイダーの一覧から選択してください。",
     "setup_secure_eyebrow": "セキュリティ",
     "setup_secure_title": "このデバイスを自分専用に保つ",

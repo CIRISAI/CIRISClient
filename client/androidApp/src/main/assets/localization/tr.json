@@ -1317,6 +1317,7 @@
     "setup_missing_hosted_token": "CIRIS'in asistanınızı çalıştırabilmesi için tekrar oturum açın.",
     "setup_missing_llm_provider": "Bir sağlayıcı seçin.",
     "setup_missing_api_key": "Devam etmek için anahtarınızı ekleyin.",
+    "setup_missing_base_url": "Devam etmek için sağlayıcının adresini ekleyin.",
     "setup_missing_model": "Yapay zeka asistanının kullanacağı modeli yazın veya sağlayıcının listesinden birini seçin.",
     "setup_secure_eyebrow": "Güvenli",
     "setup_secure_title": "Bu cihazı kendinize ait tutun",

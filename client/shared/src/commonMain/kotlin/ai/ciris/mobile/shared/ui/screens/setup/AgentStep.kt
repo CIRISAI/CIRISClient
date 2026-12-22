@@ -30,6 +30,7 @@ import ai.ciris.mobile.shared.viewmodels.LLM_CHECK_MARGIN_S
 import ai.ciris.mobile.shared.viewmodels.HOSTED_BOUND_S
 import ai.ciris.mobile.shared.viewmodels.LlmCheckReason
 import ai.ciris.mobile.shared.viewmodels.LlmMode
+import ai.ciris.mobile.shared.viewmodels.OTHER_PROVIDER_ID
 import ai.ciris.mobile.shared.viewmodels.ON_DEVICE_INFERENCE_ENABLED
 import ai.ciris.mobile.shared.viewmodels.ON_DEVICE_NOT_YET
 import ai.ciris.mobile.shared.viewmodels.ReadStatus
@@ -102,6 +103,13 @@ internal fun providerOptions(
         else -> ChoiceOption(id, names[id] ?: id)
     }
 } + ChoiceOption(OTHER, text("mobile.setup_agent_other_provider"))
+
+/**
+ * "Another provider" picked (CSD-083 `other_provider`): the agent's `other`, unless a provider behind it is already chosen
+ * (a chip), which stays.
+ */
+internal fun anotherProvider(llm: LlmAnswers, top: List<String>): LlmAnswers =
+    if (llm.provider.isBlank() || llm.provider in top) llm.withProvider(OTHER_PROVIDER_ID) else llm.copy(mode = LlmMode.OWN)
 
 /**
  * The provider answers after [member] is picked, or null when the pick is refused: the model on this device while it
@@ -203,7 +211,9 @@ private fun OwnProvider(s: SetupUiState, env: SetupEnv) {
         onSelect = { k ->
             if (k == OTHER) {
                 more = true
-                vm.edit { c -> c.copy(agent = c.agent.copy(llm = c.agent.llm.copy(mode = LlmMode.OWN, provider = ""))) }
+                // "Another provider" is itself an answer: the agent's `other`, an endpoint the person names, so the key,
+                // address and model are drawn at once (CSD-083 `other_provider`). A chip beside it picks a named one.
+                vm.edit { c -> c.copy(agent = c.agent.copy(llm = anotherProvider(c.agent.llm, top))) }
             } else {
                 // A disabled answer is never picked (L5): the part refuses the press, and so does this.
                 if (pickProvider(llm, k, top) == null) return@Choice
@@ -238,16 +248,20 @@ private fun OwnProvider(s: SetupUiState, env: SetupEnv) {
             hint = localizedString("mobile.setup_agent_key_hint"),
         )
     }
-    if (llm.provider in NEEDS_URL) {
+    // "Another provider" asks in screen order, one field at a time: the key, then its address, then the model (CSD-083
+    // `agent_base_url`, `agent_model`); the provider's list is read at that address. Every other provider draws its fields at once.
+    val addressDrawn = !llm.needsBaseUrl || llm.apiKey.isNotEmpty()
+    val modelDrawn = !llm.needsBaseUrl || (addressDrawn && llm.baseUrl.isNotEmpty())
+    if (llm.provider in NEEDS_URL && addressDrawn) {
         Field(
             tag = SetupTags.BASE_URL,
             label = localizedString("mobile.setup_agent_base_url"),
             value = llm.baseUrl,
             onValueChange = { v -> vm.edit { c -> c.copy(agent = c.agent.copy(llm = c.agent.llm.copy(baseUrl = v.trim()))) } },
-            optional = true,
+            optional = !llm.needsBaseUrl,
         )
     }
-    if (llm.provider != LOCAL_ON_DEVICE_PROVIDER_ID) {
+    if (llm.provider != LOCAL_ON_DEVICE_PROVIDER_ID && modelDrawn) {
         Field(
             tag = SetupTags.MODEL,
             label = localizedString("mobile.setup_agent_model"),
@@ -264,7 +278,7 @@ private fun OwnProvider(s: SetupUiState, env: SetupEnv) {
         delay(MODELS_READ_SETTLE_MS)
         vm.readProviderModels(listModels)
     }
-    ModelChoices(s, env)
+    if (modelDrawn) ModelChoices(s, env)
     val validate = env.sources.validateLlm ?: return
     Column {
         SecondaryLink(
