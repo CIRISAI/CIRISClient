@@ -67,16 +67,23 @@ fun notBack(kind: UnknownActKind, tail: List<String>, desktop: Boolean, remote: 
 @Serializable
 private data class PendingCheck(val kind: String, val session: String? = null, val message: String? = null)
 
-/** Where the due check is kept across a restart. [SecureStorage] by default: it holds the session from before. */
+/**
+ * Where the due check is kept across a restart. [SecureStorage] by default: it holds the session from before.
+ *
+ * Kept with the storage's plain `save` / `get` / `delete`, never with `saveApiKey` / `getApiKey`: those are the
+ * person's AI key, and on a desktop they read and rewrite the key's line in the home's `.env`. Through them this
+ * record read the AI key as its own value, did not recognise it, and cleared it (found on a live-provider leg of
+ * the 0.6.19 pair run, before any release). `ResetCheckStoreDesktopTest` holds both halves.
+ */
 interface ResetCheckStore {
     suspend fun load(): String?
     suspend fun save(value: String?)
 }
 
 class SecureResetCheckStore(private val storage: SecureStorage) : ResetCheckStore {
-    override suspend fun load(): String? = storage.getApiKey(KEY).getOrNull()?.takeIf { it.isNotBlank() }
+    override suspend fun load(): String? = storage.get(KEY).getOrNull()?.takeIf { it.isNotBlank() }
     override suspend fun save(value: String?) {
-        storage.saveApiKey(KEY, value ?: "")
+        if (value.isNullOrBlank()) storage.delete(KEY) else storage.save(KEY, value)
     }
 
     private companion object {
@@ -105,6 +112,20 @@ class ResetCheck(
     }
 
     suspend fun disarm() = store.save(null)
+
+    /**
+     * Run [block] and keep the due check through it. The app's own erase of what it holds for a home clears the
+     * place this record is kept (on a desktop, the home's Preferences node), and that erase runs after the node
+     * answered and before the restart: without this the check would never be due on the start it is for.
+     */
+    suspend fun <T> keepAcross(block: suspend () -> T): T {
+        val raw = runCatching { store.load() }.getOrNull()
+        try {
+            return block()
+        } finally {
+            if (raw != null) runCatching { store.save(raw) }
+        }
+    }
 
     /** The act whose check is due, or null: the start that finds the node not answering says it did not come back. */
     suspend fun dueKind(): UnknownActKind? = due()?.first

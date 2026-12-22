@@ -5927,10 +5927,14 @@ fun CIRISApp(
                                 if (alive) url else null
                             }
 
-                            val wiped = withContext(Dispatchers.Default) {
-                                ai.ciris.mobile.shared.platform.wipeLocalData(
-                                    declaredHome,
-                                )
+                            // The check that is due after the restart is kept through the erase, which clears
+                            // the place it is stored.
+                            val wiped = dataManagementViewModel.resetCheck.keepAcross {
+                                withContext(Dispatchers.Default) {
+                                    ai.ciris.mobile.shared.platform.wipeLocalData(
+                                        declaredHome,
+                                    )
+                                }
                             }
                             platformLog(TAG, "[INFO][onResetSetup] wipeLocalData -> $wiped")
 
