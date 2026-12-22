@@ -4760,6 +4760,7 @@
     "setup_missing_hosted_token": "请重新登录，以便 CIRIS 可以运行您的 AI 助手。",
     "setup_missing_llm_provider": "请选择一个提供商。",
     "setup_missing_api_key": "请添加您的密钥以继续。",
+    "setup_missing_base_url": "请添加提供商的地址以继续。",
     "setup_missing_model": "请输入 AI 助手将使用的模型，或从提供方的列表中选择一个。",
     "setup_secure_eyebrow": "安全",
     "setup_secure_title": "保持此设备归您所有",

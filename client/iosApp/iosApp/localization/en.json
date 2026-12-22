@@ -4883,6 +4883,7 @@
     "setup_missing_hosted_token": "Sign in again so CIRIS can run your AI assistant.",
     "setup_missing_llm_provider": "Choose a provider.",
     "setup_missing_api_key": "Add your key to continue.",
+    "setup_missing_base_url": "Add the provider's address to continue.",
     "setup_missing_model": "Type the model the AI assistant will use, or pick one from the provider's list.",
     "setup_secure_eyebrow": "Secure",
     "setup_secure_title": "Keep this device yours",

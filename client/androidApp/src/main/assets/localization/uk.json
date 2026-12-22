@@ -1124,6 +1124,7 @@
     "setup_missing_hosted_token": "Увійдіть знову, щоб CIRIS міг запустити вашого AI-асистента.",
     "setup_missing_llm_provider": "Оберіть постачальника.",
     "setup_missing_api_key": "Додайте свій ключ, щоб продовжити.",
+    "setup_missing_base_url": "Додайте адресу постачальника, щоб продовжити.",
     "setup_missing_model": "Введіть модель, яку використовуватиме AI-асистент, або виберіть одну зі списку постачальника.",
     "setup_secure_eyebrow": "Безпека",
     "setup_secure_title": "Зберегти цей пристрій вашим",

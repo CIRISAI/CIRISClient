@@ -1459,6 +1459,7 @@
     "setup_missing_hosted_token": "Melden Sie sich erneut an, damit CIRIS Ihren KI-Assistenten ausführen kann.",
     "setup_missing_llm_provider": "Wählen Sie einen Anbieter.",
     "setup_missing_api_key": "Fügen Sie Ihren Schlüssel hinzu, um fortzufahren.",
+    "setup_missing_base_url": "Fügen Sie die Adresse des Anbieters hinzu, um fortzufahren.",
     "setup_missing_model": "Geben Sie das Modell ein, das der KI-Assistent verwenden wird, oder wählen Sie eines aus der Liste des Anbieters.",
     "setup_secure_eyebrow": "Sicherheit",
     "setup_secure_title": "So bleibt dieses Gerät Ihres",

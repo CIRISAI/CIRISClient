@@ -263,6 +263,7 @@ internal val AGENT_ORDER = listOf(
     SetupAnswer.HOSTED_NEEDS_TOKEN,
     SetupAnswer.LLM_PROVIDER,
     SetupAnswer.LLM_API_KEY,
+    SetupAnswer.LLM_BASE_URL,
     SetupAnswer.LLM_MODEL,
 )
 
@@ -279,6 +280,7 @@ internal fun missingTag(a: SetupAnswer, s: SetupUiState): String = when (a) {
     SetupAnswer.LLM_MODE, SetupAnswer.HOSTED_NEEDS_TOKEN -> if (s.hostedAiOffered) SetupTags.MODE else SetupTags.LLM_PROVIDER
     SetupAnswer.LLM_PROVIDER -> SetupTags.LLM_PROVIDER
     SetupAnswer.LLM_API_KEY -> SetupTags.API_KEY
+    SetupAnswer.LLM_BASE_URL -> SetupTags.BASE_URL
     SetupAnswer.LLM_MODEL -> SetupTags.MODEL
 }
 
@@ -299,6 +301,7 @@ internal fun missingKey(a: SetupAnswer): String = if (a == SetupAnswer.ADULT_REQ
     SetupAnswer.HOSTED_NEEDS_TOKEN -> "hosted_token"
     SetupAnswer.LLM_PROVIDER -> "llm_provider"
     SetupAnswer.LLM_API_KEY -> "api_key"
+    SetupAnswer.LLM_BASE_URL -> "base_url"
     SetupAnswer.LLM_MODEL -> "model"
 }
 
