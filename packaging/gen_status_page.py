@@ -17,8 +17,8 @@ THREE FACTS, NEVER ONE TICK. For each card the page shows, side by side and neve
   2. Cases with a test: the cases the card declares (packaging/csd5/cases.json) and how many a test claims with a
      `csd-case:` marker, counted the way check_csd_cases.py counts them, and checked against the uncovered baseline:
      the two readings must agree, card by card, or the build fails.
-  3. Passed on a real device, per platform: the latest harness result that exercised one of the card's flows (or
-     drove the card in the card runner's first run), from docs/status/runs.json, with the run it came from. No record
+  3. Passed in a run against a real server, per platform: the latest harness result that exercised one of the card's
+     flows (or     drove the card in the card runner's first run), from docs/status/runs.json, with the run it came from. No record
      is "not run". A flow under testing/flows/drafts does not run, so it never has a result here.
 
 WHERE A CARD SITS is CSD-149's placement map (§2.7), read by `testing.gate.nav_map.shell_card`, the same reader the
@@ -77,6 +77,16 @@ PLATFORM_IDS = tuple(p for p, _ in PLATFORMS)
 #: The verdicts a harness record can give a row (ciris_harness.suite.GENERIC): `unimplemented` is a skip, not a pass.
 VERDICTS = ("pass", "fail", "error", "unimplemented")
 WORST = {"fail": 3, "error": 2, "unimplemented": 1, "pass": 0}
+
+#: Where a leg ran, as its record shows it (`leg_host`). The five-platform legs are CI machines: desktop runners, an
+#: Android emulator, an iOS simulator. "physical device" is only ever a record's own word for it (a `device_kind` of
+#: `physical`, which no harness record carries today); it is never inferred.
+LEG_HOSTS = ("CI runner", "Android emulator", "iOS simulator", "physical device", "not stated")
+#: A sentence on the page that says a pass happened on a real or physical device or phone. It is refused unless a
+#: recorded leg says a physical device ran it: these runs are not that, and the page must not read as if they were.
+DEVICE_WORDS = re.compile(r"\b(?:real|physical)\s+(?:devices?|phones?|hardware)\b", re.I)
+RAN_WORDS = re.compile(r"\b(?:pass(?:ed|es)?|ran|run|runs|tested|verified|works?)\b", re.I)
+NEGATION = re.compile(r"\b(?:not|no|nothing|never|none|neither)\b", re.I)
 
 #: In plain words, after CSD.md §1's table of stages.
 STAGE_WORDS = {
@@ -328,6 +338,8 @@ def load_runs(root: Path, flows: dict[str, dict], card_ids: set[str]) -> list[di
                 problems.append(f"{lw}: no sha256 of the record it was read from")
             if leg.get("verdict") not in VERDICTS:
                 problems.append(f"{lw}: verdict {leg.get('verdict')!r} is not one of {VERDICTS}")
+            if leg.get("host") not in LEG_HOSTS:
+                problems.append(f"{lw}: host {leg.get('host')!r} is not one of {LEG_HOSTS} (where the leg ran)")
             fr = leg.get("first_run")
             if fr is not None:
                 if fr.get("verdict") not in VERDICTS:
@@ -351,7 +363,8 @@ def proof(runs: list[dict], flows: dict[str, dict]) -> dict:
     latest: dict[tuple[str, str, str], dict] = {}     # (card, platform, check) -> {verdict, run, date, client}
     for r in runs:                                  # newest first: the first seen is the latest
         for plat, leg in r["legs"].items():
-            seen = {"run": r["run"], "url": r["url"], "date": r["date"], "client": leg.get("client", "")}
+            seen = {"run": r["run"], "url": r["url"], "date": r["date"], "client": leg.get("client", ""),
+                    "host": leg.get("host", "not stated")}
             for name, v in (leg.get("flows") or {}).items():
                 f = flows[name]
                 if f["runs"] == "draft":
@@ -436,7 +449,8 @@ def build(root: Path) -> dict:
                 continue
             newest = max(res, key=lambda r: r["date"])
             plat[p] = {"verdict": max((r["verdict"] for r in res), key=WORST.__getitem__), "run": newest["run"],
-                       "url": newest["url"], "date": newest["date"], "checks": res, "not_run": missing}
+                       "url": newest["url"], "date": newest["date"], "host": newest["host"], "checks": res,
+                       "not_run": missing}
         title = c["title"]
         rows.append({"id": key, "title": _public(title), "file": (roster.CSD_DIR / c["file"]).as_posix(),
                      "group": places[key]["group"], "where": places[key]["where"], "stage": c["stage"],
@@ -474,7 +488,8 @@ def build(root: Path) -> dict:
         "runs": [{"run": r["run"], "url": r["url"], "date": r["date"], "event": r.get("event", ""),
                   "spec": r.get("spec", ""),
                   "legs": {p: {"verdict": leg["verdict"], "client": leg.get("client", ""),
-                               "server": leg.get("server", "")} for p, leg in sorted(r["legs"].items())}}
+                               "server": leg.get("server", ""), "host": leg.get("host", "not stated")}
+                           for p, leg in sorted(r["legs"].items())}}
                  for r in runs],
         "languages": read_languages(root),
         "cards": rows,
@@ -508,10 +523,30 @@ def render_page(doc: dict) -> str:
     return PAGE_HTML.replace("/*DATA*/null", data)
 
 
+def device_claims(page: str) -> list[str]:
+    """Sentences of the page (its HTML and its script's strings) that say a pass happened on a real or physical
+    device. A sentence that negates it ("nothing ran on a physical phone") is not a claim, and neither is anything in
+    the section that lists what the page does not show (every line there is a disclaimer)."""
+    page = re.sub(r'<section id="not-shown">.*?</section>', " ", page, flags=re.S)
+    text = re.sub(r"<[^>]+>", " ", page.split('<script id="status-data"')[0] + page.split("</script>", 1)[-1])
+    out = []
+    for s in re.split(r"[.!?;:`\n]|\$\{", text):
+        if DEVICE_WORDS.search(s) and RAN_WORDS.search(s) and not NEGATION.search(s):
+            out.append(" ".join(s.split())[:160])
+    return out
+
+
 def outputs(root: Path, built: dict) -> dict[Path, str]:
     doc = build(root)
     doc = {"built": built, **doc}
-    return {STATUS_JSON: render_json(doc), PAGE: render_page(doc)}
+    page = render_page(doc)
+    physical = any(leg.get("host") == "physical device" for r in doc["runs"] for leg in r["legs"].values())
+    claims = device_claims(page)
+    if claims and not physical:
+        raise StatusError("the page says a run happened on a real or physical device, and no recorded leg ran on one "
+                          "(the legs are CI runners, an Android emulator and an iOS simulator):\n  "
+                          + "\n  ".join(claims))
+    return {STATUS_JSON: render_json(doc), PAGE: page}
 
 
 def committed_stamp(root: Path) -> dict | None:
@@ -563,6 +598,21 @@ def write(root: Path) -> int:
 # ─── ingest ──────────────────────────────────────────────────────────────────
 
 
+def leg_host(d: dict) -> str:
+    """Where a platform record's leg ran, from what the record itself says; "not stated" when it says nothing."""
+    if str(d.get("device_kind", "")).lower() == "physical":
+        return "physical device"
+    blob = json.dumps(d).lower()
+    kind = d.get("kind")
+    if kind == "desktop":
+        return "CI runner"
+    if kind == "android" and ("start-emulator" in blob or "emulator:" in blob):
+        return "Android emulator"
+    if kind == "ios" and ("iphonesimulator" in blob or "simulator:" in blob):
+        return "iOS simulator"
+    return "not stated"
+
+
 def read_records(rec_dir: Path, flows: dict[str, dict], card_ids: set[str]) -> tuple[dict[str, dict], str]:
     """(platform -> leg entry, the run spec's name), from a run's platform-<p>.json and first_run-<p>.json."""
     legs: dict[str, dict] = {}
@@ -582,6 +632,7 @@ def read_records(rec_dir: Path, flows: dict[str, dict], card_ids: set[str]) -> t
         spec = spec or Path(str((d.get("request") or {}).get("spec", "")).replace("\\", "/")).stem
         comps = d.get("components") or {}
         leg = {"record": f.name, "record_sha256": hashlib.sha256(raw).hexdigest(), "verdict": d.get("verdict"),
+               "host": leg_host(d),
                "started": d.get("started", ""), "client": (comps.get("client") or {}).get("version", ""),
                "server": (comps.get("server") or {}).get("version", ""), "flows": {}}
         for row in d.get("mode") or []:
@@ -721,6 +772,7 @@ def self_test() -> int:
         return {"runs": [{"run": 1, "url": f"https://github.com/{REPO}/actions/runs/1", "commit": "a" * 40,
                           "date": "2026-01-01T00:00:00Z", "event": "schedule", "spec": "five_platform",
                           "legs": {"linux": {"record_sha256": "b" * 64, "verdict": "pass", "client": "0.0.0",
+                                             "host": "CI runner",
                                              "first_run": {"verdict": "pass", "cards": ["CSD-083"]},
                                              "flows": {live[0]: "pass", live[1]: "fail", draft[0]: "pass"}}}}]}
 
@@ -774,6 +826,8 @@ def self_test() -> int:
             "is not one of"),
         "a run on a platform that is not one of the five": (
             lambda d: runs_edit(d, lambda leg, run: run["legs"].update({"beos": dict(leg)})), "is not one of"),
+        "a leg that does not say where it ran": (
+            lambda d: runs_edit(d, lambda leg, _: leg.pop("host")), "where the leg ran"),
         "a run with no url to the run": (lambda d: runs_edit(d, lambda _, run: run.update(url="x")), "must name one run"),
         "a flow file whose flow and card do not parse": (
             lambda d: (d / FLOWS / "broken.yaml").write_text("steps: []\n"), "no top-level `flow:`"),
@@ -824,6 +878,30 @@ def self_test() -> int:
         scrub, said = False, str(e)
     print(f"[self-test] a gap that names who ruled says the role: {'held' if scrub else 'NOT: ' + said[:200]}")
     ok &= scrub
+    # "passed on a real device" on the page, next to a pass, with no leg that a physical device ran: red, by name;
+    # the same words negated ("not physical phones") are not a claim; with a recorded physical leg, it is allowed
+    global PAGE_HTML
+    clean = PAGE_HTML
+    for what, words, legs_physical, want_red in (
+            ("the page saying a pass was on a real device", "<p>Passed on a real device.</p>", False, True),
+            ("the page saying it ran on physical phones", "<p>Every flow ran on physical phones.</p>", False, True),
+            ("the page saying the runs were not on physical phones", "<p>These are not physical phones.</p>", False,
+             False),
+            ("a real-device claim with a recorded physical leg", "<p>Passed on a real device.</p>", True, False)):
+        d = copy()
+        if legs_physical:
+            runs_edit(d, lambda leg, _: leg.update(host="physical device"))
+        PAGE_HTML = clean.replace("</main>", words + "</main>", 1)
+        try:
+            outputs(d, {"commit": "0" * 40, "date": "2026-01-01", "client_version": "0.0.0"})
+            red, said = False, ""
+        except StatusError as e:
+            red, said = True, str(e)
+        finally:
+            PAGE_HTML = clean
+        good = red == want_red and (not want_red or "real or physical device" in said)
+        print(f"[self-test] {what}: {('red, by name' if red else 'green')}{'' if good else '  <-- WRONG'}")
+        ok &= good
     # a stale page
     d = copy()
     (d / PAGE).write_text((d / PAGE).read_text().replace("</main>", "<p>edited by hand</p></main>", 1))
@@ -843,7 +921,8 @@ def self_test() -> int:
     rec = Path(tempfile.mkdtemp(prefix="status-records-"))
     flows = read_flows(d, {r["id"] for r in doc["cards"]})
     live = sorted(k for k, v in flows.items() if v["runs"] == "every leg")
-    leg = {"command": "platform", "platform": "ios", "verdict": "pass", "started": "2026-01-02T00:00:00Z",
+    leg = {"command": "platform", "platform": "ios", "kind": "ios", "verdict": "pass", "started": "2026-01-02T00:00:00Z",
+           "info": {"artifact": "Build/Products/Debug-iphonesimulator/iosApp.app"},
            "components": {"client": {"version": "0.0.1"}, "server": {"version": "v0.0.1"}},
            "request": {"spec": "testing/gate/harness_runs/five_platform.yaml"},
            "mode": [{"name": "first run new_id", "verdict": "pass"},
@@ -857,6 +936,7 @@ def self_test() -> int:
     doc2 = json.loads((d / STATUS_JSON).read_text())
     ios = {r["id"]: r["proof"]["ios"] for r in doc2["cards"]}
     good = (rc == 0 and rc2 == 0 and ios[flows[live[0]]["card"]]["verdict"] == "pass"
+            and ios[flows[live[0]]["card"]]["host"] == "iOS simulator"
             and ios["CSD-147"]["verdict"] == "pass" and len(doc2["runs"]) == 2)
     print(f"[self-test] ingesting a good record: {'merged, and its passes shown' if good else 'WRONG: ' + said[:200]}")
     ok &= good
@@ -884,7 +964,7 @@ PAGE_HTML = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CIRIS client feature status</title>
-<meta name="description" content="What works in the CIRIS app, card by card: whether each screen's model is checked, how many of its cases have a test, and whether it passed on a real device on each of five platforms.">
+<meta name="description" content="What works in the CIRIS app, card by card: whether each screen's model is checked, how many of its cases have a test, and and whether it passed in a recorded run against a real server on each of five platforms.">
 <!-- GENERATED by packaging/gen_status_page.py from the cards, the case join, the flows and docs/status/runs.json.
      Do not edit by hand: CI runs the generator with --check. The CSD/5 page that used to be here is csd5.html. -->
 <style>
@@ -989,7 +1069,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
 <main>
 <header class="hero wrap">
   <h1>What works in the CIRIS app, feature by feature</h1>
-  <p class="lede">Every screen of the app has a card that says what it must do. This page shows, for each card, three separate facts: whether its model is checked, how many of its cases a test claims, and whether it passed on a real device on each platform. They are never added into one tick.</p>
+  <p class="lede">Every screen of the app has a card that says what it must do. This page shows, for each card, three separate facts: whether its model is checked, how many of its cases a test claims, and whether it passed in a recorded run against a real server on each platform. They are never added into one tick.</p>
   <p class="stamp" id="stamp"></p>
   <div class="figs" id="figs"></div>
 </header>
@@ -998,7 +1078,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
   <ul class="facts">
     <li><b>Model-checked</b>The card declares what the screen reads, draws and lets you do, and a checker walks every state those declarations allow against the standard's laws. It says the card is sound, not that the code matches it.</li>
     <li><b>Cases with a test</b>The card's model names one case per outcome. A case counts here when a test names it with a marker. It does not say the test ran or passed.</li>
-    <li><b>Passed on a real device</b>The latest recorded run of the card's flow, or of the card runner's first run when it drove this card, on each platform, with a link to that run. No record means "Not run".</li>
+    <li><b>Passed in a run against a real server</b>The latest recorded run of the card's flow, or of the card runner's first run when it drove this card, on each platform, with a link to that run. The app talks to a real CIRIS server, on CI machines: desktop runners for Linux, Windows and macOS, an Android emulator, and an iOS simulator. These are not physical phones. No record means "Not run".</li>
   </ul>
 </div></section>
 <section id="features"><div class="wrap">
@@ -1029,6 +1109,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
     <li>Whether a test that claims a case ran or passed. "Cases with a test" counts the claims.</li>
     <li>Every path through a screen. A pass is one scripted flow, on a new test device talking to its own server, in one recorded run. The flow says what it does not drive.</li>
     <li>Runs that were not recorded here, runs by hand, and flows kept as drafts (a draft flow does not run, so its card shows "Not run"). Flows for the AI assistant run only where a leg has one.</li>
+    <li>Runs on physical phones. The Android and iOS columns are an emulator and a simulator on CI machines, and the desktop columns are CI runners.</li>
     <li>Translations checked by native speakers: there are none.</li>
   </ul>
 </div></section>
@@ -1058,7 +1139,7 @@ const figs = [
   [num(T.model_checked), `model-checked` + (T.model_draft ? `, and ${T.model_draft} with a draft model not yet checked` : "")],
   [`${num(T.cases_tested)} of ${num(T.cases)}`, "cases have a test that claims them"],
   [num(T.gaps), `known gaps between card and code, on ${T.cards_with_gaps} cards`],
-  [num(T.passed_somewhere), `cards passed on a real device on at least one platform; ${T.passed_everywhere} on all five`],
+  [num(T.passed_somewhere), `cards passed in a run against a real server on at least one platform; ${T.passed_everywhere} on all five`],
 ];
 document.getElementById("figs").innerHTML = figs.map(([b, s]) => `<div class="fig"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
 
@@ -1091,7 +1172,7 @@ function flowLine(r) {
 }
 function platCell(p, name) {
   if (!p) return pill(null);
-  const extra = p.not_run.length ? `<span class="sub">${p.not_run.length} of its flows not run</span>` : "";
+  const extra = `<span class="sub">${esc(p.host)}</span>` + (p.not_run.length ? `<span class="sub">${p.not_run.length} of its flows not run</span>` : "");
   const checks = p.checks.map(c => `${c.check}: ${WORD[c.verdict] || c.verdict}`).join("; ");
   return `${pill(p.verdict)}<a href="${esc(p.url)}" aria-label="${esc(name)}, ${esc(checks)}, run of ${esc(day(p.date))}">${esc(day(p.date))}</a>${extra}`;
 }
@@ -1124,7 +1205,7 @@ document.getElementById("groups").innerHTML = groups.map(g => `
 document.getElementById("runrows").innerHTML = D.runs.length ? D.runs.map(r => {
   const clients = [...new Set(Object.values(r.legs).map(l => l.client).filter(Boolean))].join(", ");
   return `<tr><th scope="row"><a href="${esc(r.url)}">${esc(r.run)}</a></th><td>${esc(day(r.date))}</td><td>${esc(r.event)}${r.spec ? ` (${esc(r.spec)})` : ""}</td><td>${esc(clients)}</td>` +
-    D.platforms.map(p => `<td>${r.legs[p.id] ? pill(r.legs[p.id].verdict) : pill(null)}</td>`).join("") + `</tr>`;
+    D.platforms.map(p => `<td>${r.legs[p.id] ? pill(r.legs[p.id].verdict) + `<span class="sub">${esc(r.legs[p.id].host)}</span>` : pill(null)}</td>`).join("") + `</tr>`;
 }).join("") : `<tr><td colspan="9">No run recorded yet: every platform column says "Not run".</td></tr>`;
 
 const Lg = D.languages;

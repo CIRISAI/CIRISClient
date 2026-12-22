@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "21b8ff28cfb0ac17a2137777e52605387e3606b2",
+  "commit": "75b22b9da1e96691aae724a89ddd712ec480b264",
   "date": "2026-12-21",
   "client_version": "0.6.18"
  },
@@ -138,27 +138,32 @@
     "android": {
      "verdict": "pass",
      "client": "0.6.18",
-     "server": "v0.7.5"
+     "server": "v0.7.5",
+     "host": "Android emulator"
     },
     "ios": {
      "verdict": "pass",
      "client": "0.6.18",
-     "server": "v0.7.5"
+     "server": "v0.7.5",
+     "host": "iOS simulator"
     },
     "linux": {
      "verdict": "pass",
      "client": "0.6.18",
-     "server": "v0.7.5"
+     "server": "v0.7.5",
+     "host": "CI runner"
     },
     "macos": {
      "verdict": "pass",
      "client": "0.6.18",
-     "server": "v0.7.5"
+     "server": "v0.7.5",
+     "host": "CI runner"
     },
     "windows": {
      "verdict": "pass",
      "client": "0.6.18",
-     "server": "v0.7.5"
+     "server": "v0.7.5",
+     "host": "CI runner"
     }
    }
   }
@@ -680,6 +685,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_005_people",
@@ -688,7 +694,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       },
       {
        "check": "people",
@@ -697,7 +704,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -707,6 +715,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_005_people",
@@ -715,7 +724,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       },
       {
        "check": "people",
@@ -724,7 +734,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -734,6 +745,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_005_people",
@@ -742,7 +754,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       },
       {
        "check": "people",
@@ -751,7 +764,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -761,6 +775,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "Android emulator",
      "checks": [
       {
        "check": "csd_005_people",
@@ -769,7 +784,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "Android emulator"
       },
       {
        "check": "people",
@@ -778,7 +794,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "Android emulator"
       }
      ],
      "not_run": []
@@ -788,6 +805,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "iOS simulator",
      "checks": [
       {
        "check": "csd_005_people",
@@ -796,7 +814,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "iOS simulator"
       },
       {
        "check": "people",
@@ -805,7 +824,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "iOS simulator"
       }
      ],
      "not_run": []
@@ -858,6 +878,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_006_receipt",
@@ -866,7 +887,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -876,6 +898,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_006_receipt",
@@ -884,7 +907,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -894,6 +918,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_006_receipt",
@@ -902,7 +927,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -912,6 +938,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "Android emulator",
      "checks": [
       {
        "check": "csd_006_receipt",
@@ -920,7 +947,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "Android emulator"
       }
      ],
      "not_run": []
@@ -930,6 +958,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "iOS simulator",
      "checks": [
       {
        "check": "csd_006_receipt",
@@ -938,7 +967,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "iOS simulator"
       }
      ],
      "not_run": []
@@ -1048,6 +1078,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_008_notes_to_self",
@@ -1056,7 +1087,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -1066,6 +1098,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_008_notes_to_self",
@@ -1074,7 +1107,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -1084,6 +1118,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_008_notes_to_self",
@@ -1092,7 +1127,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -1102,6 +1138,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "Android emulator",
      "checks": [
       {
        "check": "csd_008_notes_to_self",
@@ -1110,7 +1147,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "Android emulator"
       }
      ],
      "not_run": []
@@ -1120,6 +1158,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "iOS simulator",
      "checks": [
       {
        "check": "csd_008_notes_to_self",
@@ -1128,7 +1167,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "iOS simulator"
       }
      ],
      "not_run": []
@@ -3011,6 +3051,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_037_devices_and_keys",
@@ -3019,7 +3060,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       },
       {
        "check": "csd_037_sign_out_from_me",
@@ -3028,7 +3070,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -3038,6 +3081,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_037_devices_and_keys",
@@ -3046,7 +3090,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       },
       {
        "check": "csd_037_sign_out_from_me",
@@ -3055,7 +3100,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -3065,6 +3111,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_037_devices_and_keys",
@@ -3073,7 +3120,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       },
       {
        "check": "csd_037_sign_out_from_me",
@@ -3082,7 +3130,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -3092,6 +3141,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "Android emulator",
      "checks": [
       {
        "check": "csd_037_devices_and_keys",
@@ -3100,7 +3150,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "Android emulator"
       },
       {
        "check": "csd_037_sign_out_from_me",
@@ -3109,7 +3160,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "Android emulator"
       }
      ],
      "not_run": []
@@ -3119,6 +3171,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "iOS simulator",
      "checks": [
       {
        "check": "csd_037_devices_and_keys",
@@ -3127,7 +3180,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "iOS simulator"
       },
       {
        "check": "csd_037_sign_out_from_me",
@@ -3136,7 +3190,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "iOS simulator"
       }
      ],
      "not_run": []
@@ -3489,6 +3544,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_047_network_content",
@@ -3497,7 +3553,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -3507,6 +3564,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_047_network_content",
@@ -3515,7 +3573,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -3525,6 +3584,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_047_network_content",
@@ -3533,7 +3593,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -3543,6 +3604,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "Android emulator",
      "checks": [
       {
        "check": "csd_047_network_content",
@@ -3551,7 +3613,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "Android emulator"
       }
      ],
      "not_run": []
@@ -3561,6 +3624,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "iOS simulator",
      "checks": [
       {
        "check": "csd_047_network_content",
@@ -3569,7 +3633,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "iOS simulator"
       }
      ],
      "not_run": []
@@ -4231,6 +4296,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_068_provision_accord_holder",
@@ -4239,7 +4305,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -4249,6 +4316,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_068_provision_accord_holder",
@@ -4257,7 +4325,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -4267,6 +4336,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_068_provision_accord_holder",
@@ -4275,7 +4345,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -4285,6 +4356,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "Android emulator",
      "checks": [
       {
        "check": "csd_068_provision_accord_holder",
@@ -4293,7 +4365,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "Android emulator"
       }
      ],
      "not_run": []
@@ -4303,6 +4376,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "iOS simulator",
      "checks": [
       {
        "check": "csd_068_provision_accord_holder",
@@ -4311,7 +4385,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "iOS simulator"
       }
      ],
      "not_run": []
@@ -4699,6 +4774,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "first run",
@@ -4707,7 +4783,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -4717,6 +4794,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "first run",
@@ -4725,7 +4803,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -4735,6 +4814,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "first run",
@@ -4743,7 +4823,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -4753,6 +4834,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "Android emulator",
      "checks": [
       {
        "check": "first run",
@@ -4761,7 +4843,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "Android emulator"
       }
      ],
      "not_run": []
@@ -4771,6 +4854,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "iOS simulator",
      "checks": [
       {
        "check": "first run",
@@ -4779,7 +4863,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "iOS simulator"
       }
      ],
      "not_run": []
@@ -5202,6 +5287,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_092_share_contact_code",
@@ -5210,7 +5296,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -5220,6 +5307,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_092_share_contact_code",
@@ -5228,7 +5316,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -5238,6 +5327,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_092_share_contact_code",
@@ -5246,7 +5336,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -5256,6 +5347,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "Android emulator",
      "checks": [
       {
        "check": "csd_092_share_contact_code",
@@ -5264,7 +5356,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "Android emulator"
       }
      ],
      "not_run": []
@@ -5274,6 +5367,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "iOS simulator",
      "checks": [
       {
        "check": "csd_092_share_contact_code",
@@ -5282,7 +5376,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "iOS simulator"
       }
      ],
      "not_run": []
@@ -6109,6 +6204,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_110_two_person_chat",
@@ -6117,7 +6213,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -6127,6 +6224,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_110_two_person_chat",
@@ -6135,7 +6233,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -6145,6 +6244,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_110_two_person_chat",
@@ -6153,7 +6253,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -6163,6 +6264,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "Android emulator",
      "checks": [
       {
        "check": "csd_110_two_person_chat",
@@ -6171,7 +6273,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "Android emulator"
       }
      ],
      "not_run": []
@@ -6181,6 +6284,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "iOS simulator",
      "checks": [
       {
        "check": "csd_110_two_person_chat",
@@ -6189,7 +6293,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "iOS simulator"
       }
      ],
      "not_run": []
@@ -6427,6 +6532,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_133_my_devices",
@@ -6435,7 +6541,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -6445,6 +6552,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_133_my_devices",
@@ -6453,7 +6561,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -6463,6 +6572,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "csd_133_my_devices",
@@ -6471,7 +6581,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -6481,6 +6592,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "Android emulator",
      "checks": [
       {
        "check": "csd_133_my_devices",
@@ -6489,7 +6601,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "Android emulator"
       }
      ],
      "not_run": []
@@ -6499,6 +6612,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "iOS simulator",
      "checks": [
       {
        "check": "csd_133_my_devices",
@@ -6507,7 +6621,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "iOS simulator"
       }
      ],
      "not_run": []
@@ -6981,6 +7096,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "first run",
@@ -6989,7 +7105,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -6999,6 +7116,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "first run",
@@ -7007,7 +7125,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -7017,6 +7136,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
      "checks": [
       {
        "check": "first run",
@@ -7025,7 +7145,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "CI runner"
       }
      ],
      "not_run": []
@@ -7035,6 +7156,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "Android emulator",
      "checks": [
       {
        "check": "first run",
@@ -7043,7 +7165,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "Android emulator"
       }
      ],
      "not_run": []
@@ -7053,6 +7176,7 @@
      "run": 50812987883,
      "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
      "date": "2026-12-21T13:38:09Z",
+     "host": "iOS simulator",
      "checks": [
       {
        "check": "first run",
@@ -7061,7 +7185,8 @@
        "run": 50812987883,
        "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
        "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18"
+       "client": "0.6.18",
+       "host": "iOS simulator"
       }
      ],
      "not_run": []
