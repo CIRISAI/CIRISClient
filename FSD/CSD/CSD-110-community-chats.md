@@ -211,6 +211,12 @@ what is typed there is entered on that conversation (CSD-091).
   chat", founds the two-person chat (`POST /v1/chat`),
   which is a `membership:{stage}` attest at stage proposal and a `group:roster`
   attest, both `always` (CC's cell), so it is confirmed whatever was picked;
+* the founding joins a request already out for that person (added a moment ago, or their
+  chat opened elsewhere) and is never sent twice; closing the list ends nothing
+  (`ContactOpens`, CSD-005 §2.1; CIRISClient#646). After no answer the list says "Your
+  request may not have reached {who} yet.", reads the rooms again, and the person's row on
+  People has Try again. A row here does not draw where a request stands. **0.7.7: pending
+  (CIRISServer):** the stage the node keeps;
 * whether a conversation exists is known only from the rooms read, answered:
   until then the person's row says so and offers neither.
 
@@ -894,9 +900,9 @@ the circle alone, because the row's title is the group's name. Both are proposed
   blocked_on: 'CIRISClient#385'
 - id: chats-start-without-sheet
   card: 'starting a chat with a new person meets a sheet that says who will see it, before POST /v1/chat founds it (the ruling on CIRISConstitution#278)'
-  code: 'New chat on the list founds it from the sheet''s confirm. Every other way in still founds it with no sheet: the chat screen sends POST /v1/chat when it opens (People''s Open chat, and again after the sheet, where the node answers with the room that exists)'
+  code: 'New chat on the list founds it from the sheet''s confirm. Every other way in still founds it with no sheet: the chat screen sends POST /v1/chat when it opens (People''s Open chat, and again after the sheet, where the node answers with the room that exists), and an answered add on People sends it at once (CSD-005 add-sends-request)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/UserChatViewModel.kt
-  open_while: 'callTyped\("startChat"\)'
+  open_while: 'openPair\(node, contactKeyId, epoch, OpenWhy\.CHAT, communityId\)'
   blocked_on: 'CIRISClient#385'
 ```
 

@@ -44,6 +44,9 @@ interface ContactsApi {
     /** `POST {nodeUrl}/v1/contacts {key_id}` — a fed-ID or a contact code. */
     suspend fun addContact(nodeUrl: String, keyId: String): AddContactResponse
 
+    /** [addContact], carrying the attempt's [requestId] so both sides' logs can be read together. */
+    suspend fun addContact(nodeUrl: String, keyId: String, requestId: String): AddContactResponse = addContact(nodeUrl, keyId)
+
     /** `GET {nodeUrl}/v1/self/contact-code?nodes=` — null = every announced device. */
     suspend fun contactCode(nodeUrl: String, nodes: String?): ContactCodeResponse
 
@@ -77,6 +80,8 @@ class ClientContactsApi(private val client: CIRISApiClient) : ContactsApi {
     override suspend fun setContactName(nodeUrl: String, keyId: String, name: String?) = client.putContactName(keyId, name, nodeUrl)
     override suspend fun addContact(nodeUrl: String, keyId: String): AddContactResponse =
         client.addContact(keyId, nodeUrl = nodeUrl)
+    override suspend fun addContact(nodeUrl: String, keyId: String, requestId: String): AddContactResponse =
+        client.addContact(keyId, nodeUrl = nodeUrl, requestId = requestId)
     override suspend fun contactCode(nodeUrl: String, nodes: String?): ContactCodeResponse =
         client.getContactCode(nodes, nodeUrl = nodeUrl)
     override suspend fun announceThisDevice(nodeUrl: String): AnnounceOwnershipResponse =

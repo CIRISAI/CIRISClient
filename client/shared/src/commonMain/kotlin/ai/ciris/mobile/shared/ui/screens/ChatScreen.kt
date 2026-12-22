@@ -195,6 +195,8 @@ fun ChatScreen(
     val draft by viewModel.draft.collectAsState()
     val sending by viewModel.sending.collectAsState()
     val inviteNotSent by viewModel.inviteNotSent.collectAsState()
+    val requestState by viewModel.request.collectAsState()
+    val readFailed by viewModel.readFailed.collectAsState()
     val refusalReasonId by viewModel.refusalReasonId.collectAsState()
     val refusalDetail by viewModel.refusalDetail.collectAsState()
     val unsent by viewModel.unsent.collectAsState()
@@ -221,6 +223,8 @@ fun ChatScreen(
     val roomNames = remember(rosterRead, pairName, isRoom) {
         RoomNames(rosterRead, (rosterRead as? RoomRosterRead.Known)?.aliases ?: emptyMap(), pairName, !isRoom)
     }
+    // Where the request to the other person stands, in the words their row says it in (CIRISClient#646).
+    val asked = ai.ciris.mobile.shared.ui.components.requestWords(requestState, pairWho.takeIf { it != ai.ciris.mobile.shared.ceg.unnamedPerson() })
     // A pair room still joining (ciris-server 0.5.218): not an empty room.
     val joining = !isRoom && pairPhase != PairPhase.OPEN
     // Every phase but OPEN clears when the OTHER side's row replicates, so
@@ -445,11 +449,10 @@ fun ChatScreen(
                         .padding(horizontal = 16.dp, vertical = 6.dp)
                         .testable("state_chat_invite_not_sent"),
                 ) {
-                    Text(
-                        localizedString(id),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(10.dp),
+                    RequestNotice(
+                        line = asked?.takeIf { it.canRetry }?.line,
+                        reason = localizedString(id),
+                        onRetry = viewModel::requestAgain,
                     )
                 }
             }
@@ -475,6 +478,8 @@ fun ChatScreen(
             }
 
             // ── The typed refusal ─────────────────────────────────────────────
+            // A pair that never opened: the refusal, or the silence, is about the request, so that is what is said.
+            val requestFailed = asked?.takeIf { it.canRetry && community == null && refusalReasonId != null }
             if (refusalReasonId != null || refusalDetail != null) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
@@ -484,7 +489,8 @@ fun ChatScreen(
                         .padding(horizontal = 16.dp, vertical = 6.dp)
                         .testable("chat_refusal"),
                 ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
+                    if (requestFailed != null) RequestNotice(requestFailed.line, requestFailed.reason, onRetry = viewModel::requestAgain)
+                    else Column(modifier = Modifier.padding(10.dp)) {
                         refusalReasonId?.let { id ->
                             Text(
                                 localizedString(id),
@@ -500,6 +506,8 @@ fun ChatScreen(
                                 color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f),
                             )
                         }
+                        // The read itself failed. Not once the node said the person is out of the room: that is final.
+                        if ((readFailed || community == null) && roomGone == null) TryAgain(viewModel::readAgain)
                     }
                 }
             }
@@ -520,7 +528,15 @@ fun ChatScreen(
                     loading && timeline.isEmpty() -> Box(
                         modifier = Modifier.fillMaxSize().testable("chat_loading"),
                         contentAlignment = Alignment.Center,
-                    ) { CircularProgressIndicator() }
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator()
+                            // The first open is the request itself, and can take a while: say so, not only that something loads.
+                            asked?.takeIf { requestState?.stage == ai.ciris.mobile.shared.viewmodels.RequestStage.SENDING }?.let {
+                                Text(it.line, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
+                            }
+                        }
+                    }
 
                     // A refused read is NOT an empty room: the refusal banner
                     // above is the state, and drawing "No messages yet" under
@@ -896,6 +912,24 @@ fun pairWaitingKeys(phase: PairPhase): Pair<String, String>? = when (phase) {
  * `membership.not_the_proposer`). The body says the invitation stays open
  * until they answer or it lapses, which is what is true.
  */
+/** The request did not leave, or may not have: what is known, why when the node said, and Try again. */
+@Composable
+private fun RequestNotice(line: String?, reason: String?, onRetry: () -> Unit) {
+    val on = MaterialTheme.colorScheme.onErrorContainer
+    Column(modifier = Modifier.padding(10.dp)) {
+        listOfNotNull(line, reason).forEach { Text(it, fontSize = 12.sp, color = on) }
+        TryAgain(onRetry)
+    }
+}
+
+@Composable
+private fun TryAgain(onRetry: () -> Unit) {
+    TextButton(
+        onClick = onRetry,
+        modifier = Modifier.testableClickable("btn_chat_request_retry") { onRetry() },
+    ) { Text(localizedString("mobile.common_try_again"), color = MaterialTheme.colorScheme.onErrorContainer) }
+}
+
 @Composable
 private fun PairWaitingBlock(phase: PairPhase, who: String) {
     val (titleKey, bodyKey) = pairWaitingKeys(phase) ?: return

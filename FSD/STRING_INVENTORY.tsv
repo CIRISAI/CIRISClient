@@ -2457,8 +2457,6 @@ mobile.contacts_add_submit	client	client	literal	-	207	differs:6	-
 mobile.contacts_add_submit_busy	client	client	literal	-	-	-	-
 mobile.contacts_add_submit_reason	client	client	literal	-	-	-	-
 mobile.contacts_add_title	client	client	literal	-	-	-	-
-mobile.contacts_added	client	client	literal	-	-	-	-
-mobile.contacts_added_unnamed	client	client	literal	-	-	-	-
 mobile.contacts_badge_canonical	client	client	literal	-	111	differs:22	-
 mobile.contacts_chat_accept	client	client	literal	-	206	differs:4	-
 mobile.contacts_chat_accept_signs_value	client	client	literal	-	-	-	-
@@ -2518,6 +2516,8 @@ mobile.contacts_remove_remaining_title	client	client	literal	-	-	-	-
 mobile.contacts_removed	client	client	literal	-	-	-	-
 mobile.contacts_removed_local	client	client	literal	-	-	-	-
 mobile.contacts_row_device	client	client	literal	-	-	-	-
+mobile.contacts_saved	client	client	literal	-	-	-	-
+mobile.contacts_saved_unnamed	client	client	literal	-	-	-	-
 mobile.contacts_search_hint	client	client	literal	-	-	-	-
 mobile.contacts_search_peers_hint	client	client	literal	-	-	-	-
 mobile.contacts_stale_since	client	client	literal	-	-	-	-
@@ -4084,6 +4084,10 @@ mobile.remote_node_timeout	client	client	literal	-	-	-	-
 mobile.remote_node_title	client	client	literal	-	229	differs:3	-
 mobile.remote_node_unreachable	client	client	literal	-	-	-	-
 mobile.remote_node_view	client	client	dynamic	-	-	-	-
+mobile.request_not_known	client	client	literal	-	-	-	-
+mobile.request_not_known_unnamed	client	client	literal	-	-	-	-
+mobile.request_not_sent	client	client	literal	-	-	-	-
+mobile.request_sending	client	client	literal	-	-	-	-
 mobile.reset_still_running	client	client	literal	-	-	-	-
 mobile.roster_already_answered	client	client	literal	-	-	-	-
 mobile.roster_answer_refused	client	client	literal	-	-	-	-

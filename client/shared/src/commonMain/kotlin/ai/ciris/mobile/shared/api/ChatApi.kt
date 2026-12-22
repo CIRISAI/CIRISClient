@@ -23,6 +23,9 @@ interface ChatApi {
      */
     suspend fun open(nodeUrl: String, contactKeyId: String): ChatCommunity
 
+    /** [open], carrying the attempt's [requestId] so both sides' logs can be read together. */
+    suspend fun open(nodeUrl: String, contactKeyId: String, requestId: String): ChatCommunity = open(nodeUrl, contactKeyId)
+
     /** `GET {nodeUrl}/v1/chat/{id}/messages` — a pair room or an N-member room, by id. */
     suspend fun transcript(nodeUrl: String, communityId: String): ChatTranscript
 
@@ -79,6 +82,8 @@ interface ChatApi {
 class ClientChatApi(private val client: CIRISApiClient) : ChatApi {
     override suspend fun open(nodeUrl: String, contactKeyId: String): ChatCommunity =
         client.startChat(contactKeyId, nodeUrl = nodeUrl)
+    override suspend fun open(nodeUrl: String, contactKeyId: String, requestId: String): ChatCommunity =
+        client.startChat(contactKeyId, nodeUrl = nodeUrl, requestId = requestId)
     override suspend fun transcript(nodeUrl: String, communityId: String): ChatTranscript =
         client.listChatMessages(communityId, nodeUrl = nodeUrl)
     override suspend fun send(nodeUrl: String, communityId: String, body: String): SendChatMessageResult =

@@ -80,6 +80,8 @@ class UserChatViewModel(
     /** `PUT /v1/communities/{id}/name`: this person's own label for the room; null clears it (server 0.6.7+). */
     private val labelRoom: suspend (node: String, communityId: String, name: String?) -> Unit =
         { node, id, name -> apiClient.putRoomName(id, name, node) },
+    /** The app's one open per contact. The app passes the one People and Chats use; the default is this model's own. */
+    private val opens: ContactOpens = ContactOpens { node, key, requestId -> chat.open(node, key, requestId) },
 ) : BaseFederationViewModel(apiClient) {
 
     override val tag: String = "UserChatVM"
@@ -154,6 +156,21 @@ class UserChatViewModel(
 
     /** The contact of the open pair room, for [recheck]; null for a room of more than two. */
     private var roomContactKeyId: String? = null
+
+    private val _pairKey = MutableStateFlow<ContactOpens.Key?>(null)
+
+    /**
+     * Where the request to this pair's other person stands, from the same value their row draws
+     * ([ContactOpens.states]). Null for a room of more than two, and before anything was asked.
+     */
+    val request: StateFlow<ChatRequestState?> = combine(opens.states, _pairKey) { all, key -> key?.let { all[it] } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The entry whose open is being waited for, so one entry never waits twice and publishes twice. */
+    private var openAwaited: Long? = null
+
+    /** The line on screen is the last open's: the next one that is answered takes it down. */
+    private var openFailed = false
 
     private val _messages = MutableStateFlow<List<CegChatMessage>>(emptyList())
     val messages: StateFlow<List<CegChatMessage>> = _messages.asStateFlow()
@@ -353,7 +370,9 @@ class UserChatViewModel(
      * attestation: there is no unsend. The transcript load has the same shape and
      * would paint A's history under B's header.
      *
-     * Cancelling [entryJob] is the tidy half but CANNOT be the correctness half —
+     * An open is never cancelled for this: it goes on in [ContactOpens], and a late answer
+     * is known there and discarded here. Cancelling [entryJob] ends only the waiting. It is
+     * the tidy half but CANNOT be the correctness half —
      * cancellation is cooperative, so a job already past its last suspension
      * point still runs to its assignment. So every publication is gated on this
      * counter instead: each [enter] / [refresh] takes a ticket, and a result
@@ -369,7 +388,7 @@ class UserChatViewModel(
      */
     private var entryEpoch: Long = 0L
 
-    /** The in-flight entry, cancelled when a newer one supersedes it. */
+    /** The entry's waiting and its transcript read, cancelled when a newer one supersedes it; never the open itself. */
     private var entryJob: Job? = null
 
     /**
@@ -423,11 +442,12 @@ class UserChatViewModel(
         val node = nodeUrl()
         roomNodeUrl = node
         roomContactKeyId = contactKeyId
+        _pairKey.value = ContactOpens.Key(node, contactKeyId)
         // A pair's count is the roster POST /v1/chat returns, never a room's.
         _memberCount.value = null
         entryJob = viewModelScope.launch {
             clearRefusal()
-            openPair(node, contactKeyId, epoch, "enter")
+            openPair(node, contactKeyId, epoch, OpenWhy.CHAT, communityId)
         }
     }
 
@@ -447,26 +467,70 @@ class UserChatViewModel(
         val contact = roomContactKeyId ?: return
         val node = roomNodeUrl ?: return
         val epoch = entryEpoch
-        viewModelScope.launch { openPair(node, contact, epoch, "recheck") }
+        viewModelScope.launch { openPair(node, contact, epoch, OpenWhy.RECHECK) }
+    }
+
+    /** "Try again" under a request that did not leave, or may not have. A no-op in a room of more than two. */
+    fun requestAgain() {
+        val contact = roomContactKeyId ?: return
+        val node = roomNodeUrl ?: return
+        val epoch = entryEpoch
+        if (openAwaited == epoch) return
+        clearRefusal()
+        viewModelScope.launch { openPair(node, contact, epoch, OpenWhy.CHAT) }
+    }
+
+    private val _readFailed = MutableStateFlow(false)
+    /** The line on screen is the room's own read, refused or not answered: Try again reads it once more. */
+    val readFailed: StateFlow<Boolean> = _readFailed.asStateFlow()
+
+    /** "Try again" under a read that failed: [refresh], without the line it answers. */
+    fun readAgain() {
+        clearRefusal()
+        refresh()
+    }
+
+    /** The app is in front again and may be asking for this pair ([ContactOpens.onAppForeground]): wait for that answer too. */
+    fun onAppForeground() {
+        val contact = roomContactKeyId ?: return
+        val node = roomNodeUrl ?: return
+        if (opens.isRunning(node, contact)) requestAgain()
     }
 
     /** `POST /v1/chat`, published only under [epoch]; reads the transcript once the room is OPEN. */
-    private suspend fun openPair(node: String, contactKeyId: String, epoch: Long, operation: String) {
-        val opened = callTyped("startChat") { chat.open(node, contactKeyId) } ?: return
+    private suspend fun openPair(node: String, contactKeyId: String, epoch: Long, why: OpenWhy, roomId: String? = null) {
+        // This entry is already waiting for the open that is out.
+        if (openAwaited == epoch) return
+        val operation = why.word
+        openAwaited = epoch
+        _loading.value = true
+        val outcome = try {
+            opens.open(node, contactKeyId, why, roomId)
+        } finally {
+            if (openAwaited == epoch) openAwaited = null
+            // A newer entry owns the spinner.
+            if (epoch == entryEpoch) _loading.value = false
+        }
         if (epoch != entryEpoch) {
-            // A newer room was entered while this one was opening. Publishing
-            // now is the wrong-room send.
-            PlatformLogger.i(
-                tag,
-                "[$operation] discarding stale open for ${opened.communityId.take(24)}… " +
-                    "(epoch $epoch != $entryEpoch)",
-            )
+            // A newer room was entered while this one was opening. Publishing now, an answer or a refusal, is
+            // the wrong-room send. The contact's own state has it (ContactOpens).
+            PlatformLogger.i(tag, "[$operation] discarding a stale open (epoch $epoch != $entryEpoch)")
             return
+        }
+        val opened = when (outcome) {
+            is OpenOutcome.Answered -> outcome.community
+            is OpenOutcome.Refused -> { openFailed = true; recordRefusal("startChat", outcome.refusal); return }
+            is OpenOutcome.NoAnswer -> { openFailed = true; noAnswer(); return }
+            OpenOutcome.Dropped -> return
+        }
+        if (openFailed) {
+            openFailed = false
+            clearRefusal()
         }
         if (opened.state == ChatCommunity.STATE_ACCEPTED) acceptedHere += opened.communityId
         val phase = opened.pairPhase(acceptedHere = opened.communityId in acceptedHere)
         _community.value = opened
-        _inviteNotSent.value = opened.invitationRefused?.let { it.reasonId ?: "membership.invitee_has_no_binding_key" }
+        _inviteNotSent.value = opened.invitationRefused?.let { it.reasonId ?: ContactOpens.NO_BINDING_KEY }
         _pairPhase.value = phase
         loadRoster(node, opened.communityId, epoch)
         PlatformLogger.i(
@@ -504,6 +568,7 @@ class UserChatViewModel(
         val node = nodeUrl()
         roomNodeUrl = node
         roomContactKeyId = null
+        _pairKey.value = null
         // A room of more than two is founded and joined through CSD-102's
         // routes; by the time it is listed, it is a room.
         _pairPhase.value = PairPhase.OPEN
@@ -521,6 +586,8 @@ class UserChatViewModel(
     private fun resetIfAnotherRoom(communityId: String) {
         if (_community.value?.communityId != communityId) {
             _community.value = null
+            openFailed = false
+            _readFailed.value = false
             rosterJob?.cancel()
             _roster.value = RoomRosterRead.NotAsked
             // Until the node says otherwise, a new room is not known to be
@@ -548,7 +615,8 @@ class UserChatViewModel(
             recheck()
             return
         }
-        val id = _community.value?.communityId ?: return
+        // A pair whose open got no answer has no room to read: Refresh asks for it again.
+        val id = _community.value?.communityId ?: return requestAgain()
         val node = roomNodeUrl ?: return
         val epoch = entryEpoch
         loadRoster(node, id, epoch)
@@ -1067,6 +1135,7 @@ class UserChatViewModel(
                 )
                 return
             }
+            _readFailed.value = false
             // Server order, verbatim: oldest first, by the SIGNED asserted_at.
             _messages.value = transcript.messages
             _viewerDuties.value = transcript.viewerDuties
@@ -1075,9 +1144,10 @@ class UserChatViewModel(
             // Its own job: the transcript is loaded now, whatever the drive read does.
             viewModelScope.launch { loadRoomFiles(node, communityId, epoch) }
         } catch (e: NodeRefusal) {
-            if (epoch == entryEpoch) recordRefusal("listChatMessages", e)
+            if (epoch == entryEpoch) { _readFailed.value = true; recordRefusal("listChatMessages", e) }
         } catch (e: Exception) {
             if (epoch == entryEpoch) {
+                _readFailed.value = true
                 noAnswer()
                 PlatformLogger.e(tag, "[listChatMessages] ${e.message}", e)
             }

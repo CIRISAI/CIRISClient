@@ -161,7 +161,7 @@ fields:
     use: display-only
     type: "enum[added,already,pending,refused]"
     example: "already"
-    renders: "'Added {who}.' on a fresh grant; 'Already in your contacts.' when the node returns freshly_emitted: false (the same person twice is a no-op, not an error); 'pending' on ANY 2xx that carries a reason_id (202 contacts.awaiting_key_body: a v3 code names a key this node does not hold yet; also contacts.unreachable / contacts.awaiting_consent) — nothing was written, the card's line (contacts_add_pending) says {who} is not a contact yet and offers no Open chat, and the code becomes a pending row (CIRISClient#188); the refusal block otherwise. {who} is the person's name, never their key or urn (CIRISClient#406): with no name known the lines are 'This person isn't a contact yet…' (`contacts_add_pending_unnamed`) and 'This person is now a contact.' (`contacts_added_unnamed`), a sentence of its own so the line never starts lowercase (CIRISClient#414). A refusal's detail is drawn only where it says something the headline does not: the node's own English for the same reason id is not drawn under the bundle's line (a truncated code read 'didn't come through whole' twice). Adding by federation ID a person this list already holds (matched on the person key: `key_id`, `fed_id` or `identity`) is 'Already in your contacts.' with that contact's chat offered, no request sent and no pending row; a not-yet whose key names a listed person is the same (`contactForPerson`, `ContactCodeViewModelTest.addingAnExistingContactByFederationId…`)"
+    renders: "'{who} is saved as a contact.' on a fresh grant, and under it where the request to them stands (`contact_request` below), because a contact saved on this device is known to nobody else (CIRISClient#646); 'Already in your contacts.' when the node returns freshly_emitted: false (the same person twice is a no-op, not an error); 'pending' on ANY 2xx that carries a reason_id (202 contacts.awaiting_key_body: a v3 code names a key this node does not hold yet; also contacts.unreachable / contacts.awaiting_consent) — nothing was written, the card's line (contacts_add_pending) says {who} is not a contact yet and offers no Open chat, and the code becomes a pending row (CIRISClient#188); the refusal block otherwise. {who} is the person's name, never their key or urn (CIRISClient#406): with no name known the lines are 'This person isn't a contact yet…' (`contacts_add_pending_unnamed`) and 'This person is saved as a contact.' (`contacts_saved_unnamed`), a sentence of its own so the line never starts lowercase (CIRISClient#414). A refusal's detail is drawn only where it says something the headline does not: the node's own English for the same reason id is not drawn under the bundle's line (a truncated code read 'didn't come through whole' twice). Adding by federation ID a person this list already holds (matched on the person key: `key_id`, `fed_id` or `identity`) is 'Already in your contacts.' with that contact's chat offered, no request sent and no pending row; a not-yet whose key names a listed person is the same (`contactForPerson`, `ContactCodeViewModelTest.addingAnExistingContactByFederationId…`)"
     tag: contacts_add_already
   - ceg: x_private:pending_contact
     use: display-only
@@ -175,6 +175,12 @@ fields:
     example: "waiting_to_reach"
     renders: "under a contact's name, from `reach` on the row and never inferred from `mutual` or a route: nothing on `connected`; 'Sent: waiting for them to answer' on `sent`; 'Waiting to reach them' on `waiting_to_reach`. A row that says either of the last two never says delivered, and a word the client does not know renders as `waiting_to_reach`"
     tag: "contacts_reach_*"
+  - ceg: x_private:contact_request
+    use: display-only
+    type: "enum[sending,not_sent,not_known,waiting_for_them,open]"
+    example: "not_known"
+    renders: "under a contact's name, where the request to them stands as far as this device was told since the app opened (CIRISClient#646; `ContactOpens`, in memory, the same value and the same words the chat draws, `ContactRequestLine.kt`): 'Your request is being sent.'; 'Your request hasn't been sent yet.' and the node's reason by its id, when it gave one; 'Your request may not have reached {who} yet.' after no answer, or an answer that could not be read; 'Waiting for {who} to accept', 'Opening the conversation with {who}' or 'Waiting for {who} to start it' while the room waits; nothing once it is open. It never says delivered. `not_sent` and `not_known` have Try again. Not drawn on a row whose own invitation waits, nor 'waiting' on a row that says they added this person back (`mutual`). While it is drawn, `reach` is not"
+    tag: "txt_contacts_request.*"
   - ceg: x_private:contact_stale
     use: display-only
     type: "enum[stale,not_stale]"
@@ -287,8 +293,8 @@ holds, not a row the node sent: the model draws it from the `held` member of the
 contacts answer, as the code does (a list of only held codes is not empty), and
 leaves out its timing, the bounded backoff (2 s doubling to 60 s, 20 asks;
 `CSD5.md` §6 item 1), and what Try again sends (the code the person already pasted,
-which no field here shows). The three small lines a row can carry under its name
-(how far the add got, "not heard from since", "this grant does not cover chat") and the
+which no field here shows). The small lines a row can carry under its name
+(where the request to them stands, how far the add got, "not heard from since", "this grant does not cover chat") and the
 line of a device's row are one `flagged` member: the model does not say which of them a
 row has. A row whose every record is `kind: node` is a device this node can dial and no
 person: it stays in the list, because the node holds it, says so under its name ("A
@@ -316,6 +322,24 @@ control, and an answer that changes the value opens the screen again
 (`ContactsScreen.kt`, `key(cameraContextOf(access))`). A run can say which value it has
 (`CIRIS_VARIANT_CAMERA=ready|none`, test mode only), so a machine with a camera can show
 what one without draws.
+
+**An add sends the request, and the row says where it stands (CIRISClient#646).** What
+reaches the other person is not the add, which writes this device alone, but the first
+`POST /v1/chat`, which founds the room and invites them. It used to wait until the chat was
+opened, and ended when that chat was left, reopened or slow; the row said "is now a contact"
+all the same. Now an answered add asks it at once, except where an invitation from that person
+is already waiting: asking would accept it, and accepting has its own sheet. One request per
+person is out at a time, held by the app above every screen (`ContactOpens`): the add, New chat
+(CSD-110), the chat (CSD-091) and Try again join the one that is out, and leaving a screen ends
+nothing. It waits 90 s, longer than the 30 s a node may itself wait inside that call. Coming
+back to the app asks once more for each request that did not leave or may not have, never in a
+loop and never while one is out. Sign-out and another node end and forget all of them. Each
+attempt has one request id, eight characters, in this app's log lines and in the header
+`x-ciris-request-id` on `POST /v1/contacts` and `POST /v1/chat`. **0.7.7: pending
+(CIRISServer):** the node keeps the request itself, answers at once and reports its stage; those
+stages are to feed the same line. Not in the model as a value of its own: it is one of the small
+lines a row can carry (`flagged`), and its Try again is the unconfirmed first open (gap
+`add-sends-request`), so it is drafted and not gated.
 
 **One outcome line for the three writes that report on this screen (CIRISConstitution#282,
 ruling 2).** The add, the remove and the decline each used to keep a line of their own,
@@ -389,7 +413,8 @@ peers are not part of it.
   write in the table's sense: no family, no verb, no confirm cell. So the model
   writes it with `row: null`, sent straight from Add (`CSD5.md` §5.1). The confirmed
   step is the first open of the pair room (CSD-091: a `membership:{stage}` attest,
-  confirm `true`), not the add. On 0.5 the add signed a `consent:replication` grant;
+  confirm `true`), not the add. The app sends that open with the add, with no sheet
+  (§6: `add-sends-request`). On 0.5 the add signed a `consent:replication` grant;
   this model follows 0.6. That first open is not in these blocks: its sheet is drawn
   or not by what the dry run's answer says, and an answer carrying members that the
   screen branches on comes after the cut (CIRISConstitution, 2026-12-02; open, owner
@@ -627,6 +652,8 @@ instances:
   # Only a stance the node sent: a 0.6 row has no `trust` member, and no chip is drawn for it.
   - {id: trust, primitive: Chip, of: contacts, per: contact, present: "has_rows and contacts.trust_sent", was: "contacts_row_trust_$keyId"}
   - {id: reach, primitive: FieldRow, of: contacts, per: contact, present: "has_rows and contacts.flagged", was: "contacts_reach_$keyId"}
+  # Where the request to them stands (CIRISClient#646), one of the small lines. Its Try again is in the draft fence.
+  - {id: request, primitive: FieldRow, of: contacts, per: contact, present: "has_rows and contacts.flagged", was: "txt_contacts_request.$keyId"}
   - {id: stale, primitive: FieldRow, of: contacts, per: contact, present: "has_rows and contacts.flagged", was: "contacts_stale_$keyId"}
   - {id: not_covered, primitive: FieldRow, of: contacts, per: contact, present: "has_rows and contacts.flagged", was: "contacts_chat_ineligible_$keyId"}
   # A row that is a device and no person (every record `kind: node`).
@@ -771,6 +798,9 @@ sheets:
   - {id: rename_save, tag: btn_contacts_rename_save}
   - {id: rename_cancel, tag: btn_contacts_rename_cancel}
   - {id: rename_refusal, tag: txt_contacts_rename_refusal}
+  # Try again on a request that did not leave (CIRISClient#646): the first open again, with no sheet in front
+  # (gap `add-sends-request`).
+  - {id: request_retry, tag: "btn_contacts_request_retry.$keyId"}
   - {id: remove, tag: sheet_contacts_remove}
   - {id: remove_confirm, tag: btn_contacts_remove_confirm}
   - {id: remove_cancel, tag: btn_contacts_remove_cancel}
@@ -1082,6 +1112,11 @@ against the tree by `packaging/check_csd_code_gaps.py`, and is deleted in the
 commit that closes it.
 
 ```yaml csd:code_gaps
+- id: add-sends-request
+  card: 'the first open of the pair room is the confirmed step (membership:{stage} attest, confirm true, CC 4.5.13; CSD-091 section 2.3.1): the four-fact sheet comes before it, also where the add or Try again is what sends it'
+  code: 'an answered add, and Try again on the row, send POST /v1/chat with no sheet of their own; the press on Add contact is the only one (CIRISClient#646)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactsViewModel.kt
+  open_while: 'if \(added\.readsAsAdded\) sendRequest\('
 - id: remove-confirmed
   card: 'removing a contact is the grant''s withdraw, a way out: one step with no confirm, the way back offered after it (CC 4.5.13; transitions.json confirm false). It destroys no copy the person holds, so no part of it is confirmed'
   code: 'the receipt''s Remove opens the contacts_remove ConfirmSheet first'

@@ -157,7 +157,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
 </div></footer>
 <script id="status-data" type="application/json">{
  "built": {
-  "commit": "62477433fa1513d88b4aa9ae746ee8d49dede92e",
+  "commit": "3796c124d01b6d7a95f5555be3539be825b8e13a",
   "date": "2026-12-22",
   "client_version": "0.7.0"
  },
@@ -269,7 +269,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
   "model_draft": 2,
   "cases": 1790,
   "cases_tested": 273,
-  "gaps": 937,
+  "gaps": 938,
   "cards_with_gaps": 84,
   "flows_running": 11,
   "flows_agent": 3,
@@ -788,6 +788,11 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
     "tested": 24
    },
    "gaps": [
+    {
+     "id": "add-sends-request",
+     "card": "the first open of the pair room is the confirmed step (membership:{stage} attest, confirm true, CC 4.5.13; CSD-091 section 2.3.1): the four-fact sheet comes before it, also where the add or Try again is what sends it",
+     "code": "an answered add, and Try again on the row, send POST /v1/chat with no sheet of their own; the press on Add contact is the only one (CIRISClient#646)"
+    },
     {
      "id": "remove-confirmed",
      "card": "removing a contact is the grant's withdraw, a way out: one step with no confirm, the way back offered after it (CC 4.5.13; transitions.json confirm false). It destroys no copy the person holds, so no part of it is confirmed",
@@ -7056,7 +7061,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
     {
      "id": "pair-open-unconfirmed",
      "card": "the first open of a pair room founds it and invites the contact (membership:{stage} attest, confirm true, CC 4.5.13): it is sent from a four-fact ConfirmSheet (what moves, where it goes, that it widens, the way back)",
-     "code": "People opens the chat, and so POST /v1/chat, on one tap when no invitation waits; no sheet"
+     "code": "People opens the chat, and so POST /v1/chat, on one tap when no invitation waits; an answered add and Try again send it too (CSD-005 add-sends-request); no sheet"
     },
     {
      "id": "pair-decline-confirmed",
@@ -8262,7 +8267,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
     {
      "id": "chats-start-without-sheet",
      "card": "starting a chat with a new person meets a sheet that says who will see it, before POST /v1/chat founds it (the ruling on CIRISConstitution#278)",
-     "code": "New chat on the list founds it from the sheet's confirm. Every other way in still founds it with no sheet: the chat screen sends POST /v1/chat when it opens (People's Open chat, and again after the sheet, where the node answers with the room that exists)"
+     "code": "New chat on the list founds it from the sheet's confirm. Every other way in still founds it with no sheet: the chat screen sends POST /v1/chat when it opens (People's Open chat, and again after the sheet, where the node answers with the room that exists), and an answered add on People sends it at once (CSD-005 add-sends-request)"
     }
    ],
    "flows": [

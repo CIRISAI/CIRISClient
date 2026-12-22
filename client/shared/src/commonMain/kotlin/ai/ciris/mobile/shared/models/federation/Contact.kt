@@ -400,7 +400,7 @@ data class AddContactResponse(
 
     /**
      * The code named a device and no person (`kind: node`). The node recorded it and
-     * answered 200, and People draws "that is a device's code", never "is now a contact".
+     * answered 200, and People draws "that is a device's code", never "is saved as a contact".
      */
     val namesADevice: Boolean get() = kind == Contact.KIND_NODE
 

@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.models.chat.ChatCommunity
 import ai.ciris.mobile.shared.models.drive.NoteListing
 import ai.ciris.mobile.shared.models.federation.CommunityRoom
@@ -428,8 +429,9 @@ private fun NewChat(
                 val text = refusalLine(startResult.reasonId, startResult.detail)
                 Text(text, style = type.body, color = t.danger, modifier = Modifier.testable("txt_community_chats_start_refused", text))
             }
-            ChatStart.NotKnown -> {
-                val text = localizedString("mobile.data_act_no_answer")
+            is ChatStart.NotKnown -> {
+                val text = startResult.contact.knownName()?.let { localizedString("mobile.request_not_known", "who", it) }
+                    ?: localizedString("mobile.request_not_known_unnamed")
                 Text(text, style = type.body, color = t.danger, modifier = Modifier.testable("txt_community_chats_start_unknown", text))
             }
         }

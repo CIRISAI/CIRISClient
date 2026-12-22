@@ -30,9 +30,11 @@ actual fun getCurrentTimestamp(): String {
     return SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
 }
 
-actual fun getKMPLogDir(): String {
-    // Android: use app-internal files directory
-    // Falls back to /data/data/<pkg>/files/ciris/logs
-    val home = System.getProperty("user.home") ?: "/tmp"
-    return "$home/Documents/ciris/logs"
+// The home is set by CirisVerify.setup, the first thing the application does, and made here if it is not there yet.
+actual fun getKMPLogDir(): String =
+    androidLogDir(EnvFileUpdater.getCirisHome()?.path, androidAppFilesDir()?.path)
+
+actual fun reportLogFileFailure(message: String) {
+    // android.util.Log, not PlatformLogger: that one writes to the file that cannot be written.
+    android.util.Log.e("KMPFileLogger", message)
 }

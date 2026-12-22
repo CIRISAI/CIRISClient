@@ -10532,6 +10532,7 @@
     "btn_chat_files",
     "btn_chat_leave",
     "btn_chat_pick_file",
+    "btn_chat_request_retry",
     "card_chat_room_files",
     "state_chat_invite_not_sent",
     "state_chat_invite_not_sent__refused"
@@ -10544,7 +10545,9 @@
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "btn_chat_request_retry"
+   ]
   },
   {
    "id": "CSD-091 send=done",

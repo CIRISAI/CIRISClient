@@ -33,7 +33,10 @@ interface ChatsApi {
     /** `GET /v1/contacts`. */
     suspend fun contacts(): List<Contact>
 
-    /** `POST /v1/chat {key_id}`: founds the two-person chat with that person and invites them. */
+    /**
+     * `POST /v1/chat {key_id}`: founds the two-person chat with that person and invites them. The app answers it
+     * through [ContactOpens], so a request already out for that person is joined and never sent twice.
+     */
     suspend fun startChat(keyId: String): ChatCommunity
 }
 
@@ -64,7 +67,7 @@ sealed interface ChatStart {
     data class Refused(val reasonId: String?, val detail: String?) : ChatStart
 
     /** No answer: it is not known whether the chat was founded, so the rooms were read again. */
-    data object NotKnown : ChatStart
+    data class NotKnown(val contact: Contact) : ChatStart
 }
 
 /** A row of the Chats list. [circle] is where the conversation is, drawn as its pill on every row. */
@@ -370,7 +373,7 @@ class ChatsViewModel(
                     _startResult.value = ChatStart.Refused(e.reasonId, e.detail)
                 } else {
                     PlatformLogger.w(log, "[startChat] no answer: ${e.message}")
-                    _startResult.value = ChatStart.NotKnown
+                    _startResult.value = ChatStart.NotKnown(contact)
                     askRooms()
                 }
             } finally {

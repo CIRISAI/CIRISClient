@@ -603,6 +603,18 @@
    }
   },
   {
+   "id": "request",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "contacts"
+   },
+   "per": "contact",
+   "present": "has_rows and contacts.flagged",
+   "tags": {
+    "root": "txt_contacts_request.<contact>"
+   }
+  },
+  {
    "id": "stale",
    "primitive": "FieldRow",
    "bound_to": {

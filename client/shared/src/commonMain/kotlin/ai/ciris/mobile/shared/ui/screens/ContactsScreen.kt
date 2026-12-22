@@ -242,6 +242,7 @@ private fun ContactsScreenBody(
 
     // An invitation to talk (0.5.218): accept and decline each behind a ConfirmSheet.
     val pairInvites by viewModel.pairInvites.collectAsState()
+    val requestStates by viewModel.requests.collectAsState()
     val declining by viewModel.declining.collectAsState()
     val declineRefusal by viewModel.declineRefusal.collectAsState()
     var confirmAccept by remember { mutableStateOf<Contact?>(null) }
@@ -601,6 +602,8 @@ private fun ContactsScreenBody(
                             onOpenReceipt = { receiptFor = it },
                             invited = contact.keyId in pairInvites,
                             declining = declining == contact.keyId,
+                            request = requestStates[contact.keyId],
+                            onRequestAgain = { viewModel.requestAgain(contact) },
                             onAccept = { openOrAccept(contact) },
                             onDecline = { confirmDecline = contact },
                         )
@@ -945,8 +948,8 @@ internal fun AddContactCard(
                 // lowercase with "someone you haven't named yet…" (CIRISClient#414) and never shows the key (#406).
                 val named = added.knownName() ?: ai.ciris.mobile.shared.ceg.PersonNames.known(added.keyId)
                 Text(
-                    named?.let { localizedString("mobile.contacts_added", "who", it) }
-                        ?: localizedString("mobile.contacts_added_unnamed"),
+                    named?.let { localizedString("mobile.contacts_saved", "who", it) }
+                        ?: localizedString("mobile.contacts_saved_unnamed"),
                     style = type.body, color = t.ok,
                 )
             }
@@ -1075,9 +1078,18 @@ internal fun ContactRow(
     keyShown: Boolean = true,
     /** The words for an open conversation: "Chat open" under the destinations shell, to match Chats. */
     chatOpenKey: String = "mobile.contacts_chat_started",
+    /** Where the request to this person stands; null when nothing was asked since the app opened. */
+    request: ai.ciris.mobile.shared.viewmodels.ChatRequestState? = null,
+    onRequestAgain: () -> Unit = {},
 ) {
     val t = CirisTheme.tokens
     val (glyph, tone) = (contact.trust ?: PeerTrustState.UNKNOWN).reading()
+    // Their own invitation is the row's news while it waits. And a row that says they added this person back
+    // is newer than "waiting for them to accept".
+    val asked = ai.ciris.mobile.shared.ui.components.requestWords(request, contact.knownName())?.takeIf {
+        !invited && !contact.deviceOnly &&
+            !(request?.stage == ai.ciris.mobile.shared.viewmodels.RequestStage.WAITING_FOR_THEM && contact.mutual == true)
+    }
     val flags = buildList {
         if (invited) add(RowFlag(localizedString("mobile.contacts_chat_invited"), tag = PeopleTags.chatInvite(contact.keyId), tone = Tone.BRAND))
         // The de-admitted-but-still-consented arm. Said out loud rather than
@@ -1090,7 +1102,11 @@ internal fun ContactRow(
         if (contact.deviceOnly) add(RowFlag(localizedString("mobile.contacts_row_device"), tag = PeopleTags.device(contact.keyId), tone = Tone.DIM))
         // How far the add got, from `reach` and never inferred from `mutual` or
         // a route (CSD-005). Neither line ever says delivered.
-        when (contact.reachState) {
+        asked?.let {
+            add(RowFlag(listOfNotNull(it.line, it.reason).joinToString(" "), tag = PeopleTags.request(contact.keyId), tone = it.tone))
+        }
+        // One line about how far it got: the request's own, where there is one.
+        if (asked == null) when (contact.reachState) {
             ContactReach.SENT -> add(RowFlag(localizedString("mobile.contacts_reach_sent"), tag = PeopleTags.reach(contact.keyId), tone = Tone.DIM))
             ContactReach.WAITING_TO_REACH -> add(RowFlag(localizedString("mobile.contacts_reach_waiting"), tag = PeopleTags.reach(contact.keyId), tone = Tone.DIM))
             ContactReach.CONNECTED, null -> Unit
@@ -1144,13 +1160,24 @@ internal fun ContactRow(
                     ))
                 }
             } else if (!contact.deviceOnly) {
-                Chip(ChipSpec(
-                    label = localizedString("mobile.contacts_open_chat"),
-                    tag = PeopleTags.chat(contact.keyId),
-                    kind = ChipKind.CHOICE,
-                    tone = Tone.BRAND,
-                    onClick = onOpenChat,
-                ))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (asked?.canRetry == true) {
+                        Chip(ChipSpec(
+                            label = localizedString("mobile.common_try_again"),
+                            tag = PeopleTags.requestRetry(contact.keyId),
+                            kind = ChipKind.CHOICE,
+                            tone = Tone.BRAND,
+                            onClick = onRequestAgain,
+                        ))
+                    }
+                    Chip(ChipSpec(
+                        label = localizedString("mobile.contacts_open_chat"),
+                        tag = PeopleTags.chat(contact.keyId),
+                        kind = ChipKind.CHOICE,
+                        tone = Tone.BRAND,
+                        onClick = onOpenChat,
+                    ))
+                }
             }
         },
         tag = PeopleTags.row(contact.keyId),
