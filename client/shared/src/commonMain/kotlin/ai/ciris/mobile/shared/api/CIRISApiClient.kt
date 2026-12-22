@@ -284,7 +284,11 @@ class CIRISApiClient internal constructor(
     // null = not probed yet (treated as agent — existing behavior unchanged).
     private var clientMode: ai.ciris.mobile.shared.models.ClientMode? = null
 
+    /** The assistant answered 404 at [AGENT_VERIFY_STATUS_PATH] (before CIRISAgent 3.1): read the node's own until the mode or the address changes. */
+    private var agentVerifyStatusAbsent = false
+
     override fun setClientMode(mode: ai.ciris.mobile.shared.models.ClientMode) {
+        if (clientMode != mode) agentVerifyStatusAbsent = false
         clientMode = mode
         logInfo("setClientMode", "API client gate set to $mode")
     }
@@ -313,6 +317,7 @@ class CIRISApiClient internal constructor(
         val method = "updateBaseUrl"
         val base = ai.ciris.mobile.shared.platform.NodeRoutes.baseFor(newUrl)
         logInfo(method, "Updating baseUrl from $baseUrl to $base (given $newUrl)")
+        if (base != baseUrl) agentVerifyStatusAbsent = false
         baseUrl = base
         // Recreate all SDK API instances with the new URL
         recreateApiInstances()
@@ -441,6 +446,12 @@ class CIRISApiClient internal constructor(
         sessionPinnedTo.let { it == null || it == ai.ciris.mobile.shared.platform.nodeKeyOf(url) }
 
     companion object {
+        /** The trust read with an AI assistant: its merged answer, passed through by the node (CIRISAgent 3.1). */
+        const val AGENT_VERIFY_STATUS_PATH = "/v1/agent/verify-status"
+
+        /** The node's own trust read: node-only, and the fallback for an assistant before 3.1. */
+        const val SYSTEM_VERIFY_STATUS_PATH = "/v1/system/verify-status"
+
         private const val TAG = "CIRISApiClient"
 
         /** What the Android hosts pass as the session before anyone has signed in. */
@@ -10298,22 +10309,37 @@ class CIRISApiClient internal constructor(
         return try {
             // Use auth/attestation endpoint for cached attestation (fast, no network calls)
             // Falls back to setup/verify-status only during first-run setup with Play Integrity
-            val url = if (playIntegrityToken != null && playIntegrityNonce != null) {
+            val response = if (playIntegrityToken != null && playIntegrityNonce != null) {
                 // Full attestation with Play Integrity - use setup endpoint (first-run only)
-                "$baseUrl/v1/setup/verify-status?mode=full&play_integrity_token=$playIntegrityToken&play_integrity_nonce=$playIntegrityNonce"
+                client.get("$baseUrl/v1/setup/verify-status?mode=full&play_integrity_token=$playIntegrityToken&play_integrity_nonce=$playIntegrityNonce")
             } else {
-                // Verify is substrate-owned. The read-only status route lives on the
-                // node (:4243 serves it natively); in AGENT mode (iOS/desktop bundle,
-                // isNodeMode()==false) the agent's front door proxies the SAME path to
-                // the node (auth_proxy.py `proxy_verify_status_to_node`). Both answer a
-                // GET 200. The old agent-mode fallback hit `/v1/auth/attestation`, which
-                // 2.9.14 made a POST-only node route → GET 405 every 30s (132×/session on
-                // a live iPhone). One path for both modes closes that for good; `refresh`
-                // rides through as a query param the node honors (or safely ignores).
-                val base = "$baseUrl/v1/system/verify-status"
-                if (refresh) "$base?refresh=true" else base
+                // WHOSE ANSWER (CIRISAgent run on the owner's phone, 3.0.13: trust 1 of 5 where 3.0.11 read 4). Every
+                // route goes to the node since 0.6.16, and the node answers `/v1/system/verify-status` ITSELF, with
+                // `max_level: 2` and `level_pending: false` as literals: the app read "level=2/5, pending=false", the
+                // device check (Play Integrity, App Attest) was never asked, and the assistant, which said level 1
+                // pending that check, waited for it for good. The node cannot forward that path (the assistant's
+                // handler asks the node for it: a loop), so the assistant serves the merged answer at
+                // `/v1/agent/verify-status` too, same shape, which the node passes through (CIRISAgent 3.1).
+                // With an AI assistant (the probed mode, never a version string) that is the read; node-only keeps
+                // the node's own. An assistant before 3.1 answers 404 there: the node's answer, as before, and the
+                // new path is not asked again until the mode or the address changes. `refresh` rides on both.
+                val q = if (refresh) "?refresh=true" else ""
+                val system = "$baseUrl/v1/system/verify-status$q"
+                if (isNodeMode() || agentVerifyStatusAbsent) client.get(system)
+                else {
+                    val fromAssistant = client.get("$baseUrl$AGENT_VERIFY_STATUS_PATH$q")
+                    when {
+                        fromAssistant.status == HttpStatusCode.NotFound -> {
+                            agentVerifyStatusAbsent = true
+                            logInfo(method, "$AGENT_VERIFY_STATUS_PATH: 404 (an assistant before 3.1); reading the node's $SYSTEM_VERIFY_STATUS_PATH")
+                            client.get(system)
+                        }
+                        // Not probed yet: whether an assistant is here is not known, so a refusal is not taken as its answer.
+                        clientMode == null && fromAssistant.status != HttpStatusCode.OK -> client.get(system)
+                        else -> fromAssistant
+                    }
+                }
             }
-            val response = client.get(url)
 
             if (response.status != HttpStatusCode.OK) {
                 val errorDetail = try {

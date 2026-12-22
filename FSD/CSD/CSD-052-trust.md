@@ -119,7 +119,8 @@ three states off `proposed:`, which is the whole reason to write this file at
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the ladder | `GET /v1/system/verify-status` | CIRISServer | live (`src/health.rs:683`) |
+| the ladder, with an AI assistant | `GET /v1/agent/verify-status` | **CIRISAgent** 3.1 (`release/3.1.0`): the assistant's merged answer, the same shape; the node passes it through | live from CIRISAgent 3.1: `CIRISApiClient.getVerifyStatus` reads it whenever the probed mode is AGENT (never by a version string); `VerifyStatusSourceTest`. An assistant before 3.1 answers 404 and the node's row below is read, as before |
+| the ladder, node-only (and the fallback) | `GET /v1/system/verify-status` | CIRISServer | live (`src/health.rs:683`). The node answers it **itself**, with `max_level: 2` and `level_pending: false` as literals, and cannot forward it (the assistant's handler asks the node for it: a loop); read with an assistant, it hid the assistant's level and its pending device check (CIRISAgent, the owner's phone on 3.0.13: 1 of 5 where 3.0.11 read 4) |
 | substrate fabric versions | `GET /v1/system/fabric` (best-effort, never gates the page, `TrustPage.kt:119`) | **CIRISAgent** (`routes/system/fabric.py:74`) | live, **agent-only** — CIRISServer has zero `system/fabric` literals, and it is not in `NODE_OWNED_PREFIXES` either, so a node build never answers it |
 | the mobile device attestation (Play Integrity / App Attest) | `GET /v1/setup/verify-status` | **CIRISAgent** (`routes/setup/attestation.py:292` on `main`) | live, and agent-only — correctly gated off on a node (`TrustPage.kt:87, 130`) |
 | Android: Play Integrity nonce → verify → report failure | `GET /v1/setup/play-integrity/nonce`, `POST …/verify`, `POST …/failed` | CIRISAgent `routes/setup/attestation.py:539, 610, 653` | **live** — `CIRISApiClient.getPlayIntegrityNonce` / `verifyPlayIntegrity` / `reportPlayIntegrityFailed` (`CIRISApiClient.kt:12108, 12163, 12235`), driven by `androidApp/.../integrity/PlayIntegrityManager.kt:41, 96, 80`. The token then rides `GET /v1/setup/verify-status?mode=full` (`CIRISApiClient.kt:7138`) |
@@ -203,9 +204,10 @@ contains two different things called Trust and neither is the one about people.
 
 ## Known defects
 
-* `GET /v1/system/verify-status` is served by the NODE (`health.rs:612`) and
-  proxied by the agent; `/v1/setup/verify-status` and `/v1/system/fabric` are
-  agent-only, so on a node build the fabric card quietly disappears.
+* `GET /v1/system/verify-status` is served by the NODE (`health.rs:612`), for the
+  node alone; with an AI assistant the ladder is `GET /v1/agent/verify-status`
+  (§3). `/v1/setup/verify-status` and `/v1/system/fabric` are agent-only, so on a
+  node build the fabric card quietly disappears.
 * **Unknown shown as failure.** The node never sends the dns/https/file fields;
   they default to `false`, and TrustPage renders "✗ Timeout" and counts them as
   failed (`TrustPage.kt:577, 698, 1703`). The node's own `checks{verify_loaded,
