@@ -80,6 +80,31 @@ sealed interface ReceiptCheckState {
     data class Failed(val proof: DeletionProof, val failure: ErasureFailure) : ReceiptCheckState
 }
 
+/**
+ * What the erase field may hold before the person types (CSD-039, `lens-identifier-from-this-device`).
+ *
+ * With an AI assistant the field means the AI assistant's trace id. A node before 0.7.6 answers
+ * `GET /v1/my-data/lens-identifier` itself with THIS DEVICE's record, which is not that id. The AI assistant's record
+ * is recognisable: it carries `federation_consents`, and the device's never does. So the field is pre-filled only from
+ * a record that carries it; with an AI assistant and a record without it, nothing is pre-filled, the screen says the
+ * AI assistant's id could not be read from this device, and the device's id is [refusedId]: never sent.
+ */
+data class ErasePrefill(
+    /** The id to pre-fill, or null. */
+    val id: String? = null,
+    /** An AI assistant is present and its id could not be read from this device: the person types it. */
+    val assistantIdUnread: Boolean = false,
+    /** The device's own id while an AI assistant is present: an erase is never sent for it. */
+    val refusedId: String? = null,
+)
+
+fun erasePrefill(hasAgent: Boolean, lens: ai.ciris.mobile.shared.api.LensIdentifierData?): ErasePrefill = when {
+    // Node-only: the node's own id files no traces, and nothing is pre-filled (as before).
+    !hasAgent || lens == null -> ErasePrefill()
+    lens.federationConsentsPresent && lens.agentIdHash.isNotBlank() -> ErasePrefill(id = lens.agentIdHash)
+    else -> ErasePrefill(assistantIdUnread = true, refusedId = lens.agentIdHash.takeIf { it.isNotBlank() })
+}
+
 class DataErasureController(
     private val backend: DataErasureBackend,
     private val scope: CoroutineScope,
@@ -103,11 +128,13 @@ class DataErasureController(
      * Both fields are mandatory on the node (`federation_admin.rs` ~:505-517), and
      * the node's refusal is the backstop; the button is disabled before that.
      */
-    fun canErase(agentIdHash: String, reason: String): Boolean =
-        agentIdHash.isNotBlank() && reason.isNotBlank() && _traceErasure.value !is TraceErasureState.Working
+    fun canErase(agentIdHash: String, reason: String, refusedId: String? = null): Boolean =
+        agentIdHash.isNotBlank() && reason.isNotBlank() && _traceErasure.value !is TraceErasureState.Working &&
+            (refusedId == null || agentIdHash.trim() != refusedId.trim())
 
-    fun eraseAgentTraces(agentIdHash: String, reason: String) {
-        if (!canErase(agentIdHash, reason)) return
+    /** [refusedId]: the device's own id while an AI assistant is present ([ErasePrefill.refusedId]); never sent. */
+    fun eraseAgentTraces(agentIdHash: String, reason: String, refusedId: String? = null) {
+        if (!canErase(agentIdHash, reason, refusedId)) return
         _traceErasure.value = TraceErasureState.Working
         scope.launch {
             _traceErasure.value = try {

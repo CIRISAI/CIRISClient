@@ -4130,6 +4130,7 @@
     "data_erase_agent_id_label": "AI معاون کی آئی ڈی",
     "data_erase_agent_id_placeholder": "وہ AI معاون کی آئی ڈی جس کے تحت ٹریسز فائل کیے گئے تھے",
     "data_erase_agent_id_prefilled": "اس AI معاون کی آئی ڈی",
+    "data_erase_agent_id_unread": "AI معاون کی id اس آلے سے نہیں پڑھی جا سکی۔ اس کے نشانات مٹانے کے لیے اسے یہاں ٹائپ کریں۔",
     "data_erase_reason_label": "وجہ",
     "data_erase_reason_placeholder": "یہ نشانات کیوں مٹائے جا رہے ہیں (یہ ریکارڈ کیا جاتا ہے)",
     "data_erase_button": "یہ ٹریسز مٹائیں",

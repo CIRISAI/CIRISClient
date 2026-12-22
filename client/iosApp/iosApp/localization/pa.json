@@ -4248,6 +4248,7 @@
     "data_erase_agent_id_label": "AI ਸਹਾਇਕ id",
     "data_erase_agent_id_placeholder": "AI ਸਹਾਇਕ id ਜਿਸ ਹੇਠ ਟਰੇਸ ਦਰਜ ਕੀਤੇ ਗਏ ਸਨ",
     "data_erase_agent_id_prefilled": "ਇਸ AI ਸਹਾਇਕ ਦੀ id",
+    "data_erase_agent_id_unread": "AI ਸਹਾਇਕ ਦੀ id ਇਸ ਡਿਵਾਈਸ ਤੋਂ ਪੜ੍ਹੀ ਨਹੀਂ ਜਾ ਸਕੀ। ਇਸਦੇ ਨਿਸ਼ਾਨ ਮਿਟਾਉਣ ਲਈ ਇਸਨੂੰ ਇੱਥੇ ਟਾਈਪ ਕਰੋ।",
     "data_erase_reason_label": "ਕਾਰਨ",
     "data_erase_reason_placeholder": "ਇਹ ਨਿਸ਼ਾਨ ਕਿਉਂ ਮਿਟਾਏ ਜਾ ਰਹੇ ਹਨ (ਇਹ ਰਿਕਾਰਡ ਕੀਤਾ ਜਾਂਦਾ ਹੈ)",
     "data_erase_button": "ਇਹ ਟਰੇਸ ਮਿਟਾਓ",

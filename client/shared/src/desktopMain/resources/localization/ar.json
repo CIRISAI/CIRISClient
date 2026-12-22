@@ -4880,6 +4880,7 @@
     "data_erase_agent_id_label": "معرّف مساعد الذكاء الاصطناعي",
     "data_erase_agent_id_placeholder": "معرّف مساعد الذكاء الاصطناعي الذي أُودعت التتبّعات تحته",
     "data_erase_agent_id_prefilled": "معرّف مساعد الذكاء الاصطناعي هذا",
+    "data_erase_agent_id_unread": "تعذّرت قراءة معرّف مساعد الذكاء الاصطناعي من هذا الجهاز. اكتبه هنا لمحو آثاره.",
     "data_erase_reason_label": "السبب",
     "data_erase_reason_placeholder": "سبب محو هذه الآثار (يُسجَّل هذا)",
     "data_erase_button": "محو هذه التتبّعات",

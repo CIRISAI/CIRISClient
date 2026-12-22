@@ -4890,6 +4890,7 @@
     "data_erase_agent_id_label": "ID do assistente de IA",
     "data_erase_agent_id_placeholder": "O ID do assistente de IA sob o qual os traços foram registrados",
     "data_erase_agent_id_prefilled": "O ID deste assistente de IA",
+    "data_erase_agent_id_unread": "O ID do assistente de IA não pôde ser lido neste dispositivo. Digite-o aqui para apagar seus traços.",
     "data_erase_reason_label": "Motivo",
     "data_erase_reason_placeholder": "Por que estes traços estão sendo apagados (isto é registrado)",
     "data_erase_button": "Apagar estes traços",

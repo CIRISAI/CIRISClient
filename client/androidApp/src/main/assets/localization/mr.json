@@ -4494,6 +4494,7 @@
     "data_erase_agent_id_label": "AI सहाय्यक आयडी",
     "data_erase_agent_id_placeholder": "ज्या AI सहाय्यक आयडी अंतर्गत ट्रेस दाखल केले गेले होते",
     "data_erase_agent_id_prefilled": "या AI सहाय्यकाचा आयडी",
+    "data_erase_agent_id_unread": "या डिव्हाइसवरून AI सहाय्यकाचा id वाचता आला नाही. त्याचे ट्रेसेस मिटवण्यासाठी तो इथे टाइप करा.",
     "data_erase_reason_label": "कारण",
     "data_erase_reason_placeholder": "हे ट्रेसेस का मिटवले जात आहेत (हे नोंदवले जाते)",
     "data_erase_button": "हे ट्रेस मिटवा",

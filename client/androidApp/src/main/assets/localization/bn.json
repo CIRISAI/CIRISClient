@@ -4247,6 +4247,7 @@
     "data_erase_agent_id_label": "AI অ্যাসিস্ট্যান্ট আইডি",
     "data_erase_agent_id_placeholder": "যে AI অ্যাসিস্ট্যান্ট আইডির অধীনে ট্রেসগুলো দাখিল করা হয়েছিল",
     "data_erase_agent_id_prefilled": "এই AI অ্যাসিস্ট্যান্টের আইডি",
+    "data_erase_agent_id_unread": "AI অ্যাসিস্ট্যান্টের আইডি এই ডিভাইস থেকে পড়া যায়নি। এর ট্রেস মুছতে এখানে এটি টাইপ করুন।",
     "data_erase_reason_label": "কারণ",
     "data_erase_reason_placeholder": "কেন এই ট্রেসগুলি মুছে ফেলা হচ্ছে (এটি রেকর্ড করা হয়)",
     "data_erase_button": "এই ট্রেসগুলো মুছে ফেলুন",
