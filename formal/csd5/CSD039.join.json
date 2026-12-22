@@ -355,6 +355,16 @@
    }
   },
   {
+   "id": "act_refused",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "act_error = error",
+   "tags": {
+    "root": "txt_data_act_refused"
+   }
+  },
+  {
    "id": "act_no_answer_title",
    "primitive": "FieldRow",
    "bound_to": null,
@@ -1034,6 +1044,36 @@
    "present": "drawn and checked",
    "tags": {
     "root": "txt_data_receipt_checked_at"
+   }
+  },
+  {
+   "id": "over_helper",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn",
+   "tags": {
+    "root": "txt_data_over_helper"
+   }
+  },
+  {
+   "id": "start_over_stays",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn",
+   "tags": {
+    "root": "txt_data_start_over_stays"
+   }
+  },
+  {
+   "id": "erase_all_stays",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn",
+   "tags": {
+    "root": "txt_data_erase_all_stays"
    }
   }
  ]

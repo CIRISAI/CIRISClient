@@ -83,9 +83,8 @@ owner: CIRISClient
 ## 1. Mission (why)
 
 **A person can see what this node has shared outward on their behalf, turn that
-sharing off, ask for what was already sent to be deleted, and — separately and
-with a much louder warning — erase the account and the signing key on this
-device.**
+sharing off, ask for what was already sent to be deleted, and start over on
+this device or erase everything CIRIS keeps on it (section 1.1).**
 
 Serves **CC 3.3.1**, subject-side consent authority: "the person a Contribution
 is *about* can grant, scope, and revoke its use, not only the person who produced
@@ -98,8 +97,8 @@ The instrument is named **Everything I shared** and that name is a promise this
 card does not yet keep (§6): it can stop and delete, and it cannot *show*.
 
 **Erasure, and proof that it happened.** This card is also where a person
-erases, and it is the only place: the lens-trace delete, the account reset, the
-key wipe, the node's trace erasure and the agent's deletion receipts are all
+erases: the lens-trace delete, Start over, Erase everything, the node's trace
+erasure and the agent's deletion receipts are all
 here, not on a second card (a new card for the same act under another name is
 the duplication this repo measures). GDPR
 Art. 17 is the right it serves, and four CC clauses shape what it may say:
@@ -118,6 +117,88 @@ and never "done" on a partial, refused or ambiguous answer.** And before any
 erasure it says, in three rows, what erasure reaches, what it does not, and
 that erasing the *person* is not possible from this app today. Deleting traces
 must never read as deleting a person.
+
+### 1.1 Start over, or erase everything: the definition
+
+This section owns the two. Every other card points here and defines neither.
+
+The owner's rulings, 2026-12-22, in his words: "There are 2 options, reset and
+wipe. Both should be presented, once wipes the device, one resets so you can
+re-run first run"; and on the names, "change the names to be un-ambiguous, use
+whatever is considered the most common language".
+
+So a person reads **Start over** and **Erase everything**. The code, the tags
+and the server's routes call them **reset** (`btn_reset_account`,
+`POST /v1/system/data/reset-account`) and **wipe** (`btn_wipe_signing_key`,
+`POST /v1/system/data/wipe-signing-key`); those two words are for this card and
+the code, and no sentence about this device's data uses them.
+
+| | Start over | Erase everything |
+|---|---|---|
+| in the code | reset | wipe |
+| what it is for | the same person sets this device up again | the device goes to someone else, or its key must go |
+| what goes | the person's CIRIS data on this device: chats, memories, settings, logs and older data; with an AI assistant, its settings and its AI provider key too | all of that, and this device's key |
+| what stays | the key; imported skills; everything outside CIRIS | imported skills, where the act does not remove them (below); everything outside CIRIS |
+| what comes next | first-time setup. The rule: the device has no owner until somebody claims it in that setup | first-time setup, with a new key. The rule: no owner until somebody claims it |
+| who may do it | the owner, signed in | the owner, signed in, here; and whoever holds the device, on the sign-in screen (CSD-081) |
+| undo | none | none. Anything only that key can open is gone for good |
+
+**The rules.**
+
+1. Both are presented together, in one section, "Start over or erase": side by
+   side where there is room, stacked on a narrow window. Neither is behind the
+   other, a menu or a "danger" heading. One line helps a person choose: "Using
+   this device yourself? Start over. Giving it to someone else? Erase
+   everything."
+2. Each is named by what it does, and the name is the same on the button, the
+   confirm, the progress line, the failure and the line after the restart.
+3. Each confirm says what goes, what stays and what comes next, that nothing
+   outside CIRIS is touched ("Your other apps and files are not affected."),
+   and that it can't be undone. Nobody reads "erase this device": on a phone
+   that is the phone.
+4. "Everything" is a promise. Whatever stays after Erase everything is said
+   right under its name on the page, and in its confirm (`txt_data_erase_all_stays`,
+   `wipe_key_note`; and `txt_data_start_over_stays`, `reset_note`). A removal
+   the device does not do is never promised.
+5. Nothing else in the app that touches this device's data is called a reset or
+   a wipe, or takes one of the two names. "Set up the AI assistant again"
+   (CSD-022) keeps all data and is neither.
+6. Start over is offered only to the signed-in owner. It keeps the key, so
+   offered on the sign-in screen it would leave the owner's key to someone who
+   has not proved who they are, and setup could then claim with it.
+
+**What each door erases** (read from source, not run; the client's
+`LocalDataWipe.*`, CIRISServer v0.7.6 `src/system_data.rs`):
+
+| door | who erases | what stays |
+|---|---|---|
+| this page, Start over | the node (`Item::RESET`) | the key, imported skills (`adapters/`), `install.json`, `setup_options.json`, `operator.toml`, the halt records |
+| this page, Erase everything | the node (`Item::WIPE`) | the same without the key. **Removing imported skills: pending (CIRISServer)** |
+| sign-in screen, Erase everything, on Android | the app: the whole CIRIS home and every saved preference | the phone's keystore entries that wrapped the key. They open nothing once the home is gone |
+| the same, on an iPhone | the app: the whole CIRIS home, the app's keychain entries (`ai.ciris.mobile`) and the remembered Apple account | the wrapping key in the keychain, which opens nothing once the home is gone; the App Attest key id in the app's defaults |
+| the same, on a computer | the app: the names the node's wipe removes, inside the CIRIS home, and this home's saved preferences | imported skills (`adapters/`), `install.json`, `setup_options.json`, `operator.toml`, the halt records, any file CIRIS did not write; on a Mac the wrapping key in the login keychain, which opens nothing once the home is gone |
+
+**The end of the ownership: 0.7.7, pending (CIRISServer).** A node that lists
+the feature `node:reset-ends-ownership` in `GET /v1/federation/conformance`
+signs the end of the owner's ownership of this device before it clears
+anything, on both acts. The client reads the feature
+(`Capability.NODE_RESET_ENDS_OWNERSHIP`), never a version, and the confirm's
+third fact follows it (`ownerFact`):
+
+| the node | the third fact of Start over | the third fact of Erase everything |
+|---|---|---|
+| lists the feature | "This also ends your ownership of this device. You can claim it again during setup. It can't be undone." | "This also ends your ownership of this device. It can't be undone." |
+| does not | "Your owner session on this device. This device does this itself; nothing is signed as you, and it cannot be undone." | the same |
+
+"No owner until somebody claims it" is the rule, and it is not said to a person
+about a node without the feature. When the signing fails the node clears nothing
+and refuses with its reason: the page says "This device refused, so nothing was
+erased." with that reason beside the two buttons (`txt_data_act_refused`), nothing
+restarts, and no check after a restart is due. A hosted device that does not
+hold the owner's key erases the data and does not end the ownership; its answer
+will say so with a reason id the server has not named yet. The place for that
+line is there (`ActOutcome.noteKey`, drawn as `data_act_leftover_note`) and
+nothing fills it. **Pending (CIRISServer).**
 
 ## 2. Surface (what)
 
@@ -293,7 +374,7 @@ above is `display-only`. The client never emits a consent row; it asks the node
 to, which is the same posture as the contacts and delegation cards.
 
 ```yaml csd:states
-populated: {tag: data_loaded, renders: "the sharing card, the erasure section, the receipt section (agent attached), reset and wipe"}
+populated: {tag: data_loaded, renders: "the sharing card, the erasure section, the receipt section (agent attached), and Start over beside Erase everything (section 1.1)"}
 empty:     {tag: "proposed:data_empty", renders: "Nothing has been shared from this node. — for the accord block when `eventsSent == 0`; today the counters render 0, which reads as data. On a build WITHOUT an agent the block is data_accord_not_on_this_node — 'Sharing settings live with an agent, and this node runs without one. Nothing has been shared from here.' — which is that build's true empty, and no Enable button is drawn over it"}
 loading:   {tag: data_loading, renders: "mobile.data_loading beside a progress affordance"}
 error:     {tag: data_error, renders: "the read or the act failed — a StateBlock at the top of the card that stays until the next refresh. It was a snackbar until 2026-09-28, an error state with a timer on it. An accord read that failed for a reason other than an absent route is data_accord_error in the sharing card's place"}
@@ -304,8 +385,9 @@ error:     {tag: data_error, renders: "the read or the act failed — a StateBlo
 The three blocks below are the Data screen as built today, written the way
 `FSD/CSD5.md` asks, so `packaging/check_csd5.py` can walk every state they allow
 and check the thirteen laws in each. The model is `formal/csd5/CSD039.tla`. It
-names two Kotlin files: `DataManagementScreen.kt` (the sharing card, reset and
-wipe) and `DataErasureSections.kt` (the node erasure and the receipt check).
+names three Kotlin files: `DataManagementScreen.kt` (the sharing card),
+`StartOverOrErase.kt` (the reset and the wipe of section 1.1) and
+`DataErasureSections.kt` (the node erasure and the receipt check).
 
 **One model for both editions, and why.** The screen does not read the node's
 edition (§2.2), so no guard here names it. A 0.6 node differs by what its routes
@@ -329,7 +411,7 @@ Each is a gap in §2.3.
   here is one row whose words change.
 * The spinner and the disabled state of the delete, enable, reset and wipe
   buttons while their request runs (`mobile.data_processing`,
-  `mobile.data_enabling`, `mobile.data_resetting`, `mobile.data_wiping`). Only the
+  `mobile.data_enabling`, `mobile.data_starting_over`, `mobile.data_erasing_all`). Only the
   erasure is modelled as a write in flight; the other four are one-step writes
   here, which is the state space's price (the model already reaches hundreds of
   thousands of states) and not a claim that they are instant.
@@ -365,6 +447,11 @@ Each is a gap in §2.3.
   draws that section. The gate has no ask guarded by the mode, so `refresh` (agent) and
   `refresh_node` (no agent) are two acts for the one `btn_refresh`. The key is not asked again
   when the section reappears after a page load in the same press; refresh stands in for that.
+* What stays after Start over and Erase everything (`txt_data_start_over_stays`, `txt_data_erase_all_stays`): each is drawn
+  only when something stays (section 1.1), which follows the node's features and whether an AI assistant is here. The model
+  carries neither and draws both. The ownership fact of the two confirms follows a feature too, and is the words of one fact.
+* A refused reset or wipe (`txt_data_act_refused`, beside the two buttons) and any other act that failed (`data_error`, at the
+  top of the page) are one value, `act_error: error`; the model draws both lines and the Kotlin draws one.
 * The two erase failures that are not a refusal (no answer, and "not on this host") are
   one outcome here, so `erase_failed` and `erase_not_here` are drawn together; the Kotlin draws one.
 * `window`: the back arrow is drawn on wide windows only.
@@ -496,6 +583,7 @@ defs:
 ```yaml csd:view
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DataManagementScreen.kt
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StartOverOrErase.kt
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DataErasureSections.kt
 instances:
   - id: page
@@ -512,6 +600,8 @@ instances:
     was: {loading: data_loading, populated: data_loaded, error: data_error}
   # One line for every failed act: errorMessage, drawn as data_error (the page's error line, same tag).
   - {id: act_error, primitive: FieldRow, present: "act_error = error"}
+  # A reset or a wipe the node refused, with its reason, beside the two buttons: nothing was erased (section 1.1).
+  - {id: act_refused, primitive: FieldRow, present: "act_error = error"}
   # A wipe or reset nobody answered: title and line, then the read of what it left, with Read it again.
   - {id: act_no_answer_title, primitive: FieldRow, present: "act_error = no_answer"}
   - {id: act_no_answer, primitive: FieldRow, present: "act_error = no_answer"}
@@ -640,7 +730,11 @@ instances:
   - {id: receipt_records, primitive: FieldRow, of: check, present: "drawn and checked", was: data_receipt_records}
   - {id: receipt_signed_by, primitive: FieldRow, of: check, present: "drawn and checked", was: data_receipt_signed_by}
   - {id: receipt_checked_at, primitive: FieldRow, of: check, present: "drawn and checked", was: data_receipt_checked_at}
-  # Reset and wipe.
+  # Start over (reset) and Erase everything (wipe), in one section (section 1.1): the line that helps a person choose, and
+  # what stays under each name.
+  - {id: over_helper, primitive: FieldRow, present: drawn}
+  - {id: start_over_stays, primitive: FieldRow, present: drawn}
+  - {id: erase_all_stays, primitive: FieldRow, present: drawn}
   - id: reset_sheet
     primitive: ConfirmSheet
     shows: []
@@ -859,12 +953,13 @@ not reach them.
   in no bundle (§2.3 gap), so the card says nothing more than the status.
   `POST /v1/auth/erasure` has the same arm and answers 501
   `auth.signed_request_awaits_persist` before it, for a signed request.
-* *Reset and wipe.* `POST /v1/system/data/reset-account` and
+* *Start over and Erase everything* (section 1.1). `POST /v1/system/data/reset-account` and
   `/wipe-signing-key` are mounted (`src/system_data.rs`), same owner gate, same
   answers. The node answers both itself, with or without an AI assistant.
 
-**Reset and Wipe, what the client says** (`resetSaid` in
-`DataManagementScreen.kt`; `ActOutcomeSheet` and `ResetCheckSheet` in `ResetSheets.kt`, the second drawn by the app over
+**Start over and Erase everything, what the client says** (what the two are is
+section 1.1; this is what is said on which node. `resetSaid` in
+`StartOverOrErase.kt`; `ActOutcomeSheet` and `ResetCheckSheet` in `ResetSheets.kt`, the second drawn by the app over
 whatever screen the start opens; `ResetCheck.kt`;
 `ResetWipeFactsTest`). A node can answer a reset with success and leave the
 data on the device, so the client says what the node's answer says and then
@@ -875,19 +970,12 @@ never a version.
   Node-only: nothing is added. With an AI assistant, What changes adds, in a
   person's words, what goes: the chats, memories and settings, the AI provider
   key and its choices, the logs and older archived data
-  (`mobile.data_assistant_files_removed`). On such a node a reset removes the
-  data folder, the AI assistant's `.env`, `databases/` and `data_archive/`, the
-  logs, the pre-0.6 store in `archive/`, the setup sign-in session, the claim
-  PIN, the list of finished call ids and the record of the last confirmed
-  owner; a wipe removes those and the identity, the keys and `secrets/`. The
-  note says that skills the person imported stay on this device
-  (`mobile.data_imported_skills_stay`): they live under the default home's
-  `adapters/`, and no reset removes them. Also kept: on Reset the identity, the
-  keys and `secrets/`; on both, `install.json`, `setup_options.json`,
-  `operator.toml` and the halt records. The confirm promises none of these
-  goes.
-* *Before the press, on a node without it.* The confirm's note
-  (`reset_note` / `wipe_key_note`) says, in this order:
+  (`mobile.data_assistant_files_removed`), and the page and the note say that
+  skills the person imported stay on this device
+  (`mobile.data_imported_skills_stay`). What the node removes and keeps, file by
+  file, is section 1.1's last table.
+* *Before the press, on a node without it.* The line under each name and the
+  confirm's note (`reset_note` / `wipe_key_note`) say, in this order:
   - this version of CIRIS on this device may not remove its data (chats,
     memories, settings) and the app checks afterwards
     (`mobile.data_reset_may_not_remove`). On a Windows desktop it says instead
@@ -896,11 +984,8 @@ never a version.
   - with an AI assistant, that the AI provider key and the logs stay
     (`mobile.data_assistant_files_stay`), and that imported skills stay
     (`mobile.data_imported_skills_stay`);
-  - on Wipe, that the key is removed even where the data stays
+  - on Erase everything, that the key is removed even where the data stays
     (`mobile.data_wipe_key_goes_anyway`).
-
-  With an AI assistant, the Wipe card's line also names no `.env`
-  (`mobile.data_wipe_key_deletes_device`). Removal is never promised.
 * *The answer* (`sheet_data_act_leftover`, not in the model: §2.1 leaves the reset's answer out, as it leaves out its rows; the paths are `data.not_removed`, and
   `data.message` is a detail line, never parsed):
   - `not_removed` names paths and `finishes_on_restart` is true: "This
@@ -908,24 +993,27 @@ never a version.
     (`btn_data_act_leftover_continue`) goes on to the restart;
   - `not_removed` names paths without it: "These stayed", listing them; then
     the restart;
-  - `success` false in an answer: "The reset (wipe) did not complete"; OK
-    closes it and nothing restarts;
+  - `success` false in an answer: "Starting over did not complete" / "The erase
+    did not complete"; OK closes it and nothing restarts;
+  - a refusal: nothing was erased (section 1.1);
   - an empty or absent list: the restart, as before.
 * *After the restart* (`ResetCheck`, armed when the act is answered, with the
   session from before kept in secure storage until the check). Once the node
   says whether this is a first run, the old session is asked about
   (`GET /v1/auth/me`). Then:
-  - a first run and the old session refused: "The reset (wipe) is done"
-    (`sheet_reset_check`);
-  - not a first run, or the old session still accepted: "The reset (wipe) did
-    not remove the data on this device. Update CIRIS on this device, then
-    reset (wipe) again", in the danger colour, with which of the two it was
+  - a first run and the old session refused: "Starting over is done. This
+    device is ready to set up." / "The erase is done. This device is ready to
+    set up, with a new key." (`sheet_reset_check`). It does not say "everything
+    was erased": imported skills may be there still;
+  - not a first run, or the old session still accepted: that starting over (the
+    erase) did not remove the data on this device, and to update CIRIS on it and
+    do it again, in the danger colour, with which of the two reasons it was
     (`sheet_reset_check_not_done`, `txt_reset_check_verdict`, `txt_reset_check_why`);
   - the old session's answer unreadable: that it could not be checked, never
     done;
   - the node not answering at all: the start says that CIRIS on this device
-    did not come back after the reset (wipe)
-    (`mobile.data_check_not_back_reset` / `_wipe`), and the check stays due. A
+    did not come back after starting over (after the erase)
+    (`mobile.data_start_over_not_back`, `mobile.data_erase_all_not_back`), and the check stays due. A
     0.7.6 node that could not finish clearing refuses to start and says why on
     its console. On a desktop that started the process, the last lines the app
     kept of that console (`PythonRuntime.recentOutput`) are shown under it as
@@ -942,7 +1030,7 @@ never a version.
     word, the note says the key may be set by whoever runs it, and is then not
     removed (`mobile.data_provider_key_remote`). "Will not" is said only of
     this machine's Windows.
-  - After Reset or Wipe its process exits and stays down until its operator
+  - After either act its process exits and stays down until its operator
     starts it, and the new claim PIN is only inside. So when nothing answers,
     the start says "CIRIS has stopped. Start it again to set it up. If someone
     else runs it for you, contact them: they have to start it and give you the
@@ -1017,8 +1105,8 @@ After the peer gap closes, these strings lose their reader on edition 2: `mobile
 | an erasable payload | — (the disclosure store is unbuilt) | CIRISPersist | **missing** — `blocked_by: CIRISPersist#914`: nothing minted today is erasable |
 | peers / peering state | `GET /v1/federation/peers` | CIRISServer | live — `src/federation_peers.rs`, mounted on 0.6. The screen reads the first peer whose `canonical` is true, to draw its trust; on 0.6 the node holds a canonical only by a verified conferral, so a fresh node names none. That row goes on edition 2 (`community-peer-rows-on-edition-2`) |
 | grant federation consent | `GET /v1/accord/canonical/servers` (`src/accord_provision.rs`, mounted on the loopback router), then `POST /v1/federation/consent` (owner-gated) — `authorFederationConsent`, `CIRISApiClient.kt` | CIRISServer | live on 0.5.x. (`/v1/accord/canonical-servers`, with a hyphen, 404s.) **0.6: both routes are mounted (the first on loopback), the first answers `{servers: []}` on a fresh node** (persist 62 holds a server canonical only by a verified conferral; "empty on a fresh node" is not observed), so the call finds no peer and throws; the route can also answer 500 `{error}`; the agent no longer grants trace sharing there, so the call has no purpose on edition 2. On v62 the canonical set is the seats of the genesis bundle in force; who this step consents to follows the bundle (O1) |
-| erase the account | `POST /v1/system/data/reset-account` | CIRISServer | live — `src/system_data.rs:379`, owner + `CapabilityVerb::Wipe`, non-delegable. Mounted on 0.6, same gate |
-| erase the signing key | `POST /v1/system/data/wipe-signing-key` | CIRISServer | live — `src/system_data.rs:383`, same gate; mounted on 0.6. Both of these go to `baseUrl`, which is the node on every install since 0.6.16, and the node answers them itself. What the confirms say follows the node's feature `node:reset-clears-assistant-files` (`Capability.NODE_RESET_CLEARS_ASSISTANT_FILES`, CIRISServer 0.7.6). From 0.7.6 both answers carry `data.not_removed` (paths still on disk when the node answered) and `data.finishes_on_restart`; the answer's `data.message` is drawn as detail, never parsed. Whatever the answer said, the app checks after the restart that the node is in first run and the old session is refused (see "Reset and Wipe, what the client says" below). The route checker attributes them to the agent because the agent serves the same paths |
+| Start over (reset, section 1.1) | `POST /v1/system/data/reset-account` | CIRISServer | live — `src/system_data.rs:379`, owner + `CapabilityVerb::Wipe`, non-delegable. Mounted on 0.6, same gate |
+| Erase everything (wipe, section 1.1) | `POST /v1/system/data/wipe-signing-key` | CIRISServer | live — `src/system_data.rs:383`, same gate; mounted on 0.6. Both of these go to `baseUrl`, which is the node on every install since 0.6.16, and the node answers them itself. What the confirms say follows the node's feature `node:reset-clears-assistant-files` (`Capability.NODE_RESET_CLEARS_ASSISTANT_FILES`, CIRISServer 0.7.6). From 0.7.6 both answers carry `data.not_removed` (paths still on disk when the node answered) and `data.finishes_on_restart`; the answer's `data.message` is drawn as detail, never parsed. Whatever the answer said, the app checks after the restart that the node is in first run and the old session is refused (section 2.2, "Start over and Erase everything, what the client says"). The third fact of both confirms follows `node:reset-ends-ownership` (0.7.7: pending (CIRISServer), section 1.1). The route checker attributes them to the agent because the agent serves the same paths |
 | after a reset or a wipe on a CIRIS this app did not start: does it have an owner | `GET /v1/auth/signin-state` → `claimed` (no session; every node since 0.6.11) | CIRISServer | called by `ResetCheck` (`CIRISApiClient.signinClaimed`, which reads the member as sent: absent is not false): `false` done, `true` asked again then not known |
 | after a reset or a wipe: is the session from before refused | `GET /v1/auth/me` with that session | CIRISServer | called once after the restart by `ResetCheck` (`CIRISApiClient.sessionLiveness`): 401/403 refused, 200 still accepted (the data was not removed), anything else not known |
 | which node is about to be wiped | `GET /v1/federation/node-code` → `key_id` (public, unauthenticated) | CIRISServer (`src/federation_nodecode.rs:92`) | live, mounted on 0.6; **called BEFORE** reset-account / wipe-signing-key (`wipeTarget`) — after a key wipe the key_id is gone. A failed read leaves the identity unknown and nothing is matched by key |
@@ -1073,9 +1161,10 @@ expect:
 
 The row says "none reported"; the number in it is CIRISAgent#1212's to supply.
 
-**Reset and wipe** each confirm with three facts (`sheet_reset` / `sheet_wipe_key`,
-`*_fact_1..3`), the third being *"Your owner session on this node. The node does
-this itself; nothing is signed as you, and it cannot be undone."* — and a flow
+**Start over and Erase everything** are in one section (section 1.1), both
+reachable by scrolling. Each confirms with three facts (`sheet_reset` /
+`sheet_wipe_key`, `*_fact_1..3`), the third as section 1.1's table says for the
+node — and a flow
 cancels both (`btn_reset_cancel`, `btn_wipe_key_cancel`), because both succeed.
 
 **Erasure on this node** (every build; staged as
@@ -1182,11 +1271,12 @@ from this client.
   not an absent route is `data_accord_error`; and the card's own errors are a
   persistent, tagged block (`data_error`), not a snackbar, as in Settings
   (CSD-022).
-* **Every irreversible act here confirms with three facts.** Reset, wipe and
-  the lens-deletion request are `ConfirmSheet`s (`sheet_reset`,
+* **Every irreversible act here confirms with three facts.** Start over, Erase
+  everything and the lens-deletion request are `ConfirmSheet`s (`sheet_reset`,
   `sheet_wipe_key`, `sheet_delete_traces`) with `btn_*_confirm` /
   `btn_*_cancel` tags. The third fact is honest about the signer: the node's own
-  acts are authorised by the owner session and signed by nobody as the person;
+  acts are authorised by the owner session and signed by nobody as the person
+  (until `node:reset-ends-ownership`, section 1.1);
   the lens request is filed by the agent under the session (CIRISAgent#1212).
   The erasure confirm says the same.
 * **CC guardrail this card must never cross.** CC 2.4.1.1 carves out that a

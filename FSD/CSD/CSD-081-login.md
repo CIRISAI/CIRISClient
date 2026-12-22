@@ -31,7 +31,7 @@ surface: null
 screen: Login
 flow_only: true
 entry: "Startup routes here on a device that has been set up when no session opens (none kept, or the node refused it and no remember token answered, section 4.2); Setup routes here on completion, after the node restart kills the session; a sign-out comes back here. A device with no owner opens the wizard, never this screen (CIRISClient#384)"
-exit: "homeTarget on success (Chats under the destinations shell every app draws, CSD-149); Server connection from the status badge (CSD-084); the catch-up from Create (CSD-086); Startup after a reset"
+exit: "homeTarget on success (Chats under the destinations shell every app draws, CSD-149); Server connection from the status badge (CSD-084); the catch-up from Create (CSD-086); Startup after Erase everything"
 ```
 
 No nav hop: `Login` is flow-only (`screen_atlas.flow_only()`, `testing/gate/screen_atlas.py:43`,
@@ -96,7 +96,7 @@ fields:
     use: display-only
     type: bool
     example: true
-    renders: "the recovery card: who owns this node, then two ways out — sign in as someone else, or reset the device"
+    renders: "the recovery card: who owns this node, then two ways out — sign in as someone else, or erase everything (CSD-039 section 1.1)"
     tag: card_observer_blocked
   - ceg: x_private:connection_status
     use: display-only
@@ -154,8 +154,8 @@ none with a session: which sign-ins it offers (`providers`), who owns it (`hint`
 what an account it has never seen would get (`signin`), and whether an identity
 key is on record (`federation`). The chooser then draws the owner line, the line
 that says what a new account would get, the provider's button (Google on Android
-and a computer, Apple on an iPhone), Local Login, the privacy link and Reset this
-device. Local Login opens the form in the chooser's place, under the owner line;
+and a computer, Apple on an iPhone), Local Login, the privacy link, Erase everything
+and the line that says where Start over is. Local Login opens the form in the chooser's place, under the owner line;
 Back closes it, and what was typed stays. A sign-in is pending from the press: only its progress is
 drawn, with the language picker, the after-setup sentence and the status badge.
 
@@ -163,7 +163,7 @@ drawn, with the language picker, the after-setup sentence and the status badge.
 is left for home. The node refuses, with its reason id, and the reason is drawn
 in the person's language (`refusal`); a refused provider sign-in also draws the
 recovery card, which names the owner and offers two ways out: the provider's
-sign-in again with its account chooser open, and Reset this device behind the
+sign-in again with its account chooser open, and Erase everything behind the
 same confirmation as the footer link. No answer comes, or one the app cannot
 read: the screen says so (`no_answer`), never as a refusal, and asks the node
 again who owns it, so the owner line beside it is what the node says now (it
@@ -181,8 +181,18 @@ buttons the backend banner says what the backend this app runs is doing
 (`ui/components/BackendBanner.kt`, outside this model); on a computer the status
 badge reads Disconnected and opens Server connection (CSD-084).
 
-**Reset.** Both doors, the footer link and the card's button, open one
-confirmation; its confirm erases this device's CIRIS data (`wipeLocalData`;
+**Erase everything, and not Start over.** What the two are is CSD-039 section
+1.1's; the code calls this one the wipe, though its tags here say reset. This
+screen offers Erase everything only, because nobody has proved who they are:
+Start over would leave the owner's key on the device, and setup could then claim
+with it. The screen says so in one line, "To keep your key, sign in and choose
+Start over under Data." (`txt_login_start_over_hint`). Both doors, the footer
+link and the card's button, open one confirmation. It says that all CIRIS data
+on this device goes, the key included, that first-time setup runs again, that
+other devices, other apps and other files are not affected, and that it can't be
+undone. On a computer it says first that imported skills stay on this device; on
+a phone they go with the rest, so nothing is said of them. Its confirm erases
+(`wipeLocalData`, what it leaves on each platform is CSD-039 section 1.1;
 on a computer a backend this app did not start is first asked to stop, and the
 erase goes ahead whatever it answers). An erase cannot be undone, so it is
 confirmed (`way_back: none`, CSD5 §5). Done, the app goes to Startup (a phone on
@@ -202,7 +212,7 @@ local:
   # The form's two fields. They keep what was typed when the form closes (`LoginScreen.kt:140-141`).
   username:    {type: text}
   password:    {type: text}
-  # What the last sign-in, or the last reset, left on screen (`loginErrorMessage`, `CIRISApp.kt:648`); every press that starts
+  # What the last sign-in, or the last erase, left on screen (`loginErrorMessage`, `CIRISApp.kt:648`); every press that starts
   # one clears it. `refused`: a password sign-in the node refused with its id (`reason_id` of `{error, reason_id}`, CIRISServer
   # 0.7.5 `src/auth/refusal.rs`), one of the four below. `provider_refused`: a provider sign-in refused, keyed on the same
   # member: 400 `auth.oauth.malformed_body`, 401 `auth.oauth.native_token_invalid`, 403 `auth.oauth.no_local_identity` (a
@@ -303,10 +313,12 @@ instances:
   - {id: no_answer, primitive: FieldRow, present: "not busy and result = failed"}
   - {id: not_linked, primitive: FieldRow, present: "not busy and result = not_linked"}
   - {id: reset_failed, primitive: FieldRow, present: "not busy and result = reset_failed"}
+  # Start over is not offered here, and this line says where it is (CSD-039 section 1.1).
+  - {id: start_over_hint, primitive: FieldRow, present: chooser}
   # The recovery card: "Wrong account", who owns this device (or "This device belongs to a different account." when the node
   # named nobody), and its two ways out (acts `other_account`, `card_reset`).
   - {id: wrong_account, primitive: CardShell, present: "chooser and result = provider_refused", was: card_observer_blocked}
-  # "Reset this device?": what is erased, and that it cannot be undone. Opened from the footer link and from the card.
+  # "Erase everything on this device?": what goes, the key too, and that it can't be undone (CSD-039 section 1.1). Opened from the footer link and from the card.
   - id: reset
     primitive: ConfirmSheet
     shows: []
@@ -381,7 +393,7 @@ acts:
         on_ok:      [{leave: true}, {drop: [login]}]
         on_refused: [{set: {result: refused}}, {drop: [login]}]
         on_fail:    [{set: {result: failed}}, {ask: hint}, {drop: [login]}]
-  # The footer: the privacy policy (it opens in the browser; the screen stays), and Reset this device.
+  # The footer: the privacy policy (it opens in the browser; the screen stays), Erase everything, and (a line, in the view) where Start over is.
   - {id: privacy, present: chooser, effect: [], was: btn_privacy_policy}
   - {id: reset_device, present: chooser, effect: [{open: reset}]}
 ```
@@ -423,9 +435,9 @@ acts:
   logs block are other files' (`ui/components/LanguageSelector.kt`,
   `ui/components/BackendBanner.kt`), and so is the line drawn over the top of
   this screen when the node's version differs from the app's
-  (`VersionMismatchBanner`, `CIRISApp.kt:6038-6044`, untagged). After a reset that erased this device
+  (`VersionMismatchBanner`, `CIRISApp.kt:6038-6044`, untagged). After an erase of this device
   while an attached node kept running, the next visit says so
-  (`mobile.reset_still_running`); that is another visit of this screen.
+  (`mobile.login_erase_all_still_running`); that is another visit of this screen.
 * *The product-updates checkbox.* Drawn under the buttons and kept nowhere
   (§2.2, `marketing-checkbox-unsent`); the model has no local for a choice that
   nothing reads.
@@ -464,11 +476,6 @@ The two at the end are §4's.
   code: 'on Android and an iPhone it is drawn only when the error text holds auth_personal_install_observer_blocked (CIRISApp.kt:5394), a code no node sends (CIRISServer 0.7.5 answers 403 auth.oauth.no_local_identity; in CIRISAgent 3.0.13 only a comment names it), so it is never drawn; on a computer the browser path''s refusal never asks for it (CIRISApp.kt:5501-5512). Latent beside it: observerBlocked is set back only by the card''s own two ways out (CIRISApp.kt:5733, :5773), not by the provider button, a password sign-in or a sign-in that succeeds, so a drawn card would hide a later outcome, on this visit and the next'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'errText\.contains\("auth_personal_install_observer_blocked"\)|is BrowserSignInResult\.Refused -> \{(?:(?!no_local_identity|observerBlocked|return@launch)[\s\S])*return@launch'
-- id: card-reset-unconfirmed
-  card: 'the recovery card''s Reset this device opens the same confirmation as the footer link: an erase of this device''s data cannot be undone, so it is confirmed (CSD5 section 5)'
-  code: 'btn_reset_setup calls onResetSetup at once, from its onClick and from its test handler, and the erase starts with no confirmation (LoginScreen.kt:1067-1081); only the footer link opens the dialog. Latent while the card is never drawn (wrong-account-card-unreachable)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LoginScreen.kt
-  open_while: 'onClick = onResetSetup,|testableClickable\("btn_reset_setup"\) \{\s*onResetSetup\(\)'
 - id: hint-hidden-by-refusal
   card: 'the owner line stays drawn beside a refusal and beside a sign-in with no answer, over the form as over the chooser, the whole difference between a wrong door and a broken lock (section 1)'
   code: 'the chooser draws the recovery card, else the error line, else the owner line: any error hides the owner hint (LoginScreen.kt:359-403), and the form is not given it and never draws it (LocalLoginForm, :722-903)'
@@ -491,7 +498,7 @@ The two at the end are §4's.
   open_while: 'errorMessage\.contains\("missing at path", ignoreCase = true\) ->\s*localizedString\("mobile\.login_error_invalid_credentials"\)'
 - id: refusal-line-rewritten
   card: 'a refusal, a sign-in not linked to the owner, a held sign-in and a reset that left a node running are each drawn whole, as the sentence their id names in the person''s language (`refusal`, `not_linked`, `reset_failed`)'
-  code: 'the chooser''s and the form''s error lines rewrite what they are given (LoginScreen.kt:367-381, :776-785). A sentence over 100 characters is cut mid-word: in English mobile.signin_not_linked_to_owner ends at rather than signed in and auth.login.ambiguous_name at would be a gu, each losing its way out, and the same sentences are cut in most of the 29 bundles. A sentence that holds connect, timeout or cancel becomes a stock one: in French auth.oauth.no_local_identity, auth.oauth.native_token_invalid, mobile.signin_not_linked_to_owner and auth.login.ambiguous_name read as Cannot connect to server, and in Italian mobile.reset_still_running reads as Sign-in was cancelled'
+  code: 'the chooser''s and the form''s error lines rewrite what they are given (LoginScreen.kt:367-381, :776-785). A sentence over 100 characters is cut mid-word: in English mobile.signin_not_linked_to_owner ends at rather than signed in and auth.login.ambiguous_name at would be a gu, each losing its way out, and the same sentences are cut in most of the 29 bundles. A sentence that holds connect, timeout or cancel becomes a stock one: in French auth.oauth.no_local_identity, auth.oauth.native_token_invalid, mobile.signin_not_linked_to_owner and auth.login.ambiguous_name read as Cannot connect to server'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LoginScreen.kt
   open_while: 'else -> errorMessage\.take\(100\)|errorMessage\.contains\("connect", ignoreCase = true\)|errorMessage\.contains\("cancel", ignoreCase = true\)'
 - id: failed-signin-not-reread
@@ -536,9 +543,9 @@ The two at the end are §4's.
   open_until: 'onPrivacyPolicy\s*='
 - id: english-on-screen
   card: 'every sentence this screen draws is in the person''s language'
-  code: 'the Login arm sets English directly: progress (Running in limited mode (no LLM), Connecting to backend..., Limited mode - configure LLM; CIRISApp.kt:5346, :5366, :5373, :5679, :5699, :5706), the wrong-account line (:5405) and the reset that did not complete (:5917)'
+  code: 'the Login arm sets English directly: progress (Running in limited mode (no LLM), Connecting to backend..., Limited mode - configure LLM; CIRISApp.kt:5346, :5366, :5373, :5679, :5699, :5706)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
-  open_while: 'loginStatusMessage = "[A-Z]|"Reset did not complete|"This device is set up for a different account'
+  open_while: 'loginStatusMessage = "[A-Z]'
 - id: setup-banner-never-clears
   card: 'the after-setup sentence is drawn on the visit a finished setup opened, and on no later one'
   code: 'justCompletedSetup and setupNoticeKey are set when setup finishes (CIRISApp.kt:2116, :6133) and never set back, so the sentence is drawn on every later visit of Login in that run, after a sign-out included'
@@ -586,12 +593,12 @@ The two at the end are §4's.
 | a web page redeems `?ciris_code=` | `POST /v1/auth/oauth/exchange` | CIRISServer 0.7.5 `src/auth/oauth.rs:3824-3827` (handler `:3191`) | live, not a KMP leg, not called — browser-only, deliberately not loopback-gated |
 | **post-login redirect: a contract the client must meet** | `GET /v1/auth/oauth/{provider}/login?redirect_uri=…&app_nonce=…` | CIRISServer 0.7.5 `src/auth/oauth.rs:2121-2134` (`redirect_refusal`, `:2209`; CIRISServer#672) | **live, and met by omission** — the redirect is parsed, and only a **same-origin path** (`/…`, not `//…` or `/\…`) or an **exact loopback host** over `http(s)` is accepted; anything else is refused `auth.oauth.unsafe_redirect` (a browser refusal page). The desktop browser flow sends only `app_nonce` (`oauthBrowserLoginUrl`, `CIRISApiClient.kt:3914-3918`), so the node's default `/` applies; Android and iOS sign in natively and do not use this route; the web build sends no `redirect_uri` (no match in `wasmJsMain`). **The rule for any future caller:** send a path, or `http://localhost:<port>/…` for a loopback listener; never an `https://` URL of another host, and never an app-scheme URL unless the server posts an allow-list for one |
 | is this a first run | `GET /v1/setup/status` | CIRISServer 0.7.5 `src/auth/bootstrap.rs:1866` (handler `:1776`, loopback only); CIRISAgent `routes/setup/status.py:46` | live, with CIRISAgent#1195 open — `checkFirstRunStatus` (`CIRISApp.kt:6779`) at launch and again after a provider's sheet returns, where no answer opens the wizard (§2.2 `unanswered-setup-check-opens-wizard`) |
-| is the agent ready / degraded | `GET /v1/system/health` | CIRISAgent (the agent's health; `getSystemHealth`, `getSystemStatus`), and the NODE's own (`getNodeHealth`, CIRISServer 0.7.5 `src/health.rs:614`) | live — after a sign-in on an agent build, the degraded-mode check and the WORK-state wait; on Reset, whether an attached node is still answering (`answersAt`: any HTTP answer counts as running) |
-| **Reset: stop the attached local backend before its files are deleted** | `POST /v1/system/local-shutdown` | CIRISServer 0.7.5 `src/local_shutdown.rs:29` (loopback only and direct, `:32-39`; 202 `{state: "stopping"}`, 403 `system.not_a_personal_node` on a server); CIRISAgent `routes/system/shutdown.py:169` (**localhost-only**, no auth; 409/503 = retry later) | **live** — desktop Reset, from the Login footer and from Data management (one action, two doors). Only when this app is ATTACHED (it did not launch the backend), only to loopback URLs (`isLoopbackUrl`), then waits up to 30 s for nothing to answer before `wipeLocalData` (`stopAttachedBackend`, `AttachedBackendStopTest`). Before this, Windows Reset failed whenever the live backend held a handle in `data\` (CIRISAgent five-platform runs 44006352958 and 44127415181, ciris-server 0.5.249). A backend that still answers after 30 s keeps the existing "restart it to finish" message (`mobile.reset_still_running`) |
+| is the agent ready / degraded | `GET /v1/system/health` | CIRISAgent (the agent's health; `getSystemHealth`, `getSystemStatus`), and the NODE's own (`getNodeHealth`, CIRISServer 0.7.5 `src/health.rs:614`) | live — after a sign-in on an agent build, the degraded-mode check and the WORK-state wait; on Erase everything, whether an attached node is still answering (`answersAt`: any HTTP answer counts as running) |
+| **Erase everything: stop the attached local backend before its files are deleted** | `POST /v1/system/local-shutdown` | CIRISServer 0.7.5 `src/local_shutdown.rs:29` (loopback only and direct, `:32-39`; 202 `{state: "stopping"}`, 403 `system.not_a_personal_node` on a server); CIRISAgent `routes/system/shutdown.py:169` (**localhost-only**, no auth; 409/503 = retry later) | **live** — desktop Reset, for Erase everything from the Login footer, and for both acts of Data (CSD-039 section 1.1). Only when this app is ATTACHED (it did not launch the backend), only to loopback URLs (`isLoopbackUrl`), then waits up to 30 s for nothing to answer before `wipeLocalData` (`stopAttachedBackend`, `AttachedBackendStopTest`). Before this, Windows Reset failed whenever the live backend held a handle in `data\` (CIRISAgent five-platform runs 44006352958 and 44127415181, ciris-server 0.5.249). A backend that still answers after 30 s keeps the existing "restart it to finish" message (`mobile.login_erase_all_still_running`) |
 | **stay signed in** | `POST /v1/auth/remember` (Bearer), `POST /v1/auth/remember/session {remember_token}`, `POST /v1/auth/remember/forget`; gated on `GET /v1/auth/signin-state` `owner_signin.remember` | CIRISServer 0.7.5 `src/auth/remember.rs:278-280` (CIRISServer#992) — loopback only (403 `auth.loopback_only` over the network, `:84-85`) | live, not called by this screen's code — the launch, the session gate and sign-out call them (§4.2, CSD-080). Client built (CIRISClient#436), proven against fakes only |
 | a native sign-in before the node has an owner | `POST /v1/auth/native/{provider}` answers 200 HELD (`held: true, hold, …`, no `access_token`); a hold applied, or a sign-in over the network, before an owner exists is 409 `auth.oauth.owner_pending` | CIRISServer 0.7.5 `src/auth/oauth.rs:2645` (`owner_pending_held`, `:2653`; 409 at `:3503`) | live; not met here, since a device with no owner opens the wizard (CIRISClient#384). The client reads a held native answer as `mobile.signin_held_until_owner` (`heldInsteadOfSession`, `auth/OwnerLink.kt:113`), and a computer's held browser sign-in as an invalid link (§2.2 `browser-held-as-invalid-link`) |
 | keep a session alive | `POST /v1/auth/refresh` | CIRISServer 0.7.5 `src/auth/session.rs:1163` (route `:1327`), node only (the agent proxies it) — needs an authentic, unrevoked `sess:` bearer; mints a new one | live, not called by this screen's code — `refreshSession` (`CIRISApiClient.kt:7774`) through `SessionRenewal` (`CIRISApp.kt:733`); CSD-080 §3 owns the renewal |
-| reset the device | local wipe + node reset | CIRISClient | live (CIRISClient#55/#56/#61 closed); the recovery card's door skips the confirmation (§2.2 `card-reset-unconfirmed`) |
+| Erase everything (CSD-039 section 1.1) | `wipeLocalData`, on this device, no route | CIRISClient | live (CIRISClient#55/#56/#61 closed); both doors ask first |
 
 **What Login does NOT own: the two hand-offs.** Signing in ends by handing the
 person to another card. The signed-in bootstrap (history, credits, audit,
@@ -699,7 +706,7 @@ its own home, therefore keep two sessions, and one signing in or out does not
 change the other. The user-wide node itself, where every build before this kept
 its values, is read once and only by the default home (`~/ciris`), which takes its
 keys over so that an existing person is not signed out by the move; the old keys
-are then removed, and no other home ever reads them. Resetting an install removes
+are then removed, and no other home ever reads them. Erase everything, on this screen, removes
 its own node (and, for the default home, what is left on the user-wide one), never
 another home's. `SecureStorageScopeTest`.
 
@@ -775,7 +782,7 @@ the client controls, so it is tested here even though the round trip is not.
 
 **Not tested here.** The OAuth round trip (the browser handoff leaves the app —
 `btn_google_signin` / `btn_apple_signin` can be pressed, and nothing after that
-is drivable); the reset-device confirmation (`btn_login_reset_device` →
+is drivable); the confirmation of Erase everything (`btn_login_reset_device` →
 `btn_reset_device_confirm`) is destructive and is not run on a developer
 install; the language selector; the privacy-policy link.
 
