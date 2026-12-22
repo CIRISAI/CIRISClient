@@ -72,11 +72,6 @@ owner: CIRISClient
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DataErasure.kt
   open_while: 'ErasePrefill\(assistantIdUnread = true'
   owner: CIRISServer
-- id: reset-reaches-this-device-only
-  card: 'with an AI assistant, Reset and Wipe say what they cleared, the AI assistant''s own data included'
-  code: 'Reset and Wipe call POST /v1/system/data/reset-account and /wipe-signing-key at the node (NodeRoutes), which answers them itself. Whether the AI assistant''s own data is cleared with this device''s is not shown by the client'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'client\.post\("\$baseUrl/v1/system/data/reset-account"\)'
 - id: canonical-servers
   card: 'the canonical set is the seats of the bundle in force; a fresh 0.6 node holds none, and the read answers an empty list'
   code: 'setup reads GET /v1/accord/canonical/servers and throws when it names no server'
@@ -866,9 +861,110 @@ not reach them.
   `auth.signed_request_awaits_persist` before it, for a signed request.
 * *Reset and wipe.* `POST /v1/system/data/reset-account` and
   `/wipe-signing-key` are mounted (`src/system_data.rs`), same owner gate, same
-  answers. The node answers both itself, with or without an AI assistant;
-  whether the AI assistant's own data is cleared is not shown by the client
-  (`reset-reaches-this-device-only`).
+  answers. The node answers both itself, with or without an AI assistant.
+
+**Reset and Wipe, what the client says** (`resetSaid` in
+`DataManagementScreen.kt`; `ActOutcomeSheet` and `ResetCheckSheet` in `ResetSheets.kt`, the second drawn by the app over
+whatever screen the start opens; `ResetCheck.kt`;
+`ResetWipeFactsTest`). A node can answer a reset with success and leave the
+data on the device, so the client says what the node's answer says and then
+checks what the node answers after the restart. It reads features and answers,
+never a version.
+
+* *Before the press, on a node that lists `node:reset-clears-assistant-files`.*
+  Node-only: nothing is added. With an AI assistant, What changes adds, in a
+  person's words, what goes: the chats, memories and settings, the AI provider
+  key and its choices, the logs and older archived data
+  (`mobile.data_assistant_files_removed`). On such a node a reset removes the
+  data folder, the AI assistant's `.env`, `databases/` and `data_archive/`, the
+  logs, the pre-0.6 store in `archive/`, the setup sign-in session, the claim
+  PIN, the list of finished call ids and the record of the last confirmed
+  owner; a wipe removes those and the identity, the keys and `secrets/`. The
+  note says that skills the person imported stay on this device
+  (`mobile.data_imported_skills_stay`): they live under the default home's
+  `adapters/`, and no reset removes them. Also kept: on Reset the identity, the
+  keys and `secrets/`; on both, `install.json`, `setup_options.json`,
+  `operator.toml` and the halt records. The confirm promises none of these
+  goes.
+* *Before the press, on a node without it.* The confirm's note
+  (`reset_note` / `wipe_key_note`) says, in this order:
+  - this version of CIRIS on this device may not remove its data (chats,
+    memories, settings) and the app checks afterwards
+    (`mobile.data_reset_may_not_remove`). On a Windows desktop it says instead
+    that the data will not be removed until CIRIS is updated
+    (`mobile.data_reset_will_not_remove`, `isWindowsDesktop`);
+  - with an AI assistant, that the AI provider key and the logs stay
+    (`mobile.data_assistant_files_stay`), and that imported skills stay
+    (`mobile.data_imported_skills_stay`);
+  - on Wipe, that the key is removed even where the data stays
+    (`mobile.data_wipe_key_goes_anyway`).
+
+  With an AI assistant, the Wipe card's line also names no `.env`
+  (`mobile.data_wipe_key_deletes_device`). Removal is never promised.
+* *The answer* (`sheet_data_act_leftover`, not in the model: §2.1 leaves the reset's answer out, as it leaves out its rows; the paths are `data.not_removed`, and
+  `data.message` is a detail line, never parsed):
+  - `not_removed` names paths and `finishes_on_restart` is true: "This
+    finishes when CIRIS restarts", never "done"; Continue
+    (`btn_data_act_leftover_continue`) goes on to the restart;
+  - `not_removed` names paths without it: "These stayed", listing them; then
+    the restart;
+  - `success` false in an answer: "The reset (wipe) did not complete"; OK
+    closes it and nothing restarts;
+  - an empty or absent list: the restart, as before.
+* *After the restart* (`ResetCheck`, armed when the act is answered, with the
+  session from before kept in secure storage until the check). Once the node
+  says whether this is a first run, the old session is asked about
+  (`GET /v1/auth/me`). Then:
+  - a first run and the old session refused: "The reset (wipe) is done"
+    (`sheet_reset_check`);
+  - not a first run, or the old session still accepted: "The reset (wipe) did
+    not remove the data on this device. Update CIRIS on this device, then
+    reset (wipe) again", in the danger colour, with which of the two it was
+    (`sheet_reset_check_not_done`, `txt_reset_check_verdict`, `txt_reset_check_why`);
+  - the old session's answer unreadable: that it could not be checked, never
+    done;
+  - the node not answering at all: the start says that CIRIS on this device
+    did not come back after the reset (wipe)
+    (`mobile.data_check_not_back_reset` / `_wipe`), and the check stays due. A
+    0.7.6 node that could not finish clearing refuses to start and says why on
+    its console. On a desktop that started the process, the last lines the app
+    kept of that console (`PythonRuntime.recentOutput`) are shown under it as
+    they are, never parsed. Otherwise it says what to do: on a desktop, close
+    every CIRIS window or restart the computer and open CIRIS again; on a phone,
+    close CIRIS and open it again, or restart this device. The client does not
+    read `reset_pending.json`.
+* *A CIRIS this app did not start* (its address is not this machine's:
+  `hostedElsewhere`, `isLoopbackUrl`; a device someone else runs, in a
+  container):
+  - Its AI provider key comes from the container's environment, which no
+    reset or wipe removes. With the word, What changes names what goes without
+    the key (`mobile.data_assistant_files_removed_remote`). With or without the
+    word, the note says the key may be set by whoever runs it, and is then not
+    removed (`mobile.data_provider_key_remote`). "Will not" is said only of
+    this machine's Windows.
+  - After Reset or Wipe its process exits and stays down until its operator
+    starts it, and the new claim PIN is only inside. So when nothing answers,
+    the start says "CIRIS has stopped. Start it again to set it up. If someone
+    else runs it for you, contact them: they have to start it and give you the
+    new claim PIN" (`mobile.data_check_stopped_remote`), never a failed reset.
+    The check stays due.
+  - When it comes back, the check ignores `is_first_run` and `setup_required`:
+    a hosted CIRIS takes its settings from its container's environment and
+    answers false to both always, even new. If the old session is still
+    accepted, it is the danger verdict. If the old session is refused and
+    `GET /v1/auth/signin-state` says `claimed: false`, it is done. A refused
+    session with `claimed: true` is asked again (three reads, two seconds
+    apart): a node that cannot read its store answers true. If it is still
+    true, the check says it could not be confirmed, never failed and never
+    done (`ResetCheck.check(remote = true)`, `CIRISApiClient.signinClaimed`).
+    `managed` on the same answer is not read.
+* The act's answer's `data.message` (a neutral sentence in 0.7.6) is kept with
+  the due check and drawn as a detail line (`txt_reset_check_detail`, and under
+  "stopped" / "did not come back").
+* On a wipe the node also clears `audit_keys/`, `.secrets/` and
+  `.ciris_keys/`.
+
+  The check is asked once, and it is asked on a node that lists the word too.
 * *The lens identifier.* On the node, `GET /v1/my-data/lens-identifier` answers a
   fixed record: `agent_id_hash` (the first 16 hex digits of the SHA-256 of the
   node's key id), `agent_id`, `consent_given: false`, and nulls and zeros for the
@@ -922,7 +1018,9 @@ After the peer gap closes, these strings lose their reader on edition 2: `mobile
 | peers / peering state | `GET /v1/federation/peers` | CIRISServer | live — `src/federation_peers.rs`, mounted on 0.6. The screen reads the first peer whose `canonical` is true, to draw its trust; on 0.6 the node holds a canonical only by a verified conferral, so a fresh node names none. That row goes on edition 2 (`community-peer-rows-on-edition-2`) |
 | grant federation consent | `GET /v1/accord/canonical/servers` (`src/accord_provision.rs`, mounted on the loopback router), then `POST /v1/federation/consent` (owner-gated) — `authorFederationConsent`, `CIRISApiClient.kt` | CIRISServer | live on 0.5.x. (`/v1/accord/canonical-servers`, with a hyphen, 404s.) **0.6: both routes are mounted (the first on loopback), the first answers `{servers: []}` on a fresh node** (persist 62 holds a server canonical only by a verified conferral; "empty on a fresh node" is not observed), so the call finds no peer and throws; the route can also answer 500 `{error}`; the agent no longer grants trace sharing there, so the call has no purpose on edition 2. On v62 the canonical set is the seats of the genesis bundle in force; who this step consents to follows the bundle (O1) |
 | erase the account | `POST /v1/system/data/reset-account` | CIRISServer | live — `src/system_data.rs:379`, owner + `CapabilityVerb::Wipe`, non-delegable. Mounted on 0.6, same gate |
-| erase the signing key | `POST /v1/system/data/wipe-signing-key` | CIRISServer | live — `src/system_data.rs:383`, same gate; mounted on 0.6. Both of these go to `baseUrl`, which is the node on every install since 0.6.16, and the node answers them itself. Whether the AI assistant's own data is cleared with this device's is not shown by the client (`reset-reaches-this-device-only`). The route checker attributes them to the agent because the agent serves the same paths |
+| erase the signing key | `POST /v1/system/data/wipe-signing-key` | CIRISServer | live — `src/system_data.rs:383`, same gate; mounted on 0.6. Both of these go to `baseUrl`, which is the node on every install since 0.6.16, and the node answers them itself. What the confirms say follows the node's feature `node:reset-clears-assistant-files` (`Capability.NODE_RESET_CLEARS_ASSISTANT_FILES`, CIRISServer 0.7.6). From 0.7.6 both answers carry `data.not_removed` (paths still on disk when the node answered) and `data.finishes_on_restart`; the answer's `data.message` is drawn as detail, never parsed. Whatever the answer said, the app checks after the restart that the node is in first run and the old session is refused (see "Reset and Wipe, what the client says" below). The route checker attributes them to the agent because the agent serves the same paths |
+| after a reset or a wipe on a CIRIS this app did not start: does it have an owner | `GET /v1/auth/signin-state` → `claimed` (no session; every node since 0.6.11) | CIRISServer | called by `ResetCheck` (`CIRISApiClient.signinClaimed`, which reads the member as sent: absent is not false): `false` done, `true` asked again then not known |
+| after a reset or a wipe: is the session from before refused | `GET /v1/auth/me` with that session | CIRISServer | called once after the restart by `ResetCheck` (`CIRISApiClient.sessionLiveness`): 401/403 refused, 200 still accepted (the data was not removed), anything else not known |
 | which node is about to be wiped | `GET /v1/federation/node-code` → `key_id` (public, unauthenticated) | CIRISServer (`src/federation_nodecode.rs:92`) | live, mounted on 0.6; **called BEFORE** reset-account / wipe-signing-key (`wipeTarget`) — after a key wipe the key_id is gone. A failed read leaves the identity unknown and nothing is matched by key |
 | after a reset or a wipe: forget that node on this device | — (client-local: `auth/WipedNode.kt` `forgetWipedNode`) | CIRISClient | live. The server clears the node's home, never the app's secure storage; on success the VM deletes the stored + live session token and drops the switcher profile(s) pinned to the wiped key_id (a reset keeps them, token cleared — the key survived). By identity, not URL: another node at the same address stays. Touches no user-chosen file (a USB node-list or fed-ID backup) |
 | after a reset or a wipe: stop the runtime | `POST /v1/system/local-shutdown`, then `GET /v1/system/health` | CIRISAgent | live; **not this card's act** — reached through `onResetSetup` (CIRISApp's `Screen.DataManagement` arm): on desktop the app asks the runtime to shut down and polls its health before Startup relaunches it. Cited here because the route checker's closure follows the arm; the card itself never calls either |

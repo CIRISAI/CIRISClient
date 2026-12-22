@@ -35,7 +35,7 @@ so the row opens it directly (CSD-149 §2.11). In the Kotlin the row is
 alone and marks it agent-only on no build, so `openEntry` opens `Screen.Audit`
 straight from the row on every build, and back from it is More's rows
 (`destinationsBack`). The screen is drawn inside the shell. Its view model is
-the app's (`CIRISApp.kt:1724-1726`, `viewModel { AuditViewModel(apiClient) }`),
+the app's (`CIRISApp.kt:1726-1728`, `viewModel { AuditViewModel(apiClient) }`),
 so what it read and the filter it was read under outlive a visit (§2.4).
 
 ```yaml csd:shows
@@ -71,6 +71,12 @@ fields:
     example: "e3b0c44298fc1c149afb…"
     renders: "Hash Chain — e3b0c44298fc1c149afb… (the first 24 characters)"
     tag: "proposed:row_audit_hash_chain"
+  - ceg: x_private:audit_integrity
+    use: display-only
+    type: "enum[intact,not_intact,not_verified]"
+    example: "not_intact"
+    renders: "Integrity — Intact / Not intact (with the AI assistant's reasons under it) / Not verified, in the open row; nothing when the answer gives no reading the client draws"
+    tag: "txt_audit_integrity_${entry.id.take(8)}"
   - ceg: x_private:audit_log_inclusion
     use: display-only
     type: bool
@@ -91,17 +97,22 @@ enforced and correct: the client draws a chain value and does not compute one.
 
 **And that is exactly the problem with how it is drawn.** The card prints
 `hash.take(24) + "..."` under the label "Hash Chain"
-(`AuditScreen.kt:591-593`) and never asks whether the chain is *continuous*. The
+(`AuditScreen.kt:592-594`) and never asks whether the chain is *continuous*. The
 family is named `hash_continuity`; continuity is a predicate, and the surface
 shows the input to it. A truncated hex string tells a reader "this is
 cryptographic" and nothing about whether it verifies — which is the shape of
 claim the anti-Goodhart rules name: a signal that reads as assurance and carries
 none.
 
-The agent serves the answer (`POST /v1/audit/verify/{entry_id}`, admin only;
-and on every row of the list, `integrity_valid` and `integrity_warnings`, §3) and
-the client never calls the one nor decodes the other, which is why the inclusion above is bound to a `proposed:`
-tag on an element that does not exist. The measured fact is the plain field
+The AI assistant serves `POST /v1/audit/verify/{entry_id}` (admin only, §3),
+which the client never calls. On every row of the list it
+also sends `integrity_valid` and `integrity_warnings`, and the client now
+decodes them, with the answer's `integrity_checked`, into an Integrity line in
+the open row (§2.3, §7): "Intact", "Not intact" with the AI assistant's reasons,
+or "Not verified". Where the answer gives no reading the client will draw, the
+Integrity line is absent and the chain line is drawn alone, as before (gap
+`chain-shown-without-verification`). The inclusion above is still bound to a
+`proposed:` tag on an element that does not exist. The measured fact is the plain field
 `transparency_log.inclusion` on ciris-verify's attestation bundle, not a family:
 the `transparency_log:*` families are retired (CC 3.4.10, v1.0-rc22) and
 ciris-verify 23.6.0 and later emit none.
@@ -134,7 +145,7 @@ the empty block and the rows alike (`AuditScreen.kt:157-163`).
 
 A node serves no audit feed (§3). On a device whose probed mode is a node with
 no AI assistant the client does not ask: `getAuditEntries` raises
-`RouteNotOnThisHost` before any call (`nodeSkip`, `CIRISApiClient.kt:13743`),
+`RouteNotOnThisHost` before any call (`nodeSkip`, `CIRISApiClient.kt:13889`),
 and the screen renders `audit_not_on_this_node` ("…Nothing was filtered out"),
 never "No audit entries found / Try adjusting your filters": there are no
 filters to adjust, and a plausible empty would tell the
@@ -173,7 +184,7 @@ three options, because it is the only one that implies a filter nobody applied.
 **Today the screen has the one home and reads no circle.** It is opened in no
 one circle (CSD-149 §6.2: a list of several circles reads no `circle`), and the
 "circle filter" §2.7 names is not built: what the person picks on this screen is
-a severity, an outcome and a page size (`AuditFilter`, `AuditScreen.kt:719-726`),
+a severity, an outcome and a page size (`AuditFilter`, `AuditScreen.kt:741-748`),
 none of them a circle, and no route could answer one (§3; gap
 `circle-filter-not-built`). So the one list is still the unscoped list §2.2
 found, now drawn once instead of five times.
@@ -201,7 +212,7 @@ the mode, only on that answer.
 local:
   # The filter panel is open (AuditScreen.kt:58 `showFilters`, a remember: closed each time the screen opens).
   filters_open: {type: bool}
-  # The filters (AuditFilter, AuditScreen.kt:719-726). `all` asks for every entry; `one` stands for any one
+  # The filters (AuditFilter, AuditScreen.kt:741-748). `all` asks for every entry; `one` stands for any one
   # option picked: info, warning or error (AuditScreen.kt:289-312); success or failure (:326-343).
   severity: {type: enum, values: [all, one]}
   outcome:  {type: enum, values: [all, one]}
@@ -228,7 +239,7 @@ reads:
   #   not_here: a bare 404. A node with no AI assistant mounts no fallback (src/compose.rs:1619-1626), and a
   #     request an AI assistant bounces back to the node is answered 404 "no such route on this node or its brain"
   #     (src/proxy.rs:70-74, :126-129). On a device whose probed mode is a node the client does not ask and raises
-  #     RouteNotOnThisHost (CIRISApiClient.kt:13743), drawn the same.
+  #     RouteNotOnThisHost (CIRISApiClient.kt:13889), drawn the same.
   # Any other answer is `failed`: the agent's 503 "Audit service not available" (:154-159, constants.py:9) and
   # 500 str(e) (:961-962), its 503 when it cannot judge the session (dependencies/auth.py:440-444), the node's
   # 502 when its AI assistant does not answer (src/proxy.rs:281-284), a timeout, a body that does not decode.
@@ -239,14 +250,27 @@ reads:
       answer: {type: enum, values: [listed, refused, declined, limited, not_here], keyed_on: kind, served_by: agent}
       # At least one entry is listed.
       rows: {type: bool, facet: data}
-      # `total` is more than the page holds (AuditViewModel.kt:199, hasMore).
+      # `total` is more than the page holds (AuditViewModel.kt:201, hasMore).
       more: {type: bool, facet: data}
       # A listed entry carries a hash_chain (Optional, audit.py:64).
       chained: {type: bool, facet: data}
+      # What a listed entry's integrity reads as in the client (auditIntegrity, AuditScreen.kt:772-776), from the
+      # entry's integrity_valid and the answer's integrity_checked (decoded as `== true`, CIRISApiClient.kt:13979):
+      # `not_intact` is integrity_valid false; `not_verified` is integrity_valid null or not sent; `intact` is true
+      # on an answer that carries integrity_checked: true; `unsaid` is true on one that does not, and draws nothing.
+      # At v3.0.13 the entry's model declares integrity_valid a bool with the default true (audit.py:66-67; the
+      # route sets it at :672-676), and the answer's model carries no integrity_checked (:84-90), so the client
+      # reads a row sent true as `unsaid` and one sent false as `not_intact`; `intact` and `not_verified` are what
+      # it draws for an answer that carries integrity_checked: true or a null (read from source).
+      integrity: {type: enum, values: [intact, not_intact, not_verified, unsaid]}
+      # The entry carries at least one of integrity_warnings (CIRISApiClient.kt:13973, `.orEmpty()`).
+      warned: {type: bool, facet: data}
     where:
       - "entries.answer = listed or not entries.rows"
       - "entries.rows or not entries.more"
       - "entries.rows or not entries.chained"
+      - "entries.rows or entries.integrity = unsaid"
+      - "entries.rows or not entries.warned"
   # The next page: the same route with offset moved on by the page size (AuditViewModel.loadMore, :100-112). Its
   # rows are added under the ones held. Its answers are the first page's.
   next:
@@ -274,7 +298,7 @@ instances:
   - {id: page, primitive: CardShell, was: list_audit_entries}
   # The stats bar (AuditStatsBar, :379-404): how many rows are drawn, and the total the AI assistant counted when
   # it is more than the rows drawn (:396), the last page's total once a next page is added (AuditViewModel.kt:
-  # 196-199). A count is a reading, so only once the first page is listed.
+  # 198-201). A count is a reading, so only once the first page is listed.
   - {id: showing, primitive: Metric, of: entries, present: listed, shown: listed}
   - {id: total, primitive: Metric, of: entries, present: "has_rows and more_left", shown: listed}
   # The filters (AuditFiltersSection, :261-376), the list's first item while the panel is open. A pick asks the
@@ -315,17 +339,24 @@ instances:
       error: audit_error
       not_on_this_node: audit_not_on_this_node
       empty: audit_empty
-  # One card per entry (AuditEntryCard, :406-629): when, the action's badge, who acted, the outcome's badge.
+  # One card per entry (AuditEntryCard, :406-650): when, the action's badge, who acted, the outcome's badge.
   - {id: entry, primitive: ItemRow, of: entries, per: entry, present: has_rows, was: "item_audit_entry_$entry"}
   - {id: when, primitive: FieldRow, of: entries, per: entry, present: has_rows}
   - {id: action, primitive: Chip, of: entries, per: entry, present: has_rows}
   - {id: actor, primitive: FieldRow, of: entries, per: entry, present: has_rows}
   - {id: entry_outcome, primitive: Chip, of: entries, per: entry, present: has_rows}
-  # The open row: what the entry's context says (:510-626), and the hash chain where the entry carries one
-  # (:582-602), drawn as the first 24 characters and never as a verdict (section 2; gap
+  # The open row: what the entry's context says (:510-648), and the hash chain where the entry carries one
+  # (:592-594), drawn as the first 24 characters and never as a verdict of its own (section 2; gap
   # chain-shown-without-verification).
   - {id: details, primitive: FieldRow, of: entries, per: entry, present: "has_rows and expanded"}
   - {id: hash_chain, primitive: FieldRow, of: entries, per: entry, present: "has_rows and expanded and entries.chained"}
+  # The open row's Integrity line (:583-607): "Intact", "Not intact" or "Not verified" (audit_integrity_intact,
+  # audit_integrity_not_intact, audit_integrity_not_verified, auditIntegrityKey :779-784), and nothing when the
+  # entry's integrity is `unsaid`.
+  - {id: integrity, primitive: FieldRow, of: entries, per: entry, present: "has_rows and expanded and entries.integrity != unsaid", was: "txt_audit_integrity_$entry"}
+  # Under "Not intact", each of the entry's integrity_warnings as the AI assistant wrote it, in its English
+  # (:608-620). One line stands for every line.
+  - {id: integrity_warning, primitive: FieldRow, of: entries, per: entry, present: "has_rows and expanded and entries.integrity = not_intact and entries.warned", was: "txt_audit_integrity_warning_${entry}_$i"}
   # The next page, under the rows: out, failed, refused, not here, or added. Not built as a block (gap
   # next-page-failure-drawn-as-page-failure).
   - id: next_page
@@ -343,7 +374,7 @@ instances:
 
 ```yaml csd:acts
 acts:
-  # Not a press: the screen asks when it opens (CIRISApp.kt:4220-4231, Screen.Audit -> startPolling ->
+  # Not a press: the screen asks when it opens (CIRISApp.kt:4262-4273, Screen.Audit -> startPolling ->
   # fetchAuditEntries).
   - {id: entry, present: "entries = idle", effect: [{ask: entries}]}
   # The top bar's refresh (:94-103). Off while a read is out, and it says why.
@@ -366,8 +397,9 @@ is not drawn (L11). Refresh is off while a read is out and says why
 listed, an empty one included ("Showing 0 entries"), and the total only when
 the AI assistant counted more than the rows drawn. Load More asks the next page
 and adds its rows under the ones held; it is there while the last page said
-there is more. A row's press opens it: what the entry's context says, and the
-hash chain where the entry carries one. The open row's other lines (the
+there is more. A row's press opens it: what the entry's context says, the
+hash chain where the entry carries one, and the Integrity line where the entry
+gives a reading the client draws. The open row's other lines (the
 questions pondered, the tool and its result, the signature and the storage the
 entry was found in) are lines the model does not follow.
 
@@ -387,6 +419,18 @@ sentence in the bundle yet. Today every one of them is drawn as the error block
 (gap `refusals-drawn-as-failed`). A bare 404 is drawn right: `ReadFailure.of`
 reads the status in the thrown message as a route this host does not have.
 
+*The Integrity line.* It is the client's reading of two members the AI
+assistant sends, the entry's `integrity_valid` and the answer's
+`integrity_checked` (`auditIntegrity`, `AuditScreen.kt:772-776`; held by
+`AuditIntegrityTest`). False is "Not intact", with each of the entry's
+`integrity_warnings` under it as a line in the AI assistant's own English. Null,
+or no member, is "Not verified": never intact and never a fault. True is
+"Intact" only on an answer that carries `integrity_checked: true`; on one that
+does not, nothing is drawn, as before. No version string is read. The client
+checks nothing itself: the line says what the answer said, and
+`POST /v1/audit/verify/{entry_id}` (§3) is not called. Each page's own `integrity_checked`
+decides for its own rows; the model follows the first page's rows.
+
 *The next page.* What a failed or refused next page draws is the card's: a
 block under the rows that says so, the rows held staying drawn. The Kotlin
 draws the whole page's error block above them instead, and hides the stats bar
@@ -398,7 +442,7 @@ reads only the `id:` it names. `AuditScreen` passes `btn_audit_back` as
 `ScreenTopBar`'s `navigationIcon` on a window that is not compact
 (`AuditScreen.kt:65-85`), and `ScreenTopBar` drops `navigationIcon` inside the
 shell (`ui/shell/ScreenTopBar.kt:84-106`, `LocalInsideShell`). The shell wraps
-every signed-in screen, Audit included (`CIRISApp.kt:2601-2605`, `showSidebar`),
+every signed-in screen, Audit included (`CIRISApp.kt:2639-2643`, `showSidebar`),
 and its own arrow leaves. So the Kotlin's button is never drawn. Deleting the
 button closes gap `back-never-drawn`; then delete the fence too.
 
@@ -423,7 +467,7 @@ entry in the same commit.
   blocked_on: 'CIRISAgent#1205 (GET /v1/audit/entries takes no cohort filter); CIRISServer#658, closed into the open #913 (no record feed on a node, section 3)'
 - id: rows-kept-under-a-reread
   card: 'while the first page''s read is out the list block is loading and no row is drawn (CSD/5 L3); each visit starts with nothing read'
-  code: 'updateFilter and refresh keep the rows already held while the new read is out, drawn under the new filter with a small spinner under them; the view model is the app''s (CIRISApp.kt:1724-1726), so a second visit draws the last visit''s rows before anything is asked'
+  code: 'updateFilter and refresh keep the rows already held while the new read is out, drawn under the new filter with a small spinner under them; the view model is the app''s (CIRISApp.kt:1726-1728), so a second visit draws the last visit''s rows before anything is asked'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AuditScreen.kt
   open_while: 'if \(auditState\.isLoading && auditState\.entries\.isNotEmpty\(\)\)'
 - id: rows-kept-after-a-failed-read
@@ -468,7 +512,7 @@ entry in the same commit.
   open_while: 'testableClickable\("btn_audit_refresh"\) \{ onRefresh\(\) \}'
 - id: chain-shown-without-verification
   card: 'the hash chain is drawn with its verification, or not drawn (section 2, section 5 acceptance 2)'
-  code: 'an open row draws the first 24 characters of hash_chain under "Hash Chain" and nothing about whether it verifies: the generated AuditEntryResponse has no integrity_valid or integrity_warnings, though the AI assistant sends both on every row (routes/audit.py:66-67), and POST /v1/audit/verify/{entry_id} is not called'
+  code: 'an open row draws the first 24 characters of hash_chain under "Hash Chain" whether or not an Integrity line is drawn beside it: when the entry''s integrity_valid is true and the answer does not carry integrity_checked: true, auditIntegrity reads it as UNSAID and no Integrity line is drawn, so the chain line stands with no verdict (against CIRISAgent v3.0.13, which sends no integrity_checked, every chained row whose integrity_valid is true); and POST /v1/audit/verify/{entry_id} is not called'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AuditScreen.kt
   open_while: 'value = hash\.take\(24\) \+ "\.\.\."'
 - id: next-page-failure-drawn-as-page-failure
@@ -521,8 +565,8 @@ with none answers a bare 404, and the client does not ask there (§2.1).
 | value | endpoint | owner | state |
 |---|---|---|---|
 | audit entries | `GET /v1/audit/entries` | CIRISAgent `routes/audit.py:862-962` (observer) | **the AI assistant's, passed on by the node**; the client reaches it through the generated SDK (`queryAuditEntriesV1AuditEntriesGet`); the screen's two reads (§2.3) |
-| one entry | `GET /v1/audit/entries/{entry_id}` | `routes/audit.py:1007-1055` (observer; `?verify=true` adds the entry's verification and its place in the chain) | the AI assistant's, unused by this screen |
-| **verify an entry** | `POST /v1/audit/verify/{entry_id}` | `routes/audit.py:1094-1115` (admin) | **the AI assistant's and never called.** This is the answer to `audit_chain:hash_continuity` and the card shows the hash without it |
+| one entry | `GET /v1/audit/entries/{entry_id}` | `routes/audit.py:1007-1055` (observer; `?verify=true` adds the members `verification`, `chain_position`, `previous_entry_id` and `next_entry_id`, `:74-81`) | the AI assistant's, unused by this screen |
+| **the verify route** | `POST /v1/audit/verify/{entry_id}` | `routes/audit.py:1094-1115` (admin) | **the AI assistant's and never called.** The card shows the hash and asks nothing about it |
 | export | `POST /v1/audit/export` | `routes/audit.py:1118-1190` (admin) | the AI assistant's, unused |
 | full-text search over the trail | `POST /v1/audit/search` | `routes/audit.py:1058-1091` (observer) | **the AI assistant's and never called** — a generated stub exists (`searchAuditTrailsV1AuditSearchPost`, `generated-api/.../AuditApi.kt:197`) and nothing in `shared/` uses it; the card narrows by severity / outcome through `entries`' own query parameters (`AuditViewModel.kt:137-144`) and has no text search at all. It takes `search_text`, `entity_id`, `severity`, `outcome`, and no cohort — the same gap CIRISAgent#1205 names for `entries` |
 | **any audit feed on a node** | **missing — there is no route.** No `/v1/audit*` route is the node's own at v0.7.5 | CIRISServer | this is why §2.1 happens |
@@ -543,8 +587,10 @@ agent-only in fact while placed as though it were not.
 Real tags only. The screen's tags are the back button (never drawn, §2.3),
 refresh, load more, the filter toggle, the filter chips (four severities, three
 outcomes, three page sizes from one template) and Clear, the page's scroll list,
-the per-entry row, and the four blocks: `spinner_audit`, `audit_empty`,
-`audit_error`, `audit_not_on_this_node`. §2.3 lists what each becomes.
+the per-entry row, the open row's Integrity line and its warning lines
+(`txt_audit_integrity_{id}`, `txt_audit_integrity_warning_{id}_{n}`), and the
+four blocks: `spinner_audit`, `audit_empty`, `audit_error`,
+`audit_not_on_this_node`. §2.3 lists what each becomes.
 
 Land on `Audit` from More › the record (`destination_more`, then
 `nav_more_record`, which opens it directly).
@@ -601,9 +647,12 @@ are what a flow claims; none is covered yet.
 * **The chain itself.** Continuity is a persist property reported by the
   substrate (`audit_chain:hash_continuity`, CC 3.4.3 substrate-self-report). A
   client assertion over a truncated hex prefix would be theatre.
-* **Acceptance 2 and 3** — each is blocked on a different thing: fields the
-  generated model does not decode and a route the client does not call, and a
-  filter no route takes (§2.4). Acceptance 1 can run on the three tags it needs;
+* **Acceptance 2 and 3** — each is blocked on a different thing: the chain
+  line drawn with no verdict beside it where the answer gives none the client
+  draws, and `POST /v1/audit/verify/{entry_id}`, which the client does not call (gap
+  `chain-shown-without-verification`); and a filter no route takes (§2.4). The
+  Integrity line's four readings are held by `AuditIntegrityTest`, not by a
+  flow. Acceptance 1 can run on the three tags it needs;
   the refusals are drawn as "could not read" until gap
   `refusals-drawn-as-failed` closes.
 * **Load-more pagination** beyond the model (§2.3, the `next` read). How far
@@ -612,8 +661,9 @@ are what a flow claims; none is covered yet.
 ## 7. Status
 
 Card vs API checked against CIRISAgent v3.0.13 and CIRISServer v0.7.5, read
-from source. Test: `HonestStatesTest.kt` (`audit_on_a_node_is_not_an_empty_success`,
-desktopTest) holds §2.1.
+from source. Tests: `HonestStatesTest.kt` (`audit_on_a_node_is_not_an_empty_success`,
+desktopTest) holds §2.1; `AuditIntegrityTest.kt` (desktopTest) holds the
+Integrity line's readings and words (§2.3).
 
 **Holds:** query names match; a bare node's Record is honest rather than
 an error (§2.1); back is the shell's, to More's rows.
@@ -632,13 +682,24 @@ an error (§2.1); back is the shell's, to More's rows.
   repeat or skip rows (read from source, not observed). CIRISAgent#1223 item 2
   (open) asked for the filters and named `total` as wrong; the filter half is
   answered at v3.0.13, the paging half is not filed. CIRISAgent decides.
-- The chain line is drawn without a verification the client can see: an open
-  row shows the start of `hash_chain`, and the client neither decodes a
-  verdict for it nor asks for one (gap `chain-shown-without-verification`).
-- `integrity_valid` / `integrity_warnings` (per-entry tamper evidence) are sent
-  on every row and are not in the generated model;
-  `GET /v1/audit/entries/{id}?verify=true` is uncalled. The per-entry
-  verification is the feature this card most needs (gap
-  `chain-shown-without-verification`).
+- **Per-entry integrity is drawn** in an open row's security block, as the
+  Integrity line (`txt_audit_integrity_{id}`), from the entry's
+  `integrity_valid` and the answer's `integrity_checked` (`auditIntegrity`,
+  `AuditScreen.kt:772-776`; `AuditIntegrityTest`):
+  - `false`: "Not intact", with each of `integrity_warnings` as a detail line
+    in the AI assistant's English (`txt_audit_integrity_warning_{id}_{n}`);
+  - `null`, or no member: "Not verified", never intact and never a fault;
+  - `true` with `integrity_checked: true` beside the entries: "Intact";
+  - `true` without it: nothing is drawn, as before. No version string is read.
+  The model follows it (§2.3, `entries.integrity`).
+- The chain line can still be drawn without a verdict beside it: an open row
+  shows the start of `hash_chain` whether or not an Integrity line is drawn,
+  and where the answer gives `true` without `integrity_checked: true` (every
+  such row from CIRISAgent v3.0.13, which sends no `integrity_checked`) it
+  stands alone (gap `chain-shown-without-verification`).
+  `POST /v1/audit/verify/{entry_id}` and `GET /v1/audit/entries/{id}?verify=true`
+  are uncalled; the latter's `signature_valid`, `hash_chain_valid` and
+  `verified_at` are nullable in the model (hand-edited in `generated-api`, as
+  are the integrity members).
 
 **Stage:** `building`.

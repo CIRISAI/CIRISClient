@@ -44,7 +44,10 @@ data class AuditEntryDetailResponse (
 
     @SerialName(value = "next_entry_id") val nextEntryId: kotlin.String? = null,
 
-    @SerialName(value = "previous_entry_id") val previousEntryId: kotlin.String? = null
+    @SerialName(value = "previous_entry_id") val previousEntryId: kotlin.String? = null,
+
+    /* CIRISAgent 3.1, as on the list. Hand-added (CSD-071). */
+    @SerialName(value = "integrity_checked") val integrityChecked: kotlin.Boolean? = null
 
 ) {
 
