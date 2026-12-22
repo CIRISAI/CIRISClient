@@ -16,6 +16,19 @@ import ai.ciris.mobile.shared.ui.primitives.Field
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.viewmodels.LOCAL_ON_DEVICE_PROVIDER_ID
 import ai.ciris.mobile.shared.viewmodels.LlmAnswers
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
+import ai.ciris.mobile.shared.viewmodels.lineKey
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import ai.ciris.mobile.shared.viewmodels.refusalReason
+import ai.ciris.mobile.shared.viewmodels.passes
+import ai.ciris.mobile.shared.viewmodels.detailLine
+import ai.ciris.mobile.shared.viewmodels.LLM_CHECK_MARGIN_S
+import ai.ciris.mobile.shared.viewmodels.HOSTED_BOUND_S
+import ai.ciris.mobile.shared.viewmodels.LlmCheckReason
 import ai.ciris.mobile.shared.viewmodels.LlmMode
 import ai.ciris.mobile.shared.viewmodels.ON_DEVICE_INFERENCE_ENABLED
 import ai.ciris.mobile.shared.viewmodels.ON_DEVICE_NOT_YET
@@ -36,11 +49,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 
 /** The providers shown as answers; the rest of [SETUP_LLM_PROVIDERS] sit behind "Another provider". */
 internal fun topProviders(platform: Platform = getPlatform()): List<String> = buildList {
@@ -125,6 +136,8 @@ internal fun AgentStep(s: SetupUiState, env: SetupEnv) {
         title = localizedString("mobile.setup_agent_title"),
         lead = localizedString("mobile.setup_agent_lead"),
         missing = firstMissing(s, AGENT_ORDER),
+        // Next runs the check of the person's own provider and goes on only on a valid answer (CIRISClient#600).
+        onNext = { vm.nextOnAgent(env.sources.validateLlm, env.sources.listModels) },
     ) {
         ChoiceYesNo(
             tag = SetupTags.WANT,
@@ -244,28 +257,105 @@ private fun OwnProvider(s: SetupUiState, env: SetupEnv) {
             hint = localizedString("mobile.setup_agent_model_hint"),
         )
     }
+    // The provider's models, read as soon as the key is typed (or, for a server the person runs, at its address), and
+    // offered under the field, which stays editable while they load (CIRISClient#600). A short wait lets typing settle.
+    val listModels = env.sources.listModels
+    LaunchedEffect(llm.provider, llm.apiKey, llm.baseUrl) {
+        delay(MODELS_READ_SETTLE_MS)
+        vm.readProviderModels(listModels)
+    }
+    ModelChoices(s, env)
     val validate = env.sources.validateLlm ?: return
-    val scope = rememberCoroutineScope()
     Column {
         SecondaryLink(
             localizedString(if (s.reads.llmValidating) "mobile.setup_testing" else "mobile.setup_agent_test"),
             SetupTags.TEST,
             enabled = !s.reads.llmValidating,
-        ) {
-            scope.launch {
-                try { vm.validateLlmConfiguration(validate) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
-            }
+        ) { vm.testLlm(validate, env.sources.listModels) }
+        LlmCheckLines(s, env)
+    }
+}
+
+/**
+ * What the check says at the step (CSD-083 `agent_check_wait`, `agent_test_result`, `agent_check_refused`,
+ * `agent_check_failed`): the wait with its bound and Stop waiting, valid, a refusal by its reason with the provider's
+ * words under it, or no answer. Under every answer that is not valid, the way through without an assistant.
+ */
+@Composable
+private fun LlmCheckLines(s: SetupUiState, env: SetupEnv) {
+    val r = s.reads
+    val t = CirisTheme.tokens
+    val type = CirisTheme.type
+    if (r.llmValidating) {
+        val line = localizedString("mobile.setup_agent_check_wait", mapOf("seconds" to r.llmCheckBoundS.toString()))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            CircularProgressIndicator(color = t.brand, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+            Text(line, style = type.body, color = t.dim, modifier = Modifier.weight(1f).testable(SetupTags.CHECK_WAIT, line))
         }
-        s.reads.llmValidation?.let { r ->
-            if (r.valid) {
-                val line = localizedString("mobile.setup_agent_test_ok")
-                Text(line, style = CirisTheme.type.body, color = CirisTheme.tokens.ok, modifier = Modifier.testable(SetupTags.TEST_RESULT, line))
-            } else {
-                ErrorLine(localizedString("mobile.setup_agent_test_failed"), tag = SetupTags.TEST_RESULT)
+        SecondaryLink(localizedString("mobile.setup_agent_check_stop"), SetupTags.CHECK_STOP) { env.vm.stopLlmCheck() }
+        return
+    }
+    val result = r.llmValidation ?: return
+    if (result.passes) {
+        val line = localizedString("mobile.setup_agent_test_ok")
+        Text(line, style = type.body, color = t.ok, modifier = Modifier.testable(SetupTags.TEST_RESULT, line))
+        return
+    }
+    if (!result.answered) {
+        val waited = result.waitedS ?: ((r.llmCheckBoundS.takeIf { it > 0 } ?: HOSTED_BOUND_S) + LLM_CHECK_MARGIN_S)
+        ErrorLine(localizedString("mobile.setup_agent_check_failed", mapOf("seconds" to waited.toString())), tag = SetupTags.CHECK_FAILED)
+    } else {
+        val reason = result.refusalReason() ?: LlmCheckReason.OTHER
+        val host = result.host?.takeIf { it.isNotBlank() } ?: s.changes.agent.llm.baseUrl.ifBlank { providerLabel(s.changes.agent.llm.provider) }
+        val line = localizedString(reason.lineKey(s.changes.agent.llm), mapOf("host" to host))
+        val detail = result.detailLine()
+        ErrorLine(line, tag = SetupTags.CHECK_REFUSED)
+        // The provider's own words, under the reason (the key scrubbed by the agent).
+        detail?.let { Text(it, style = type.body, color = t.mute) }
+    }
+    StepNote(localizedString("mobile.setup_agent_check_way_through"))
+}
+
+/** A provider's name as the step draws it, for a line that names it when the agent sent no host. */
+private fun providerLabel(id: String): String = SETUP_LLM_PROVIDERS.toMap()[id] ?: id
+
+/** The provider's models after a valid key, under the model field: the field keeps what was typed; a pick fills it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ModelChoices(s: SetupUiState, env: SetupEnv) {
+    val r = s.reads
+    when (r.llmModelsRead) {
+        ReadStatus.IDLE -> Unit
+        // No list: say so, and the field takes a typed name.
+        ReadStatus.FAILED -> StepNote(localizedString("mobile.setup_agent_models_failed"))
+        ReadStatus.LOADING -> StepNote(localizedString("mobile.setup_agent_models_loading"))
+        ReadStatus.OK -> {
+            val list = r.llmModels ?: return
+            // A saved list comes back for a wrong key too (CIRISAgent#1484): it says so, with the provider's words, and
+            // only the check says whether the key works.
+            if (!list.isLive) StepNote(listOfNotNull(localizedString("mobile.setup_agent_models_cached"), list.error?.takeIf { it.isNotBlank() }).joinToString(" "))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                list.models.filter { it.id.isNotBlank() }.take(MODELS_SHOWN).forEach { m ->
+                    Chip(
+                        ChipSpec(
+                            label = m.displayName.ifBlank { m.id },
+                            tag = "${SetupTags.MODELS}.${m.id}",
+                            kind = ChipKind.CHOICE,
+                            selected = s.changes.agent.llm.model == m.id,
+                            onClick = { env.vm.pickModel(m.id) },
+                        )
+                    )
+                }
             }
         }
     }
 }
+
+/** How long the key or address must stand before the model list is asked for it. */
+private const val MODELS_READ_SETTLE_MS = 600L
+
+/** How many of the provider's models are offered as chips; the field takes any other. */
+private const val MODELS_SHOWN = 12
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

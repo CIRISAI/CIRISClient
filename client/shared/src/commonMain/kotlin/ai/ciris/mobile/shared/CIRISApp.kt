@@ -2583,6 +2583,12 @@ fun CIRISApp(
         ai.ciris.mobile.shared.ui.primitives.LocalFirstRunBand provides firstRunBand,
     ) {
         CirisTheme(ground = ground, accent = selectedColorTheme) {
+            // The system bars' icons read on the ground the app draws, not on the system's theme: the root says the
+            // theme's ground, and a screen with its own (the navy startup screen) says its own above it.
+            ai.ciris.mobile.shared.platform.SystemBarIcons(darkGround = ground == Ground.INSTRUMENT)
+            ai.ciris.mobile.shared.platform.PlatformSystemBarIcons(
+                darkGround = ai.ciris.mobile.shared.platform.SystemBars.darkGround ?: (ground == Ground.INSTRUMENT),
+            )
             if (agentRoutesGate == ai.ciris.mobile.shared.platform.NodeRoutes.Gate.NODE_TOO_OLD) {
                 ai.ciris.mobile.shared.ui.screens.NodeTooOldForAppScreen()
                 return@CirisTheme

@@ -141,8 +141,8 @@ its arriving once the assistant answers moves none of them
 that conversation is open; the top bar then names the conversation as its row
 does, "Your AI assistant". It is a door, not a sixth destination: the
 conversation stays placed in Chats (§2.7), `/state` reads `chats` on it, and
-the plans still reach it from Chats (§2.11). Whether it becomes a destination
-of its own, holding More's agent row too, is open (§6.3, 14). Its label is the
+the plans still reach it from Chats (§2.11). That it stays a door, and does
+not become a destination of its own, is decided (§6.3, 14). Its label is the
 words of the Chats row's AI mark, "AI assistant" (`mobile.source_agent`), so
 the item is marked as an AI by its name (§2.6, 3).
 
@@ -980,12 +980,16 @@ CSD-110's. The registry is vendored byte for byte and is not edited here.
     the left"). Where an AI assistant is attached, the bar and the rail draw
     its item after the five, and it opens the assistant's conversation (§2.2,
     "The AI assistant has an item of its own"; built in
-    `DestinationsShell.kt`). **Still open:** whether the item becomes a
-    destination of its own, holding More's agent row (the assistant's
-    configuration, ten cards of §2.7) and moving the conversation's placement
-    out of Chats, which would change §2.7, the model's `destination`, the
-    plans and `/state`. **Decides: the client lead.** Until then it is a door
-    and the placements stand.
+    `DestinationsShell.kt`). **Not a sixth destination: decided** (the client
+    lead, 2026-12-21). The item stays the door phase 1 draws: it opens the
+    assistant's conversation, More keeps its agent row (the assistant's
+    configuration, ten cards of §2.7), and the conversation's placement stays
+    in Chats, so §2.7, the model's `destination`, the plans and `/state` do
+    not change. Why: the A/B (`docs/ux-baseline/ab.md`, tasks 3 and 4 with
+    an AI assistant) found the shell's gain with an assistant to be the one
+    press saved out of the assistant's chat, and the item on the left keeps
+    that press saved; a sixth destination would add none, while five
+    destinations stay one bar on a phone. Closed.
 
 ### 6.4 What moves with the shell, and is not changed by this card
 

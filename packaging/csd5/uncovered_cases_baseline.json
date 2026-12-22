@@ -620,8 +620,6 @@
   "CSD-083 signin_flow=failed",
   "CSD-083 signin_flow=refused",
   "CSD-083 signin_read=failed",
-  "CSD-083 test=failed",
-  "CSD-083 test=ok",
   "CSD-147 age_result=done @CSD-083(mode=node)",
   "CSD-147 age_result=failed @CSD-083(mode=node)",
   "CSD-147 age_result=refused @CSD-083(mode=node)",

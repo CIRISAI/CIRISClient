@@ -131,10 +131,13 @@ def test_the_local_build_gives_the_link_its_own_heap():
     """packaging/build_xcframework_local.sh used to keep gradle.properties' heap on the theory that a desktop has
     3-4x the runner's memory. On a 16 GB M4 the release link then ran out inside the Gradle JVM ("GC overhead
     limit exceeded" in linkReleaseFrameworkIosArm64, 0.6.7), so it now uses the same split as publish.yml: the
-    link in its own 8 GB JVM, Gradle in 2 GB."""
+    link in its own JVM, Gradle in 2 GB. The link's heap is 11 GB locally, not the leg's 8 GB: on 2026-12-21 two of
+    three local release links on a 17 GB Mac died at -Xmx8g (Java heap space) and 11 GB passed. The leg keeps 8 GB,
+    its budget for the 14 GB runner, which test_the_ios_leg_bounds_both_jvms holds."""
     text = LOCAL_BUILD.read_text(encoding="utf-8")
     assert "-Pkotlin.native.disableCompilerDaemon=true" in text
-    assert "-Pkotlin.native.jvmArgs=-Xmx8g" in text
+    assert '"-Pkotlin.native.jvmArgs=-Xmx${LINK_HEAP}"' in text
+    assert 'LINK_HEAP="${LOCAL_LINK_HEAP:-11g}"' in text
     assert "-Dorg.gradle.jvmargs=-Xmx2g" in text
 
 

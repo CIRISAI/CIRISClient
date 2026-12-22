@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.viewmodels.PeopleResult
 import ai.ciris.mobile.shared.viewmodels.ContactsRead
 import ai.ciris.mobile.shared.platform.messageKey
 import ai.ciris.mobile.shared.ceg.Dim
@@ -400,6 +401,23 @@ fun peopleListState(read: ContactsRead, loading: Boolean, hasRows: Boolean): Peo
  */
 fun addCardShown(open: Boolean, state: PeopleListState, searching: Boolean, addLineShowing: Boolean): Boolean =
     open || (state == PeopleListState.EMPTY && !searching) || addLineShowing
+
+/**
+ * Whether an add's [result] scrolls People's list to the add card (CSD-005 `add_card`): a refusal or no answer, while
+ * the card is drawn, is one the person answers by changing the code in its field, and the outcome line that says it
+ * arrives above the list and pushes the card down. An added contact closes the card, so it scrolls nothing.
+ */
+fun keepAddCardInView(result: PeopleResult, addCardShown: Boolean): Boolean =
+    addCardShown && (result == PeopleResult.ADD_REFUSED || result == PeopleResult.ADD_FAILED || result == PeopleResult.DEVICE_CODE)
+
+/**
+ * The add card's place in People's list (PeopleDestinationBody): the Groups section, the contacts' title, then the
+ * contacts' own state block where [state] draws one, then the card.
+ */
+fun addCardIndex(state: PeopleListState): Int = when (state) {
+    PeopleListState.IDLE, PeopleListState.POPULATED -> 2
+    PeopleListState.ERROR, PeopleListState.REFUSED, PeopleListState.LOADING, PeopleListState.EMPTY -> 3
+}
 
 /** What the last add left on the card (CSD-005 `add_result`). */
 enum class AddResult { NONE, ANSWERED, REFUSED, FAILED }

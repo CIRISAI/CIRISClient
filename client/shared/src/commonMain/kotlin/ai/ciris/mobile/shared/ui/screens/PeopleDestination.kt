@@ -142,8 +142,16 @@ internal fun PeopleDestinationBody(
             )
         }
     }
+    // AFTER A REFUSED ADD THE FIELD STAYS IN VIEW. The outcome line is drawn above the list, so its arrival pushes
+    // the whole list down by its height, and on a phone the add card (under the groups and the contacts) went below
+    // the fold with the code the person has to fix in it (Android harness, csd_005 federation-ID re-add). An add's
+    // result that leaves the card open scrolls the list to the card.
+    val listScroll = rememberTestableLazyListState(name = "people")
+    LaunchedEffect(outcome) {
+        if (keepAddCardInView(outcome.result, showAddCard)) listScroll.animateScrollToItem(addCardIndex(listState))
+    }
     LazyColumn(
-        state = rememberTestableLazyListState(name = "people"),
+        state = listScroll,
         modifier = Modifier.fillMaxSize().then(if (populated) Modifier.testable(PeopleTags.LIST_POPULATED) else Modifier),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),

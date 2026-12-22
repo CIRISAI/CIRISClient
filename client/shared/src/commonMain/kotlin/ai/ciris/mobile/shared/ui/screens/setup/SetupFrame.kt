@@ -93,6 +93,13 @@ object SetupTags {
     const val MODEL = "input_setup_agent_model"
     const val TEST = "btn_setup_agent_test"
     const val TEST_RESULT = "txt_setup_agent_test_result"
+    /** The check Next runs (CIRISClient#600): its wait with the bound, Stop waiting, a refusal by reason, no answer. */
+    const val CHECK_WAIT = "txt_setup_agent_check_wait"
+    const val CHECK_STOP = "btn_setup_agent_check_stop"
+    const val CHECK_REFUSED = "txt_setup_agent_check_refused"
+    const val CHECK_FAILED = "txt_setup_agent_check_failed"
+    /** The provider's models, offered under the model field after a valid key (one chip per model id). */
+    const val MODELS = "chip_setup_agent_models"
     const val AGENT_ADVANCED = "btn_setup_agent_advanced"
     const val ADAPTERS = "chip_setup_agent_adapters"
 
@@ -164,6 +171,8 @@ class SetupSources(
     val adapters: (suspend () -> List<CommunicationAdapter>)? = null,
     val toolDisclosure: (suspend () -> ToolDisclosureReport)? = null,
     val validateLlm: (suspend (ValidateLlmRequest) -> LlmValidationResult)? = null,
+    /** `POST /v1/setup/list-models`, read once after a valid key (CIRISClient#600). */
+    val listModels: (suspend (ValidateLlmRequest) -> ai.ciris.mobile.shared.api.CIRISApiClient.ModelListResult)? = null,
 )
 
 /** What the steps are handed besides the view model and its state. */
@@ -254,6 +263,7 @@ internal val AGENT_ORDER = listOf(
     SetupAnswer.HOSTED_NEEDS_TOKEN,
     SetupAnswer.LLM_PROVIDER,
     SetupAnswer.LLM_API_KEY,
+    SetupAnswer.LLM_MODEL,
 )
 
 internal fun missingTag(a: SetupAnswer, s: SetupUiState): String = when (a) {
@@ -269,6 +279,7 @@ internal fun missingTag(a: SetupAnswer, s: SetupUiState): String = when (a) {
     SetupAnswer.LLM_MODE, SetupAnswer.HOSTED_NEEDS_TOKEN -> if (s.hostedAiOffered) SetupTags.MODE else SetupTags.LLM_PROVIDER
     SetupAnswer.LLM_PROVIDER -> SetupTags.LLM_PROVIDER
     SetupAnswer.LLM_API_KEY -> SetupTags.API_KEY
+    SetupAnswer.LLM_MODEL -> SetupTags.MODEL
 }
 
 internal fun missingKey(a: SetupAnswer): String = if (a == SetupAnswer.ADULT_REQUIRED) REFUSED_TITLE_KEY else "mobile.setup_missing_" + when (a) {
@@ -288,6 +299,7 @@ internal fun missingKey(a: SetupAnswer): String = if (a == SetupAnswer.ADULT_REQ
     SetupAnswer.HOSTED_NEEDS_TOKEN -> "hosted_token"
     SetupAnswer.LLM_PROVIDER -> "llm_provider"
     SetupAnswer.LLM_API_KEY -> "api_key"
+    SetupAnswer.LLM_MODEL -> "model"
 }
 
 /** The refusal is not a missing answer: Next scrolls to its card, which already carries these words, and draws no line of its own. */

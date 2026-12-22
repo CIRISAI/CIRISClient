@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 1068240 distinct states with this model; TLC
+   The Python explorer reaches 2688240 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -19,10 +19,12 @@ Ask_device(s) == [s EXCEPT !.r_device = "pending", !.c_device_on_device = "-"]
 Ask_disclosure(s) == [s EXCEPT !.r_disclosure = "pending", !.c_disclosure_trace = "-"]
 Ask_options(s) == [s EXCEPT !.r_options = "pending"]
 Ask_signin_read(s) == [s EXCEPT !.r_signin_read = "pending", !.c_signin_read_offered = "-", !.c_signin_read_web_hold = "-"]
-Ask_test(s) == [s EXCEPT !.r_test = "pending", !.q_test_provider = s.l_provider, !.q_test_api_key = IF s.l_api_key = "blank" THEN "blank" ELSE "same"]
+Ask_test(s) == [s EXCEPT !.r_test = "pending", !.c_test_kind = "-", !.q_test_provider = s.l_provider, !.q_test_api_key = IF s.l_api_key = "blank" THEN "blank" ELSE "same"]
 Set_mark_contact(s) == [s EXCEPT !.l_mark = "contact"]
 Set_mark_none(s) == [s EXCEPT !.l_mark = "none"]
 Set_mark_signin(s) == [s EXCEPT !.l_mark = "signin"]
+Set_next_asked_false(s) == [s EXCEPT !.l_next_asked = "false"]
+Set_next_asked_true(s) == [s EXCEPT !.l_next_asked = "true"]
 Set_ownership_result_adult_required(s) == [s EXCEPT !.l_ownership_result = "adult_required"]
 Set_path_existing(s) == [s EXCEPT !.l_path = "existing"]
 Set_path_new(s) == [s EXCEPT !.l_path = "new"]
@@ -49,7 +51,9 @@ Drop_disclosure(s) == [s EXCEPT !.r_disclosure = "idle", !.c_disclosure_trace = 
 Drop_llm(s) == [s EXCEPT !.l_llm = "none"]
 Drop_location(s) == [s EXCEPT !.l_location = "unanswered"]
 Drop_mark(s) == [s EXCEPT !.l_mark = "none"]
+Drop_model(s) == [s EXCEPT !.l_model = "blank"]
 Drop_name(s) == [s EXCEPT !.l_name = "blank"]
+Drop_next_asked(s) == [s EXCEPT !.l_next_asked = "false"]
 Drop_options(s) == [s EXCEPT !.r_options = "idle"]
 Drop_ownership_result(s) == [s EXCEPT !.l_ownership_result = "none"]
 Drop_password(s) == [s EXCEPT !.l_password = "blank"]
@@ -62,7 +66,7 @@ Drop_secure_open(s) == [s EXCEPT !.l_secure_open = "false"]
 Drop_shaping(s) == [s EXCEPT !.l_shaping = "none"]
 Drop_signin_error(s) == [s EXCEPT !.l_signin_error = "false"]
 Drop_signin_read(s) == [s EXCEPT !.r_signin_read = "idle", !.c_signin_read_offered = "-", !.c_signin_read_web_hold = "-"]
-Drop_test(s) == [s EXCEPT !.r_test = "idle", !.q_test_provider = "-", !.q_test_api_key = "-"]
+Drop_test(s) == [s EXCEPT !.r_test = "idle", !.c_test_kind = "-", !.q_test_provider = "-", !.q_test_api_key = "-"]
 Drop_username(s) == [s EXCEPT !.l_username = "blank"]
 Drop_want(s) == [s EXCEPT !.l_want = "unanswered"]
 Match_signin_read(s) == TRUE
@@ -94,8 +98,10 @@ Norm(s) ==
         n17 == IF ((n16.l_step \in {"agent", "review"}) /\ ((n16.l_signin = "provider") \/ (n16.l_llm # "hosted"))) THEN n16 ELSE Drop_llm(n16)
         n18 == IF ((n17.l_step = "review") \/ (((n17.l_step = "agent") /\ ((n17.l_provider # "on_device") \/ (((n17.r_device = "ok") /\ (n17.c_device_on_device = "true")) /\ FALSE))) /\ ((n17.l_provider # "local") \/ ((n17.r_device = "ok") /\ (~(n17.c_device_on_device = "true")))))) THEN n17 ELSE Drop_provider(n17)
         n19 == IF ((n18.l_step \in {"agent", "review"}) /\ (n18.l_provider = "openai")) THEN n18 ELSE Drop_api_key(n18)
-        n20 == IF (n19.l_step = "agent") THEN n19 ELSE Drop_agent_open(n19)
-    IN  n20
+        n20 == IF ((n19.l_step = "agent") /\ (n19.l_provider \in {"local", "openai"})) THEN n19 ELSE Drop_model(n19)
+        n21 == IF (n20.l_step = "agent") THEN n20 ELSE Drop_agent_open(n20)
+        n22 == IF (n21.l_step = "agent") THEN n21 ELSE Drop_next_asked(n21)
+    IN  n22
 
 Init == st \in {
         [x_mode |-> mode0,
@@ -124,7 +130,9 @@ Init == st \in {
          l_llm |-> "none",
          l_provider |-> "none",
          l_api_key |-> "blank",
+         l_model |-> "blank",
          l_agent_open |-> "false",
+         l_next_asked |-> "false",
          r_signin_read |-> "idle",
          c_signin_read_offered |-> "-",
          c_signin_read_web_hold |-> "-",
@@ -136,6 +144,7 @@ Init == st \in {
          r_device |-> "idle",
          c_device_on_device |-> "-",
          r_test |-> "idle",
+         c_test_kind |-> "-",
          q_test_provider |-> "-",
          q_test_api_key |-> "-",
          sheet |-> "none"] :
@@ -176,12 +185,12 @@ Answer_device ==
     /\ \/ st' = Norm([st EXCEPT !.r_device = "failed"])
        \/ \E a \in Answers_device : st' = Norm([st EXCEPT !.r_device = "ok", !.c_device_on_device = a.on_device])
 
-Answers_test == {0}
+Answers_test == {a \in [kind : {"valid", "refused"}] : TRUE}
 
 Answer_test ==
     /\ st.r_test = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_test = "failed"])
-       \/ \E a \in Answers_test : st' = Norm([st EXCEPT !.r_test = "ok"])
+       \/ \E a \in Answers_test : st' = Norm([st EXCEPT !.r_test = "ok", !.c_test_kind = a.kind])
 
 Pick_you_age ==
     /\ st.sheet = "none"
@@ -297,7 +306,7 @@ Pick_agent_provider ==
     /\ (((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))))
     /\ TRUE
     /\ \E v \in {"none", "on_device", "local", "openai", "other_provider"} \ {st.l_provider} :
-         st' \in {Norm(t) : t \in {Drop_test([st EXCEPT !.l_provider = v])}}
+         st' \in {Norm(t) : t \in {Set_next_asked_false(Drop_test([st EXCEPT !.l_provider = v]))}}
 
 Edit_agent_key ==
     /\ st.sheet = "none"
@@ -305,7 +314,15 @@ Edit_agent_key ==
     /\ TRUE
     /\ \E c \in {"blank", "filled"} : \E r0 \in Rel(st.q_test_api_key, c) :
          /\ ~(c = st.l_api_key /\ (c = "blank" \/ (r0 = st.q_test_api_key /\ "same" \in {r0})))
-         /\ st' \in {Norm(t) : t \in {Drop_test([st EXCEPT !.l_api_key = c, !.q_test_api_key = r0])}}
+         /\ st' \in {Norm(t) : t \in {Set_next_asked_false(Drop_test([st EXCEPT !.l_api_key = c, !.q_test_api_key = r0]))}}
+
+Edit_agent_model ==
+    /\ st.sheet = "none"
+    /\ ((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none"))))) /\ (st.l_provider \in {"local", "openai"}))
+    /\ TRUE
+    /\ \E c \in {"blank", "filled"} :
+         /\ ~(c = st.l_model /\ (c = "blank"))
+         /\ st' \in {Norm(t) : t \in {Set_next_asked_false(Drop_test([st EXCEPT !.l_model = c]))}}
 
 Pick_agent_traces ==
     /\ st.sheet = "none"
@@ -499,19 +516,43 @@ Press_agent_test ==
     /\ st.sheet = "none"
     /\ ((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none"))))) /\ (st.l_provider \in {"on_device", "local", "openai"}))
     /\ (st.r_test # "pending")
-    /\ st' \in {Norm(t) : t \in {Ask_test(st)}}
+    /\ st' \in {Norm(t) : t \in {Ask_test(Set_next_asked_false(st))}}
 
 Press_agent_next ==
     /\ st.sheet = "none"
-    /\ (((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "no") \/ ((st.l_want = "yes") /\ ((st.l_llm = "hosted") \/ (((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))) /\ ((st.l_provider \in {"on_device", "local"}) \/ ((st.l_provider = "openai") /\ (st.l_api_key # "blank"))))))))
+    /\ ((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "no") \/ ((st.l_want = "yes") /\ ((st.l_llm = "hosted") \/ (((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))) /\ (((st.l_provider = "on_device") \/ ((st.l_provider = "local") /\ (st.l_model # "blank"))) \/ (((st.l_provider = "openai") /\ (st.l_api_key # "blank")) /\ (st.l_model # "blank")))))))) /\ ((~((st.l_want = "yes") /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))))) \/ ((st.r_test = "ok") /\ (st.c_test_kind = "valid"))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Drop_device(Drop_test(Drop_adapters(Drop_disclosure(Set_step_review(st)))))}}
 
-Press_agent_next_missing ==
+Press_agent_next_check ==
     /\ st.sheet = "none"
-    /\ (((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ (~((st.l_want = "no") \/ ((st.l_want = "yes") /\ ((st.l_llm = "hosted") \/ (((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))) /\ ((st.l_provider \in {"on_device", "local"}) \/ ((st.l_provider = "openai") /\ (st.l_api_key # "blank")))))))))
+    /\ ((((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "no") \/ ((st.l_want = "yes") /\ ((st.l_llm = "hosted") \/ (((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))) /\ (((st.l_provider = "on_device") \/ ((st.l_provider = "local") /\ (st.l_model # "blank"))) \/ (((st.l_provider = "openai") /\ (st.l_api_key # "blank")) /\ (st.l_model # "blank")))))))) /\ ((st.l_want = "yes") /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))))) /\ (~((st.r_test = "ok") /\ (st.c_test_kind = "valid")))) /\ (st.r_test # "pending"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_test(Set_next_asked_true(st))}}
+
+Press_agent_next_waiting ==
+    /\ st.sheet = "none"
+    /\ (((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "no") \/ ((st.l_want = "yes") /\ ((st.l_llm = "hosted") \/ (((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))) /\ (((st.l_provider = "on_device") \/ ((st.l_provider = "local") /\ (st.l_model # "blank"))) \/ (((st.l_provider = "openai") /\ (st.l_api_key # "blank")) /\ (st.l_model # "blank")))))))) /\ ((st.l_want = "yes") /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))))) /\ (st.r_test = "pending"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
+
+Press_agent_next_missing ==
+    /\ st.sheet = "none"
+    /\ (((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ (~((st.l_want = "no") \/ ((st.l_want = "yes") /\ ((st.l_llm = "hosted") \/ (((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))) /\ (((st.l_provider = "on_device") \/ ((st.l_provider = "local") /\ (st.l_model # "blank"))) \/ (((st.l_provider = "openai") /\ (st.l_api_key # "blank")) /\ (st.l_model # "blank")))))))))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_agent_go_on ==
+    /\ st.sheet = "none"
+    /\ ((((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ (st.l_next_asked = "true")) /\ ((st.l_want = "no") \/ ((st.l_want = "yes") /\ ((st.l_llm = "hosted") \/ (((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))) /\ (((st.l_provider = "on_device") \/ ((st.l_provider = "local") /\ (st.l_model # "blank"))) \/ (((st.l_provider = "openai") /\ (st.l_api_key # "blank")) /\ (st.l_model # "blank")))))))) /\ ((st.l_want = "yes") /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))))) /\ ((st.r_test = "ok") /\ (st.c_test_kind = "valid")))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Drop_device(Drop_test(Drop_adapters(Drop_disclosure(Set_step_review(st)))))}}
+
+Press_agent_check_stop ==
+    /\ st.sheet = "none"
+    /\ ((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none"))))) /\ (st.r_test = "pending"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Drop_test(Set_next_asked_false(st))}}
 
 Press_agent_back ==
     /\ st.sheet = "none"
@@ -543,6 +584,7 @@ Next ==
     \/ Pick_agent_mode
     \/ Pick_agent_provider
     \/ Edit_agent_key
+    \/ Edit_agent_model
     \/ Pick_agent_traces
     \/ Pick_agent_scored
     \/ Press_open_signin
@@ -576,7 +618,11 @@ Next ==
     \/ Press_agent_advanced
     \/ Press_agent_test
     \/ Press_agent_next
+    \/ Press_agent_next_check
+    \/ Press_agent_next_waiting
     \/ Press_agent_next_missing
+    \/ Press_agent_go_on
+    \/ Press_agent_check_stop
     \/ Press_agent_back
 Spec == Init /\ [][Next]_st
 
@@ -590,6 +636,7 @@ Inv_L11_answer_is_about_its_question ==
 Inv_L3_drawn_only_when_answered ==
     ((((st.l_step = "private") /\ (st.l_private_open = "true")) /\ (st.r_options = "ok")) => st.r_options = "ok")
     /\ ((((st.l_step = "private") /\ (st.l_private_open = "true")) /\ (st.r_options = "ok")) => st.r_options = "ok")
-    /\ (((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none"))))) /\ (st.r_test = "ok")) => st.r_test = "ok")
+    /\ ((((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none"))))) /\ (st.r_test = "ok")) /\ (st.c_test_kind = "valid")) => st.r_test = "ok")
+    /\ ((((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none"))))) /\ (st.r_test = "ok")) /\ (st.c_test_kind = "refused")) => st.r_test = "ok")
     /\ ((((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ (st.l_agent_open = "true")) /\ (st.r_adapters = "ok")) /\ (st.c_adapters_any = "true")) => st.r_adapters = "ok")
 ================================================================

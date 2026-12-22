@@ -4410,6 +4410,18 @@ mobile.setup_agent_adapters	client	client	literal	-	-	-	-
 mobile.setup_agent_adapters_detail	client	client	literal	-	-	-	-
 mobile.setup_agent_adapters_none	client	client	literal	-	-	-	-
 mobile.setup_agent_base_url	client	client	literal	-	-	-	-
+mobile.setup_agent_check_failed	client	client	literal	-	-	-	-
+mobile.setup_agent_check_key_missing	client	client	literal	-	-	-	-
+mobile.setup_agent_check_key_rejected	client	client	dynamic	-	-	-	-
+mobile.setup_agent_check_model_missing	client	client	literal	-	-	-	-
+mobile.setup_agent_check_model_not_found	client	client	dynamic	-	-	-	-
+mobile.setup_agent_check_not_reachable	client	client	dynamic	-	-	-	-
+mobile.setup_agent_check_other	client	client	dynamic	-	-	-	-
+mobile.setup_agent_check_quota	client	client	dynamic	-	-	-	-
+mobile.setup_agent_check_rate_limited	client	client	dynamic	-	-	-	-
+mobile.setup_agent_check_stop	client	client	literal	-	-	-	-
+mobile.setup_agent_check_wait	client	client	literal	-	-	-	-
+mobile.setup_agent_check_way_through	client	client	literal	-	-	-	-
 mobile.setup_agent_eyebrow	client	client	literal	-	-	-	-
 mobile.setup_agent_hosted	client	client	literal	-	-	-	-
 mobile.setup_agent_hosted_absent	client	client	literal	-	-	-	-
@@ -4420,6 +4432,9 @@ mobile.setup_agent_lead	client	client	literal	-	-	-	-
 mobile.setup_agent_mode	client	client	literal	-	-	-	-
 mobile.setup_agent_model	client	client	literal	-	324	differs:3	-
 mobile.setup_agent_model_hint	client	client	literal	-	-	-	-
+mobile.setup_agent_models_cached	client	client	literal	-	-	-	-
+mobile.setup_agent_models_failed	client	client	literal	-	-	-	-
+mobile.setup_agent_models_loading	client	client	literal	-	-	-	-
 mobile.setup_agent_ollama	client	client	literal	-	-	-	-
 mobile.setup_agent_ollama_cost	client	client	literal	-	-	-	-
 mobile.setup_agent_on_device	client	client	literal	-	229	differs:4	-
@@ -4429,7 +4444,7 @@ mobile.setup_agent_own	client	client	literal	-	-	-	-
 mobile.setup_agent_own_cost	client	client	literal	-	-	-	-
 mobile.setup_agent_provider	client	client	literal	-	-	-	-
 mobile.setup_agent_test	client	client	literal	-	-	-	-
-mobile.setup_agent_test_failed	client	client	literal	-	-	-	-
+mobile.setup_agent_test_failed	client	client	dynamic	-	-	-	-
 mobile.setup_agent_test_ok	client	client	literal	-	-	-	-
 mobile.setup_agent_title	client	client	literal	-	-	-	-
 mobile.setup_agent_want	client	client	literal	-	-	-	-
@@ -4523,6 +4538,7 @@ mobile.setup_missing_contact	client	client	dynamic	-	-	-	-
 mobile.setup_missing_hosted_token	client	client	dynamic	-	-	-	-
 mobile.setup_missing_llm_mode	client	client	dynamic	-	-	-	-
 mobile.setup_missing_llm_provider	client	client	dynamic	-	-	-	-
+mobile.setup_missing_model	client	client	dynamic	-	-	-	-
 mobile.setup_missing_name	client	client	dynamic	-	-	-	-
 mobile.setup_missing_name_generic	client	client	dynamic	-	-	-	-
 mobile.setup_missing_password	client	client	dynamic	-	-	-	-

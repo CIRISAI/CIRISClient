@@ -37,6 +37,7 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -92,8 +93,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Enable edge-to-edge display (fixes Samsung nav bar cutoff)
-        enableEdgeToEdge()
+        // Enable edge-to-edge display (fixes Samsung nav bar cutoff).
+        // The bars start with LIGHT icons because the first thing drawn is the navy launch window and the navy startup
+        // screen; with no style the icons followed the system's day/night setting and were dark on navy. From the
+        // first frame on, the app sets them from the ground it draws (shared platform/SystemBars.kt).
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
 
         // Initialize AppRestarter for app restart functionality (used by Settings reset)
         AppRestarter.init(this, MainActivity::class.java)

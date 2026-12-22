@@ -48,6 +48,7 @@ fun SetupScreen(
             },
             toolDisclosure = { apiClient.getSetupToolDisclosure() },
             validateLlm = { r -> apiClient.validateLlmConfiguration(r.provider, r.api_key, r.base_url, r.model) },
+            listModels = { r -> apiClient.listModels(r.provider, r.api_key, r.base_url) },
         )
     }
     SetupWizard(

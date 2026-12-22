@@ -24,6 +24,10 @@ from ciris_harness import card_drive as dr
 from ciris_harness import card_plan as cp
 
 KEY = "r1"   # the key a `per:` instance is drawn with
+#: What the app draws once a card's chain has LEFT for the signed-in shell (an act that leaves, pressed or done by the
+#: app itself, such as Apply's Open): the shell's stop, which its top bar draws in every destination
+#: (`NavTags.STOP_TAG`). It is what the first-run destinations' `ends_on:` waits for (client 0.6.19).
+SHELL_TAG = "btn_stop_everything"
 
 
 def default_oracle(app: "FakeApp", g: cp.CardGraph, s: tuple, edges: list[cp.Edge]) -> cp.Edge | None:
@@ -67,9 +71,12 @@ class FakeApp:
         # app shows for its owner, set only in test mode. `test_mode` False makes it refuse, as outside test mode.
         self.test_mode = True
         self.shown_name: str | None = None
+        # The chain left the card for the shell (SHELL_TAG): the screen is the shell from then on.
+        self.left = False
         self._open(card, context or {})
 
     def _open(self, card: str, ctx: dict) -> None:
+        self.left = False                       # a card opened (a hand-off, a navigation) is the screen again
         self.g = self.j.graph(card)
         self.s = self.g.start(ctx)
         self.ctx = ctx
@@ -124,6 +131,10 @@ class FakeApp:
         if self._handoff():
             return True
         es = self.g.edges(self.s)
+        # The app leaves by itself (Apply's Open, `auto_open`): what is drawn next is the shell.
+        if not self.left and any(e.kind == "auto" and e.leaves for e in es):
+            self.left = True
+            return True
         polls = [e for e in es if e.kind == "poll" and not e.instant]
         # the app keeps a sheet open across its poll (CSD-094 gap poll-keeps-answer); the model would close it
         if polls and self.polled < 1 and self.s[self.g.ex.sheet_i] == "none":
@@ -148,6 +159,9 @@ class FakeApp:
     def elements(self) -> list[dict]:
         self.tick()
         with self.lock:
+            if self.left:
+                return [{"testTag": SHELL_TAG, "x": 0, "y": 0, "width": 10, "height": 10, "text": "",
+                         "canClick": True, "canInput": False, "inputValue": None}]
             out: list[dict] = []
             for g, s in self._cards():
                 seen = {e["testTag"] for e in out}
@@ -234,6 +248,8 @@ class FakeApp:
                 self.armed = None
             e = cand[0] if len(cand) == 1 else (self.oracle(self, g, s, cand) or cand[0])
             self._set(g, e.target)
+            if e.leaves and g is self.g:
+                self.left = True
             return 200, {"success": True, "action": "click"}
 
     def _file_acts(self) -> set[str]:

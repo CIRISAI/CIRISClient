@@ -165,7 +165,7 @@ old names (the root's, `screen_startup`, and the four of the two waits) map to
 them under `was:` and nothing is renamed now.
 
 **The phase word is the phase of the start, not of the launch.** The enum
-(`StartupPhase`, `StartupViewModel.kt:1092-1114`) declares thirteen members and
+(`StartupPhase`, `StartupViewModel.kt:1122-1144`) declares thirteen members and
 eight are ever set. Nothing sets `WAITING_SERVER`, `CHECKING_CONFIG`,
 `FIRST_RUN_SETUP`, `AUTHENTICATING` or `WAITING_FOR_AGENT`, because the launch's
 later steps run inside an effect keyed on the phase, and changing the phase
@@ -174,6 +174,16 @@ in green, from the moment the start has answered: through the wait for the
 node, the kind-of-node question, the first-run check and the session check, and
 above the node's and the kind-of-node errors. What it should read there is open
 (§5).
+
+**The phase word and the status line read one state** (client 0.6.19). They
+were two flows written at different moments: the ready line was written 1.2 s
+before the phase moved, so a first run on Windows, macOS and Android ended on
+"LOADING SERVICES" above "CIRIS is ready" (CIRISAgent runs 50667551922 and
+50675152654, the `end` still). The screen now draws both from one value,
+`StartupViewModel.line` (`StartupLine`: a phase and the words said under it).
+Every line is said with the phase it belongs to, and every phase change carries
+the line over, so the two cannot disagree; the ready line is said under READY
+(`StartupLineTest`).
 
 ```yaml csd:states
 populated: {tag: screen_startup, renders: "on a start: phase word, elapsed counter, the prep and attestation lights, and — where there is an AI assistant — its service lights. Over a backend that was already serving (§2.1): phase word, elapsed counter and status line, and NO lights row — lit ones would be a count nobody made"}
@@ -544,7 +554,7 @@ observed on a node.
   card: 'the status line is in the language the screen is drawn in'
   code: 'the start writes English literals to it: ''Python ready'', ''Connected to CIRIS'', ''<n> / <m> services'', ''Setup required'', ''Preparing environment... <n>/8'', ''Attestation: Level <l> (<p>/<t> checks)'' and others; the rest are bundle strings'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/StartupViewModel.kt
-  open_while: '_statusMessage\.value = "'
+  open_while: '\bsay\("'
 - id: status-line-english-launch
   card: 'the status line is in the language the screen is drawn in'
   code: 'the launch''s session step writes English literals to it: ''Token load timeout!'', ''Token exchange complete'', ''Token verified OK'', ''Refreshing... <n>s'', ''Running in limited mode (no LLM)'', ''No stored token, login required'', and error lines that end in the first 30 characters of an exception'
@@ -552,9 +562,9 @@ observed on a node.
   open_while: 'startupViewModel\.setStatus\("'
 - id: phase-word-english
   card: 'the phase word is in the language the screen is drawn in'
-  code: 'it is `StartupPhase.displayName`, one English word or phrase per phase (''LOADING SERVICES'', ''READY'', ''ERROR''), drawn as it is'
+  code: 'it is `StartupPhase.displayName` (read through `StartupViewModel.line`), one English word or phrase per phase (''LOADING SERVICES'', ''READY'', ''ERROR''), drawn as it is'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StartupScreen.kt
-  open_while: 'text = phase\.displayName'
+  open_while: 'text = line\.phase\.displayName'
 - id: startup-lines-untagged
   card: 'the phase word, the elapsed counter, the status line, the language name and the three counts each carry the tag section 2.2 derives: `txt_startup_phase`, `txt_startup_elapsed`, `txt_startup_status`, `txt_startup_language`, `stat_startup_prep`, `stat_startup_verify`, `stat_startup_services`'
   code: 'none of them is tagged: a runner can read that Startup composed, that it waits on the node or on the kind-of-node question, and that it stopped with an error, and nothing about the phase, the counts or the status line'

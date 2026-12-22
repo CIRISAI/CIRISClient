@@ -9841,36 +9841,71 @@ class CIRISApiClient internal constructor(
         val method = "validateLlmConfiguration"
         logInfo(method, "Validating LLM config: provider=$provider, baseUrl=${baseUrl ?: "default"}, model=${model ?: "default"}")
 
+        // A raw request, as listModels makes: the generated model has no `reason`, `detail` or `host` (CIRISClient#600),
+        // and dropping them would read every refusal as a general one. Unknown members are ignored.
         return try {
-            val request = ai.ciris.api.models.LLMValidationRequest(
-                provider = provider,
-                apiKey = apiKey,
-                baseUrl = baseUrl,
-                model = model
-            )
-
-            val response = setupApi.validateLlmV1SetupValidateLlmPost(request)
+            val client = agentHttpClient {
+                install(ContentNegotiation) {
+                    json(Json {
+                        ignoreUnknownKeys = true
+                        isLenient = true
+                    })
+                }
+            }
+            val response = try {
+                client.post("${this.baseUrl}/v1/setup/validate-llm") {
+                    authHeader()?.let { header("Authorization", it) }
+                    contentType(io.ktor.http.ContentType.Application.Json)
+                    setBody(mapOf("provider" to provider, "api_key" to apiKey, "base_url" to baseUrl, "model" to model))
+                }
+            } finally {
+                client.close()
+            }
             logDebug(method, "Response: status=${response.status}")
-
-            val body = response.body()
-            val data = body.`data` ?: throw RuntimeException("API returned null data")
-
-            logInfo(method, "Validation result: valid=${data.valid}, message=${data.message}")
-
+            if (response.status.value !in 200..299) {
+                // Not an answer about the provider: the agent did not take the check.
+                return LlmValidationResult(valid = false, message = "HTTP ${response.status.value}", answered = false)
+            }
+            val data = response.body<ValidateLlmApiResponse>().data
+                ?: return LlmValidationResult(valid = false, message = "empty response body", answered = false)
+            logInfo(method, "Validation result: valid=${data.valid}, reason=${data.reason ?: "<none>"}")
             LlmValidationResult(
                 valid = data.valid,
-                message = data.message,
-                error = data.error
+                message = data.message.orEmpty(),
+                error = data.error,
+                reason = data.reason,
+                detail = data.detail,
+                host = data.host,
+                boundS = data.boundS,
+                waitedS = data.waitedS,
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             logException(method, e)
             LlmValidationResult(
                 valid = false,
                 message = "Connection failed",
-                error = e.message ?: "Unknown error"
+                error = e.message ?: "Unknown error",
+                answered = false,
             )
         }
     }
+
+    @Serializable
+    private data class ValidateLlmApiResponse(val data: ValidateLlmData? = null)
+
+    @Serializable
+    private data class ValidateLlmData(
+        val valid: Boolean = false,
+        val message: String? = null,
+        val error: String? = null,
+        val reason: String? = null,
+        val detail: String? = null,
+        val host: String? = null,
+        @SerialName("bound_s") val boundS: Int? = null,
+        @SerialName("waited_s") val waitedS: Int? = null,
+    )
 
     /**
      * List available models from a provider's live API.

@@ -75,11 +75,16 @@ echo
 echo "==> $TASK"
 # `--no-daemon` matches CI. The build is long and single-shot; a resident daemon
 # holding 8 GB afterwards is not worth the configuration time it saves.
-# THE SAME HEAP BUDGET AS publish.yml's iOS leg (AGENTS.md "CI"): KGP 2.0.21 runs the release link inside the Gradle
-# JVM unless told otherwise, and with gradle.properties' -Xmx8g it ran out ("GC overhead limit exceeded" in
-# linkReleaseFrameworkIosArm64, 0.6.7 on a 16 GB M4). The link gets its own 8 GB JVM; Gradle keeps 2 GB.
+# THE SAME SHAPE AS publish.yml's iOS leg (AGENTS.md "CI"), NOT THE SAME NUMBER: KGP 2.0.21 runs the release link
+# inside the Gradle JVM unless told otherwise, and with gradle.properties' -Xmx8g it ran out ("GC overhead limit
+# exceeded" in linkReleaseFrameworkIosArm64, 0.6.7 on a 16 GB M4). So the link gets its own JVM and Gradle keeps 2 GB.
+# That JVM is 11 GB HERE, where the CI leg gives it 8 GB: on 2026-12-21 two of three local release links on the
+# 17 GB Mac mini died at -Xmx8g (OutOfMemoryError: Java heap space), and an 11 GB heap passed on the same machine.
+# The CI leg's 8 GB is a budget for the 14 GB macos-15-intel runner (see publish.yml) and stays as it is; do not
+# copy this number there. Override with LOCAL_LINK_HEAP=<n>g on a smaller desktop.
+LINK_HEAP="${LOCAL_LINK_HEAP:-11g}"
 ( cd client && ./gradlew --no-daemon "$TASK" --console=plain \
-    -Dorg.gradle.jvmargs=-Xmx2g -Pkotlin.native.disableCompilerDaemon=true -Pkotlin.native.jvmArgs=-Xmx8g )
+    -Dorg.gradle.jvmargs=-Xmx2g -Pkotlin.native.disableCompilerDaemon=true "-Pkotlin.native.jvmArgs=-Xmx${LINK_HEAP}" )
 
 xcf="$(find client/shared/build/XCFrameworks/release -maxdepth 1 -name '*.xcframework' | head -1)"
 test -n "$xcf" || { echo "::error:: no XCFramework produced" >&2; exit 1; }
