@@ -14,7 +14,7 @@
 # takes SIMCTL_CHILD_* variables.
 #
 #     gh workflow run harness-five-platform.yml -f spec=demo_variant_ab -f platforms="linux android" \
-#        -f capture=stills -f ab_variant=CIRIS_VARIANT_DEMO=on -f server_version=v0.7.5 -f duration_minutes=20
+#        -f capture=stills -f ab_variant=CIRIS_VARIANT_DEMO=on -f server_version=v0.7.6 -f duration_minutes=20
 harness_run: 1
 run: demo_variant_ab
 says: "the first run to new_id, control against CIRIS_VARIANT_DEMO=on, stills at the You step and at the end"
