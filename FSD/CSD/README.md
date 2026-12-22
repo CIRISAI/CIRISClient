@@ -59,7 +59,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-020](CSD-020-adapters.md) | Adapters (the channels the agent acts through) | `building` | yes | 73,074 (4 parts) | 86 | 0 | **35** | none yet |
 | [CSD-021](CSD-021-llm-settings.md) | LLM (what the agent thinks with) | `building` | yes | 91,420 (4 parts) | 54 | 0 | **22** | none yet |
 | [CSD-022](CSD-022-agent-settings.md) | Settings (every build's, and the agent's, on one screen) | `building` | yes | 2,377 (3 parts) | 24 | 0 | **19** | none yet |
-| [CSD-023](CSD-023-config.md) | Config (what this node is running, and what a root asks of it) | `building` | yes | 2,520 | 18 | 0 | **18** | none yet |
+| [CSD-023](CSD-023-config.md) | Config (what this node is running, and what a root asks of it) | `building` | yes | 4,032 | 18 | 0 | **18** | none yet |
 | [CSD-024](CSD-024-runtime.md) | Runtime (the AI assistant's reasoning, stopped mid-thought) | `building` | yes | 105 | 22 | 0 | **15** | none yet |
 | [CSD-025](CSD-025-system.md) | System (is this node well, and how do I know) | `building` | yes | 30,326 | 18 | 0 | **21** | none yet |
 | [CSD-026](CSD-026-client-interface.md) | Interface (how this device draws the agent) | `building` | yes | 20 | 8 | 0 | **10** | none yet |
