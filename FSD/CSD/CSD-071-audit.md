@@ -254,7 +254,7 @@ reads:
       more: {type: bool, facet: data}
       # A listed entry carries a hash_chain (Optional, audit.py:64).
       chained: {type: bool, facet: data}
-      # What a listed entry's integrity reads as in the client (auditIntegrity, AuditScreen.kt:772-776), from the
+      # What a listed entry's integrity reads as in the client (auditIntegrity, AuditScreen.kt:770-774), from the
       # entry's integrity_valid and the answer's integrity_checked (decoded as `== true`, CIRISApiClient.kt:13979):
       # `not_intact` is integrity_valid false; `not_verified` is integrity_valid null or not sent; `intact` is true
       # on an answer that carries integrity_checked: true; `unsaid` is true on one that does not, and draws nothing.
@@ -351,7 +351,7 @@ instances:
   - {id: details, primitive: FieldRow, of: entries, per: entry, present: "has_rows and expanded"}
   - {id: hash_chain, primitive: FieldRow, of: entries, per: entry, present: "has_rows and expanded and entries.chained"}
   # The open row's Integrity line (:583-607): "Intact", "Not intact" or "Not verified" (audit_integrity_intact,
-  # audit_integrity_not_intact, audit_integrity_not_verified, auditIntegrityKey :779-784), and nothing when the
+  # audit_integrity_not_intact, audit_integrity_not_verified, auditIntegrityKey :777-782), and nothing when the
   # entry's integrity is `unsaid`.
   - {id: integrity, primitive: FieldRow, of: entries, per: entry, present: "has_rows and expanded and entries.integrity != unsaid", was: "txt_audit_integrity_$entry"}
   # Under "Not intact", each of the entry's integrity_warnings as the AI assistant wrote it, in its English
@@ -421,7 +421,7 @@ reads the status in the thrown message as a route this host does not have.
 
 *The Integrity line.* It is the client's reading of two members the AI
 assistant sends, the entry's `integrity_valid` and the answer's
-`integrity_checked` (`auditIntegrity`, `AuditScreen.kt:772-776`; held by
+`integrity_checked` (`auditIntegrity`, `AuditScreen.kt:770-774`; held by
 `AuditIntegrityTest`). False is "Not intact", with each of the entry's
 `integrity_warnings` under it as a line in the AI assistant's own English. Null,
 or no member, is "Not verified": never intact and never a fault. True is
@@ -685,7 +685,7 @@ an error (§2.1); back is the shell's, to More's rows.
 - **Per-entry integrity is drawn** in an open row's security block, as the
   Integrity line (`txt_audit_integrity_{id}`), from the entry's
   `integrity_valid` and the answer's `integrity_checked` (`auditIntegrity`,
-  `AuditScreen.kt:772-776`; `AuditIntegrityTest`):
+  `AuditScreen.kt:770-774`; `AuditIntegrityTest`):
   - `false`: "Not intact", with each of `integrity_warnings` as a detail line
     in the AI assistant's English (`txt_audit_integrity_warning_{id}_{n}`);
   - `null`, or no member: "Not verified", never intact and never a fault;

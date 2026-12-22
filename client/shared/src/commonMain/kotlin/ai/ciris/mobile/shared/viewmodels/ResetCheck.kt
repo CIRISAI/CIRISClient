@@ -114,9 +114,10 @@ class ResetCheck(
     suspend fun disarm() = store.save(null)
 
     /**
-     * Run [block] and keep the due check through it. The app's own erase of what it holds for a home clears the
-     * place this record is kept (on a desktop, the home's Preferences node), and that erase runs after the node
-     * answered and before the restart: without this the check would never be due on the start it is for.
+     * Run [block] and keep the due check through it. The app's own erase of what it holds for a home
+     * (`wipeLocalData`; on a desktop it removes the home's Preferences node, where this record is kept) is run today
+     * only by the Login screen's reset, which arms no check, so nothing is carried yet. It is here so that an erase
+     * added to a path that does arm a check cannot lose the record.
      */
     suspend fun <T> keepAcross(block: suspend () -> T): T {
         val raw = runCatching { store.load() }.getOrNull()
