@@ -169,6 +169,11 @@ error:     {tag: txt_setup_you_signin_error, renders: "the provider sign-in did 
   code: 'holdProviderSignIn prefills the name from the display name when the person has not edited it'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
   open_while: 'fun holdProviderSignIn'
+- id: named-provider-rows-not-modelled
+  card: 'a provider with a key is "Another provider" (`other_provider`, the agent''s `other`): its key, then its address, then its model; the named rows are not answers the model follows. Measured (CIRISClient#615): 2,688,240 states with `openai` as the provider with a key; 6,558,600 with `openai` kept beside a modelled "Another provider"; 3,498,000 with "Another provider" alone and its three fields drawn at once; 2,598,000 as modelled here; over the bound of 3,000,000'
+  code: 'the provider question draws four named rows beside "Another provider" (OpenAI, Anthropic, Google AI, OpenRouter, `topProviders`), each its own provider id with a key and a model and no address, and their check goes to the provider''s own address'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/AgentStep.kt
+  open_while: '"openai", "anthropic", "google", "openrouter"'
 - id: on-device-test-sends-nothing
   card: 'Test asks the agent to check the provider (`test`, POST /v1/setup/validate-llm) for every provider that can be tested, the model on this device included, and the answer may be a failure'
   code: 'for the model on this device the app answers the test itself: no request is sent and the line always reads that it works (`validateLlmConfiguration`: there is no remote endpoint to check)'
@@ -259,20 +264,29 @@ local:
   llm:       {type: enum, values: [none, hosted, own], lives_while: "step in [agent, review] and (signin = provider or llm != hosted)"}
   # Two keyless answers that are different things (client lead, 2026-12-13). `on_device` is the model on this device: no key, no
   # address, no model to type. `local` is a server the person runs: an address and a model; it stands for every other provider
-  # that needs no key. `openai` stands for every provider that needs a key; `other_provider` opens the rest as chips.
+  # that needs no key. `other_provider` ("Another provider", the code's provider id `other`) is THE provider with a key in the
+  # model: an OpenAI-compatible endpoint the person names, its key, address and model typed. The named rows the code draws
+  # beside it (OpenAI, Anthropic, Google AI, OpenRouter) and the chips under it are drawn and not followed (code gap
+  # `named-provider-rows-not-modelled`: a second keyed branch does not fit the bound, CIRISClient#615).
   # Which of the first two is an answer here is the device's fact and not a choice (`device` below): one of them, never both, and
   # neither until the device has said. A Choice offers every value of its local, so the answer the device does not offer is not
   # kept: that is how the model says which one is on screen. Review reads the answer as it was given.
   # `on_device` is CLOSED by the owner's ruling of 2026-12-13 (`on_device_enabled` below): drawn, disabled, with its reason beside
   # it (`agent_on_device_not_yet`), and never kept, so never picked. It stays a value so that re-opening is one line.
-  provider:  {type: enum, values: [none, on_device, local, openai, other_provider],
+  provider:  {type: enum, values: [none, on_device, local, other_provider],
               lives_while: "step = review or (step = agent and (provider != on_device or on_device_open) and (provider != local or server_offered))"}
-  api_key:   {type: text, lives_while: "step in [agent, review] and provider = openai"}
+  api_key:   {type: text, lives_while: "step in [agent, review] and provider = other_provider"}
+  # The address of "Another provider" (`other_provider`). The agent sends the key to the address it is given, and with none
+  # to OpenAI's, so Next waits for it (`agent_ready`). It is asked once the key is typed, and the model once the address is
+  # (one field at a time, in screen order); emptying the key lets the address go in the model, where the code keeps it
+  # hidden. A run types the leg's `base_url` text (an OpenRouter leg: `https://openrouter.ai/api/v1`). A server the person
+  # runs has its address prefilled, so the model keeps none for it.
+  base_url:  {type: text, lives_while: "step = agent and provider = other_provider and api_key != blank"}
   # The model the assistant will use: the model field of a server the person runs and of a provider with a key. The agent
   # checks that exact model, refuses a blank one without a call and guesses none (CIRISClient#600), so Next waits for it
   # (`agent_ready`). The app fills it from the provider's own list when the field is empty and the list arrives; the person
   # sees it there before Next. A run types it (the leg's `model` text; under the mock, `mock-model`).
-  model:     {type: text, lives_while: "step = agent and provider in [local, openai]"}
+  model:     {type: text, lives_while: "step = agent and (provider = local or (provider = other_provider and base_url != blank))"}
   agent_open: {type: bool, lives_while: "step = agent"}
   # Next asked for the check (CIRISClient#600): the step goes on by itself when the answer is `valid`. Test, or a changed
   # answer, lets it go; a check Next did not ask moves nothing.
@@ -359,7 +373,7 @@ defs:
   on_device_enabled: "false"
   on_device_open: "on_device_offered and on_device_enabled"
   server_offered:    "device = ok and not device.on_device"
-  agent_ready: "want = no or (want = yes and (llm = hosted or (own_drawn and (provider = on_device or (provider = local and model != blank) or (provider = openai and api_key != blank and model != blank)))))"
+  agent_ready: "want = no or (want = yes and (llm = hosted or (own_drawn and (provider = on_device or (provider = local and model != blank) or (provider = other_provider and api_key != blank and base_url != blank and model != blank)))))"
   # The person's own provider is checked before the step goes on (CIRISClient#600); hosted AI and no assistant are not.
   needs_check: "want = yes and own_drawn"
   checked:     "test = ok and test.kind = valid"
@@ -421,16 +435,20 @@ instances:
   - {id: agent_on_device_not_yet, primitive: FieldRow, present: "mode = agent and step = agent and own_drawn and on_device_offered and not on_device_enabled"}
   - {id: agent_providers, primitive: Chip, per: provider, present: "mode = agent and step = agent and own_drawn and provider = other_provider",
      was: [chip_setup_agent_providers, "${SetupTags.MORE_PROVIDERS}.$id"]}
-  - {id: agent_key, primitive: Field, var: api_key, present: "mode = agent and step = agent and own_drawn and provider = openai", on_change: [{drop: [test]}, {set: {next_asked: false}}]}
+  - {id: agent_key, primitive: Field, var: api_key, present: "mode = agent and step = agent and own_drawn and provider = other_provider", on_change: [{drop: [test]}, {set: {next_asked: false}}]}
   # A server the person runs has an address and a model to type; a provider with a key has a model. The model on this device has
   # neither (`NEEDS_URL` leaves it out and the model field is skipped for it), so `on_device` is in neither guard.
-  - {id: agent_base_url, primitive: Field, untracked: true, present: "mode = agent and step = agent and own_drawn and provider = local"}
-  - {id: agent_model, primitive: Field, var: model, present: "mode = agent and step = agent and own_drawn and provider in [local, openai]", on_change: [{drop: [test]}, {set: {next_asked: false}}]}
+  # "Another provider" has all three: a key, an address and a model. The address of a server the person runs is prefilled and
+  # not tracked; the address of "Another provider" is the `base_url` the check sends.
+  - {id: agent_base_url_local, primitive: Field, untracked: true, present: "mode = agent and step = agent and own_drawn and provider = local",
+     was: input_setup_agent_base_url}
+  - {id: agent_base_url, primitive: Field, var: base_url, present: "mode = agent and step = agent and own_drawn and provider = other_provider and api_key != blank", on_change: [{drop: [test]}, {set: {next_asked: false}}]}
+  - {id: agent_model, primitive: Field, var: model, present: "mode = agent and step = agent and own_drawn and (provider = local or (provider = other_provider and base_url != blank))", on_change: [{drop: [test]}, {set: {next_asked: false}}]}
   - {id: agent_test_result, primitive: FieldRow, of: test, present: "mode = agent and step = agent and own_drawn and test = ok and test.kind = valid"}
   # The provider's models (`POST /v1/setup/list-models`), read as soon as the key is typed, or at the address of a server
   # the person runs: one chip per model, and a pick fills the model field. The list is not modelled (section 2.3); the
   # chips are drawn and not followed, and the field is the answer.
-  - {id: agent_models, primitive: Chip, per: model, present: "mode = agent and step = agent and own_drawn and provider in [local, openai]",
+  - {id: agent_models, primitive: Chip, per: model, present: "mode = agent and step = agent and own_drawn and (provider = local or (provider = other_provider and base_url != blank))",
      was: [chip_setup_agent_models, "${SetupTags.MODELS}.${m.id}"]}
   # The check while it runs: one line naming its bound (10 s, or 30 s for a server the person runs), and Stop waiting.
   - {id: agent_check_wait, primitive: FieldRow, present: "mode = agent and step = agent and own_drawn and test = pending"}
@@ -514,7 +532,7 @@ acts:
   - {id: agent_advanced, present: "mode = agent and step = agent", effect: [{toggle: agent_open}, {drop: [adapters]}]}
   # Test is drawn for every answer that names one provider, the model on this device included (gap `on-device-test-sends-nothing`).
   - id: agent_test
-    present: "mode = agent and step = agent and own_drawn and provider in [on_device, local, openai]"
+    present: "mode = agent and step = agent and own_drawn and provider in [on_device, local, other_provider]"
     enabled: "test != pending"
     reason: mobile.setup_testing
     effect: [{set: {next_asked: false}}, {ask: test}]
@@ -578,8 +596,9 @@ destinations check passes with no entry for any of them in `other_ends`.
   this card draws it (`embeds:` in `testing/gate/case_overlays/destinations/first_run.yaml`); it is
   not a hand-off, because the wizard goes on from step 1 afterwards.
 * `on_device` is the model on this device, `local` a server the person runs (and every other
-  provider that needs no key), `openai` every provider that needs a key; the chips under "Another
-  provider" are drawn and not followed. Which of `on_device` and `local` is the first answer is the
+  provider that needs no key), `other_provider` ("Another provider", the agent's `other`) every
+  provider that needs a key, reached at an address the person types; the named rows beside it and
+  the chips under it are drawn and not followed (gap `named-provider-rows-not-modelled`). Which of `on_device` and `local` is the first answer is the
   device's fact (`device.on_device`, a local read): the app has it at once, from the platform
   (`onDeviceModelOffered`); the model asks it as the step opens and draws neither until it is
   answered, and its `failed` is a state the app cannot reach. A Choice offers every value of its
@@ -611,10 +630,10 @@ destinations check passes with no entry for any of them in `other_ends`.
 * The check's last points: A check whose answers changed while it ran is dropped; so is one the
   person stops waiting for (`agent_check_stop`), and leaving the step lets it go.
 
-**Open: the named provider rows (CIRISHarness#94).** The app draws four named rows for a provider
+**Open: the named provider rows (CIRISHarness#94, CIRISClient#615).** The app draws four named rows for a provider
 with a key (OpenAI, Anthropic, Google AI, OpenRouter, `topProviders`), each with a key and a model
-field, and a run should be able to ask for one of them and a model. In the model `openai` stands for
-all four, so a plan can pick only `agent_provider.openai`. Naming the four as values of `provider`
+field, and a run should be able to ask for one of them and a model. Until 2026-12-21 the model's `openai`
+stood for all four, so a plan could pick only `agent_provider.openai`. Naming the four as values of `provider`
 was tried on 2026-12-21 and takes the card to **5,477,160** states (4,580,160 stored) against the
 explorer's and TLC's bound of 3,000,000: `provider`, with seven values kept, multiplies the count by
 3.84, the provider check `test` by 3.94, the disclosure by 4.75 and the device's fact by 4.21
@@ -623,8 +642,20 @@ explorer's and TLC's bound of 3,000,000: `provider`, with seven values kept, mul
 and the device's fact once as the wizard opens made it larger (6,536,280). `--parts CSD-083` finds no
 independent parts. Ways that would fit: Your agent as a card of its own that CSD-083 hands off to (its
 states no longer multiplied by the four steps' answers), or a context key for the device's fact
-(CIRISConstitution's registry). **Decides: the client lead.** Until then the model's `openai` stands
-for the four rows; the model field is the `model` text (a missing answer since harness run 50896525601).
+(CIRISConstitution's registry). **Decides: the client lead.**
+
+*Decided for now (the client lead, 2026-12-21; measured in CIRISClient#615).* The named providers stay
+out of the model as values: with `openai` kept beside a modelled "Another provider" the card is
+**6,558,600** states, and the variants tried on the way were about 3.5M to 4.6M. The model's provider
+with a key IS "Another provider" (`other_provider`, the agent's `other`): the key, then the address,
+then the model, each drawn once the one before it is typed, which keeps the card at **2,598,000**
+(2,688,240 before). A run reaches a named provider that speaks the OpenAI protocol through it, typing
+the provider's address as its `base_url` text (`openrouter:<id>`: `https://openrouter.ai/api/v1`;
+openai and deepinfra likewise; ciris-harness gives the text, CIRISHarness#98). Anthropic and Google AI
+are not reachable that way, so a run asking for them fails before any step, by name
+(`testing/gate/host_adapters.py` `ai_answers`). The four rows stay drawn and unmodelled (gap
+`named-provider-rows-not-modelled`). Your agent as its own card, CIRISClient#615, would make room
+for them.
 
 ### 2.3.1 The model on this device is closed (the owner's ruling, 2026-12-13)
 
@@ -762,9 +793,12 @@ plan types the leg's `model` text into `input_setup_agent_model` before Next (th
 mock); a plan with no model text has no plan (`testing/test_csd083_on_device_provider.py`); a leg whose agent answers otherwise stops at the
 step and says which reason. So a with-AI leg needs a check that passes: a server running at that address, or an agent
 whose `--mock-llm` answers the check as it answers the completion; a phone's, told `--answers device.on_device=true`, never picks the closed
-`agent_provider.on_device` (§2.3.1) and picks `agent_provider.openai`, typing the run's `api_key` text (a with-AI leg
-always has one: its secret, or `api_key=mock` on a mock leg, where the host's `--mock-llm` agent answers whatever the
-wizard wrote); with no key text a phone has no plan (`testing/test_csd083_on_device_provider.py`). A run is told which
+`agent_provider.on_device` (§2.3.1) and picks `agent_provider.other_provider`, typing the run's `api_key`, `base_url` and
+`model` texts (a with-AI leg always has them: its secret, or `api_key=mock` and an address no request reaches on a mock
+leg, where the host's `--mock-llm` agent answers whatever the wizard wrote); with no key or no address text a phone has no
+plan (`testing/test_csd083_on_device_provider.py`). A run whose model names a provider (`openrouter:<id>`) takes
+"Another provider" on every device: the host's `facts` part answers `provider = other_provider` from the run's model
+(HARNESS_MODEL), and a provider the form cannot reach (anthropic, google) fails before any step, by name. A run is told which
 device it drives; the runner does not yet read it from the app (`first_run.yaml`, `node: CSD-083: device`). The view model is
 covered by `SetupWizardTest`, the screens by `SetupScreensTest` and `SetupPreviewTest`; the cases each
 covers are named with `csd-case:`, and the rest are in `packaging/csd5/uncovered_cases_baseline.json`.

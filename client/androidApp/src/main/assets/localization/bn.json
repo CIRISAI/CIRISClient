@@ -1422,6 +1422,7 @@
     "setup_missing_hosted_token": "CIRIS যাতে আপনার AI অ্যাসিস্ট্যান্ট চালাতে পারে, তার জন্য আবার সাইন ইন করুন।",
     "setup_missing_llm_provider": "একটি প্রোভাইডার বেছে নিন।",
     "setup_missing_api_key": "চালিয়ে যেতে আপনার কী যোগ করুন।",
+    "setup_missing_base_url": "চালিয়ে যেতে প্রোভাইডারের ঠিকানা যোগ করুন।",
     "setup_missing_model": "AI অ্যাসিস্ট্যান্ট যে মডেল ব্যবহার করবে তা টাইপ করুন, অথবা প্রোভাইডারের তালিকা থেকে একটি বেছে নিন।",
     "setup_secure_eyebrow": "নিরাপদ",
     "setup_secure_title": "এই ডিভাইসটি আপনার রাখুন",

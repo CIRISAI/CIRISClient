@@ -1312,6 +1312,7 @@
     "setup_missing_hosted_token": "Tún wọlé kí CIRIS lè ṣiṣẹ́ olùrànlọ́wọ́ AI rẹ.",
     "setup_missing_llm_provider": "Yan olùpèsè kan.",
     "setup_missing_api_key": "Fi kọ́kọ́rọ́ rẹ kún láti tẹ̀síwájú.",
+    "setup_missing_base_url": "Fi àdírẹ́sì olùpèsè kún láti tẹ̀síwájú.",
     "setup_missing_model": "Tẹ àwòṣe tí olùrànlọ́wọ́ AI yóò lò, tàbí yan ọ̀kan láti inú àkọsílẹ̀ olùpèsè.",
     "setup_secure_eyebrow": "Ààbò",
     "setup_secure_title": "Jẹ́ kí ẹ̀rọ yìí máa jẹ́ tìrẹ",

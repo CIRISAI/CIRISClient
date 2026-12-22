@@ -1224,6 +1224,7 @@
     "setup_missing_hosted_token": "Accedi di nuovo affinché CIRIS possa far funzionare il tuo assistente IA.",
     "setup_missing_llm_provider": "Scegli un provider.",
     "setup_missing_api_key": "Aggiungi la tua chiave per continuare.",
+    "setup_missing_base_url": "Aggiungi l'indirizzo del provider per continuare.",
     "setup_missing_model": "Digita il modello che l'assistente IA utilizzerà, oppure scegline uno dall'elenco del provider.",
     "setup_secure_eyebrow": "Sicurezza",
     "setup_secure_title": "Mantieni questo dispositivo tuo",

@@ -208,11 +208,19 @@ destinations:
     # The provider is the one the device can take with the fewest answers (CSD-083 `provider`). A desktop takes its keyless
     # answer, a server the person runs (`agent_provider.local`: the address and the model are drawn, prefilled), and types
     # no key. A phone cannot: the model on this device is CLOSED (the owner's ruling of 2026-12-13; drawn disabled with its
-    # reason, never picked) and a server the person runs is a chip the model does not follow, so a phone takes a provider
-    # with a key (`agent_provider.openai`) and types the run's `api_key` text. A with-AI leg always carries one: the real
-    # key from its secret, or `api_key=mock` for `mock:<name>` (ciris-harness `platform_leg.py`, "THE MOCK MODEL"). The
-    # mock model is reached the same way on both: the host starts the agent with its mock LLM (`--mock-llm`), which
-    # answers whatever provider and key the wizard wrote; the provider picked here only has to let Next go on.
+    # reason, never picked) and a server the person runs is a chip the model does not follow, so a phone takes the provider
+    # with a key, "Another provider" (`agent_provider.other_provider`, the agent's `other`), and types the run's `api_key`,
+    # `base_url` and `model` texts. A with-AI leg always carries them: the real key from its secret and the provider's
+    # address, or `api_key=mock` and an address no request reaches for `mock:<name>` (ciris-harness `platform_leg.py`,
+    # "THE MOCK MODEL"; the address since CIRISHarness#98). The mock model is reached the same way on both: the host starts
+    # the agent with its mock LLM (`--mock-llm`), which answers whatever provider and key the wizard wrote.
+    #
+    # A REAL MODEL (`openrouter:<id>`, `openai:<id>`, `deepinfra:<id>`) takes "Another provider" on EVERY device: the host's
+    # `facts` part answers `provider: other_provider` from the run's model (host_adapters.ai_answers, HARNESS_MODEL), and
+    # the plan types the provider's address (`base_url`), the key and `<id>`. The named rows the app draws are not in the
+    # model (CSD-083 gap `named-provider-rows-not-modelled`, CIRISClient#615). Anthropic and Google AI are not reachable
+    # through that form: such a run fails before any step, naming the provider. Off CI, give the address yourself:
+    # `--text base_url=https://openrouter.ai/api/v1`.
     answers: {age: adult, want: "yes"}
     ends: "path = new and claim_result = done and not unclaimed_finish and want = yes and agent_result = done"
     ends_on: *lands_on_shell

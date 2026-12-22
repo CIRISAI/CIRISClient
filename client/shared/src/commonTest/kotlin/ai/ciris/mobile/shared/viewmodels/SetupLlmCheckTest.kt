@@ -250,6 +250,50 @@ class SetupLlmCheckTest {
         assertEquals("gpt-4o-mini", agent.asked.single().model, "the check is of the model the field shows")
     }
 
+    /**
+     * "Another provider" (CSD-083 `other_provider`) is the agent's `other`: an OpenAI-compatible endpoint the person names.
+     * The agent sends the key to the address it is given and, with none, to OpenAI's, and `other` is not keyless, so Next
+     * waits for both, and the check sends the provider, the address, the model and the key (an OpenRouter run's way in).
+     */
+    @Test
+    fun anotherProviderSendsItsAddressModelAndKeyToTheCheck() = runTest(dispatcher) {
+        val vm = onAgentStep()
+        vm.edit { it.copy(agent = it.agent.copy(llm = LlmAnswers().withProvider(OTHER_PROVIDER_ID))) }
+        assertEquals(listOf(SetupAnswer.LLM_API_KEY), vm.state.value.missing, "`other` needs a key")
+        vm.edit { it.copy(agent = it.agent.copy(llm = it.agent.llm.copy(apiKey = "sk-or-test"))) }
+        assertEquals(listOf(SetupAnswer.LLM_BASE_URL), vm.state.value.missing, "`other` needs an address")
+        val agent = Agent { answer(valid = true, reason = "valid") }
+        assertFalse(pressNext(vm, agent), "Next marks the address field and stays")
+        assertEquals(0, agent.asked.size, "no check is sent without an address: the key would go to OpenAI")
+        vm.edit { it.copy(agent = it.agent.copy(llm = it.agent.llm.copy(baseUrl = "https://openrouter.ai/api/v1"))) }
+        assertEquals(listOf(SetupAnswer.LLM_MODEL), vm.state.value.missing)
+        vm.edit { it.copy(agent = it.agent.copy(llm = it.agent.llm.copy(model = "qwen/qwen3.6-35b-a3b"))) }
+        assertEquals(emptyList(), vm.state.value.missing)
+        pressNext(vm, agent)
+        advanceUntilIdle()
+        assertEquals(WizardStep.REVIEW, vm.state.value.step)
+        val sent = agent.asked.single()
+        assertEquals("other", sent.provider)
+        assertEquals("https://openrouter.ai/api/v1", sent.base_url)
+        assertEquals("qwen/qwen3.6-35b-a3b", sent.model)
+        assertEquals("sk-or-test", sent.api_key)
+    }
+
+    @Test
+    fun anotherProviderWithNoKeyIsNeverChecked() = runTest(dispatcher) {
+        val vm = onAgentStep()
+        vm.edit {
+            it.copy(agent = it.agent.copy(llm = LlmAnswers().withProvider(OTHER_PROVIDER_ID)
+                .copy(baseUrl = "https://openrouter.ai/api/v1", model = "qwen/qwen3.6-35b-a3b")))
+        }
+        assertEquals(listOf(SetupAnswer.LLM_API_KEY), vm.state.value.missing, "`other` is not keyless")
+        val agent = Agent { answer(valid = true, reason = "valid") }
+        assertFalse(pressNext(vm, agent))
+        advanceUntilIdle()
+        assertEquals(0, agent.asked.size, "no check is sent without a key")
+        assertEquals(WizardStep.AGENT, vm.state.value.step)
+    }
+
     /** list-models with a wrong key answers a saved list (`source: static`, CIRISAgent#1484): never proof of the key. */
     @Test
     fun aSavedListThenARejectedKeyIsSaidAsARejectedKey() = runTest(dispatcher) {
