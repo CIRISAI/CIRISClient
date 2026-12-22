@@ -3790,6 +3790,7 @@
     "data_erase_agent_id_label": "AI 助手 ID",
     "data_erase_agent_id_placeholder": "轨迹归档所使用的 AI 助手 ID",
     "data_erase_agent_id_prefilled": "此 AI 助手的 ID",
+    "data_erase_agent_id_unread": "无法从本设备读取该 AI 助手的 id。请在此处输入以删除其轨迹。",
     "data_erase_reason_label": "原因",
     "data_erase_reason_placeholder": "删除这些轨迹的原因（此信息会被记录）",
     "data_erase_button": "抹除这些轨迹",

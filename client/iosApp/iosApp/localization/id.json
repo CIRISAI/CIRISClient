@@ -4443,6 +4443,7 @@
     "data_erase_agent_id_label": "ID asisten AI",
     "data_erase_agent_id_placeholder": "ID asisten AI tempat jejak ini diajukan",
     "data_erase_agent_id_prefilled": "ID asisten AI ini",
+    "data_erase_agent_id_unread": "ID asisten AI tidak dapat dibaca dari perangkat ini. Ketik ID-nya di sini untuk menghapus jejaknya.",
     "data_erase_reason_label": "Alasan",
     "data_erase_reason_placeholder": "Alasan jejak ini dihapus (ini akan dicatat)",
     "data_erase_button": "Hapus trace ini",

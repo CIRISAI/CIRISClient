@@ -649,6 +649,16 @@
    }
   },
   {
+   "id": "erase_id_unread",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn and mode = agent",
+   "tags": {
+    "root": "txt_data_erase_id_unread"
+   }
+  },
+  {
    "id": "erase_id",
    "primitive": "Field",
    "bound_to": {

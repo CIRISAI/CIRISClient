@@ -4841,6 +4841,7 @@
     "data_erase_agent_id_label": "AI సహాయకుడి ఐడీ",
     "data_erase_agent_id_placeholder": "ట్రేస్‌లు దాఖలు చేయబడిన AI సహాయకుడి ఐడీ",
     "data_erase_agent_id_prefilled": "ఈ AI సహాయకుడి ఐడీ",
+    "data_erase_agent_id_unread": "ఈ పరికరం నుండి AI సహాయకుడి ఐడీని చదవలేకపోయాము. దాని ట్రేస్‌లను తొలగించడానికి దీన్ని ఇక్కడ టైప్ చేయండి.",
     "data_erase_reason_label": "కారణం",
     "data_erase_reason_placeholder": "ఈ ట్రేస్‌లు ఎందుకు తొలగించబడుతున్నాయి (ఇది రికార్డ్ చేయబడుతుంది)",
     "data_erase_button": "ఈ ట్రేస్‌లను తొలగించండి",

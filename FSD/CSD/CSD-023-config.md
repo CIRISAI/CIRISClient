@@ -54,7 +54,7 @@ fields:
     use: display-only
     type: bool
     example: true
-    renders: "******** with a `mobile.config_sensitive` chip in the warning tone (ConfigScreen.kt:448, :488)"
+    renders: "******** with a `mobile.config_sensitive` chip in the warning tone, and a Show press (`btn_config_reveal_{key}`) that draws the value until Hide. Masked when `is_sensitive` is true, or, when the answer has no `is_sensitive` (this device's never does: pending (CIRISServer)), when the key's name says secret (`configMasked`, `ConfigWire.kt`). The edit field of a masked value is dots until Show (`btn_config_edit_reveal`)"
     tag: "proposed:chip_config_sensitive"
   - ceg: x_private:config_cohort_scope
     use: display-only
@@ -101,17 +101,19 @@ error:     {tag: "proposed:config_error", renders: "`ConfigViewModel._error` exi
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the config list | `GET /v1/config` | **both** | live on CIRISServer (`/v1/config`) and CIRISAgent (`routes/config.py`) |
-| change one | `PUT /v1/config/{key}` | **both** | live |
-| delete one | `DELETE /v1/config/{key}` | **both** | live |
+| the config list | `GET /v1/config` | **this device** (CIRISServer `src/config_api.rs`) | live. CIRISAgent serves the same path (`routes/config.py`), but every route goes to the node, which answers this one itself and does not pass it on: the screen reads this device's settings whatever is attached, which is what it means (§7, host rule) |
+| change one | `PUT /v1/config/{key}` | **this device** | live |
+| delete one | `DELETE /v1/config/{key}` | **this device** | live |
+| whether a value is secret | `is_sensitive` on each row of `GET /v1/config` | CIRISServer | 0.6: pending (CIRISServer): the node's `ConfigEntry` has no such member (`src/graph_config.rs`). Meanwhile the client masks by the key's name (`configMasked`); a value the AI assistant flags keeps its flag |
+| the AI assistant's own settings (no screen) | `GET /v1/agent/config`, `GET` / `PUT /v1/agent/config/{key}` | CIRISAgent | pending (CIRISAgent 3.1): the alias the node passes on. No screen reads them: the AI assistant's settings are reached through their own cards (LLM, adapters, interface). The client's one door is `CIRISApiClient.configPath` (`getConfig`, `listAssistantConfigs`, `updateAssistantConfig`); until the alias is served the AI assistant answers 404 and those calls read and write `/v1/config`, this device's settings, not the AI assistant's |
 | the mesh plane | `GET /v1/mesh-config` | CIRISServer | 0.5.x live. 0.6: pending (CIRISServer): 0.7.5 mounts no `/v1/mesh-config` (only a comment, `src/compose.rs:1440-1449`), and CIRISAgent 3.0.13 serves none, so a with-AI node 404s too |
 | its history | `GET /v1/mesh-config/history` | CIRISServer | 0.5.x live. 0.6: pending (CIRISServer) |
 | durable form | `/v1/mesh-config/durable` | CIRISServer | 0.5.x live. 0.6: pending (CIRISServer) |
 | relief form | `/v1/mesh-config/relief` | CIRISServer | 0.5.x live. 0.6: pending (CIRISServer) |
 | a row's `cohort_scope` | `GET /v1/config` — **unconfirmed** | CIRISServer | blocks `building` for `row_config_scope` |
 
-This is one of only two cards in this area (with Logs) whose whole contract is
-served by both hosts.
+Both hosts serve `/v1/config`, but since 0.6.16 the app sends every route to
+the node, so this screen's contract is this device's alone.
 
 ## 4. Flow (how)
 
@@ -219,6 +221,18 @@ Transport into Config would lose the typing.
 **Still open**
 - No cohort envelope on `GET /v1/config`, and one PUT per key:
   `blocked_by: CIRISServer#660`.
+- No `is_sensitive` on this device's rows: pending (CIRISServer). The screen
+  masks a value whose key's name says secret (key, secret, token, password,
+  credential, auth, private, seed and the like; generous on purpose) and draws
+  Show beside it, so the owner reads it on purpose. `ConfigMaskingTest`.
+- **The AI assistant's raw settings have no screen**, and this card does not
+  add one. They are reached through their own cards (LLM, adapters,
+  interface). Every route goes to the node since 0.6.16, and the node answers
+  `/v1/config` itself, so a call that means the AI assistant's settings goes
+  through `CIRISApiClient.configPath` with `ConfigScope.ASSISTANT`:
+  `/v1/agent/config` (pending (CIRISAgent 3.1)), and this device's
+  `/v1/config` when the AI assistant answers 404 there (remembered until the
+  mode or the address changes) or there is none. `ConfigSourceTest`.
 - Error bodies differ (`{detail}` agent, `{error}` node); both are shown raw.
 - **Host rule: This node › Config always edits THE NODE's
   config**, at the node URL, whatever the app is attached to. The agent's

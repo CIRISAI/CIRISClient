@@ -3967,6 +3967,7 @@
     "data_erase_agent_id_label": "รหัสผู้ช่วย AI",
     "data_erase_agent_id_placeholder": "รหัสผู้ช่วย AI ที่ใช้บันทึก trace เหล่านี้ไว้",
     "data_erase_agent_id_prefilled": "รหัสของผู้ช่วย AI นี้",
+    "data_erase_agent_id_unread": "ไม่สามารถอ่านรหัสของผู้ช่วย AI จากอุปกรณ์นี้ได้ พิมพ์รหัสที่นี่เพื่อลบร่องรอยของผู้ช่วย AI",
     "data_erase_reason_label": "เหตุผล",
     "data_erase_reason_placeholder": "เหตุผลที่ลบร่องรอยเหล่านี้ (สิ่งนี้จะถูกบันทึกไว้)",
     "data_erase_button": "ลบ trace เหล่านี้",
