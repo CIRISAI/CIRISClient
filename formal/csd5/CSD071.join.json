@@ -7,7 +7,7 @@
  "card": "CSD-071",
  "surface": "audit",
  "registry_draft": 7,
- "distinct_states": 754,
+ "distinct_states": 5234,
  "context": [],
  "locals": {
   "filters_open": {
@@ -74,12 +74,27 @@
     "chained": {
      "type": "bool",
      "facet": "data"
+    },
+    "integrity": {
+     "type": "enum",
+     "values": [
+      "intact",
+      "not_intact",
+      "not_verified",
+      "unsaid"
+     ]
+    },
+    "warned": {
+     "type": "bool",
+     "facet": "data"
     }
    },
    "where": [
     "entries.answer = listed or not entries.rows",
     "entries.rows or not entries.more",
-    "entries.rows or not entries.chained"
+    "entries.rows or not entries.chained",
+    "entries.rows or entries.integrity = unsaid",
+    "entries.rows or not entries.warned"
    ],
    "via": {
     "verb": "GET",
@@ -312,6 +327,30 @@
    "present": "has_rows and expanded and entries.chained",
    "tags": {
     "root": "txt_audit_hash_chain.<entry>"
+   }
+  },
+  {
+   "id": "integrity",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "entries"
+   },
+   "per": "entry",
+   "present": "has_rows and expanded and entries.integrity != unsaid",
+   "tags": {
+    "root": "txt_audit_integrity.<entry>"
+   }
+  },
+  {
+   "id": "integrity_warning",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "entries"
+   },
+   "per": "entry",
+   "present": "has_rows and expanded and entries.integrity = not_intact and entries.warned",
+   "tags": {
+    "root": "txt_audit_integrity_warning.<entry>"
    }
   },
   {
