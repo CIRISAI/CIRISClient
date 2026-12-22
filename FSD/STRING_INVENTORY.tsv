@@ -2687,7 +2687,10 @@ mobile.data_local_desc_full	client	client	literal	-	-	-	-
 mobile.data_local_title	client	client	literal	-	-	-	-
 mobile.data_no_undo	client	client	literal	-	-	-	-
 mobile.data_other_apps_kept	client	client	literal	-	-	-	-
+mobile.data_over_attention_label	client	client	literal	-	-	-	-
+mobile.data_over_erased_title	client	client	literal	-	-	-	-
 mobile.data_over_helper	client	client	literal	-	-	-	-
+mobile.data_over_place_other	client	client	literal	-	-	-	-
 mobile.data_over_section	client	client	literal	-	-	-	-
 mobile.data_privacy_policy	client	client	literal	-	-	-	-
 mobile.data_processing	client	client	literal	-	-	-	-

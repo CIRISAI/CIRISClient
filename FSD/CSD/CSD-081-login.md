@@ -328,7 +328,7 @@ instances:
         # Erased: Startup (a computer, an iPhone) or a restart (Android).
         on_ok:   [{leave: true}]
         on_fail: [{set: {result: reset_failed}}]
-    was: {confirm: btn_reset_device_confirm, cancel: btn_reset_device_cancel}
+    was: {root: txt_erase_dialog_title, fact_1: txt_erase_dialog_body, confirm: btn_reset_device_confirm, cancel: btn_reset_device_cancel}
 ```
 
 ```yaml csd:acts

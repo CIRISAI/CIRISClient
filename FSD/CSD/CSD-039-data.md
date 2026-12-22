@@ -756,7 +756,7 @@ instances:
         on_ok:      [{leave: true}]
         on_refused: [{set: {act_error: error}}]
         on_fail:    [{set: {act_error: no_answer}}, {ask: page}, {drop: [check]}]
-    was: sheet_reset
+    was: {root: sheet_reset, fact_1: reset_fact_1, fact_2: reset_fact_2, fact_3: reset_fact_3, note: reset_note, confirm: btn_reset_confirm, cancel: btn_reset_cancel}
   - id: wipe_sheet
     primitive: ConfirmSheet
     shows: []
@@ -765,7 +765,7 @@ instances:
         on_ok:      [{leave: true}]
         on_refused: [{set: {act_error: error}}]
         on_fail:    [{set: {act_error: no_answer}}, {ask: page}, {drop: [check]}]
-    was: sheet_wipe_key
+    was: {root: sheet_wipe_key, fact_1: wipe_key_fact_1, fact_2: wipe_key_fact_2, fact_3: wipe_key_fact_3, note: wipe_key_note, confirm: btn_wipe_key_confirm, cancel: btn_wipe_key_cancel}
 ```
 
 ```yaml csd:acts
