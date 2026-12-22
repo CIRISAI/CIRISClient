@@ -175,7 +175,7 @@ node, the kind-of-node question, the first-run check and the session check, and
 above the node's and the kind-of-node errors. What it should read there is open
 (§5).
 
-**The phase word and the status line read one state** (client 0.6.19). They
+**The phase word and the status line read one state** (client 0.7.0). They
 were two flows written at different moments: the ready line was written 1.2 s
 before the phase moved, so a first run on Windows, macOS and Android ended on
 "LOADING SERVICES" above "CIRIS is ready" (CIRISAgent runs 50667551922 and

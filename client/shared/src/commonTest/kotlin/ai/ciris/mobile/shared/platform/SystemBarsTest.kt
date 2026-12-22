@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
- * The status bar's icons follow the ground the app draws (client 0.6.19): Android's icons were dark on the navy
+ * The status bar's icons follow the ground the app draws (client 0.7.0): Android's icons were dark on the navy
  * startup screen because they followed the system's day/night setting.
  */
 class SystemBarsTest {

@@ -368,6 +368,15 @@ jobs:
           python3 packaging/check_csd4.py --self-test
           python3 packaging/check_csd4.py --verify-pin
 
+      - name: The feature status page (the site's front page) is what the sources produce
+        # docs/index.html and docs/status/status.json are generated from the
+        # cards, the models, the case join, the flows and docs/status/runs.json
+        # (the per-platform results, written only by --ingest-run from a run's
+        # records). --self-test plants each defect first.
+        run: |
+          python3 packaging/gen_status_page.py --self-test
+          python3 packaging/gen_status_page.py --check
+
       - name: The CSD roster is current; no card on a reserved or retired number
         # Numbers were reserved in issue text (#179) and another repo (#206)
         # and retired inside the card that absorbed them, so nothing said which

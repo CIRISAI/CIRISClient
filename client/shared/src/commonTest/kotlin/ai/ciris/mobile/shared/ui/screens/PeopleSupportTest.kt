@@ -21,7 +21,7 @@ import kotlin.test.assertTrue
 class PeopleSupportTest {
 
     /**
-     * After a refused add the field stays in view (client 0.6.19). The outcome line arrives above People's list and
+     * After a refused add the field stays in view (client 0.7.0). The outcome line arrives above People's list and
      * pushed the add card below the fold on a phone (Android harness, csd_005 federation-ID re-add), so a result the
      * person answers in the field scrolls the list to the card, at its place under the groups and the contacts.
      */

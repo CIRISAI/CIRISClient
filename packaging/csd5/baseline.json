@@ -177,13 +177,19 @@
   "CSD-015": [],
   "CSD-016": [],
   "CSD-020": [],
+  "CSD-021": [
+   "write hosted_on",
+   "write hosted_on_card"
+  ],
   "CSD-022": [],
+  "CSD-023": [],
   "CSD-024": [],
   "CSD-025": [],
   "CSD-026": [],
   "CSD-027": [],
-  "CSD-032": [],
-  "CSD-033": [],
+  "CSD-028": [],
+  "CSD-031": [],
+  "CSD-035": [],
   "CSD-036": [
    "read agent_mode",
    "read aggregate",
@@ -203,23 +209,28 @@
    "write reset",
    "write wipe"
   ],
+  "CSD-040": [],
+  "CSD-041": [
+   "read budget",
+   "write grant",
+   "write grant_start"
+  ],
+  "CSD-043": [],
   "CSD-044": [],
   "CSD-045": [
    "read standings",
    "write act"
   ],
-  "CSD-046": [],
-  "CSD-047": [],
   "CSD-048": [],
-  "CSD-049": [],
+  "CSD-051": [],
+  "CSD-052": [
+   "read verify"
+  ],
   "CSD-053": [
    "read nodes",
    "write revoke",
    "write setup"
   ],
-  "CSD-054": [],
-  "CSD-055": [],
-  "CSD-056": [],
   "CSD-065": [],
   "CSD-066": [
    "read status",
@@ -229,33 +240,22 @@
    "write watchlist_enable"
   ],
   "CSD-067": [],
-  "CSD-068": [],
-  "CSD-069": [],
   "CSD-070": [
    "read standing",
    "write ballot",
    "write dismiss",
    "write raise"
   ],
-  "CSD-071": [],
   "CSD-080": [],
   "CSD-081": [],
   "CSD-083": [],
   "CSD-084": [],
   "CSD-085": [],
-  "CSD-086": [],
-  "CSD-087": [],
   "CSD-088": [],
   "CSD-091": [],
-  "CSD-092": [
-   "read code",
-   "read long_code",
-   "read short_code"
-  ],
   "CSD-093": [],
   "CSD-094": [],
   "CSD-095": [],
-  "CSD-100": [],
   "CSD-101": [],
   "CSD-102": [],
   "CSD-103": [],
@@ -268,11 +268,11 @@
    "write save_appearance",
    "write set_trust"
   ],
-  "CSD-105": [],
   "CSD-106": [],
   "CSD-107": [],
   "CSD-109": [],
   "CSD-110": [],
+  "CSD-132": [],
   "CSD-133": [],
   "CSD-134": [
    "read access",
@@ -290,8 +290,16 @@
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AdapterWizardDialog.kt": [
    "btn_submit_manual_url"
   ],
-  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AnnounceDecisionCard.kt": [
-   "toggle_trace_opt_in"
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/LocalLlmDiscovery.kt": [
+   "btn_start_local_server",
+   "card_start_local_server"
+  ],
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/PendingApprovalsCard.kt": [
+   "chk_over_grant_confirm",
+   "row_over_grant",
+   "txt_budget_unsupported",
+   "txt_budget_validation_error",
+   "txt_over_grant_ratio"
   ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/SkillStudioCards.kt": [
    "item_env_var_$index"
@@ -489,16 +497,6 @@
    "txt_community_moderation_pick_none",
    "txt_community_moderation_pick_unreadable"
   ],
-  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConsentScreen.kt": [
-   "btn_stream_${stream.id}",
-   "btn_stream_cancel",
-   "btn_stream_confirm",
-   "sheet_stream",
-   "stream_fact_1",
-   "stream_fact_2",
-   "stream_fact_3",
-   "stream_note"
-  ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DataErasureSections.kt": [
    "btn_erase_traces_cancel",
    "btn_erase_traces_confirm",
@@ -527,19 +525,6 @@
    "wipe_key_fact_3",
    "wipe_key_note"
   ],
-  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DelegationsScreen.kt": [
-   "btn_copy_delegation_actor",
-   "btn_revoke_${d.clientId}",
-   "btn_revoke_delegation_cancel",
-   "btn_revoke_delegation_confirm",
-   "delegation_permits_actor",
-   "delegation_permits_actor_copied",
-   "revoke_delegation_fact_1",
-   "revoke_delegation_fact_2",
-   "revoke_delegation_fact_3",
-   "revoke_delegation_note",
-   "sheet_revoke_delegation"
-  ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt": [
    "btn_environment_back",
    "domain_$domain",
@@ -547,7 +532,40 @@
    "entity_${entity.entityId}"
   ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HouseholdsScreen.kt": [
-   "household_change"
+   "btn_household_change_apply",
+   "btn_household_change_copy",
+   "btn_household_change_import",
+   "btn_household_change_refuse",
+   "btn_household_change_sign",
+   "btn_household_create_cancel",
+   "btn_household_create_open",
+   "btn_household_create_submit",
+   "btn_household_dissolve",
+   "btn_household_leave",
+   "card_${HouseholdTags.CHANGE}_paste",
+   "card_household",
+   "card_household_create",
+   "ceremony_household_change",
+   "chk_household_founding_$keyId",
+   "household_change",
+   "household_change_note",
+   "household_change_signed_of",
+   "household_change_signer_$signer",
+   "household_create_found_alone",
+   "household_founded",
+   "household_founders",
+   "household_member_count",
+   "household_my_role",
+   "household_name",
+   "household_protocol",
+   "household_record",
+   "households_empty",
+   "households_error",
+   "households_loading",
+   "households_not_on_this_node",
+   "input_household_change_paste",
+   "input_household_name",
+   "opt_household_protocol_$choice"
   ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/IdentityManagementScreen.kt": [
    "btn_identity_add_device",
@@ -649,6 +667,18 @@
    "invitation_answer_decline_note",
    "sheet_invitation_answer_decline"
   ],
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt": [
+   "${LLM_ON_DEVICE_NOT_YET_TAG}.$key",
+   "btn_back",
+   "btn_cancel_disable_ciris",
+   "btn_confirm_disable_ciris",
+   "btn_save_settings",
+   "input_api_key",
+   "input_base_url",
+   "input_llm_model",
+   "input_llm_provider",
+   "menu_provider_$key"
+  ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageConsentScreen.kt": [
    "btn_consent_revoke_cancel",
    "btn_consent_revoke_confirm",
@@ -667,6 +697,9 @@
   ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MyDevicesScreen.kt": [
    "btn_identity_release_${node.keyId}"
+  ],
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/OwnedAgentsScreen.kt": [
+   "btn_owned_agent_release_${node.keyId}"
   ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt": [
    "banner_reader_decision_recorded",
@@ -727,7 +760,6 @@
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt": [
    "btn_back",
    "btn_copy_attestation_logs",
-   "btn_learn_more",
    "btn_mode_cancel",
    "btn_mode_confirm",
    "btn_refresh_attestation",
@@ -741,6 +773,9 @@
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VizSettingsScreen.kt": [
    "btn_back"
   ],
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/WiseAuthorityScreen.kt": [
+   "btn_wa_back"
+  ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/ConstitutionalScreen.kt": [
    "btn_open_accord_ceremony",
    "btn_open_provision_holder",
@@ -749,10 +784,6 @@
    "txt_killswitch_loading",
    "txt_killswitch_not_halted",
    "txt_killswitch_unknown"
-  ],
-  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkIdentityScreen.kt": [
-   "btn_dismiss_error",
-   "img_identity_qr_placeholder"
   ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt": [
    "btn_cancel_block",
