@@ -15,6 +15,9 @@ import ai.ciris.mobile.shared.models.capability.BackendOwnership
 import java.io.BufferedReader
 import kotlinx.coroutines.runBlocking
 
+/** How many of the backend's last console lines are kept for [PythonRuntime.recentOutput]. */
+private const val RECENT_OUTPUT_LINES = 12
+
 /**
  * Desktop PythonRuntime implementation — drives a local **ciris-server** node.
  *
@@ -73,6 +76,12 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
     private var _healthyOnFirstCheck = false
     override val answeredFirstHealthCheck: Boolean get() = _healthyOnFirstCheck
     private var _outputLineCallback: ((String) -> Unit)? = null
+
+    /** The process's last console lines, for [recentOutput]. */
+    private val _recentOutput = ArrayDeque<String>()
+
+    override val recentOutput: List<String>
+        get() = synchronized(_recentOutput) { _recentOutput.toList() }
 
     // Server process we launched (null if server was already running)
     private var _serverProcess: Process? = null
@@ -544,6 +553,10 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
                     // Always print to console for debugging. Nothing is parsed out
                     // of it for ownership: the claim PIN is a file (CIRISClient#184).
                     println("[CIRIS] $l")
+                    synchronized(_recentOutput) {
+                        _recentOutput.addLast(l)
+                        while (_recentOutput.size > RECENT_OUTPUT_LINES) _recentOutput.removeFirst()
+                    }
                     // Forward to callback for UI processing
                     _outputLineCallback?.invoke(l)
                 }

@@ -404,7 +404,7 @@ private fun AuditStatsBar(
 }
 
 @Composable
-private fun AuditEntryCard(
+internal fun AuditEntryCard(
     entry: AuditEntryData,
     isExpanded: Boolean,
     onToggleExpand: () -> Unit,
@@ -579,8 +579,9 @@ private fun AuditEntryCard(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
 
-                // Security info
-                if (entry.hashChain != null || entry.signature != null) {
+                // Security info, and the integrity this read found (CSD-071).
+                val integrityKey = auditIntegrityKey(entry.integrity)
+                if (entry.hashChain != null || entry.signature != null || integrityKey != null) {
                     Text(
                         text = localizedString("audit_security"),
                         style = MaterialTheme.typography.labelMedium,
@@ -596,6 +597,27 @@ private fun AuditEntryCard(
                     }
                     entry.storageSources?.let { sources ->
                         SecurityInfoRow(label = "Storage", value = sources.joinToString(", "))
+                    }
+                    integrityKey?.let { key ->
+                        val said = localizedString(key)
+                        SecurityInfoRow(
+                            label = localizedString("audit_integrity"),
+                            value = said,
+                            modifier = Modifier.testable("txt_audit_integrity_${entry.id.take(8)}", said),
+                        )
+                        if (entry.integrity == AuditIntegrity.NOT_INTACT) {
+                            entry.integrityWarnings.forEachIndexed { i, w ->
+                                Text(
+                                    text = w,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.padding(start = 8.dp, top = 2.dp)
+                                        .testable("txt_audit_integrity_warning_${entry.id.take(8)}_$i", w),
+                                )
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -726,6 +748,42 @@ data class AuditFilter(
 )
 
 /**
+ * What one audit entry's integrity reads as (CSD-071). CIRISAgent 3.1 sends `integrity_valid` as true (this read
+ * checked the entry against the signed chain and it is intact), false (it is not; `integrity_warnings` says why) or
+ * null (not checked: many entries, those only the graph holds). An agent before 3.1 always sent true, unchecked, and
+ * says nothing else; a 3.1 agent says `integrity_checked: true` beside the entries. So true is "intact" only with that
+ * marker, and without it true draws nothing, as before. Null and a missing member are "not verified", never intact and
+ * never a fault. No version string is read.
+ */
+enum class AuditIntegrity {
+    /** Checked and intact: drawn "Intact". */
+    INTACT,
+
+    /** Checked and not intact: drawn "Not intact", with the agent's reasons. */
+    NOT_INTACT,
+
+    /** Not checked: drawn "Not verified". */
+    NOT_VERIFIED,
+
+    /** `true` from an agent that does not say it checks: nothing is drawn. */
+    UNSAID,
+}
+
+fun auditIntegrity(valid: Boolean?, agentChecks: Boolean): AuditIntegrity = when (valid) {
+    false -> AuditIntegrity.NOT_INTACT
+    null -> AuditIntegrity.NOT_VERIFIED
+    true -> if (agentChecks) AuditIntegrity.INTACT else AuditIntegrity.UNSAID
+}
+
+/** The words an [AuditIntegrity] draws, or null for nothing. */
+internal fun auditIntegrityKey(i: AuditIntegrity): String? = when (i) {
+    AuditIntegrity.INTACT -> "audit_integrity_intact"
+    AuditIntegrity.NOT_INTACT -> "audit_integrity_not_intact"
+    AuditIntegrity.NOT_VERIFIED -> "audit_integrity_not_verified"
+    AuditIntegrity.UNSAID -> null
+}
+
+/**
  * Audit entry data model for display
  */
 data class AuditEntryData(
@@ -746,7 +804,11 @@ data class AuditEntryData(
     val speakContent: String? = null,
     val deferReason: String? = null,
     val completionReason: String? = null,
-    val description: String? = null
+    val description: String? = null,
+    /** What this entry's integrity reads as ([auditIntegrity]); [AuditIntegrity.UNSAID] draws nothing. */
+    val integrity: AuditIntegrity = AuditIntegrity.UNSAID,
+    /** The agent's reasons when [integrity] is [AuditIntegrity.NOT_INTACT], in its English, for detail lines. */
+    val integrityWarnings: List<String> = emptyList(),
 ) {
     val actionDisplay: String
         get() = action

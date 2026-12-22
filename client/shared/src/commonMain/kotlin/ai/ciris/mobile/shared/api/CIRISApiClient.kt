@@ -3955,6 +3955,26 @@ class CIRISApiClient internal constructor(
         }
     }
 
+    /**
+     * `claimed` from `GET /v1/auth/signin-state` as sent: true, false, or null when the node did not answer or sent no
+     * such member. [getSigninState]'s model defaults an absent member to false, which the check after a reset
+     * (CSD-039, ResetCheck) must not take as "no owner".
+     */
+    suspend fun signinClaimed(nodeUrl: String = baseUrl): Boolean? {
+        val client = federationHttpClient()
+        return try {
+            val response = client.get("$nodeUrl/v1/auth/signin-state")
+            if (!response.status.isSuccess()) return null
+            (Json.parseToJsonElement(response.bodyAsText()) as? JsonObject)?.get("claimed")
+                ?.let { it as? JsonPrimitive }?.takeIf { !it.isString }?.booleanOrNull
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            null
+        } finally {
+            client.close()
+        }
+    }
+
     /** The browser URL that starts a desktop sign-in for [provider]. */
     fun oauthBrowserLoginUrl(
         provider: String,
@@ -13948,12 +13968,15 @@ class CIRISApiClient internal constructor(
                             ),
                             signature = entry.signature,
                             hashChain = entry.hashChain,
-                            storageSources = entry.storageSources
+                            storageSources = entry.storageSources,
+                            integrityValid = entry.integrityValid,
+                            integrityWarnings = entry.integrityWarnings.orEmpty(),
                         )
                     },
                     total = data.total,
                     offset = data.offset ?: 0,
-                    limit = data.limit ?: 100
+                    limit = data.limit ?: 100,
+                    integrityChecked = data.integrityChecked == true,
                 )
             } catch (e: Exception) {
                 logException(method, e)
@@ -16412,7 +16435,10 @@ class CIRISApiClient internal constructor(
             ResetAccountResult(
                 success = dataSuccess,
                 message = apiResponse.data?.message ?: apiResponse.message ?: "Unknown response",
-                signingKeyPreserved = apiResponse.data?.signingKeyPreserved ?: true
+                signingKeyPreserved = apiResponse.data?.signingKeyPreserved ?: true,
+                notRemoved = apiResponse.data?.notRemoved.orEmpty(),
+                finishesOnRestart = apiResponse.data?.finishesOnRestart == true,
+                answered = true,
             )
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -16500,7 +16526,10 @@ class CIRISApiClient internal constructor(
             WipeSigningKeyResult(
                 success = dataSuccess,
                 message = apiResponse.data?.message ?: apiResponse.message ?: "Unknown response",
-                walletAccessDestroyed = apiResponse.data?.walletAccessDestroyed ?: true
+                walletAccessDestroyed = apiResponse.data?.walletAccessDestroyed ?: true,
+                notRemoved = apiResponse.data?.notRemoved.orEmpty(),
+                finishesOnRestart = apiResponse.data?.finishesOnRestart == true,
+                answered = true,
             )
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -18560,7 +18589,9 @@ data class AuditEntriesData(
     val entries: List<AuditEntryApiData>,
     val total: Int,
     val offset: Int = 0,
-    val limit: Int = 100
+    val limit: Int = 100,
+    /** `integrity_checked: true` (CIRISAgent 3.1): this agent checks entries, so an entry's `true` means intact. */
+    val integrityChecked: Boolean = false,
 )
 
 data class AuditEntryApiData(
@@ -18571,7 +18602,10 @@ data class AuditEntryApiData(
     val context: AuditContextApiData?,
     val signature: String? = null,
     val hashChain: String? = null,
-    val storageSources: List<String>? = null
+    val storageSources: List<String>? = null,
+    /** true intact, false not ([integrityWarnings]), null not checked or not sent (CIRISAgent 3.1). */
+    val integrityValid: Boolean? = null,
+    val integrityWarnings: List<String> = emptyList(),
 )
 
 @Serializable
@@ -19061,6 +19095,12 @@ data class ResetAccountResult(
     val noAnswer: Boolean = false,
     /** The node's reason id when it refused with one. */
     val reasonId: String? = null,
+    /** `data.not_removed` (CIRISServer 0.7.6): paths under the home still on disk when the node answered. Empty when all went or unsaid. */
+    val notRemoved: List<String> = emptyList(),
+    /** `data.finishes_on_restart` (CIRISServer 0.7.6): the node recorded what is left and clears it at its next start. */
+    val finishesOnRestart: Boolean = false,
+    /** The node answered 2xx: a [success] false here is its word that the reset did not complete, not a refusal. */
+    val answered: Boolean = false,
 )
 
 /**
@@ -19078,7 +19118,11 @@ data class ResetAccountApiData(
     val success: Boolean? = null,
     val message: String? = null,
     @SerialName("signing_key_preserved")
-    val signingKeyPreserved: Boolean? = null
+    val signingKeyPreserved: Boolean? = null,
+    @SerialName("not_removed")
+    val notRemoved: List<String>? = null,
+    @SerialName("finishes_on_restart")
+    val finishesOnRestart: Boolean? = null,
 )
 
 /**
@@ -19093,6 +19137,12 @@ data class WipeSigningKeyResult(
     val noAnswer: Boolean = false,
     /** The node's reason id when it refused with one. */
     val reasonId: String? = null,
+    /** `data.not_removed` (CIRISServer 0.7.6): paths under the home still on disk when the node answered. Empty when all went or unsaid. */
+    val notRemoved: List<String> = emptyList(),
+    /** `data.finishes_on_restart` (CIRISServer 0.7.6): the node recorded what is left and clears it at its next start. */
+    val finishesOnRestart: Boolean = false,
+    /** The node answered 2xx: a [success] false here is its word that the wipe did not complete, not a refusal. */
+    val answered: Boolean = false,
 )
 
 /**
@@ -19111,7 +19161,11 @@ data class WipeSigningKeyApiData(
     val message: String? = null,
     /** The server's field name today; optional, and it goes with `confirm_wallet_loss` (see `wipeSigningKey`). */
     @SerialName("wallet_access_destroyed")
-    val walletAccessDestroyed: Boolean? = null
+    val walletAccessDestroyed: Boolean? = null,
+    @SerialName("not_removed")
+    val notRemoved: List<String>? = null,
+    @SerialName("finishes_on_restart")
+    val finishesOnRestart: Boolean? = null,
 )
 
 // ===== Location Search API Models =====

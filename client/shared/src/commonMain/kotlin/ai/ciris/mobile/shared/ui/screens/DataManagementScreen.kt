@@ -10,6 +10,7 @@ import ai.ciris.mobile.shared.ui.primitives.FieldRow
 import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.theme.Tone
+import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.viewmodels.DataManagementViewModel
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -64,7 +65,15 @@ fun DataManagementScreen(
     hasAgent: Boolean = false,
     /** Which mesh the node is on. On edition 2 capture is the node's own switch (CSD-039 section 2.2). */
     edition: ai.ciris.mobile.shared.models.capability.NodeEdition = ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN,
+    /** The node lists `node:reset-clears-assistant-files`: Reset and Wipe also remove the AI assistant's files (CSD-039). */
+    resetClearsAssistantFiles: Boolean = false,
+    /** This app did not start the CIRIS it talks to (a device someone else runs, in a container), CSD-039. */
+    hostedElsewhere: Boolean = false,
 ) {
+    val windows = ai.ciris.mobile.shared.platform.isWindowsDesktop()
+    val resetSaid = resetSaid(hasAgent, resetClearsAssistantFiles, windows, wipe = false, remote = hostedElsewhere)
+    val wipeSaid = resetSaid(hasAgent, resetClearsAssistantFiles, windows, wipe = true, remote = hostedElsewhere)
+    val leftover by viewModel.leftover.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val unknownAct by viewModel.unknownAct.collectAsState()
     val capture by viewModel.capture.collectAsState()
@@ -120,10 +129,12 @@ fun DataManagementScreen(
                 ConfirmFact(localizedString("mobile.data_fact_who"), localizedString("mobile.data_reset_fact_who")),
                 ConfirmFact(
                     localizedString("mobile.data_fact_changes"),
-                    localizedString("mobile.data_reset_confirm_body") + " " + localizedString("mobile.data_reset_wallet_preserved"),
+                    localizedString("mobile.data_reset_confirm_body") + " " + localizedString("mobile.data_reset_wallet_preserved") +
+                        (resetSaid.removed?.let { " " + localizedString(it) } ?: ""),
                 ),
                 ConfirmFact(localizedString("mobile.data_fact_authorised"), localizedString("mobile.data_fact_owner_session")),
             ),
+            note = resetSaid.note.map { localizedString(it) }.takeIf { it.isNotEmpty() }?.joinToString(" "),
             confirmLabel = localizedString("mobile.data_reset_account"),
             onConfirm = {
                 showResetDialog = false
@@ -144,10 +155,12 @@ fun DataManagementScreen(
                 ConfirmFact(localizedString("mobile.data_fact_who"), localizedString("mobile.data_wipe_key_fact_who")),
                 ConfirmFact(
                     localizedString("mobile.data_fact_changes"),
-                    localizedString("mobile.data_wipe_key_warning") + " " + localizedString("mobile.data_wipe_key_funds_lost"),
+                    localizedString("mobile.data_wipe_key_warning") + " " + localizedString("mobile.data_wipe_key_funds_lost") +
+                        (wipeSaid.removed?.let { " " + localizedString(it) } ?: ""),
                 ),
                 ConfirmFact(localizedString("mobile.data_fact_authorised"), localizedString("mobile.data_fact_owner_session")),
             ),
+            note = wipeSaid.note.map { localizedString(it) }.takeIf { it.isNotEmpty() }?.joinToString(" "),
             confirmLabel = localizedString("mobile.data_wipe_key_button"),
             onConfirm = {
                 showWipeSigningKeyDialog = false
@@ -158,6 +171,10 @@ fun DataManagementScreen(
             tagPrefix = "wipe_key",
         )
     }
+
+    // ── What a reset or wipe could not remove (`data.not_removed`), said before the restart takes the
+    // screen away. The paths are the node's names; its message is a detail line, never parsed.
+    leftover?.let { left -> ActOutcomeSheet(left, onContinue = { viewModel.continueAfterLeftover() }) }
 
     // ── Ask CIRISLens to delete the traces already sent. tagPrefix
     // "delete_traces" keeps btn_delete_traces_confirm / btn_delete_traces_cancel.
@@ -349,6 +366,7 @@ fun DataManagementScreen(
                 )
 
                 WipeSigningKeyCard(
+                    deletesKey = if (hasAgent && !resetClearsAssistantFiles) "mobile.data_wipe_key_deletes_device" else "mobile.data_wipe_key_deletes",
                     isWiping = isWipingSigningKey,
                     locked = unknownAct?.locksActs == true,
                     onWipeClick = { showWipeSigningKeyDialog = true }
@@ -899,6 +917,8 @@ private fun ResetAccountCard(
  */
 @Composable
 private fun WipeSigningKeyCard(
+    /** What the card says it deletes: the `.env` line only where the node removes it (CSD-039). */
+    deletesKey: String = "mobile.data_wipe_key_deletes",
     isWiping: Boolean,
     locked: Boolean = false,
     onWipeClick: () -> Unit
@@ -927,7 +947,7 @@ private fun WipeSigningKeyCard(
             )
 
             Text(
-                text = localizedString("mobile.data_wipe_key_deletes"),
+                text = localizedString(deletesKey),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
             )
@@ -1079,3 +1099,40 @@ private fun InfoRow(label: String, value: String, tag: String? = null) {
         )
     }
 }
+
+/**
+ * What a Reset or Wipe confirm says of what goes (CSD-039). Keys, not words.
+ *
+ * With `node:reset-clears-assistant-files` the node removes everything, file by file past one in use, and finishes at
+ * its next start what it could not: node-only adds nothing, and with an AI assistant [removed] says in a person's
+ * words what goes (chats, memories, settings, the AI provider key and its choices, the logs, older archived data) and
+ * [note] that imported skills stay, which no reset removes. Without the word the node may leave the data (on Windows a file in use kept all
+ * of it), so [note] says this version may not remove it (on a Windows desktop: will not, until CIRIS is updated) and
+ * that the app checks afterwards; with an AI assistant, that its provider key and the logs stay; and on Wipe, that the
+ * key goes even where the data stays. Removal is never promised without the word.
+ */
+internal data class ResetSaid(val removed: String? = null, val note: List<String> = emptyList())
+
+internal fun resetSaid(hasAgent: Boolean, clears: Boolean, windows: Boolean, wipe: Boolean, remote: Boolean = false): ResetSaid =
+    if (clears) {
+        ResetSaid(
+            // A CIRIS someone else runs takes its AI provider key from its container's environment, which no reset
+            // removes: there the key is never promised to go.
+            removed = if (!hasAgent) null else if (remote) "mobile.data_assistant_files_removed_remote" else "mobile.data_assistant_files_removed",
+            note = if (!hasAgent) emptyList() else listOfNotNull(
+                if (remote) "mobile.data_provider_key_remote" else null,
+                "mobile.data_imported_skills_stay",
+            ),
+        )
+    } else {
+        ResetSaid(
+            note = listOfNotNull(
+                // "Will not" is this machine's Windows; a CIRIS elsewhere may run on anything.
+                if (windows && !remote) "mobile.data_reset_will_not_remove" else "mobile.data_reset_may_not_remove",
+                if (hasAgent) (if (remote) "mobile.data_provider_key_remote" else "mobile.data_assistant_files_stay") else null,
+                if (hasAgent) "mobile.data_imported_skills_stay" else null,
+                if (wipe) "mobile.data_wipe_key_goes_anyway" else null,
+            ),
+        )
+    }
+

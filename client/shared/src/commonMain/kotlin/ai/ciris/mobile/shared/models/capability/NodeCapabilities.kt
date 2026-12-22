@@ -126,6 +126,14 @@ object Capability {
      * is refused ([ai.ciris.mobile.shared.platform.NodeRoutes.gate]); a node-only install needs none.
      */
     const val NODE_FORWARDS_AGENT_ROUTES = "node:forwards-agent-routes"
+
+    /**
+     * The node's Reset and Wipe also remove the AI assistant's files in its home: `.env` (the AI provider key and the
+     * choices), `logs/`, and on Wipe `secrets/` and `owner_last_confirmed.json` (CIRISServer 0.7.6). A FEATURE, as
+     * [CHAT_CALL], listed by every node that does it, with or without an AI assistant. Without it those stay, and the
+     * Data screen says so before the act (CSD-039).
+     */
+    const val NODE_RESET_CLEARS_ASSISTANT_FILES = "node:reset-clears-assistant-files"
 }
 
 /**

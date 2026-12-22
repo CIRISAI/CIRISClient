@@ -7,6 +7,8 @@ actual fun getPlatform(): Platform = Platform.DESKTOP
 
 actual fun isMacDesktop(): Boolean = System.getProperty("os.name").orEmpty().lowercase().let { it.startsWith("mac") || it.contains("darwin") }
 
+actual fun isWindowsDesktop(): Boolean = System.getProperty("os.name").orEmpty().lowercase().startsWith("windows")
+
 actual fun platformLog(tag: String, message: String) {
     println("[$tag] $message")
 }
