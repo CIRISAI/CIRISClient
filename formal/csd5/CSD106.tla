@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 24178 distinct states with this model; TLC
+   The Python explorer reaches 24102 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -19,7 +19,6 @@ Ask_roster(s) == [s EXCEPT !.r_roster = "pending", !.c_roster_kind = "-", !.c_ro
 Ask_seats(s) == [s EXCEPT !.r_seats = "pending", !.c_seats_kind = "-", !.c_seats_entry = "-"]
 Open_answer_accept(s) == [s EXCEPT !.sheet = "answer_accept"]
 Open_seat_approve(s) == [s EXCEPT !.sheet = "seat_approve"]
-Open_seat_propose(s) == [s EXCEPT !.sheet = "seat_propose"]
 Set_notice_accepted(s) == [s EXCEPT !.l_notice = "accepted"]
 Set_notice_declined(s) == [s EXCEPT !.l_notice = "declined"]
 Set_notice_none(s) == [s EXCEPT !.l_notice = "none"]
@@ -35,8 +34,7 @@ Match_seats(s) == TRUE
 Norm(s) ==
     LET n1 == IF (s.x_circle \in {"family", "community", "affiliations"}) \/ s.sheet # "answer_accept" THEN s ELSE Close(s)
         n2 == IF (n1.x_circle \in {"family", "community", "affiliations"}) \/ n1.sheet # "seat_approve" THEN n1 ELSE Close(n1)
-        n3 == IF (n2.x_circle \in {"family", "community", "affiliations"}) \/ n2.sheet # "seat_propose" THEN n2 ELSE Close(n2)
-    IN  n3
+    IN  n2
 
 Init == st \in {
         [x_circle |-> circle0,
@@ -95,14 +93,6 @@ Cancel_seat_approve ==
     /\ st.sheet = "seat_approve"
     /\ st' \in {Norm(t) : t \in {Close(st)}}
 
-Confirm_seat_propose ==
-    /\ st.sheet = "seat_propose"
-    /\ st' \in {Norm(t) : t \in ({Ask_roster(Close(st))} \cup {Ask_roster(Close(st))} \cup {Close(st)})}
-
-Cancel_seat_propose ==
-    /\ st.sheet = "seat_propose"
-    /\ st' \in {Norm(t) : t \in {Close(st)}}
-
 Press_load_inbox ==
     /\ st.sheet = "none"
     /\ (st.x_circle \in {"family", "community", "affiliations"})
@@ -149,7 +139,7 @@ Press_seat ==
     /\ st.sheet = "none"
     /\ ((((((st.x_circle \in {"family", "community", "affiliations"}) /\ (st.r_roster = "ok")) /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_state # "none")) /\ (st.x_circle = "family")) /\ (st.c_roster_state = "accepted_quorum"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Open_seat_propose(st)}}
+    /\ st' \in {Norm(t) : t \in ({Ask_roster(st)} \cup {st} \cup {st})}
 
 Press_seat_reload ==
     /\ st.sheet = "none"
@@ -171,8 +161,6 @@ Next ==
     \/ Cancel_answer_accept
     \/ Confirm_seat_approve
     \/ Cancel_seat_approve
-    \/ Confirm_seat_propose
-    \/ Cancel_seat_propose
     \/ Press_load_inbox
     \/ Press_load_roster
     \/ Press_load_seats

@@ -1,6 +1,6 @@
 # CSD-068 — Provision Accord Holder (the custody floor, in three steps)
 
-**CSD**: CSD-068 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: the Locked Spec, wave 1
+**CSD**: CSD-068 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.3) · **Origin**: the Locked Spec, wave 1
 **Flow**: `testing/flows/csd-068-provision-accord-holder.yaml` (floor `>=0.5.224`)
 
 ```yaml csd:stage
@@ -22,6 +22,32 @@ owner: CIRISClient
   code: 'the client still has POST /v1/accord/holder, used for edition-1 nodes only'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'v1/accord/holder\b'
+- id: provision-no-confirm
+  card: 'the call signs the holder''s own key record, whose CC cell (key:record attest) is confirmed, so Provision opens a confirm sheet that states the key id and the USB folder, and the sheet''s confirm sends (§2.3; provisional while the cell''s undo is gap)'
+  code: 'btn_provision_holder_submit calls viewModel.provision() at the press; no sheet stands in front of it'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ProvisionAccordHolderScreen.kt
+  open_while: 'onClick = \{ viewModel\.provision\(\) \}'
+  decides: 'whether the YubiKey touch is itself the confirm (confirm: step): Eric / CIRISConstitution'
+- id: provision-outcome-by-text
+  card: 'a refusal is drawn as the node''s answer; a call that got no answer (a timeout, a 5xx, no connection) is drawn as not known, apart from a refusal, and the token is read again'
+  code: 'every exception, a timeout included, goes through plainLanguageError, which picks the sentence by matching substrings of the message (no reason id: the 0.5.x node sends `{error}` with none), into the one provision_holder_error line; nothing is read again'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ProvisionAccordHolderViewModel.kt
+  open_while: 'private fun plainLanguageError\(msg: String\)'
+- id: submit-disabled-no-reason
+  card: 'a disabled Provision says which step is missing (the acknowledgement, the key id or the USB folder)'
+  code: 'the button greys out and draws no reason; the three sentences (mobile.provision_holder_err_ack, _err_key_id, _err_usb) are drawn only by provision(), which the disabled button never calls'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ProvisionAccordHolderScreen.kt
+  open_while: 'val canProvision = fipsAck && keyId\.isNotBlank\(\) && usbPath\.isNotBlank\(\) && !busy'
+- id: fips-toggle-while-busy
+  card: 'the step-1 acknowledgement cannot be changed while the call is running'
+  code: 'the Checkbox has enabled = !busy, but its Row''s testableClickable is a clickable with no enabled, so a tap on the row toggles the acknowledgement during the call'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ProvisionAccordHolderScreen.kt
+  open_while: 'testableClickable\("chk_provision_holder_fips"\) \{'
+- id: token-banner-english
+  card: 'the token banner on this screen says its state, the tries left and Re-check in the person''s language, from the locale bundle'
+  code: 'YubiKeyStatusBanner (CSD-069''s file, drawn here too) writes English literals: "CHECKING YUBIKEY…", "NO YUBIKEY DETECTED", "YUBI DETECTED — FIPS COMPLIANT — …", "PIN tries: … PUK tries: …", "⚠ STALE HOST LIBRARY — UPGRADE REQUIRED" and the "Re-check" label; only its two failure lines are localized'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordCeremonyScreen.kt
+  open_while: '"NO YUBIKEY DETECTED"'
 ```
 
 **Model.** What this card draws and offers, cited from CIRISConstitution's formal model (pinned in `packaging/model/`) and held to it by `packaging/check_csd_model.py`: a modelled state the card leaves out, or a signer, policy or confirm that differs, fails CI.
@@ -48,7 +74,7 @@ what failed when it does — and what to do next when it does not.** Serves
 **Integrity**.
 
 This is the **custody floor** under CC 4.2: the kill switch is only as real as
-the hardware the three holders hold, and CC 4.2.2.1 is explicit that
+the hardware the holders hold, and CC 4.2.2.1 is explicit that
 `hardware_class` is a **producer claim, not a cryptographically-attested fact**.
 A flow that mints a holder identity therefore has one job beyond working: it
 must not let a person believe they have provisioned hardware custody when they
@@ -98,9 +124,14 @@ Touching the token — PIN and touch — is the real authority.
   Its commitment's hex prefix is shown for the out-of-band compare. **OPEN —
   CIRISClient / CIRISServer (O9):** which screen mints it, this one or the
   ceremony.
-* **Routes.** `provision-holder` is re-implemented as an on-device composite
-  key + `holder_key_record_draft`: 0.6: pending (CIRISServer, O1).
-  `accord/holder` is retired. `yubikey-status` is kept (a host probe).
+* **Routes.** `provision-holder` is retired: CIRISServer v0.7.5 answers 410
+  `accord.provision_holder_retired`, "holders are seated by the genesis
+  ceremony" (`src/accord_provision.rs:544-551`, mounted `:565`). The v62 mint
+  is CEREMONY step 1, offline, with the ceremony tool (`AccordEditionGate`).
+  Whether an in-app mint (an on-device composite key +
+  `holder_key_record_draft`) comes back is open: CIRISServer, O1.
+  `accord/holder` is retired. `yubikey-status` is kept (a host probe, served on
+  v0.7.5 at `src/accord_provision.rs:564`).
 
 ## 2. Surface (what)
 
@@ -162,7 +193,7 @@ fields:
   - ceg: x_private:provision_failure
     use: display-only
     type: string
-    example: "No FIPS token found on this node."
+    example: "Couldn't use your YubiKey. Check it's inserted, already FIPS-approved with a slot-9c key, and that your PIN is correct."
     renders: "the plain-language reason: no key / wrong PIN / USB not writable / not FIPS-approved — localized from a key the view model chooses, never a rendered string"
     tag: provision_holder_error
   - ceg: x_private:custody_tier
@@ -246,6 +277,205 @@ volume is a holder who thinks they have a spare and does not.
   `mobile.provision_holder_err_*` keys. `AccordCeremonyViewModel` and
   `AccordViewModel` still carry the literal form (CSD-067 §2.3, CSD-069 §2.2).
 
+### 2.3 The screen as a function of its inputs (CSD/5)
+
+The screen as built, on an edition-1 (0.5.x) node and on every other node. Which mesh
+the node is on is `edition`, read once from `GET /v1/federation/conformance` when the
+node URL is set (`"edition": 2` is 0.6, no member is 0.5.x; never the version string)
+and handed to the app's router, which draws this form only for edition 1
+(`AccordEditionGate.offersInAppCeremony`, `CIRISApp.kt` `Screen.ProvisionAccordHolder`)
+and `AccordEditionNoticeScreen` in its place otherwise. CC's registry has no `edition`
+context key, so the blocks hold it as a local, `one` at the start and `other` once the
+app has handed over an edition 2 or an unread one, as CSD-067 §2.5 does. The form asks
+the node one thing (is a token plugged in) and sends one thing (the provisioning call).
+
+**Reading the blocks.** On `other` only the edition note and its back are drawn, which
+is what the flow asserts. On `one` the form is drawn until a key is minted, and then
+only the success block. The three gates of §2.1 are the guard `ready`. The provisioning
+call runs past its press (the node waits for the YubiKey touches), so it is a write in
+flight: the spinner inside the button is its progress, and the form's inputs are
+disabled while it runs. The blocks state what the screen does when it is right; where
+the Kotlin does something else, an entry in `csd:code_gaps` (top of this file) says
+what it does instead. Every node-side claim below is **read from source** (CIRISServer
+v0.5.217 for edition 1, v0.7.5 for edition 2) except the edition note, which the
+flow drives and saw on a 0.6 node (the flow's own note, run fx7, 2026-12-05).
+
+**The row and its confirm.** The call has the node sign the holder's own key record
+(0.5.x: `holder_record`, a `SignedKeyRecord`; v62: the self-signed `key:record`
+{`accord_holder`}, §1.1) with the holder's token. The node returns it and keeps a copy
+in its outbox; it does not seat it (0.5.217 `src/accord_provision.rs:473-508`). That is
+the act `csd:model` binds: `key:record` attest, signed by `self`, confirmed by the
+model's cell. The cell's `undo` is `gap`, so the confirm is provisional. The blocks put
+a confirm sheet in front of the call; the Kotlin sends at the button (gap
+`provision-no-confirm`). Whether the YubiKey's touch, which the node asks for during the
+call, is itself the confirm (a `confirm: step` write) is **OPEN — Eric /
+CIRISConstitution**; until one of them rules it, the sheet stands.
+
+**What the blocks leave out.** (a) What the success block draws from the answer (the
+minted `key_id`, the custody class or "not stated"): a write's answer is not modelled
+beyond done, refused or unanswered (`CSD5.md` §6 item 2). (b) The copy button's label
+change after a copy. (c) The token banner's lines beyond its state (PIN and PUK tries,
+the host-library warning, the hint). (d) The shell: inside the destinations shell the
+screen's own back is not drawn and the shell's `btn_nav_back` stands for it; the blocks
+draw the screen's own back on both editions. (e) The platform folder chooser that
+Browse opens writes into the same path the field holds; the field's edit stands for it.
+
+**The token banner's Kotlin.** The banner is `YubiKeyStatusBanner`, drawn by
+`AccordCeremonyScreen.kt` (CSD-069's screen, which models the banner's tags) for both
+screens. That file is not named under `kotlin:`, because naming it would bring the
+ceremony's tags into this card. So `token` and `recheck` derive tags with no `was:`; the Kotlin's are
+`yubikey_status_banner`, `yubikey_status_state` (value `loading`, `loaded`,
+`not_on_this_node` or `failed`), `txt_yubikey_probe_reason` and `btn_yubikey_recheck`.
+They are claimed when the banner moves to a file of its own or CSD-069 adopts. Most of the
+banner's lines are English literals today (gap `token-banner-english`).
+
+```yaml csd:inputs
+context: []
+local:
+  # Which mesh the node is on. The app reads GET /v1/federation/conformance once, when the node URL is
+  # set, and its router picks this form (edition 1) or the edition note (anything else) before the
+  # screen is drawn (CIRISApp.kt Screen.ProvisionAccordHolder; AccordEditionGate.offersInAppCeremony).
+  # CC's registry has no `edition` context key, so it is a local the probe act below sets, as on CSD-067.
+  edition:  {type: enum, values: [one, other]}
+  # Step 1: "my YubiKey is inserted and already FIPS-approved". A claim the app cannot check (CC 4.2.2.1).
+  fips:     {type: bool}
+  # The holder's key id, the ML-DSA USB folder (step 2) and the optional PIV PIN. The view model keeps
+  # them for the app's life; nothing resets them.
+  key_id:   {type: text}
+  usb_path: {type: text}
+  pin:      {type: text}
+  # ProvisionAccordHolderViewModel: provisionedKeyId (minted) and error (declined or unknown). Cleared at
+  # the next send and by Provision another. `declined` is the node's no: the only node this form is sent
+  # to (0.5.x) answers a 400 `{error: "<sentence>"}` (0.5.217 src/accord_provision.rs:194-196). A sentence
+  # and no id, so it is not named `refused` and nothing is keyed on it (as CSD-016 §2.1 names its 401);
+  # the code picks its line by matching words of that sentence (gap provision-outcome-by-text).
+  # `unknown` is no answer: a timeout, no connection, or a 5xx (CSD5.md §4, L3).
+  outcome:  {type: enum, values: [none, minted, declined, unknown]}
+reads:
+  # GET /v1/accord/yubikey-status, loopback-only, on both editions: 0.5.217 src/accord_provision.rs:3770
+  # (handler :896-897), 0.7.5 src/accord_provision.rs:564 (handler :67-69). The handler always answers 200:
+  # `{detected: false, ready: false, hint}` when ykman cannot run or sees no PIV token (absent, 0.7.5
+  # :74-95); `{detected: true, ..., ready}` otherwise, ready iff FIPS, a slot-9c key and its certificate,
+  # and a host PKCS#11 module that is not known to be too old (detected / ready, :160-191). The client asks
+  # this device's own node (CIRISApiClient.LOCAL_NODE_URL), so the loopback guard passes
+  # (0.7.5 src/auth/loopback.rs:44-57); an operator who points that URL at another host gets 403
+  # `auth.loopback_only`, which the code draws as the read failing, with its reason. Not modelled. The code
+  # draws a bare 404 as "this device does not report YubiKey status"; both editions serve the route, so
+  # no node this screen opens on sends one, and the blocks have no such value.
+  yubikey:
+    of: []
+    via: {verb: GET, path: /v1/accord/yubikey-status}
+    carries:
+      token: {type: enum, values: [absent, detected, ready]}
+writes:
+  # POST /v1/accord/provision-holder, loopback-only, not owner-gated. Sent only on edition 1.
+  # 0.5.217 src/accord_provision.rs:203-221 (route :3697, behind the loopback layer, src/compose.rs:1553):
+  # 400 `{error}` for an empty key id or USB path (:210-219), a USB path that is not a directory or not
+  # writable (:269-288) and a token that cannot be opened or attested (:338-431): the `declined` outcome.
+  # 500 `{error: "provision portable holder: ..."}` when the mint fails (:458-463) and 501 without the
+  # pkcs11 feature (:869-876) are 5xx, which L3 holds as no answer (`unknown`), though the 501 is in fact
+  # definite. None of them carries a reason id. 200
+  # `{key_id, holder_record, custody_attestation}` (:488-492, :508), after writing the record to the
+  # node's CEG outbox (:473-506); nothing is seated. On 0.7.5 (edition 2) it answers 410
+  # `accord.provision_holder_retired` (src/accord_provision.rs:544-551, :565), which this screen never
+  # sends: the form is not drawn there.
+  # The row: the holder's self-signed key record, signed by the token (CC cell key:record attest: confirm
+  # always). PROVISIONAL: the cell's `undo` is `gap`. Whether the YubiKey touch is the confirm is open
+  # (Eric / CIRISConstitution, §2.3). The call blocks until the token is touched or the client's ceremony
+  # timeout ends it; nothing stops it from the screen.
+  provision:
+    via: {verb: POST, path: /v1/accord/provision-holder}
+    sends: [key_id, usb_path, pin]
+    row: {family: "key:record", verb: attest, scope: self}
+    entered_at: self
+    confirm: true
+    in_flight: true
+defs:
+  form: "edition = one and outcome != minted"
+  # The three gates of §2.1: the acknowledgement, a key id and a USB folder.
+  ready: "fips and key_id != blank and usb_path != blank"
+  idle_call: "provision != pending"
+```
+
+```yaml csd:view
+kotlin:
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ProvisionAccordHolderScreen.kt
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
+instances:
+  # Off edition 1 the router draws AccordEditionNoticeScreen (AccordScreen.kt) in place of the form: the
+  # edition-2 note (mobile.accord_edition2_offline_ceremony) or, for a node that has not said, the
+  # unknown one (mobile.accord_edition_unknown), under one tag. CSD-067 §2.5 drafts this screen and leaves
+  # it to the cards that reach it.
+  - {id: edition_note, primitive: FieldRow, present: "edition = other", was: note_accord_edition_screen}
+  # The three steps, none done yet. Drawn only then: never beside an error or a success, and not while
+  # the call runs.
+  - {id: start, primitive: FieldRow, present: "form and idle_call and outcome = none", was: txt_provision_holder_start}
+  # The success block, and the minted key id and custody class in it (drawn from the write's answer).
+  - {id: success, primitive: CardShell, present: "edition = one and outcome = minted", was: provision_holder_success}
+  - {id: minted_key, primitive: FieldRow, present: "edition = one and outcome = minted", was: txt_provision_holder_key_id}
+  - {id: custody, primitive: FieldRow, present: "edition = one and outcome = minted", was: txt_provision_holder_custody}
+  # The node said no (a 400 sentence, no id): the plain-language reason, localized by the screen (§2.2).
+  - {id: error, primitive: FieldRow, present: "form and outcome = declined", was: provision_holder_error}
+  # No answer came (a timeout, a 5xx, no connection): whether a key was minted is not known. The code
+  # draws this as the error line above (gap provision-outcome-by-text).
+  - {id: not_known, primitive: FieldRow, present: "form and outcome = unknown"}
+  # The token banner (YubiKeyStatusBanner, AccordCeremonyScreen.kt; see above). Not drawn on success.
+  - id: token
+    primitive: StateBlock
+    of: yubikey
+    present: form
+    states:
+      idle:      "yubikey = idle"
+      loading:   "yubikey = pending"
+      error:     "yubikey = failed"
+      empty:     "yubikey = ok and yubikey.token = absent"
+      populated: "yubikey = ok and yubikey.token in [detected, ready]"
+  # Step 1, the key id, step 2 and the PIN. Each is disabled while the call runs.
+  - {id: fips, primitive: Choice, var: fips, present: form, enabled: idle_call, was: chk_provision_holder_fips}
+  - {id: key_id, primitive: Field, var: key_id, present: form, enabled: idle_call, was: input_provision_holder_key_id}
+  - {id: usb_path, primitive: Field, var: usb_path, present: form, enabled: idle_call, was: input_provision_holder_usb_path}
+  - {id: pin, primitive: Field, var: pin, present: form, enabled: idle_call, was: input_provision_holder_pin}
+  # The call's progress: the spinner inside the disabled button, with "touch your YubiKey when it blinks".
+  - {id: progress, primitive: FieldRow, of: provision, present: "edition = one and provision = pending", was: spinner_provision_holder}
+  # The confirm: what is sent, before the token is asked to sign. The PIN is sent from its masked field and
+  # is not echoed on the sheet. Not drawn by the code (gap provision-no-confirm).
+  - id: provision
+    primitive: ConfirmSheet
+    while: "form and ready and idle_call"
+    shows: [key_id, usb_path]
+    confirm:
+      - set: {outcome: none}
+      - issue: provision
+        on_ok:      [{set: {outcome: minted}}]
+        on_refused: [{set: {outcome: declined}}]
+        on_fail:    [{set: {outcome: unknown}}, {ask: yubikey}]
+    cancel: []
+```
+
+```yaml csd:acts
+acts:
+  # The app hands the screen the edition it probed when the node URL was set, before anything is asked. A
+  # node it reads as edition one is the starting state; this is the other.
+  - id: edition_probed_other
+    present: "edition = one and yubikey = idle and provision = idle and outcome = none"
+    effect: [{set: {edition: other}}]
+  # The screen's own back (outside the shell) on the form, and the edition note's.
+  - {id: back, present: "edition = one", effect: [{leave: true}], was: btn_provision_holder_back}
+  - {id: edition_back, present: "edition = other", effect: [{leave: true}], was: btn_accord_edition_back}
+  # Asked on entry (LaunchedEffect) and again from the banner's Re-check.
+  - {id: recheck, present: form, effect: [{ask: yubikey}]}
+  # Browse opens the platform folder chooser, which fills the USB path field (see above).
+  - {id: usb_browse, present: form, enabled: idle_call, reason: mobile.provision_holder_busy, effect: [], was: btn_provision_holder_usb_browse}
+  # Provision: offered once the three gates hold and no call is running. The reason is the first gate's
+  # sentence, the closest true key: it is wrong when only the key id or the folder is missing, and while
+  # the call runs the button carries the progress instead. The code draws none (gap
+  # submit-disabled-no-reason).
+  - {id: submit, present: form, enabled: "ready and idle_call", reason: mobile.provision_holder_err_ack, effect: [{open: provision}], was: btn_provision_holder_submit}
+  # On success: copy the key id to this device's clipboard, or start again (the fields keep their values).
+  - {id: copy, present: "edition = one and outcome = minted", effect: [], was: btn_provision_holder_copy}
+  - {id: again, present: "edition = one and outcome = minted", effect: [{set: {outcome: none}}], was: btn_provision_holder_again}
+```
+
 ## 3. Contracts (who)
 
 Verified against ciris-server 0.5.217. On v62 the accord routes here are
@@ -254,9 +484,9 @@ O1). The rows stay because the client still calls them.
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| provision a holder | `POST /v1/accord/provision-holder` | CIRISServer `src/accord_provision.rs:3697` | **live on 0.5.x**, loopback-only. Retired on v62; re-implemented as an on-device composite key + `holder_key_record_draft`; 0.6: pending (CIRISServer) |
+| provision a holder | `POST /v1/accord/provision-holder` | CIRISServer 0.5.217 `src/accord_provision.rs:3697` (handler `:203`); 0.7.5 `src/accord_provision.rs:565` (handler `:544-551`) | **live on 0.5.x**, loopback-only. **0.6: retired** — v0.7.5 answers 410 `accord.provision_holder_retired` (read from source); the form is not offered there (`AccordEditionGate`). An in-app v62 mint (on-device composite key + `holder_key_record_draft`) is open: CIRISServer, O1 |
 | register the minted holder | `POST /v1/accord/holder` | CIRISServer `src/accord.rs:2600` | **retired on v62** (no registration; a bundle seats the record). On 0.5.x live, and this screen does not call it; it tells the person to ask the node owner |
-| token presence before the POST | `GET /v1/accord/yubikey-status` | CIRISServer `src/accord_provision.rs:3770` | **live, called** — `ProvisionAccordHolderViewModel.refreshYubiKeyStatus` on entry and on demand, drawn by the same `YubiKeyStatusBanner` the ceremony uses (`yubikey_status_banner`). The FIPS-approval acknowledgement stays a claim (CC 4.2.2.1); whether a token is plugged in is the node's answer |
+| token presence before the POST | `GET /v1/accord/yubikey-status` | CIRISServer 0.5.217 `src/accord_provision.rs:3770`; 0.7.5 `:564` (handler `:67-69`, always 200) | **live, called** — `ProvisionAccordHolderViewModel.refreshYubiKeyStatus` on entry and on demand, drawn by the same `YubiKeyStatusBanner` the ceremony uses (`yubikey_status_banner`). The FIPS-approval acknowledgement stays a claim (CC 4.2.2.1); whether a token is plugged in is the node's answer |
 | the written path + artifact names | **missing** — the node knows both and only LOGS them | CIRISServer | blocks §2.2's first bullet |
 | the recorded custody class | on the wire here (`custody_attestation` → `custody_tier`) | CIRISClient | **rendered** — `txt_provision_holder_custody`; §2.2's second bullet |
 | the node's own judgment of a SEATED holder's hardware | `GET /v1/trust-root` → `roots[].verdict.holders_hardware[]` `{key_id, class, layer_a, layer_b, refusal}` | CIRISServer `src/trust_root_api.rs:415` (verdict passed through verbatim, `:76-79`); shape CIRISPersist v48.0.0 `federation/trust_root.rs:372` | **live on this node's own machine, called** by the Accord card's trust-root detail (`row_trust_root_holder_<root>_<holder>`, CSD-067 §3), not by this screen — and only for holders the root's charter counts, so it answers "did my seat's hardware pass" after seating, never "what did I just mint". **Remote reach** `blocked_by: CIRISServer#652` |
@@ -302,7 +532,9 @@ FIPS-approval remains a claim.
 Real tags only. Every tag on this screen is real, which is why this is the one
 flow in this area that can be written today.
 
-Land on `ProvisionAccordHolder` (Everyone › Safety, derived).
+Land on `ProvisionAccordHolder` (More › rules, derived; §2). This is the
+edition-1 (0.5.x) form; on a 0.6 node the flow asserts the edition note
+instead (§2, §2.3).
 
 ```yaml
 expect:
@@ -345,6 +577,13 @@ on the matrix (§5), so the card is `testable`.
 ## 5. QA plan
 
 **`testable`.** The flow (`testing/flows/csd-068-provision-accord-holder.yaml`, floor `>=0.5.224`) passed on all five legs in five-platform run 36775704425 (node v0.5.217) — Linux, macOS and Windows desktop, the Android emulator and the iOS simulator: the form with no banner, the disabled submit doing nothing, the FIPS acknowledgement and the two fields taking input, the no-token refusal landing on `provision_holder_error` and not on success, and back. What the run holds the client to: each of the three fields has an input sink; `txt_provision_holder_start` is drawn only in the start state, so a refused submit never shows error and empty at once; the submit's `testableClickable` carries the Button's `enabled`, so a `/click` on the disabled submit runs nothing (CIRISClient#69's shape; `testing/test_platform_automation_wiring.py` pins the mirror for every tag a flow clicks); and the disabled-submit step is `click_refused:`, which holds when the click is refused and fails if a handler runs — every platform answers a disabled control the same way (409, "is disabled").
+
+**CSD/5 (§2.3): what is observed and what is read.** Observed: the edition note
+in place of the form on a 0.6 node, and the form's tags absent beside it (this
+flow). Read from source: every `where:` and branch of §2.3 (CIRISServer v0.5.217
+for the form, v0.7.5 for the edition-2 answers). The confirm sheet, the "not
+known" line and the token re-read after an unanswered call are the card's and not
+the code's (gaps `provision-no-confirm`, `provision-outcome-by-text`).
 
 **Platforms.** Desktop and Android in practice — the flow needs a USB path and a
 physical token, and the iOS/browser corners have neither. The screen composes on

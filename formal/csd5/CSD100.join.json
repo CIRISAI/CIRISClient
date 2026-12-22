@@ -1,0 +1,990 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-100",
+ "surface": "layer_family",
+ "registry_draft": 7,
+ "distinct_states": 400068,
+ "context": [],
+ "locals": {
+  "creating": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "name": {
+   "type": "text",
+   "lives_while": "form_shown"
+  },
+  "protocol": {
+   "type": "enum",
+   "values": [
+    "founder_only",
+    "majority",
+    "unanimous"
+   ],
+   "lives_while": "form_shown"
+  },
+  "paste": {
+   "type": "text",
+   "lives_while": null
+  },
+  "receipt_open": {
+   "type": "bool",
+   "lives_while": "shown"
+  },
+  "result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "created",
+    "left",
+    "dissolved",
+    "proposed",
+    "signed",
+    "applied",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "edition": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "one",
+      "two",
+      "other"
+     ]
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/federation/conformance"
+   }
+  },
+  "families": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "not_served"
+     ],
+     "keyed_on": "reason_id",
+     "served_by": "node@1"
+    },
+    "any": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "may": {
+     "type": "enum",
+     "values": [
+      "direct",
+      "propose",
+      "none"
+     ]
+    }
+   },
+   "where": [
+    "families.kind = listed or (not families.any and families.may = none)",
+    "families.any or families.may = none"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/families"
+   }
+  },
+  "support": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "not_served"
+     ],
+     "keyed_on": "reason_id",
+     "served_by": "node@1"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/self/invites"
+   }
+  },
+  "held": {
+   "of": [],
+   "carries": {
+    "action": {
+     "type": "enum",
+     "values": [
+      "none",
+      "add",
+      "remove",
+      "role",
+      "dissolve"
+     ]
+    },
+    "signed": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "met": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "held.action != none or (not held.signed and not held.met)"
+   ],
+   "via": "local"
+  },
+  "paste_check": {
+   "of": [
+    "paste"
+   ],
+   "carries": {
+    "fits": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": "local"
+  }
+ },
+ "previews": {},
+ "defs": {
+  "edition_one": "edition = ok and edition.kind = one",
+  "listed": "edition_one and families = ok and families.kind = listed",
+  "shown": "listed and families.any",
+  "quorum": "shown and families.may = propose",
+  "form_shown": "listed and (creating or not families.any)",
+  "alone": "support = ok and support.kind = listed",
+  "legacy": "support = ok and support.kind = not_served",
+  "held_card": "quorum and held = ok and held.action != none"
+ },
+ "writes": {
+  "create": {
+   "family": "group:roster",
+   "verb": "attest",
+   "scope": "family",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "name",
+    "protocol"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "create_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_layer_family_create_sheet",
+      "fact_1": "sheet_layer_family_create_sheet__fact_1",
+      "fact_2": "sheet_layer_family_create_sheet__fact_2",
+      "fact_3": "sheet_layer_family_create_sheet__fact_3",
+      "note": "sheet_layer_family_create_sheet__note",
+      "confirm": "sheet_layer_family_create_sheet__confirm",
+      "cancel": "sheet_layer_family_create_sheet__cancel"
+     },
+     "shows": [
+      "name",
+      "protocol"
+     ],
+     "sent_from": "confirm",
+     "while": "form_shown",
+     "opened_by": [
+      {
+       "id": "create_submit",
+       "present": "form_shown",
+       "enabled": "name != blank",
+       "per": null,
+       "tags": {
+        "root": "btn_layer_family_create_submit"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": "family",
+   "observed_by": "families",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/families"
+   }
+  },
+  "leave": {
+   "family": "membership:{stage}",
+   "verb": "attest",
+   "scope": "family",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "leave",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_layer_family_leave"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "shown",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "entered_at": "family",
+   "stage": "resignation",
+   "observed_by": "families",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/families/{}/leave"
+   }
+  },
+  "dissolve": {
+   "family": "membership:{stage}",
+   "verb": "attest",
+   "scope": "family",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "dissolve_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_layer_family_dissolve_sheet",
+      "fact_1": "sheet_layer_family_dissolve_sheet__fact_1",
+      "fact_2": "sheet_layer_family_dissolve_sheet__fact_2",
+      "fact_3": "sheet_layer_family_dissolve_sheet__fact_3",
+      "note": "sheet_layer_family_dissolve_sheet__note",
+      "confirm": "sheet_layer_family_dissolve_sheet__confirm",
+      "cancel": "sheet_layer_family_dissolve_sheet__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "shown and families.may = direct",
+     "opened_by": [
+      {
+       "id": "dissolve",
+       "present": "shown and families.may = direct",
+       "enabled": null,
+       "per": null,
+       "tags": {
+        "root": "btn_layer_family_dissolve"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": "family",
+   "stage": "removal",
+   "observed_by": "families",
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/families/{}"
+   }
+  },
+  "propose_dissolve": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "dissolve_propose",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_layer_family_dissolve_propose"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "quorum",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/families/{}/changes/envelope"
+   }
+  },
+  "sign_add": {
+   "family": "membership:{stage}",
+   "verb": "attest",
+   "scope": "family",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "sign_add_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_layer_family_sign_add_sheet",
+      "fact_1": "sheet_layer_family_sign_add_sheet__fact_1",
+      "fact_2": "sheet_layer_family_sign_add_sheet__fact_2",
+      "fact_3": "sheet_layer_family_sign_add_sheet__fact_3",
+      "note": "sheet_layer_family_sign_add_sheet__note",
+      "confirm": "sheet_layer_family_sign_add_sheet__confirm",
+      "cancel": "sheet_layer_family_sign_add_sheet__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "held_card and not held.signed and held.action = add",
+     "opened_by": [
+      {
+       "id": "sign_add",
+       "present": "held_card and not held.signed and held.action = add",
+       "enabled": null,
+       "per": null,
+       "tags": {
+        "root": "btn_layer_family_sign_add"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": "family",
+   "stage": "widening",
+   "observed_by": "held",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/families/{}/changes/cosign"
+   }
+  },
+  "sign_remove": {
+   "family": "membership:{stage}",
+   "verb": "attest",
+   "scope": "family",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "sign_remove_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_layer_family_sign_remove_sheet",
+      "fact_1": "sheet_layer_family_sign_remove_sheet__fact_1",
+      "fact_2": "sheet_layer_family_sign_remove_sheet__fact_2",
+      "fact_3": "sheet_layer_family_sign_remove_sheet__fact_3",
+      "note": "sheet_layer_family_sign_remove_sheet__note",
+      "confirm": "sheet_layer_family_sign_remove_sheet__confirm",
+      "cancel": "sheet_layer_family_sign_remove_sheet__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "held_card and not held.signed and held.action = remove",
+     "opened_by": [
+      {
+       "id": "sign_remove",
+       "present": "held_card and not held.signed and held.action = remove",
+       "enabled": null,
+       "per": null,
+       "tags": {
+        "root": "btn_layer_family_sign_remove"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": "family",
+   "stage": "removal",
+   "observed_by": "held",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/families/{}/changes/cosign"
+   }
+  },
+  "sign_role": {
+   "family": "group:roster",
+   "verb": "supersede",
+   "scope": "family",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "sign_role",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_layer_family_sign_role"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "held_card and not held.signed and held.action = role",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "entered_at": "family",
+   "observed_by": "held",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/families/{}/changes/cosign"
+   }
+  },
+  "sign_dissolve": {
+   "family": "group:roster",
+   "verb": "supersede",
+   "scope": "family",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "sign_dissolve",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_layer_family_sign_dissolve"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "held_card and not held.signed and held.action = dissolve",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "entered_at": "family",
+   "observed_by": "held",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/families/{}/changes/cosign"
+   }
+  },
+  "apply_add": {
+   "family": "membership:{stage}",
+   "verb": "attest",
+   "scope": "family",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "apply_add_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_layer_family_apply_add_sheet",
+      "fact_1": "sheet_layer_family_apply_add_sheet__fact_1",
+      "fact_2": "sheet_layer_family_apply_add_sheet__fact_2",
+      "fact_3": "sheet_layer_family_apply_add_sheet__fact_3",
+      "note": "sheet_layer_family_apply_add_sheet__note",
+      "confirm": "sheet_layer_family_apply_add_sheet__confirm",
+      "cancel": "sheet_layer_family_apply_add_sheet__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "held_card and held.met and held.action = add",
+     "opened_by": [
+      {
+       "id": "apply_add",
+       "present": "held_card and held.action = add",
+       "enabled": "held.met",
+       "per": null,
+       "tags": {
+        "root": "btn_layer_family_apply_add"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": "family",
+   "stage": "widening",
+   "observed_by": "families",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/families/{}/changes/assemble"
+   }
+  },
+  "apply_remove": {
+   "family": "membership:{stage}",
+   "verb": "attest",
+   "scope": "family",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "apply_remove_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_layer_family_apply_remove_sheet",
+      "fact_1": "sheet_layer_family_apply_remove_sheet__fact_1",
+      "fact_2": "sheet_layer_family_apply_remove_sheet__fact_2",
+      "fact_3": "sheet_layer_family_apply_remove_sheet__fact_3",
+      "note": "sheet_layer_family_apply_remove_sheet__note",
+      "confirm": "sheet_layer_family_apply_remove_sheet__confirm",
+      "cancel": "sheet_layer_family_apply_remove_sheet__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "held_card and held.met and held.action = remove",
+     "opened_by": [
+      {
+       "id": "apply_remove",
+       "present": "held_card and held.action = remove",
+       "enabled": "held.met",
+       "per": null,
+       "tags": {
+        "root": "btn_layer_family_apply_remove"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": "family",
+   "stage": "removal",
+   "observed_by": "families",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/families/{}/changes/assemble"
+   }
+  },
+  "apply_role": {
+   "family": "group:roster",
+   "verb": "supersede",
+   "scope": "family",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "apply_role",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_layer_family_apply_role"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "held_card and held.action = role",
+     "enabled": "held.met",
+     "per": null
+    }
+   ],
+   "entered_at": "family",
+   "observed_by": "families",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/families/{}/changes/assemble"
+   }
+  },
+  "apply_dissolve": {
+   "family": "group:roster",
+   "verb": "supersede",
+   "scope": "family",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "apply_dissolve",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_layer_family_apply_dissolve"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "held_card and held.action = dissolve",
+     "enabled": "held.met",
+     "per": null
+    }
+   ],
+   "entered_at": "family",
+   "observed_by": "families",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/families/{}/changes/assemble"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "door",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "edition"
+   },
+   "per": null,
+   "present": "not edition_one",
+   "tags": {
+    "root": "state_layer_family_door",
+    "idle": "state_layer_family_door__idle",
+    "loading": "state_layer_family_door__loading",
+    "error": "state_layer_family_door__error",
+    "not_on_this_node": "state_layer_family_door__not_on_this_node",
+    "unknown": "state_layer_family_door__unknown"
+   },
+   "states": {
+    "idle": "edition = idle",
+    "loading": "edition = pending",
+    "error": "edition = failed",
+    "not_on_this_node": "edition = ok and edition.kind = two",
+    "unknown": "edition = ok and edition.kind = other"
+   }
+  },
+  {
+   "id": "households",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "families"
+   },
+   "per": null,
+   "present": "edition_one",
+   "tags": {
+    "root": "state_layer_family_households",
+    "idle": "state_layer_family_households__idle",
+    "loading": "state_layer_family_households__loading",
+    "error": "state_layer_family_households__error",
+    "refused": "state_layer_family_households__refused",
+    "not_on_this_node": "state_layer_family_households__not_on_this_node",
+    "empty": "state_layer_family_households__empty",
+    "populated": "state_layer_family_households__populated"
+   },
+   "states": {
+    "idle": "families = idle",
+    "loading": "families = pending",
+    "error": "families = failed",
+    "refused": "families = ok and families.kind = refused",
+    "not_on_this_node": "families = ok and families.kind = not_served",
+    "empty": "listed and not families.any",
+    "populated": "shown"
+   }
+  },
+  {
+   "id": "switcher",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "families"
+   },
+   "per": null,
+   "present": "listed",
+   "tags": {
+    "root": "card_layer_family_switcher"
+   }
+  },
+  {
+   "id": "refusal",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "listed and result = refused",
+   "tags": {
+    "root": "txt_layer_family_refusal"
+   }
+  },
+  {
+   "id": "no_answer",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "listed and result = failed",
+   "tags": {
+    "root": "txt_layer_family_no_answer"
+   }
+  },
+  {
+   "id": "notice",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "listed and result in [created, left, dissolved, proposed, signed, applied]",
+   "tags": {
+    "root": "txt_layer_family_notice"
+   }
+  },
+  {
+   "id": "form",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "form_shown",
+   "tags": {
+    "root": "card_layer_family_form"
+   }
+  },
+  {
+   "id": "name",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "name"
+   },
+   "per": null,
+   "present": "form_shown",
+   "tags": {
+    "root": "input_layer_family_name"
+   }
+  },
+  {
+   "id": "protocol",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "protocol"
+   },
+   "per": null,
+   "present": "form_shown",
+   "tags": {
+    "root": "opt_layer_family_protocol.unanimous"
+   }
+  },
+  {
+   "id": "quorum_note",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "form_shown and protocol != founder_only",
+   "tags": {
+    "root": "txt_layer_family_quorum_note"
+   }
+  },
+  {
+   "id": "found_alone",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "form_shown and alone",
+   "tags": {
+    "root": "txt_layer_family_found_alone"
+   }
+  },
+  {
+   "id": "founding",
+   "primitive": "Chip",
+   "bound_to": null,
+   "per": "contact",
+   "present": "form_shown and not alone",
+   "tags": {
+    "root": "chip_layer_family_founding.<contact>"
+   }
+  },
+  {
+   "id": "record",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "families"
+   },
+   "per": "household",
+   "present": "shown",
+   "tags": {
+    "root": "row_layer_family_record.<household>"
+   }
+  },
+  {
+   "id": "receipt",
+   "primitive": "ReceiptSheet",
+   "bound_to": null,
+   "per": "household",
+   "present": "shown and receipt_open",
+   "tags": {
+    "root": "receipt_layer_family_receipt.<household>"
+   }
+  },
+  {
+   "id": "household_card",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "families"
+   },
+   "per": null,
+   "present": "shown",
+   "tags": {
+    "root": "card_layer_family_household_card"
+   }
+  },
+  {
+   "id": "name_row",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "families"
+   },
+   "per": null,
+   "present": "shown",
+   "tags": {
+    "root": "txt_layer_family_name_row"
+   }
+  },
+  {
+   "id": "protocol_row",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "families"
+   },
+   "per": null,
+   "present": "shown",
+   "tags": {
+    "root": "txt_layer_family_protocol_row"
+   }
+  },
+  {
+   "id": "founders_row",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "families"
+   },
+   "per": null,
+   "present": "shown",
+   "tags": {
+    "root": "txt_layer_family_founders_row"
+   }
+  },
+  {
+   "id": "my_role_row",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "families"
+   },
+   "per": null,
+   "present": "shown",
+   "tags": {
+    "root": "txt_layer_family_my_role_row"
+   }
+  },
+  {
+   "id": "member_count",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "families"
+   },
+   "per": null,
+   "present": "shown",
+   "tags": {
+    "root": "txt_layer_family_member_count"
+   }
+  },
+  {
+   "id": "founded_row",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "families"
+   },
+   "per": null,
+   "present": "shown",
+   "tags": {
+    "root": "txt_layer_family_founded_row"
+   }
+  },
+  {
+   "id": "rule_note",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "families"
+   },
+   "per": null,
+   "present": "shown",
+   "tags": {
+    "root": "txt_layer_family_rule_note"
+   }
+  },
+  {
+   "id": "limits",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "shown and legacy",
+   "tags": {
+    "root": "txt_layer_family_limits"
+   }
+  },
+  {
+   "id": "change",
+   "primitive": "Ceremony",
+   "bound_to": {
+    "read": "held"
+   },
+   "per": "change",
+   "present": "held_card",
+   "tags": {
+    "root": "ceremony_layer_family_change.<change>",
+    "threshold": "ceremony_layer_family_change__threshold.<change>",
+    "signer": "ceremony_layer_family_change__signer.<change>"
+   }
+  },
+  {
+   "id": "paste_card",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "quorum",
+   "tags": {
+    "root": "card_layer_family_paste_card"
+   }
+  },
+  {
+   "id": "paste",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "paste"
+   },
+   "per": null,
+   "present": "quorum",
+   "tags": {
+    "root": "input_layer_family_paste"
+   }
+  },
+  {
+   "id": "paste_note",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "paste_check"
+   },
+   "per": null,
+   "present": "quorum and paste_check = ok and not paste_check.fits",
+   "tags": {
+    "root": "txt_layer_family_paste_note"
+   }
+  }
+ ]
+}

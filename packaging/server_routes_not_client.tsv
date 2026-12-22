@@ -34,7 +34,6 @@ POST	/v1/auth/owner/challenge	agent	the node's agent auth surface (owner sign-in
 POST	/v1/auth/owner/login	agent	the node's agent auth surface (owner sign-in); no person-facing screen calls it
 POST	/v1/config	operator	operator config write on the node; the client writes /v1/config/{key} (PUT)
 GET	/v1/federation/allegiance	operator	operator federation read; no client screen
-GET	/v1/federation/people/{}/nodes	operator	operator federation read; no client screen
 GET	/v1/federation/self-transport-destination	operator	operator federation read; no client screen
 POST	/v1/federation/adopt-scrubbed	operator	operator federation write; no client screen
 POST	/v1/files/{}/move	not-client	answers 501 files.revision_awaits_persist on 0.6.0; the client offers no rename, move or replace (CSD-007)
