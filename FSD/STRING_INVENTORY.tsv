@@ -2182,7 +2182,7 @@ mobile.common_loading	client	client	literal	-	-	-	-
 mobile.common_next	client	client	literal	-	192	differs:3	-
 mobile.common_no	client	client	literal	-	-	-	-
 mobile.common_none	client	client	literal	-	193	differs:9	-
-mobile.common_ok	client	client	dynamic	-	-	-	-
+mobile.common_ok	client	client	literal	-	-	-	-
 mobile.common_optional	client	client	literal	-	194	differs:7	-
 mobile.common_provider	client	client	literal	-	195	differs:2	-
 mobile.common_refresh	client	client	literal	-	45	differs:12	-
@@ -2556,6 +2556,15 @@ mobile.data_capture_write_done	client	client	literal	-	-	-	-
 mobile.data_capture_write_no_answer	client	client	literal	-	-	-	-
 mobile.data_capture_write_not_served	client	client	literal	-	-	-	-
 mobile.data_capture_write_refused	client	client	literal	-	-	-	-
+mobile.data_check_done_reset	client	client	literal	-	-	-	-
+mobile.data_check_done_wipe	client	client	literal	-	-	-	-
+mobile.data_check_not_done_reset	client	client	literal	-	-	-	-
+mobile.data_check_not_done_wipe	client	client	literal	-	-	-	-
+mobile.data_check_not_known	client	client	literal	-	-	-	-
+mobile.data_check_old_session	client	client	literal	-	-	-	-
+mobile.data_check_still_set_up	client	client	literal	-	-	-	-
+mobile.data_check_title_reset	client	client	literal	-	-	-	-
+mobile.data_check_title_wipe	client	client	literal	-	-	-	-
 mobile.data_community_canonical	client	client	literal	-	-	-	-
 mobile.data_community_consent_active	client	client	literal	-	-	-	-
 mobile.data_community_consent_not_known	client	client	literal	-	-	-	-
@@ -2642,7 +2651,9 @@ mobile.data_fact_who	client	client	literal	-	-	-	fact
 mobile.data_how_title	client	client	literal	-	-	-	-
 mobile.data_leftover_continue	client	client	literal	-	218	differs:28	-
 mobile.data_leftover_detail_label	client	client	literal	-	-	-	-
+mobile.data_leftover_finishes_title	client	client	literal	-	-	-	-
 mobile.data_leftover_paths_label	client	client	literal	-	-	-	-
+mobile.data_leftover_still_label	client	client	literal	-	-	-	-
 mobile.data_leftover_title	client	client	literal	-	-	-	-
 mobile.data_lens_deletion_label	client	client	literal	-	219	differs:10	-
 mobile.data_lens_deletion_lens_accepted	client	client	literal	-	-	-	-
@@ -2663,6 +2674,8 @@ mobile.data_loading	client	client	literal	-	-	-	-
 mobile.data_local_desc	client	client	dynamic	-	-	-	-
 mobile.data_local_desc_full	client	client	literal	-	-	-	-
 mobile.data_local_title	client	client	literal	-	-	-	-
+mobile.data_not_complete_reset	client	client	literal	-	-	-	-
+mobile.data_not_complete_wipe	client	client	literal	-	-	-	-
 mobile.data_privacy_policy	client	client	literal	-	-	-	-
 mobile.data_processing	client	client	literal	-	-	-	-
 mobile.data_reason	client	client	dynamic	-	221	differs:12	-
@@ -2698,9 +2711,11 @@ mobile.data_reset_confirm	client	client	literal	-	-	-	-
 mobile.data_reset_confirm_body	client	client	literal	-	-	-	-
 mobile.data_reset_desc	client	client	literal	-	-	-	-
 mobile.data_reset_fact_who	client	client	literal	-	-	-	fact
+mobile.data_reset_may_not_remove	client	client	literal	-	-	-	-
 mobile.data_reset_preserves	client	client	literal	-	-	-	-
 mobile.data_reset_title	client	client	literal	-	223	differs:1	-
 mobile.data_reset_wallet_preserved	client	client	literal	-	-	-	-
+mobile.data_reset_will_not_remove	client	client	literal	-	-	-	-
 mobile.data_resetting	client	client	literal	-	224	differs:11	-
 mobile.data_rights_desc	client	client	dynamic	-	-	-	-
 mobile.data_rights_desc_full	client	client	literal	-	-	-	-
@@ -2717,6 +2732,7 @@ mobile.data_wipe_key_deletes_device	client	client	literal	-	-	-	-
 mobile.data_wipe_key_desc	client	client	literal	-	-	-	-
 mobile.data_wipe_key_fact_who	client	client	literal	-	-	-	fact
 mobile.data_wipe_key_funds_lost	client	client	literal	-	-	-	-
+mobile.data_wipe_key_goes_anyway	client	client	literal	-	-	-	-
 mobile.data_wipe_key_title	client	client	literal	-	-	-	-
 mobile.data_wipe_key_warning	client	client	literal	-	-	-	-
 mobile.data_wiping	client	client	literal	-	-	-	-

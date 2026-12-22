@@ -621,6 +621,8 @@ fun CIRISApp(
     // is the ONLY way out of node mode into a configured agent.
     var brainUnconfigured by remember { mutableStateOf(false) }
     var checkingFirstRun by remember { mutableStateOf(false) }
+    // What the node answered after a reset or wipe (CSD-039, ResetCheck): drawn over whatever screen the start opened.
+    var resetCheckResult by remember { mutableStateOf<ai.ciris.mobile.shared.viewmodels.ResetCheckResult?>(null) }
 
     // Post-setup RECONFIGURING hold. After /v1/setup/complete the runtime
     // reloads and the node-fold takes a while to rebind :4243, so the local
@@ -2183,6 +2185,11 @@ fun CIRISApp(
 
             startupViewModel.setKeepTimerAlive(false)
             platformLog(TAG, "[INFO] First run check result: $isFirstRun")
+            // A reset or wipe is checked by what the node answers now, not by what its answer said (CSD-039).
+            runCatching { dataManagementViewModel.resetCheck.check(isFirstRun) }.getOrNull()?.let { checked ->
+                platformLog(TAG, "[INFO][reset-check] ${checked.kind}: ${checked.outcome}")
+                resetCheckResult = checked
+            }
             // The device's sign-in setting, read (or migrated) once the node has
             // said whether this is a new install (auth/SignInLock.kt).
             isFirstRun?.let { first ->
@@ -2589,6 +2596,9 @@ fun CIRISApp(
             ai.ciris.mobile.shared.platform.PlatformSystemBarIcons(
                 darkGround = ai.ciris.mobile.shared.platform.SystemBars.darkGround ?: (ground == Ground.INSTRUMENT),
             )
+            resetCheckResult?.let { checked ->
+                ai.ciris.mobile.shared.ui.screens.ResetCheckSheet(checked) { resetCheckResult = null }
+            }
             if (agentRoutesGate == ai.ciris.mobile.shared.platform.NodeRoutes.Gate.NODE_TOO_OLD) {
                 ai.ciris.mobile.shared.ui.screens.NodeTooOldForAppScreen()
                 return@CirisTheme

@@ -98,6 +98,8 @@ class DataManagementViewModel(
     callWipeSigningKey: (suspend () -> WipeSigningKeyResult)? = null,
     /** `POST /v1/system/data/reset-account`. The client's by default. */
     callResetAccount: (suspend () -> ResetAccountResult)? = null,
+    /** The check after the restart ([ResetCheck]); secure storage and `GET /v1/auth/me` by default. */
+    resetCheckOverride: ResetCheck? = null,
     /** Which mesh the node is on, read at call time. Capture is the node's switch on `EDITION_2` only. */
     private val edition: () -> NodeEdition = { NodeEdition.UNKNOWN },
     /** The node's base URL, read at call time (the owner session writes `traces.capture` there). */
@@ -127,6 +129,10 @@ class DataManagementViewModel(
 
     private val nodeKeyIdReader: suspend () -> String? =
         readNodeKeyId ?: { runCatching { apiClient.getNodeCode().keyId }.getOrNull() }
+    /** The check after the restart: a first run, and the old session refused (CSD-039). */
+    val resetCheck: ResetCheck = resetCheckOverride
+        ?: ResetCheck(SecureResetCheckStore(secureStorage)) { session -> apiClient.sessionLiveness(session) }
+
     private val storedTokenDeleter: suspend () -> Result<Unit> =
         deleteStoredToken ?: { secureStorage.deleteAccessToken() }
     private val wipeSigningKeyCall: suspend () -> WipeSigningKeyResult =
@@ -240,16 +246,16 @@ class DataManagementViewModel(
      * A reset or wipe the node did, whose answer named files it could not remove (`data.not_removed`, CIRISServer
      * 0.7.6). The screen says "these stayed" before the app restarts; [continueAfterLeftover] goes on.
      */
-    private val _leftover = MutableStateFlow<ActLeftover?>(null)
-    val leftover: StateFlow<ActLeftover?> = _leftover.asStateFlow()
+    private val _leftover = MutableStateFlow<ActOutcome?>(null)
+    val leftover: StateFlow<ActOutcome?> = _leftover.asStateFlow()
     private var afterLeftover: (suspend () -> Unit)? = null
 
     /** The person has read what stayed: go on to the restart the act would have made. */
     fun continueAfterLeftover() {
-        val next = afterLeftover ?: return
+        val next = afterLeftover
         afterLeftover = null
         _leftover.value = null
-        viewModelScope.launch { next() }
+        if (next != null) viewModelScope.launch { next() }
     }
 
     // Legacy aliases for backwards compatibility
@@ -438,6 +444,12 @@ class DataManagementViewModel(
                     ResetAccountResult(false, "No answer", false, noAnswer = true)
                 }
 
+                if (!result.success && result.answered) {
+                    // The node answered that it did not complete: said so, and nothing restarts.
+                    _isResetting.value = false
+                    _leftover.value = ActOutcome(UnknownActKind.RESET_ACCOUNT, ActOutcomeState.NOT_COMPLETE, result.notRemoved, result.message)
+                    return@launch
+                }
                 if (!result.success) {
                     _isResetting.value = false
                     if (result.noAnswer) {
@@ -452,6 +464,8 @@ class DataManagementViewModel(
                 }
 
                 logInfo(method, "API reset succeeded, signingKeyPreserved=${result.signingKeyPreserved}, not removed=${result.notRemoved.size}")
+                // Checked after the restart, whatever the answer said: the session from before is held until then.
+                runCatching { resetCheck.arm(UnknownActKind.RESET_ACCOUNT, apiClient.getAccessToken()) }
                 forgetWiped(target)
                 val finish: suspend () -> Unit = {
                     _resetSuccess.value = true
@@ -477,7 +491,7 @@ class DataManagementViewModel(
                     // What stayed is said before the restart, which would take it off the screen.
                     _isResetting.value = false
                     afterLeftover = finish
-                    _leftover.value = ActLeftover(UnknownActKind.RESET_ACCOUNT, result.notRemoved, result.message)
+                    _leftover.value = ActOutcome(UnknownActKind.RESET_ACCOUNT, stateOf(result.finishesOnRestart), result.notRemoved, result.message)
                 } else {
                     finish()
                 }
@@ -600,6 +614,11 @@ class DataManagementViewModel(
                     WipeSigningKeyResult(false, "No answer", false, noAnswer = true)
                 }
 
+                if (!result.success && result.answered) {
+                    _isWipingSigningKey.value = false
+                    _leftover.value = ActOutcome(UnknownActKind.WIPE_KEY, ActOutcomeState.NOT_COMPLETE, result.notRemoved, result.message)
+                    return@launch
+                }
                 if (!result.success) {
                     _isWipingSigningKey.value = false
                     if (result.noAnswer) {
@@ -614,6 +633,7 @@ class DataManagementViewModel(
                 }
 
                 logWarn(method, "API wipe succeeded, walletAccessDestroyed=${result.walletAccessDestroyed}, not removed=${result.notRemoved.size}")
+                runCatching { resetCheck.arm(UnknownActKind.WIPE_KEY, apiClient.getAccessToken()) }
                 forgetWiped(target)
                 val finish: suspend () -> Unit = {
                     _wipeSigningKeySuccess.value = true
@@ -632,7 +652,7 @@ class DataManagementViewModel(
                 if (result.notRemoved.isNotEmpty()) {
                     _isWipingSigningKey.value = false
                     afterLeftover = finish
-                    _leftover.value = ActLeftover(UnknownActKind.WIPE_KEY, result.notRemoved, result.message)
+                    _leftover.value = ActOutcome(UnknownActKind.WIPE_KEY, stateOf(result.finishesOnRestart), result.notRemoved, result.message)
                 } else {
                     finish()
                 }
@@ -794,5 +814,20 @@ class DataManagementViewModel(
     }
 }
 
-/** What a reset or wipe the node did could not remove: [paths] from `data.not_removed`, [detail] its message. */
-data class ActLeftover(val kind: UnknownActKind, val paths: List<String>, val detail: String)
+/** What a reset or wipe that answered is said to have left (CSD-039). */
+enum class ActOutcomeState {
+    /** `not_removed` names paths and `finishes_on_restart` is true: it finishes when CIRIS restarts; never "done". */
+    FINISHES_ON_RESTART,
+
+    /** `not_removed` names paths and the node will not finish them: these stayed. */
+    STAYED,
+
+    /** `success` false in an answer: the act did not complete. Nothing restarts. */
+    NOT_COMPLETE,
+}
+
+private fun stateOf(finishesOnRestart: Boolean) =
+    if (finishesOnRestart) ActOutcomeState.FINISHES_ON_RESTART else ActOutcomeState.STAYED
+
+/** A reset or wipe's answer, said before the restart: [paths] from `data.not_removed`, [detail] its message, never parsed. */
+data class ActOutcome(val kind: UnknownActKind, val state: ActOutcomeState, val paths: List<String>, val detail: String)

@@ -8,8 +8,11 @@ import ai.ciris.mobile.shared.models.capability.Capability
 import ai.ciris.mobile.shared.platform.EnvFileUpdater
 import ai.ciris.mobile.shared.platform.SecureStorage
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
-import ai.ciris.mobile.shared.ui.screens.AssistantFilesSaid
-import ai.ciris.mobile.shared.ui.screens.assistantFilesSaid
+import ai.ciris.mobile.shared.ui.screens.ActOutcomeSheet
+import ai.ciris.mobile.shared.ui.screens.ResetCheckSheet
+import ai.ciris.mobile.shared.ui.screens.ResetSaid
+import ai.ciris.mobile.shared.ui.screens.resetCheckWords
+import ai.ciris.mobile.shared.ui.screens.resetSaid
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -27,17 +30,31 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * RESET AND WIPE SAY ONLY WHAT IS DONE (CSD-039). A node before 0.7.6 leaves the AI assistant's files in its home on
- * a reset (the AI provider key and the choices in `.env`, and `logs/`); a node that lists
- * `node:reset-clears-assistant-files` removes them. So with an AI assistant the confirm says they go only with the
- * word, and without it says they stay; node-only is unchanged. After the answer, the paths in `data.not_removed` are
- * said as "these stayed" before the restart takes the screen away.
+ * RESET AND WIPE SAY ONLY WHAT IS DONE, AND THE APP CHECKS (CSD-039).
+ *
+ * On CIRISAgent's CI runners a node answered a reset with success and left the data: on Windows a file in use kept the
+ * whole data folder, it was not a first run after the restart, and the old sign-in still worked; a wipe there took the
+ * key and left the data. So:
+ *  - before the press, without `node:reset-clears-assistant-files`, the confirm says this version may not remove the
+ *    data (on a Windows desktop: will not, until CIRIS is updated) and that the app checks afterwards;
+ *  - the answer is said as it is: finishes when CIRIS restarts (never "done"), these stayed, or did not complete;
+ *  - after the restart the node is read again, and the act is "done" only when it answers as a first run and the old
+ *    session is refused. Otherwise the person is told, in the danger colour, that the data on this device was not
+ *    removed and to update CIRIS and act again. Decided by what the node answers, never by a version.
  */
 class ResetWipeFactsTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val made = mutableListOf<androidx.lifecycle.ViewModel>()
     @BeforeTest fun setup() { Dispatchers.setMain(dispatcher) }
-    @AfterTest fun tearDown() { stopViewModels(made); Dispatchers.resetMain() }
+    @AfterTest fun tearDown() { stopViewModels(made); Dispatchers.resetMain(); FirstRunKit.disarm() }
+
+    private class MemoryStore : ResetCheckStore {
+        var value: String? = null
+        override suspend fun load() = value
+        override suspend fun save(value: String?) { this.value = value?.takeIf { it.isNotBlank() } }
+    }
+
+    // ── Before the press ─────────────────────────────────────────────────────
 
     @Test
     fun theFeatureWordIsTheNodes() {
@@ -45,68 +62,106 @@ class ResetWipeFactsTest {
     }
 
     @Test
-    fun whatTheConfirmSaysOfTheAssistantsFiles() {
-        assertEquals(AssistantFilesSaid(), assistantFilesSaid(hasAgent = false, clears = false), "node-only: no change")
-        assertEquals(AssistantFilesSaid(), assistantFilesSaid(hasAgent = false, clears = true), "node-only: no change")
-        assertEquals(AssistantFilesSaid(removed = "mobile.data_assistant_files_removed"), assistantFilesSaid(hasAgent = true, clears = true))
-        val without = assistantFilesSaid(hasAgent = true, clears = false)
-        assertEquals(AssistantFilesSaid(stays = "mobile.data_assistant_files_stay"), without)
-        assertNull(without.removed, "never promised without the word")
-
-        val en = FirstRunKit.english
-        assertTrue(en.getString("mobile.data_assistant_files_removed").contains("provider key"))
-        assertTrue(en.getString("mobile.data_assistant_files_stay").contains("stay on this device"))
-        assertFalse(en.getString("mobile.data_wipe_key_deletes_device").contains(".env"), "the device-only line names no .env")
+    fun withTheWordNothingIsHedged() {
+        assertEquals(ResetSaid(), resetSaid(hasAgent = false, clears = true, windows = true, wipe = false), "node-only: nothing added")
+        assertEquals(ResetSaid(removed = "mobile.data_assistant_files_removed"), resetSaid(hasAgent = true, clears = true, windows = true, wipe = true))
     }
 
+    @Test
+    fun withoutTheWordTheConfirmSaysTheDataMayStayAndTheAppChecks() {
+        assertEquals(listOf("mobile.data_reset_may_not_remove"), resetSaid(hasAgent = false, clears = false, windows = false, wipe = false).note)
+        val agent = resetSaid(hasAgent = true, clears = false, windows = false, wipe = false)
+        assertNull(agent.removed, "removal is never promised without the word")
+        assertEquals(listOf("mobile.data_reset_may_not_remove", "mobile.data_assistant_files_stay"), agent.note)
+        val en = FirstRunKit.english
+        assertTrue(en.getString("mobile.data_reset_may_not_remove").contains("may not remove its data (chats, memories, settings)"))
+        assertTrue(en.getString("mobile.data_reset_may_not_remove").contains("checks afterwards"))
+    }
+
+    @Test
+    fun onAWindowsDesktopWithoutTheWordItWillNotRemoveAndWipeTakesTheKeyAnyway() {
+        val reset = resetSaid(hasAgent = true, clears = false, windows = true, wipe = false)
+        assertEquals(listOf("mobile.data_reset_will_not_remove", "mobile.data_assistant_files_stay"), reset.note)
+        val wipe = resetSaid(hasAgent = false, clears = false, windows = true, wipe = true)
+        assertEquals(listOf("mobile.data_reset_will_not_remove", "mobile.data_wipe_key_goes_anyway"), wipe.note)
+        val en = FirstRunKit.english
+        assertTrue(en.getString("mobile.data_reset_will_not_remove").contains("will not remove its data"))
+        assertTrue(en.getString("mobile.data_reset_will_not_remove").contains("until CIRIS is updated"))
+        assertFalse(en.getString("mobile.data_wipe_key_deletes_device").contains(".env"))
+    }
+
+    // ── The answer ───────────────────────────────────────────────────────────
+
     private fun vm(
-        reset: suspend () -> ResetAccountResult = { ResetAccountResult(true, "done", true) },
-        wipe: suspend () -> WipeSigningKeyResult = { WipeSigningKeyResult(true, "done", true) },
+        store: MemoryStore = MemoryStore(),
+        reset: suspend () -> ResetAccountResult = { ResetAccountResult(true, "done", true, answered = true) },
+        wipe: suspend () -> WipeSigningKeyResult = { WipeSigningKeyResult(true, "done", true, answered = true) },
     ) = DataManagementViewModel(
-        CIRISApiClient(baseUrl = "http://127.0.0.1:9"), SecureStorage(), EnvFileUpdater(),
+        CIRISApiClient("http://127.0.0.1:9", "sess:before"), SecureStorage(), EnvFileUpdater(),
         readLensIdentifier = { LensIdentifierData("abcdef0123456789", "a", false, null, null, 0, null) },
         readAccordSettings = { throw RuntimeException("no accord") },
         readNodeKeyId = { "k-1" },
+        deleteStoredToken = { Result.success(Unit) },
         callWipeSigningKey = wipe,
         callResetAccount = reset,
         readSetupRequired = { true },
+        resetCheckOverride = ResetCheck(store) { null },
     ).also { made += it }
 
     @Test
-    fun aResetThatLeftFilesSaysSoBeforeTheRestart() {
-        val v = vm(reset = { ResetAccountResult(true, "reset; 2 paths could not be removed", true, notRemoved = listOf(".env", "logs/agent.log")) })
+    fun finishesOnRestartIsSaidAndNeverDone() {
+        val v = vm(reset = { ResetAccountResult(true, "1 path in use; finishes at next start", true, notRemoved = listOf("data/ciris.db"), finishesOnRestart = true, answered = true) })
         v.factoryReset()
-        val left = assertNotNull(v.leftover.value, "what stayed is said")
-        assertEquals(listOf(".env", "logs/agent.log"), left.paths)
-        assertEquals("reset; 2 paths could not be removed", left.detail, "the message is detail, drawn as sent")
-        assertFalse(v.resetSuccess.value, "the restart waits for the person")
+        val out = assertNotNull(v.leftover.value)
+        assertEquals(ActOutcomeState.FINISHES_ON_RESTART, out.state)
+        assertEquals(listOf("data/ciris.db"), out.paths)
+        assertFalse(v.resetSuccess.value, "not done, and the restart waits for the person")
+        FirstRunKit.arm()
+        FirstRunKit.Scene(500, 800, 1f) { FirstRunKit.Themed { ActOutcomeSheet(out) {} } }.use { s ->
+            s.frames(8)
+            val title = FirstRunKit.registered["sheet_data_act_leftover"]?.text
+            assertEquals("This finishes when CIRIS restarts", title)
+            assertFalse(FirstRunKit.registered.values.any { it.text?.contains("done", ignoreCase = true) == true }, "never 'done'")
+        }
         v.continueAfterLeftover()
-        assertNull(v.leftover.value)
-        assertTrue(v.resetSuccess.value, "Continue goes on to the restart")
+        assertTrue(v.resetSuccess.value, "Continue goes on to the restart, where the node finishes and is checked")
     }
 
     @Test
-    fun aWipeThatLeftFilesSaysSoToo() {
-        val v = vm(wipe = { WipeSigningKeyResult(true, "wiped", true, notRemoved = listOf("secrets/")) })
+    fun whatStayedIsListed() {
+        val v = vm(wipe = { WipeSigningKeyResult(true, "1 path error", true, notRemoved = listOf(".env", "logs/"), answered = true) })
         v.wipeSigningKey()
-        assertEquals(listOf("secrets/"), v.leftover.value?.paths)
-        assertEquals(UnknownActKind.WIPE_KEY, v.leftover.value?.kind)
+        val out = assertNotNull(v.leftover.value)
+        assertEquals(ActOutcomeState.STAYED, out.state)
+        assertEquals(listOf(".env", "logs/"), out.paths)
+        assertEquals("1 path error", out.detail, "the message is detail, never parsed")
         assertFalse(v.wipeSigningKeySuccess.value)
         v.continueAfterLeftover()
         assertTrue(v.wipeSigningKeySuccess.value)
     }
 
     @Test
-    fun aResetThatRemovedEverythingOrSaidNothingRestartsAsBefore() {
-        val v = vm()
+    fun successFalseIsSaidAsNotCompleteAndNothingRestarts() {
+        val store = MemoryStore()
+        val v = vm(store, reset = { ResetAccountResult(false, "could not record what is left", false, notRemoved = listOf("data/"), answered = true) })
         v.factoryReset()
+        val out = assertNotNull(v.leftover.value)
+        assertEquals(ActOutcomeState.NOT_COMPLETE, out.state)
+        assertNull(v.errorMessage.value)
+        v.continueAfterLeftover()
         assertNull(v.leftover.value)
-        assertTrue(v.resetSuccess.value)
+        assertFalse(v.resetSuccess.value, "no restart after a reset that did not complete")
+        assertNull(store.value, "nothing to check after a restart that does not happen")
+        FirstRunKit.arm()
+        FirstRunKit.Scene(500, 800, 1f) { FirstRunKit.Themed { ActOutcomeSheet(out) {} } }.use { s ->
+            s.frames(8)
+            assertEquals("The reset did not complete", FirstRunKit.registered["sheet_data_act_leftover"]?.text)
+        }
     }
 
     @Test
-    fun theAnswersNotRemovedIsRead() = runBlocking {
-        var answer = """{"data":{"success":true,"message":"Reset; 1 path could not be removed.","signing_key_preserved":true,"not_removed":[".env"]}}"""
+    fun theAnswerIsRead() = runBlocking {
+        var answer = """{"data":{"success":true,"message":"m","signing_key_preserved":true,"not_removed":["data/ciris.db"],"finishes_on_restart":true}}"""
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
             createContext("/") { ex ->
                 val b = answer.toByteArray()
@@ -119,15 +174,78 @@ class ResetWipeFactsTest {
         try {
             val c = CIRISApiClient("http://127.0.0.1:${server.address.port}", "sess:test")
             val r = c.resetAccount()
-            assertTrue(r.success)
-            assertEquals(listOf(".env"), r.notRemoved)
-            assertEquals("Reset; 1 path could not be removed.", r.message)
-            answer = """{"data":{"success":true,"message":"Wiped.","wallet_access_destroyed":true,"not_removed":[]}}"""
-            assertEquals(emptyList(), c.wipeSigningKey().notRemoved)
+            assertTrue(r.success && r.answered && r.finishesOnRestart)
+            assertEquals(listOf("data/ciris.db"), r.notRemoved)
+            answer = """{"data":{"success":false,"message":"could not record","wallet_access_destroyed":true,"not_removed":["data/"]}}"""
+            val w = c.wipeSigningKey()
+            assertFalse(w.success)
+            assertTrue(w.answered, "an answer that says it did not complete is not a refusal")
+            assertFalse(w.finishesOnRestart)
             answer = """{"data":{"success":true,"message":"Reset."}}"""
-            assertEquals(emptyList(), c.resetAccount().notRemoved, "a node before 0.7.6 sends no member")
+            val old = c.resetAccount()
+            assertEquals(emptyList(), old.notRemoved, "a node before 0.7.6 sends neither member")
+            assertFalse(old.finishesOnRestart)
         } finally {
             server.stop(0)
         }
+    }
+
+    // ── After the restart ────────────────────────────────────────────────────
+
+    @Test
+    fun theActIsCheckedWithTheSessionFromBefore() = runBlocking {
+        val store = MemoryStore()
+        val v = vm(store)
+        v.factoryReset()
+        assertTrue(v.resetSuccess.value)
+        assertNotNull(store.value, "the check is due across the restart")
+        val asked = mutableListOf<String>()
+        val r = ResetCheck(store) { s -> asked += s; false }.check(isFirstRun = true)
+        assertEquals(listOf("sess:before"), asked, "the old session is the one asked about")
+        assertEquals(ResetCheckOutcome.DONE, r?.outcome, "with the word, all clear: a first run and the old session refused")
+        assertNull(store.value, "asked once")
+    }
+
+    @Test
+    fun aNodeNotInFirstRunAfterTheRestartIsNotDone() = runBlocking {
+        val store = MemoryStore()
+        val c = ResetCheck(store) { error("not asked: the first-run answer already says it") }
+        c.arm(UnknownActKind.RESET_ACCOUNT, "sess:before")
+        val r = assertNotNull(c.check(isFirstRun = false))
+        assertEquals(ResetCheckOutcome.STILL_SET_UP, r.outcome)
+        assertTrue(r.notDone)
+        assertEquals(listOf("mobile.data_check_not_done_reset", "mobile.data_check_still_set_up"), resetCheckWords(r))
+    }
+
+    @Test
+    fun anOldSessionStillAcceptedIsNotDone() = runBlocking {
+        val store = MemoryStore()
+        val c = ResetCheck(store) { true }
+        c.arm(UnknownActKind.WIPE_KEY, "sess:before")
+        val r = assertNotNull(c.check(isFirstRun = true))
+        assertEquals(ResetCheckOutcome.OLD_SESSION_WORKS, r.outcome)
+        assertEquals(listOf("mobile.data_check_not_done_wipe", "mobile.data_check_old_session"), resetCheckWords(r))
+        FirstRunKit.arm()
+        FirstRunKit.Scene(600, 800, 1f) { FirstRunKit.Themed { ResetCheckSheet(r) {} } }.use { s ->
+            s.frames(8)
+            assertTrue("sheet_reset_check_not_done" in FirstRunKit.registered, FirstRunKit.registered.keys.toString())
+            assertEquals("The sign-in from before still works.", FirstRunKit.registered["txt_reset_check_why"]?.text)
+            val said = FirstRunKit.registered["txt_reset_check_verdict"]?.text.orEmpty()
+            assertTrue(said.startsWith("The wipe did not remove the data on this device") && said.contains("Update CIRIS"), said)
+        }
+    }
+
+    @Test
+    fun anUnreadableNodeKeepsTheCheckDueAndAnUnreadSessionIsNeverDone() = runBlocking {
+        val store = MemoryStore()
+        val c = ResetCheck(store) { null }
+        c.arm(UnknownActKind.RESET_ACCOUNT, "sess:before")
+        assertNull(c.check(isFirstRun = null), "the node did not answer: nothing said")
+        assertNotNull(store.value, "still due")
+        val r = assertNotNull(c.check(isFirstRun = true))
+        assertEquals(ResetCheckOutcome.NOT_KNOWN, r.outcome)
+        assertFalse(r.notDone)
+        assertEquals(listOf("mobile.data_check_not_known"), resetCheckWords(r), "never said to be done")
+        assertNull(ResetCheck(MemoryStore()) { false }.check(isFirstRun = true), "nothing due: nothing said")
     }
 }

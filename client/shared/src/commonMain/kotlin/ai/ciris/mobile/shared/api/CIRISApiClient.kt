@@ -16417,6 +16417,8 @@ class CIRISApiClient internal constructor(
                 message = apiResponse.data?.message ?: apiResponse.message ?: "Unknown response",
                 signingKeyPreserved = apiResponse.data?.signingKeyPreserved ?: true,
                 notRemoved = apiResponse.data?.notRemoved.orEmpty(),
+                finishesOnRestart = apiResponse.data?.finishesOnRestart == true,
+                answered = true,
             )
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -16506,6 +16508,8 @@ class CIRISApiClient internal constructor(
                 message = apiResponse.data?.message ?: apiResponse.message ?: "Unknown response",
                 walletAccessDestroyed = apiResponse.data?.walletAccessDestroyed ?: true,
                 notRemoved = apiResponse.data?.notRemoved.orEmpty(),
+                finishesOnRestart = apiResponse.data?.finishesOnRestart == true,
+                answered = true,
             )
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -19071,8 +19075,12 @@ data class ResetAccountResult(
     val noAnswer: Boolean = false,
     /** The node's reason id when it refused with one. */
     val reasonId: String? = null,
-    /** `data.not_removed` (CIRISServer 0.7.6): paths under the home the reset could not remove. Empty when all went or unsaid. */
+    /** `data.not_removed` (CIRISServer 0.7.6): paths under the home still on disk when the node answered. Empty when all went or unsaid. */
     val notRemoved: List<String> = emptyList(),
+    /** `data.finishes_on_restart` (CIRISServer 0.7.6): the node recorded what is left and clears it at its next start. */
+    val finishesOnRestart: Boolean = false,
+    /** The node answered 2xx: a [success] false here is its word that the reset did not complete, not a refusal. */
+    val answered: Boolean = false,
 )
 
 /**
@@ -19093,6 +19101,8 @@ data class ResetAccountApiData(
     val signingKeyPreserved: Boolean? = null,
     @SerialName("not_removed")
     val notRemoved: List<String>? = null,
+    @SerialName("finishes_on_restart")
+    val finishesOnRestart: Boolean? = null,
 )
 
 /**
@@ -19107,8 +19117,12 @@ data class WipeSigningKeyResult(
     val noAnswer: Boolean = false,
     /** The node's reason id when it refused with one. */
     val reasonId: String? = null,
-    /** `data.not_removed` (CIRISServer 0.7.6): paths under the home the wipe could not remove. Empty when all went or unsaid. */
+    /** `data.not_removed` (CIRISServer 0.7.6): paths under the home still on disk when the node answered. Empty when all went or unsaid. */
     val notRemoved: List<String> = emptyList(),
+    /** `data.finishes_on_restart` (CIRISServer 0.7.6): the node recorded what is left and clears it at its next start. */
+    val finishesOnRestart: Boolean = false,
+    /** The node answered 2xx: a [success] false here is its word that the wipe did not complete, not a refusal. */
+    val answered: Boolean = false,
 )
 
 /**
@@ -19130,6 +19144,8 @@ data class WipeSigningKeyApiData(
     val walletAccessDestroyed: Boolean? = null,
     @SerialName("not_removed")
     val notRemoved: List<String>? = null,
+    @SerialName("finishes_on_restart")
+    val finishesOnRestart: Boolean? = null,
 )
 
 // ===== Location Search API Models =====
