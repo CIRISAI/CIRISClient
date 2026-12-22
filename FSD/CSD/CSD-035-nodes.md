@@ -575,8 +575,9 @@ operator named a node address off this device's loopback, and no run has drawn
 it.
 
 **Three buttons on this screen leave it, and their destinations belong to other
-CSDs.** `btn_manage_nodes_verify` is the only entry to `Screen.VerifyAgent`
-(`CIRISApp.kt:4634`, back target `:4604`) — **CSD-087** owns that screen.
+CSDs.** `btn_manage_nodes_verify` is one of the entries to `Screen.VerifyAgent`
+(`CIRISApp.kt:4634`, back target `:4604`); AI assistants you own (CSD-132, "Check its
+build") is the other — **CSD-087** owns that screen.
 `btn_manage_nodes_claim` opens `Screen.ClaimNode` — **CSD-085**.
 `btn_add_federation_id` is one of the entries to `Screen.AddFederationId`, the
 other being the post-login catch-up (`CIRISApp.kt:1458-1472`) — **CSD-086** owns

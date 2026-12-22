@@ -133,8 +133,7 @@ authorize at `federation`, entered on the person's own list. That widens, and CC
 by_scope`; CC `widening_is_confirmed`) confirms it. The model puts a ConfirmSheet in front of
 it; the code announces at the press (gap `announce-unconfirmed`), and the sheet's words are
 not written yet (§6). CSD-147 models the same promote, made for this device by
-`POST /v1/federation/announce`, as a supersede at `federation`; the source signs a new binding
-beside the old one, which is an authorize, and both readings are confirmed (§6, 3). A node
+`POST /v1/federation/announce`, as the same authorize at `federation` (§6, 3). A node
 whose binding is already at `federation` is answered 200 with `already_announced: true` and
 nothing is signed (`src/auth/ownership.rs:1682-1692`); the button is offered only while the
 row is not known to be announced, so that answer comes only for a row whose `announced` was
@@ -490,13 +489,13 @@ named needs a managed agent paired under the owner (CSD-131).
 3. **Make known is confirmed, and its words are not written** (gap `announce-unconfirmed`).
    The sheet should say which device, that people can then find the person through it, and
    who signs, as the other three-fact sheets do; the client lead writes the words.
-   **Authorize or supersede: two cards disagree, recorded for CIRISConstitution.** The source
-   signs a new `delegates_to` at `federation` and leaves the `self` binding standing
+   **Authorize, not supersede: open for CIRISConstitution.** The source signs a new
+   `delegates_to` at `federation` and leaves the `self` binding standing
    (`src/auth/ownership.rs:1706-1725`), which is an authorize, so this card says authorize.
    CSD-147 models the same promote, reached by `POST /v1/federation/announce`
-   (`src/claim_remote.rs:1821`; its doc comment at `:1740-1741` says "from `cohort_scope: self` to
-   `federation`", the code beside it signs a second binding), as a supersede. Both cells confirm
-   a write that widens, so both are confirmed at `federation` from `self`; only the verb differs. Whether
-   widening an owner binding should supersede the `self` one rather than stand beside it is
-   CIRISConstitution's to say; until it does, this card follows the source.
+   (`src/claim_remote.rs:1821`), the same way; it read "supersede" from the doc comment at
+   `:1740-1741` ("from `cohort_scope: self` to `federation`") until this was checked against the
+   code beside it. Either verb is confirmed at `federation` from `self`. Whether widening an
+   owner binding should supersede the `self` one rather than stand beside it is
+   CIRISConstitution's to say; until it does, both cards follow the source.
 4. **Release's confirm** against CC's cell: CSD-133 §6, 2.
