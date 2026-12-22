@@ -1,0 +1,383 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-071",
+ "surface": "audit",
+ "registry_draft": 7,
+ "distinct_states": 5234,
+ "context": [],
+ "locals": {
+  "filters_open": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "severity": {
+   "type": "enum",
+   "values": [
+    "all",
+    "one"
+   ],
+   "lives_while": null
+  },
+  "outcome": {
+   "type": "enum",
+   "values": [
+    "all",
+    "one"
+   ],
+   "lives_while": null
+  },
+  "limit": {
+   "type": "enum",
+   "values": [
+    "l100",
+    "other"
+   ],
+   "lives_while": null
+  },
+  "expanded": {
+   "type": "bool",
+   "lives_while": "has_rows"
+  }
+ },
+ "reads": {
+  "entries": {
+   "of": [
+    "severity",
+    "outcome",
+    "limit"
+   ],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "declined",
+      "limited",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "more": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "chained": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "integrity": {
+     "type": "enum",
+     "values": [
+      "intact",
+      "not_intact",
+      "not_verified",
+      "unsaid"
+     ]
+    },
+    "warned": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "entries.answer = listed or not entries.rows",
+    "entries.rows or not entries.more",
+    "entries.rows or not entries.chained",
+    "entries.rows or entries.integrity = unsaid",
+    "entries.rows or not entries.warned"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/audit/entries"
+   }
+  },
+  "next": {
+   "of": [
+    "severity",
+    "outcome",
+    "limit"
+   ],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "declined",
+      "limited",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    },
+    "more": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "next.answer = listed or not next.more"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/audit/entries"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "listed": "entries = ok and entries.answer = listed",
+  "has_rows": "entries = ok and entries.answer = listed and entries.rows",
+  "next_listed": "next = ok and next.answer = listed",
+  "more_left": "(entries.more and not (next = ok and next.answer = listed)) or (next = ok and next.answer = listed and next.more)"
+ },
+ "writes": {},
+ "drawn": [
+  {
+   "id": "page",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_audit_page"
+   }
+  },
+  {
+   "id": "showing",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "entries"
+   },
+   "per": null,
+   "present": "listed",
+   "tags": {
+    "root": "stat_audit_showing"
+   },
+   "shown": "listed",
+   "sent": null
+  },
+  {
+   "id": "total",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "entries"
+   },
+   "per": null,
+   "present": "has_rows and more_left",
+   "tags": {
+    "root": "stat_audit_total"
+   },
+   "shown": "listed",
+   "sent": null
+  },
+  {
+   "id": "severity",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "severity"
+   },
+   "per": null,
+   "present": "filters_open",
+   "tags": {
+    "root": "opt_audit_severity.one"
+   }
+  },
+  {
+   "id": "outcome",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "outcome"
+   },
+   "per": null,
+   "present": "filters_open",
+   "tags": {
+    "root": "opt_audit_outcome.one"
+   }
+  },
+  {
+   "id": "limit",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "limit"
+   },
+   "per": null,
+   "present": "filters_open",
+   "tags": {
+    "root": "opt_audit_limit.other"
+   }
+  },
+  {
+   "id": "list",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "entries"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_audit_list",
+    "idle": "state_audit_list__idle",
+    "loading": "state_audit_list__loading",
+    "error": "state_audit_list__error",
+    "refused": "state_audit_list__refused",
+    "not_on_this_node": "state_audit_list__not_on_this_node",
+    "empty": "state_audit_list__empty",
+    "populated": "state_audit_list__populated"
+   },
+   "states": {
+    "idle": "entries = idle",
+    "loading": "entries = pending",
+    "error": "entries = failed",
+    "refused": "entries = ok and entries.answer in [refused, declined, limited]",
+    "not_on_this_node": "entries = ok and entries.answer = not_here",
+    "empty": "listed and not entries.rows",
+    "populated": "has_rows"
+   }
+  },
+  {
+   "id": "entry",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "entries"
+   },
+   "per": "entry",
+   "present": "has_rows",
+   "tags": {
+    "root": "row_audit_entry.<entry>"
+   }
+  },
+  {
+   "id": "when",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "entries"
+   },
+   "per": "entry",
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_audit_when.<entry>"
+   }
+  },
+  {
+   "id": "action",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "entries"
+   },
+   "per": "entry",
+   "present": "has_rows",
+   "tags": {
+    "root": "chip_audit_action.<entry>"
+   }
+  },
+  {
+   "id": "actor",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "entries"
+   },
+   "per": "entry",
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_audit_actor.<entry>"
+   }
+  },
+  {
+   "id": "entry_outcome",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "entries"
+   },
+   "per": "entry",
+   "present": "has_rows",
+   "tags": {
+    "root": "chip_audit_entry_outcome.<entry>"
+   }
+  },
+  {
+   "id": "details",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "entries"
+   },
+   "per": "entry",
+   "present": "has_rows and expanded",
+   "tags": {
+    "root": "txt_audit_details.<entry>"
+   }
+  },
+  {
+   "id": "hash_chain",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "entries"
+   },
+   "per": "entry",
+   "present": "has_rows and expanded and entries.chained",
+   "tags": {
+    "root": "txt_audit_hash_chain.<entry>"
+   }
+  },
+  {
+   "id": "integrity",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "entries"
+   },
+   "per": "entry",
+   "present": "has_rows and expanded and entries.integrity != unsaid",
+   "tags": {
+    "root": "txt_audit_integrity.<entry>"
+   }
+  },
+  {
+   "id": "integrity_warning",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "entries"
+   },
+   "per": "entry",
+   "present": "has_rows and expanded and entries.integrity = not_intact and entries.warned",
+   "tags": {
+    "root": "txt_audit_integrity_warning.<entry>"
+   }
+  },
+  {
+   "id": "next_page",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "next"
+   },
+   "per": null,
+   "present": "has_rows",
+   "tags": {
+    "root": "state_audit_next_page",
+    "idle": "state_audit_next_page__idle",
+    "loading": "state_audit_next_page__loading",
+    "error": "state_audit_next_page__error",
+    "refused": "state_audit_next_page__refused",
+    "not_on_this_node": "state_audit_next_page__not_on_this_node",
+    "populated": "state_audit_next_page__populated"
+   },
+   "states": {
+    "idle": "next = idle",
+    "loading": "next = pending",
+    "error": "next = failed",
+    "refused": "next = ok and next.answer in [refused, declined, limited]",
+    "not_on_this_node": "next = ok and next.answer = not_here",
+    "populated": "next_listed"
+   }
+  }
+ ]
+}

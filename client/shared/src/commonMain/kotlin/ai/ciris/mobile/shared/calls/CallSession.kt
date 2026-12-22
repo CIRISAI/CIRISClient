@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -98,10 +99,22 @@ class CallSession(
         _state.value = CallState.Joining
         joinedVideo = video
         joinedRelay = relay
+        val mine = ++attempt
+        val leave = leaving
         scope.launch {
+            // In order (CIRISClient#633): a Rejoin pressed inside a call leaves and joins, and the
+            // join used to go out 1 to 3 ms after the leave, before the node had answered it. The
+            // two raced to the node, and a leave that landed second took this device out of the
+            // call it had just joined. The join now waits for the leave's answer, or its failure.
+            if (leave != null) {
+                withTimeoutOrNull(LEAVE_WAIT_MS) { leave.join() }
+                // That leave's "not confirmed" is the last call's; this is a new one.
+                if (attempt == mine) _leaveUnconfirmed.value = false
+            }
             val say = relay()
-            // Left while it was read: nothing was asked of the node, and nothing is.
-            if (_state.value !is CallState.Joining) return@launch
+            // Left while it was read: nothing was asked of the node, and nothing is. Nor by a join
+            // a later one replaced (a second press of Rejoin): one join goes out, the newest.
+            if (_state.value !is CallState.Joining || attempt != mine) return@launch
             val answer = try {
                 transport.join(room, video, say, alert)
             } catch (e: CallRefusal) {
@@ -124,6 +137,11 @@ class CallSession(
                 _state.value = CallState.Refused(PLUMBING)
                 return@launch
             }
+            // A newer join took over while this one was on its way: the call is that one's.
+            if (attempt != mine) {
+                s.close()
+                return@launch
+            }
             PlatformLogger.i(TAG, "[join] frames socket open")
             socket = s
             _state.value = inCallOf(answer)
@@ -137,6 +155,13 @@ class CallSession(
             reader = scope.launch { s.incoming.collect { onMessage(it) } }
         }
     }
+
+    /** Counts joins, so one that a later join replaced can tell and stop. */
+    @kotlin.concurrent.Volatile
+    private var attempt = 0
+    /** The leave the node was last told, until it answers: a join after it goes out once it has. */
+    @kotlin.concurrent.Volatile
+    private var leaving: Job? = null
 
     private val _leaveUnconfirmed = MutableStateFlow(false)
     /** This device left (its socket is closed) but the node did not answer the leave: say so, never that the node recorded it. */
@@ -155,7 +180,7 @@ class CallSession(
         // Local first: the socket is closed above, so nothing more leaves this device. Whether the
         // NODE recorded the leave is a separate fact, and only a confirmed one is claimed.
         _leaveUnconfirmed.value = false
-        if (wasIn) scope.launch {
+        if (wasIn) leaving = scope.launch {
             try { transport.leave(room, reason) } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 PlatformLogger.w(TAG, "[leave] the node did not confirm: ${e::class.simpleName}")
                 _leaveUnconfirmed.value = true
@@ -234,6 +259,11 @@ class CallSession(
         // A frame still in flight on a stream the node said ended draws nothing.
         if (now != null && stream in now.endedStreams) return
         _frames.tryEmit(frame)
+        // Someone's media reached this device: it reaches them, whatever was said before (CSD-134 §2.4).
+        if (now != null && now.strandedSaid && frame.publisher != myNode) {
+            updateCall { if (it.strandedSaid) it.copy(strandedSaid = false) else it }
+            PlatformLogger.i(TAG, "[stranded] over: media arrived")
+        }
         updateCall { call ->
             // A share's frames come from the sharer's node on a second stream: that is not a
             // rejoin, and must not reset the member's camera tile to the share and back on
@@ -309,6 +339,7 @@ class CallSession(
             _state.value = CallState.Left(LeaveReason.of(event.ended), event.maxPeople, noAnswer, event.reasonId?.takeIf { it in END_IDS })
             return
         }
+        val before = _state.value as? CallState.InCall
         updateCall { call ->
             when (event) {
                 is CallEvent.Ready -> call.copy(ready = true, frameBudgetBytes = event.frameBudgetBytes, fragmenting = event.fragmenting)
@@ -328,6 +359,8 @@ class CallSession(
                         departed = c.departed - event.member - voice,
                         reconnecting = c.reconnecting.withoutPerson(voice, event.member, event.node),
                         linked = c.linked + listOfNotNull(event.node),
+                        // Joined is not linked: the node says a link is up with `leg_up`.
+                        joinedNoLeg = c.joinedNoLeg + listOfNotNull(event.node?.takeIf { it !in c.linked }),
                     )
                 }
                 // A person is one tile however many of their devices are in the call (CSD-134 §2.7):
@@ -341,6 +374,7 @@ class CallSession(
                     if (!event.back) here else here.copy(
                         reconnecting = here.reconnecting.withoutPerson(here.voiceOf(who, null), who, event.node),
                         linked = here.linked + listOfNotNull(event.node),
+                        joinedNoLeg = here.joinedNoLeg + listOfNotNull(event.node?.takeIf { it !in here.linked }),
                     )
                 }
                 // One device of theirs went; they are still in the call on another. The person, their
@@ -422,7 +456,12 @@ class CallSession(
                             node == event.member || node == event.node || node in theirs || (member != null && member == voice)
                         },
                         linked = call.linked - event.member - theirs - listOfNotNull(event.node).toSet(),
-                    )
+                    ).let { gone ->
+                        // The last other person left: nobody is left to reach, so a `stranded` the
+                        // node said is over (CSD-134 §2.4), and does not come back when someone
+                        // joins later. The node says it again after five seconds if it is so.
+                        if (gone.strandedSaid && tilesFor(gone).isEmpty()) gone.copy(strandedSaid = false) else gone
+                    }
                 }
                 // The link to one node of someone in the call opened: whatever was said of it before is over.
                 is CallEvent.LegUp -> {
@@ -430,6 +469,7 @@ class CallSession(
                     val theirs = call.people.orEmpty().firstOrNull { event.node in it.nodes }?.person
                     backFromLost(call.copy(reconnecting = call.reconnecting.withoutNode(call, event.node, event.member), linked = call.linked + event.node))
                         .inThisCall(setOfNotNull(event.node, event.member, theirs))
+                        .linkUp(event.node)
                 }
                 // A leg whose path changed is a leg that is up. The node queues a node's leg events
                 // under one key, where a later unread one replaces an earlier (CIRISServer 0.7.1
@@ -437,6 +477,7 @@ class CallSession(
                 is CallEvent.LegPathChanged -> {
                     PlatformLogger.i(TAG, "[leg] path changed node=${event.node} from=${event.from ?: "-"} to=${event.to ?: "-"}")
                     backFromLost(call.copy(reconnecting = call.reconnecting.withoutNode(call, event.node), linked = call.linked + event.node))
+                        .linkUp(event.node)
                 }
                 is CallEvent.LegDown -> {
                     PlatformLogger.i(
@@ -470,7 +511,11 @@ class CallSession(
                     call.copy(attendees = call.attendees + (event.member to it.copy(videoPaused = event.reason)))
                 } ?: call
                 is CallEvent.StreamAdded -> call
-                is CallEvent.Stranded -> call.copy(stranded = true)
+                // The node has a link to no one in the call (CSD-134 §2.4). Not taken while a link
+                // is up here: by the node's rule a link that comes up ends the spell, so a
+                // `stranded` read while one is up is already over.
+                CallEvent.Stranded -> if (call.legsUp.none { it != myNode }) call.copy(strandedSaid = true) else call
+                CallEvent.StrandedOver -> call.copy(strandedSaid = false)
                 is CallEvent.VideoRestored -> call.attendees[event.member]?.let {
                     call.copy(attendees = call.attendees + (event.member to it.copy(videoPaused = null)))
                 } ?: call
@@ -560,6 +605,46 @@ class CallSession(
                 }
             }
         }
+        val after = _state.value as? CallState.InCall
+        if (before != null && after != null) logStranded(event, before, after)
+    }
+
+    /**
+     * The node said a link to [node] is up: it is a link, whatever was only counted before, and a
+     * `stranded` the node said is over (CSD-134 §2.4; edge: a `leg_up` always follows the end of
+     * a spell). A link to this device's own node says nothing of the others.
+     */
+    private fun CallState.InCall.linkUp(node: String): CallState.InCall =
+        copy(joinedNoLeg = joinedNoLeg - node, strandedSaid = strandedSaid && node == myNode)
+
+    /**
+     * One line for each `stranded` this device takes, saying what became of it, and one when it is
+     * taken back, saying by what (CSD-134 §2.4; CIRISClient#633: a line that stayed over a working
+     * call left nothing in the log to say why). No key, token or name in either.
+     */
+    private fun logStranded(event: CallEvent, before: CallState.InCall, after: CallState.InCall) {
+        when {
+            event is CallEvent.Stranded -> PlatformLogger.i(
+                TAG,
+                "[stranded] said by the node: " + when {
+                    !after.strandedSaid -> "not drawn and not kept, a link is up"
+                    after.stranded -> "drawn"
+                    else -> "kept, not drawn, still waiting to be let in"
+                },
+            )
+            before.strandedSaid && !after.strandedSaid -> PlatformLogger.i(TAG, "[stranded] over: ${strandedEndedBy(event)}")
+            event is CallEvent.StrandedOver -> PlatformLogger.i(TAG, "[stranded] stranded_over, and none was held")
+            !before.stranded && after.stranded -> PlatformLogger.i(TAG, "[stranded] drawn: let in, and still no link")
+            before.stranded && !after.stranded -> PlatformLogger.i(TAG, "[stranded] kept, no longer drawn: waiting to be let in")
+        }
+    }
+
+    private fun strandedEndedBy(event: CallEvent): String = when (event) {
+        is CallEvent.LegUp -> "leg_up"
+        is CallEvent.LegPathChanged -> "leg_path_changed"
+        is CallEvent.StrandedOver -> "stranded_over"
+        is CallEvent.AttendeeLeft -> "nobody else in the call"
+        else -> "another event"
     }
 
     private fun updateCall(change: (CallState.InCall) -> CallState.InCall) {
@@ -643,6 +728,8 @@ class CallSession(
 
     companion object {
         private const val TAG = "CallSession"
+        /** How long a join waits for the node's answer to the leave before it; then it goes out anyway. */
+        const val LEAVE_WAIT_MS = 5_000L
         const val PLUMBING = "call.plumbing"
 
         /** Why video is not sent in a call of more than [CallState.InCall.videoMaxPeople] people (CIRISServer 0.5.246). */
@@ -853,8 +940,14 @@ sealed interface CallState {
         /** Members who left, and why, so their tile can say it. */
         val departed: Map<String, LeaveReason> = emptyMap(),
         val notice: CallNotice? = null,
-        /** The node said the call could not follow the room's keys: say so, and offer to join again. */
-        val stranded: Boolean = false,
+        /**
+         * The node said `stranded` and nothing has taken it back: this device's node had people to
+         * reach in the call and a link to none of them for five seconds (CSD-134 §2.4). Taken only
+         * while no link is up here ([legsUp]); taken back by the next link that comes up
+         * (`leg_up`, `leg_path_changed`), by the node's `stranded_over`, by media arriving, and
+         * by the last other person leaving. What the screen draws is [stranded].
+         */
+        val strandedSaid: Boolean = false,
         val lastFrame: ReceivedFrame? = null,
         /** Screens and windows being shared, by their stream id (hex): one tile each. */
         val shares: Map<String, Share> = emptyMap(),
@@ -929,8 +1022,14 @@ sealed interface CallState {
          * that person leaves. Who reads "Reconnecting" is [CallSession.reconnectingPeople].
          */
         val reconnecting: Map<String, String?> = emptyMap(),
-        /** Nodes a link is up to, as far as the node has said: the join answer's `legs`, then `leg_up` and `leg_down`. */
+        /**
+         * Nodes this device counts as linked, for who reads "Reconnecting": the join answer's
+         * `legs`, then `leg_up` and `leg_down`, and the node of a device that joined, whether or
+         * not the node has said its link is up yet. Whether a link is up is [legsUp].
+         */
         val linked: Set<String> = emptySet(),
+        /** Nodes in [linked] only because their device joined: the node has not said a link to them is up. */
+        val joinedNoLeg: Set<String> = emptySet(),
         /**
          * The node said this call gives way to another call of the room, and this device is
          * following it there (CSD-134 §2.5). Nothing on screen reads it: the call screen stays,
@@ -953,6 +1052,18 @@ sealed interface CallState {
         /** The node is holding back some of what this device sends (`own_media_withheld`), until `own_media_resumed`. */
         val ownMediaWithheld: Boolean = false,
     ) : CallState {
+        /** Nodes the node itself said a link is up to: the join answer's `legs`, `leg_up`, `leg_path_changed`, until it says otherwise. */
+        val legsUp: Set<String> get() = linked - joinedNoLeg
+
+        /**
+         * "This device can't reach the others in this call", with Rejoin under it (CSD-134 §2.4).
+         * Drawn while all three hold: the node said `stranded` ([strandedSaid]: no link was up
+         * then, and none has come up since); and this device is not waiting to be let in, since
+         * a device that is not in the call's group yet has no link to expect. A `stranded` that
+         * came while waiting is kept, and is drawn if the device is let in and still has no link.
+         */
+        val stranded: Boolean get() = strandedSaid && !waiting
+
         /**
          * [who] joined the call ([node]: the device they came on): nothing is said any more of
          * their needing an update, being in another call or waiting, and "some people are waiting"
@@ -1261,11 +1372,15 @@ sealed interface CallEvent {
     /** A member's media stream started: their frames carry what it is, so nothing changes. */
     data class StreamAdded(val member: String, val streamId: String?) : CallEvent
     /**
-     * The call could not follow the room's change of keys ([epoch]): this device may
-     * neither hear nor be heard until it joins again. [reason] is the node's
-     * diagnostic, never shown.
+     * This device's node has people to reach in the call and a link to none of them, and that
+     * has lasted five seconds (`{"type":"stranded"}`, CIRISServer v0.7.6 `src/call_routes.rs`;
+     * edge v47.5.4 `src/call/core.rs`, `STRANDED_AFTER_MS`). Once per spell, and no other
+     * member: an older edge sent `epoch` and `reason` with it, which are read past. Nothing on
+     * the socket takes it back but the next [LegUp], or [StrandedOver] from a node that sends it.
      */
-    data class Stranded(val epoch: Long?, val reason: String?) : CallEvent
+    data object Stranded : CallEvent
+    /** A link came up after a `stranded` (`{"type":"stranded_over"}`; 0.7.7: pending, CIRISServer). Read now, so that node needs no new client. */
+    data object StrandedOver : CallEvent
     data class TierChanged(val tier: String) : CallEvent
     data class VideoPaused(val member: String, val reason: String) : CallEvent
     data class KeepRefused(val reasonId: String) : CallEvent
@@ -1423,7 +1538,8 @@ sealed interface CallEvent {
                     if (str("kind") == "share") ShareStarted(m, str("stream_id"), str("person")) else StreamAdded(m, str("stream_id"))
                 }
                 "stream_ended" -> str("member")?.let { ShareStopped(it, str("stream_id")) }
-                "stranded" -> Stranded((o["epoch"] as? JsonPrimitive)?.longOrNull, str("reason"))
+                "stranded" -> Stranded
+                "stranded_over" -> StrandedOver
                 "share_stopped" -> str("member")?.let { ShareStopped(it, str("stream_id")) }
                 "media_path_failed" -> str("member")?.let { m -> MediaPathFailed(mediaPathFailure(m, o)) }
                 "media_path_restored" -> str("member")?.let {

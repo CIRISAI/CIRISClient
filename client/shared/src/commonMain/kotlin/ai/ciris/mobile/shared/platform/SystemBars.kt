@@ -10,7 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 
 /**
- * THE STATUS BAR'S ICONS FOLLOW THE GROUND THE APP DRAWS, NOT THE SYSTEM'S THEME (client 0.6.19).
+ * THE STATUS BAR'S ICONS FOLLOW THE GROUND THE APP DRAWS, NOT THE SYSTEM'S THEME (client 0.7.0).
  *
  * Android's `enableEdgeToEdge()` with no style picks the icon colour from the system's day/night setting. The startup
  * screen is navy whatever that setting is, so on a phone in light mode its icons were dark on dark; and a person who

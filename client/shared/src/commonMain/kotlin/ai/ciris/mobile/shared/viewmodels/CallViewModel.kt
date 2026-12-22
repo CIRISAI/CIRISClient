@@ -8,6 +8,7 @@ import ai.ciris.mobile.shared.calls.RelayChoice
 import ai.ciris.mobile.shared.calls.RelayChoiceStore
 import ai.ciris.mobile.shared.calls.RelayNode
 import ai.ciris.mobile.shared.calls.networkMetered
+import ai.ciris.mobile.shared.calls.media.AudioSource
 import ai.ciris.mobile.shared.calls.media.CallAudio
 import ai.ciris.mobile.shared.calls.media.CallMediaDevices
 import ai.ciris.mobile.shared.calls.media.CallVideoCodec
@@ -237,6 +238,21 @@ class CallViewModel(
     /** True when a video call found no camera or no encoder here: the call goes on as voice, and says so. */
     private val _videoUnavailable = MutableStateFlow(false)
     val videoUnavailable: StateFlow<Boolean> = _videoUnavailable.asStateFlow()
+
+    private val _cameraFailure = MutableStateFlow<ai.ciris.mobile.shared.calls.media.MediaOpenFailure?>(null)
+    /**
+     * Why, while [videoUnavailable] and where the platform's own error says: the camera is in
+     * use by another program, or it is there and did not start. Null where the platform gave
+     * no reason (no camera, no encoder): the screen keeps its general line.
+     */
+    val cameraFailure: StateFlow<ai.ciris.mobile.shared.calls.media.MediaOpenFailure?> = _cameraFailure.asStateFlow()
+
+    private val _microphoneFailed = MutableStateFlow(false)
+    /**
+     * True when this device has a microphone and it did not start when the call's audio did.
+     * The call goes on and the others are still heard; nothing of this person's is sent.
+     */
+    val microphoneFailed: StateFlow<Boolean> = _microphoneFailed.asStateFlow()
     private var sink: MeasuringSink? = null
 
     /** What this device measured since the last stats post (CIRISServer 0.6 `…/call/stats`). */
@@ -260,8 +276,9 @@ class CallViewModel(
 
     /**
      * True when this device cannot capture or play call audio: no Opus on this
-     * platform yet, or no microphone or speaker when the call started. Said on
-     * screen, never silent. Found out when audio starts, not by opening devices early.
+     * platform yet, no microphone or speaker when the call started, or a microphone
+     * that did not start ([microphoneFailed]). Said on screen, never silent. Found
+     * out when audio starts, not by opening devices early.
      */
     val audioUnavailable: StateFlow<Boolean> = _audioUnavailable.asStateFlow()
 
@@ -365,6 +382,22 @@ class CallViewModel(
         scope.launch { videoLock.withLock { syncCamera() }; postStats() }
     }
 
+    /**
+     * Try again, pressed under the line that says the camera could not be started: the device
+     * is asked once more. The line stays until the camera opens, and comes back with the new
+     * reason if it does not.
+     */
+    fun retryCamera() {
+        scope.launch {
+            videoLock.withLock {
+                if (camera != null) return@withLock
+                cameraFailed = false
+                syncCamera()
+            }
+            postStats()
+        }
+    }
+
     private fun hex(id: ByteArray) = id.joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
 
     /** Always decode others' video, even on a voice call: they may have their camera on. */
@@ -422,10 +455,12 @@ class CallViewModel(
             // Getting the source may already have opened the camera (desktop, the browser): let it go.
             source?.stop()
             cameraFailed = true
+            _cameraFailure.value = if (source == null) devices.cameraFailure else null
             _videoUnavailable.value = true
             return
         }
         _videoUnavailable.value = false
+        _cameraFailure.value = null
         videoCodec = encoder.codecId
         videoCodecName = encoder.codecName
         PlatformLogger.i(CALL_LOG_TAG, "[camera] opened; encoder ${encoder.codecName} opened at 640x480")
@@ -552,7 +587,7 @@ class CallViewModel(
         val reading = stats.take(
             codec = if (sending) videoCodecName else if (audio != null) "opus" else null,
             cameraOn = sending,
-            micOn = audio != null && !_muted.value,
+            micOn = audio != null && !_microphoneFailed.value && !_muted.value,
             sending = sending,
         )
         val answer = transportRef.postStats(room, reading)
@@ -575,11 +610,56 @@ class CallViewModel(
         val mic = devices.microphone()
         val speaker = devices.speaker()
         PlatformLogger.i(CALL_LOG_TAG, "[audio] microphone=${mic != null} speaker=${speaker != null}")
-        if (mic == null || speaker == null) _audioUnavailable.value = true
+        _microphoneFailed.value = false
+        // Said again at each start: a device that was missing may be there at a Try again.
+        _audioUnavailable.value = mic == null || speaker == null
         if (mic == null) return
         val s = MeasuringSink(speaker)
         sink = s
-        audio = CallAudio(session, mic, s, scope).also { it.muted = _muted.value; it.start() }
+        var started = true
+        // The device is there and may still not open (desktop: the line is opened at start, and
+        // Java Sound throws). That was not caught: it ended the watcher of the call's state, so
+        // the call had no sound either way, no camera, and nothing on screen said so
+        // (CIRISClient#633). Now the call's audio starts without it, so the others are still
+        // heard, and the screen says the microphone could not be started. No platform's error
+        // says another program has the microphone, so that is never said.
+        val guarded = object : AudioSource {
+            override fun start(onFrame: (ShortArray) -> Unit) {
+                try {
+                    mic.start(onFrame)
+                } catch (e: Exception) {
+                    started = false
+                    PlatformLogger.w(CALL_LOG_TAG, "[audio] the microphone did not start: ${e::class.simpleName}: ${e.message}")
+                    runCatching { mic.stop() }
+                }
+            }
+            override fun stop() = mic.stop()
+        }
+        audio = CallAudio(session, guarded, s, scope).also { it.muted = _muted.value; it.start() }
+        if (!started) {
+            _microphoneFailed.value = true
+            _audioUnavailable.value = true
+        }
+    }
+
+    /**
+     * Whether asking the devices again can change [audioUnavailable]: not where this platform
+     * has no Opus codec, which no press brings. The screen offers Try again only where it can.
+     */
+    val audioRetryable: Boolean get() = opusAvailable
+
+    /**
+     * Try again, pressed under the line that says the microphone could not be started, or that
+     * this device has no call audio: the microphone and the speaker are asked for once more.
+     */
+    fun retryMicrophone() {
+        scope.launch {
+            if (!audioRetryable || !_audioUnavailable.value || (state.value as? CallState.InCall)?.ready != true) return@launch
+            audio?.stop()
+            audio = null
+            startAudio()
+            postStats()
+        }
     }
 
     private fun stopAudio() {
@@ -606,6 +686,21 @@ class CallViewModel(
         starting = false
         statsNotServed = false
         session.join(wantsVideo, wantsAlert) { relayForJoin() }
+    }
+
+    /**
+     * Rejoin pressed inside a call: under the line that says this device can't reach the others
+     * (CSD-134 §2.4), or as a failed path's Try again (§2.1). This device leaves and joins
+     * again as a new stream; the join goes out once the node has answered the leave
+     * ([CallSession.join]). [from] names the control in the log: a leave with a join right
+     * after it used to read the same whichever was pressed (CIRISClient#633). A press that
+     * finds no call to leave (the first press's join is on its way) does nothing.
+     */
+    fun rejoinInCall(from: String) {
+        if (state.value !is CallState.InCall) return
+        PlatformLogger.i(CALL_LOG_TAG, "[rejoin] pressed in the call, from=$from: leaving, then joining as a new stream")
+        leave()
+        rejoin()
     }
 
     override fun close() {

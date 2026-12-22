@@ -113,15 +113,41 @@ fun desktopShareSource(target: ShareTarget): VideoSource {
  * with the error FFmpeg gave for it. A camera that is plainly there and still
  * "unavailable" was a line with no reason in it (Linux, client 0.6.13).
  */
-fun desktopCamera(): VideoSource? {
-    val (source, why) = openDesktopCamera()
-    if (source == null) PlatformLogger.w(CAPTURE_LOG_TAG, "[camera] not opened: $why")
-    return source
+fun desktopCamera(): VideoSource? = openDesktopCamera().also(::logCameraNotOpened).source
+
+internal fun logCameraNotOpened(opened: CameraOpen) {
+    if (opened.source == null) PlatformLogger.w(CAPTURE_LOG_TAG, "[camera] not opened: ${opened.why}")
 }
 
+/**
+ * What opening the camera gave: the [source], or null with [why] for the log and, where a
+ * camera is there and did not open, [failure] for the screen ([cameraFailureOf]).
+ */
+internal data class CameraOpen(val source: VideoSource?, val why: String, val failure: MediaOpenFailure? = null)
+
+/**
+ * What the screen may say of cameras that are listed and did not open, from FFmpeg's own
+ * error codes, one list per device ([FfmpegCaptureSource.failureCodes]).
+ *
+ * "Another program is using it" is said only where the platform's error is that. On Linux a
+ * V4L2 device another program is streaming from answers `EBUSY` ("Device or resource busy"),
+ * which FFmpeg hands back as `AVERROR(EBUSY)`: one device answering that is the camera in
+ * use, whatever the other nodes said (a camera's metadata node is listed too, and never
+ * opens). Windows (`dshow`) and macOS (`avfoundation`) do not give a code that means it, so
+ * there the same fault reads as the general one, never as a guess.
+ */
+internal fun cameraFailureOf(os: DesktopOs, codes: List<List<Int>>): MediaOpenFailure? = when {
+    codes.isEmpty() -> null
+    os == DesktopOs.LINUX && codes.any { device -> -LINUX_EBUSY in device } -> MediaOpenFailure.IN_USE
+    else -> MediaOpenFailure.NOT_STARTED
+}
+
+/** `EBUSY` in Linux's errno.h; FFmpeg's `AVERROR(e)` is `-e` there. */
+internal const val LINUX_EBUSY = 16
+
 /** The opened camera, or null and the reason. */
-internal fun openDesktopCamera(): Pair<VideoSource?, String> {
-    if (!Ffmpeg.loaded) return null to "FFmpeg did not load: ${Ffmpeg.error}"
+internal fun openDesktopCamera(): CameraOpen {
+    if (!Ffmpeg.loaded) return CameraOpen(null, "FFmpeg did not load: ${Ffmpeg.error}")
     val want = listOf(
         mapOf("video_size" to "640x480", "framerate" to "15"),
         mapOf("video_size" to "640x480", "framerate" to "30"), // avfoundation takes only modes the camera lists
@@ -132,22 +158,28 @@ internal fun openDesktopCamera(): Pair<VideoSource?, String> {
         DesktopOs.LINUX -> "video4linux2" to linuxCameras()
         DesktopOs.WINDOWS -> "dshow" to listDevices("dshow").map { "video=$it" }
         DesktopOs.MAC -> "avfoundation" to listOf("0")
-        DesktopOs.OTHER -> return null to "no camera input is built for ${System.getProperty("os.name")}"
+        DesktopOs.OTHER -> return CameraOpen(null, "no camera input is built for ${System.getProperty("os.name")}")
     }
     if (urls.isEmpty()) {
         val where = if (DesktopOs.current == DesktopOs.LINUX) " and /dev has no video* device" else ""
-        return null to "$format lists no camera$where"
+        return CameraOpen(null, "$format lists no camera$where")
     }
     val tried = mutableListOf<String>()
+    val codes = mutableListOf<List<Int>>()
     for (url in urls) {
         val src = FfmpegCaptureSource(VideoKind.CAMERA, format, url, want, CAMERA_FPS)
         if (src.open()) {
             if (tried.isNotEmpty()) PlatformLogger.i(CAPTURE_LOG_TAG, "[camera] opened $url after: ${tried.joinToString("; ")}")
-            return src to ""
+            return CameraOpen(src, "")
         }
         tried += "$url: ${src.failure}"
+        codes += src.failureCodes
     }
-    return null to "$format, ${urls.size} device(s), none opened: ${tried.joinToString("; ")}"
+    return CameraOpen(
+        null,
+        "$format, ${urls.size} device(s), none opened: ${tried.joinToString("; ")}",
+        cameraFailureOf(DesktopOs.current, codes),
+    )
 }
 
 private const val CAPTURE_LOG_TAG = "DesktopCapture"
@@ -286,6 +318,13 @@ internal class FfmpegCaptureSource(
     @Volatile var failure: String? = null
         private set
 
+    /**
+     * FFmpeg's own codes for the last [open] that failed, one per option set the device refused
+     * to open with. The screen's reason is read from these, never from the text ([cameraFailureOf]).
+     */
+    @Volatile var failureCodes: List<Int> = emptyList()
+        private set
+
     /** Opens the device; false if it is missing, busy, or refuses every option set ([failure] says which). */
     @Synchronized
     fun open(): Boolean {
@@ -294,6 +333,7 @@ internal class FfmpegCaptureSource(
         avdevice_register_all()
         val fmt = av_find_input_format(format) ?: return false.also { failure = "this FFmpeg has no $format input" }
         val why = mutableListOf<String>()
+        val codes = mutableListOf<Int>()
         for (a in attempts) {
             val opts = AVDictionary(null)
             a.forEach { (k, v) -> av_dict_set(opts, k, v, 0) }
@@ -303,6 +343,7 @@ internal class FfmpegCaptureSource(
             val label = a.entries.joinToString(",") { "${it.key}=${it.value}" }.ifEmpty { "defaults" }
             if (r < 0) {
                 why += "$label: ${ffmpegError(r)}"
+                codes += r
                 continue
             }
             val r2 = avformat_find_stream_info(ctx, null as PointerPointer<*>?)
@@ -314,9 +355,11 @@ internal class FfmpegCaptureSource(
             }
             input = ctx
             failure = null
+            failureCodes = emptyList()
             return true
         }
         failure = why.joinToString(" | ")
+        failureCodes = codes
         return false
     }
 

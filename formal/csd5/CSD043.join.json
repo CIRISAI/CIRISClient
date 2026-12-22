@@ -1,0 +1,512 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-043",
+ "surface": "users",
+ "registry_draft": 7,
+ "distinct_states": 88896,
+ "context": [],
+ "locals": {
+  "asked": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "filters_open": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "query": {
+   "type": "text",
+   "lives_while": null
+  },
+  "api_role": {
+   "type": "enum",
+   "values": [
+    "all",
+    "one"
+   ],
+   "lives_while": null
+  },
+  "auth_type": {
+   "type": "enum",
+   "values": [
+    "all",
+    "one"
+   ],
+   "lives_while": null
+  },
+  "status": {
+   "type": "enum",
+   "values": [
+    "all",
+    "one"
+   ],
+   "lives_while": null
+  },
+  "opened": {
+   "type": "bool",
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "roster": {
+   "of": [
+    "query",
+    "api_role",
+    "auth_type",
+    "status"
+   ],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "declined",
+      "limited",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "pages": {
+     "type": "enum",
+     "values": [
+      "one",
+      "first",
+      "middle",
+      "last"
+     ]
+    },
+    "granted": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "wa": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "roster.answer = listed or not roster.rows",
+    "roster.rows or roster.pages = one",
+    "roster.rows or not roster.granted",
+    "roster.rows or not roster.wa"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/users"
+   }
+  },
+  "detail": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "found",
+      "refused",
+      "declined",
+      "limited",
+      "gone"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    },
+    "email": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "wa": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "last_login": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "permissions": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "custom": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "linked": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "detail.answer = found or not detail.email",
+    "detail.answer = found or not detail.wa",
+    "detail.answer = found or not detail.last_login",
+    "detail.answer = found or not detail.permissions",
+    "detail.answer = found or not detail.custom",
+    "detail.answer = found or not detail.linked"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/users/{}"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "listed": "roster = ok and roster.answer = listed",
+  "has_rows": "roster = ok and roster.answer = listed and roster.rows",
+  "paged": "roster = ok and roster.answer = listed and roster.rows and roster.pages != one",
+  "found": "detail = ok and detail.answer = found"
+ },
+ "writes": {},
+ "drawn": [
+  {
+   "id": "search",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "query"
+   },
+   "per": null,
+   "present": "not opened",
+   "tags": {
+    "root": "input_users_search"
+   }
+  },
+  {
+   "id": "api_role_filter",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "api_role"
+   },
+   "per": null,
+   "present": "filters_open and not opened",
+   "tags": {
+    "root": "opt_users_api_role_filter.one"
+   }
+  },
+  {
+   "id": "auth_type_filter",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "auth_type"
+   },
+   "per": null,
+   "present": "filters_open and not opened",
+   "tags": {
+    "root": "opt_users_auth_type_filter.one"
+   }
+  },
+  {
+   "id": "status_filter",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "status"
+   },
+   "per": null,
+   "present": "filters_open and not opened",
+   "tags": {
+    "root": "opt_users_status_filter.one"
+   }
+  },
+  {
+   "id": "list",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_users_list",
+    "idle": "state_users_list__idle",
+    "loading": "state_users_list__loading",
+    "error": "state_users_list__error",
+    "refused": "state_users_list__refused",
+    "not_on_this_node": "state_users_list__not_on_this_node",
+    "empty": "state_users_list__empty",
+    "populated": "state_users_list__populated"
+   },
+   "states": {
+    "idle": "roster = idle",
+    "loading": "roster = pending",
+    "error": "roster = failed",
+    "refused": "roster = ok and roster.answer in [refused, declined, limited]",
+    "not_on_this_node": "roster = ok and roster.answer = not_here",
+    "empty": "listed and not roster.rows",
+    "populated": "has_rows"
+   }
+  },
+  {
+   "id": "total",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": null,
+   "present": "has_rows",
+   "tags": {
+    "root": "stat_users_total"
+   },
+   "shown": "has_rows",
+   "sent": null
+  },
+  {
+   "id": "page_position",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": null,
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_users_page_position"
+   }
+  },
+  {
+   "id": "user",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": "user",
+   "present": "has_rows",
+   "tags": {
+    "root": "row_users_user.<user>"
+   }
+  },
+  {
+   "id": "user_auth_type",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": "user",
+   "present": "has_rows",
+   "tags": {
+    "root": "chip_users_user_auth_type.<user>"
+   }
+  },
+  {
+   "id": "user_api_role",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": "user",
+   "present": "has_rows and roster.granted",
+   "tags": {
+    "root": "chip_users_user_api_role.<user>"
+   }
+  },
+  {
+   "id": "user_wa_role",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": "user",
+   "present": "has_rows and roster.wa",
+   "tags": {
+    "root": "chip_users_user_wa_role.<user>"
+   }
+  },
+  {
+   "id": "user_active",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": "user",
+   "present": "has_rows",
+   "tags": {
+    "root": "chip_users_user_active.<user>"
+   }
+  },
+  {
+   "id": "details",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "opened",
+   "tags": {
+    "root": "card_users_details"
+   }
+  },
+  {
+   "id": "detail",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "opened",
+   "tags": {
+    "root": "state_users_detail",
+    "loading": "state_users_detail__loading",
+    "error": "state_users_detail__error",
+    "refused": "state_users_detail__refused",
+    "gone": "state_users_detail__gone",
+    "populated": "state_users_detail__populated"
+   },
+   "states": {
+    "loading": "detail = pending",
+    "error": "detail = failed",
+    "refused": "detail = ok and detail.answer in [refused, declined, limited]",
+    "gone": "detail = ok and detail.answer = gone",
+    "populated": "found"
+   }
+  },
+  {
+   "id": "detail_email",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "opened and found and detail.email",
+   "tags": {
+    "root": "txt_users_detail_email"
+   }
+  },
+  {
+   "id": "detail_id",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "opened and found",
+   "tags": {
+    "root": "txt_users_detail_id"
+   }
+  },
+  {
+   "id": "detail_auth_type",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "opened and found",
+   "tags": {
+    "root": "txt_users_detail_auth_type"
+   }
+  },
+  {
+   "id": "detail_api_role",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "opened and found",
+   "tags": {
+    "root": "txt_users_detail_api_role"
+   }
+  },
+  {
+   "id": "detail_wa_role",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "opened and found and detail.wa",
+   "tags": {
+    "root": "txt_users_detail_wa_role"
+   }
+  },
+  {
+   "id": "detail_wa_id",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "opened and found and detail.wa",
+   "tags": {
+    "root": "txt_users_detail_wa_id"
+   }
+  },
+  {
+   "id": "detail_status",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "opened and found",
+   "tags": {
+    "root": "txt_users_detail_status"
+   }
+  },
+  {
+   "id": "detail_created",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "opened and found",
+   "tags": {
+    "root": "txt_users_detail_created"
+   }
+  },
+  {
+   "id": "detail_last_login",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": null,
+   "present": "opened and found and detail.last_login",
+   "tags": {
+    "root": "txt_users_detail_last_login"
+   }
+  },
+  {
+   "id": "detail_permission",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": "permission",
+   "present": "opened and found and detail.permissions",
+   "tags": {
+    "root": "txt_users_detail_permission.<permission>"
+   }
+  },
+  {
+   "id": "detail_custom_permission",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": "permission",
+   "present": "opened and found and detail.custom",
+   "tags": {
+    "root": "txt_users_detail_custom_permission.<permission>"
+   }
+  },
+  {
+   "id": "detail_linked",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "detail"
+   },
+   "per": "account",
+   "present": "opened and found and detail.linked",
+   "tags": {
+    "root": "txt_users_detail_linked.<account>"
+   }
+  }
+ ]
+}

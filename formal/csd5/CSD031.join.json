@@ -1,0 +1,420 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-031",
+ "surface": "transport",
+ "registry_draft": 7,
+ "distinct_states": 15614,
+ "context": [
+  "mode"
+ ],
+ "locals": {
+  "enabled": {
+   "type": "bool",
+   "lives_while": "radio = ok"
+  },
+  "serial_port": {
+   "type": "text",
+   "lives_while": "radio = ok"
+  },
+  "frequency": {
+   "type": "text",
+   "lives_while": "radio = ok"
+  },
+  "bandwidth": {
+   "type": "text",
+   "lives_while": "radio = ok"
+  },
+  "spreading_factor": {
+   "type": "text",
+   "lives_while": "radio = ok"
+  },
+  "coding_rate": {
+   "type": "text",
+   "lives_while": "radio = ok"
+  },
+  "tx_power": {
+   "type": "text",
+   "lives_while": "radio = ok"
+  },
+  "apply_note": {
+   "type": "enum",
+   "values": [
+    "none",
+    "saved",
+    "refused",
+    "unknown"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "identity": {
+   "of": [],
+   "carries": {
+    "counts": {
+     "type": "enum",
+     "values": [
+      "measured",
+      "not_measured",
+      "withheld"
+     ]
+    },
+    "peers": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "identity.counts = measured or not identity.peers"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/federation/identity"
+   }
+  },
+  "radio": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused"
+     ],
+     "keyed_on": "reason_id"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/config"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "answered": "identity = ok",
+  "form": "radio = ok and radio.answer = listed"
+ },
+ "writes": {
+  "apply": {
+   "family": "config:{scope}",
+   "verb": "supersede",
+   "scope": "self",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [
+    "enabled",
+    "serial_port",
+    "frequency",
+    "bandwidth",
+    "spreading_factor",
+    "coding_rate",
+    "tx_power"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "apply_sheet",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_transport_apply_sheet",
+      "fact_1": "sheet_transport_apply_sheet__fact_1",
+      "fact_2": "sheet_transport_apply_sheet__fact_2",
+      "fact_3": "sheet_transport_apply_sheet__fact_3",
+      "note": "sheet_transport_apply_sheet__note",
+      "confirm": "sheet_transport_apply_sheet__confirm",
+      "cancel": "sheet_transport_apply_sheet__cancel"
+     },
+     "shows": [
+      "enabled",
+      "serial_port",
+      "frequency",
+      "bandwidth",
+      "spreading_factor",
+      "coding_rate",
+      "tx_power"
+     ],
+     "sent_from": "confirm",
+     "while": "form",
+     "opened_by": [
+      {
+       "id": "apply",
+       "present": "form",
+       "enabled": "apply != pending",
+       "per": null,
+       "tags": {
+        "root": "btn_transport_apply"
+       }
+      }
+     ]
+    }
+   ],
+   "entered_at": "self",
+   "observed_by": "radio",
+   "via": {
+    "verb": "PUT",
+    "path": "/v1/config/{}"
+   },
+   "in_flight": true
+  }
+ },
+ "drawn": [
+  {
+   "id": "page",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_transport_page"
+   }
+  },
+  {
+   "id": "current",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_transport_current"
+   }
+  },
+  {
+   "id": "facts",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "identity"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_transport_facts",
+    "idle": "state_transport_facts__idle",
+    "loading": "state_transport_facts__loading",
+    "error": "state_transport_facts__error",
+    "empty": "state_transport_facts__empty",
+    "populated": "state_transport_facts__populated"
+   },
+   "states": {
+    "idle": "identity = idle",
+    "loading": "identity = pending",
+    "error": "identity = failed",
+    "empty": "answered and identity.counts = measured and not identity.peers",
+    "populated": "answered and not (identity.counts = measured and not identity.peers)"
+   }
+  },
+  {
+   "id": "address",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "identity"
+   },
+   "per": null,
+   "present": "answered",
+   "tags": {
+    "root": "txt_transport_address"
+   }
+  },
+  {
+   "id": "peers",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "identity"
+   },
+   "per": null,
+   "present": "answered and identity.counts != withheld",
+   "tags": {
+    "root": "stat_transport_peers"
+   },
+   "shown": "answered and identity.counts = measured",
+   "sent": null
+  },
+  {
+   "id": "capabilities",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "identity"
+   },
+   "per": null,
+   "present": "answered",
+   "tags": {
+    "root": "txt_transport_capabilities"
+   }
+  },
+  {
+   "id": "radio",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_transport_radio"
+   }
+  },
+  {
+   "id": "saved",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "radio"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_transport_saved",
+    "idle": "state_transport_saved__idle",
+    "loading": "state_transport_saved__loading",
+    "error": "state_transport_saved__error",
+    "refused": "state_transport_saved__refused",
+    "populated": "state_transport_saved__populated"
+   },
+   "states": {
+    "idle": "radio = idle",
+    "loading": "radio = pending",
+    "error": "radio = failed",
+    "refused": "radio = ok and radio.answer = refused",
+    "populated": "form"
+   }
+  },
+  {
+   "id": "enabled",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "enabled"
+   },
+   "per": null,
+   "present": "form",
+   "tags": {
+    "root": "opt_transport_enabled.true"
+   }
+  },
+  {
+   "id": "serial_port",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "serial_port"
+   },
+   "per": null,
+   "present": "form",
+   "tags": {
+    "root": "input_transport_serial_port"
+   }
+  },
+  {
+   "id": "frequency",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "frequency"
+   },
+   "per": null,
+   "present": "form",
+   "tags": {
+    "root": "input_transport_frequency"
+   }
+  },
+  {
+   "id": "bandwidth",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "bandwidth"
+   },
+   "per": null,
+   "present": "form",
+   "tags": {
+    "root": "input_transport_bandwidth"
+   }
+  },
+  {
+   "id": "spreading_factor",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "spreading_factor"
+   },
+   "per": null,
+   "present": "form",
+   "tags": {
+    "root": "input_transport_spreading_factor"
+   }
+  },
+  {
+   "id": "coding_rate",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "coding_rate"
+   },
+   "per": null,
+   "present": "form",
+   "tags": {
+    "root": "input_transport_coding_rate"
+   }
+  },
+  {
+   "id": "tx_power",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "tx_power"
+   },
+   "per": null,
+   "present": "form",
+   "tags": {
+    "root": "input_transport_tx_power"
+   }
+  },
+  {
+   "id": "desktop_only",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_transport_desktop_only"
+   }
+  },
+  {
+   "id": "agent_hint",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "mode = agent",
+   "tags": {
+    "root": "txt_transport_agent_hint"
+   }
+  },
+  {
+   "id": "apply_saved",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "apply_note = saved",
+   "tags": {
+    "root": "txt_transport_apply_saved"
+   }
+  },
+  {
+   "id": "apply_refused",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "apply_note = refused",
+   "tags": {
+    "root": "txt_transport_apply_refused"
+   }
+  },
+  {
+   "id": "apply_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "apply_note = unknown",
+   "tags": {
+    "root": "txt_transport_apply_unknown"
+   }
+  }
+ ]
+}
