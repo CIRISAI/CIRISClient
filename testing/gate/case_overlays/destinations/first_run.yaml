@@ -25,7 +25,10 @@ cards:
       CSD-093: "step = you and path = existing"
     # The reads the wizard makes as a step opens, and the form chosen for the person where there is no provider sign-in
     # (the card: "Not controls").
-    # `agent_go_on` is the step going on by itself once the check Next asked said `valid` (CIRISClient#600).
+    # `agent_go_on` is the step going on by itself once the check Next asked said `valid` (CIRISClient#600). The with-AI
+    # plan takes that path, the one a person takes: the fields, Next (`agent_next_check`), the check's `valid`, then
+    # `agent_go_on`; it never presses Test (CSD-083 lists `agent_test` after Next so the planner's first equal path is
+    # Next's; CIRISAgent run 50953197024 found no platform had run Next's own check). Test is covered by SetupLlmCheckTest.
     auto: [open_signin, open_options, open_disclosure, open_adapters, open_device, use_local, refuse_minor, agent_go_on]
     # The provider check is the agent's (`POST /v1/setup/validate-llm` on its port): the case proxy cannot arm it.
     agent_host: [test]

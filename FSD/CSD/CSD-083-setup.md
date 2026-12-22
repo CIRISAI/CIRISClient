@@ -530,12 +530,6 @@ acts:
 
   # ── Your agent
   - {id: agent_advanced, present: "mode = agent and step = agent", effect: [{toggle: agent_open}, {drop: [adapters]}]}
-  # Test is drawn for every answer that names one provider, the model on this device included (gap `on-device-test-sends-nothing`).
-  - id: agent_test
-    present: "mode = agent and step = agent and own_drawn and provider in [on_device, local, other_provider]"
-    enabled: "test != pending"
-    reason: mobile.setup_testing
-    effect: [{set: {next_asked: false}}, {ask: test}]
   # Next on Your agent (CIRISClient#600). With nothing to check it goes on. With the person's own provider it goes on only
   # once the check said `valid`; otherwise it asks the check and the step waits for it (`agent_go_on`).
   - {id: agent_next, present: "mode = agent and step = agent and agent_ready and (not needs_check or checked)", effect: [{set: {step: review}}, {drop: [disclosure, adapters, test, device]}]}
@@ -545,6 +539,14 @@ acts:
   - {id: agent_next_missing, present: "mode = agent and step = agent and not agent_ready", effect: []}
   # The check Next asked said `valid`: the step goes on by itself. Not a control.
   - {id: agent_go_on, present: "mode = agent and step = agent and next_asked and agent_ready and needs_check and checked", effect: [{set: {step: review}}, {drop: [disclosure, adapters, test, device]}]}
+  # Test is drawn for every answer that names one provider, the model on this device included (gap `on-device-test-sends-nothing`).
+  # Listed after Next on purpose: a person presses Next, and the planner takes the first of two equally short paths, so the
+  # with-AI first run goes Next -> the check -> `agent_go_on` and never presses Test (CIRISAgent run 50953197024).
+  - id: agent_test
+    present: "mode = agent and step = agent and own_drawn and provider in [on_device, local, other_provider]"
+    enabled: "test != pending"
+    reason: mobile.setup_testing
+    effect: [{set: {next_asked: false}}, {ask: test}]
   # Stop waiting: the check is let go, nothing was written, and the step stays as it was before Next.
   - {id: agent_check_stop, present: "mode = agent and step = agent and own_drawn and test = pending", effect: [{set: {next_asked: false}}, {drop: [test]}]}
   - {id: agent_back, present: "mode = agent and step = agent", effect: [{set: {step: private}}, {drop: [disclosure, adapters, test, device]}]}

@@ -144,7 +144,12 @@ conversation stays placed in Chats (§2.7), `/state` reads `chats` on it, and
 the plans still reach it from Chats (§2.11). That it stays a door, and does
 not become a destination of its own, is decided (§6.3, 14). Its label is the
 words of the Chats row's AI mark, "AI assistant" (`mobile.source_agent`), so
-the item is marked as an AI by its name (§2.6, 3).
+the item is marked as an AI by its name (§2.6, 3). With it the bar holds six
+entries on a phone's width, and no label is cut: a label may take two lines,
+the bar growing with it, and a word that still does not fit steps its size
+down, to 7 sp at the least. At 320 dp every label in each of the 29 languages
+is drawn whole (`BottomBarNarrowTest`; CIRISAgent run 50953197024 drew
+"AI assi…").
 
 **Me also holds** who may act for the person (delegations), Billing, and the
 app's and this device's preferences. These are the client lead's placements (§2.7, §2.8),

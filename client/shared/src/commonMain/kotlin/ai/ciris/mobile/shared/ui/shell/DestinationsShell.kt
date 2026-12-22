@@ -48,6 +48,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -257,8 +261,65 @@ private fun BottomBar(open: ShellDestination?, onDestination: (ShellDestination)
     }
 }
 
+/** A bar label's size, and the floor it may shrink to so that its longest word fits on one line ([BarLabel]). */
+internal const val BAR_LABEL_SP = 10f
+internal const val BAR_LABEL_FLOOR_SP = 7f
+private const val BAR_LABEL_STEP_SP = 0.5f
+
+/**
+ * Tests only: told how each bar label was laid out, last layout wins (`BottomBarNarrowTest`). Null in the app.
+ */
+internal object BarLabelProbe {
+    var onLaid: ((label: String, fits: Boolean, sizeSp: Float) -> Unit)? = null
+}
+
+/**
+ * Whether a bar label is drawn whole: nothing cut off ([TextLayoutResult.hasVisualOverflow]: a third line, or an ellipsis),
+ * and no word broken between two lines. A line may end after a space or a hyphen; in a script written without spaces
+ * (Thai, Burmese, Chinese, Japanese) any break is one the script allows.
+ */
+internal fun barLabelFits(layout: androidx.compose.ui.text.TextLayoutResult, text: String): Boolean {
+    if (layout.hasVisualOverflow) return false
+    for (i in 0 until layout.lineCount - 1) {
+        val end = layout.getLineEnd(i)
+        if (end <= 0 || end >= text.length) continue
+        val a = text[end - 1]
+        val b = text[end]
+        if (a.isWhitespace() || b.isWhitespace() || a == '-' || a == '\u2010') continue
+        if (unspacedScript(a) || unspacedScript(b)) continue
+        return false
+    }
+    return true
+}
+
+private fun unspacedScript(c: Char): Boolean = c.code in 0x0E00..0x0EFF || c.code in 0x1000..0x109F ||
+    c.code in 0x1780..0x17FF || c.code in 0x3000..0x9FFF || c.code in 0xF900..0xFAFF || c.code in 0xFF00..0xFFEF
+
+/**
+ * A bar label drawn whole at any width (CIRISAgent run 50953197024: with the AI assistant's entry six labels share a
+ * 320 dp phone, and "AI assistant" was cut to "AI assi…"). It may take two lines, and the bar grows with it; a word that
+ * still does not fit on its line steps the size down, to [BAR_LABEL_FLOOR_SP] at the least. The words are never shortened
+ * (the owner's ruling: "AI assistant", never "Assistant" alone).
+ */
 @Composable
-private fun RowScope.BarItem(glyph: GlyphName, label: String, tag: String, on: Boolean, onClick: () -> Unit) {
+internal fun BarLabel(label: String, color: androidx.compose.ui.graphics.Color) {
+    var size by remember(label) { mutableStateOf(BAR_LABEL_SP) }
+    Text(
+        label,
+        fontSize = size.sp, lineHeight = (size + 2f).sp,
+        color = color,
+        maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+        style = CirisTheme.type.label.copy(letterSpacing = 0.sp),
+        onTextLayout = { r ->
+            val fits = barLabelFits(r, label)
+            if (!fits && size > BAR_LABEL_FLOOR_SP) size = maxOf(BAR_LABEL_FLOOR_SP, size - BAR_LABEL_STEP_SP)
+            BarLabelProbe.onLaid?.invoke(label, fits, size)
+        },
+    )
+}
+
+@Composable
+internal fun RowScope.BarItem(glyph: GlyphName, label: String, tag: String, on: Boolean, onClick: () -> Unit) {
     val t = CirisTheme.tokens
     Column(
         modifier = Modifier
@@ -271,13 +332,7 @@ private fun RowScope.BarItem(glyph: GlyphName, label: String, tag: String, on: B
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Glyph(glyph, tint = if (on) t.brand else t.ink, size = 21.dp)
-        Text(
-            label,
-            fontSize = 10.sp, lineHeight = 12.sp,
-            color = if (on) t.brand else t.ink,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-            style = CirisTheme.type.label.copy(letterSpacing = 0.sp),
-        )
+        BarLabel(label, if (on) t.brand else t.ink)
     }
 }
 

@@ -245,3 +245,19 @@ def test_every_reachable_provider_has_the_address_ciris_harness_gives():
         pytest.skip("ciris-harness older than CIRISHarness#98 gives no base_url")
     for provider, url in engine.items():
         assert host_adapters.OTHER_PROVIDER_ENDPOINTS[provider] == url
+
+
+# ─── Next runs the check by itself (CIRISAgent run 50953197024: the plan pressed Test, so no platform ran Next's) ────
+
+@pytest.mark.parametrize("answers,key", [(None, None), ("device.on_device=true", "mock"),
+                                         ("provider=other_provider", "sk-or-planted")])
+def test_the_with_ai_plan_presses_next_never_test_and_goes_on_by_itself(journey, answers, key):
+    """The path a person takes: the fields, then Next, which asks the check; on `valid` the step goes on by itself
+    (`agent_go_on`). Test stays covered by SetupLlmCheckTest, which presses it."""
+    t = _plan(journey, answers, key=key, base_url=MOCK_ADDRESS if key else None)
+    insts = [s.inst for s in t.steps if s.card == "CSD-083"]
+    assert "agent_test" not in insts, [s.label for s in t.steps]
+    at = insts.index("agent_next_check")
+    agent = [s for s in t.steps if s.card == "CSD-083"][at:]
+    assert [s.inst for s in agent[:1]] == ["agent_next_check"] and agent[1].member == "test"
+    assert agent[2].inst == "agent_go_on" and agent[2].kind == "auto", [s.label for s in agent]

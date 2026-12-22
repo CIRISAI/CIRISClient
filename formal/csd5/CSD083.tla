@@ -523,12 +523,6 @@ Press_agent_advanced ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Drop_adapters(Toggle_agent_open(st))}}
 
-Press_agent_test ==
-    /\ st.sheet = "none"
-    /\ ((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none"))))) /\ (st.l_provider \in {"on_device", "local", "other_provider"}))
-    /\ (st.r_test # "pending")
-    /\ st' \in {Norm(t) : t \in {Ask_test(Set_next_asked_false(st))}}
-
 Press_agent_next ==
     /\ st.sheet = "none"
     /\ ((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "no") \/ ((st.l_want = "yes") /\ ((st.l_llm = "hosted") \/ (((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))) /\ (((st.l_provider = "on_device") \/ ((st.l_provider = "local") /\ (st.l_model # "blank"))) \/ ((((st.l_provider = "other_provider") /\ (st.l_api_key # "blank")) /\ (st.l_base_url # "blank")) /\ (st.l_model # "blank")))))))) /\ ((~((st.l_want = "yes") /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))))) \/ ((st.r_test = "ok") /\ (st.c_test_kind = "valid"))))
@@ -558,6 +552,12 @@ Press_agent_go_on ==
     /\ ((((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ (st.l_next_asked = "true")) /\ ((st.l_want = "no") \/ ((st.l_want = "yes") /\ ((st.l_llm = "hosted") \/ (((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))) /\ (((st.l_provider = "on_device") \/ ((st.l_provider = "local") /\ (st.l_model # "blank"))) \/ ((((st.l_provider = "other_provider") /\ (st.l_api_key # "blank")) /\ (st.l_base_url # "blank")) /\ (st.l_model # "blank")))))))) /\ ((st.l_want = "yes") /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none")))))) /\ ((st.r_test = "ok") /\ (st.c_test_kind = "valid")))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Drop_device(Drop_test(Drop_adapters(Drop_disclosure(Set_step_review(st)))))}}
+
+Press_agent_test ==
+    /\ st.sheet = "none"
+    /\ ((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none"))))) /\ (st.l_provider \in {"on_device", "local", "other_provider"}))
+    /\ (st.r_test # "pending")
+    /\ st' \in {Norm(t) : t \in {Ask_test(Set_next_asked_false(st))}}
 
 Press_agent_check_stop ==
     /\ st.sheet = "none"
@@ -628,12 +628,12 @@ Next ==
     \/ Press_private_next_review
     \/ Press_private_back
     \/ Press_agent_advanced
-    \/ Press_agent_test
     \/ Press_agent_next
     \/ Press_agent_next_check
     \/ Press_agent_next_waiting
     \/ Press_agent_next_missing
     \/ Press_agent_go_on
+    \/ Press_agent_test
     \/ Press_agent_check_stop
     \/ Press_agent_back
 Spec == Init /\ [][Next]_st
