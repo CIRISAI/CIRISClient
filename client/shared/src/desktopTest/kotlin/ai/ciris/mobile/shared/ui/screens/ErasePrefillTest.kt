@@ -96,7 +96,7 @@ class ErasePrefillTest {
                 FirstRunKit.Themed { androidx.compose.foundation.layout.Column { NodeTraceErasureSection(controller = c, prefill = p) } }
             }.use { scene ->
                 scene.frames(5)
-                val said = FirstRunKit.registered["txt_erase_agent_id_unread"]?.text
+                val said = FirstRunKit.registered["txt_data_erase_id_unread"]?.text
                 assertEquals(FirstRunKit.english.getString("mobile.data_erase_agent_id_unread"), said)
                 assertTrue(said!!.startsWith("The AI assistant's id could not be read from this device"), said)
             }
@@ -105,7 +105,7 @@ class ErasePrefillTest {
                 FirstRunKit.Themed { androidx.compose.foundation.layout.Column { NodeTraceErasureSection(controller = c, prefill = q) } }
             }.use { scene ->
                 scene.frames(5)
-                assertFalse("txt_erase_agent_id_unread" in FirstRunKit.registered, "the AI assistant's own record: nothing to say")
+                assertFalse("txt_data_erase_id_unread" in FirstRunKit.registered, "the AI assistant's own record: nothing to say")
             }
         } finally {
             FirstRunKit.disarm()

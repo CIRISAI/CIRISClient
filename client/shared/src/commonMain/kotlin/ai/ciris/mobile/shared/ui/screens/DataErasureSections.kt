@@ -91,7 +91,7 @@ fun NodeTraceErasureSection(
                 localizedString("mobile.data_erase_agent_id_unread"),
                 style = type.body,
                 color = t.dim,
-                modifier = Modifier.testable("txt_erase_agent_id_unread", localizedString("mobile.data_erase_agent_id_unread")),
+                modifier = Modifier.testable("txt_data_erase_id_unread", localizedString("mobile.data_erase_agent_id_unread")),
             )
             Spacer(Modifier.height(8.dp))
         }
