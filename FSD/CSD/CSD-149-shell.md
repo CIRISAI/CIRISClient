@@ -145,12 +145,22 @@ the plans still reach it from Chats (§2.11). That it stays a door, and does
 not become a destination of its own, is decided (§6.3, 14). Its label is the
 words of the Chats row's AI mark, "AI assistant" (`mobile.source_agent`), so
 the item is marked as an AI by its name (§2.6, 3). With it the bar holds six
-entries on a phone's width, and no label is cut: a label may take two lines,
-the bar growing with it, and a word that still does not fit steps its size
-down, to 7 sp at the least. At 320, 360, 393 and 402 dp every label in each
-of the 29 languages is drawn whole (`BottomBarNarrowTest`; CIRISAgent run
-50953197024 drew "AI assi…" at 320 dp, and its stills "AI assist…" on an
-iPhone 17 Pro, 402 pt).
+entries on a phone's width, and no label is ever cut (the client lead's
+ruling, 0.6.19). The bar measures its labels with the device's own font and
+each entry's real width. When every label fits whole in at most two lines at
+a readable size, every label is drawn, all at one size: the largest from the
+theme's label size down to 10 sp at which they all fit. When they do not all
+fit, every entry shows its glyph and only the open entry shows its label:
+that entry is given the width its label needs, and the others share the
+rest. A label with a word wider than any entry can be takes a line of its
+own under the glyphs. Never an ellipsis, never a word broken, never under
+10 sp. Every entry keeps its name (its accessible name, and the text the
+harness reads) and its tag whether or not its label is drawn, so a press
+finds it either way. Checked at 320, 360, 393 and 402 dp, in each of the 29
+languages, with six entries and five, on whatever font the machine has
+(`BottomBarNarrowTest`). CIRISAgent run 50953197024 drew "AI assi…" at
+320 dp, its stills "AI assist…" on an iPhone 17 Pro, and a fixed size cut
+Bengali on Linux CI's fonts.
 
 **Me also holds** who may act for the person (delegations), Billing, and the
 app's and this device's preferences. These are the client lead's placements (§2.7, §2.8),
