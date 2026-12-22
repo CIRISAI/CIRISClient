@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **99 cards, 1007 gaps** today.
+ahead of, or behind, its code: **102 cards, 1010 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -38,7 +38,7 @@ that is not modelled has no cases, whatever its Flow column says.
 cannot read it (the gate's tie to the code is the tags the Kotlin draws), and its three blocks
 sit under `yaml csd5-draft:` fences. `packaging/check_csd5_drafts.py` walks them against the
 same laws with no baseline. A draft is not modelled: it has no TLA+ module and no cases.
-**15 cards are whole-card drafts**; 6 are neither.
+**18 cards are whole-card drafts**; 3 are neither.
 
 | CSD | Card | Stage | CSD/5 | States | Cases | Covered | Code gaps | Flow |
 |---|---|---|---|---|---|---|---|---|
@@ -127,9 +127,9 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-121](CSD-121-members-and-roles.md) | Members and roles (a role is a delegation, a member is a person who said yes) | `envisioned` | draft | — | — | — | **1** | none yet |
 | [CSD-122](CSD-122-licensure.md) | Licensure (any authority, under its own key, says who may practise) | `envisioned` | draft | — | — | — | **1** | none yet |
 | [CSD-123](CSD-123-partners.md) | Partners (recognition, role, forums: the half of a partner that is not a licence) | `envisioned` | draft | — | — | — | **1** | none yet |
-| [CSD-124](CSD-124-authority-delegations.md) | Authority delegations (the right to issue, handed down one attenuating step at a time) | `envisioned` | — | — | — | — | — | none yet |
-| [CSD-125](CSD-125-grants.md) | Grants (access to one thing, from its owner, and never passed on) | `envisioned` | — | — | — | — | — | none yet |
-| [CSD-126](CSD-126-affiliation-keys.md) | Affiliation keys (register, rotate, revoke, escrow — and the registry holds nothing) | `envisioned` | — | — | — | — | — | none yet |
+| [CSD-124](CSD-124-authority-delegations.md) | Authority delegations (the right to issue, handed down one attenuating step at a time) | `envisioned` | draft | — | — | — | **1** | none yet |
+| [CSD-125](CSD-125-grants.md) | Grants (access to one thing, from its owner, and never passed on) | `envisioned` | draft | — | — | — | **1** | none yet |
+| [CSD-126](CSD-126-affiliation-keys.md) | Affiliation keys (register, rotate, revoke, escrow — and the registry holds nothing) | `envisioned` | draft | — | — | — | **1** | none yet |
 | [CSD-131](CSD-131-owner-requests.md) | Requests from your nodes (sign or decide) | `sketched` | draft | — | — | — | **1** | none yet |
 | [CSD-132](CSD-132-owned-agents.md) | AI assistants you own (Me › My devices) | `building` | yes | 1,009 | 14 | 0 | **8** | none yet |
 | [CSD-133](CSD-133-my-devices.md) | My devices (Me › My devices) | `building` | yes | 25 | 4 | 2 | **1** | `testing/flows/csd-133-my-devices.yaml` |
@@ -137,7 +137,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-135](CSD-135-feeds.md) | Feeds (what this node holds, by circle: mine, my communities', everyone's) | `sketched` | draft | — | — | — | **2** | none yet |
 | [CSD-136](CSD-136-library-article.md) | Library: an encyclopedia article (body, revisions, corrections, citations, quality) | `sketched` | draft | — | — | — | **5** | none yet |
 | [CSD-137](CSD-137-news.md) | News (headline, publisher, byline, how long it holds, and the publisher's standing) | `sketched` | draft | — | — | — | **6** | none yet |
-| [CSD-138](CSD-138-dictionary.md) | Dictionary (no content kind exists; what must be decided first) | `envisioned` | — | — | — | — | — | none yet |
+| [CSD-138](CSD-138-dictionary.md) | Dictionary (no content kind of its own; what must be decided first) | `envisioned` | — | — | — | — | — | none yet |
 | [CSD-139](CSD-139-posts-and-comments.md) | Posts and comments (a blog post, the comments on it, and the replies to those) | `sketched` | draft | — | — | — | **4** | none yet |
 | [CSD-140](CSD-140-media-gallery.md) | Media gallery (images, audio, video, film and 3D shared at a circle, each with its description and AI disclosure) | `sketched` | draft | — | — | — | **1** | none yet |
 | [CSD-141](CSD-141-events.md) | Events (a listing, who is going, and whether it is still on) | `sketched` | draft | — | — | — | **4** | none yet |

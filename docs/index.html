@@ -157,7 +157,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
 </div></footer>
 <script id="status-data" type="application/json">{
  "built": {
-  "commit": "6732a0305ef02d5c23f2c8d80daca8b106e03ff1",
+  "commit": "ef6f6589a5711f50e02c0676340b4665f0aa79f9",
   "date": "2026-12-22",
   "client_version": "0.7.0"
  },
@@ -266,11 +266,11 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "shipped": 0
   },
   "model_checked": 85,
-  "model_draft": 15,
+  "model_draft": 18,
   "cases": 1843,
   "cases_tested": 273,
-  "gaps": 1007,
-  "cards_with_gaps": 99,
+  "gaps": 1010,
+  "cards_with_gaps": 102,
   "flows_running": 11,
   "flows_agent": 3,
   "flows_draft": 37,
@@ -8704,10 +8704,16 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "where": "no screen of its own yet",
    "stage": "envisioned",
    "model": {
-    "kind": "none"
+    "kind": "draft"
    },
    "cases": null,
-   "gaps": [],
+   "gaps": [
+    {
+     "id": "authority-delegations-screen-not-built",
+     "card": "a page of one principal's issuance delegations (an affiliation's, or the reader's own): each edge with who it is from and to, its own and its effective scope, its depth, its term, the chain above it and what ending it ends; with Delegate (to, a scope the delegator holds, whether it may be handed on, until, confirm) and End (the cascade drawn beside it)",
+     "code": "no screen draws this card and no client call writes or reads a license- or grant-scoped delegation, so the draft's read `edges` is `via: none` and carries `kind = not_served` for every node there is today: CIRISApp.kt declares no AuthorityDelegations screen (Screen.Delegations is CSD-055's device-code flow)"
+    }
+   ],
    "flows": [],
    "proof": {
     "linux": null,
@@ -8725,10 +8731,16 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "where": "no screen of its own yet",
    "stage": "envisioned",
    "model": {
-    "kind": "none"
+    "kind": "draft"
    },
    "cases": null,
-   "gaps": [],
+   "gaps": [
+    {
+     "id": "grants-screen-not-built",
+     "card": "a page of the grants over one owner's things, issued and received, each a key wrap or a consent grant with what it opens, to or from whom, the delegation it was issued under and its wrap, with Grant (pick the thing and the recipient, confirm) and End access (a rotation, confirm) on a key grant this owner issued",
+     "code": "no screen draws this card and no client call reads or writes a key_grant row or reads a consent:scope row as a grant, so the draft's read `grants` is `via: none` and carries `kind = not_served` for every node there is today: CIRISApp.kt declares no Grants screen. Files (CSD-007) draws not_granted and the excluded count of a write, and no grant control"
+    }
+   ],
    "flows": [],
    "proof": {
     "linux": null,
@@ -8746,10 +8758,16 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "where": "no screen of its own yet",
    "stage": "envisioned",
    "model": {
-    "kind": "none"
+    "kind": "draft"
    },
    "cases": null,
-   "gaps": [],
+   "gaps": [
+    {
+     "id": "affiliation-keys-screen-not-built",
+     "card": "a page of the keys that speak for one affiliation: each with its holder, since when, its binding, its successor, its revocation (struck through and still listed), its escrow and recovery and its responsible party; with Register (a key, confirm), Rotate (to the committed successor) and Revoke (with or without a bound, confirm)",
+     "code": "no screen draws this card and no client call lists, binds, rotates, revokes or escrows an affiliation's key, so the draft's read `keys` is `via: none` and carries `kind = not_served` for every node there is today: CIRISApp.kt declares no AffiliationKeys screen (Screen.MyDevices is CSD-133's, a person's own devices)"
+    }
+   ],
    "flows": [],
    "proof": {
     "linux": null,
@@ -9191,7 +9209,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
   },
   {
    "id": "CSD-138",
-   "title": "Dictionary (no content kind exists; what must be decided first)",
+   "title": "Dictionary (no content kind of its own; what must be decided first)",
    "file": "FSD/CSD/CSD-138-dictionary.md",
    "group": "unplaced",
    "where": "no screen of its own yet",
