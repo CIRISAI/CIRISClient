@@ -4837,6 +4837,7 @@
     "data_erase_agent_id_label": "KI-Assistent-ID",
     "data_erase_agent_id_placeholder": "Die KI-Assistent-ID, unter der die Traces abgelegt wurden",
     "data_erase_agent_id_prefilled": "Die ID dieses KI-Assistenten",
+    "data_erase_agent_id_unread": "Die ID des KI-Assistenten konnte von diesem Gerät nicht gelesen werden. Geben Sie sie hier ein, um seine Spuren zu löschen.",
     "data_erase_reason_label": "Grund",
     "data_erase_reason_placeholder": "Warum diese Ablaufverfolgungen gelöscht werden (dies wird aufgezeichnet)",
     "data_erase_button": "Diese Traces löschen",

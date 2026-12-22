@@ -4878,6 +4878,7 @@
     "data_erase_agent_id_label": "Kitambulisho cha msaidizi wa AI",
     "data_erase_agent_id_placeholder": "Kitambulisho cha msaidizi wa AI ambaye athari ziliwasilishwa chini yake",
     "data_erase_agent_id_prefilled": "Kitambulisho cha msaidizi huyu wa AI",
+    "data_erase_agent_id_unread": "Kitambulisho cha msaidizi wa AI hakikuweza kusomwa kutoka kwenye kifaa hiki. Kiandike hapa ili kufuta athari zake.",
     "data_erase_reason_label": "Sababu",
     "data_erase_reason_placeholder": "Kwa nini athari hizi zinafutwa (hii inarekodiwa)",
     "data_erase_button": "Futa nyayo hizi",

@@ -4502,6 +4502,7 @@
     "data_erase_agent_id_label": "شناسهٔ دستیار هوش مصنوعی",
     "data_erase_agent_id_placeholder": "شناسهٔ دستیار هوش مصنوعی‌ای که اثرها زیر آن ثبت شده‌اند",
     "data_erase_agent_id_prefilled": "شناسهٔ این دستیار هوش مصنوعی",
+    "data_erase_agent_id_unread": "شناسهٔ دستیار هوش مصنوعی از این دستگاه خوانده نشد. آن را اینجا تایپ کنید تا ردپاهایش پاک شود.",
     "data_erase_reason_label": "دلیل",
     "data_erase_reason_placeholder": "چرا این ردپاها پاک می‌شوند (این ثبت می‌شود)",
     "data_erase_button": "این اثرها را پاک کن",
