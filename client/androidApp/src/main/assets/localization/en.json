@@ -4110,6 +4110,7 @@
     "data_erase_agent_id_label": "AI assistant id",
     "data_erase_agent_id_placeholder": "The AI assistant id the traces were filed under",
     "data_erase_agent_id_prefilled": "This AI assistant's id",
+    "data_erase_agent_id_unread": "The AI assistant's id could not be read from this device. Type it here to erase its traces.",
     "data_erase_reason_label": "Reason",
     "data_erase_reason_placeholder": "Why these traces are being erased (this is recorded)",
     "data_erase_button": "Erase these traces",

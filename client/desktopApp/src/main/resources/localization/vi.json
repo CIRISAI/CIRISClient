@@ -4080,6 +4080,7 @@
     "data_erase_agent_id_label": "ID trợ lý AI",
     "data_erase_agent_id_placeholder": "ID trợ lý AI mà các dấu vết đã được ghi nhận theo đó",
     "data_erase_agent_id_prefilled": "ID của trợ lý AI này",
+    "data_erase_agent_id_unread": "Không đọc được ID của trợ lý AI từ thiết bị này. Hãy nhập ID đó vào đây để xóa các dấu vết của nó.",
     "data_erase_reason_label": "Lý do",
     "data_erase_reason_placeholder": "Lý do xóa các dấu vết này (điều này sẽ được ghi lại)",
     "data_erase_button": "Xóa các dấu vết này",

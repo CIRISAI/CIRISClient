@@ -64,6 +64,10 @@ object NodeRoutes {
         // The trust read with an assistant: its merged answer, which the node passes through (CIRISAgent 3.1). The
         // node's own `/v1/system/verify-status` answers for the node alone and cannot be forwarded (a loop).
         "/v1/agent/verify-status",
+        // The AI assistant's own settings, which the node passes on (CIRISAgent 3.1). The node serves `/v1/config`
+        // itself: this device's settings (CSD-023), never the assistant's. `CIRISApiClient.configPath` decides.
+        "/v1/agent/config",
+        "/v1/agent/config/{key}",
     )
 
     /** The base every route goes to for an address the app was given. See the type's doc. */

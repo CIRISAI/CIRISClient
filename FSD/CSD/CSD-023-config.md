@@ -54,7 +54,7 @@ fields:
     use: display-only
     type: bool
     example: true
-    renders: "******** with a `mobile.config_sensitive` chip in the warning tone (ConfigScreen.kt:464-476, :504). Never on this screen today: the screen masks a value only when the node marks it sensitive, and the node's list marks none (ConfigEntry has no `is_sensitive`, src/graph_config.rs:258-271, v0.7.5), so every value is drawn as sent, `auth.admin_key_ids` included (§6)"
+    renders: "******** with a `mobile.config_sensitive` chip in the warning tone, and a Show press (`btn_config_reveal_{key}`) that draws the value until Hide (ConfigScreen.kt:479-505, :530-533). Masked when `is_sensitive` is true, or, when the answer has no `is_sensitive` (this device's never does: ConfigEntry has no such member, src/graph_config.rs:258-271 at v0.7.5; pending (CIRISServer)), when the key's name says secret (`configMasked`, `ConfigWire.kt`), so `auth.admin_key_ids` is masked by its name. The edit field of a masked value is dots until Show (`btn_config_edit_reveal`, ConfigScreen.kt:583-601)"
     tag: "proposed:chip_config_sensitive"
   - ceg: x_private:config_cohort_scope
     use: display-only
@@ -119,7 +119,7 @@ local:
   # keep (CSD5.md §6 item 4); `empty` stands for both. The view model is the app's (CIRISApp.kt:1738), so both outlive
   # the screen; the model opens with them at their start.
   query:         {type: text}
-  # `all`, or `one` of the three chips drawn (CONFIG_CATEGORIES.take(3), ConfigScreen.kt:335).
+  # `all`, or `one` of the three chips drawn (CONFIG_CATEGORIES.take(3), ConfigScreen.kt:337).
   category:      {type: enum, values: [all, one]}
   # A section of the list is open (ConfigViewModel `_expandedSections`): its settings are drawn. One section stands
   # for each (CSD5.md §6 item 3).
@@ -137,8 +137,20 @@ local:
   mesh_open:     {type: bool, init: true, lives_while: "list != pending"}
   # One key of the mesh plane is unfolded (SettingRow `open`, a remember).
   mesh_key_open: {type: bool, lives_while: "mesh_answered and mesh.keys"}
+  # Show was pressed on a masked setting's row (ConfigItemRow `revealed`, remember(item.key), ConfigScreen.kt:451): its
+  # value is drawn in clear until Hide. The row leaves the composition when its section closes, and the flag with it;
+  # a read that does not answer a list (failed, refused, unreadable) drops the rows too. A re-read that answers keeps
+  # the row and the flag (gap `reread-keeps-list`). The row also leaves, and the flag is forgotten, when a search or a
+  # chip narrows its section away or a scroll takes it out of the lazy list; the model keeps neither the narrowing
+  # (CSD5.md §6 item 4) nor the scroll, so it keeps the flag there: the code masks again sooner, never later.
+  value_shown:   {type: bool, lives_while: masked_row}
+  # Show was pressed in the edit dialog of a masked setting (EditConfigDialog `revealed`, :562): until then the field
+  # is one line of dots (PasswordVisualTransformation, :583, :598-601).
+  edit_shown:    {type: bool, lives_while: "editing and masked_row"}
 reads:
-  # GET /v1/config at the node (CIRISApiClient.listConfigs, host = LOCAL_NODE_URL; src/config_api.rs:254-272).
+  # GET /v1/config at the node (CIRISApiClient.listConfigs, host = LOCAL_NODE_URL; src/config_api.rs:254-272). This
+  # device's settings, with or without an AI assistant: the screen never asks the AI assistant's
+  # `/v1/agent/config` (that is listAssistantConfigs, which no screen calls; §3, §7).
   #   listed: 200, a bare map {key: {key, value, version, updated_by, scope, previous_version}} (ConfigEntry,
   #     src/graph_config.rs:258-271), the newest live row per key, a tombstone skipped (list_configs, :1075-1081;
   #     :406-418). No `updated_at`, no
@@ -159,8 +171,14 @@ reads:
       kind: {type: enum, values: [listed, refused, unreadable, not_served], keyed_on: reason_id}
       # The node holds at least one setting. A fresh node may hold none: nothing in list_configs promises a row.
       rows: {type: bool, facet: data}
+      # The setting drawn is masked (ConfigViewModel.organizeConfigs -> configMasked, ConfigWire.kt): the row's
+      # `is_sensitive` when the answer has one, which the node's never does (ConfigEntry above), so the key's name
+      # decides (configKeyLooksSensitive: key, secret, token, auth, private, seed and the like). One setting stands
+      # for each; the edit dialog of a setting reads the same flag (ConfigScreen.kt:271-272).
+      masked: {type: bool, facet: data}
     where:
       - "list.kind = listed or not list.rows"
+      - "list.rows or not list.masked"
   # GET /v1/mesh-config at the node (CIRISApiClient.getMeshConfig), asked when the section is drawn
   # (MeshConfigSection.kt:281) and on its Refresh. The route is a 0.5.x node's (CIRISServer#346, #365); 0.6: pending
   # (CIRISServer). v0.7.5 mounts no mesh-config route: src/compose.rs:1440-1449 is a comment, routes.tsv names no
@@ -221,6 +239,7 @@ defs:
   listed:        "list = ok and list.kind = listed"
   listed_rows:   "list = ok and list.kind = listed and list.rows"
   setting_rows:  "list = ok and list.kind = listed and list.rows and section_open"
+  masked_row:    "list = ok and list.kind = listed and list.rows and section_open and list.masked"
   mesh_answered: "mesh = ok and mesh.kind = answered"
   mesh_drawn:    "list != pending and mesh_open"
 ```
@@ -256,9 +275,17 @@ instances:
   # One setting of an open section: its dotted key, its value, and who changed it ("Updated: {date} by {user}"; the
   # node sends `updated_by` and no time, gap `changed-at-not-sent`).
   - {id: setting, primitive: ItemRow, of: list, per: setting, present: setting_rows}
-  - {id: value, primitive: FieldRow, of: list, per: setting, present: setting_rows}
+  # The value: in clear when the setting is not masked or Show was pressed; else ******** (configValueShown,
+  # ConfigScreen.kt:441-442, :530-533; one tag for both, its text is the drawn one). A masked setting also carries the
+  # `mobile.config_sensitive` chip (:479-491).
+  - {id: value, primitive: FieldRow, of: list, per: setting, present: "setting_rows and (not list.masked or value_shown)", was: "txt_config_value_$tagKey"}
+  - {id: value_masked, primitive: FieldRow, of: list, per: setting, present: "masked_row and not value_shown"}
+  - {id: sensitive, primitive: FieldRow, of: list, per: setting, present: masked_row}
   - {id: changed_by, primitive: FieldRow, of: list, per: setting, present: setting_rows}
-  # The edit dialog: the key, and the value to write.
+  # The edit dialog: the key, and the value to write. For a masked setting the field is one line of dots until the
+  # dialog's Show (`masked_row and not edit_shown`, ConfigScreen.kt:583, :598-601): one field and one tag either way,
+  # and its text is never held by the automation surface while the setting is masked, shown or not
+  # (SensitiveInputs.mark, :563-566).
   - {id: edit_value, primitive: Field, var: edit_text, present: editing}
   # The change, confirmed (gap `edit-no-sheet`: the Kotlin's Save sends at once).
   - id: edit
@@ -316,10 +343,14 @@ acts:
   # Off while the list is out, and says why (gap `refresh-off-no-reason`).
   - {id: refresh, present: "not editing", enabled: "list != pending", reason: mobile.common_loading, effect: [{ask: list}]}
   - {id: section_toggle, per: section, present: "listed_rows and not editing", effect: [{toggle: section_open}], was: "item_config_section_$section"}
-  - {id: edit_open, per: setting, present: "setting_rows and not editing", effect: [{set: {editing: true, write_result: none}}], was: "btn_config_edit_$item"}
+  # Show / Hide on a masked setting's row (ConfigScreen.kt:494-505). It asks nothing.
+  - {id: value_reveal, per: setting, present: "masked_row and not editing", effect: [{toggle: value_shown}], was: "btn_config_reveal_$tagKey"}
+  - {id: edit_open, per: setting, present: "setting_rows and not editing", effect: [{set: {editing: true, write_result: none}}], was: "btn_config_edit_$tagKey"}
+  # Show / Hide in the edit dialog of a masked setting (:584-597).
+  - {id: edit_reveal, present: "editing and masked_row", effect: [{toggle: edit_shown}], was: btn_config_edit_reveal}
   - {id: edit_save, present: editing, effect: [{open: edit}], was: btn_config_dialog_save}
   - {id: edit_cancel, present: editing, effect: [{set: {editing: false}}], was: btn_config_dialog_cancel}
-  - {id: delete_open, per: setting, present: "setting_rows and not editing", effect: [{set: {write_result: none}}, {open: delete}], was: "btn_config_delete_$item"}
+  - {id: delete_open, per: setting, present: "setting_rows and not editing", effect: [{set: {write_result: none}}, {open: delete}], was: "btn_config_delete_$tagKey"}
   # The mesh plane's header folds and unfolds it; its Refresh asks the plane again.
   - {id: mesh_toggle, present: "list != pending and not editing", effect: [{toggle: mesh_open}], was: item_mesh_config_header}
   - {id: mesh_refresh, present: "list != pending and not editing", enabled: "mesh != pending", reason: mobile.common_loading, effect: [{ask: mesh}], was: btn_mesh_config_refresh}
@@ -335,7 +366,10 @@ its own state: the settings, none, a refusal by its id (not the owner's
 session, or a node with no owner), the node saying its own store did not read,
 or a bare 404 from a node without the route. The search and the chips narrow
 what is drawn and ask nothing. A section opens to its settings; each setting has
-Edit and Delete. Edit raises a dialog with the value; Save puts a change in
+Edit and Delete. A setting is masked when its key's name says it is a secret
+(this device's answer marks none, so the name decides): its value is drawn as
+`********` beside a "Sensitive" chip, and Show draws it until Hide; its edit
+field is dots until the dialog's own Show. Show asks nothing. Edit raises a dialog with the value; Save puts a change in
 front of the person, and the change is sent only from its confirm. Delete is
 sent only from its confirm. Either one, when the node refuses it, leaves a line
 with the refusal's id; when no answer comes, a line that says it is not known
@@ -431,9 +465,9 @@ source today, not observed on a node.
   open_while: 'testableClickable\("btn_config_back"\)'
 - id: list-answers-one-error
   card: 'each answer that is not a list is its own state: a refusal by its reason id (refused: config.not_owner, config.node_unowned), the node''s own store not read (unknown: config.store_unavailable, config.read_failed); only a reply that cannot be read is error'
-  code: 'listConfigs throws "API error: HTTP <status>" for every non-2xx without reading the body, so ReadFailure.of makes each one but a 404 Failed (a 404 is NotOnThisNode by the status in the message, whatever its body) and the screen draws "Couldn''t read this" for a refusal as for no answer'
+  code: 'listConfigs sends through configList, which throws "API error: HTTP <status>" for every non-2xx without reading the body, so ReadFailure.of makes each one but a 404 Failed (a 404 is NotOnThisNode by the status in the message, whatever its body) and the screen draws "Couldn''t read this" for a refusal as for no answer'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'client\.get\("\$host/v1/config"\)[\s\S]{0,400}throw RuntimeException\("API error: HTTP \$\{response\.status\.value\}"\)'
+  open_while: 'private suspend fun configList\([\s\S]{0,500}if \(!response\.status\.isSuccess\(\)\) \{\s*\n[^\n]*\n\s*throw RuntimeException\("API error: HTTP \$\{response\.status\.value\}"\)'
 - id: not-served-words
   card: 'a bare 404 on the list (the read `list` carries kind = not_served: a node without the route) is drawn as not on this device, in words that say this device does not have the setting list yet'
   code: 'ConfigScreen passes no notOnThisNode to ReadFailureBlock, so the default mobile.state_not_on_this_node is drawn: it says the screen belongs to an AI assistant and this device runs without one, which is false of the node''s own config'
@@ -441,7 +475,7 @@ source today, not observed on a node.
   open_while: 'tagPrefix = "config",\s*\n\s*\)'
 - id: reread-keeps-list
   card: 'a read in flight draws loading and nothing of the previous answer (L3)'
-  code: 'the progress affordance is drawn only while sections is empty, so Refresh, a write''s re-read and every opening after the first keep the previous list drawn, with no loading, until the answer'
+  code: 'the progress affordance is drawn only while sections is empty, so Refresh, a write''s re-read and every opening after the first keep the previous list drawn, with no loading, until the answer; a masked value Show revealed stays revealed through the re-read (ConfigItemRow''s remember(item.key) stays with the row)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
   open_while: 'if \(isLoading && configData\.sections\.isEmpty\(\)\)'
 - id: refresh-off-no-reason
@@ -522,17 +556,19 @@ source today, not observed on a node.
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the config list | `GET /v1/config` | **both** | live on CIRISServer (`/v1/config`) and CIRISAgent (`routes/config.py`) |
-| change one | `PUT /v1/config/{key}` | **both** | live |
-| delete one | `DELETE /v1/config/{key}` | **both** | live |
+| the config list | `GET /v1/config` | **this device** (CIRISServer `src/config_api.rs`) | live. CIRISAgent serves the same path (`routes/config.py`), but every route goes to the node, which answers this one itself and does not pass it on: the screen reads this device's settings whatever is attached, which is what it means (§7, host rule) |
+| change one | `PUT /v1/config/{key}` | **this device** | live |
+| delete one | `DELETE /v1/config/{key}` | **this device** | live |
+| whether a value is secret | `is_sensitive` on each row of `GET /v1/config` | CIRISServer | 0.6: pending (CIRISServer): the node's `ConfigEntry` has no such member (`src/graph_config.rs`). Meanwhile the client masks by the key's name (`configMasked`); a value the AI assistant flags keeps its flag |
+| the AI assistant's own settings (no screen) | `GET /v1/agent/config`, `GET` / `PUT /v1/agent/config/{key}` | CIRISAgent | pending (CIRISAgent 3.1): the alias the node passes on. No screen reads them: the AI assistant's settings are reached through their own cards (LLM, adapters, interface). The client's one door is `CIRISApiClient.configPath` (`getConfig`, `listAssistantConfigs`, `updateAssistantConfig`); until the alias is served the AI assistant answers 404 and those calls read and write `/v1/config`, this device's settings, not the AI assistant's |
 | the mesh plane | `GET /v1/mesh-config` | CIRISServer | 0.5.x live. 0.6: pending (CIRISServer): 0.7.5 mounts no `/v1/mesh-config` (only a comment, `src/compose.rs:1440-1449`), and CIRISAgent 3.0.13 serves none, so a with-AI node 404s too |
 | its history | `GET /v1/mesh-config/history` | CIRISServer | 0.5.x live. 0.6: pending (CIRISServer) |
 | durable form | `/v1/mesh-config/durable` | CIRISServer | 0.5.x live. 0.6: pending (CIRISServer) |
 | relief form | `/v1/mesh-config/relief` | CIRISServer | 0.5.x live. 0.6: pending (CIRISServer) |
 | a row's `cohort_scope` | `GET /v1/config` — **not sent per row** | CIRISServer | v0.7.5 places every config row at `self` by rule (`src/graph_config.rs:133-153`), so the scope is known and not drawn; a per-row envelope is still the ask (CIRISServer#660) and still blocks `row_config_scope` |
 
-This is one of only two cards in this area (with Logs) whose whole contract is
-served by both hosts.
+Both hosts serve `/v1/config`, but since 0.6.16 the app sends every route to
+the node, so this screen's contract is this device's alone.
 
 ## 4. Flow (how)
 
@@ -600,11 +636,12 @@ fold (CC 3.1.9.2) needs two, which the gate does not stand up.
    (`config_error`), no longer the search-miss sentence. But every non-2xx is
    drawn as that same failure, a refusal by its id included
    (`list-answers-one-error`), and a refused or failed change or delete draws
-   nothing at all (`write-outcome-not-drawn`, §2.1). **The screen masks a
-   value only when the node marks it sensitive**, and the node's list marks
-   none (v0.7.5 `ConfigEntry` has no `is_sensitive`), so every value is drawn
-   as sent (`auth.admin_key_ids` included). **Ask (CIRISServer):** whether to
-   mark the keys whose values the screen should mask.
+   nothing at all (`write-outcome-not-drawn`, §2.1). The node's list marks no
+   value sensitive (v0.7.5 `ConfigEntry` has no `is_sensitive`), so the screen
+   masks by the key's name (`configMasked`; `auth.admin_key_ids` is masked by
+   it) and draws Show beside a masked value. **Ask (CIRISServer):** whether to
+   mark the keys whose values the screen should mask; the name stays the
+   fallback for an answer with no mark.
 3. **CC conflict — the one substantive one.** This screen lets an owner change
    a `config:{scope}` value without showing that row's `cohort_scope`. CC
    3.4.5.1 makes that scope the difference between "your admin key ids stay on
@@ -621,7 +658,7 @@ fold (CC 3.1.9.2) needs two, which the gate does not stand up.
 4. **The categories are cosmetic.** `CONFIG_CATEGORIES` is a client-side
    list of seven labels (`adapters`, `services`, `security`, `database`,
    `limits`, `workflow`, `telemetry`) matched by key prefix, and only the
-   first three render (`ConfigScreen.kt:319`, `.take(3)`). They are not CC
+   first three render (`ConfigScreen.kt:337`, `.take(3)`). They are not CC
    `{scope}` values. Either map them onto the CC canonical scopes
    (`admission`, `replication`, `moderation`, `transport`, `load`) or stop
    calling them categories — a second vocabulary for the same thing is the
@@ -656,6 +693,18 @@ Transport into Config would lose the typing.
 **Still open**
 - No cohort envelope on `GET /v1/config`, and one PUT per key:
   `blocked_by: CIRISServer#660`.
+- No `is_sensitive` on this device's rows: pending (CIRISServer). The screen
+  masks a value whose key's name says secret (key, secret, token, password,
+  credential, auth, private, seed and the like; generous on purpose) and draws
+  Show beside it, so the owner reads it on purpose. `ConfigMaskingTest`.
+- **The AI assistant's raw settings have no screen**, and this card does not
+  add one. They are reached through their own cards (LLM, adapters,
+  interface). Every route goes to the node since 0.6.16, and the node answers
+  `/v1/config` itself, so a call that means the AI assistant's settings goes
+  through `CIRISApiClient.configPath` with `ConfigScope.ASSISTANT`:
+  `/v1/agent/config` (pending (CIRISAgent 3.1)), and this device's
+  `/v1/config` when the AI assistant answers 404 there (remembered until the
+  mode or the address changes) or there is none. `ConfigSourceTest`.
 - Error bodies differ (`{detail}` agent, `{error}` + `reason_id` node). On the node, which is all this screen reads, the list draws every refusal as a failed read and the writes draw none (§2.1 gaps `list-answers-one-error`, `write-outcome-not-drawn`).
 - **Host rule: This node › Config always edits THE NODE's
   config**, at the node URL, whatever the app is attached to. The agent's

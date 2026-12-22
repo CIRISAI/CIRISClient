@@ -900,7 +900,7 @@ fun CIRISApp(
                         // Exchange OAuth ID token for CIRIS access token using correct provider
                         val authResponse = apiClient.nativeAuth(idToken, null, provider)
                         val cirisToken = authResponse.access_token
-                        PlatformLogger.i(TAG, " Got CIRIS access token: ${cirisToken.take(8)}...${cirisToken.takeLast(4)}")
+                        PlatformLogger.i(TAG, " Got CIRIS access token (${cirisToken.length} chars)")
 
                         // Set the CIRIS token on the API client
                         apiClient.setAccessToken(cirisToken)
@@ -2294,7 +2294,7 @@ fun CIRISApp(
                             }
                         }
                         if (storedToken != null) {
-                            platformLog(TAG, "[INFO] Keeping this process's live session: ${storedToken.take(8)}...${storedToken.takeLast(4)}")
+                            platformLog(TAG, "[INFO] Keeping this process's live session (${storedToken.length} chars)")
                             startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_token_loaded"))
 
                             // Check token validity and refresh if needed
@@ -4505,7 +4505,7 @@ fun CIRISApp(
                         configViewModel.toggleSection(section)
                     },
                     onUpdateConfig = { key, value ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Config] Update config: $key=$value")
+                        PlatformLogger.i("CIRISApp", "[Screen.Config] Update config: $key (value not logged)")
                         configViewModel.updateConfig(key, value)
                     },
                     onDeleteConfig = { key ->
@@ -5284,7 +5284,7 @@ fun CIRISApp(
                                                         loginErrorMessage = LocalizationHelper.getString(ai.ciris.mobile.shared.auth.SIGNIN_NOT_LINKED_KEY)
                                                         return@launch
                                                     }
-                                                    platformLog(TAG, "[INFO] Got CIRIS access token: ${cirisToken.take(8)}...${cirisToken.takeLast(4)}")
+                                                    platformLog(TAG, "[INFO] Got CIRIS access token (${cirisToken.length} chars)")
 
                                                     // Set the token on the API client
                                                     apiClient.setAccessToken(cirisToken)
@@ -5623,7 +5623,7 @@ fun CIRISApp(
                                 // OAuth, no CIRIS services. A user reading his own log
                                 // reasonably concluded he had a CIRIS-services token he
                                 // had never signed up for.
-                                platformLog(TAG, "[INFO] Local sign-in session token: ${cirisToken.take(8)}...${cirisToken.takeLast(4)}")
+                                platformLog(TAG, "[INFO] Local sign-in session token (${cirisToken.length} chars)")
 
                                 // Set the token on the API client, and tell the host, whose own client
                                 // (purchases, the device attestation) otherwise keeps the session before it.

@@ -300,7 +300,7 @@ class ConfigViewModel(
                     editValue = config.editValue,
                     updatedAt = config.updatedAt ?: "Unknown",
                     updatedBy = config.updatedBy,
-                    isSensitive = config.isSensitive
+                    isSensitive = ai.ciris.mobile.shared.api.configMasked(config.key, config.isSensitive)
                 )
             )
         }
@@ -325,7 +325,8 @@ data class ConfigItemData(
     val displayValue: String,
     val updatedAt: String?,
     val updatedBy: String,
-    val isSensitive: Boolean,
+    /** The server's `is_sensitive`; null when it sent none (the node's answer), and the key's name decides. */
+    val isSensitive: Boolean?,
     /** The value as read, with its JSON type — so an edit writes the same type back (CSD-023). */
     val rawValue: kotlinx.serialization.json.JsonElement? = null,
     /** What the editor opens with: a list or a dict as JSON, so it can be written back as one. */
