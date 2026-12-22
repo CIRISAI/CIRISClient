@@ -1,4 +1,4 @@
-"""A first run that ends owned ends on the shell, not on Startup (client 0.6.19).
+"""A first run that ends owned ends on the shell, not on Startup (client 0.7.0).
 
 On Windows, macOS and Android the `end` still of a first run was taken on the startup screen ("LOADING SERVICES"):
 the plan's last step is Apply's own act or the node's answer, and the app was still on its way to the shell. iOS, which

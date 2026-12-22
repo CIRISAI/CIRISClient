@@ -168,7 +168,7 @@ def ai_answers(model: str) -> dict:
     through "Another provider" (`provider: other_provider`), its address, key and model typed. Any other provider has
     no way in through this app's form, and the run fails before any step (the engine records the part's error), by
     name, never by picking something else: the AI step stopping on a provider nobody asked for is what CIRISAgent's
-    0.6.19 runs did (OpenAI on phones, a local server on desktops)."""
+    0.7.0 runs did (OpenAI on phones, a local server on desktops)."""
     provider, _, mid = str(model or "").strip().partition(":")
     if provider in ("", "mock"):
         return {}
