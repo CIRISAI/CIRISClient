@@ -1,0 +1,156 @@
+{
+ "_note": "Written ONLY by `python3 packaging/gen_status_page.py --ingest-run <id>`, from that harness run's per-leg records (harness-records-platform-*). Each leg carries the sha256 of the record it was read from. A run that is no longer the latest result for any (platform, check) is dropped. Do not edit by hand: a pass here that no record backs is the one thing the status page must never show.",
+ "runs": [
+  {
+   "run": 50812987883,
+   "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+   "workflow": "Five-Platform Live QA (harness)",
+   "event": "schedule",
+   "commit": "b336d126778baec4175c642515a14ff3093f8479",
+   "date": "2026-12-21T13:38:09Z",
+   "spec": "five_platform",
+   "legs": {
+    "android": {
+     "record": "platform-android.json",
+     "record_sha256": "7fbfb689b72091d0d6bd98781e9ead053e5e5ca6eebe814b1ae6beed4e2b621d",
+     "verdict": "pass",
+     "started": "2026-12-21T13:55:35Z",
+     "client": "0.6.18",
+     "server": "v0.7.5",
+     "flows": {
+      "csd_008_notes_to_self": "pass",
+      "csd_037_devices_and_keys": "pass",
+      "csd_037_sign_out_from_me": "pass",
+      "csd_068_provision_accord_holder": "pass",
+      "csd_092_share_contact_code": "pass",
+      "csd_133_my_devices": "pass",
+      "people": "pass",
+      "csd_005_people": "pass",
+      "csd_006_receipt": "pass",
+      "csd_047_network_content": "pass",
+      "csd_110_two_person_chat": "pass"
+     },
+     "first_run": {
+      "verdict": "pass",
+      "cards": [
+       "CSD-083",
+       "CSD-147"
+      ]
+     }
+    },
+    "ios": {
+     "record": "platform-ios.json",
+     "record_sha256": "c54af28e80f8aea682b1e7c5b13f333c903acd1ef31aae56c2da2402e8d032bf",
+     "verdict": "pass",
+     "started": "2026-12-21T14:08:17Z",
+     "client": "0.6.18",
+     "server": "v0.7.5",
+     "flows": {
+      "csd_008_notes_to_self": "pass",
+      "csd_037_devices_and_keys": "pass",
+      "csd_037_sign_out_from_me": "pass",
+      "csd_068_provision_accord_holder": "pass",
+      "csd_092_share_contact_code": "pass",
+      "csd_133_my_devices": "pass",
+      "people": "pass",
+      "csd_005_people": "pass",
+      "csd_006_receipt": "pass",
+      "csd_047_network_content": "pass",
+      "csd_110_two_person_chat": "pass"
+     },
+     "first_run": {
+      "verdict": "pass",
+      "cards": [
+       "CSD-083",
+       "CSD-147"
+      ]
+     }
+    },
+    "linux": {
+     "record": "platform-linux.json",
+     "record_sha256": "51087b82a2218aa2e6a174ac58390f3a7c95213a376386bb9cfbc95725a7a6d4",
+     "verdict": "pass",
+     "started": "2026-12-21T13:51:05Z",
+     "client": "0.6.18",
+     "server": "v0.7.5",
+     "flows": {
+      "csd_008_notes_to_self": "pass",
+      "csd_037_devices_and_keys": "pass",
+      "csd_037_sign_out_from_me": "pass",
+      "csd_068_provision_accord_holder": "pass",
+      "csd_092_share_contact_code": "pass",
+      "csd_133_my_devices": "pass",
+      "people": "pass",
+      "csd_005_people": "pass",
+      "csd_006_receipt": "pass",
+      "csd_047_network_content": "pass",
+      "csd_110_two_person_chat": "pass"
+     },
+     "first_run": {
+      "verdict": "pass",
+      "cards": [
+       "CSD-083",
+       "CSD-147"
+      ]
+     }
+    },
+    "macos": {
+     "record": "platform-macos.json",
+     "record_sha256": "37657d8b9f4b9e35848889b5b657af2807fdc1a8c418c3b95c4cb599160acaab",
+     "verdict": "pass",
+     "started": "2026-12-21T13:56:12Z",
+     "client": "0.6.18",
+     "server": "v0.7.5",
+     "flows": {
+      "csd_008_notes_to_self": "pass",
+      "csd_037_devices_and_keys": "pass",
+      "csd_037_sign_out_from_me": "pass",
+      "csd_068_provision_accord_holder": "pass",
+      "csd_092_share_contact_code": "pass",
+      "csd_133_my_devices": "pass",
+      "people": "pass",
+      "csd_005_people": "pass",
+      "csd_006_receipt": "pass",
+      "csd_047_network_content": "pass",
+      "csd_110_two_person_chat": "pass"
+     },
+     "first_run": {
+      "verdict": "pass",
+      "cards": [
+       "CSD-083",
+       "CSD-147"
+      ]
+     }
+    },
+    "windows": {
+     "record": "platform-windows.json",
+     "record_sha256": "6d66a7dfd034d7973c983538d22def7fc36bead29f42f0230ae4fd5acfb4fdc5",
+     "verdict": "pass",
+     "started": "2026-12-21T13:51:11Z",
+     "client": "0.6.18",
+     "server": "v0.7.5",
+     "flows": {
+      "csd_008_notes_to_self": "pass",
+      "csd_037_devices_and_keys": "pass",
+      "csd_037_sign_out_from_me": "pass",
+      "csd_068_provision_accord_holder": "pass",
+      "csd_092_share_contact_code": "pass",
+      "csd_133_my_devices": "pass",
+      "people": "pass",
+      "csd_005_people": "pass",
+      "csd_006_receipt": "pass",
+      "csd_047_network_content": "pass",
+      "csd_110_two_person_chat": "pass"
+     },
+     "first_run": {
+      "verdict": "pass",
+      "cards": [
+       "CSD-083",
+       "CSD-147"
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

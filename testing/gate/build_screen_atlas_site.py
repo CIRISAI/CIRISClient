@@ -157,9 +157,11 @@ code{background:var(--bg);padding:1px 6px;border-radius:5px;font-size:12px}
        regeneration would silently drop the front door; it is emitted here so it
        survives. -->
   <a class="watch" href="circles.html" title="The plain-words explainer, animated (3¾ min)">▶ Watch the explainer</a>
-  <!-- The front page (docs/index.html) is CSD/5, the standard every screen here
-       is written in. It is a file of its own and this generator never writes it. -->
-  <a class="watch" href="index.html" title="CSD/5: how these screens are specified and checked">How these screens are specified</a>
+  <!-- CSD/5 (docs/csd5.html) is the standard every screen here is written in, and
+       the front page (docs/index.html) is the feature status page that
+       packaging/gen_status_page.py writes. This generator writes neither. -->
+  <a class="watch" href="csd5.html" title="CSD/5: how these screens are specified and checked">How these screens are specified</a>
+  <a class="watch" href="index.html" title="Each card: model-checked, cases with a test, and runs on five platforms">Feature status</a>
 </header>
 <div class="wrap">
   <nav><input type="search" id="q" placeholder="Filter screens…"><div id="tree"></div></nav>
@@ -516,8 +518,9 @@ def main() -> int:
         shutil.rmtree(shots_out)
     shutil.copytree(args.atlas / "shots", shots_out)
     (args.out / "atlas.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    # atlas.html, not index.html: the site's front page is the CSD/5 page, a
-    # hand-kept file (docs/index.html) this generator must never overwrite.
+    # atlas.html, not index.html: the site's front page is the feature status
+    # page (docs/index.html, packaging/gen_status_page.py), and CSD/5 is
+    # docs/csd5.html, kept by hand. This generator must never overwrite either.
     (args.out / "atlas.html").write_text(PAGE, encoding="utf-8")
 
     kept = len(list(shots_out.glob("*.png")))
