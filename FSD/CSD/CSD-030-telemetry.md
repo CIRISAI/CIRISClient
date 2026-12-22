@@ -194,9 +194,10 @@ local:
   signals:   {type: enum, values: [without_traces, with_traces, none], lives_while: "form != closed"}
   auth_type: {type: enum, values: [none, bearer, basic, header], lives_while: "form != closed"}
   # The credential (bearer token, user:password, or header value), drawn masked; never prefilled. Gone when the auth
-  # type is none (gap hidden-credential-sent: the code keeps and sends it).
+  # type is none: the form keeps what was typed in memory, but Save sends only what the chosen type's own fields show
+  # (exportAuthFor, models/TelemetryExport.kt), so under none no credential leaves the app.
   secret:    {type: text, lives_while: "form != closed and auth_type != none"}
-  # The custom header's name, for the header auth type only.
+  # The custom header's name, for the header auth type only; under any other type Save leaves it out (exportAuthFor).
   header:    {type: text, lives_while: "form != closed and auth_type = header"}
   interval:  {type: text, lives_while: "form != closed"}
   enabled:   {type: bool, init: true, lives_while: "form != closed"}
@@ -261,7 +262,8 @@ writes:
     observed_by: destinations
   # PUT /v1/telemetry/export/destinations/{destination_id} (telemetry_export.py:301-356; ADMIN), from the edit form.
   # Partial: only the members sent change (:327, exclude_unset), so a blank credential, which the client leaves out,
-  # keeps the stored one. Declined: 404 "Destination '<id>' not found" (:322-323), 422, 403, 401, the owner's stop.
+  # keeps the stored one, and so does a type of none, which the client also leaves it out for (gap
+  # none-on-edit-keeps-credential). Declined: 404 "Destination '<id>' not found" (:322-323), 422, 403, 401, the owner's stop.
   update:
     via: {verb: PUT, path: "/v1/telemetry/export/destinations/{destination_id}"}
     sends: [name, endpoint, format, signals, auth_type, secret, header, interval, enabled]
@@ -504,7 +506,12 @@ answered 403 and sees the refusal, not an empty list, and no +.
 
 *Adding or editing.* The form holds the name, the endpoint, the format, which
 signals, the credential type with the credential (masked) and, for a custom
-header, its name, the interval, and whether it is on. Save is off until the
+header, its name, the interval, and whether it is on. The credential and the
+header name are sent only while their fields are drawn: under None neither is
+sent, under Bearer or Basic the header name is not, whatever was typed before
+the type changed. On an edit, None leaves the credential out of the update
+rather than clearing it, so the destination keeps the one it had (gap
+`none-on-edit-keeps-credential`). Save is off until the
 name, endpoint and interval are filled and a signal is ticked, and says
 "Required" (`mobile.common_required`, the closest key the bundle holds; a
 sentence naming what is missing is wanted). Save opens the sheet, which states
@@ -596,7 +603,7 @@ entry in the same commit.
   card: 'Save opens a sheet that states where the destination sends, which signals (traces among them), how often, the credential''s kind, and that what it has pushed cannot be called back; the create or the update is sent from its confirm (CSD/5 L6, way_back none)'
   code: 'Save in ExportDestinationDialog sends the create or the update at the press, with no sheet'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
-  open_while: 'confirmButton = \{\s*TextButton\(\s*onClick = \{\s*onSave\('
+  open_while: 'confirmButton = \{\s*TextButton\(\s*onClick = \{(?:\s*//[^\n]*)*(?:\s*val \([^)\n]*\) = [\w.]*exportAuthFor\([^\n]*)?\s*onSave\('
 - id: enable-sent-without-confirm
   card: 'turning a destination on opens a sheet that states where it sends and what; the enable is sent from its confirm (CSD/5 L6, way_back none). Turning it off stays one step'
   code: 'the row''s Switch sends the PUT at a tap, on and off alike'
@@ -612,11 +619,11 @@ entry in the same commit.
   code: 'the row''s test IconButton sends the POST at the press'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
   open_while: 'IconButton\(onClick = onTest\)'
-- id: hidden-credential-sent
-  card: 'a credential, and a custom header''s name, are sent only while their field is drawn: switching the credential type to None drops the credential, and to any type but Header drops the header name (CSD/5 L12)'
-  code: 'the dialog keeps authValue and authHeader when the type changes and onSave sends any that is not blank (TelemetryScreen.kt ExportDestinationDialog, ExportDestinationCreate(... authValue = authValue.takeIf ..., authHeader = authHeader.takeIf ...)), so a token typed under Bearer and then hidden by choosing None still leaves this device with the save and is kept with the destination. While the type is none the scheduler and the test send no credential (telemetry_export_scheduler.py:199-210, telemetry_export.py:419-431), but it is kept, and a later edit to Bearer, Basic or Header with the credential left blank (as the edit form always opens) keeps it (the PUT is partial, :327), so the hidden token goes to the endpoint without being typed again. On edit the header name is prefilled from the destination, so it is sent under every type. The same partial PUT means choosing None on an edit never removes a stored credential: the client leaves auth_value out instead of sending it null, and only delete discards it'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
-  open_while: 'authValue = authValue\.takeIf \{ it\.isNotBlank\(\) \}'
+- id: none-on-edit-keeps-credential
+  card: 'saving an edit with the credential type None leaves the destination with no credential: the update sends auth_value as null, which the partial PUT applies (telemetry_export.py:327 keeps a member sent null), so what the form shows as no credential is no credential'
+  code: 'under None exportAuthFor gives the credential as null, and ExportDestinationUpdate''s authValue defaults to null, which the client''s JSON leaves out of the body (encodeDefaults off), so the PUT never names auth_value and the destination keeps the credential it had; only delete discards it. A later edit back to Bearer, Basic or Header with the field left blank (as the edit form opens) sends no credential either, and the kept one is used again'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/TelemetryExport.kt
+  open_while: '(?s)\A(?=.*data class ExportDestinationUpdate\((?:(?!\n\)|EncodeDefault).)*?@SerialName\("auth_value"\)\s*val authValue: String\? = null,)(?=.*AuthType\.NONE -> null to null)'
 - id: save-off-without-reason
   card: 'Save is off while the name, the endpoint or the interval is blank or no signal is ticked, and draws why (mobile.common_required; a sentence naming what is missing is wanted)'
   code: 'Save is disabled with no words, and isValid does not ask for the interval: a blank interval is sent as 60, which is not drawn'

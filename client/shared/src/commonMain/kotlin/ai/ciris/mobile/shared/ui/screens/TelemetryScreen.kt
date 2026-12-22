@@ -935,6 +935,9 @@ private fun ExportDestinationDialog(
         confirmButton = {
             TextButton(
                 onClick = {
+                    // Only what the chosen type's own fields show is sent (exportAuthFor): a credential left
+                    // in a hidden field after the type changed to None never leaves the app.
+                    val (sentValue, sentHeader) = ai.ciris.mobile.shared.models.exportAuthFor(authType, authValue, authHeader)
                     onSave(
                         ExportDestinationCreate(
                             name = name,
@@ -942,8 +945,8 @@ private fun ExportDestinationDialog(
                             format = format,
                             signals = signals,
                             authType = authType,
-                            authValue = authValue.takeIf { it.isNotBlank() },
-                            authHeader = authHeader.takeIf { it.isNotBlank() },
+                            authValue = sentValue,
+                            authHeader = sentHeader,
                             intervalSeconds = intervalSeconds.toIntOrNull() ?: 60,
                             enabled = enabled
                         )
