@@ -1,0 +1,303 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-028",
+ "surface": "graph_memory",
+ "registry_draft": 7,
+ "distinct_states": 912,
+ "context": [],
+ "locals": {
+  "filters_open": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "range": {
+   "type": "enum",
+   "values": [
+    "week",
+    "other"
+   ],
+   "lives_while": null
+  },
+  "telemetry": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "layout": {
+   "type": "enum",
+   "values": [
+    "cylinder",
+    "force",
+    "flat"
+   ],
+   "lives_while": null
+  },
+  "layout_open": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "settling": {
+   "type": "bool",
+   "lives_while": "layout = force"
+  },
+  "selected": {
+   "type": "bool",
+   "lives_while": "drawn"
+  }
+ },
+ "reads": {
+  "graph": {
+   "of": [
+    "range",
+    "telemetry"
+   ],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "declined",
+      "not_kept",
+      "unreadable"
+     ]
+    },
+    "rows": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "over": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "generated": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "graph.answer = listed or not graph.rows",
+    "graph.rows or not graph.over",
+    "graph.rows or not graph.generated"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/memory/timeline"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "listed": "graph = ok and graph.answer = listed",
+  "drawn": "graph = ok and graph.answer = listed and graph.rows"
+ },
+ "writes": {},
+ "drawn": [
+  {
+   "id": "memories",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "graph"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_graph_memory_memories",
+    "idle": "state_graph_memory_memories__idle",
+    "loading": "state_graph_memory_memories__loading",
+    "error": "state_graph_memory_memories__error",
+    "refused": "state_graph_memory_memories__refused",
+    "not_on_this_node": "state_graph_memory_memories__not_on_this_node",
+    "unknown": "state_graph_memory_memories__unknown",
+    "empty": "state_graph_memory_memories__empty",
+    "populated": "state_graph_memory_memories__populated"
+   },
+   "states": {
+    "idle": "graph = idle",
+    "loading": "graph = pending",
+    "error": "graph = failed",
+    "refused": "graph = ok and graph.answer = declined",
+    "not_on_this_node": "graph = ok and graph.answer = not_kept",
+    "unknown": "graph = ok and graph.answer = unreadable",
+    "empty": "listed and not graph.rows",
+    "populated": "drawn"
+   }
+  },
+  {
+   "id": "shape",
+   "primitive": "GraphView",
+   "bound_to": {
+    "read": "graph"
+   },
+   "per": null,
+   "present": "drawn",
+   "tags": {
+    "root": "canvas_graph_memory_shape"
+   }
+  },
+  {
+   "id": "memory_count",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "graph"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "stat_graph_memory_memory_count"
+   },
+   "shown": "listed",
+   "sent": null
+  },
+  {
+   "id": "link_count",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "graph"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "stat_graph_memory_link_count"
+   },
+   "shown": "listed",
+   "sent": null
+  },
+  {
+   "id": "by_scope",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "graph"
+   },
+   "per": "scope",
+   "present": "drawn",
+   "tags": {
+    "root": "stat_graph_memory_by_scope.<scope>"
+   },
+   "shown": "listed",
+   "sent": null
+  },
+  {
+   "id": "cut",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "graph"
+   },
+   "per": null,
+   "present": "drawn and graph.over",
+   "tags": {
+    "root": "txt_graph_memory_cut"
+   }
+  },
+  {
+   "id": "range",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "range"
+   },
+   "per": null,
+   "present": "filters_open",
+   "tags": {
+    "root": "opt_graph_memory_range.other"
+   }
+  },
+  {
+   "id": "telemetry",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "telemetry"
+   },
+   "per": null,
+   "present": "filters_open",
+   "tags": {
+    "root": "opt_graph_memory_telemetry.true"
+   }
+  },
+  {
+   "id": "layout",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "layout"
+   },
+   "per": null,
+   "present": "layout_open",
+   "tags": {
+    "root": "opt_graph_memory_layout.flat"
+   }
+  },
+  {
+   "id": "opened_type",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "graph"
+   },
+   "per": null,
+   "present": "selected and drawn",
+   "tags": {
+    "root": "chip_graph_memory_opened_type"
+   }
+  },
+  {
+   "id": "opened_scope",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "graph"
+   },
+   "per": null,
+   "present": "selected and drawn",
+   "tags": {
+    "root": "chip_graph_memory_opened_scope"
+   }
+  },
+  {
+   "id": "opened_id",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "graph"
+   },
+   "per": null,
+   "present": "selected and drawn",
+   "tags": {
+    "root": "txt_graph_memory_opened_id"
+   }
+  },
+  {
+   "id": "opened_words",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "graph"
+   },
+   "per": null,
+   "present": "selected and drawn",
+   "tags": {
+    "root": "txt_graph_memory_opened_words"
+   }
+  },
+  {
+   "id": "opened_changed",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "graph"
+   },
+   "per": null,
+   "present": "selected and drawn",
+   "tags": {
+    "root": "txt_graph_memory_opened_changed"
+   }
+  },
+  {
+   "id": "opened_origin",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "graph"
+   },
+   "per": null,
+   "present": "selected and drawn and graph.generated",
+   "tags": {
+    "root": "chip_graph_memory_opened_origin"
+   }
+  }
+ ]
+}

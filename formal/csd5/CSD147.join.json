@@ -592,7 +592,7 @@
   },
   "announce": {
    "family": "ownership:{relation}:{target_kind}:{version}",
-   "verb": "supersede",
+   "verb": "authorize",
    "scope": "federation",
    "confirm": true,
    "confirm_mode": "held",

@@ -17,17 +17,27 @@
   "CSD-015": 30,
   "CSD-016": 7,
   "CSD-020": 86,
+  "CSD-021": 54,
   "CSD-022": 24,
+  "CSD-023": 18,
   "CSD-024": 22,
   "CSD-025": 18,
   "CSD-026": 8,
   "CSD-027": 13,
+  "CSD-028": 2,
+  "CSD-031": 9,
+  "CSD-035": 15,
   "CSD-036": 20,
   "CSD-037": 9,
   "CSD-039": 33,
+  "CSD-040": 12,
+  "CSD-041": 65,
+  "CSD-043": 14,
   "CSD-044": 2,
   "CSD-045": 11,
   "CSD-048": 2,
+  "CSD-051": 9,
+  "CSD-052": 9,
   "CSD-053": 14,
   "CSD-065": 31,
   "CSD-066": 12,
@@ -51,6 +61,7 @@
   "CSD-107": 7,
   "CSD-109": 25,
   "CSD-110": 20,
+  "CSD-132": 14,
   "CSD-133": 4,
   "CSD-134": 25,
   "CSD-145": 5,
@@ -3125,6 +3136,514 @@
    "view_tags": []
   },
   {
+   "id": "CSD-021 config=ok",
+   "card": "CSD-021",
+   "member": "config",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_llm_settings_mode_line"
+   ]
+  },
+  {
+   "id": "CSD-021 config=failed",
+   "card": "CSD-021",
+   "member": "config",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 owner=ok",
+   "card": "CSD-021",
+   "member": "owner",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_llm_settings_switch_on",
+    "btn_llm_settings_switch_on__reason",
+    "txt_llm_settings_needs_provider_card"
+   ]
+  },
+  {
+   "id": "CSD-021 owner=failed",
+   "card": "CSD-021",
+   "member": "owner",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 hosted=ok",
+   "card": "CSD-021",
+   "member": "hosted",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_llm_settings_hosted_card_state",
+    "txt_llm_settings_switch_state"
+   ]
+  },
+  {
+   "id": "CSD-021 hosted=failed",
+   "card": "CSD-021",
+   "member": "hosted",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 adapters=ok",
+   "card": "CSD-021",
+   "member": "adapters",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 adapters=failed",
+   "card": "CSD-021",
+   "member": "adapters",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 bus=ok",
+   "card": "CSD-021",
+   "member": "bus",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_llm_settings_pick_strategy.<strategy>",
+    "txt_llm_settings_strategy_now"
+   ]
+  },
+  {
+   "id": "CSD-021 bus=failed",
+   "card": "CSD-021",
+   "member": "bus",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 providers=ok",
+   "card": "CSD-021",
+   "member": "providers",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 providers=failed",
+   "card": "CSD-021",
+   "member": "providers",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 capability=ok",
+   "card": "CSD-021",
+   "member": "capability",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_llm_settings_on_device_card",
+    "txt_llm_settings_on_device_start"
+   ]
+  },
+  {
+   "id": "CSD-021 capability=failed",
+   "card": "CSD-021",
+   "member": "capability",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 discovery=ok",
+   "card": "CSD-021",
+   "member": "discovery",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_llm_settings_on_device_start"
+   ]
+  },
+  {
+   "id": "CSD-021 discovery=failed",
+   "card": "CSD-021",
+   "member": "discovery",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 check=ok",
+   "card": "CSD-021",
+   "member": "check",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_llm_settings_auto_model",
+    "txt_llm_settings_check_result"
+   ]
+  },
+  {
+   "id": "CSD-021 check=failed",
+   "card": "CSD-021",
+   "member": "check",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_llm_settings_check_failed"
+   ]
+  },
+  {
+   "id": "CSD-021 reload_adapter=done",
+   "card": "CSD-021",
+   "member": "reload_adapter",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 reload_adapter=refused",
+   "card": "CSD-021",
+   "member": "reload_adapter",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 reload_adapter=failed",
+   "card": "CSD-021",
+   "member": "reload_adapter",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 remove_adapter=done",
+   "card": "CSD-021",
+   "member": "remove_adapter",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 remove_adapter=refused",
+   "card": "CSD-021",
+   "member": "remove_adapter",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 remove_adapter=failed",
+   "card": "CSD-021",
+   "member": "remove_adapter",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 remove_provider=done",
+   "card": "CSD-021",
+   "member": "remove_provider",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 remove_provider=refused",
+   "card": "CSD-021",
+   "member": "remove_provider",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 remove_provider=failed",
+   "card": "CSD-021",
+   "member": "remove_provider",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 hosted_off_card=done",
+   "card": "CSD-021",
+   "member": "hosted_off_card",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 hosted_off_card=refused",
+   "card": "CSD-021",
+   "member": "hosted_off_card",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 hosted_off_card=failed",
+   "card": "CSD-021",
+   "member": "hosted_off_card",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 hosted_off=done",
+   "card": "CSD-021",
+   "member": "hosted_off",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 hosted_off=refused",
+   "card": "CSD-021",
+   "member": "hosted_off",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 hosted_off=failed",
+   "card": "CSD-021",
+   "member": "hosted_off",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 hosted_on_card=done",
+   "card": "CSD-021",
+   "member": "hosted_on_card",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 hosted_on_card=refused",
+   "card": "CSD-021",
+   "member": "hosted_on_card",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 hosted_on_card=failed",
+   "card": "CSD-021",
+   "member": "hosted_on_card",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 hosted_on=done",
+   "card": "CSD-021",
+   "member": "hosted_on",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 hosted_on=refused",
+   "card": "CSD-021",
+   "member": "hosted_on",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 hosted_on=failed",
+   "card": "CSD-021",
+   "member": "hosted_on",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 set_strategy=done",
+   "card": "CSD-021",
+   "member": "set_strategy",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 set_strategy=refused",
+   "card": "CSD-021",
+   "member": "set_strategy",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 set_strategy=failed",
+   "card": "CSD-021",
+   "member": "set_strategy",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 reset_breaker=done",
+   "card": "CSD-021",
+   "member": "reset_breaker",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 reset_breaker=refused",
+   "card": "CSD-021",
+   "member": "reset_breaker",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 reset_breaker=failed",
+   "card": "CSD-021",
+   "member": "reset_breaker",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 set_priority=done",
+   "card": "CSD-021",
+   "member": "set_priority",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 set_priority=refused",
+   "card": "CSD-021",
+   "member": "set_priority",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 set_priority=failed",
+   "card": "CSD-021",
+   "member": "set_priority",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 add_cloud=done",
+   "card": "CSD-021",
+   "member": "add_cloud",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 add_cloud=refused",
+   "card": "CSD-021",
+   "member": "add_cloud",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 add_cloud=failed",
+   "card": "CSD-021",
+   "member": "add_cloud",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 add_server=done",
+   "card": "CSD-021",
+   "member": "add_server",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 add_server=refused",
+   "card": "CSD-021",
+   "member": "add_server",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-021 add_server=failed",
+   "card": "CSD-021",
+   "member": "add_server",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
    "id": "CSD-022 place_result=not_saved",
    "card": "CSD-022",
    "member": "place_result",
@@ -3351,6 +3870,172 @@
    "id": "CSD-022 rerun_setup=failed",
    "card": "CSD-022",
    "member": "rerun_setup",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-023 write_result=refused",
+   "card": "CSD-023",
+   "member": "write_result",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_config_write_refused"
+   ]
+  },
+  {
+   "id": "CSD-023 write_result=failed",
+   "card": "CSD-023",
+   "member": "write_result",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_config_write_not_known"
+   ]
+  },
+  {
+   "id": "CSD-023 list=ok",
+   "card": "CSD-023",
+   "member": "list",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-023 list=failed",
+   "card": "CSD-023",
+   "member": "list",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-023 mesh=ok",
+   "card": "CSD-023",
+   "member": "mesh",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-023 mesh=failed",
+   "card": "CSD-023",
+   "member": "mesh",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-023 list.kind=listed",
+   "card": "CSD-023",
+   "member": "list.kind",
+   "kind": "read",
+   "outcome": "listed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-023 list.kind=refused",
+   "card": "CSD-023",
+   "member": "list.kind",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-023 list.kind=unreadable",
+   "card": "CSD-023",
+   "member": "list.kind",
+   "kind": "read",
+   "outcome": "unreadable",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-023 list.kind=not_served",
+   "card": "CSD-023",
+   "member": "list.kind",
+   "kind": "read",
+   "outcome": "not_served",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-023 mesh.kind=answered",
+   "card": "CSD-023",
+   "member": "mesh.kind",
+   "kind": "read",
+   "outcome": "answered",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-023 mesh.kind=not_served",
+   "card": "CSD-023",
+   "member": "mesh.kind",
+   "kind": "read",
+   "outcome": "not_served",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-023 edit=done",
+   "card": "CSD-023",
+   "member": "edit",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-023 edit=refused",
+   "card": "CSD-023",
+   "member": "edit",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-023 edit=failed",
+   "card": "CSD-023",
+   "member": "edit",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-023 delete=done",
+   "card": "CSD-023",
+   "member": "delete",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-023 delete=refused",
+   "card": "CSD-023",
+   "member": "delete",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-023 delete=failed",
+   "card": "CSD-023",
+   "member": "delete",
    "kind": "write",
    "outcome": "failed",
    "confirm_before": true,
@@ -3934,6 +4619,242 @@
    "member": "results.answer",
    "kind": "read",
    "outcome": "unreadable",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-028 graph=ok",
+   "card": "CSD-028",
+   "member": "graph",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-028 graph=failed",
+   "card": "CSD-028",
+   "member": "graph",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-031 identity=ok",
+   "card": "CSD-031",
+   "member": "identity",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-031 identity=failed",
+   "card": "CSD-031",
+   "member": "identity",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-031 radio=ok",
+   "card": "CSD-031",
+   "member": "radio",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-031 radio=failed",
+   "card": "CSD-031",
+   "member": "radio",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-031 radio.answer=listed",
+   "card": "CSD-031",
+   "member": "radio.answer",
+   "kind": "read",
+   "outcome": "listed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-031 radio.answer=refused",
+   "card": "CSD-031",
+   "member": "radio.answer",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-031 apply=done",
+   "card": "CSD-031",
+   "member": "apply",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-031 apply=refused",
+   "card": "CSD-031",
+   "member": "apply",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-031 apply=failed",
+   "card": "CSD-031",
+   "member": "apply",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-035 owned=ok",
+   "card": "CSD-035",
+   "member": "owned",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-035 owned=failed",
+   "card": "CSD-035",
+   "member": "owned",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-035 pin=ok",
+   "card": "CSD-035",
+   "member": "pin",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "input_nodes_code_url"
+   ]
+  },
+  {
+   "id": "CSD-035 pin=failed",
+   "card": "CSD-035",
+   "member": "pin",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-035 owned.answer=listed",
+   "card": "CSD-035",
+   "member": "owned.answer",
+   "kind": "read",
+   "outcome": "listed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-035 owned.answer=refused",
+   "card": "CSD-035",
+   "member": "owned.answer",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-035 switch=done",
+   "card": "CSD-035",
+   "member": "switch",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-035 switch=refused",
+   "card": "CSD-035",
+   "member": "switch",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-035 switch=failed",
+   "card": "CSD-035",
+   "member": "switch",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-035 save_usb=done",
+   "card": "CSD-035",
+   "member": "save_usb",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-035 save_usb=refused",
+   "card": "CSD-035",
+   "member": "save_usb",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-035 save_usb=failed",
+   "card": "CSD-035",
+   "member": "save_usb",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-035 restore_usb=done",
+   "card": "CSD-035",
+   "member": "restore_usb",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-035 restore_usb=refused",
+   "card": "CSD-035",
+   "member": "restore_usb",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-035 restore_usb=failed",
+   "card": "CSD-035",
+   "member": "restore_usb",
+   "kind": "write",
+   "outcome": "failed",
    "confirm_before": false,
    "view_tags": []
   },
@@ -4539,6 +5460,843 @@
    ]
   },
   {
+   "id": "CSD-040 stats=ok",
+   "card": "CSD-040",
+   "member": "stats",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-040 stats=failed",
+   "card": "CSD-040",
+   "member": "stats",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-040 mode=ok",
+   "card": "CSD-040",
+   "member": "mode",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-040 mode=failed",
+   "card": "CSD-040",
+   "member": "mode",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-040 stats.answer=counted",
+   "card": "CSD-040",
+   "member": "stats.answer",
+   "kind": "read",
+   "outcome": "counted",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-040 stats.answer=refused",
+   "card": "CSD-040",
+   "member": "stats.answer",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-040 stats.answer=declined",
+   "card": "CSD-040",
+   "member": "stats.answer",
+   "kind": "read",
+   "outcome": "declined",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-040 mode.answer=measured",
+   "card": "CSD-040",
+   "member": "mode.answer",
+   "kind": "read",
+   "outcome": "measured",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-040 mode.answer=refused",
+   "card": "CSD-040",
+   "member": "mode.answer",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-040 mode.answer=declined",
+   "card": "CSD-040",
+   "member": "mode.answer",
+   "kind": "read",
+   "outcome": "declined",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-040 mode.answer=limited",
+   "card": "CSD-040",
+   "member": "mode.answer",
+   "kind": "read",
+   "outcome": "limited",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-040 mode.answer=not_here",
+   "card": "CSD-040",
+   "member": "mode.answer",
+   "kind": "read",
+   "outcome": "not_here",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 result=approved",
+   "card": "CSD-041",
+   "member": "result",
+   "kind": "write",
+   "outcome": "approved",
+   "confirm_before": null,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 result=rejected",
+   "card": "CSD-041",
+   "member": "result",
+   "kind": "write",
+   "outcome": "rejected",
+   "confirm_before": null,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 result=refused",
+   "card": "CSD-041",
+   "member": "result",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": null,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 result=unknown",
+   "card": "CSD-041",
+   "member": "result",
+   "kind": "write",
+   "outcome": "unknown",
+   "confirm_before": null,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 decision_result=declined",
+   "card": "CSD-041",
+   "member": "decision_result",
+   "kind": "write",
+   "outcome": "declined",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_wise_authority_decision_declined"
+   ]
+  },
+  {
+   "id": "CSD-041 decision_result=unknown",
+   "card": "CSD-041",
+   "member": "decision_result",
+   "kind": "write",
+   "outcome": "unknown",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_wise_authority_decision_unknown"
+   ]
+  },
+  {
+   "id": "CSD-041 alerts=ok",
+   "card": "CSD-041",
+   "member": "alerts",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_wise_authority_alerts_off"
+   ]
+  },
+  {
+   "id": "CSD-041 alerts=failed",
+   "card": "CSD-041",
+   "member": "alerts",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 status=ok",
+   "card": "CSD-041",
+   "member": "status",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_wise_authority_status_poll"
+   ]
+  },
+  {
+   "id": "CSD-041 status=failed",
+   "card": "CSD-041",
+   "member": "status",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_wise_authority_status_poll"
+   ]
+  },
+  {
+   "id": "CSD-041 deferrals=ok",
+   "card": "CSD-041",
+   "member": "deferrals",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_wise_authority_poll"
+   ]
+  },
+  {
+   "id": "CSD-041 deferrals=failed",
+   "card": "CSD-041",
+   "member": "deferrals",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_wise_authority_poll"
+   ]
+  },
+  {
+   "id": "CSD-041 proposals=ok",
+   "card": "CSD-041",
+   "member": "proposals",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 proposals=failed",
+   "card": "CSD-041",
+   "member": "proposals",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 budget=ok",
+   "card": "CSD-041",
+   "member": "budget",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_wise_authority_headroom"
+   ]
+  },
+  {
+   "id": "CSD-041 budget=failed",
+   "card": "CSD-041",
+   "member": "budget",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 status.answer=loaded",
+   "card": "CSD-041",
+   "member": "status.answer",
+   "kind": "read",
+   "outcome": "loaded",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 status.answer=refused",
+   "card": "CSD-041",
+   "member": "status.answer",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 status.answer=declined",
+   "card": "CSD-041",
+   "member": "status.answer",
+   "kind": "read",
+   "outcome": "declined",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 status.answer=limited",
+   "card": "CSD-041",
+   "member": "status.answer",
+   "kind": "read",
+   "outcome": "limited",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 status.answer=not_here",
+   "card": "CSD-041",
+   "member": "status.answer",
+   "kind": "read",
+   "outcome": "not_here",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 deferrals.answer=listed",
+   "card": "CSD-041",
+   "member": "deferrals.answer",
+   "kind": "read",
+   "outcome": "listed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 deferrals.answer=refused",
+   "card": "CSD-041",
+   "member": "deferrals.answer",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 deferrals.answer=declined",
+   "card": "CSD-041",
+   "member": "deferrals.answer",
+   "kind": "read",
+   "outcome": "declined",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 deferrals.answer=limited",
+   "card": "CSD-041",
+   "member": "deferrals.answer",
+   "kind": "read",
+   "outcome": "limited",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 deferrals.answer=not_here",
+   "card": "CSD-041",
+   "member": "deferrals.answer",
+   "kind": "read",
+   "outcome": "not_here",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 proposals.answer=listed",
+   "card": "CSD-041",
+   "member": "proposals.answer",
+   "kind": "read",
+   "outcome": "listed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 proposals.answer=refused",
+   "card": "CSD-041",
+   "member": "proposals.answer",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 proposals.answer=declined",
+   "card": "CSD-041",
+   "member": "proposals.answer",
+   "kind": "read",
+   "outcome": "declined",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 proposals.answer=limited",
+   "card": "CSD-041",
+   "member": "proposals.answer",
+   "kind": "read",
+   "outcome": "limited",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 proposals.answer=not_here",
+   "card": "CSD-041",
+   "member": "proposals.answer",
+   "kind": "read",
+   "outcome": "not_here",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 budget.answer=read",
+   "card": "CSD-041",
+   "member": "budget.answer",
+   "kind": "read",
+   "outcome": "read",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_wise_authority_headroom"
+   ]
+  },
+  {
+   "id": "CSD-041 budget.answer=gone",
+   "card": "CSD-041",
+   "member": "budget.answer",
+   "kind": "read",
+   "outcome": "gone",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 budget.answer=refused",
+   "card": "CSD-041",
+   "member": "budget.answer",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 budget.answer=declined",
+   "card": "CSD-041",
+   "member": "budget.answer",
+   "kind": "read",
+   "outcome": "declined",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 approve=done",
+   "card": "CSD-041",
+   "member": "approve",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 approve=refused",
+   "card": "CSD-041",
+   "member": "approve",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 approve=failed",
+   "card": "CSD-041",
+   "member": "approve",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 reject=done",
+   "card": "CSD-041",
+   "member": "reject",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 reject=refused",
+   "card": "CSD-041",
+   "member": "reject",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 reject=failed",
+   "card": "CSD-041",
+   "member": "reject",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 modify=done",
+   "card": "CSD-041",
+   "member": "modify",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 modify=refused",
+   "card": "CSD-041",
+   "member": "modify",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 modify=failed",
+   "card": "CSD-041",
+   "member": "modify",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 identity_approve=done",
+   "card": "CSD-041",
+   "member": "identity_approve",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 identity_approve=refused",
+   "card": "CSD-041",
+   "member": "identity_approve",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 identity_approve=failed",
+   "card": "CSD-041",
+   "member": "identity_approve",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 identity_reject=done",
+   "card": "CSD-041",
+   "member": "identity_reject",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 identity_reject=refused",
+   "card": "CSD-041",
+   "member": "identity_reject",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 identity_reject=failed",
+   "card": "CSD-041",
+   "member": "identity_reject",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 grant=done",
+   "card": "CSD-041",
+   "member": "grant",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 grant=refused",
+   "card": "CSD-041",
+   "member": "grant",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 grant=failed",
+   "card": "CSD-041",
+   "member": "grant",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 grant_start=done",
+   "card": "CSD-041",
+   "member": "grant_start",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 grant_start=refused",
+   "card": "CSD-041",
+   "member": "grant_start",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 grant_start=failed",
+   "card": "CSD-041",
+   "member": "grant_start",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 start=done",
+   "card": "CSD-041",
+   "member": "start",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 start=refused",
+   "card": "CSD-041",
+   "member": "start",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 start=failed",
+   "card": "CSD-041",
+   "member": "start",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 decline=done",
+   "card": "CSD-041",
+   "member": "decline",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 decline=refused",
+   "card": "CSD-041",
+   "member": "decline",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 decline=failed",
+   "card": "CSD-041",
+   "member": "decline",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 not_now=done",
+   "card": "CSD-041",
+   "member": "not_now",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 not_now=refused",
+   "card": "CSD-041",
+   "member": "not_now",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-041 not_now=failed",
+   "card": "CSD-041",
+   "member": "not_now",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-043 roster=ok",
+   "card": "CSD-043",
+   "member": "roster",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-043 roster=failed",
+   "card": "CSD-043",
+   "member": "roster",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-043 detail=ok",
+   "card": "CSD-043",
+   "member": "detail",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-043 detail=failed",
+   "card": "CSD-043",
+   "member": "detail",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-043 roster.answer=listed",
+   "card": "CSD-043",
+   "member": "roster.answer",
+   "kind": "read",
+   "outcome": "listed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-043 roster.answer=refused",
+   "card": "CSD-043",
+   "member": "roster.answer",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-043 roster.answer=declined",
+   "card": "CSD-043",
+   "member": "roster.answer",
+   "kind": "read",
+   "outcome": "declined",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-043 roster.answer=limited",
+   "card": "CSD-043",
+   "member": "roster.answer",
+   "kind": "read",
+   "outcome": "limited",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-043 roster.answer=not_here",
+   "card": "CSD-043",
+   "member": "roster.answer",
+   "kind": "read",
+   "outcome": "not_here",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-043 detail.answer=found",
+   "card": "CSD-043",
+   "member": "detail.answer",
+   "kind": "read",
+   "outcome": "found",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-043 detail.answer=refused",
+   "card": "CSD-043",
+   "member": "detail.answer",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-043 detail.answer=declined",
+   "card": "CSD-043",
+   "member": "detail.answer",
+   "kind": "read",
+   "outcome": "declined",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-043 detail.answer=limited",
+   "card": "CSD-043",
+   "member": "detail.answer",
+   "kind": "read",
+   "outcome": "limited",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-043 detail.answer=gone",
+   "card": "CSD-043",
+   "member": "detail.answer",
+   "kind": "read",
+   "outcome": "gone",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
    "id": "CSD-044 capacity=ok",
    "card": "CSD-044",
    "member": "capacity",
@@ -4680,6 +6438,177 @@
    "view_tags": [
     "btn_federation_interfaces_poll"
    ]
+  },
+  {
+   "id": "CSD-051 identity=ok",
+   "card": "CSD-051",
+   "member": "identity",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_layer_global_commons_read_aggregate"
+   ]
+  },
+  {
+   "id": "CSD-051 identity=failed",
+   "card": "CSD-051",
+   "member": "identity",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_layer_global_commons_read_aggregate"
+   ]
+  },
+  {
+   "id": "CSD-051 aggregate=ok",
+   "card": "CSD-051",
+   "member": "aggregate",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-051 aggregate=failed",
+   "card": "CSD-051",
+   "member": "aggregate",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-051 aggregate.kind=held",
+   "card": "CSD-051",
+   "member": "aggregate.kind",
+   "kind": "read",
+   "outcome": "held",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-051 aggregate.kind=initializing",
+   "card": "CSD-051",
+   "member": "aggregate.kind",
+   "kind": "read",
+   "outcome": "initializing",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-051 aggregate.kind=refused",
+   "card": "CSD-051",
+   "member": "aggregate.kind",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-051 aggregate.kind=declined",
+   "card": "CSD-051",
+   "member": "aggregate.kind",
+   "kind": "read",
+   "outcome": "declined",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-051 aggregate.kind=limited",
+   "card": "CSD-051",
+   "member": "aggregate.kind",
+   "kind": "read",
+   "outcome": "limited",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-052 verify=ok",
+   "card": "CSD-052",
+   "member": "verify",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_trust_poll"
+   ]
+  },
+  {
+   "id": "CSD-052 verify=failed",
+   "card": "CSD-052",
+   "member": "verify",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_trust_poll",
+    "btn_trust_retry"
+   ]
+  },
+  {
+   "id": "CSD-052 fabric=ok",
+   "card": "CSD-052",
+   "member": "fabric",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-052 fabric=failed",
+   "card": "CSD-052",
+   "member": "fabric",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-052 fabric.answer=listed",
+   "card": "CSD-052",
+   "member": "fabric.answer",
+   "kind": "read",
+   "outcome": "listed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-052 fabric.answer=refused",
+   "card": "CSD-052",
+   "member": "fabric.answer",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-052 fabric.answer=declined",
+   "card": "CSD-052",
+   "member": "fabric.answer",
+   "kind": "read",
+   "outcome": "declined",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-052 fabric.answer=limited",
+   "card": "CSD-052",
+   "member": "fabric.answer",
+   "kind": "read",
+   "outcome": "limited",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-052 fabric.answer=not_here",
+   "card": "CSD-052",
+   "member": "fabric.answer",
+   "kind": "read",
+   "outcome": "not_here",
+   "confirm_before": false,
+   "view_tags": []
   },
   {
    "id": "CSD-053 setup_result=answered",
@@ -9803,6 +11732,140 @@
    "id": "CSD-110 start=failed",
    "card": "CSD-110",
    "member": "start",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-132 label_result=refused",
+   "card": "CSD-132",
+   "member": "label_result",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_owned_agents_label_refusal"
+   ]
+  },
+  {
+   "id": "CSD-132 label_result=unknown",
+   "card": "CSD-132",
+   "member": "label_result",
+   "kind": "write",
+   "outcome": "unknown",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_owned_agents_label_unknown"
+   ]
+  },
+  {
+   "id": "CSD-132 announce_result=refused",
+   "card": "CSD-132",
+   "member": "announce_result",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": true,
+   "view_tags": [
+    "txt_owned_agents_announce_error"
+   ]
+  },
+  {
+   "id": "CSD-132 announce_result=unknown",
+   "card": "CSD-132",
+   "member": "announce_result",
+   "kind": "write",
+   "outcome": "unknown",
+   "confirm_before": true,
+   "view_tags": [
+    "txt_owned_agents_announce_unknown"
+   ]
+  },
+  {
+   "id": "CSD-132 owned=ok",
+   "card": "CSD-132",
+   "member": "owned",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-132 owned=failed",
+   "card": "CSD-132",
+   "member": "owned",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-132 roster=ok",
+   "card": "CSD-132",
+   "member": "roster",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-132 roster=failed",
+   "card": "CSD-132",
+   "member": "roster",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-132 label=done",
+   "card": "CSD-132",
+   "member": "label",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-132 label=refused",
+   "card": "CSD-132",
+   "member": "label",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-132 label=failed",
+   "card": "CSD-132",
+   "member": "label",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-132 announce=done",
+   "card": "CSD-132",
+   "member": "announce",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-132 announce=refused",
+   "card": "CSD-132",
+   "member": "announce",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-132 announce=failed",
+   "card": "CSD-132",
+   "member": "announce",
    "kind": "write",
    "outcome": "failed",
    "confirm_before": true,

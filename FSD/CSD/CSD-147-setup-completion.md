@@ -56,7 +56,7 @@ What the person can do here:
 | this device joins (`POST /v1/setup/add-device`) | none (no row) | none |
 | the claim | none (the cell does not widen at `self`) | `ownership` authorize, `self` |
 | the age answer | none | `age_self_declared` attest, `self` |
-| visible to the network (announce) | the answer HELD from Private, on and recommended, with its cost on screen (CC 4.5.13) | `ownership` supersede, `federation` |
+| visible to the network (announce) | the answer HELD from Private, on and recommended, with its cost on screen (CC 4.5.13) | `ownership` authorize, `federation`, beside the `self` binding (§3) |
 | be scored | none (`consent:state` attest at `self` does not widen) | `consent:state` attest, `self` |
 | share traces (capture) | none | `config:{scope}` attest, `self` |
 | the base link's approval | installing the template's app is the answer, held and signed after the claim (Eric 2026-12-05; §2.2) | `deferral:response:{outcome}` attest at `federation` from `self` |
@@ -242,8 +242,10 @@ writes:
              answers: [linked, not_served]}
   # POST /v1/self/age, at `self`, for an adult on the new-ID path. 0.6: 501 `self.age_awaits_persist` until CIRISPersist#1307 (gap `age-not-served`).
   record_age: {via: {verb: POST, path: /v1/self/age}, sends: [], row: {family: "age_self_declared:band:{band}:{version}", verb: attest, scope: self}, entered_at: self, confirm: false, in_flight: true, observed_by: age_seen}
-  # POST /v1/federation/announce: the owner binding re-stated at `federation`. Widens, so the cell confirms it: the answer held from Private.
-  announce: {via: {verb: POST, path: /v1/federation/announce}, sends: [visibility], row: {family: "ownership:{relation}:{target_kind}:{version}", verb: supersede, scope: federation}, entered_at: self, in_flight: true, observed_by: announce_seen,
+  # POST /v1/federation/announce: the owner signs a NEW owner binding (`delegates_to`) at `federation` and the `self` one stays
+  # (src/claim_remote.rs:1821 -> src/auth/ownership.rs:1584-1598, :1706-1725): an authorize, deliberately not a supersede.
+  # Widens (`by_scope`, `if_widens`), so the cell confirms it: the answer held from Private. Supersede or authorize: open, §3.
+  announce: {via: {verb: POST, path: /v1/federation/announce}, sends: [visibility], row: {family: "ownership:{relation}:{target_kind}:{version}", verb: authorize, scope: federation}, entered_at: self, in_flight: true, observed_by: announce_seen,
              confirm: held, confirmed_at: {instance: private_visibility, card: CSD-083, local: visibility, cost: private_visibility, after: {local: claim_result, value: done},
                                            ruling: "CC 4.5.13: the held-answer rule", preselected: {ruling: "Eric 2026-12-05, CC 4.5.13: visible starts on, its cost on screen", off_text: private_visibility}}}
   # POST /v1/setup/options with the owner session. It sets the node's options and puts no row of the CC families.
@@ -715,6 +717,20 @@ block says `confirm: step` with the signing act `run_anchor` and the item's line
 | share traces | `PUT /v1/config/traces.capture` | CIRISServer | live; the full contract is CSD-039's |
 | the assistant's setup | `POST /v1/setup/complete`, `GET /v1/setup/status` | CIRISAgent | live, not idempotent (CIRISAgent#1193); 0.6 answers 409 `owner_not_verifiable` until the owner binding is verifiable (unverified, CIRISAgent, provisional) |
 | the base link | `GET /v1/wa/deferrals`, `POST /v1/wa/deferrals/{id}/resolve` | CIRISAgent `routes/wa.py` | live |
+
+**Visible to the network is an authorize, and whether it should be a supersede is open.** The
+announce signs a NEW owner binding (`delegates_to`) at `federation` and leaves the `self` one
+standing (`promote_owner_binding_to_federation`, CIRISServer v0.7.5 `src/auth/ownership.rs:1584-1598`,
+`:1706-1725`, called from `src/claim_remote.rs:1821`); the source says it is deliberately not
+persist's `supersedes` widening, because a peer that never held the `self` row would then find the
+node owned by no one. So the card writes an authorize at `federation`, entered at `self`. The
+route's doc comment (`src/claim_remote.rs:1740-1741`, "from `cohort_scope: self` to `federation`")
+reads as a supersede, and this card said supersede until it was read against the code. The pinned
+cell confirms both verbs when they widen (authorize `widens: by_scope`, supersede
+`by_scope_change`, each `confirm: if_widens`), so the confirm in front of it, the answer held from
+Private, does not move. Whether widening an owner binding should supersede the `self` one rather
+than stand beside it is CIRISConstitution's owner's to say (CSD-132 §6, 3 records the same
+question for the per-node announce); until CC rules, this card follows the source.
 
 ## 4. QA
 
