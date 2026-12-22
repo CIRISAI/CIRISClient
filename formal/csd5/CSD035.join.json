@@ -1,0 +1,392 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-035",
+ "surface": "nodes",
+ "registry_draft": 7,
+ "distinct_states": 3750,
+ "context": [],
+ "locals": {
+  "view": {
+   "type": "enum",
+   "values": [
+    "graph",
+    "list"
+   ],
+   "lives_while": null
+  },
+  "code_open": {
+   "type": "bool",
+   "lives_while": "view = list"
+  },
+  "url_open": {
+   "type": "bool",
+   "lives_while": "view = list"
+  },
+  "code": {
+   "type": "text",
+   "lives_while": "view = list"
+  },
+  "url": {
+   "type": "text",
+   "lives_while": "view = list"
+  },
+  "editing": {
+   "type": "bool",
+   "lives_while": "view = list and row_drawn"
+  },
+  "selected": {
+   "type": "bool",
+   "lives_while": "view = graph and row_drawn"
+  },
+  "legend": {
+   "type": "bool",
+   "lives_while": "view = graph"
+  },
+  "active": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "removed": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "banner": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "notice": {
+   "type": "bool",
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "owned": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused"
+     ],
+     "keyed_on": "reason_id"
+    },
+    "owner": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "nodes": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "owned.answer = listed or not (owned.owner or owned.nodes)",
+    "owned.owner or not owned.nodes"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/setup/owned-nodes"
+   }
+  },
+  "pin": {
+   "of": [
+    "code"
+   ],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "pinned",
+      "mismatch",
+      "undecodable",
+      "no_address"
+     ]
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/federation/node-code"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "listed": "owned = ok and owned.answer = listed",
+  "unverified": "owned = failed or (owned = ok and owned.answer = refused)",
+  "row_drawn": "not removed and (unverified or (listed and owned.nodes))"
+ },
+ "writes": {
+  "switch": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "graph_switch",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_nodes_graph_switch.<node>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "view = graph and selected and not active",
+     "enabled": null,
+     "per": "node"
+    },
+    {
+     "id": "switch",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_nodes_switch.<node>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "view = list and row_drawn and not editing and not active",
+     "enabled": null,
+     "per": "node"
+    }
+   ],
+   "via": "local"
+  },
+  "save_usb": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "save_usb",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_nodes_save_usb"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "view = list",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "via": "local"
+  },
+  "restore_usb": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "restore_usb",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_nodes_restore_usb"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "view = list",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "via": "local"
+  }
+ },
+ "drawn": [
+  {
+   "id": "owned",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "owned"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_nodes_owned",
+    "idle": "state_nodes_owned__idle",
+    "loading": "state_nodes_owned__loading",
+    "error": "state_nodes_owned__error",
+    "refused": "state_nodes_owned__refused",
+    "empty": "state_nodes_owned__empty",
+    "populated": "state_nodes_owned__populated"
+   },
+   "states": {
+    "idle": "owned = idle",
+    "loading": "owned = pending",
+    "error": "owned = failed",
+    "refused": "owned = ok and owned.answer = refused",
+    "empty": "listed and not owned.nodes",
+    "populated": "listed and owned.nodes"
+   }
+  },
+  {
+   "id": "unverified",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "unverified",
+   "tags": {
+    "root": "txt_nodes_unverified"
+   }
+  },
+  {
+   "id": "mesh",
+   "primitive": "GraphView",
+   "bound_to": null,
+   "per": null,
+   "present": "view = graph",
+   "tags": {
+    "root": "canvas_nodes_mesh"
+   }
+  },
+  {
+   "id": "legend_panel",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "view = graph and legend",
+   "tags": {
+    "root": "card_nodes_legend_panel"
+   }
+  },
+  {
+   "id": "vertex_panel",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "view = graph and selected",
+   "tags": {
+    "root": "card_nodes_vertex_panel"
+   }
+  },
+  {
+   "id": "node",
+   "primitive": "ItemRow",
+   "bound_to": null,
+   "per": "node",
+   "present": "view = list and row_drawn",
+   "tags": {
+    "root": "row_nodes_node.<node>"
+   }
+  },
+  {
+   "id": "edit_name",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": "node",
+   "present": "view = list and row_drawn and editing",
+   "tags": {
+    "root": "input_nodes_edit_name.<node>"
+   }
+  },
+  {
+   "id": "banner",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "view = list and banner",
+   "tags": {
+    "root": "card_nodes_banner"
+   }
+  },
+  {
+   "id": "notice",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "view = list and notice",
+   "tags": {
+    "root": "card_nodes_notice"
+   }
+  },
+  {
+   "id": "code",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "code"
+   },
+   "per": null,
+   "present": "view = list and code_open",
+   "tags": {
+    "root": "input_nodes_code"
+   }
+  },
+  {
+   "id": "code_url",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "view = list and code_open and pin = ok and pin.answer = no_address",
+   "tags": {
+    "root": "input_nodes_code_url"
+   }
+  },
+  {
+   "id": "pin",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "pin"
+   },
+   "per": null,
+   "present": "view = list and code_open",
+   "tags": {
+    "root": "state_nodes_pin",
+    "idle": "state_nodes_pin__idle",
+    "loading": "state_nodes_pin__loading",
+    "error": "state_nodes_pin__error",
+    "refused": "state_nodes_pin__refused",
+    "populated": "state_nodes_pin__populated"
+   },
+   "states": {
+    "idle": "pin = idle",
+    "loading": "pin = pending",
+    "error": "pin = failed",
+    "refused": "pin = ok and pin.answer != pinned",
+    "populated": "pin = ok and pin.answer = pinned"
+   }
+  },
+  {
+   "id": "url_name",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "view = list and url_open",
+   "tags": {
+    "root": "input_nodes_url_name"
+   }
+  },
+  {
+   "id": "url",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "url"
+   },
+   "per": null,
+   "present": "view = list and url_open",
+   "tags": {
+    "root": "input_nodes_url"
+   }
+  }
+ ]
+}

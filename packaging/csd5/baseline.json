@@ -9,7 +9,6 @@
   "att": 4,
   "attachment": 2,
   "audit": 2,
-  "badge": 1,
   "banner": 15,
   "bar": 2,
   "billing": 1,
@@ -22,7 +21,7 @@
   "chk": 5,
   "class": 2,
   "communities": 5,
-  "community": 23,
+  "community": 17,
   "config": 3,
   "consent": 6,
   "contact": 13,
@@ -57,7 +56,7 @@
   "help": 1,
   "household": 20,
   "households": 3,
-  "identity": 27,
+  "identity": 26,
   "img": 2,
   "indicator": 3,
   "interact": 2,
@@ -100,8 +99,7 @@
   "services": 4,
   "sessions": 1,
   "settings": 2,
-  "shell": 9,
-  "sidebar": 1,
+  "shell": 3,
   "skill": 6,
   "skills": 2,
   "spinner": 10,
@@ -179,11 +177,19 @@
   "CSD-015": [],
   "CSD-016": [],
   "CSD-020": [],
+  "CSD-021": [
+   "write hosted_on",
+   "write hosted_on_card"
+  ],
   "CSD-022": [],
+  "CSD-023": [],
   "CSD-024": [],
   "CSD-025": [],
   "CSD-026": [],
   "CSD-027": [],
+  "CSD-028": [],
+  "CSD-031": [],
+  "CSD-035": [],
   "CSD-036": [
    "read agent_mode",
    "read aggregate",
@@ -203,12 +209,23 @@
    "write reset",
    "write wipe"
   ],
+  "CSD-040": [],
+  "CSD-041": [
+   "read budget",
+   "write grant",
+   "write grant_start"
+  ],
+  "CSD-043": [],
   "CSD-044": [],
   "CSD-045": [
    "read standings",
    "write act"
   ],
   "CSD-048": [],
+  "CSD-051": [],
+  "CSD-052": [
+   "read verify"
+  ],
   "CSD-053": [
    "read nodes",
    "write revoke",
@@ -255,6 +272,7 @@
   "CSD-107": [],
   "CSD-109": [],
   "CSD-110": [],
+  "CSD-132": [],
   "CSD-133": [],
   "CSD-134": [
    "read access",
@@ -271,6 +289,17 @@
  "unclaimed_tags": {
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AdapterWizardDialog.kt": [
    "btn_submit_manual_url"
+  ],
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/LocalLlmDiscovery.kt": [
+   "btn_start_local_server",
+   "card_start_local_server"
+  ],
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/PendingApprovalsCard.kt": [
+   "chk_over_grant_confirm",
+   "row_over_grant",
+   "txt_budget_unsupported",
+   "txt_budget_validation_error",
+   "txt_over_grant_ratio"
   ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/SkillStudioCards.kt": [
    "item_env_var_$index"
@@ -638,6 +667,18 @@
    "invitation_answer_decline_note",
    "sheet_invitation_answer_decline"
   ],
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt": [
+   "${LLM_ON_DEVICE_NOT_YET_TAG}.$key",
+   "btn_back",
+   "btn_cancel_disable_ciris",
+   "btn_confirm_disable_ciris",
+   "btn_save_settings",
+   "input_api_key",
+   "input_base_url",
+   "input_llm_model",
+   "input_llm_provider",
+   "menu_provider_$key"
+  ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageConsentScreen.kt": [
    "btn_consent_revoke_cancel",
    "btn_consent_revoke_confirm",
@@ -656,6 +697,9 @@
   ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MyDevicesScreen.kt": [
    "btn_identity_release_${node.keyId}"
+  ],
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/OwnedAgentsScreen.kt": [
+   "btn_owned_agent_release_${node.keyId}"
   ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt": [
    "banner_reader_decision_recorded",
@@ -716,7 +760,6 @@
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt": [
    "btn_back",
    "btn_copy_attestation_logs",
-   "btn_learn_more",
    "btn_mode_cancel",
    "btn_mode_confirm",
    "btn_refresh_attestation",
@@ -729,6 +772,9 @@
   ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VizSettingsScreen.kt": [
    "btn_back"
+  ],
+  "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/WiseAuthorityScreen.kt": [
+   "btn_wa_back"
   ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/ConstitutionalScreen.kt": [
    "btn_open_accord_ceremony",

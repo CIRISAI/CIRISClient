@@ -1,0 +1,308 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-040",
+ "surface": "storage",
+ "registry_draft": 7,
+ "distinct_states": 64,
+ "context": [],
+ "locals": {},
+ "reads": {
+  "stats": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "counted",
+      "refused",
+      "declined"
+     ],
+     "keyed_on": "reason_id"
+    },
+    "holds": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "typed": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "dated": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "stats.answer = counted or not (stats.holds or stats.typed or stats.dated)",
+    "stats.holds or not (stats.typed or stats.dated)"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/memory/stats"
+   }
+  },
+  "mode": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "measured",
+      "refused",
+      "declined",
+      "limited",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/system/agent-mode"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "counted": "stats = ok and stats.answer = counted",
+  "held": "stats = ok and stats.answer = counted and stats.holds",
+  "measured": "mode = ok and mode.answer = measured"
+ },
+ "writes": {},
+ "drawn": [
+  {
+   "id": "page",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_storage_page"
+   }
+  },
+  {
+   "id": "store",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "stats"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_storage_store",
+    "idle": "state_storage_store__idle",
+    "loading": "state_storage_store__loading",
+    "error": "state_storage_store__error",
+    "refused": "state_storage_store__refused",
+    "empty": "state_storage_store__empty",
+    "populated": "state_storage_store__populated"
+   },
+   "states": {
+    "idle": "stats = idle",
+    "loading": "stats = pending",
+    "error": "stats = failed",
+    "refused": "stats = ok and stats.answer in [refused, declined]",
+    "empty": "counted and not stats.holds",
+    "populated": "held"
+   }
+  },
+  {
+   "id": "graph",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "stats"
+   },
+   "per": null,
+   "present": "held",
+   "tags": {
+    "root": "card_storage_graph"
+   }
+  },
+  {
+   "id": "total_nodes",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "stats"
+   },
+   "per": null,
+   "present": "held",
+   "tags": {
+    "root": "stat_storage_total_nodes"
+   },
+   "shown": "held",
+   "sent": null
+  },
+  {
+   "id": "recent_nodes",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "stats"
+   },
+   "per": null,
+   "present": "held",
+   "tags": {
+    "root": "stat_storage_recent_nodes"
+   },
+   "shown": "held",
+   "sent": null
+  },
+  {
+   "id": "oldest",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "stats"
+   },
+   "per": null,
+   "present": "held and stats.dated",
+   "tags": {
+    "root": "txt_storage_oldest"
+   }
+  },
+  {
+   "id": "newest",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "stats"
+   },
+   "per": null,
+   "present": "held and stats.dated",
+   "tags": {
+    "root": "txt_storage_newest"
+   }
+  },
+  {
+   "id": "dates_heuristic",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "stats"
+   },
+   "per": null,
+   "present": "held",
+   "tags": {
+    "root": "txt_storage_dates_heuristic"
+   }
+  },
+  {
+   "id": "by_type",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "stats"
+   },
+   "per": null,
+   "present": "held and stats.typed",
+   "tags": {
+    "root": "card_storage_by_type"
+   }
+  },
+  {
+   "id": "node_type",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "stats"
+   },
+   "per": "node_type",
+   "present": "held and stats.typed",
+   "tags": {
+    "root": "stat_storage_node_type.<node_type>"
+   },
+   "shown": "held and stats.typed",
+   "sent": null
+  },
+  {
+   "id": "by_scope",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "stats"
+   },
+   "per": null,
+   "present": "held",
+   "tags": {
+    "root": "card_storage_by_scope"
+   }
+  },
+  {
+   "id": "graph_scope",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "stats"
+   },
+   "per": "graph_scope",
+   "present": "held",
+   "tags": {
+    "root": "stat_storage_graph_scope.<graph_scope>"
+   },
+   "shown": "held",
+   "sent": null
+  },
+  {
+   "id": "disk_read",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "mode"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_storage_disk_read",
+    "idle": "state_storage_disk_read__idle",
+    "loading": "state_storage_disk_read__loading",
+    "error": "state_storage_disk_read__error",
+    "refused": "state_storage_disk_read__refused",
+    "not_on_this_node": "state_storage_disk_read__not_on_this_node",
+    "populated": "state_storage_disk_read__populated"
+   },
+   "states": {
+    "idle": "mode = idle",
+    "loading": "mode = pending",
+    "error": "mode = failed",
+    "refused": "mode = ok and mode.answer in [refused, declined, limited]",
+    "not_on_this_node": "mode = ok and mode.answer = not_here",
+    "populated": "measured"
+   }
+  },
+  {
+   "id": "disk",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "mode"
+   },
+   "per": null,
+   "present": "measured",
+   "tags": {
+    "root": "card_storage_disk"
+   }
+  },
+  {
+   "id": "data_dir",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "mode"
+   },
+   "per": null,
+   "present": "measured",
+   "tags": {
+    "root": "txt_storage_data_dir"
+   }
+  },
+  {
+   "id": "available",
+   "primitive": "Metric",
+   "bound_to": {
+    "read": "mode"
+   },
+   "per": null,
+   "present": "measured",
+   "tags": {
+    "root": "stat_storage_available"
+   },
+   "shown": "measured",
+   "sent": null
+  }
+ ]
+}

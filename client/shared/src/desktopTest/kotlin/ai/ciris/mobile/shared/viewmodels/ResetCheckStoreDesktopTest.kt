@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
  * On a desktop `SecureStorage.saveApiKey` / `getApiKey` are the AI key: they read and rewrite the key's line in
  * the home's `.env`, under whatever name they are given. The record was first kept through them, so the start's
  * check read the AI key as its record, did not recognise it, and wrote the line back empty: a person's key was
- * cleared a few seconds after setup (the 0.6.19 pair run's live-provider leg; no release carried it). These
+ * cleared a few seconds after setup (the 0.7.0 pair run's live-provider leg; no release carried it). These
  * tests run the real desktop store on a throwaway home and Preferences node.
  */
 class ResetCheckStoreDesktopTest {

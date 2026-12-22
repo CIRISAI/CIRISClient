@@ -32,7 +32,6 @@ POST	/v1/auth/device/code	agent	the node's agent auth surface (device flow); no 
 POST	/v1/auth/device/token	agent	the node's agent auth surface (device flow); no person-facing screen calls it
 POST	/v1/auth/owner/challenge	agent	the node's agent auth surface (owner sign-in); no person-facing screen calls it
 POST	/v1/auth/owner/login	agent	the node's agent auth surface (owner sign-in); no person-facing screen calls it
-POST	/v1/config	operator	operator config write on the node; the client writes /v1/config/{key} (PUT)
 GET	/v1/federation/allegiance	operator	operator federation read; no client screen
 GET	/v1/federation/people/{}/nodes	operator	operator federation read; no client screen
 GET	/v1/federation/self-transport-destination	operator	operator federation read; no client screen

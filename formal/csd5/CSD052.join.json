@@ -1,0 +1,252 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-052",
+ "surface": "trust",
+ "registry_draft": 7,
+ "distinct_states": 4130,
+ "context": [
+  "mode"
+ ],
+ "locals": {
+  "tier_open": {
+   "type": "bool",
+   "lives_while": "verify = ok"
+  },
+  "log_open": {
+   "type": "bool",
+   "lives_while": "verify = ok"
+  }
+ },
+ "reads": {
+  "verify": {
+   "of": [],
+   "carries": {
+    "attempted": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "diagnostics": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "hosts_unreachable": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "hosts_disagree": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "disk_mismatch": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "registry_mismatch": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": []
+  },
+  "fabric": {
+   "of": [],
+   "carries": {
+    "answer": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "refused",
+      "declined",
+      "limited",
+      "not_here"
+     ],
+     "keyed_on": "kind",
+     "served_by": "agent"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/system/fabric"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "answered": "verify = ok",
+  "fabric_listed": "verify = ok and fabric = ok and fabric.answer = listed"
+ },
+ "writes": {},
+ "drawn": [
+  {
+   "id": "ladder",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "verify"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_trust_ladder",
+    "idle": "state_trust_ladder__idle",
+    "loading": "state_trust_ladder__loading",
+    "error": "state_trust_ladder__error",
+    "populated": "state_trust_ladder__populated"
+   },
+   "states": {
+    "idle": "verify = idle",
+    "loading": "verify = pending",
+    "error": "verify = failed",
+    "populated": "answered"
+   }
+  },
+  {
+   "id": "summary",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "verify"
+   },
+   "per": null,
+   "present": "answered",
+   "tags": {
+    "root": "card_trust_summary"
+   }
+  },
+  {
+   "id": "level",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "verify"
+   },
+   "per": null,
+   "present": "answered",
+   "tags": {
+    "root": "txt_trust_level"
+   }
+  },
+  {
+   "id": "not_attempted",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "verify"
+   },
+   "per": null,
+   "present": "answered and not verify.attempted",
+   "tags": {
+    "root": "txt_trust_not_attempted"
+   }
+  },
+  {
+   "id": "tier",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "verify"
+   },
+   "per": "tier",
+   "present": "answered",
+   "tags": {
+    "root": "row_trust_tier.<tier>"
+   }
+  },
+  {
+   "id": "tier_verdict",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "verify"
+   },
+   "per": "tier",
+   "present": "answered",
+   "tags": {
+    "root": "chip_trust_tier_verdict.<tier>"
+   }
+  },
+  {
+   "id": "tier_detail",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "verify"
+   },
+   "per": "tier",
+   "present": "answered and tier_open",
+   "tags": {
+    "root": "txt_trust_tier_detail.<tier>"
+   }
+  },
+  {
+   "id": "hosts_unreachable",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "verify"
+   },
+   "per": null,
+   "present": "answered and tier_open and verify.hosts_unreachable",
+   "tags": {
+    "root": "txt_trust_hosts_unreachable"
+   }
+  },
+  {
+   "id": "hosts_disagree",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "verify"
+   },
+   "per": null,
+   "present": "answered and tier_open and verify.hosts_disagree",
+   "tags": {
+    "root": "txt_trust_hosts_disagree"
+   }
+  },
+  {
+   "id": "log",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "verify"
+   },
+   "per": null,
+   "present": "answered",
+   "tags": {
+    "root": "card_trust_log"
+   }
+  },
+  {
+   "id": "log_text",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "verify"
+   },
+   "per": null,
+   "present": "answered and log_open",
+   "tags": {
+    "root": "txt_trust_log_text"
+   }
+  },
+  {
+   "id": "fabric",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "fabric"
+   },
+   "per": null,
+   "present": "fabric_listed",
+   "tags": {
+    "root": "card_trust_fabric"
+   }
+  },
+  {
+   "id": "component",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "fabric"
+   },
+   "per": "component",
+   "present": "fabric_listed",
+   "tags": {
+    "root": "row_trust_component.<component>"
+   }
+  }
+ ]
+}
