@@ -191,14 +191,27 @@ third fact follows it (`ownerFact`):
 | does not | "Your owner session on this device. This device does this itself; nothing is signed as you, and it cannot be undone." | the same |
 
 "No owner until somebody claims it" is the rule, and it is not said to a person
-about a node without the feature. When the signing fails the node clears nothing
-and refuses with its reason: the page says "This device refused, so nothing was
-erased." with that reason beside the two buttons (`txt_data_act_refused`), nothing
-restarts, and no check after a restart is due. A hosted device that does not
-hold the owner's key erases the data and does not end the ownership; its answer
-will say so with a reason id the server has not named yet. The place for that
-line is there (`ActOutcome.noteKey`, drawn as `data_act_leftover_note`) and
-nothing fills it. **Pending (CIRISServer).**
+about a node without the feature.
+
+**What the 0.7.7 answer adds: pending (CIRISServer).** Read by member and by id,
+never by a version. The sentences for the ids come in their own change: a reason
+is worded under its own id, a place under `mobile.data_left_<id>`.
+
+| the answer | what the page does |
+|---|---|
+| a refusal, `system_data.ownership_end_failed`: the end of the ownership could not be signed, so nothing was erased | as any refusal of the two acts: "This device refused, so nothing was erased." with its reason beside the two buttons (`txt_data_act_refused`). Nothing restarts, and no check after a restart is due |
+| done, with `system_data.ownership_not_ended`: a hosted device that does not hold the owner's key erased the data and did not end the ownership | one more line in the sheet before the restart, the sentence of that id (`data_act_leftover_note`). It is never drawn as a failure of the erase |
+| `data.not_removed_places: [{id}]` with ids in it | the sheet before the restart says "Your CIRIS data was erased" and lists them, and the check after the restart says them again |
+| the member is empty | nothing stayed, and nothing is said |
+| the member is absent (every node up to 0.7.6) | that is not "nothing stayed": the notes under each name and in the confirm are what is said, as today |
+
+The places: `assistant_signing_secret`, `assistant_keys` and
+`assistant_folder_not_checked` can mean that a key or a secret remains, and
+`assistant_debug_recording` holds conversations, so these four
+come first, under "Needs your attention". `imported_skills` and `skill_drafts`
+follow. An id with no sentence is "Something else is still on this device.": an
+id is never shown raw and never dropped. Nothing the client says after the act
+is "everything was erased".
 
 ## 2. Surface (what)
 

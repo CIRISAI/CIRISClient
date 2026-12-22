@@ -155,7 +155,7 @@ class StartOverOrEraseRulesTest {
         assertTrue(drawnRefusal(v).startsWith("This device refused, so nothing was erased."))
     }
 
-    // ── The page while an act runs, and the answer's spare line ──────────────
+    // ── The page while an act runs ───────────────────────────────────────────
 
     @Test
     fun whileOneRunsNeitherCanBePressedAndItsOwnNameIsUsed() {
@@ -176,21 +176,145 @@ class StartOverOrEraseRulesTest {
         }
     }
 
+    // ── What the answer says stayed (CIRISServer 0.7.7) ──────────────────────
+
+    private fun <T> outcome(o: ActOutcome, read: () -> T): T {
+        FirstRunKit.registered.clear()
+        return FirstRunKit.Scene(500, 900, 1f) { FirstRunKit.Themed { ActOutcomeSheet(o) {} } }.use { s -> s.frames(60); read() }
+    }
+
+    private fun erased(places: List<String> = emptyList(), ownershipKept: Boolean = false) =
+        ActOutcome(UnknownActKind.WIPE_KEY, ActOutcomeState.STAYED, emptyList(), "d", places = places, ownershipKept = ownershipKept)
+
+    private fun vmErasing(store: MemoryStore, wipe: WipeSigningKeyResult) = DataManagementViewModel(
+        noNode("sess:test"), SecureStorage(), EnvFileUpdater(home),
+        readLensIdentifier = { LensIdentifierData("abcdef0123456789", "a", false, null, null, 0, null) },
+        readAccordSettings = { throw RuntimeException("no accord") },
+        readNodeKeyId = { "k-1" },
+        deleteStoredToken = { Result.success(Unit) },
+        callWipeSigningKey = { wipe },
+        readSetupRequired = { true },
+        resetCheckOverride = ResetCheck(store) { false },
+    ).also { made += it }
+
+    private val general = "Something else is still on this device."
+
+    /** What the bundle says for [key], or [otherwise]: the server's 0.7.7 sentences arrive in their own change. */
+    private fun worded(key: String, otherwise: String) = FirstRunKit.english.getString(key).takeIf { it != key } ?: otherwise
+
     @Test
-    fun theAnswerHasRoomForOneMoreLineAndDrawsNoneUntilItIsGiven() {
-        fun note(key: String?): String? {
-            FirstRunKit.registered.clear()
-            FirstRunKit.Scene(500, 800, 1f) {
-                FirstRunKit.Themed {
-                    ActOutcomeSheet(ActOutcome(UnknownActKind.WIPE_KEY, ActOutcomeState.STAYED, listOf("x"), "d", noteKey = key)) {}
-                }
-            }.use { s ->
-                s.frames(60)
-                return FirstRunKit.registered["data_act_leftover_note"]?.text
+    fun aKeyThatMayRemainIsSaidFirstAndMarkedAndNoIdIsShownRawOrDropped() {
+        val ids = listOf("imported_skills", "skill_drafts", "assistant_keys", "assistant_signing_secret", "assistant_folder_not_checked", "assistant_debug_recording", "a_place_from_later")
+        assertEquals(listOf(true, true, true, true, false, false, false), placesSaid(ids).map { it.attention }, "a key, a secret or a conversation first")
+        assertEquals(
+            setOf("mobile.data_left_imported_skills", "mobile.data_left_skill_drafts", "mobile.data_left_assistant_keys",
+                "mobile.data_left_assistant_signing_secret", "mobile.data_left_assistant_folder_not_checked",
+                "mobile.data_left_assistant_debug_recording", "mobile.data_left_a_place_from_later"),
+            placesSaid(ids).map { it.key }.toSet(), "each asked for by its id, none dropped",
+        )
+        outcome(erased(ids)) {
+            assertEquals("Your CIRIS data was erased", text("sheet_data_act_leftover"))
+            listOf("assistant_keys", "assistant_signing_secret", "assistant_folder_not_checked", "assistant_debug_recording").forEach {
+                assertTrue(text("data_act_leftover_fact_1").contains(worded("mobile.data_left_$it", general)), it)
             }
+            val rest = text("data_act_leftover_fact_2")
+            assertTrue(rest.contains(worded("mobile.data_left_imported_skills", general)), rest)
+            assertTrue(rest.contains(general), "an id with no words is said in general: $rest")
+            val all = FirstRunKit.registered.values.mapNotNull { it.text }
+            ids.forEach { id -> assertFalse(all.any { it.contains(id) }, "raw: $id") }
+            assertFalse(all.any { it.contains("Everything was erased", ignoreCase = true) })
         }
-        assertNull(note(null))
-        assertEquals("Your other apps and files are not affected.", note("mobile.data_other_apps_kept"))
+    }
+
+    @Test
+    fun placesStopTheRestartUntilTheyAreReadAndAreSaidAgainAfterIt() = kotlinx.coroutines.runBlocking<Unit> {
+        val store = MemoryStore()
+        val v = vmErasing(store, WipeSigningKeyResult(true, "done", true, answered = true, places = listOf("assistant_keys")))
+        v.wipeSigningKey()
+        assertEquals(listOf("assistant_keys"), v.leftover.value?.places)
+        assertFalse(v.wipeSigningKeySuccess.value, "said before the restart takes the screen away")
+        v.continueAfterLeftover()
+        assertTrue(v.wipeSigningKeySuccess.value)
+        val r = assertNotNull(ResetCheck(store) { false }.check(isFirstRun = true))
+        assertEquals(listOf("assistant_keys"), r.places)
+        FirstRunKit.registered.clear()
+        FirstRunKit.Scene(600, 800, 1f) { FirstRunKit.Themed { ResetCheckSheet(r) {} } }.use { s ->
+            s.frames(8)
+            assertEquals("Needs your attention: " + worded("mobile.data_left_assistant_keys", general), text("txt_reset_check_attention"))
+            assertFalse(text("txt_reset_check_verdict").contains("everything", ignoreCase = true))
+        }
+    }
+
+    @Test
+    fun noPlacesSaidIsAnOlderNodeAndAnEmptyListIsNothingLeft() {
+        for (places in listOf<List<String>?>(null, emptyList())) {
+            val v = vmErasing(MemoryStore(), WipeSigningKeyResult(true, "done", true, answered = true, places = places))
+            v.wipeSigningKey()
+            assertNull(v.leftover.value)
+            assertTrue(v.wipeSigningKeySuccess.value)
+        }
+        assertTrue("mobile.data_imported_skills_stay" in resetSaid(hasAgent = true, clears = true, windows = false, wipe = true).note, "today's notes stay")
+    }
+
+    @Test
+    fun aHostedEraseThatKeptTheOwnershipIsOneMoreLineAndNotAFailure() {
+        val store = MemoryStore()
+        val v = vmErasing(store, WipeSigningKeyResult(true, "done", true, answered = true, reasonId = "system_data.ownership_not_ended"))
+        v.wipeSigningKey()
+        val o = assertNotNull(v.leftover.value, "said before the restart")
+        assertTrue(o.ownershipKept)
+        assertNull(v.actRefusal.value)
+        assertNotNull(store.value, "the erase happened, so it is checked after the restart")
+        outcome(o) {
+            assertEquals("Your CIRIS data was erased", text("sheet_data_act_leftover"))
+            assertEquals(FirstRunKit.english.getString("system_data.ownership_not_ended"), text("data_act_leftover_note"), "asked for by its id")
+        }
+        outcome(erased(listOf("imported_skills"))) { assertFalse("data_act_leftover_note" in FirstRunKit.registered) }
+    }
+
+    @Test
+    fun anOwnershipThatCouldNotBeEndedErasedNothingHoweverItIsSent() {
+        // A 2xx that says it did not succeed, and a 5xx: both carry the id.
+        for (answered in listOf(true, false)) {
+            val store = MemoryStore()
+            val v = vm(store, wipe = WipeSigningKeyResult(false, "m", false, answered = answered, reasonId = "system_data.ownership_end_failed"))
+            v.wipeSigningKey()
+            assertEquals("system_data.ownership_end_failed", v.actRefusal.value?.reasonId)
+            assertNull(v.leftover.value, "not 'did not complete'")
+            assertNull(store.value)
+            assertFalse(v.wipeSigningKeySuccess.value)
+        }
+    }
+
+    @Test
+    fun theNewMembersAreReadFromTheWire() = kotlinx.coroutines.runBlocking<Unit> {
+        var status = 200
+        var answer = """{"data":{"success":true,"message":"m","reason_id":"system_data.ownership_not_ended","not_removed":[],"not_removed_places":[{"id":"imported_skills"},{"id":"later","more":1}]}}"""
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/") { ex ->
+                val b = answer.toByteArray()
+                ex.responseHeaders.add("Content-Type", "application/json")
+                ex.sendResponseHeaders(status, b.size.toLong())
+                ex.responseBody.use { it.write(b) }
+            }
+            start()
+        }
+        try {
+            val c = ai.ciris.mobile.shared.api.CIRISApiClient("http://127.0.0.1:${server.address.port}", "sess:test")
+            for ((places, reason) in listOf(c.wipeSigningKey().let { it.places to it.reasonId }, c.resetAccount().let { it.places to it.reasonId })) {
+                assertEquals(listOf("imported_skills", "later"), places)
+                assertEquals("system_data.ownership_not_ended", reason)
+            }
+            answer = """{"data":{"success":true,"message":"m"}}"""
+            assertNull(c.wipeSigningKey().places, "an older node: not an empty list")
+            status = 503
+            answer = """{"error":"e","reason_id":"system_data.ownership_end_failed"}"""
+            val r = c.resetAccount()
+            assertFalse(r.noAnswer, "a reason id is a refusal, even on a 5xx")
+            assertEquals("system_data.ownership_end_failed", r.reasonId)
+        } finally {
+            server.stop(0)
+        }
     }
 
     // ── A phone's sign-in erase takes the skills too ─────────────────────────

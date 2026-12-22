@@ -5176,7 +5176,10 @@
     "trust_ai_setup_hint": "To buy an AI assistant identity key for a possible 5/5 attestation, choose Set up the AI assistant again in Settings",
     "help_a_delete_my_data": "Go to Data. Start over erases your CIRIS data on this device and keeps your key. Erase everything erases your key too. You can also remove telemetry traces or request a data export there. This follows GDPR Article 17 guidelines.",
     "sign_out_fact_back_how": "Sign in again on the Login screen, the way you signed in before. Erase everything is on that screen too.",
-    "delegations_never_can": "Never delegated: delegating, erasing this device's CIRIS data, accord halt. These are always refused for a delegate."
+    "delegations_never_can": "Never delegated: delegating, erasing this device's CIRIS data, accord halt. These are always refused for a delegate.",
+    "data_over_erased_title": "Your CIRIS data was erased",
+    "data_over_attention_label": "Needs your attention",
+    "data_over_place_other": "Something else is still on this device."
   },
   "moderation": {
     "ladder": {

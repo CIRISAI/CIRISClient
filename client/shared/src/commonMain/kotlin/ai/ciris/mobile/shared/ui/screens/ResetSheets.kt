@@ -26,7 +26,9 @@ internal fun ActOutcomeSheet(left: ai.ciris.mobile.shared.viewmodels.ActOutcome,
     val state = left.state
     val title = when (state) {
         ai.ciris.mobile.shared.viewmodels.ActOutcomeState.FINISHES_ON_RESTART -> "mobile.data_leftover_finishes_title"
-        ai.ciris.mobile.shared.viewmodels.ActOutcomeState.STAYED -> "mobile.data_leftover_title"
+        ai.ciris.mobile.shared.viewmodels.ActOutcomeState.STAYED ->
+            // The data was erased and something was left on purpose: said as that, never "everything" and never a failure.
+            if (left.paths.isEmpty()) "mobile.data_over_erased_title" else "mobile.data_leftover_title"
         ai.ciris.mobile.shared.viewmodels.ActOutcomeState.NOT_COMPLETE ->
             if (wipe) "mobile.data_erase_all_not_complete" else "mobile.data_start_over_not_complete"
     }
@@ -36,14 +38,19 @@ internal fun ActOutcomeSheet(left: ai.ciris.mobile.shared.viewmodels.ActOutcome,
         "mobile.data_leftover_still_label"
     }
     val button = if (state == ai.ciris.mobile.shared.viewmodels.ActOutcomeState.NOT_COMPLETE) "mobile.common_ok" else "mobile.data_leftover_continue"
+    val places = placesSaid(left.places)
+    val attention = places.filter { it.attention }.map { placeWords(it) }.distinct()
+    val others = places.filterNot { it.attention }.map { placeWords(it) }.distinct() + left.paths
     ConfirmSheet(
         title = localizedString(title),
-        facts = listOf(
-            ConfirmFact(localizedString(pathsLabel), left.paths.joinToString("\n").ifBlank { "—" }),
+        facts = listOfNotNull(
+            // A key, a secret or a conversation may remain: first, and marked.
+            if (attention.isEmpty()) null else ConfirmFact(localizedString("mobile.data_over_attention_label"), attention.joinToString("\n")),
+            if (others.isEmpty() && attention.isNotEmpty()) null else ConfirmFact(localizedString(pathsLabel), others.joinToString("\n").ifBlank { "—" }),
             ConfirmFact(localizedString("mobile.data_leftover_detail_label"), left.detail.ifBlank { "—" }),
         ),
         allowTwoFacts = true,
-        note = left.noteKey?.let { localizedString(it) },
+        note = if (left.ownershipKept) localizedString(ai.ciris.mobile.shared.viewmodels.OWNERSHIP_NOT_ENDED) else null,
         confirmLabel = localizedString(button),
         onConfirm = onContinue,
         onDismiss = onContinue,
@@ -80,6 +87,20 @@ fun ResetCheckSheet(result: ai.ciris.mobile.shared.viewmodels.ResetCheckResult, 
                     val why = localizedString(k)
                     Text(why, color = if (result.notDone) t.danger else t.ink, modifier = Modifier.testable("txt_reset_check_why", why))
                 }
+                // What the answer said stayed: a key, a secret or a conversation first, in the danger colour.
+                val places = placesSaid(result.places)
+                if (places.isNotEmpty()) {
+                    val urgent = places.filter { it.attention }.map { placeWords(it) }.distinct()
+                    if (urgent.isNotEmpty()) {
+                        val said = localizedString("mobile.data_over_attention_label") + ": " + urgent.joinToString(" ")
+                        Text(said, color = t.danger, modifier = Modifier.testable("txt_reset_check_attention", said))
+                    }
+                    val rest = places.filterNot { it.attention }.map { placeWords(it) }.distinct()
+                    if (rest.isNotEmpty()) {
+                        val said = rest.joinToString(" ")
+                        Text(said, color = t.ink, modifier = Modifier.testable("txt_reset_check_stayed", said))
+                    }
+                }
                 // The act's answer's own sentence (0.7.6), as it came: a detail, never the verdict.
                 result.detail?.let { d -> Text(d, color = t.dim, modifier = Modifier.testable("txt_reset_check_detail", d)) }
             }
@@ -106,3 +127,19 @@ internal fun resetCheckWords(result: ai.ciris.mobile.shared.viewmodels.ResetChec
         ai.ciris.mobile.shared.viewmodels.ResetCheckOutcome.NOT_KNOWN -> listOf("mobile.data_check_not_known")
     }
 }
+
+/** One place that stayed: the bundle key asked for, and whether a key, a secret or a conversation may be in it. */
+internal data class PlaceSaid(val key: String, val attention: Boolean)
+
+/** The places in which a key, a secret or a conversation may remain (CIRISServer 0.7.7). */
+private val ATTENTION_PLACES =
+    setOf("assistant_signing_secret", "assistant_keys", "assistant_folder_not_checked", "assistant_debug_recording")
+
+/** `data.not_removed_places` as `mobile.data_left_<id>`, the ones that need attention first (CSD-039 section 1.1). None is dropped. */
+internal fun placesSaid(ids: List<String>): List<PlaceSaid> =
+    ids.map { PlaceSaid("mobile.data_left_$it", attention = it in ATTENTION_PLACES) }.sortedByDescending { it.attention }
+
+/** The place's sentence. An id the bundle has no words for is "something else", never shown raw. */
+@Composable
+private fun placeWords(place: PlaceSaid): String =
+    localizedString(place.key).takeIf { it != place.key && it.isNotBlank() } ?: localizedString("mobile.data_over_place_other")
