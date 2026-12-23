@@ -716,10 +716,10 @@ sheets:
   - {id: leave_unfinished, tag: sheet_community_chats_leave_unfinished}
   - {id: leave_unfinished_confirm, tag: btn_community_chats_leave_unfinished_confirm}
   - {id: leave_unfinished_cancel, tag: btn_community_chats_leave_unfinished_cancel}
-  - {id: leave_unfinished_note, tag: community_chats_leave_unfinished_note}
-  - {id: leave_unfinished_fact_1, tag: community_chats_leave_unfinished_fact_1}
-  - {id: leave_unfinished_fact_2, tag: community_chats_leave_unfinished_fact_2}
-  - {id: leave_unfinished_fact_3, tag: community_chats_leave_unfinished_fact_3}
+  - {id: community_chats_leave_unfinished_note, tag: community_chats_leave_unfinished_note}
+  - {id: community_chats_leave_unfinished_fact_1, tag: community_chats_leave_unfinished_fact_1}
+  - {id: community_chats_leave_unfinished_fact_2, tag: community_chats_leave_unfinished_fact_2}
+  - {id: community_chats_leave_unfinished_fact_3, tag: community_chats_leave_unfinished_fact_3}
 ```
 
 A pair room whose contact is gone is drawn with its sentence and does not open:
