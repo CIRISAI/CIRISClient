@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 2448240 distinct states with this model; TLC
+   The Python explorer reaches 2490960 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -17,6 +17,7 @@ Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_access(s) == [s EXCEPT !.r_access = "pending", !.c_access_step = "-", !.c_access_device = "-", !.q_access_kind = s.l_kind]
 Ask_call(s) == [s EXCEPT !.r_call = "pending", !.c_call_phase = "-", !.c_call_refusal = "-", !.c_call_left = "-", !.c_call_rung = "-", !.c_call_no_answer = "-", !.c_call_tiles = "-", !.c_call_crowd = "-", !.c_call_line = "-", !.q_call_kind = s.l_kind, !.q_call_alert = s.l_alert]
 Ask_h264(s) == [s EXCEPT !.r_h264 = "pending", !.c_h264_got = "-"]
+Ask_host(s) == [s EXCEPT !.r_host = "pending", !.c_host_leaves_away = "-"]
 Ask_reach(s) == [s EXCEPT !.r_reach = "pending", !.c_reach_members = "-"]
 Set_alerts_open_true(s) == [s EXCEPT !.l_alerts_open = "true"]
 Set_bar_false(s) == [s EXCEPT !.l_bar = "false"]
@@ -50,6 +51,7 @@ Drop_bar_unconfirmed(s) == [s EXCEPT !.l_bar_unconfirmed = "false"]
 Drop_call(s) == [s EXCEPT !.r_call = "idle", !.c_call_phase = "-", !.c_call_refusal = "-", !.c_call_left = "-", !.c_call_rung = "-", !.c_call_no_answer = "-", !.c_call_tiles = "-", !.c_call_crowd = "-", !.c_call_line = "-", !.q_call_kind = "-", !.q_call_alert = "-"]
 Drop_find(s) == [s EXCEPT !.l_find = "blank"]
 Drop_h264(s) == [s EXCEPT !.r_h264 = "idle", !.c_h264_got = "-"]
+Drop_host(s) == [s EXCEPT !.r_host = "idle", !.c_host_leaves_away = "-"]
 Drop_kind(s) == [s EXCEPT !.l_kind = "voice"]
 Drop_layout(s) == [s EXCEPT !.l_layout = "auto"]
 Drop_left_here(s) == [s EXCEPT !.l_left_here = "false"]
@@ -61,6 +63,7 @@ Drop_reach_recheck(s) == [s EXCEPT !.r_reach_recheck = "idle"]
 Drop_shared(s) == [s EXCEPT !.l_shared = "none"]
 Match_reach(s) == TRUE
 Match_reach_recheck(s) == TRUE
+Match_host(s) == TRUE
 Match_access(s) == (s.q_access_kind = s.l_kind)
 Match_call(s) == (s.q_call_kind = s.l_kind) /\ (s.q_call_alert = s.l_alert)
 Match_h264(s) == TRUE
@@ -75,7 +78,7 @@ Norm(s) ==
         n5 == IF ((n4.l_screen = "call") /\ (n4.r_access = "idle")) THEN n4 ELSE Drop_alerts_open(n4)
         n6 == IF ((((((n5.l_screen = "call") /\ ((n5.r_access = "ok") /\ (n5.c_access_step = "ready"))) /\ (n5.r_call = "ok")) /\ (n5.c_call_phase = "in_call")) /\ (~(n5.l_left_here = "true"))) /\ (n5.c_call_tiles = "true")) THEN n5 ELSE Drop_layout(n5)
         n7 == IF ((((((n6.l_screen = "call") /\ ((n6.r_access = "ok") /\ (n6.c_access_step = "ready"))) /\ (n6.r_call = "ok")) /\ (n6.c_call_phase = "in_call")) /\ (~(n6.l_left_here = "true"))) /\ (n6.l_panel = "people")) THEN n6 ELSE Drop_find(n6)
-        n8 == IF ((((((n7.l_screen = "call") /\ ((n7.r_access = "ok") /\ (n7.c_access_step = "ready"))) /\ (n7.r_call = "ok")) /\ (n7.c_call_phase = "in_call")) /\ (~(n7.l_left_here = "true"))) /\ (n7.c_call_line # "video_limited")) THEN n7 ELSE Drop_shared(n7)
+        n8 == IF (((((((n7.l_screen = "call") /\ ((n7.r_access = "ok") /\ (n7.c_access_step = "ready"))) /\ (n7.r_call = "ok")) /\ (n7.c_call_phase = "in_call")) /\ (~(n7.l_left_here = "true"))) /\ (n7.c_call_line # "video_limited")) \/ ((n7.l_screen = "room") /\ (n7.l_bar = "true"))) THEN n7 ELSE Drop_shared(n7)
         n9 == IF ((n8.l_screen = "call") /\ ((n8.r_access = "ok") /\ (n8.c_access_step = "ready"))) THEN n8 ELSE Drop_left_here(n8)
         n10 == IF ((n9.r_access = "ok") /\ (n9.c_access_step = "ready")) THEN n9 ELSE Drop_bar(n9)
         n11 == IF ((n10.l_screen = "room") /\ (n10.l_bar = "true")) THEN n10 ELSE Drop_bar_unconfirmed(n10)
@@ -100,6 +103,8 @@ Init == st \in {
          r_reach |-> "idle",
          c_reach_members |-> "-",
          r_reach_recheck |-> "idle",
+         r_host |-> "idle",
+         c_host_leaves_away |-> "-",
          r_access |-> "idle",
          c_access_step |-> "-",
          c_access_device |-> "-",
@@ -127,6 +132,13 @@ Answer_reach ==
     /\ \/ st' = Norm(Norm([st EXCEPT !.r_reach = "failed"]))
        \/ \E a \in Answers_reach : st' = Norm(Norm([st EXCEPT !.r_reach = "ok", !.c_reach_members = a.members]))
 
+Answers_host == {a \in [leaves_away : {"false", "true"}] : TRUE}
+
+Answer_host ==
+    /\ st.r_host = "pending"
+    /\ \/ st' = Norm(Norm([st EXCEPT !.r_host = "failed"]))
+       \/ \E a \in Answers_host : st' = Norm(Norm([st EXCEPT !.r_host = "ok", !.c_host_leaves_away = a.leaves_away]))
+
 Answers_access == {a \in [step : {"mic_denied", "no_device", "ready"}, device : {"full", "audio_only", "no_share", "lacks_audio", "lacks_video"}] : ((a.step = "ready") \/ (a.device = "full"))}
 
 Answer_access ==
@@ -134,7 +146,7 @@ Answer_access ==
     /\ \/ st' = Norm(Norm([st EXCEPT !.r_access = "failed"]))
        \/ \E a \in Answers_access : st' = Norm(Norm([st EXCEPT !.r_access = "ok", !.c_access_step = a.step, !.c_access_device = a.device]))
 
-Answers_call == {a \in [phase : {"refused", "in_call", "left"}, refusal : {"none", "no_key", "other"}, left : {"none", "rejoinable", "final", "no_answer"}, rung : {"none", "ringing", "notified", "declined", "unreachable"}, no_answer : {"none", "declined", "timeout", "unreachable"}, tiles : {"false", "true"}, crowd : {"false", "true"}, line : {"none", "stranded", "video_limited", "picture", "departed", "h264_needed", "path_failed", "path_restored", "relaying_for", "paused", "reconnecting", "waiting", "new_call_wanted", "own_withheld", "must_update", "in_other_call", "member_waits", "members_wait"}] : ((a.phase = "refused") \/ (a.refusal = "none")) /\ ((a.phase # "refused") \/ (a.refusal # "none")) /\ ((a.phase = "left") \/ (a.left = "none")) /\ ((a.phase # "left") \/ (a.left # "none")) /\ ((a.phase = "in_call") \/ (((a.rung = "none") /\ (~(a.tiles = "true"))) /\ (a.line = "none"))) /\ ((a.phase # "refused") \/ (a.no_answer = "none")) /\ (((a.phase # "in_call") \/ (a.no_answer # "declined")) \/ (a.rung = "declined")) /\ (((a.phase # "in_call") \/ (a.no_answer # "unreachable")) \/ (a.rung = "unreachable")) /\ ((a.line # "paused") \/ (a.tiles = "true")) /\ ((a.tiles = "true") \/ (~(a.crowd = "true"))) /\ ((a.line # "reconnecting") \/ (a.tiles = "true")) /\ ((a.line \in {"none", "picture", "stranded", "reconnecting"}) \/ ((a.rung = "none") /\ (a.no_answer = "none")))}
+Answers_call == {a \in [phase : {"refused", "in_call", "left"}, refusal : {"none", "no_key", "other"}, left : {"none", "rejoinable", "final", "no_answer"}, rung : {"none", "ringing", "notified", "declined", "unreachable"}, no_answer : {"none", "declined", "timeout", "unreachable"}, tiles : {"false", "true"}, crowd : {"false", "true"}, line : {"none", "stranded", "video_limited", "picture", "departed", "h264_needed", "path_failed", "path_restored", "relaying_for", "paused", "reconnecting", "waiting", "new_call_wanted", "own_withheld", "must_update", "in_other_call", "member_waits", "members_wait", "talking_muted"}] : ((a.phase = "refused") \/ (a.refusal = "none")) /\ ((a.phase # "refused") \/ (a.refusal # "none")) /\ ((a.phase = "left") \/ (a.left = "none")) /\ ((a.phase # "left") \/ (a.left # "none")) /\ ((a.phase = "in_call") \/ (((a.rung = "none") /\ (~(a.tiles = "true"))) /\ (a.line = "none"))) /\ ((a.phase # "refused") \/ (a.no_answer = "none")) /\ (((a.phase # "in_call") \/ (a.no_answer # "declined")) \/ (a.rung = "declined")) /\ (((a.phase # "in_call") \/ (a.no_answer # "unreachable")) \/ (a.rung = "unreachable")) /\ ((a.line # "paused") \/ (a.tiles = "true")) /\ ((a.tiles = "true") \/ (~(a.crowd = "true"))) /\ ((a.line # "reconnecting") \/ (a.tiles = "true")) /\ ((a.line \in {"none", "picture", "stranded", "reconnecting"}) \/ ((a.rung = "none") /\ (a.no_answer = "none")))}
 
 Answer_call ==
     /\ st.r_call = "pending"
@@ -174,19 +186,19 @@ Press_open ==
     /\ st.sheet = "none"
     /\ ((st.l_screen = "room") /\ (~(st.l_bar = "true")))
     /\ TRUE
-    /\ st' \in {Norm(Norm(t)) : t \in {Ask_reach(Set_screen_call(st))}}
+    /\ st' \in {Norm(Norm(t)) : t \in {Ask_host(Ask_reach(Set_screen_call(st)))}}
 
 Press_back ==
     /\ st.sheet = "none"
     /\ ((((st.l_screen = "call") /\ (st.x_window = "wide")) /\ (~(((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true"))))) /\ (~((st.l_left_here = "true") \/ ((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "left")))))
     /\ TRUE
-    /\ st' \in {Norm(Norm(t)) : t \in {Set_screen_room(Drop_reach_recheck(Drop_reach(Drop_call(Drop_access(st)))))}}
+    /\ st' \in {Norm(Norm(t)) : t \in {Set_screen_room(Drop_reach_recheck(Drop_host(Drop_reach(Drop_call(Drop_access(st))))))}}
 
 Press_to_chat ==
     /\ st.sheet = "none"
     /\ ((((st.l_left_here = "true") \/ ((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "left"))) \/ ((st.l_screen = "call") /\ ((st.r_access = "failed") \/ ((st.r_access = "ok") /\ (st.c_access_step = "no_device"))))) \/ (((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ ((st.r_call = "failed") \/ ((st.r_call = "ok") /\ (st.c_call_phase = "refused")))))
     /\ TRUE
-    /\ st' \in {Norm(Norm(t)) : t \in {Set_screen_room(Drop_reach_recheck(Drop_reach(Drop_call(Drop_access(st)))))}}
+    /\ st' \in {Norm(Norm(t)) : t \in {Set_screen_room(Drop_reach_recheck(Drop_host(Drop_reach(Drop_call(Drop_access(st))))))}}
 
 Press_back_in_call ==
     /\ st.sheet = "none"
@@ -204,19 +216,19 @@ Press_voice ==
     /\ st.sheet = "none"
     /\ (((st.l_screen = "call") /\ (st.r_access = "idle")) /\ (st.r_call = "idle"))
     /\ TRUE
-    /\ st' \in {Norm(Norm(t)) : t \in ({Ask_call(Ask_access(Drop_reach(Set_kind_voice(st))))} \cup {Ask_call(Ask_access(Drop_reach(Set_kind_voice(st))))} \cup {Ask_call(Ask_access(Drop_reach(Set_kind_voice(st))))})}
+    /\ st' \in {Norm(Norm(t)) : t \in ({Ask_call(Ask_access(Drop_host(Drop_reach(Set_kind_voice(st)))))} \cup {Ask_call(Ask_access(Drop_host(Drop_reach(Set_kind_voice(st)))))} \cup {Ask_call(Ask_access(Drop_host(Drop_reach(Set_kind_voice(st)))))})}
 
 Press_video ==
     /\ st.sheet = "none"
     /\ (((st.l_screen = "call") /\ (st.r_access = "idle")) /\ (st.r_call = "idle"))
     /\ TRUE
-    /\ st' \in {Norm(Norm(t)) : t \in ({Ask_call(Ask_access(Drop_reach(Set_kind_video(st))))} \cup {Ask_call(Ask_access(Drop_reach(Set_kind_video(st))))} \cup {Ask_call(Ask_access(Drop_reach(Set_kind_video(st))))})}
+    /\ st' \in {Norm(Norm(t)) : t \in ({Ask_call(Ask_access(Drop_host(Drop_reach(Set_kind_video(st)))))} \cup {Ask_call(Ask_access(Drop_host(Drop_reach(Set_kind_video(st)))))} \cup {Ask_call(Ask_access(Drop_host(Drop_reach(Set_kind_video(st)))))})}
 
 Press_try_again ==
     /\ st.sheet = "none"
     /\ (((st.l_screen = "call") /\ (st.r_access = "ok")) /\ (st.c_access_step = "mic_denied"))
     /\ TRUE
-    /\ st' \in {Norm(Norm(t)) : t \in {Ask_reach(Drop_call(Drop_access(st)))}}
+    /\ st' \in {Norm(Norm(t)) : t \in {Ask_host(Ask_reach(Drop_call(Drop_access(st))))}}
 
 Press_rejoin ==
     /\ st.sheet = "none"
@@ -239,6 +251,12 @@ Press_camera ==
 Press_mute ==
     /\ st.sheet = "none"
     /\ (((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true")))
+    /\ TRUE
+    /\ st' \in {Norm(Norm(t)) : t \in {st}}
+
+Press_unmute ==
+    /\ st.sheet = "none"
+    /\ (((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true"))) /\ (st.c_call_line = "talking_muted")) /\ (((st.c_call_line \in {"stranded", "path_failed"}) \/ (~(st.c_access_device \in {"lacks_audio", "lacks_video"}))) \/ (st.l_panel = "more")))
     /\ TRUE
     /\ st' \in {Norm(Norm(t)) : t \in {st}}
 
@@ -338,6 +356,12 @@ Press_share_stop ==
     /\ TRUE
     /\ st' \in {Norm(Norm(t)) : t \in ({Set_shared_stop_unconfirmed(st)} \cup {Set_shared_none(st)} \cup {Set_shared_stop_unconfirmed(st)})}
 
+Press_bar_share_stop ==
+    /\ st.sheet = "none"
+    /\ (((st.l_screen = "room") /\ (st.l_bar = "true")) /\ (st.l_shared = "live"))
+    /\ TRUE
+    /\ st' \in {Norm(Norm(t)) : t \in ({Set_shared_stop_unconfirmed(st)} \cup {Set_shared_none(st)} \cup {Set_shared_stop_unconfirmed(st)})}
+
 Press_bar_return ==
     /\ st.sheet = "none"
     /\ ((st.l_screen = "room") /\ (st.l_bar = "true"))
@@ -388,6 +412,7 @@ Press_h264_show ==
 
 Next ==
     \/ Answer_reach
+    \/ Answer_host
     \/ Answer_access
     \/ Answer_call
     \/ Answer_h264
@@ -406,6 +431,7 @@ Next ==
     \/ Press_rejoin_stranded
     \/ Press_camera
     \/ Press_mute
+    \/ Press_unmute
     \/ Press_camera_retry
     \/ Press_microphone_retry
     \/ Press_chat
@@ -422,6 +448,7 @@ Next ==
     \/ Press_share
     \/ Press_share_pick
     \/ Press_share_stop
+    \/ Press_bar_share_stop
     \/ Press_bar_return
     \/ Press_bar_mute
     \/ Press_bar_camera
@@ -435,6 +462,7 @@ Spec == Init /\ [][Next]_st
 Inv_L11_answer_is_about_its_question ==
     (st.r_reach # "idle" => Match_reach(st))
     /\ (st.r_reach_recheck # "idle" => Match_reach_recheck(st))
+    /\ (st.r_host # "idle" => Match_host(st))
     /\ (st.r_access # "idle" => Match_access(st))
     /\ (st.r_call # "idle" => Match_call(st))
     /\ (st.r_h264 # "idle" => Match_h264(st))
@@ -514,12 +542,14 @@ Inv_L3_drawn_only_when_answered ==
     ((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.c_access_device = "audio_only")) => st.r_access = "ok")
     /\ ((((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true"))) /\ (st.c_access_device = "lacks_audio")) /\ ((~(st.c_call_line \in {"stranded", "path_failed"})) \/ (st.l_panel = "more"))) => st.r_access = "ok")
     /\ ((((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true"))) /\ (st.c_access_device = "lacks_video")) /\ ((~(st.c_call_line \in {"stranded", "path_failed"})) \/ (st.l_panel = "more"))) => st.r_access = "ok")
-    /\ ((((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true"))) /\ (st.c_access_device \in {"lacks_audio", "lacks_video"})) /\ (st.c_call_line \in {"stranded", "path_failed", "new_call_wanted", "h264_needed", "video_limited", "own_withheld", "must_update", "in_other_call", "member_waits", "members_wait", "paused", "path_restored", "departed"})) => st.r_call = "ok")
+    /\ ((((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true"))) /\ (st.c_access_device \in {"lacks_audio", "lacks_video"})) /\ (st.c_call_line \in {"stranded", "path_failed", "new_call_wanted", "h264_needed", "video_limited", "own_withheld", "talking_muted", "must_update", "in_other_call", "member_waits", "members_wait", "paused", "path_restored", "departed"})) => st.r_call = "ok")
     /\ (((((st.l_screen = "call") /\ (st.r_access = "idle")) /\ (st.r_reach = "ok")) /\ (st.c_reach_members = "true")) => st.r_reach = "ok")
+    /\ ((((((st.l_screen = "call") /\ (st.r_access = "idle")) /\ (st.r_call = "idle")) /\ (st.r_host = "ok")) /\ (st.c_host_leaves_away = "true")) => st.r_host = "ok")
     /\ ((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_no_answer # "none")) /\ ((st.c_call_phase = "in_call") \/ (st.c_call_left # "no_answer"))) => st.r_call = "ok")
     /\ (((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true"))) /\ (st.c_call_line # "waiting")) => st.r_call = "ok")
     /\ (((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true"))) /\ (st.c_call_line = "waiting")) => st.r_call = "ok")
     /\ ((((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true"))) /\ (st.c_call_line = "new_call_wanted")) /\ (((st.c_call_line \in {"stranded", "path_failed"}) \/ (~(st.c_access_device \in {"lacks_audio", "lacks_video"}))) \/ (st.l_panel = "more"))) => st.r_call = "ok")
+    /\ ((((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true"))) /\ (st.c_call_line = "talking_muted")) /\ (((st.c_call_line \in {"stranded", "path_failed"}) \/ (~(st.c_access_device \in {"lacks_audio", "lacks_video"}))) \/ (st.l_panel = "more"))) => st.r_call = "ok")
     /\ ((((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true"))) /\ (st.c_call_line = "own_withheld")) /\ (((st.c_call_line \in {"stranded", "path_failed"}) \/ (~(st.c_access_device \in {"lacks_audio", "lacks_video"}))) \/ (st.l_panel = "more"))) => st.r_call = "ok")
     /\ ((((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true"))) /\ (st.c_call_line = "must_update")) /\ (((st.c_call_line \in {"stranded", "path_failed"}) \/ (~(st.c_access_device \in {"lacks_audio", "lacks_video"}))) \/ (st.l_panel = "more"))) => st.r_call = "ok")
     /\ ((((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (~(st.l_left_here = "true"))) /\ (st.c_call_line = "in_other_call")) /\ (((st.c_call_line \in {"stranded", "path_failed"}) \/ (~(st.c_access_device \in {"lacks_audio", "lacks_video"}))) \/ (st.l_panel = "more"))) => st.r_call = "ok")

@@ -82,7 +82,7 @@
   "CSD-110": 25,
   "CSD-132": 14,
   "CSD-133": 4,
-  "CSD-134": 25,
+  "CSD-134": 27,
   "CSD-145": 5,
   "CSD-146": 5,
   "CSD-147": 226,
@@ -15417,6 +15417,26 @@
    "id": "CSD-134 reach_recheck=failed",
    "card": "CSD-134",
    "member": "reach_recheck",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-134 host=ok",
+   "card": "CSD-134",
+   "member": "host",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_call_ends_away"
+   ]
+  },
+  {
+   "id": "CSD-134 host=failed",
+   "card": "CSD-134",
+   "member": "host",
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,
