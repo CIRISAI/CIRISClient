@@ -7,7 +7,7 @@
  "card": "CSD-134",
  "surface": "call",
  "registry_draft": 7,
- "distinct_states": 2448240,
+ "distinct_states": 2490960,
  "context": [
   "window"
  ],
@@ -79,7 +79,7 @@
     "not_known",
     "stop_unconfirmed"
    ],
-   "lives_while": "video_ok"
+   "lives_while": "video_ok or away"
   },
   "left_here": {
    "type": "bool",
@@ -117,6 +117,17 @@
     "verb": "GET",
     "path": "/v1/chat/{}/call"
    }
+  },
+  "host": {
+   "of": [],
+   "carries": {
+    "leaves_away": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": "local"
   },
   "access": {
    "of": [
@@ -222,7 +233,8 @@
       "must_update",
       "in_other_call",
       "member_waits",
-      "members_wait"
+      "members_wait",
+      "talking_muted"
      ]
     }
    },
@@ -442,6 +454,18 @@
      "present": "video_ok and shared = live",
      "enabled": null,
      "per": null
+    },
+    {
+     "id": "bar_share_stop",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_call_bar_share_stop"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "away and shared = live",
+     "enabled": null,
+     "per": null
     }
    ],
    "observed_by": "reach_recheck",
@@ -561,7 +585,7 @@
     "read": "call"
    },
    "per": null,
-   "present": "in_call and device_fault and call.line in [stranded, path_failed, new_call_wanted, h264_needed, video_limited, own_withheld, must_update, in_other_call, member_waits, members_wait, paused, path_restored, departed]",
+   "present": "in_call and device_fault and call.line in [stranded, path_failed, new_call_wanted, h264_needed, video_limited, own_withheld, talking_muted, must_update, in_other_call, member_waits, members_wait, paused, path_restored, departed]",
    "tags": {
     "root": "txt_call_more_notices"
    }
@@ -603,9 +627,11 @@
   {
    "id": "ends_away",
    "primitive": "FieldRow",
-   "bound_to": null,
+   "bound_to": {
+    "read": "host"
+   },
    "per": null,
-   "present": "before and window = compact",
+   "present": "before and host = ok and host.leaves_away",
    "tags": {
     "root": "txt_call_ends_away"
    }
@@ -682,6 +708,18 @@
    "present": "in_call and call.line = new_call_wanted and line_shown",
    "tags": {
     "root": "txt_call_new_call_wanted"
+   }
+  },
+  {
+   "id": "talking_muted",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": null,
+   "present": "in_call and call.line = talking_muted and line_shown",
+   "tags": {
+    "root": "txt_call_talking_muted"
    }
   },
   {
@@ -966,6 +1004,26 @@
    "present": "video_ok and shared = live",
    "tags": {
     "root": "txt_call_sharing"
+   }
+  },
+  {
+   "id": "bar_sharing",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "away and shared = live",
+   "tags": {
+    "root": "txt_call_bar_sharing"
+   }
+  },
+  {
+   "id": "bar_share_unconfirmed",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "away and shared = stop_unconfirmed",
+   "tags": {
+    "root": "txt_call_bar_share_unconfirmed"
    }
   },
   {
