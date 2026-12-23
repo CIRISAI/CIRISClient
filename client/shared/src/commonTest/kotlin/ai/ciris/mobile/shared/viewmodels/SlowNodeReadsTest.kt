@@ -224,6 +224,25 @@ class SlowNodeReadsTest {
         assertTrue(slow.asked.count { it.path.endsWith("/messages") } >= 4)
     }
 
+    /** On 0.6 an open chat reads its files with every quiet read: messages that answer fast must not pile up a slow file list. */
+    @Test
+    fun aRoomsFilesAreReadOnceAtATimeWhereTheMessagesAnswerFast() = runTest {
+        val slow = slow()
+        slow.slowOnly = SlowNode.FILES
+        val vm = chat(slow.client(), slow.node.url)
+        vm.enterRoom(SlowNode.ROOM, "Allotment", 3)
+        every(5_000) { vm.poll() }
+        // Leaving the files panel, and Refresh.
+        every(12_000) { vm.refreshRoomFiles() }
+        every(33_000) { vm.refresh() }
+        advanceTimeBy(200_000)
+        val shown = vm.timeline.value.mapNotNull { (it as? RoomRow.FileAdded)?.entry?.attestationId }
+        stop(vm)
+        assertEquals(1, slow.worst["GET ${SlowNode.FILES}"], "asked at ${slow.gets(SlowNode.FILES).map { it.atMs }}")
+        assertTrue(slow.gets(SlowNode.FILES).size in 5..9, "it goes on reading: ${slow.gets(SlowNode.FILES).size}")
+        assertEquals(listOf("f-1"), shown)
+    }
+
     @Test
     fun theSystemScreenNeverHasTwoOfTheSameReadOpen() = runTest {
         val slow = slow()

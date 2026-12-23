@@ -304,7 +304,9 @@ are what the gate reads, and §5 has its lines):
    (`GET /v1/chat/{community_id}/messages`), and the room's files: on 0.6 every time, because
    its transcript has no file rows, so a file added or held changes nothing in it; on 0.5
    when the messages changed. A held file's name so leaves the chat, a copied conversation
-   and the open files panel (`FilesViewModel.follow`) with that read. Nothing is drawn for the read: no spinner, and the transcript stays. The
+   and the open files panel (`FilesViewModel.follow`) with that read. One read of a room's files is
+   open at a time, shared by the chat and its files panel, and never one from before a flag, a
+   reveal, an upload or a removal. Nothing is drawn for the read: no spinner, and the transcript stays. The
    answer is shown only if the same room is still open and it differs from what is
    shown. A quiet read that fails or is refused draws nothing and keeps the transcript;
    it is logged. It stands back while the room's own read, a send, an edit or a

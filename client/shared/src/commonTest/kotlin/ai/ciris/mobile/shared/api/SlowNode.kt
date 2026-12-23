@@ -15,6 +15,11 @@ class SlowNode(scope: TestScope, var answersAfterMs: Long) {
     val people = mutableListOf("k-sam", "k-ann")
     val messages = mutableListOf("m-1")
     var failsWith: Int? = null
+    /** The one path that is slow; every other answers in 100 ms. Null: every read is slow. */
+    var slowOnly: String? = null
+    /** The files of [ROOM], and those a moderator's notice holds. */
+    val files = mutableListOf("f-1")
+    val heldFiles = mutableSetOf<String>()
     /** The requests to a person this node keeps: who, and the stage it is at. A try starts it over, a cancel ends it. */
     val kept = mutableMapOf<String, String>()
     /** Who owns this device: nobody until it is claimed, nobody again after Start over. */
@@ -43,7 +48,7 @@ class SlowNode(scope: TestScope, var answersAfterMs: Long) {
             val status = failsWith
             val reply = if (status != null && hit.method == "GET") FakeSessionNode.Reply(status, """{"error":"contacts.store_unavailable","detail":"busy"}""") else answer(hit)
             // A write is quick: what is slow is reading.
-            delay(if (hit.method == "GET") answersAfterMs else 100)
+            delay(if (hit.method == "GET" && (slowOnly == null || slowOnly == hit.path)) answersAfterMs else 100)
             answered = true
             reply
         } finally {
@@ -57,6 +62,13 @@ class SlowNode(scope: TestScope, var answersAfterMs: Long) {
             """{"request_id":"req-$who","key_id":"$who","direction":"out","stage":"$stage"}"""
         }
         hit.path.startsWith("$KEPT/") -> hit.path.removePrefix("$KEPT/req-").removeSuffix("/try").let { if (hit.method == "DELETE") kept.remove(it) else kept[it] = "preparing"; "{}" }
+        hit.path == FILES && hit.method == "POST" -> { files += "f-${files.size + 1}"; """{"attestation_id":"${files.last()}"}""" }
+        hit.path == FILES -> """{"community_id":"$ROOM","files":[${files.joinToString {
+            """{"attestation_id":"$it","community_id":"$ROOM","name":"$it.txt"${if (it in heldFiles) ",\"unopened_reason\":\"withheld_by_moderation\"" else ""}}"""
+        }}]}"""
+        hit.path.endsWith("/flag") -> { heldFiles += itemOf(hit.path); "{}" }
+        hit.path.endsWith("/reveal") -> { heldFiles -= itemOf(hit.path); "{}" }
+        hit.method == "DELETE" && hit.path.startsWith("/v1/files/") -> { files -= hit.path.substringAfterLast('/'); "{}" }
         hit.path == "/v1/setup/claim-remote" -> { owner = "me"; "{}" }
         hit.path == "/v1/system/data/reset-account" -> { owner = null; "{}" }
         hit.path == OWNED -> """{"owner":${owner?.let { "\"$it\"" }},"nodes":[]}"""
@@ -72,10 +84,14 @@ class SlowNode(scope: TestScope, var answersAfterMs: Long) {
         else -> "{}"
     })
 
+    /** The item of `…/items/{id}/flag` and `…/items/{id}/reveal`. */
+    private fun itemOf(path: String) = path.substringBeforeLast('/').substringAfterLast('/')
+
     fun client(token: String? = "session-a") = CIRISApiClient(node.url, token, node.engine)
 
     companion object {
         const val ROOM = "room-1"
+        const val FILES = "/v1/chat/$ROOM/files"
         const val OWNED = "/v1/setup/owned-nodes"
         const val KEPT = "/v1/contacts/connect-requests"
         private const val ROOM_JSON = """{"community_id":"$ROOM","name":"Allotment","member_count":3}"""

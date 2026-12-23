@@ -2203,8 +2203,12 @@ class CIRISApiClient internal constructor(
 
     /** `GET /v1/chat/{room}/files`: the room's file rows, live or not. */
     suspend fun listRoomFilesV62(roomId: String, nodeUrl: String): ai.ciris.mobile.shared.models.drive.V62RoomFiles =
-        getV62("listRoomFilesV62", "$nodeUrl/v1/chat/${roomId.encodeURLPathPart()}/files",
-            ai.ciris.mobile.shared.models.drive.V62RoomFiles.serializer())
+        // An open chat reads them with every quiet read, and again as it opens, sends or closes the files panel, which
+        // reads them too: one open at a time (OpenReads). Never one from before a flag, a reveal, an upload or a removal.
+        openReads.join("GET /v1/chat/$roomId/files", nodeUrl, accessToken) {
+            getV62("listRoomFilesV62", "$nodeUrl/v1/chat/${roomId.encodeURLPathPart()}/files",
+                ai.ciris.mobile.shared.models.drive.V62RoomFiles.serializer())
+        }
 
     /** `GET /v1/files/{row}` on 0.6: the row found in any room the person is in, with its bytes. */
     suspend fun readFileV62(attestationId: String, nodeUrl: String): ai.ciris.mobile.shared.models.drive.V62FileBytes =
