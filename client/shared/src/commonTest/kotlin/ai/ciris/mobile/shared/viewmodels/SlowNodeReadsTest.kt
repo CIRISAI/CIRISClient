@@ -4,10 +4,12 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.SlowNode
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.chat.ChatCommunity
+import ai.ciris.mobile.shared.platform.PollPace
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -18,6 +20,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.test.testTimeSource
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,7 +35,7 @@ import kotlin.test.assertTrue
 class SlowNodeReadsTest {
 
     // lint: test-scheduler-main -- Main is a StandardTestDispatcher on runTest's scheduler: each test cancels its view models and drains the scheduler ([stop]), so nothing outlives it.
-    @AfterTest fun tearDown() = Dispatchers.resetMain()
+    @AfterTest fun tearDown() { PollPace.clock = kotlin.time.TimeSource.Monotonic; Dispatchers.resetMain() }
 
     private fun TestScope.slow(ms: Long = 25_000) = SlowNode(this, ms).also { Dispatchers.setMain(StandardTestDispatcher(testScheduler)) }
 
@@ -63,11 +66,45 @@ class SlowNodeReadsTest {
         val slow = slow()
         val vm = chats(slow.client(), slow.node.url)
         vm.refresh()
-        every(10_000) { vm.poll() }
+        every(10_000) { vm.poll(); vm.pollBeside() }
         advanceTimeBy(300_000)
         stop(vm)
         assertEquals(emptyMap(), slow.overlapped(), "asked: ${slow.asked.groupingBy { it.path }.eachCount()}")
         assertTrue(slow.gets("/v1/communities").size in 6..12, "it goes on reading, one at a time: ${slow.gets("/v1/communities").size}")
+    }
+
+    /** The two loops of the Chats screen, over an AI assistant that stopped answering after its first answer. */
+    @Test
+    fun anAssistantThatNeverAnswersDoesNotHoldBackTheRooms() = runTest {
+        val slow = slow(200)
+        val client = slow.client()
+        val url = slow.node.url
+        var asks = 0; var open = 0; var worst = 0
+        val vm = ChatsViewModel(
+            object : ChatsApi {
+                override suspend fun rooms() = client.listCommunities(url).communities
+                override suspend fun notes() = client.readNotes(url)
+                override suspend fun agentHistory() {
+                    if (asks++ == 0) return
+                    open++; worst = maxOf(worst, open)
+                    try { awaitCancellation() } finally { open-- }
+                }
+                override suspend fun contacts() = client.listContacts(url).contacts
+                override suspend fun startChat(keyId: String): ChatCommunity = client.startChat(keyId, url)
+            },
+            hasAgent = { true },
+        )
+        PollPace.clock = testTimeSource
+        vm.refresh()
+        backgroundScope.launch { val pace = PollPace(); while (true) { pace.pause(ChatsViewModel.POLL_MS); vm.poll().join() } }
+        backgroundScope.launch { val pace = PollPace(); while (true) { pace.pause(ChatsViewModel.POLL_MS); vm.pollBeside().join() } }
+        advanceTimeBy(300_000)
+        stop(vm)
+        val at = slow.gets("/v1/communities").map { it.atMs }.drop(1)
+        assertTrue(at.size >= 28, "the rooms were read ${at.size} times in five minutes")
+        assertTrue(at.zipWithNext { a, b -> b - a }.all { it in 10_000..10_300 }, "at their own pace: $at")
+        assertEquals(1, worst, "one ask of the assistant is open, for as long as it does not answer")
+        assertEquals(emptyMap(), slow.overlapped())
     }
 
     @Test
@@ -141,7 +178,7 @@ class SlowNodeReadsTest {
         assertEquals(1, slow.gets("/v1/contacts").size)
         assertEquals(1, slow.gets("/v1/communities").size)
         chat.enterRoom(SlowNode.ROOM, "Allotment", 3)
-        every(10_000) { chats.poll(); people.poll() }
+        every(10_000) { chats.poll(); chats.pollBeside(); people.poll() }
         every(5_000) { chat.poll() }
         advanceTimeBy(300_000)
         stop(chats, people, chat, groups)

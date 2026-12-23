@@ -834,7 +834,9 @@ sends nothing, one without opens the sheet, and neither happens before the
 rooms read answered; the confirm sends `POST /v1/chat` once, a refusal stays on
 the list, and no answer reads the rooms again; the quiet 10 s read brings a
 new chat and a failed one changes nothing. A quiet read waits for the last one's
-answers, a slow answer lengthens the wait to as long as it took, up to 30 s, and
+answers: the rooms with the contacts, and, apart from them, the notes with the AI
+assistant's conversation, so an assistant that does not answer never holds back a
+new chat. A slow answer lengthens the wait to as long as it took, up to 30 s, and
 a read this list and another screen ask for meanwhile is one request
 (CIRISClient#647, `SlowNodeReadsTest`). On a node: the journey
 `chat_with_person_destinations`, run on a desktop against ciris-server v0.7.2

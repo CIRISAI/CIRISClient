@@ -222,8 +222,9 @@ class ChatsViewModel(
     private fun asked(into: Any): Long = asks[into] ?: 0L
     private fun askedAgain(into: Any): Long = (asked(into) + 1).also { asks[into] = it }
 
-    /** The quiet read that is out ([poll]). */
+    /** The quiet reads that are out: the rooms and the names ([poll]), the notes and the assistant ([pollBeside]). */
     private var polling: Job? = null
+    private var pollingBeside: Job? = null
 
     /** The names read [refresh] has out. */
     private var naming: Job? = null
@@ -287,6 +288,9 @@ class ChatsViewModel(
      * no push for a new chat or a new name). A quiet read: the rows stay while it is out, its answer replaces them, and
      * one that fails changes nothing, so a blip does not blank the list. A read the person asked for ([refresh]) is
      * not overtaken. One at a time: while a quiet read is out this returns that one, and the caller waits for it.
+     *
+     * The rooms and their names only. The notes and the AI assistant's conversation are [pollBeside]'s, so an
+     * assistant that does not answer never holds back a new chat.
      */
     fun poll(): Job {
         polling?.takeIf { it.isActive }?.let { return it }
@@ -295,8 +299,6 @@ class ChatsViewModel(
             val turn = asked(_names)
             joinAll(
                 launch { quiet(_rooms) { api.rooms() } },
-                launch { quiet(_notes) { api.notes() } },
-                launch { if (hasAgent()) quiet(_agent) { api.agentHistory() } },
                 launch {
                     // The names are asked for already: that answer is this tick's too.
                     naming?.takeIf { it.isActive }?.let { it.join(); return@launch }
@@ -308,6 +310,17 @@ class ChatsViewModel(
                 },
             )
         }.also { polling = it }
+    }
+
+    /** [poll] for the two rows that are not rooms: the notes to self and the AI assistant's conversation. */
+    fun pollBeside(): Job {
+        pollingBeside?.takeIf { it.isActive }?.let { return it }
+        return viewModelScope.launch {
+            joinAll(
+                launch { quiet(_notes) { api.notes() } },
+                launch { if (hasAgent()) quiet(_agent) { api.agentHistory() } },
+            )
+        }.also { pollingBeside = it }
     }
 
     private suspend fun <T> quiet(into: MutableStateFlow<ChatsRead<T>>, read: suspend () -> T) {
@@ -412,6 +425,7 @@ class ChatsViewModel(
     fun clearSessionState() {
         epoch++
         polling?.cancel()
+        pollingBeside?.cancel()
         _rooms.value = ChatsRead.NotAsked
         _notes.value = ChatsRead.NotAsked
         _agent.value = ChatsRead.NotAsked

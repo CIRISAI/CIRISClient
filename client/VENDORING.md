@@ -40,7 +40,7 @@ source is the pair a bisect wants:
 The tree's current recorded state — sha256-of-sha256s over every git-tracked
 file under `client/` except this one:
 
-**state digest:** `2426990ca244044066e12a302e5e55d18d990923f8b11b7d7b11cdabc11d0bcf`
+**state digest:** `95e1a655cb6914399ea400c0324bfeab1cf06575bcbb1444c7f9d7bc15e255d4`
 
 `packaging/check_vendoring.py` asserts it on every push, and refuses any
 tracked file matching a §2 never-vendor class. **Any commit that touches

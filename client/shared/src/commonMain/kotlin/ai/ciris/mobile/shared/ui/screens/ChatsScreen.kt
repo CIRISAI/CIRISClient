@@ -139,6 +139,14 @@ fun ChatsScreen(
             viewModel.poll().join()
         }
     }
+    // A loop of its own: an AI assistant that does not answer must not hold back the rooms.
+    LaunchedEffect(Unit) {
+        val pace = ai.ciris.mobile.shared.platform.PollPace()
+        while (true) {
+            pace.pause(ChatsViewModel.POLL_MS)
+            viewModel.pollBeside().join()
+        }
+    }
     // A group founded from here is a room of this list: read the rooms again once the node applied it.
     LaunchedEffect(foundApplied) { if (foundApplied != null) viewModel.refresh() }
 
