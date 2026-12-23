@@ -1282,7 +1282,7 @@
     "community_list_store_unavailable": "Dieses Gerät konnte seinen Chat-Speicher gerade nicht lesen. Versuchen Sie es in Kürze erneut.",
     "contacts_removed_local": "{who} wurde aus den Kontakten dieses Geräts entfernt. Es wurde nichts signiert und nichts an sie gesendet.",
     "contacts_remove_fact_local_label": "Was sich ändert",
-    "contacts_remove_fact_local_value": "Sie werden von der Kontaktliste dieses Geräts entfernt. Es wird nichts signiert und nichts an sie gesendet.",
+    "contacts_remove_fact_local_value": "Diese Person wird von der Kontaktliste dieses Geräts entfernt. Es wird nichts signiert und nichts an sie gesendet.",
     "contacts_nodes": "{count} Geräte",
     "receipt_contact_local": "Ein Kontakt, der nur auf diesem Gerät gespeichert ist. Es wurde nichts signiert.",
     "chat_send_unknown": "Es ist nicht bekannt, ob das gesendet wurde, da keine Antwort zurückkam. Der Raum wurde erneut gelesen: Suchen Sie dort danach. Ihr Text ist noch im Feld, und es wird nichts von selbst erneut gesendet.",
@@ -1378,8 +1378,8 @@
     "community_add_contacts_retry": "Erneut versuchen",
     "community_add_selected": "Ausgewählt",
     "community_add_no_candidates": "Alle Personen in Ihren Kontakten sind bereits in diesem Raum oder wurden eingeladen. Sie können einen Schlüssel für jemand anderen eingeben.",
-    "invites_community_invite_reads": "Sie werden die bereits in diesem Raum vorhandenen Nachrichten lesen können.",
-    "invites_notice_invited_until": "Gesendet. Wenn deren Gerät bis {time} nicht erreicht wird, senden Sie es erneut. Sie treten nur bei, wenn sie annehmen.",
+    "invites_community_invite_reads": "Die eingeladenen Personen können die bereits in diesem Raum vorhandenen Nachrichten lesen.",
+    "invites_notice_invited_until": "Gesendet. Wenn das Gerät der eingeladenen Person bis {time} nicht erreicht wird, senden Sie die Einladung erneut. Die Person tritt nur bei, wenn sie annimmt.",
     "local_community_not_available": "Es ist demnächst verfügbar, daher gibt es hier noch nichts zu starten oder beizutreten.",
     "local_community_chats_in_communities": "Chats und Räume befinden sich in Communities.",
     "invites_ask_member_to_invite": "Bitten Sie ein Mitglied, Sie einzuladen. Ein Raum wird betreten, wenn jemand darin Sie einlädt und Sie annehmen.",
@@ -1674,7 +1674,7 @@
     "contact_requests_fact_what": "Was",
     "contact_requests_fact_what_value": "Sie werden füreinander Kontakte sein.",
     "contact_requests_fact_means": "Was das bedeutet",
-    "contact_requests_fact_means_value": "Sie können Ihnen Nachrichten senden und sehen, dass Sie ihr Kontakt sind. Sie können sie später über ihre Quittung entfernen.",
+    "contact_requests_fact_means_value": "Diese Person kann Ihnen Nachrichten senden und sehen, dass Sie ein Kontakt sind. Sie können die Person später über ihre Quittung entfernen.",
     "files_act_takedown_unavailable": "Noch nicht verfügbar: Ein Moderator kann eine Datei nicht entfernen.",
     "files_act_report": "An die Moderatoren des Raums melden",
     "files_act_report_unavailable": "Noch nicht verfügbar: Es gibt keine Möglichkeit, eine Meldung an die Moderatoren des Raums zu senden.",
@@ -5055,7 +5055,7 @@
     "data_left_assistant_keys": "Der Schlüssel, mit dem der KI-Assistent seine gespeicherten Geheimnisse schützt, befindet sich noch auf diesem Gerät.",
     "data_left_assistant_folder_not_checked": "Dieses Gerät konnte den eigenen Ordner des KI-Assistenten nicht überprüfen, daher könnte sich dort noch etwas befinden, möglicherweise ein Schlüssel.",
     "data_left_assistant_debug_recording": "Eine Debug-Aufzeichnung von Gesprächen mit dem KI-Assistenten befindet sich noch auf diesem Gerät.",
-    "contacts_remove_ends_value": "Sie werden auf allen Ihren Geräten aus Ihren Kontakten entfernt. Ihren Geräten wird mitgeteilt, dass Sie den Kontakt beendet haben."
+    "contacts_remove_ends_value": "Diese Person wird auf allen Ihren Geräten aus Ihren Kontakten entfernt. Den Geräten dieser Person wird mitgeteilt, dass Sie den Kontakt beendet haben."
   },
   "moderation": {
     "ladder": {
@@ -6910,7 +6910,7 @@
     "leave_reason_unknown": "Das ist kein Grund, einen Anruf zu verlassen.",
     "full": "Dieser Anruf hat bereits 4 Personen, die Höchstzahl, die ein Anruf haben kann.",
     "video_two_people_only": "Video und Bildschirmfreigabe funktionieren vorerst nur bei Anrufen zwischen zwei Personen. Dieser Anruf hat mehr Teilnehmer, daher ist es ein reiner Sprachanruf. Wenn Ihre Kamera eingeschaltet ist, sendet sie wieder, sobald der Anruf wieder zwischen zwei Personen stattfindet.",
-    "relay_canonical_audio_only": "Ihr Video erreicht Sie gerade nicht: Die Verbindung zwischen Ihnen überträgt nur Ton. Sie können die andere Person weiterhin hören.",
+    "relay_canonical_audio_only": "Das Video der anderen Person erreicht Sie gerade nicht: Die Verbindung zwischen Ihnen überträgt nur Ton. Sie können die andere Person weiterhin hören.",
     "share_already_live": "Sie teilen Ihren Bildschirm bereits.",
     "no_share": "Sie teilen Ihren Bildschirm nicht.",
     "shaped_only": "Anrufe sind nicht verfügbar, solange dieses Gerät auf „Beim Sprechen immer verbergen\" eingestellt ist.",
