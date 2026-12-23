@@ -48,12 +48,13 @@ internal fun transcriptCopyLines(
         is RoomRow.FileAdded -> {
             val author = person(row.entry.authorKeyId, null, row.mine, null)
             val name = fileTitle(row)
+            val held = heldWords(row.entry.unopenedReason, row.entry.moderation, file = true)?.sentence(tr)
             val text = when {
                 row.entry.nameUnread && !row.mine -> tr("mobile.chat_file_added_unread", mapOf("who" to author))
+                row.mine && row.entry.nameUnread -> listOfNotNull(tr("mobile.chat_you", emptyMap()), name.takeIf { held == null }).joinToString(" · ")
                 row.mine -> tr("mobile.chat_file_added_you", mapOf("name" to name))
                 else -> tr("mobile.chat_file_added", mapOf("who" to author, "name" to name))
             }
-            val held = heldWords(row.entry.unopenedReason, row.entry.moderation, file = true)?.sentence(tr)
             CopyLine(null, null, listOfNotNull(text, held).joinToString(" · "))
         }
         is RoomRow.Message -> {

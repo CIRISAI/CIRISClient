@@ -54,7 +54,7 @@ owner: CIRISClient
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
   open_while: 'if \(pendingCoscrubs\.isEmpty\(\) && !loading\) \{'
 - id: history-absent-drawn-as-none
-  card: 'the history section is not_on_this_node on a node that does not serve events (0.6), error when a read failed, and "nothing withdrawn, superseded, or recanted yet" only when the node answered empty'
+  card: 'the history section says it is not available here on a node whose events this app does not read (edition 2), error when a read failed, and "nothing withdrawn, superseded, or recanted yet" only when the node answered empty'
   code: 'the events read is swallowed on failure, a bare 404 included, and the section draws accord_history_empty for any empty history'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
   open_while: 'if \(!hasHistory\) \{'
@@ -723,7 +723,9 @@ instances:
       empty:     "lists = ok and not lists.any"
       populated: "lists = ok and lists.any"
   # Events (drills and announcements) are not mounted on 0.6 (src/accord.rs mounts halt-status and rows
-  # only), and 0.6 is not asked: the section says not_on_this_node there, not nothing recorded.
+  # only), and an edition 2 node is not asked: the section says that it isn't available on this device yet
+  # (`AccordReadDraw.historyNoteKey`). It does not say the node lists none: 0.7.7 (pending, CIRISServer) serves the
+  # events and names `accord:history`, and this app does not read them yet.
   - id: history
     primitive: StateBlock
     of: lists
