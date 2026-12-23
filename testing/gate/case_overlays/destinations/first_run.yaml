@@ -13,9 +13,11 @@
 
 # AFTER THE LAST STEP. Where this device's node says to ask (a desktop, ciris-server 0.7.7 and later), setup puts one
 # question once Apply has ended, before the app opens (CSD-150). It is on no plan here: the node decides whether it is
-# drawn, and a run ends at Apply's Open (`auto_open`), which the engine takes as the app having left the page. What
-# waits for the shell after that answers it "Not now": `run_flows.sign_in` and the host's `shell.place`
-# (`session_fixture.answer_router_question`). No run ever presses "Allow".
+# drawn, and a run ends at Apply's Open (`auto_open`), which the engine takes as the app having left the page. It covers
+# the shell, so `ends_on` below is not drawn until it is answered. THE HOST ANSWERS IT, in the driver behind its `screen`
+# part: whenever `tree` finds `btn_direct_connect_not_now` drawn, it is pressed (testing/driver.py). No run presses
+# `btn_direct_connect_allow`. A consumer of the cards bundle needs the same in its own `screen` part: neither the bundle
+# nor the engine answers it.
 
 journey: first_run
 

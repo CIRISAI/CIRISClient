@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import time
 
-from testing.driver import DriverError, TestAutomationServer
+from testing.driver import ROUTER_NOT_NOW, DriverError, TestAutomationServer
 
 class SessionUnavailable(RuntimeError):
     """No session could be established. Raised, never swallowed into a skip."""
@@ -63,18 +63,17 @@ def log_in(drv: TestAutomationServer, username: str, password: str,
     raise SessionUnavailable(f"still on Login after {timeout:.0f}s{_why_login_failed(drv)}")
 
 
-#: Setup's last question (CSD-150), put after Apply where this device's node says to ask (a desktop, ciris-server 0.7.7
-#: and later). It is on no plan, because the node decides whether it is drawn: a run answers it when it sees it.
-ROUTER_NOT_NOW = "btn_direct_connect_not_now"
-
-
 def answer_router_question(drv) -> bool:
-    """Press "Not now" if setup is asking about the router. True when it was pressed. Never "Allow": a run must not ask
-    anybody's router for a port."""
+    """Look, and "Not now" is pressed if setup is asking about the router. True when it was asking. Never "Allow": a run
+    must not ask anybody's router for a port.
+
+    The driver does this by itself whenever a look at the app finds the question (testing/driver.py says when and why);
+    this is for a caller that must look now, because it reads only the app's /state."""
     try:
         if ROUTER_NOT_NOW not in drv.tags():
             return False
-        drv.click(ROUTER_NOT_NOW)
+        if not getattr(drv, "answers_router_question", False):   # else that look pressed it
+            drv.click(ROUTER_NOT_NOW)
     except Exception:  # noqa: BLE001 — the app may leave between the look and the press; the caller looks again
         return False
     return True

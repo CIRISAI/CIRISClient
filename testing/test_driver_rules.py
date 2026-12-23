@@ -277,3 +277,60 @@ def test_wait_for_element_names_the_last_tree_error_at_the_deadline(monkeypatch)
     with pytest.raises(d.DriverError) as e:
         drv.wait_for_element("input_peer_search", timeout=2)
     assert "last /tree error" in str(e.value) and "HTTP 500" in str(e.value)
+
+
+# ---- setup's router question (CSD-150): "Not now" wherever it is met, "Allow" never ----
+
+
+def _ask(fake):
+    for tag in ("btn_direct_connect_not_now", "btn_direct_connect_allow"):
+        fake.elements[tag] = {"testTag": tag, "canClick": True}
+
+
+def _clicks(fake):
+    return [b["testTag"] for p, b in fake.posted if p == "/click"]
+
+
+@pytest.mark.parametrize("look", ["tree", "tags"])
+def test_any_look_at_the_app_answers_the_router_question_not_now(server, look):
+    drv, fake = server
+    _ask(fake)
+    getattr(drv, look)()
+    assert _clicks(fake) == ["btn_direct_connect_not_now"]
+
+
+def test_with_no_question_a_look_presses_nothing(server):
+    drv, fake = server
+    fake.elements["btn_stop_everything"] = {"testTag": "btn_stop_everything", "canClick": True}
+    drv.tree(), drv.tags()
+    assert _clicks(fake) == []
+
+
+def test_a_question_being_saved_is_not_pressed_again(server):
+    drv, fake = server
+    _ask(fake)
+    fake.elements["btn_direct_connect_not_now"]["canClick"] = False
+    drv.tree()
+    assert _clicks(fake) == []
+
+
+def test_waiting_for_the_app_to_leave_setup_answers_it_too(server, monkeypatch):
+    """`wait_for_screen` never reads the tree; the question would hold the app on Setup until it timed out."""
+    drv, fake = server
+    _ask(fake)
+    real = drv._call
+    monkeypatch.setattr(drv, "_call", lambda m, r, b=None: {"screen": "Setup"} if r == "/screen" else real(m, r, b))
+    assert drv.screen() == "Setup"
+    assert _clicks(fake) == ["btn_direct_connect_not_now"]
+
+
+@pytest.mark.parametrize("tag", ["btn_direct_connect_allow", "btn_direct_connect_turn_on"])
+def test_nothing_presses_what_asks_the_real_router(server, monkeypatch, tag):
+    drv, fake = server
+    monkeypatch.delenv("CIRIS_TEST_MAY_ASK_ROUTER", raising=False)
+    with pytest.raises(DriverError, match="real router"):
+        drv.click(tag)
+    assert _clicks(fake) == []
+    monkeypatch.setenv("CIRIS_TEST_MAY_ASK_ROUTER", "1")
+    drv.click(tag)
+    assert _clicks(fake) == [tag]
