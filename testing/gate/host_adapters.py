@@ -40,8 +40,20 @@ def screen(base_url: str):
     from testing.driver import TestAutomationServer  # noqa: PLC0415
     from testing.gate import capture_parts  # noqa: PLC0415
     if capture_parts.platform_of() in ("android", "ios"):
-        return _mobile_screen()(base_url=base_url)
-    return TestAutomationServer(base_url=base_url)
+        return _in_scene(_mobile_screen())(base_url=base_url)
+    return _in_scene(TestAutomationServer)(base_url=base_url)
+
+
+def _in_scene(cls):
+    """`cls` whose presses wait for the other person of a scene, when the run's seed put one on stage
+    (two_apps.before_press: the call is not hung up while they are still showing something). No one there: no wait."""
+    class Screen(cls):
+        def click(self, test_tag: str):
+            from testing.gate import two_apps  # noqa: PLC0415
+            two_apps.before_press(test_tag)
+            return super().click(test_tag)
+    Screen.__name__ = cls.__name__
+    return Screen
 
 
 def _mobile_screen():
@@ -254,7 +266,8 @@ class _Seed:
         work = Path(run.get("work") or os.environ.get("RUNNER_TEMP") or "/tmp") / "two-node"
         return task_seed.run(seeds, node_url=run.get("node_url") or "http://127.0.0.1:4243",
                              node_binary=Path(binary) if binary else None, peer_work=work,
-                             username=run.get("username") or "qaadmin", password=run.get("password") or "QaAdmin!2345")
+                             username=run.get("username") or "qaadmin", password=run.get("password") or "QaAdmin!2345",
+                             run=run)
 
 
 def register_host() -> ports.Host:

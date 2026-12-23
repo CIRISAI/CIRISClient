@@ -1,0 +1,19 @@
+# Footage of a video call between two people, for people who have not seen the app: Maya Chen opens the chat with Sam
+# Rivera and calls, it rings on his app, he answers, both pictures move for about ten seconds, she hangs up. It is
+# video_call_with_person's journey (case_overlays/destinations/video_call.yaml), whose seed starts Sam's app and films it too.
+#
+#     python3 -m testing.gate.film_local marketing_call --node-binary <ciris-server> --jar <the desktop jar>
+#
+# The two people are stock footage under a licence for this use; testing/gate/marketing_media.json names each clip, and
+# the run fetches them. The microphones are silent: nobody is given words. docs/filming.md, "The media", has the rules.
+harness_run: 1
+run: marketing_call
+says: "a video call with a contact, filmed for a viewer from both sides: it rings, they answer, both see each other"
+components: {server: pin, client: pin, agent: none}
+duration_minutes: 30
+pace: {step_s: 1.5, end_s: 3.0}
+devices:
+  app: {destination: video_call_with_person, display_name: "Maya Chen"}
+stills:
+  - {name: chat, device: app, after: CSD-091.room, caption: "the chat the call starts from"}
+  - {name: in_call, device: app, after: CSD-134.call, caption: "the call: both pictures"}
