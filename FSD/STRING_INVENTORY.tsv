@@ -3502,6 +3502,9 @@ mobile.interact_viz_title	client	client	dynamic	-	-	-	-
 mobile.interact_welcome_hint	client	client	literal	-	-	-	-
 mobile.interact_welcome_subtitle	client	client	literal	-	176	differs:3	-
 mobile.interact_welcome_title	client	client	literal	-	-	-	-
+mobile.invite_decline_told	client	client	literal	-	-	-	-
+mobile.invite_unproven_cannot_tell	client	client	literal	-	-	-	-
+mobile.invite_unproven_who	client	client	literal	-	-	-	-
 mobile.invites_accept	client	client	literal	-	206	differs:4	-
 mobile.invites_accept_go	client	client	literal	-	206	differs:4	-
 mobile.invites_accept_means_community	client	client	literal	-	-	-	-
@@ -4089,6 +4092,7 @@ mobile.request_not_known	client	client	literal	-	-	-	-
 mobile.request_not_known_unnamed	client	client	literal	-	-	-	-
 mobile.request_not_sent	client	client	literal	-	-	-	-
 mobile.request_sending	client	client	literal	-	-	-	-
+mobile.request_unproven_waiting	client	client	literal	-	-	-	-
 mobile.reset_still_running	client	client	literal	-	-	-	-
 mobile.roster_already_answered	client	client	literal	-	-	-	-
 mobile.roster_answer_refused	client	client	literal	-	-	-	-

@@ -9,6 +9,8 @@ import ai.ciris.mobile.shared.models.federation.InboxInvite
 import ai.ciris.mobile.shared.models.federation.InviteState
 import ai.ciris.mobile.shared.models.federation.NodeDecision
 import ai.ciris.mobile.shared.platform.testable
+import ai.ciris.mobile.shared.ui.components.unprovenInviter
+import ai.ciris.mobile.shared.ui.components.unprovenWarning
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.primitives.ChipSpec
 import ai.ciris.mobile.shared.ui.primitives.CirisTextButton
@@ -116,7 +118,7 @@ fun InvitationsInbox(
                         for (inv in mine) {
                             InboxRow(
                                 invite = inv,
-                                inviter = nameOf(inv.proposerKeyId),
+                                inviter = inv.proposerKeyId?.let(nameOf) ?: unprovenInviter(inv),
                                 busy = busy,
                                 onAccept = { viewModel.request(inv, accept = true) },
                                 onDecline = { viewModel.request(inv, accept = false) },
@@ -133,7 +135,7 @@ fun InvitationsInbox(
             AnswerConfirm(
                 invite = ask.invite,
                 accept = ask.accept,
-                inviter = nameOf(ask.invite.proposerKeyId),
+                inviter = ask.invite.proposerKeyId?.let(nameOf) ?: unprovenInviter(ask.invite),
                 onConfirm = viewModel::confirm,
                 onDismiss = viewModel::cancelConfirm,
             )
@@ -161,9 +163,12 @@ private fun InboxRow(
         } else {
             localizedString("mobile.invites_row_from_norole", "who", inviter)
         },
-        flags = listOfNotNull(readableDate(invite.expiresAt)?.let {
-            RowFlag(localizedString("mobile.invites_until", "date", it), tag = InviteTags.expires(invite.proposalId), tone = Tone.DIM)
-        }),
+        flags = listOfNotNull(
+            if (invite.proven) null else RowFlag(unprovenWarning()),
+            readableDate(invite.expiresAt)?.let {
+                RowFlag(localizedString("mobile.invites_until", "date", it), tag = InviteTags.expires(invite.proposalId), tone = Tone.DIM)
+            },
+        ),
         tag = InviteTags.row(invite.proposalId),
         trailing = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -202,14 +207,18 @@ private fun AnswerConfirm(
         mapOf("group" to group, "kind" to kindWord, "role" to (invite.role?.let { roleWord(it) } ?: roleWord(ROLE_MEMBER))),
     )
     val means = when {
-        !accept -> localizedString("mobile.invites_decline_means")
+        // A decline is a signed row that reaches whoever invited: said before it is sent.
+        !accept -> localizedString("mobile.invites_decline_means") + " " + localizedString("mobile.invite_decline_told")
         invite.groupKind == InboxInvite.KIND_FAMILY -> localizedString("mobile.invites_accept_means_family")
         else -> localizedString("mobile.invites_accept_means_community")
     }
     ConfirmSheet(
         title = localizedString(if (accept) "mobile.invites_accept_title" else "mobile.invites_decline_title", "group", group),
         facts = listOf(
-            ConfirmFact(localizedString("mobile.invites_confirm_who"), inviter),
+            ConfirmFact(
+                localizedString("mobile.invites_confirm_who"),
+                if (invite.proven) inviter else "$inviter. ${unprovenWarning()}",
+            ),
             ConfirmFact(localizedString("mobile.invites_confirm_into"), into),
             ConfirmFact(
                 localizedString(if (accept) "mobile.invites_confirm_means" else "mobile.invites_confirm_means_decline"),

@@ -102,6 +102,12 @@ The line under a row reads that same count (`CommunitiesViewModel.chatPeople`):
 a row with three members listed and no `member_count` says three people, and
 only a row with neither says that who is in it isn't known.
 
+**A room from an invitation nobody proved is not the contact's chat** (CSD-109, CIRISClient#646).
+Until the node proves who invited, it sends such a room with no `chat_with`; a row that claims one
+beside `inviter_proven` null or false loses it when it is read, with every name that came with it.
+It is an ordinary room here, New chat does not take it for the chat with that person, and from the
+read that proves it on it is their row.
+
 **On this list a chat between two people is a row like any other** (the rule
 since client 0.6.15, #515). It sits in the one order, newest first, with no
 heading of its own (the old grid's two headings, "Your communities" and

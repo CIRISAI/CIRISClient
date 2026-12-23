@@ -191,13 +191,13 @@ fields:
     use: display-only
     type: string
     example: "chat:pair:v1:3f…"
-    renders: "ciris-server 0.5.218 (CIRISServer#706): a two-person room opens by invitation, and the invitation waits in `GET /v1/self/invites` (`is_pair_room: true`). It is shown on the row of the contact it comes from — matched by the invitation's `group_id`, which IS that contact's `chat_community_id`, never by `proposer_key_id` (the other person's NODE); on 0.6 by `chat_with`, the person's key, because the 0.6 row names no room id — as the flag 'Wants to talk with you', with Accept and Decline in place of the Chat chip. Tapping the row or the receipt's Chat goes to the accept confirm too, because opening the chat IS accepting it. An invitation from someone who is not a contact is not shown here (a room with a non-contact cannot carry a message, `chat.not_a_contact`); a household's or community's invitation is CSD-106's inbox"
+    renders: "ciris-server 0.5.218 (CIRISServer#706): a two-person room opens by invitation, and the invitation waits in `GET /v1/self/invites` (`is_pair_room: true`). It is shown on the row of the contact it comes from — matched by the invitation's `group_id`, which IS that contact's `chat_community_id`, never by `proposer_key_id` (the other person's NODE); on 0.6 by `chat_with`, the person's key, because the 0.6 row names no room id; and only where the node proved who sent it, or does not say (`inviter_proven`, 0.7.7: pending (CIRISServer)): one it did not prove is never on this row, it stands apart in CSD-109's section — as the flag 'Wants to talk with you', with Accept and Decline in place of the Chat chip. Tapping the row or the receipt's Chat goes to the accept confirm too, because opening the chat IS accepting it. An invitation from someone who is not a contact is not shown here (a room with a non-contact cannot carry a message, `chat.not_a_contact`); a household's or community's invitation is CSD-106's inbox"
     tag: "contacts_chat_invite_*"
   - ceg: x_private:pair_room_answer
     use: emit
     type: "enum[accept,decline]"
     example: "accept"
-    renders: "each behind the shared ConfirmSheet with three facts. Accept: From (their name, or 'Someone you haven't named yet', then the head of their key so two people with one name can be told apart; never the whole urn, CIRISClient#414; the same on Decline and Remove) · Who can read it ('You and {who}, and nobody else') · Who signs ('You. Your answer is signed for you and sent back to them.'), then the chat opens — `POST /v1/chat` accepts the held invitation from that contact (CSD-091) and the room reads 'Joining the conversation with {who}' until both devices have caught up. Decline: From · What changes ('This invitation closes. {who} can invite you again.') · Who signs ('You. The decline is signed with your own key.'), then `POST /v1/self/invites/{proposal_id}/decline`; a refusal is shown by its id (`contacts_chat_decline_refusal`) and the invitation stays"
+    renders: "each behind the shared ConfirmSheet with three facts. Accept: From (their name, or 'Someone you haven't named yet', then the head of their key so two people with one name can be told apart; never the whole urn, CIRISClient#414; the same on Decline and Remove) · Who can read it ('You and {who}, and nobody else') · Who signs ('You. Your answer is signed for you and sent back to them.'), then the chat opens — `POST /v1/chat` accepts the held invitation from that contact (CSD-091) and the room reads 'Joining the conversation with {who}' until both devices have caught up. Decline: From · What changes ('This invitation closes. {who} can invite you again. They will be told that you declined.', said before it is sent because a decline is a signed row that reaches them) · Who signs ('You. The decline is signed with your own key.'), then `POST /v1/self/invites/{proposal_id}/decline`; a refusal is shown by its id (`contacts_chat_decline_refusal`) and the invitation stays"
     tag: "btn_contacts_chat_accept_*"
 ```
 
@@ -328,7 +328,10 @@ reaches the other person is not the add, which writes this device alone, but the
 `POST /v1/chat`, which founds the room and invites them. It used to wait until the chat was
 opened, and ended when that chat was left, reopened or slow; the row said "is now a contact"
 all the same. Now an answered add asks it at once, except where an invitation from that person
-is already waiting: asking would accept it, and accepting has its own sheet. The card says so
+is already waiting: asking would accept it, and accepting has its own sheet. Where one that was
+not proven waits in their name (CSD-109), nothing goes out at all, whoever asked, and the row says
+"Your request hasn't been sent yet. Someone who says they are this person has invited you. Answer
+that invitation first, on People." The card says so
 beside its button, before the press: "Adding someone also sends them a request to chat."
 (`add_sends_request`). That adding someone by their code delivers the request is the owner's
 ruling (2026-12-22). One request per

@@ -128,11 +128,19 @@ data class InboxInvite(
      * invitation. `proposer_key_id` is their room key there, so a 0.6 pair
      * invitation is matched to a contact by this, not by the proposer.
      */
-    @SerialName("chat_with") val chatWith: String? = null,
+    @SerialName("chat_with") val claimedChatWith: String? = null,
     val role: String? = null,
-    @SerialName("proposer_key_id") val proposerKeyId: String = "",
+    @SerialName("proposer_key_id") val claimedProposerKeyId: String = "",
     @SerialName("proposed_at") val proposedAt: String? = null,
     @SerialName("expires_at") val expiresAt: String? = null,
+    /**
+     * Did the node prove that the person this invitation names sent it? (0.7.7: pending, CIRISServer; CIRISClient#646.)
+     * Absent on every node before it, which is read as today: true. An explicit null and false are one answer, "not
+     * proven": the node does not say why it is null, so nothing here does. Read [proven], never this.
+     */
+    @SerialName("inviter_proven") val inviterProven: Boolean? = true,
+    /** 0.7.7: whom an UNPROVEN invitation says it is from (`chat_with` is sent only once it is proven). A claim, for its words alone. */
+    @SerialName("claims_to_be") val claimsToBe: String? = null,
     /**
      * `community` or `affiliations` — the room's audience tier (0.5.219+; null
      * for a household, a pair room, and on 0.5.218, which does not send it).
@@ -140,6 +148,17 @@ data class InboxInvite(
      */
     val tier: String? = null,
 ) {
+    /** Proven, or a node that does not say. Null and false are alike. */
+    val proven: Boolean get() = inviterProven == true
+
+    /**
+     * **THE PERSON, ONLY WHERE THE NODE PROVED THEM.** Anybody can write another person's key into an invitation, so
+     * what an unproven one says ([claimsToBe]) is a CLAIM and these two are null: no
+     * path that matches an invitation to a contact, or names its sender, can take the claim for the person.
+     */
+    val chatWith: String? get() = claimedChatWith.takeIf { proven }
+    val proposerKeyId: String? get() = claimedProposerKeyId.takeIf { proven && it.isNotBlank() }
+
     companion object {
         const val KIND_FAMILY = "family"
         const val KIND_COMMUNITY = "community"

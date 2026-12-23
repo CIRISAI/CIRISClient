@@ -76,6 +76,24 @@ characters, the receipt's convention), then "Asked {date}" from
 never built: §6, open question 3.) A request has no expiry of its own: it lasts
 as long as the row that makes it, so no date is drawn.
 
+**An invitation nobody could prove stands here, and never on a contact's row (CIRISClient#646).**
+Anybody can write another person's name into an invitation. From 0.7.7 (pending, CIRISServer) a
+node says on each row of `GET /v1/self/invites` whether it proved who sent it (`inviter_proven`).
+`true`, and a row without the member, is as before: the invitation is on that contact's row
+(CSD-005). `null` and `false` are one answer, "not proven", and the node does not say why it is
+null, so the screen does not either. Such an invitation to talk is a row of its own in this
+section: "Someone who says they are {who}" ({who} from the row's `claims_to_be` and from nothing
+else; with none, "Someone you haven't named yet"), "Wants to talk with you", and "This device
+can't tell whether it's really them." It has an invitation's glyph, no key, no trust chip and no
+receipt, and it is keyed by its proposal. Accept and Decline each open a sheet of their own that
+says the same before anything is signed, and are answered by
+`POST /v1/self/invites/{proposal_id}/accept` and `/decline`: never by `POST /v1/chat`, which
+names the person. While one waits, no request goes out in that person's name either
+(`ContactOpens`, CSD-005 §2.1), and a conversation that is already there is read by its id. Once
+the node proves it, it leaves this section and is on the contact's row. A group's invitation is
+CSD-106's inbox, in the same words. `UnprovenInviteTest` holds every reader of an invitation to
+this and fails when a new file starts to read one.
+
 **Accept is behind a ConfirmSheet with three facts.** *Who*: the requester's
 self-given label marked as theirs when sent, else "Someone", then the head of
 their key (never the whole urn, CIRISClient#414). *What*: "You'll be each other's
@@ -121,6 +139,12 @@ fields:
     example: "ada (they named themselves) wants to connect · 9f3a1c2e · Asked 2026-10-25"
     renders: "one row per pending request: '{requester_label} (they named themselves) wants to connect', or 'Someone wants to connect' when requester_label is null (always, on a v0.7.5 node), then the requester's short key id and 'Asked {date}' from requested_at. From GET /v1/contacts/requests; nothing is inferred from a contact list the requester is not on. The row has no press of its own"
     tag: "row_contact_request_*"
+  - ceg: x_private:unproven_invitation
+    use: display-only
+    type: string
+    example: "Someone who says they are Anna"
+    renders: "one row per two-person invitation whose `inviter_proven` is null or false: 'Someone who says they are {who}' from `claims_to_be` ('Someone you haven't named yet' without one), 'Wants to talk with you', 'This device can't tell whether it's really them.', with Accept and Decline, each behind its own sheet. Never the contact's row, key, picture or name alone. 0.7.7: pending (CIRISServer)"
+    tag: "row_contacts_unproven.*"
   - ceg: x_private:contact_request_accept
     use: emit
     type: string
@@ -224,7 +248,7 @@ local:
   # result. Each value names the act it answers. `*_refused` is the node's answer with its id (`reason_id`);
   # `*_failed` is no answer, and is never drawn as a refusal. `accepted` is the add's 2xx with no reason id; `held`
   # is a 2xx that carries one (a 0.5 node's 202 `contacts.awaiting_key_body`): accepted, and not a contact yet.
-  result: {type: enum, values: [none, accepted, held, ignored, unignored, accept_refused, accept_failed, ignore_refused, ignore_failed, unignore_refused, unignore_failed], keyed_on: reason_id}
+  result: {type: enum, values: [none, accepted, held, ignored, unignored, unproven_accepted, unproven_declined, unproven_refused, unproven_failed, accept_refused, accept_failed, ignore_refused, ignore_failed, unignore_refused, unignore_failed], keyed_on: reason_id}
 reads:
   # GET /v1/contacts/requests at the node URL (CIRISApiClient.listContactRequests). CIRISServer v0.7.5
   # src/contacts_chat.rs `list_contact_requests` (564-593) answers {requests, total, ignored}.
@@ -254,7 +278,18 @@ reads:
       - "requests.kind = listed or not requests.ignored"
       # `ignorable` is said of the waiting entries.
       - "requests.waiting or not requests.ignorable"
+  # GET /v1/self/invites, the two-person rows with `inviter_proven` null or false only (`InviteInbox.unprovenPairRooms`),
+  # read with the requests. A read that failed keeps what was drawn and says nothing: CSD-005 reports the same route.
+  unproven:
+    via: {verb: GET, path: /v1/self/invites}
+    of: []
+    carries:
+      waiting: {type: bool, facet: data}
 writes:
+  # The two answers to an unproven invitation, by its own id. The acceptance is confirmed always; the decline's cell is one
+  # step, and the code asks first (gap `unproven-decline-confirmed`).
+  accept_unproven:  {via: {verb: POST, path: "/v1/self/invites/{proposal_id}/accept"}, sends: [], row: {family: "membership:{stage}", verb: attest, scope: community}, stage: acceptance, confirm: true, observed_by: unproven.waiting}
+  decline_unproven: {via: {verb: POST, path: "/v1/self/invites/{proposal_id}/decline"}, sends: [], row: {family: "membership:{stage}", verb: attest, scope: community}, stage: decline, confirm: false, observed_by: unproven.waiting}
   # Accept: the entry's own `accept` route, POST /v1/contacts {key_id} (CSD-005's add). The client sends it only
   # when the entry names that route (api/ContactRequestsApi.kt `acceptKeyOf`). What it puts down on v0.7.5
   # (src/contacts_chat.rs `add_contact_for_owner`, 1024-1314): dial-hint records for the person, kept on this node
@@ -281,6 +316,7 @@ writes:
 defs:
   has_list:     "requests = ok and requests.kind = listed"
   has_waiting:  "has_list and requests.waiting"
+  has_unproven: "unproven = ok and unproven.waiting"
   has_ignored:  "has_list and requests.ignored"
   ignored_open: "has_ignored and show_ignored"
   # Ignore is offered where the node offers it.
@@ -309,14 +345,26 @@ instances:
   # One row per waiting request: who asks, as far as the node says, the head of their key, and when they asked.
   # The row has no press of its own (`onClick = null`); its answers are the chips on it.
   - {id: request, primitive: ItemRow, of: requests, per: request, present: has_waiting, was: "row_contact_request_$id"}
+  # An invitation whose sender was not proven: a row of its own, never the contact's.
+  - {id: unproven, primitive: ItemRow, of: unproven, per: invite, present: has_unproven, was: "row_contacts_unproven.$id"}
   # The Ignored section, opened by its toggle: one row per ignored request.
   - {id: requests_ignored, primitive: CardShell, of: requests, present: ignored_open, was: contact_requests_ignored_list}
   - {id: request_ignored, primitive: ItemRow, of: requests, per: ignored, present: ignored_open, was: "row_contact_request_ignored_$id"}
   # ── The outcome line: what the last answer left. At most one of the three below, each under its own tag. No
   # answer is never drawn under a refusal's tag. ──
-  - {id: request_notice, primitive: FieldRow, present: "result = accepted or result = held or result = ignored or result = unignored", was: contact_requests_notice}
-  - {id: request_refusal, primitive: FieldRow, present: "result = accept_refused or result = ignore_refused or result = unignore_refused", was: contact_requests_refusal}
-  - {id: request_not_known, primitive: FieldRow, present: "result = accept_failed or result = ignore_failed or result = unignore_failed"}
+  - {id: request_notice, primitive: FieldRow, present: "result = accepted or result = held or result = ignored or result = unignored or result = unproven_accepted or result = unproven_declined", was: contact_requests_notice}
+  - {id: request_refusal, primitive: FieldRow, present: "result = accept_refused or result = ignore_refused or result = unignore_refused or result = unproven_refused", was: contact_requests_refusal}
+  - {id: request_not_known, primitive: FieldRow, present: "result = accept_failed or result = ignore_failed or result = unignore_failed or result = unproven_failed"}
+  # Its own confirm: whom it says it is from, that this device can't tell, and who signs.
+  - id: unproven_accept
+    primitive: ConfirmSheet
+    while: has_unproven
+    was: {root: sheet_contacts_unproven_accept, note: contacts_unproven_accept_note, fact_1: contacts_unproven_accept_fact_1, fact_2: contacts_unproven_accept_fact_2, fact_3: contacts_unproven_accept_fact_3, confirm: btn_contacts_unproven_accept_confirm, cancel: btn_contacts_unproven_accept_cancel}
+    confirm:
+      - issue: accept_unproven
+        on_ok: [{set: {result: unproven_accepted}}, {ask: unproven}]
+        on_refused: [{set: {result: unproven_refused}}, {ask: unproven}]
+        on_fail: [{set: {result: unproven_failed}}, {ask: unproven}]
   # Accept is confirmed: who, what, and what it means, then the entry's own accept route.
   - id: request_accept
     primitive: ConfirmSheet
@@ -336,11 +384,21 @@ acts:
   # The section asks by itself when People draws it (`DisposableEffect { viewModel.startPolling() }`). It is not a
   # control and no tag is drawn for it; the model writes it as a press, offered once, while nothing has been asked
   # (as CSD-005's `load`).
-  - {id: requests_load, present: "requests = idle", effect: [{ask: requests}]}
+  - {id: requests_load, present: "requests = idle", effect: [{ask: requests}, {ask: unproven}]}
   # The section reads again every 15 s while it is on screen, after a read that failed too (`POLL_MS`). Not a
   # control. NOTE: the model's `ask` drops the old answer, so as modelled the rows go on every quiet read; the code
   # keeps them (gap `requests-poll-keeps-answer`).
-  - {id: requests_poll, present: "requests = ok or requests = failed", effect: [{ask: requests}]}
+  - {id: requests_poll, present: "requests = ok or requests = failed", effect: [{ask: requests}, {ask: unproven}]}
+  - {id: unproven_accept_open, per: invite, present: has_unproven, effect: [{set: {result: none}}, {open: unproven_accept}], was: "btn_contacts_unproven_accept_open.$id"}
+  - id: unproven_decline_open
+    per: invite
+    present: has_unproven
+    effect:
+      - issue: decline_unproven
+        on_ok: [{set: {result: unproven_declined}}, {ask: unproven}]
+        on_refused: [{set: {result: unproven_refused}}, {ask: unproven}]
+        on_fail: [{set: {result: unproven_failed}}, {ask: unproven}]
+    was: "btn_contacts_unproven_decline_open.$id"
   # Accept on a row opens the confirm. Starting an answer puts the last outcome line away (`clearMessages`).
   - {id: request_accept_open, per: request, present: has_waiting, effect: [{set: {result: none}}, {open: request_accept}], was: "btn_contact_request_accept_$id"}
   # Ignore: one step, no confirm.
@@ -368,6 +426,20 @@ acts:
   - {id: request_result_close, present: "result != none", effect: [{set: {result: none}}]}
 ```
 
+The sheet the code puts in front of declining an unproven invitation, held in a draft fence (gap
+`unproven-decline-confirmed`):
+
+```yaml csd5-draft
+sheets:
+  - {id: unproven_decline, tag: sheet_contacts_unproven_decline}
+  - {id: unproven_decline_confirm, tag: btn_contacts_unproven_decline_confirm}
+  - {id: unproven_decline_cancel, tag: btn_contacts_unproven_decline_cancel}
+  - {id: contacts_unproven_decline_note, tag: contacts_unproven_decline_note}
+  - {id: contacts_unproven_decline_fact_1, tag: contacts_unproven_decline_fact_1}
+  - {id: contacts_unproven_decline_fact_2, tag: contacts_unproven_decline_fact_2}
+  - {id: contacts_unproven_decline_fact_3, tag: contacts_unproven_decline_fact_3}
+```
+
 **Old tags.** Every tag `ContactRequestsSection.kt` draws is claimed by a `was:`
 above (`python3 packaging/check_csd5.py --tags CSD-109` prints the rename list).
 None of them carries the surface id, so each is renamed when the section moves
@@ -381,6 +453,11 @@ checked against the tree by `packaging/check_csd_code_gaps.py`, and is deleted
 in the commit that closes it.
 
 ```yaml csd:code_gaps
+- id: unproven-decline-confirmed
+  card: 'declining an unproven invitation is a way out, one step (CC 4.5.13), as CSD-005 decline-confirmed'
+  code: 'Decline opens a sheet first. It is where the person is told, before they press, that the one who invited is told of a decline (CIRISClient#646)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactRequestsSection.kt
+  open_while: 'viewModel\.requestUnproven\(inv, accept = false\)'
 - id: ignore-drawn-without-offer
   card: 'Ignore is drawn on a request only when its entry carries the node''s own `ignore` member (`requests.ignorable`); a 0.6 entry carries none, and its row has Accept alone'
   code: 'the Ignore chip is drawn on every waiting row and the entry''s `ignore` member is read by nothing. On a CIRISServer v0.7.5 node the route answers 503 contacts.store_unavailable every time, so each press draws "This device could not read its contact records. Nothing was changed. Try again shortly."'

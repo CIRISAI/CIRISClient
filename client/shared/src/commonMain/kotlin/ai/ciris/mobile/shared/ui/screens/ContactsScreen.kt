@@ -660,7 +660,7 @@ private fun ContactsScreenBody(
                 ConfirmFact(localizedString("mobile.contacts_chat_invite_fact_from"), ai.ciris.mobile.shared.ceg.personFact(c.knownName(), c.keyId)),
                 ConfirmFact(
                     localizedString("mobile.contacts_chat_invite_fact_effect"),
-                    localizedString("mobile.contacts_chat_decline_effect_value", "who", who),
+                    localizedString("mobile.contacts_chat_decline_effect_value", "who", who) + " " + localizedString("mobile.invite_decline_told"),
                 ),
                 ConfirmFact(
                     localizedString("mobile.contacts_chat_invite_fact_signs"),

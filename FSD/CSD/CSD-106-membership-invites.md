@@ -96,6 +96,12 @@ fact because a ConfirmSheet has three fact slots, and it is said for every room,
 rooms excepted (a pair has no invite).
 
 **Accept is behind a ConfirmSheet with three facts; Decline takes one step.**
+**An inviter nobody proved is not named as a contact** (CIRISClient#646; `inviter_proven` null or
+false, 0.7.7: pending (CIRISServer)). The row and the sheet say "Someone who says they are {who}",
+{who} from `claims_to_be` alone, with "This device can't tell whether it's really them." on both,
+and no key is looked up for it. **A decline is told to whoever invited**, and the decline sheet
+says so before it is sent: "They will be told that you declined."
+
 The sheet names *who invites you* (the inviter, by your contact's name for them
 when you have one), *into what* ("The Okafors (household), as Member"), and
 *what accepting means*. Accepting a household: "You say yes with your own key.

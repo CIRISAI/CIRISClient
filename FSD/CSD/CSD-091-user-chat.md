@@ -331,6 +331,13 @@ open that did not go it asks for the open again, and under a room's read that fa
 refused it reads the room again. It is not offered once the node said the person is out of
 the room. **0.7.7: pending (CIRISServer):** the request kept by the node, with its stage.
 
+**A room can become a contact's chat while it is open.** A room from an invitation that was not
+proven (CSD-109) is an ordinary room with no name of theirs, until the node proves who invited;
+then the same room is the chat with that contact. A room entered by its id has its own row read
+again every sixth poll (30 s), and only its title follows. The other way round, where
+`POST /v1/chat` answers another room for the same person than the one on screen, the old room's
+messages and draft are let go before the new one is drawn.
+
 ### 2.3.1 The first open is the confirmed step (CC 4.5.13)
 
 **Settled by CIRISConstitution (CC 4.5.13, 2026-12-02).** The FIRST open of a

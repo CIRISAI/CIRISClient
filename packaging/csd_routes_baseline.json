@@ -27,7 +27,7 @@
     "POST /v1/self/add-device/{}/confirm :: IdentityManagement, MyDevices",
     "POST /v1/self/add-device/{}/deny :: IdentityManagement, MyDevices",
     "POST /v1/self/identity :: AddFederationId, IdentityManagement",
-    "POST /v1/self/invites/{}/accept :: AffiliationsChats, CommunityChats, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity",
+    "POST /v1/self/invites/{}/accept :: AffiliationsChats, CommunityChats, Contacts, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity",
     "POST /v1/self/invites/{}/decline :: AffiliationsChats, CommunityChats, Contacts, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity",
     "POST /v1/self/nodes/{}/release :: MyDevices, OwnedAgents",
     "POST /v1/self/occurrence/label :: IdentityManagement, OwnedAgents",

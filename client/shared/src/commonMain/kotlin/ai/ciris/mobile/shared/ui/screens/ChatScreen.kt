@@ -215,7 +215,10 @@ fun ChatScreen(
     val pairName = if (isRoom) null else liveName ?: contactLabel.takeIf { it.isNotBlank() }
     // A room's title follows its own row once read: this person's label for it, else its name (CIRISClient#380).
     // A room its contact's chat was opened as keeps the title it was opened with (the founding name is nobody's).
-    val liveRoomName = (rosterRead as? RoomRosterRead.Known)?.room?.takeIf { isRoom }?.let { r -> r.label?.takeIf { it.isNotBlank() } ?: r.name.takeIf { !r.isPair && contactLabel.isBlank() } }
+    val liveRoomName = (rosterRead as? RoomRosterRead.Known)?.room?.takeIf { isRoom }?.let { r -> r.label?.takeIf { it.isNotBlank() }
+            // A room that has become a contact's chat while it is open (who invited was proven) is called by them.
+            ?: liveName?.takeIf { r.isPair }
+            ?: r.name.takeIf { !r.isPair && contactLabel.isBlank() } }
     val roomRename by viewModel.roomRename.collectAsState()
     // The other person inside a sentence ("You and {who}"): their name, else "someone you haven't named yet",
     // never a key fragment (CIRISClient#406). The title keeps the standing-alone form.

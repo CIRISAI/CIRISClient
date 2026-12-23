@@ -94,6 +94,13 @@ data class CommunityRoom(
     /** 0.6: on a pair room, the contact's key id. */
     @SerialName("chat_with")
     val chatWith: String? = null,
+    /**
+     * As [InboxInvite.inviterProven], on a room that came from such an invitation: absent is true, null and false are
+     * "not proven". The node sends no `chat_with` and `is_pair_room: false` for such a room until it is proven, and then
+     * the same room is that contact's chat; this member is read as well, so a claim is never taken for the contact.
+     */
+    @SerialName("inviter_proven")
+    val inviterProven: Boolean? = true,
     /** 0.6: what a removal needs here, as the node counted it. Null on a node that sends none. */
     val removal: CommunityRemoval? = null,
     @SerialName("moderators_readable")
@@ -167,8 +174,10 @@ data class CommunityRoomMember(
 
 /** `GET /v1/communities` — `{communities, total, resume}`. */
 /** The room called by the node's served name where it sent one (a pair room's stays the other person's). */
-fun CommunityRoom.withServedName(): CommunityRoom =
-    servedName?.takeIf { it.isNotBlank() && !it.startsWith("urn:") }?.let { copy(name = it) } ?: this
+fun CommunityRoom.withServedName(): CommunityRoom = if (inviterProven != true) {
+    // Who it is with is a claim nobody proved: the room keeps no name and no person that came with the claim.
+    copy(chatWith = null, servedName = null, name = "", members = members.map { it.copy(person = null, servedName = null) })
+} else servedName?.takeIf { it.isNotBlank() && !it.startsWith("urn:") }?.let { copy(name = it) } ?: this
 
 /** The names a room's member entries carry, by person and by room key. */
 fun CommunityRoom.memberNames(): Map<String, String> = buildMap {

@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.api
 
+import ai.ciris.mobile.shared.models.chat.unprovenPairRooms
 import ai.ciris.mobile.shared.models.federation.AddContactResponse
 import ai.ciris.mobile.shared.models.federation.ContactRequest
 import ai.ciris.mobile.shared.models.federation.ContactRequestIgnoreAnswer
@@ -21,6 +22,15 @@ interface ContactRequestsApi {
 
     /** `POST {nodeUrl}/v1/contacts/requests/{grant_attestation_id}/ignore`. */
     suspend fun ignore(nodeUrl: String, grantAttestationId: String): ContactRequestIgnoreAnswer
+
+    /** `GET {nodeUrl}/v1/self/invites`: the two-person invitations whose sender this node did not prove. */
+    suspend fun unproven(nodeUrl: String): List<ai.ciris.mobile.shared.models.federation.InboxInvite> = emptyList()
+
+    /**
+     * `POST {nodeUrl}/v1/self/invites/{proposal_id}/{accept,decline}`: the one door an unproven invitation is answered
+     * by. `POST /v1/chat` names the person it claims to be from, so it is never used for one.
+     */
+    suspend fun answerUnproven(nodeUrl: String, proposalId: String, accept: Boolean): Unit = throw UnsupportedOperationException("answerUnproven")
 
     /** `DELETE {nodeUrl}/v1/contacts/requests/{grant_attestation_id}/ignore`. */
     suspend fun unignore(nodeUrl: String, grantAttestationId: String): ContactRequestIgnoreAnswer
@@ -53,6 +63,12 @@ class ClientContactRequestsApi(private val client: CIRISApiClient) : ContactRequ
                 "accept route ${request.accept?.method} ${request.accept?.path} is not POST $CONTACT_REQUEST_ACCEPT_PATH; not sent"
             )
         return client.addContact(key, nodeUrl = nodeUrl)
+    }
+
+    override suspend fun unproven(nodeUrl: String) = client.listMyInvites(nodeUrl).unprovenPairRooms
+
+    override suspend fun answerUnproven(nodeUrl: String, proposalId: String, accept: Boolean) {
+        if (accept) client.acceptInvite(proposalId, nodeUrl) else client.declineInvite(proposalId, nodeUrl)
     }
 
     override suspend fun ignore(nodeUrl: String, grantAttestationId: String): ContactRequestIgnoreAnswer =

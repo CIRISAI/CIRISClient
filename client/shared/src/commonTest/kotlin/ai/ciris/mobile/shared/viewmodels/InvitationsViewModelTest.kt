@@ -35,7 +35,7 @@ import kotlin.test.assertTrue
 
 private fun inboxRow(id: String, kind: String = InboxInvite.KIND_FAMILY, pair: Boolean = false, at: String = "2026-10-01T00:00:00Z") =
     InboxInvite(proposalId = id, groupKind = kind, groupId = "g-$id", groupName = "G $id", isPairRoom = pair,
-        role = "member", proposerKeyId = "ada", proposedAt = at, expiresAt = "2026-10-15T00:00:00Z")
+        role = "member", claimedProposerKeyId = "ada", proposedAt = at, expiresAt = "2026-10-15T00:00:00Z")
 
 /** The invitee's node, answering what it is told to and recording every answer it was asked to sign. */
 private class FakeInbox(

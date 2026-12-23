@@ -22,6 +22,9 @@ internal class PersonRequestNode {
     /** The answer to the n-th ask for a contact. Runs on the request's own thread, so it may wait. */
     @Volatile var answer: (contact: String, n: Int) -> Pair<Int, String> = { contact, _ -> 200 to room(contact) }
     @Volatile var invites: Pair<Int, String> = 200 to """{"invites":[]}"""
+    /** The paths of the invitations answered, in order. */
+    val answers: MutableList<String> = CopyOnWriteArrayList()
+    @Volatile var rooms: String = """{"communities":[],"total":0}"""
     @Volatile var contacts: String = """{"contacts":[],"total":0}"""
 
     private val pool = Executors.newCachedThreadPool()
@@ -47,6 +50,8 @@ internal class PersonRequestNode {
             }
             path == "/v1/contacts" -> 200 to contacts
             path == "/v1/self/invites" -> invites
+            path.startsWith("/v1/self/invites/") -> { answers += path; 200 to """{"state":"accepted","proposal_id":"p"}""" }
+            path == "/v1/communities" -> 200 to rooms
             path.endsWith("/messages") -> 200 to """{"community_id":"${path.split("/")[3]}","messages":[],"total":0}"""
             else -> 404 to ""
         }

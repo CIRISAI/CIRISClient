@@ -55,6 +55,9 @@ import kotlinx.coroutines.launch
 private const val ROOM_FILE_PAGE = 100
 private const val ROOM_FILE_PAGES = 20
 
+/** The open room's own row is read once per this many polls of 5 s, where the room was entered by its id. */
+internal const val ROOM_ROW_EVERY = 6
+
 /** The line drawn when a chat read or act got no readable answer. Not a node reason id. */
 const val CHAT_NO_ANSWER: String = "mobile.chat_no_answer"
 
@@ -171,6 +174,9 @@ class UserChatViewModel(
 
     /** The line on screen is the last open's: the next one that is answered takes it down. */
     private var openFailed = false
+
+    /** Polls since the open room's own row was read ([ROOM_ROW_EVERY]). */
+    private var rowTicks = 0
 
     private val _messages = MutableStateFlow<List<CegChatMessage>>(emptyList())
     val messages: StateFlow<List<CegChatMessage>> = _messages.asStateFlow()
@@ -521,12 +527,30 @@ class UserChatViewModel(
             is OpenOutcome.Answered -> outcome.community
             is OpenOutcome.Refused -> { openFailed = true; recordRefusal("startChat", outcome.refusal); return }
             is OpenOutcome.NoAnswer -> { openFailed = true; noAnswer(); return }
+            OpenOutcome.Held -> {
+                // The conversation the lists already hold is read by its id, which accepts nothing.
+                val known = _pairKey.value?.let { opens.states.value[it] }
+                if (known?.stage == RequestStage.OPEN && !roomId.isNullOrBlank()) {
+                    _community.value = ChatCommunity(communityId = roomId)
+                    _pairPhase.value = PairPhase.OPEN
+                    loadRoster(node, roomId, epoch)
+                    loadMessages(node, roomId, epoch)
+                } else {
+                    openFailed = true
+                    _refusalReasonId.value = UNPROVEN_WAITING
+                    _refusalDetail.value = null
+                }
+                return
+            }
             OpenOutcome.Dropped -> return
         }
         if (openFailed) {
             openFailed = false
             clearRefusal()
         }
+        // The node can answer another room for the same person than the one on screen (a room proven to be theirs
+        // since, CIRISClient#646): nothing of the old room, its rows or its draft, is carried into it.
+        if (_community.value != null) resetIfAnotherRoom(opened.communityId)
         if (opened.state == ChatCommunity.STATE_ACCEPTED) acceptedHere += opened.communityId
         val phase = opened.pairPhase(acceptedHere = opened.communityId in acceptedHere)
         _community.value = opened
@@ -1030,6 +1054,9 @@ class UserChatViewModel(
         val id = _community.value?.communityId ?: return
         val node = roomNodeUrl ?: return
         val epoch = entryEpoch
+        // A room entered by its id can become a contact's chat while it is open, once who invited is proven. It is the
+        // same room: its own row is read again now and then, and only its title follows.
+        if (roomContactKeyId == null && ++rowTicks % ROOM_ROW_EVERY == 0) loadRoster(node, id, epoch)
         polling = true
         viewModelScope.launch {
             try {
