@@ -1684,6 +1684,9 @@ it needs to be a proper stage capable of N participants with focus and screen sh
 what the code still lacks. Where an earlier paragraph says where something is drawn, this section replaces it; what each
 line says, and when, stays as those paragraphs have it.
 
+Sketches, with drawn figures in place of people: `docs/design/call-stage/many-people.html` and `two-people.html` (the
+second was drawn before People had its button). Where a sketch and this text differ, the text holds.
+
 **The picture is the screen.** A call fills the page with the people in it, on a dark ground in both themes. There is one
 stage for any number of people; two is its smallest case.
 
