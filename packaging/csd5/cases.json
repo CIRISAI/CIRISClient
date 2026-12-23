@@ -15430,6 +15430,7 @@
    "outcome": "ok",
    "confirm_before": false,
    "view_tags": [
+    "btn_call_to_chat",
     "btn_call_try_again"
    ]
   },
@@ -15440,7 +15441,9 @@
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "btn_call_to_chat"
+   ]
   },
   {
    "id": "CSD-134 call=ok",
@@ -15451,6 +15454,7 @@
    "confirm_before": false,
    "view_tags": [
     "btn_call_rejoin",
+    "btn_call_to_chat",
     "txt_call_no_answer"
    ]
   },
@@ -15461,7 +15465,9 @@
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "btn_call_to_chat"
+   ]
   },
   {
    "id": "CSD-134 h264=ok",
@@ -15491,7 +15497,9 @@
    "kind": "read",
    "outcome": "refused",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "btn_call_to_chat"
+   ]
   },
   {
    "id": "CSD-134 call.phase=in_call",

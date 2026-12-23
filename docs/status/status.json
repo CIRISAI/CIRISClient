@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "578993b5e1326c460eb61b4dd0dd326f2ca0f928",
+  "commit": "4411f4caf04fae76c9ce0a57ab579a0b024e8c45",
   "date": "2026-12-23",
   "client_version": "0.7.1"
  },
@@ -112,7 +112,7 @@
   "model_draft": 18,
   "cases": 1886,
   "cases_tested": 331,
-  "gaps": 1009,
+  "gaps": 1019,
   "cards_with_gaps": 103,
   "flows_running": 11,
   "flows_agent": 3,
@@ -8816,7 +8816,7 @@
    "stage": "sketched",
    "model": {
     "kind": "checked",
-    "states": 2836008,
+    "states": 2448240,
     "parts": 0
    },
    "cases": {
@@ -8888,6 +8888,56 @@
      "id": "relay-row-only-while-relaying",
      "card": "`relay` is present for the whole of a call",
      "code": "row_call_relay.self is drawn only while this device carries the call for somebody"
+    },
+    {
+     "id": "stage-not-built",
+     "card": "2.8: the people fill the page: everyone, focus or a shared screen; a picked tile; pages; tiles that keep their place",
+     "code": "pictures and names stand one under the other in a scrolling column, with no arrangement to choose and no pages"
+    },
+    {
+     "id": "panel-more-people-not-built",
+     "card": "2.8: one panel at a time, with People and More; relaying, the codec, saving and details are in More",
+     "code": "there is no People and no More: the relay switch, the H.264 card and the saving lines are in the call itself, and before it"
+    },
+    {
+     "id": "notice-not-ranked",
+     "card": "2.8: one notice at a time in a fixed order, the rest counted",
+     "code": "every line that is true is drawn, one under the other"
+    },
+    {
+     "id": "status-line-and-time",
+     "card": "2.8: one line under the name, ending in the running time",
+     "code": "the lines stand in the column, and no time is shown"
+    },
+    {
+     "id": "alert-choices-always-open",
+     "card": "2.8: before a call, one quiet row names the alert and opens the choices; what is true of a phone is said there",
+     "code": "the three choices are always open, the H.264 card and the saving lines are under them, and that a phone's call ends with the app is not said"
+    },
+    {
+     "id": "ended-page-not-built",
+     "card": "2.8: after a call the page says how long it was and offers the way back to the chat, on a phone too",
+     "code": "the page says why it ended and offers Rejoin; a phone has only the system's back"
+    },
+    {
+     "id": "left-unnamed",
+     "card": "2.8: {who} left the call, with the name",
+     "code": "the line says Someone left the call for everybody"
+    },
+    {
+     "id": "contact-added-later-unnamed",
+     "card": "2.8: a contact who is not named yet makes the app read the contacts again",
+     "code": "the call names people from the contacts read when the app or People opened, so somebody added later is a piece of their key"
+    },
+    {
+     "id": "decodes-what-is-hidden",
+     "card": "2.8: only what is drawn is decoded",
+     "code": "every stream is decoded whether or not its picture is on screen"
+    },
+    {
+     "id": "ring-banner-old-look",
+     "card": "2.8: a ring shows the name, the kind of call and two round buttons",
+     "code": "the banner has one sentence and two text buttons"
     }
    ],
    "flows": [],
