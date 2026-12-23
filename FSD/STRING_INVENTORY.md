@@ -9,14 +9,14 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `dd42d3a43`. CI carries it forward.
 
-**6538 keys in 29 languages.**
+**6477 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 5408 |
+| client | 5348 |
 | server | 393 |
 | agent | 28 |
-| unclaimed | 709 |
+| unclaimed | 708 |
 
 ## Held in the app
 
@@ -30,11 +30,11 @@ bound: the node serves that screen once it answers.
 
 ## Duplicates
 
-390 English strings sit under 1061 keys.
+386 English strings sit under 1048 keys.
 
 - **Same in every language:** 86 groups, 182 keys.
   Candidates to share a key, for a person to confirm.
-- **Short, and differ in at least one language:** 282 groups, 831 keys. Context can explain these: read before merging.
+- **Short, and differ in at least one language:** 278 groups, 818 keys. Context can explain these: read before merging.
 - **Sentences that differ:** 22 groups, 48 keys.
   Identical English, translated differently: drift until read.
 - **Confirmation facts:** 130 keys, 45 of them duplicates.
@@ -95,9 +95,9 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `accord` | 16 |
 | `membership` | 14 |
 | `add_device` | 12 |
-| `nav` | 11 |
 | `community` | 10 |
 | `contacts` | 10 |
+| `nav` | 10 |
 | `notes` | 9 |
 | `custody` | 7 |
 | `mesh` | 7 |

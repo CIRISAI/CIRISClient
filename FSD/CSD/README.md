@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **84 cards, 937 gaps** today.
+ahead of, or behind, its code: **84 cards, 929 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -32,7 +32,7 @@ reads is not stored (`FSD/CSD5.md` §7.4), and `check_csd5.py` prints both count
 **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**82 of 106 cards are modelled**, with **1790 cases, 273 covered**.
+**82 of 106 cards are modelled**, with **1790 cases, 275 covered**.
 
 `draft` in the CSD/5 column is a whole-card draft: the card's screen is not built, so the gate
 cannot read it (the gate's tie to the code is the tags the Kotlin draws), and its three blocks
@@ -86,7 +86,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-049](CSD-049-network-queue.md) | What this node has sent, received and is still carrying (the Queue tile) | `building` | yes | 8 | 2 | 0 | **10** | `testing/flows/drafts/csd-049-network-queue.yaml` |
 | [CSD-050](CSD-050-layer-hub.md) | The layer hub (one card, four scopes) | `building` | — | — | — | — | **2** | `testing/flows/drafts/` |
 | [CSD-051](CSD-051-layer-global-commons.md) | Everyone's Rules card opens the radio settings | `building` | yes | 40 | 9 | 0 | **9** | none yet |
-| [CSD-052](CSD-052-trust.md) | Trust (the attestation ladder, misnamed and misplaced) | `building` | yes | 4,130 | 9 | 0 | **15** | none yet |
+| [CSD-052](CSD-052-trust.md) | Trust (the attestation ladder, misnamed and misplaced) | `building` | yes | 46,114 | 9 | 2 | **7** | none yet |
 | [CSD-053](CSD-053-manage-consent.md) | Manage Consent (a grant, and the way back) | `building` | yes | 754 | 14 | 3 | **12** | `testing/flows/drafts/csd-053-manage-consent.yaml` |
 | [CSD-054](CSD-054-consent.md) | Consent (the subject's half, offered on a host that does not serve it) | `building` | yes | 123,201 | 38 | 0 | **17** | `testing/flows/drafts/csd-054-partnership-queue.yaml` |
 | [CSD-055](CSD-055-delegations.md) | Delegations (offer, approve, refuse, revoke) | `building` | yes | 628,997 | 21 | 0 | **16** | none yet |

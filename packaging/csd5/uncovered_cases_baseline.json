@@ -729,9 +729,7 @@
   "CSD-052 fabric.answer=not_here",
   "CSD-052 fabric.answer=refused",
   "CSD-052 fabric=failed",
-  "CSD-052 fabric=ok",
-  "CSD-052 verify=failed",
-  "CSD-052 verify=ok"
+  "CSD-052 fabric=ok"
  ],
  "CSD-053": [
   "CSD-053 nodes=failed",

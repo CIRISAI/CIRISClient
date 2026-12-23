@@ -157,7 +157,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
 </div></footer>
 <script id="status-data" type="application/json">{
  "built": {
-  "commit": "62477433fa1513d88b4aa9ae746ee8d49dede92e",
+  "commit": "b47f37fcbeed195c0b8e8016a902f0d27089b0f6",
   "date": "2026-12-22",
   "client_version": "0.7.0"
  },
@@ -268,8 +268,8 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
   "model_checked": 82,
   "model_draft": 2,
   "cases": 1790,
-  "cases_tested": 273,
-  "gaps": 937,
+  "cases_tested": 275,
+  "gaps": 929,
   "cards_with_gaps": 84,
   "flows_running": 11,
   "flows_agent": 3,
@@ -5082,12 +5082,12 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 4130,
+    "states": 46114,
     "parts": 0
    },
    "cases": {
     "total": 9,
-    "tested": 0
+    "tested": 2
    },
    "gaps": [
     {
@@ -5096,19 +5096,14 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "code": "the More row is labelled nav.surface.trust (\"Trust\") and the page's title is mobile.screen_trust_security (\"Trust & Security\")"
     },
     {
-     "id": "state-not-said",
-     "card": "the page is in exactly one state and says which (state_trust_ladder, whose value is the state): idle before the first ask, loading while a read is out, error when none could be read, populated when the node answered",
-     "code": "no tag carries the state: trust_loading marks the loading card (also drawn before the first ask) and trust_tiers the tier column of the answered page, and the error card has no tag of its own, only its retry"
-    },
-    {
      "id": "read-failure-called-attestation-failed",
      "card": "a read that could not be read is the error state: \"Couldn't read this\" and its second line (mobile.state_read_failed, mobile.state_read_failed_body). It says nothing about the attestation, which nobody read",
      "code": "getVerifyStatus catches every failure (no answer, a timeout, any status but 200, a body with no data) and returns loaded = false with the message, and the page draws that, and a 200 that says loaded: false, as ErrorCard: \"Attestation Failed\" (mobile.trust_failed) over the English exception text. Since #618, with the mode probed as with an AI assistant, that includes the node's 502 when its AI assistant does not answer and the AI assistant's 401 (its owner's stop; the read sends no session) or 429, none of them about the attestation"
     },
     {
      "id": "poll-keeps-answer",
-     "card": "the 5 s read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the page is the loading card on every timed read",
-     "code": "with an AI assistant attached the page asks every 5 s and keeps the last answer drawn while the read is out; the answer replaces it, so a timed read that fails draws the error card and one that succeeds the page again, and Refresh stays enabled while a timed read is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-016 has it)"
+     "card": "the timed read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the page is the loading card on every timed read",
+     "code": "while a check is waiting the page asks again and keeps the last answer drawn while that read is out; the answer replaces it, so a timed read that fails draws the error card and one that succeeds the page again, and Refresh stays enabled while a timed read is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-016 has it)"
     },
     {
      "id": "refresh-reason",
@@ -5116,49 +5111,14 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "code": "the refresh glyph is disabled while a refresh or retry is out, with no words"
     },
     {
-     "id": "refresh-reruns-nothing",
-     "card": "Refresh asks the node again, and no word on the page promises more than that",
-     "code": "Refresh sends GET ?refresh=true, drops its answer, waits 3 s and asks again; the v0.7.5 handler takes no query (CIRISServer src/health.rs:637), and the AI assistant's 3.1 handler passes the query to the node and never starts an attestation (CIRISAgent 3.1 routes/verify_status.py:16-17, :138), so on either route both are the same read and the 3 s is a wait for nothing. The opened Verify Log tells the person \"Tap refresh to re-run attestation\" (mobile.trust_no_diagnostics), which neither does"
-    },
-    {
      "id": "copy-reason",
-     "card": "the Verify Log's Copy, disabled while the answer has no log, says why beside it (mobile.trust_no_diagnostics)",
-     "code": "Copy is a greyed TextButton with no words; the sentence is drawn only inside the opened log. On the node's answer it is never enabled (the node sends no diagnostic_info); only the AI assistant's 3.1 answer can enable it"
-    },
-    {
-     "id": "binary-check-vocabulary",
-     "card": "Level 1, binary loaded, passes when the node says its CIRISVerify binary is loaded and its self-check passed (attestation:self_verify)",
-     "code": "Level 1 passes only on binary_self_check == \"verified\" (calculateActualLevel and the tier), and CIRISServer v0.7.5 sends \"ok\" (src/health.rs:688). Every level above needs Level 1, so wherever the node's answer is read (node-only, and with an AI assistant before 3.1) the page is drawn \"Attestation Level 0/5\", and a node with its key as \"Issues Detected - Verification incomplete\". The AI assistant's 3.1 answer carries its own word and leaves the node's out (CIRISAgent 3.1 routes/verify_status.py:26-30), so with it Level 1 can pass"
-    },
-    {
-     "id": "unsent-drawn-as-failed",
-     "card": "a check the node did not send is drawn as not reported, never as failed and never counted against a level (CSD/5 L3, L4: a not_sent fact is not a value)",
-     "code": "getVerifyStatus defaults every absent check to false, and the tiers draw each with a cross in the error tone and count it: the DNS and HTTPS flags, env_ok, file_integrity_ok, module_integrity_ok, play_integrity_ok, registry_key_status (drawn \"Not_checked\" as pending, and still counted against Level 5), sources. CIRISServer v0.7.5 sends none of them (src/health.rs:664-702), and that answer is read node-only and with an AI assistant before 3.1. The AI assistant's 3.1 answer sends every check flag with its own value (AttestationResult's bools, kept by exclude_none) except registry_ok and audit_ok, which stay the node's (NODE_OWNED, CIRISAgent 3.1 routes/verify_status.py:76-93), but may still leave registry_key_status out. The node's own checks map, which the 3.1 answer keeps as the node's, is misread (parseChecks expects an object per check and the node sends a bool, so each becomes ok = false) and drawn nowhere, and role is dropped"
-    },
-    {
-     "id": "refresh-pressable-while-off",
-     "card": "Refresh, disabled while the read is out, cannot be pressed (CSD/5 L5: a disabled control is not an act)",
-     "code": "the IconButton is given enabled = !loading, its testableClickable modifier is not, and that modifier adds a clickable of its own (enabled by default, TestAutomation.kt:347-367), so a press on the disabled glyph, a pointer's or a driven one, sends the read again while one is out"
-    },
-    {
-     "id": "copy-pressable-while-off",
-     "card": "the Verify Log's Copy, disabled while the answer has no log, cannot be pressed",
-     "code": "the TextButton is given enabled = !diagnostics.isNullOrEmpty(), its testableClickable modifier is not, so a press on the greyed Copy still runs onCopyDiagnostics and puts the English words \"No diagnostics\" on the clipboard; on the node's answer, which never carries diagnostic_info, that is every press"
+     "card": "the Verify Log's Copy, disabled while the answer has no log, says why beside it (mobile.trust_not_reported)",
+     "code": "Copy is a greyed TextButton with no words; \"Not reported\" is drawn only inside the opened log"
     },
     {
      "id": "assistant-badge-is-node-version",
      "card": "what is drawn as the AI assistant's version is the AI assistant's own report (CC 3.4.5: a running configuration is a self-report)",
-     "code": "with an AI assistant attached the summary draws \"AI assistant v{version}\" (mobile.trust_agent_ver) from agent_version. Where the node's answer is read with an AI assistant (one before 3.1, after its 404; or before the mode is probed, after a refusal) that is the node's own version (CIRISServer v0.7.5 src/health.rs:671, env!(\"CARGO_PKG_VERSION\")). From the AI assistant's 3.1 answer it is the AI assistant's (agent_version is not node-owned, CIRISAgent 3.1 routes/verify_status.py:30-35)"
-    },
-    {
-     "id": "verify-badge-is-node-version",
-     "card": "what is drawn as CIRISVerify's version is the CIRISVerify the answer was computed with (CC 3.4.5: a running configuration is a self-report)",
-     "code": "the summary draws \"CIRISVerify v{version}\" (mobile.trust_verify_ver) from version, in every mode. CIRISServer v0.7.5 fills it with its own package version (src/health.rs:670, env!(\"CARGO_PKG_VERSION\"): 0.7.5, whose CIRISVerify is v25.0.0, Cargo.toml:3), and the AI assistant's 3.1 answer keeps the node's value (version is node-owned, CIRISAgent 3.1 routes/verify_status.py:76-93), so the badge names the node's release, not CIRISVerify's, on either route"
-    },
-    {
-     "id": "parts-untagged",
-     "card": "the summary is card_trust_summary with its level (txt_trust_level); each tier is row_trust_tier.<tier> with its verdict (chip_trust_tier_verdict.<tier>) and, opened, its detail (txt_trust_tier_detail.<tier>); the Verify Log is card_trust_log and, opened, txt_trust_log_text",
-     "code": "TrustSummaryCard, the tiers' badges and contents, and DiagnosticsLogCard register no tag of their own (the tier header's item_tier_<n> is its toggle), so a flow can press a tier open and cannot read whether it passed"
+     "code": "with an AI assistant attached the page draws \"AI assistant v{version}\" (mobile.trust_agent_ver) from agent_version. Where the node's answer is read with an AI assistant (one before 3.1, after its 404; or before the mode is probed, after a refusal) that is the node's own version (CIRISServer v0.7.5 src/health.rs:671, env!(\"CARGO_PKG_VERSION\")). From the AI assistant's 3.1 answer it is the AI assistant's (agent_version is not node-owned, CIRISAgent 3.1 routes/verify_status.py:30-35)"
     },
     {
      "id": "words-built-in-code",

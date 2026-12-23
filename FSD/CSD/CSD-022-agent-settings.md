@@ -85,14 +85,14 @@ fields:
     use: display-only
     type: float
     example: 1.0
-    renders: "This app verified itself — the attestation card's level ladder (mobile.settings_attestation_*). CC 3.4.5 files this as a pro-self statement about the emitter, so it is the one integrity claim this screen may make about itself. NOT DRAWN today: `TrustSecurityCard` in SettingsScreen.kt is defined and never called, so the screen shows no attestation; the ladder's card is CSD-052."
+    renders: "This app verified itself — an attestation ladder. CC 3.4.5 files this as a pro-self statement about the emitter, so it is the one integrity claim this screen may make about itself. NOT DRAWN on this screen: the ladder is CSD-052's."
     tag: "proposed:settings_attestation_level"
   - ceg: "hardware_custody:{platform}"
     bind: {platform: android}
     use: display-only
     type: float
     example: 1.0
-    renders: "Held in this phone's secure hardware — the Play Integrity / App Attest rung. NOT DRAWN today, with the rest of `TrustSecurityCard` (never called)."
+    renders: "Held in this phone's secure hardware — the Play Integrity / App Attest rung. NOT DRAWN on this screen (CSD-052)."
     tag: "proposed:settings_platform_attestation"
   - ceg: x_private:session_end
     use: read
@@ -559,10 +559,8 @@ instances:
         on_fail: [{set: {mode_result: unknown}}, {ask: agent_mode}]
 ```
 
-The `TrustSecurityCard`, `AttestationSection` and `AttestationCheckRow` composables in SettingsScreen.kt are
-defined and never called, so the five tags they hold (`btn_copy_attestation_logs`, `btn_retry_attestation`,
-`btn_refresh_attestation`, `btn_toggle_raw_details`, `btn_learn_more`) are drawn by nothing and claimed by no
-card. The attestation ladder is CSD-052's; the two `csd:shows` rows for it above stay `proposed:`.
+This screen draws no attestation: the unused `TrustSecurityCard` was deleted from SettingsScreen.kt
+(CIRISClient#638). The attestation ladder is CSD-052's; the two `csd:shows` rows for it above stay `proposed:`.
 
 ### 2.3 What was seen on a node, and what was read
 
@@ -586,7 +584,7 @@ the folded assistant only what the node does not serve), CIRISAgent v3.0.13 (`ci
 | the LLM config read-back | `GET /v1/setup/config` | CIRISAgent | live (`routes/setup/config.py` `get_current_config`; once configured it needs a session, and its 401 is the sentence `Authentication required`) — `CIRISApiClient.getLlmConfig`, which skips it under `nodeSkip` and returns an empty configuration; then `GET /v1/system/llm/ciris-services/status` (`routes/system/llm_routes.py`), whose failure is read as enabled. A failed read is drawn from .env today (gap `config-failure-drawn-as-config`) |
 | the node's setup status | `GET /v1/setup/status` | **CIRISServer** | live (`src/auth/bootstrap.rs` `setup_status`, loopback, no session): the NODE's first run, `setup_required` its first run and `config_exists` the negation. The node answers it itself and never forwards it (`src/proxy.rs`, the test at :397 and :408), so the assistant's own (`routes/setup/status.py`) is never reached. Read by the shell, not this screen (`CIRISApp.kt` `brainUnconfigured`); it keys `btn_set_up_agent` (gap `set-up-door-reads-the-node`) |
 | language / theme / viz | — | **device** | `SecureStorage`; no route, correctly |
-| self-attestation | `GET /v1/setup/verify-status` · `/attestation-status` | CIRISAgent | live (`setup/attestation.py`); the node's `/v1/system/verify-status` is a different route. **Not called from this screen**: the calls are inside `TrustSecurityCard`, which nothing draws (section 2.2); the ladder is CSD-052's |
+| self-attestation | `GET /v1/setup/verify-status` · `/attestation-status` | CIRISAgent | live (`setup/attestation.py`); the node's `/v1/system/verify-status` is a different route. **Not called from this screen**; the ladder is CSD-052's |
 | this build's locale manifest | — **nothing emits it** | **CIRISClient** | **missing, and ours.** CIRISVerify verifies `provenance:build_manifest:{target}:locale:{lang_code}` from v3.8.0 — `ciris-verify-core/src/federation_provenance.rs:56`, constructor `:160`, longest-prefix dispatch `:432`. What is absent is the PRODUCER: nothing in this repo outside `FSD/CSD/` names `build_manifest` — no workflow, no packaging script, no pinned `ciris-verify`. We ship the locale bundles (AGENTS.md: "`localization/` — the OTHER thing this repo owns"), so only we can sign them. **CIRISClient#102** |
 
 ### 3.1 Every route this screen calls (generated)
@@ -687,8 +685,7 @@ the verified rung is a device test.
    two families this screen genuinely emits about itself, and CC 3.4.5's
    disposition note confirms they are pro-self statements needing no consent
    gate. They were drawn as a level ladder with no CEG binding; today the
-   ladder is drawn nowhere on this screen (`TrustSecurityCard` is never
-   called, section 2.2). Binding them, where CSD-052 draws the ladder, would
+   ladder is drawn nowhere on this screen (section 2.2). Binding them, where CSD-052 draws the ladder, would
    let the receipt sheet explain what "Level 4" means in the same vocabulary
    the rest of the app uses.
 5. **Localization:** `dropdown_language` picks among the shipped bundles and attests
