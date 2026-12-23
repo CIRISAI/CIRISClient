@@ -97,6 +97,7 @@ class ChatAfterRemovalTest {
         val left = mutableListOf<String>()
         val read = mutableListOf<String>()
         val messages = mutableListOf("m-1")
+        override suspend fun find(nodeUrl: String, contactKeyId: String) = foundBy { open(nodeUrl, contactKeyId) }
         override suspend fun open(nodeUrl: String, contactKeyId: String): ChatCommunity { opens += contactKeyId; return opened() }
         override suspend fun transcript(nodeUrl: String, communityId: String): ChatTranscript {
             read += communityId

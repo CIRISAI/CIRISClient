@@ -3199,6 +3199,22 @@ class CIRISApiClient internal constructor(
     }
 
     /**
+     * `POST /v1/chat {"key_id", "create": false}`: whether there is a chat with [keyId]. Signs, sends and stores nothing,
+     * on a node that names `Capability.CHAT_FIND` and on no other ([ClientFindChat] asks only there).
+     */
+    internal suspend fun findChat(keyId: String, nodeUrl: String): FindChatAnswer {
+        val url = "$nodeUrl/v1/chat"
+        val raw = communityCall("findChat", url) {
+            it.post(url) {
+                authHeader()?.let { h -> header("Authorization", h) }
+                contentType(ContentType.Application.Json)
+                setBody(buildJsonObject { put("key_id", keyId); put("create", false) }.toString())
+            }
+        }
+        return jsonConfig.decodeFromString(FindChatAnswer.serializer(), raw)
+    }
+
+    /**
      * Open (or re-open) the two-member chat community with [keyId].
      *
      * Hits ``POST /v1/chat``. The community id is DERIVED from the two key_ids

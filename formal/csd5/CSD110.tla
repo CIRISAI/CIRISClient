@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 389820 distinct states with this model; TLC
+   The Python explorer reaches 913980 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -18,6 +18,7 @@ Ask_agent(s) == [s EXCEPT !.r_agent = "pending"]
 Ask_contacts(s) == [s EXCEPT !.r_contacts = "pending", !.c_contacts_rows = "-"]
 Ask_devices(s) == [s EXCEPT !.r_devices = "pending", !.c_devices_waiting = "-"]
 Ask_inbox(s) == [s EXCEPT !.r_inbox = "pending", !.c_inbox_waiting = "-"]
+Ask_look(s) == [s EXCEPT !.r_look = "pending", !.c_look_found = "-"]
 Ask_notes(s) == [s EXCEPT !.r_notes = "pending", !.c_notes_any = "-"]
 Ask_rooms(s) == [s EXCEPT !.r_rooms = "pending", !.c_rooms_kind = "-", !.c_rooms_any = "-", !.c_rooms_pair = "-", !.c_rooms_two = "-", !.c_rooms_unfinished = "-", !.c_rooms_self = "-", !.c_rooms_contact = "-", !.c_rooms_stays = "-"]
 Open_start(s) == [s EXCEPT !.sheet = "start"]
@@ -31,6 +32,7 @@ Set_remove_result_refused(s) == [s EXCEPT !.l_remove_result = "refused"]
 Set_start_result_failed(s) == [s EXCEPT !.l_start_result = "failed"]
 Set_start_result_refused(s) == [s EXCEPT !.l_start_result = "refused"]
 Drop_contacts(s) == [s EXCEPT !.r_contacts = "idle", !.c_contacts_rows = "-"]
+Drop_look(s) == [s EXCEPT !.r_look = "idle", !.c_look_found = "-"]
 Drop_start_result(s) == [s EXCEPT !.l_start_result = "none"]
 Match_rooms(s) == TRUE
 Match_notes(s) == TRUE
@@ -38,6 +40,7 @@ Match_agent(s) == TRUE
 Match_inbox(s) == TRUE
 Match_devices(s) == TRUE
 Match_contacts(s) == TRUE
+Match_look(s) == TRUE
 
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
@@ -71,6 +74,8 @@ Init == st \in {
          c_devices_waiting |-> "-",
          r_contacts |-> "idle",
          c_contacts_rows |-> "-",
+         r_look |-> "idle",
+         c_look_found |-> "-",
          sheet |-> "none"] :
         mode0 \in {"node", "agent"}}
 
@@ -115,6 +120,13 @@ Answer_contacts ==
     /\ st.r_contacts = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_contacts = "failed"])
        \/ \E a \in Answers_contacts : st' = Norm([st EXCEPT !.r_contacts = "ok", !.c_contacts_rows = a.rows])
+
+Answers_look == {a \in [found : {"chat", "none", "not_told"}] : TRUE}
+
+Answer_look ==
+    /\ st.r_look = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_look = "failed"])
+       \/ \E a \in Answers_look : st' = Norm([st EXCEPT !.r_look = "ok", !.c_look_found = a.found])
 
 Confirm_start ==
     /\ st.sheet = "start"
@@ -207,7 +219,7 @@ Press_new_chat_close ==
     /\ st.sheet = "none"
     /\ (st.l_picking = "true")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Drop_contacts(Set_picking_false(st))}}
+    /\ st' \in {Norm(t) : t \in {Drop_look(Drop_contacts(Set_picking_false(st)))}}
 
 Press_people_retry ==
     /\ st.sheet = "none"
@@ -225,7 +237,19 @@ Press_pick_new ==
     /\ st.sheet = "none"
     /\ (((((st.l_picking = "true") /\ (st.r_contacts = "ok")) /\ (st.c_contacts_rows = "true")) /\ ((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed"))) /\ (~(((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_two = "true")) /\ (st.c_rooms_contact = "true")) /\ (~(st.c_rooms_unfinished = "true")))))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Open_start(st)}}
+    /\ st' \in {Norm(t) : t \in {Ask_look(st)}}
+
+Press_look_opens ==
+    /\ st.sheet = "none"
+    /\ (((((st.l_picking = "true") /\ (st.r_contacts = "ok")) /\ (st.c_contacts_rows = "true")) /\ (st.r_look = "ok")) /\ (st.c_look_found = "chat"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_look_asks ==
+    /\ st.sheet = "none"
+    /\ (((((st.l_picking = "true") /\ (st.r_contacts = "ok")) /\ (st.c_contacts_rows = "true")) /\ (st.r_look = "ok")) /\ (st.c_look_found = "none"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Drop_look(Open_start(st))}}
 
 Next ==
     \/ Answer_rooms
@@ -234,6 +258,7 @@ Next ==
     \/ Answer_inbox
     \/ Answer_devices
     \/ Answer_contacts
+    \/ Answer_look
     \/ Confirm_start
     \/ Cancel_start
     \/ Pick_filter
@@ -253,6 +278,8 @@ Next ==
     \/ Press_people_retry
     \/ Press_pick_open
     \/ Press_pick_new
+    \/ Press_look_opens
+    \/ Press_look_asks
 Spec == Init /\ [][Next]_st
 
 Inv_L11_answer_is_about_its_question ==
@@ -262,6 +289,7 @@ Inv_L11_answer_is_about_its_question ==
     /\ (st.r_inbox # "idle" => Match_inbox(st))
     /\ (st.r_devices # "idle" => Match_devices(st))
     /\ (st.r_contacts # "idle" => Match_contacts(st))
+    /\ (st.r_look # "idle" => Match_look(st))
 Inv_L2_rooms_exactly_one_state ==
     TRUE =>
     /\ ((st.r_rooms = "idle") \/ (st.r_rooms = "pending") \/ (st.r_rooms = "failed") \/ ((st.r_rooms = "ok") /\ (st.c_rooms_kind = "refused")) \/ ((st.r_rooms = "ok") /\ (st.c_rooms_kind = "not_mounted")) \/ (((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (~(st.c_rooms_any = "true"))) \/ (((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")))

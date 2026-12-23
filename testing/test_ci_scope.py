@@ -144,6 +144,7 @@ def test_no_changed_path_starts_everything():
     ("packaging/check_csd5.py", False),
     ("packaging/check_method_size.py", False),
     ("packaging/gates.sh", False),
+    ("packaging/release_tools.py", False),
     (".github/workflows/publish.yml", False),
     (".github/actions/apt/action.yml", False),
     ("docs/a.md", False),

@@ -94,6 +94,8 @@ internal class PeopleBodyHost(
     val invitations: ai.ciris.mobile.shared.viewmodels.InvitationsViewModel? = null,
     /** This visit's contacts read is back. Until then a held empty answer is not this visit's to draw. */
     val visitAnswered: Boolean = true,
+    /** The person pressed last, and what came of it. */
+    val lookedAt: ai.ciris.mobile.shared.viewmodels.LookedAt? = null,
     /** This visit has asked its groups ([visitShows]). */
     val groupsAsked: Boolean = true,
 )
@@ -124,6 +126,7 @@ internal fun PeopleDestinationBody(
     val groupsRead by viewModel.groupsRead.collectAsState()
     val notesRooms by viewModel.notesRooms.collectAsState()
     val outcome by viewModel.outcome.collectAsState()
+    val catchingUp by viewModel.catchingUp.collectAsState()
 
     // The view model is the app's and can hold an answer from before this visit: drawn, a list read empty before
     // someone was added elsewhere is "No contacts yet" and the add card for a moment (the group clip, 2026-12-21).
@@ -200,7 +203,8 @@ internal fun PeopleDestinationBody(
                 )
             }
             PeopleListState.LOADING -> item(key = "contacts_loading") { StateBlock(ListState.Loading, tag = PeopleTags.LIST_LOADING, inline = true) }
-            PeopleListState.EMPTY -> item(key = "contacts_empty") {
+            // Still getting them from the other device: that is said below, and never "none".
+            PeopleListState.EMPTY -> if (catchingUp == null) item(key = "contacts_empty") {
                 StateBlock(
                     ListState.Empty(
                         message = if (searchQuery.isNotBlank()) localizedString("mobile.contacts_no_match", "query", searchQuery)
@@ -236,6 +240,12 @@ internal fun PeopleDestinationBody(
                 )
             }
         }
+        catchingUp?.let { getting ->
+            item(key = "catching_up") {
+                val text = localizedString(lookKey(ai.ciris.mobile.shared.api.ChatWithPerson.GETTING_CHATS, getting.reachable))
+                Text(text, style = CirisTheme.type.body, color = CirisTheme.tokens.dim, modifier = Modifier.testable(PeopleTags.CATCHING_UP, text))
+            }
+        }
         if (requests != null) item(key = "contact_requests") { ContactRequestsSection(requests) }
         items(pendingContacts, key = { "pending:" + it.code }) { pending ->
             PendingRow(
@@ -258,6 +268,7 @@ internal fun PeopleDestinationBody(
                 invited = contact.keyId in pairInvites,
                 declining = declining == contact.keyId,
                 request = requestStates[contact.keyId],
+                lookedAt = host.lookedAt,
                 onRequestAgain = { viewModel.requestAgain(contact) },
                 onRequestCancel = { viewModel.cancelRequest(contact) },
                 onAccept = { host.onOpenChat(contact) },

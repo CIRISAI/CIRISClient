@@ -1,11 +1,16 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.api.ChatWithPerson
+import ai.ciris.mobile.shared.api.FoundChat
 import ai.ciris.mobile.shared.api.NodeRefusal
+import ai.ciris.mobile.shared.api.mayStart
 import ai.ciris.mobile.shared.api.RouteNotOnThisHost
 import ai.ciris.mobile.shared.models.drive.NoteListing
 import ai.ciris.mobile.shared.models.chat.ChatCommunity
 import ai.ciris.mobile.shared.models.federation.CommunityRoom
 import ai.ciris.mobile.shared.models.federation.Contact
+import ai.ciris.mobile.shared.models.federation.knownName
+import ai.ciris.mobile.shared.models.federation.oneChatOf
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.nav.CohortScope
 import androidx.lifecycle.ViewModel
@@ -41,6 +46,15 @@ interface ChatsApi {
      */
     suspend fun startChat(keyId: String): ChatCommunity
 
+    /** Whether there is a chat with that person. Founds nothing and invites nobody ([ContactOpens.look]). */
+    suspend fun find(keyId: String): FoundChat
+
+    /** A request to that person was made here and is not finished: their chat's screen says where it stands. */
+    fun asked(keyId: String): Boolean = false
+
+    /** What the last answered [rooms] said beside the list: this device is still getting the person's chats. */
+    val catchingUp: ai.ciris.mobile.shared.api.CatchingUp? get() = null
+
     /** `POST /v1/communities/{id}/leave`: how a room left over from a lost attempt is removed. */
     suspend fun leave(communityId: String): Unit = throw UnsupportedOperationException("leave")
 }
@@ -65,6 +79,9 @@ sealed interface ChatsRead<out T> {
 }
 
 /** What the last start left on the list (CSD-110 `start_result`). */
+/** What came of pressing a person: null while it is being looked at, else why neither their chat nor the sheet opened. */
+data class LookedAt(val contactKeyId: String, val found: ChatWithPerson? = null)
+
 sealed interface ChatStart {
     data object None : ChatStart
 
@@ -144,6 +161,8 @@ object ChatsList {
      * [selfRoom] is the room the notes answer named; null while that read has not answered. That room is the notes
      * row and is never also a room row.
      *
+     * One row per person, whatever the node lists ([oneEach]).
+     *
      * [removalKeepsChat]: this node ends a contact and leaves the chat of two, which both still write in
      * (`Capability.CONTACTS_REMOVE_ENDS_CONTACT`). Such a chat opens as a room. While the contacts are not read
      * ([contactsKnown]) one that nobody but this person is in yet may still be a contact's, asked and waiting, so it waits.
@@ -160,7 +179,7 @@ object ChatsList {
         fun byRoom(room: CommunityRoom, contact: Contact?) = removalKeepsChat && room.isPair && contact == null &&
             (contactsKnown || room.peopleCount >= CommunityRoom.TWO_PEOPLE)
         val shown = rooms.filter { selfRoom.isNullOrEmpty() || it.communityId != selfRoom }
-        val found = shown.map { room -> room to CommunitiesViewModel.chatContact(room, contacts) }
+        val found = oneEach(shown.map { room -> room to CommunitiesViewModel.chatContact(room, contacts) })
         val titles = CommunitiesViewModel.tellApart(
             found.map { (room, contact) ->
                 // A name or the stated fallback, never a key (CIRISClient#414). The key only tells two rows apart.
@@ -220,7 +239,21 @@ object ChatsList {
      * there is none. Only an answered rooms read can say either, so the caller asks this of [ChatsRead.Ok] alone.
      */
     fun chatWith(contact: Contact, rooms: List<CommunityRoom>, contacts: List<Contact>): CommunityRoom? =
-        rooms.firstOrNull { it.isTwoPersonChat && !it.unfinishedChat && CommunitiesViewModel.chatContact(it, contacts)?.keyId == contact.keyId }
+        oneChatOf(
+            rooms.filter { it.isTwoPersonChat && !it.unfinishedChat && CommunitiesViewModel.chatContact(it, contacts)?.keyId == contact.keyId },
+            contact.chatCommunityId,
+        )
+
+    /**
+     * One room per person ([oneChatOf]), the others left out; a room that is nobody's chat stays as it is. A person is
+     * the contact, or, for a chat whose contact was removed, whom the node says it is with.
+     */
+    private fun oneEach(found: List<Pair<CommunityRoom, Contact?>>): List<Pair<CommunityRoom, Contact?>> {
+        fun person(p: Pair<CommunityRoom, Contact?>) = p.second?.keyId ?: p.first.chatWith?.takeIf { p.first.isPair && it.isNotBlank() }
+        val chosen = found.filter { person(it) != null }.groupBy { person(it) }.values
+            .mapNotNull { same -> oneChatOf(same.map { it.first }, same.firstNotNullOfOrNull { it.second }?.chatCommunityId.orEmpty())?.communityId }.toSet()
+        return found.filter { person(it) == null || it.first.communityId in chosen }.distinctBy { it.first.communityId }
+    }
 
     /** Why a read gave no answer. Only the rooms read tells a route that is not mounted from a failure. */
     fun <T> failure(e: Throwable, mountable: Boolean = false): ChatsRead<T> = when {
@@ -294,6 +327,19 @@ class ChatsViewModel(
     /** The person whose new chat the sheet is asking about, or null. */
     val confirming: StateFlow<Contact?> = _confirming.asStateFlow()
 
+    private val _lookedAt = MutableStateFlow<LookedAt?>(null)
+    /** The person pressed last whose chat did not open: one line on their row, here and on People. */
+    val lookedAt: StateFlow<LookedAt?> = _lookedAt.asStateFlow()
+    private var looking: Job? = null
+
+    private val _otherDeviceSilent = MutableStateFlow(false)
+    /** The sheet is open while the person's other device does not answer: it may have a chat with them already. */
+    val otherDeviceSilent: StateFlow<Boolean> = _otherDeviceSilent.asStateFlow()
+
+    private val _catchingUp = MutableStateFlow<ai.ciris.mobile.shared.api.CatchingUp?>(null)
+    /** This device is still getting the person's chats: a short list is not the whole one. */
+    val catchingUp: StateFlow<ai.ciris.mobile.shared.api.CatchingUp?> = _catchingUp.asStateFlow()
+
     private val _removing = MutableStateFlow<String?>(null)
     /** The unfinished chat being removed right now, or null. */
     val removing: StateFlow<String?> = _removing.asStateFlow()
@@ -343,7 +389,7 @@ class ChatsViewModel(
                 PlatformLogger.i(log, "[contacts] names unavailable: ${e.message}")
                 return@launch
             }
-            if (at == epoch && turn == asked(_names)) { _names.value = list; _namesRead.value = true }
+            if (at == epoch && turn == asked(_names)) { _names.value = list; _namesRead.value = true; countLists() }
         }
     }
 
@@ -372,7 +418,7 @@ class ChatsViewModel(
                         if (e is CancellationException) throw e
                         return@launch
                     }
-                    if (at == epoch && turn == asked(_names)) { _names.value = list; _namesRead.value = true }
+                    if (at == epoch && turn == asked(_names)) { _names.value = list; _namesRead.value = true; countLists() }
                 },
             )
         }.also { polling = it }
@@ -398,7 +444,7 @@ class ChatsViewModel(
             return
         }
         // Asked by the person since, even if already answered: that answer is the newer one.
-        if (at == epoch && turn == asked(into)) into.value = ChatsRead.Ok(value)
+        if (at == epoch && turn == asked(into)) { into.value = ChatsRead.Ok(value); if (into === _rooms) countLists() }
     }
 
     private fun <T> ask(into: MutableStateFlow<ChatsRead<T>>, mountable: Boolean = false, read: suspend () -> T) {
@@ -411,8 +457,24 @@ class ChatsViewModel(
                 PlatformLogger.w(log, "[read] ${e.message}")
                 ChatsList.failure(e, mountable)
             }
-            if (at == epoch && turn == asked(into)) into.value = next
+            if (at == epoch && turn == asked(into)) { into.value = next; if (into === _rooms) countLists() }
         }
+    }
+
+    /** How many of what the lists answered, for the log: no name, key or id. Said when it changes. */
+    private var counted: String? = null
+
+    private fun count(what: String) {
+        if (what == counted) return
+        counted = what
+        PlatformLogger.i(log, what)
+    }
+
+    private fun countLists() {
+        val listed = (_rooms.value as? ChatsRead.Ok)?.value?.size
+        _catchingUp.value = api.catchingUp.takeIf { listed != null } ?: _catchingUp.value.takeIf { listed == null }
+        count("[lists] rooms=${listed ?: "not read"} contacts=${if (_namesRead.value) _names.value.size else "not read"} " +
+            "nameless=${if (_namesRead.value) _names.value.count { it.knownName() == null } else "not read"} catching_up=${_catchingUp.value != null}")
     }
 
     fun setFilter(circle: CohortScope?) { _filter.value = circle }
@@ -434,17 +496,41 @@ class ChatsViewModel(
     fun retryPeople() = ask(_people) { api.contacts() }
 
     /**
-     * A person was picked. Their chat, where the answered rooms read lists one: the caller opens it, and nothing is
-     * signed. Null otherwise: with the rooms read answered the sheet opens; without it nothing happens, because
-     * whether a chat exists is not known.
+     * A PERSON WAS PRESSED, here, on People, or in New chat. Their chat opens ([onChat], with its room's id) where there
+     * is one. Where the node says there is none the sheet opens, and only its confirm invites them. Anything else is one
+     * line on their row and nothing opens: that there is no chat is said by an answer, never by its absence.
      */
-    fun pick(contact: Contact): CommunityRoom? {
-        val listed = (_rooms.value as? ChatsRead.Ok)?.value ?: return null
-        val contacts = (_people.value as? ChatsRead.Ok)?.value ?: _names.value
-        ChatsList.chatWith(contact, listed, contacts)?.let { return it }
+    fun pick(contact: Contact, onChat: (Contact, String) -> Unit) {
+        looking?.cancel()
         _startResult.value = ChatStart.None
+        val listed = (_rooms.value as? ChatsRead.Ok)?.value
+        val contacts = (_people.value as? ChatsRead.Ok)?.value ?: _names.value
+        // One that only this person is in may be beside an invitation of theirs: that is looked at.
+        val here = listed?.let { ChatsList.chatWith(contact, it, contacts) }?.takeIf { it.peopleCount >= CommunityRoom.TWO_PEOPLE }
+        if (here != null || api.asked(contact.keyId)) {
+            _lookedAt.value = null
+            return onChat(contact, here?.communityId ?: contact.chatCommunityId)
+        }
+        val at = epoch
+        _lookedAt.value = LookedAt(contact.keyId)
+        looking = viewModelScope.launch {
+            val found = api.find(contact.keyId)
+            if (at != epoch) return@launch
+            val silent = found.state == ChatWithPerson.GETTING_CHATS && found.catchingUp?.reachable == false
+            _lookedAt.value = null
+            when {
+                found.state in OPENS && found.communityId != null ->
+                    onChat(contact, found.communityId)
+                found.state.mayStart || silent -> askToStart(contact, silent)
+                else -> _lookedAt.value = LookedAt(contact.keyId, found.state)
+            }
+        }
+    }
+
+    /** The sheet, for a person a look found no chat with; the chat's own screen asks through here too. */
+    fun askToStart(contact: Contact, otherDeviceSilent: Boolean = false) {
+        _otherDeviceSilent.value = otherDeviceSilent
         _confirming.value = contact
-        return null
     }
 
     fun cancelStart() { _confirming.value = null }
@@ -454,7 +540,7 @@ class ChatsViewModel(
      * [onStarted] leaves for the chat. A refusal stays on the list with its reason; no answer says so and reads the
      * rooms again.
      */
-    fun confirmStart(onStarted: (Contact, ChatCommunity) -> Unit) {
+    fun confirmStart(onNot: () -> Unit = {}, onStarted: (Contact, ChatCommunity) -> Unit) {
         val contact = _confirming.value ?: return
         if (_starting.value) return
         val at = epoch
@@ -464,6 +550,7 @@ class ChatsViewModel(
                 val made = api.startChat(contact.keyId)
                 if (at != epoch) return@launch
                 closeNewChat()
+                _confirming.value = null
                 onStarted(contact, made)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -476,6 +563,7 @@ class ChatsViewModel(
                     _startResult.value = ChatStart.NotKnown(contact)
                     askRooms()
                 }
+                onNot()
             } finally {
                 if (at == epoch) _starting.value = false
             }
@@ -483,6 +571,9 @@ class ChatsViewModel(
     }
 
     companion object {
+        /** What a press opens: the chat's own screen says what it waits for. */
+        private val OPENS = setOf(ChatWithPerson.CHAT, ChatWithPerson.WAITING_FOR_THEM, ChatWithPerson.ACCEPTED)
+
         /** How long after an answer the list reads itself again while it is on screen: People's interval (CSD-005). */
         const val POLL_MS = 10_000L
     }
@@ -501,6 +592,10 @@ class ChatsViewModel(
         _starting.value = false
         _removing.value = null
         _removeResult.value = ChatRemove.None
+        looking?.cancel()
+        _lookedAt.value = null
+        _otherDeviceSilent.value = false
+        _catchingUp.value = null
         closeNewChat()
     }
 }

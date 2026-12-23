@@ -6,6 +6,7 @@
     "DELETE /v1/self/add-device :: IdentityManagement, MyDevices",
     "DELETE /v1/system/adapters/{} :: Adapters, LLMSettings",
     "POST /v1/accord/provision-holder :: AccordCeremony, ProvisionAccordHolder",
+    "POST /v1/chat :: AffiliationsChats, Call, CommunityChats, Contacts, UserChat",
     "POST /v1/chat/{}/files :: Call, Files, UserChat",
     "POST /v1/chat/{}/items/{}/clear :: Call, Files, UserChat",
     "POST /v1/chat/{}/items/{}/flag :: Call, Files, UserChat",
@@ -27,7 +28,7 @@
     "POST /v1/self/add-device/{}/confirm :: IdentityManagement, MyDevices",
     "POST /v1/self/add-device/{}/deny :: IdentityManagement, MyDevices",
     "POST /v1/self/identity :: AddFederationId, IdentityManagement",
-    "POST /v1/self/invites/{}/accept :: AffiliationsChats, CommunityChats, Contacts, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity",
+    "POST /v1/self/invites/{}/accept :: AffiliationsChats, Call, CommunityChats, Contacts, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity, UserChat",
     "POST /v1/self/invites/{}/decline :: AffiliationsChats, CommunityChats, Contacts, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity",
     "POST /v1/self/nodes/{}/release :: MyDevices, OwnedAgents",
     "POST /v1/self/occurrence/label :: IdentityManagement, OwnedAgents",
@@ -42,6 +43,9 @@
     "PUT /v1/system/adapters/{}/reload :: Adapters, LLMSettings"
   ],
   "uncited": {
+    "Call": [
+      "POST /v1/self/invites/{}/accept"
+    ],
     "Interact": [
       "GET /v1/federation/self-key-record",
       "GET /v1/safety/age-assurance/{}"

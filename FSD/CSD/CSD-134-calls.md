@@ -290,7 +290,8 @@ and holds no ring stream. A ring shows as a banner
 over whatever screen is open, never a dialog (`card_call_incoming`,
 `row_call_incoming_<room>`, with `video` or `voice`): "{who} is calling", Answer
 (`btn_call_answer_<room>`, which opens this room's call and joins it at once, voice or
-video as the caller asked) and Decline (`btn_call_decline_<room>`). Already in another
+video as the caller asked) and Decline (`btn_call_decline_<room>`). A ring that names an older
+room of the same two people is joined by that room, and the way back is their one chat (CSD-091 §2.3). Already in another
 call, the banner says answering leaves it (`txt_call_incoming_leaves_current`), there is
 no sound, and Decline tells the caller "busy". Otherwise the ring sounds (below). A ring
 that is answered on another of the person's devices, cancelled or timed out leaves the

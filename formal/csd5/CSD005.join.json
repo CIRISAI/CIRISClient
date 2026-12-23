@@ -291,7 +291,7 @@
    "stage": "acceptance",
    "via": {
     "verb": "POST",
-    "path": "/v1/chat"
+    "path": "/v1/self/invites/{}/accept"
    }
   },
   "cancel_request": {

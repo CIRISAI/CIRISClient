@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.viewmodels.foundBy
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.ChatApi
 import ai.ciris.mobile.shared.api.ClientChatApi
@@ -122,6 +123,7 @@ class HeldByModerationTest {
 
     /** A node that holds one room, whose transcript is [message] and whose files are [files]' listing. */
     private class OneRoom(private val message: CegChatMessage?) : ChatApi {
+        override suspend fun find(nodeUrl: String, contactKeyId: String) = foundBy { open(nodeUrl, contactKeyId) }
         override suspend fun open(nodeUrl: String, contactKeyId: String) = ChatCommunity(communityId = "room-1", memberKeyIds = listOf("me", contactKeyId))
         override suspend fun transcript(nodeUrl: String, communityId: String) =
             ChatTranscript(communityId = communityId, messages = listOfNotNull(message), total = 1, ready = true)

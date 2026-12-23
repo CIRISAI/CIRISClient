@@ -17,7 +17,15 @@
 # the last merged state -- the Rust that emits the ids our bundles must
 # define. It is pinned there, not to main, so the grade is against what this
 # tree was reconciled with.
+#
+#     GATES_KEEP_GOING=1 bash packaging/gates.sh   # every failure in one run, not only the first
 set -euo pipefail
+if [ -n "${GATES_KEEP_GOING:-}" ]; then
+    set +e
+    failed=0
+    trap 'failed=$((failed + 1)); echo "GATE-FAIL: $BASH_COMMAND"' ERR
+    trap '[ "$failed" = 0 ] || { echo "[FAIL] $failed gate(s) failed"; exit 1; }' EXIT
+fi
 cd "$(dirname "$0")/.."
 
 EMITTERS="${1:-${CIRIS_EMITTERS:-${TMPDIR:-/tmp}/ciris-emitters}}"
@@ -137,4 +145,4 @@ python3 packaging/check_csd5_drafts.py
 python3 packaging/check_csd5.py --cases-check
 python3 packaging/check_csd_cases.py --self-test
 python3 packaging/check_csd_cases.py
-echo "[OK] every release gate passed (emitters: CIRISServer@$ref)"
+[ "${failed:-0}" != 0 ] || echo "[OK] every release gate passed (emitters: CIRISServer@$ref)"
