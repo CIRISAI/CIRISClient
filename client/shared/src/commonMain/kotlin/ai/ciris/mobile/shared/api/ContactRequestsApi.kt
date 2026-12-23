@@ -23,6 +23,13 @@ interface ContactRequestsApi {
     /** `POST {nodeUrl}/v1/contacts/requests/{grant_attestation_id}/ignore`. */
     suspend fun ignore(nodeUrl: String, grantAttestationId: String): ContactRequestIgnoreAnswer
 
+    /**
+     * [accept] under the attempt's [requestId]; with [connect] the node also sends the request to chat and keeps it
+     * (`connect_request: true`), as the add does.
+     */
+    suspend fun accept(nodeUrl: String, request: ContactRequest, requestId: String, connect: Boolean): AddContactResponse =
+        accept(nodeUrl, request)
+
     /** `GET {nodeUrl}/v1/self/invites`: the two-person invitations whose sender this node did not prove. */
     suspend fun unproven(nodeUrl: String): List<ai.ciris.mobile.shared.models.federation.InboxInvite> = emptyList()
 
@@ -57,12 +64,17 @@ fun acceptKeyOf(request: ContactRequest): String? {
 class ClientContactRequestsApi(private val client: CIRISApiClient) : ContactRequestsApi {
     override suspend fun list(nodeUrl: String): ContactRequestList = client.listContactRequests(nodeUrl)
 
-    override suspend fun accept(nodeUrl: String, request: ContactRequest): AddContactResponse {
+    override suspend fun accept(nodeUrl: String, request: ContactRequest): AddContactResponse = send(nodeUrl, request, null, false)
+
+    override suspend fun accept(nodeUrl: String, request: ContactRequest, requestId: String, connect: Boolean): AddContactResponse =
+        send(nodeUrl, request, requestId, connect)
+
+    private suspend fun send(nodeUrl: String, request: ContactRequest, requestId: String?, connect: Boolean): AddContactResponse {
         val key = acceptKeyOf(request)
             ?: throw IllegalStateException(
                 "accept route ${request.accept?.method} ${request.accept?.path} is not POST $CONTACT_REQUEST_ACCEPT_PATH; not sent"
             )
-        return client.addContact(key, nodeUrl = nodeUrl)
+        return client.addContact(key, nodeUrl = nodeUrl, requestId = requestId, connectRequest = connect)
     }
 
     override suspend fun unproven(nodeUrl: String) = client.listMyInvites(nodeUrl).unprovenPairRooms

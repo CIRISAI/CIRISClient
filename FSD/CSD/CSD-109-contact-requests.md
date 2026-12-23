@@ -101,7 +101,12 @@ contacts." *What it means*: "They can message you and see that you're a
 contact. You can remove them later from their receipt." Confirming POSTs the
 entry's own `accept` body to `accept.path` (`POST /v1/contacts {key_id}`), the
 same add CSD-005 uses, so an accepted request is an ordinary contact with an
-ordinary receipt. It is confirmed because of what the add signs (§2.1): on 0.6,
+ordinary receipt. **Accepting also sends them a request to chat, or joins the one that is out**
+(CIRISClient#646), as an add on People does and by its rules (CSD-005 §2.1): one per person, never
+where their own invitation waits (it has its own sheet on their row), and in the accept itself where
+the node keeps requests. The sheet's *What* says so before it is confirmed: "You'll be each other's
+contacts. Adding someone also sends them a request to chat." Where it stands is on their row among
+the contacts. It is confirmed because of what the add signs (§2.1): on 0.6,
 rows of yours addressed to the new contact; on 0.5, your grant.
 
 **Ignore is one tap, no confirm.** It is private and undoable. The notice is

@@ -1584,6 +1584,7 @@ fun CIRISApp(
             api = ai.ciris.mobile.shared.api.ClientContactRequestsApi(apiClient),
             nodeUrl = { contactsNodeUrl.value },
             onAccepted = { contactsViewModel.refreshContacts() },
+            opens = contactOpens,
         )
     }
     // B3: one Files view model per cohort — a self, a family and a community

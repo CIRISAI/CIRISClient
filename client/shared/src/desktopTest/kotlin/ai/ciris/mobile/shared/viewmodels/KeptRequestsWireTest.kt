@@ -2,6 +2,10 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.ClientConnectRequestsApi
+import ai.ciris.mobile.shared.api.ClientContactRequestsApi
+import ai.ciris.mobile.shared.api.ContactRequestsApi
+import ai.ciris.mobile.shared.models.federation.ContactRequest
+import ai.ciris.mobile.shared.models.federation.ContactRequestList
 import ai.ciris.mobile.shared.api.ClientContactsApi
 import ai.ciris.mobile.shared.api.ContactsApi
 import ai.ciris.mobile.shared.models.federation.ConnectRequest
@@ -181,5 +185,39 @@ class KeptRequestsWireTest {
         awaitThat("the room") { chat.community.value?.communityId == "room-ann" }
         assertFalse(chat.following.value)
         assertEquals(RequestStage.OPEN, chat.request.value?.stage)
+    }
+
+    @Test
+    fun acceptingAContactRequestSendsOrJoinsTheRequestToChat() = runBlocking {
+        val asks = ContactRequest(grantAttestationId = "g1", requesterKeyId = "person-of-code")
+        val real = ClientContactRequestsApi(client)
+        val api = object : ContactRequestsApi by real { override suspend fun list(nodeUrl: String) = ContactRequestList(listOf(asks)) }
+        fun requests() = ContactRequestsViewModel(api, { node.url }, opens = opens).also { made += it }
+
+        // A node that keeps nothing: the accept, then one open, under one id.
+        feature = false
+        var vm = requests()
+        vm.requestAccept(asks); vm.confirmAccept()
+        awaitThat("the open") { node.chats.size == 1 && state("person-of-code")?.stage == RequestStage.OPEN }
+        assertEquals(node.adds.single().requestId, node.chats.single().requestId)
+        assertEquals("person-of-code", node.chats.single().contact)
+
+        // Their own invitation waits: accepting that has its own sheet, so nothing more goes out.
+        opens.clear()
+        node.invites = 200 to """{"invites":[{"proposal_id":"p","group_id":"r","is_pair_room":true,"chat_with":"person-of-code"}]}"""
+        vm = requests()
+        vm.requestAccept(asks); vm.confirmAccept()
+        awaitThat("the second accept") { node.adds.size == 2 && !vm.busy.value }
+        delay(200)
+        assertEquals(1, node.chats.size)
+
+        // A node that keeps requests is asked in the accept itself.
+        feature = true
+        node.addExtra = ""","request":${request("person-of-code", "sending")}"""
+        vm = requests()
+        vm.requestAccept(asks); vm.confirmAccept()
+        awaitThat("the node's own") { state("person-of-code")?.nodeRequestId == "req-person-of-code" }
+        assertTrue(""""connect_request":true""" in node.bodies.last())
+        assertEquals(1, node.chats.size)
     }
 }

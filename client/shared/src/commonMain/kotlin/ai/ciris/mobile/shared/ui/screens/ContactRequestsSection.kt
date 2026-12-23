@@ -182,7 +182,8 @@ fun ContactRequestsSection(viewModel: ContactRequestsViewModel) {
                 ConfirmFact(localizedString("mobile.contact_requests_fact_who"), ai.ciris.mobile.shared.ceg.personFact(who, req.requesterKeyId)),
                 ConfirmFact(
                     localizedString("mobile.contact_requests_fact_what"),
-                    localizedString("mobile.contact_requests_fact_what_value"),
+                    // The accept also sends them a request to chat: said before it is confirmed, in the add's words.
+                    localizedString("mobile.contact_requests_fact_what_value") + " " + localizedString("mobile.contacts_add_sends_request"),
                 ),
                 ConfirmFact(
                     localizedString("mobile.contact_requests_fact_means"),

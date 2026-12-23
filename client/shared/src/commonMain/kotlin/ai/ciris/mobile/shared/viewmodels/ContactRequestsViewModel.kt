@@ -53,6 +53,8 @@ class ContactRequestsViewModel(
     private val onAccepted: () -> Unit = {},
     private val pollMs: Long = POLL_MS,
     private val wait: suspend (ms: Long) -> Unit = { delay(it) },
+    /** The app's one open per contact: accepting sends or joins the request to chat, as an add does (CIRISClient#646). */
+    private val opens: ContactOpens? = null,
 ) : ViewModel() {
 
     companion object {
@@ -191,9 +193,21 @@ class ContactRequestsViewModel(
         val request = _confirming.value ?: return
         _confirming.value = null
         answer("accept") {
-            val added = api.accept(nodeUrl(), request)
+            val url = nodeUrl()
+            val requestId = newRequestId()
+            logRequest(requestId, "accept pressed")
+            val connect = opens?.nodeKeeps?.invoke() == true
+            val added = api.accept(url, request, requestId, connect)
             if (added.reasonId != null) ContactRequestNotice.ACCEPT_PENDING
-            else ContactRequestNotice.ACCEPTED.also { onAccepted() }
+            else {
+                logRequest(requestId, "contact saved")
+                // Asked in the accept itself where the node keeps requests; else sent now, or joined if one is out.
+                if (connect) added.request?.let { opens?.follow(url, it) }
+                else if (added.keyId.isNotBlank() && !added.namesADevice) {
+                    opens?.start(url, added.keyId, OpenWhy.ADD, added.chatCommunityId, requestId)
+                }
+                ContactRequestNotice.ACCEPTED.also { onAccepted() }
+            }
         }
     }
 
