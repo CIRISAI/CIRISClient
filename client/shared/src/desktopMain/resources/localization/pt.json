@@ -37,7 +37,17 @@
       "bad_request": "É necessária uma chave de titular e exatamente uma localização de chave (uma chave USB ou uma seed).",
       "wrong_key": "A chave no token não é a do titular que você escolheu. Nada foi assinado.",
       "sign_failed": "O token não assinou. Nada foi rascunhado."
-    }
+    },
+    "owner_session_required": "Somente o proprietário deste dispositivo pode ver o que está esperando por ele. Entre como o proprietário.",
+    "delegate_may_not_act": "Este login age em nome do proprietário, e isso não inclui ver o que está esperando por ele. O proprietário precisa entrar pessoalmente.",
+    "canonical_no_head": "Este dispositivo não tem uma única raiz de confiança em vigor, portanto não há nada a que adicionar.",
+    "canonical_unknown": "Este dispositivo não possui essa raiz de confiança pendente.",
+    "canonical_unavailable": "Este dispositivo não consegue ler a raiz de confiança no momento. Tente novamente em breve.",
+    "canonical_bad_request": "Essa proposta não pôde ser lida. Nada foi enviado.",
+    "canonical_not_a_holder": "Essa chave não é titular da raiz de confiança em vigor.",
+    "canonical_not_this_proposal": "Essa assinatura é sobre uma proposta diferente. Nada foi enviado.",
+    "canonical_refused": "As regras da raiz de confiança não permitem esta proposta. Nada foi alterado.",
+    "canonical_seat_refused": "Um dos servidores a adicionar tem um registro que não é válido. Nada foi alterado."
   },
   "adapters": {
     "navigation": {
@@ -316,7 +326,8 @@
       "ambiguous_name": "Esse nome de login pertence a mais de uma conta neste dispositivo, portanto entrar com ele seria um palpite. Use o id da sua conta, ou peça ao proprietário deste dispositivo para resolver a duplicata.",
       "invalid_credentials": "credenciais inválidas",
       "no_password_set": "nenhuma senha definida para esta conta",
-      "store_unavailable": "Este dispositivo não conseguiu ler seu repositório de identidade, portanto o início de sessão não pôde ser concluído. Este é um problema deste dispositivo, não da sua conta."
+      "store_unavailable": "Este dispositivo não conseguiu ler seu repositório de identidade, portanto o início de sessão não pôde ser concluído. Este é um problema deste dispositivo, não da sua conta.",
+      "body_invalid": "O login não pôde ser lido, portanto você não está conectado. Tente novamente."
     },
     "loopback_only": "Isso só pode ser feito no próprio dispositivo, não pela rede.",
     "not_signed_in": "Você não está conectado. Entre como proprietário deste dispositivo e tente novamente.",
@@ -364,7 +375,8 @@
     },
     "session": {
       "invalid_token": "não é um token de sessão emitido por este nó — nada a encerrar",
-      "missing_bearer": "token bearer ausente ou malformado"
+      "missing_bearer": "token bearer ausente ou malformado",
+      "inactive": "Seu login foi encerrado. Entre novamente."
     },
     "session_expired": "A sua sessão já não é válida. Inicie sessão novamente para continuar.",
     "owner_gate": {
@@ -404,6 +416,9 @@
       "session_invalid": "sessão inválida ou expirada",
       "store_unavailable": "Este dispositivo não pode manter um login no momento (seu repositório de sessões selado não está aberto).",
       "unknown": "Este dispositivo não está mais mantido conectado. Entre novamente."
+    },
+    "owner_hint": {
+      "store_unavailable": "Este dispositivo não conseguiu ler quem é o seu proprietário no momento. Tente novamente em breve."
     }
   },
   "common_back": "Voltar",
@@ -5039,7 +5054,13 @@
     "graph_legend_partnership": "Parceria / delegação — você entrega um dever A um assistente de IA (ou a uma pessoa de confiança).",
     "graph_legend_consent": "Consentimento — um fluxo de dados com escopo definido e revogável de um ponto a outro.",
     "graph_legend_trust": "Confiança — autoridade delegada sobre um domínio inteiro (por exemplo, médico, jurídico).",
-    "graph_legend_delegate_steward": "Delegado → assistente de IA/pessoa · Tutor → dispositivo/comunidade/criança"
+    "graph_legend_delegate_steward": "Delegado → assistente de IA/pessoa · Tutor → dispositivo/comunidade/criança",
+    "data_left_imported_skills": "Habilidades que você importou para o assistente de IA ainda estão neste dispositivo.",
+    "data_left_skill_drafts": "Rascunhos de habilidades que você estava importando ainda estão neste dispositivo.",
+    "data_left_assistant_signing_secret": "O segredo com o qual o assistente de IA assina seus logins ainda está neste dispositivo.",
+    "data_left_assistant_keys": "A chave com a qual o assistente de IA protege seus segredos armazenados ainda está neste dispositivo.",
+    "data_left_assistant_folder_not_checked": "Este dispositivo não conseguiu verificar a própria pasta do assistente de IA, portanto algo ainda pode estar lá, possivelmente uma chave.",
+    "data_left_assistant_debug_recording": "Uma gravação de depuração das conversas com o assistente de IA ainda está neste dispositivo."
   },
   "moderation": {
     "ladder": {
@@ -6227,7 +6248,12 @@
     "not_a_seat": "Este dispositivo não é um assento contado na gênese atual.",
     "withdraw_failed": "Este dispositivo não conseguiu retirar sua aceitação dessa raiz de confiança.",
     "head_unknown": "Este dispositivo não tem nenhum bundle de confiança com essa impressão digital em seu histórico.",
-    "later_bundle_unconfirmed": "Este dispositivo já possui um bundle de confiança. Para adotar um mais recente, confirme-o."
+    "later_bundle_unconfirmed": "Este dispositivo já possui um bundle de confiança. Para adotar um mais recente, confirme-o.",
+    "accept_failed": "Este dispositivo não conseguiu aceitar essa raiz de confiança.",
+    "no_owner": "Este dispositivo ainda não tem proprietário, portanto não há ninguém para quem aceitar uma raiz de confiança.",
+    "not_held": "Este dispositivo não possui essa raiz de confiança, portanto ela não pode ser aceita aqui.",
+    "not_in_force": "Este dispositivo possui os registros dessa raiz de confiança, mas eles ainda não estão em vigor aqui, portanto ela não pode ser aceita.",
+    "owner_pen_unavailable": "A chave do proprietário não pode ser aberta neste dispositivo. Aceite a raiz de confiança em um dispositivo que a possua."
   },
   "users_active": "Ativo",
   "users_api_role": "Função na API",
@@ -6733,7 +6759,8 @@
     "password_not_forwarded": "uma senha é definida apenas no dispositivo em que foi digitada; reivindicar outro dispositivo não exige nenhuma — o vínculo de titularidade assinado é a prova, e o titular entra ali com seu ID de federação",
     "signer_unavailable": "Sua identidade não pôde ser aberta para assinar a reivindicação.",
     "target_refused": "O outro dispositivo recusou a reivindicação.",
-    "target_unreachable": "O outro dispositivo não pôde ser alcançado. Certifique-se de que está ligado e acessível, depois tente novamente."
+    "target_unreachable": "O outro dispositivo não pôde ser alcançado. Certifique-se de que está ligado e acessível, depois tente novamente.",
+    "key_record_missing": "Este dispositivo possui sua chave, mas não o registro que a acompanha, portanto ele ainda não pode ser reivindicado com essa chave. Conecte-se à internet e tente novamente, ou restaure a chave a partir do seu backup."
   },
   "session": {
     "state": {
@@ -6987,7 +7014,8 @@
     "split_engine_awaits_persist": "Este dispositivo ainda não consegue assinar por si mesmo em um lar dividido."
   },
   "self_identity": {
-    "alias_held": "Esta instância já possui uma chave com esse nome."
+    "alias_held": "Esta instância já possui uma chave com esse nome.",
+    "owner_unreadable": "Este dispositivo não conseguiu ler quem é o seu proprietário, portanto nenhuma chave foi criada."
   },
   "server": {
     "not_in_0_6": "Isso ainda não está disponível nesta versão."
@@ -7032,7 +7060,10 @@
     "store_unavailable": "Esse nome não pôde ser salvo agora. Tente novamente."
   },
   "ceremony": {
-    "mesh_not_running": "Este dispositivo ainda não está conectado à rede. Tente novamente em instantes."
+    "mesh_not_running": "Este dispositivo ainda não está conectado à rede. Tente novamente em instantes.",
+    "owner_only": "Somente o proprietário deste dispositivo pode fazer isso. Entre como o proprietário, ou faça isso no próprio dispositivo.",
+    "no_plan": "O plano acordado estava ausente nesta solicitação, portanto nada foi redigido.",
+    "not_a_holder": "Essa chave não é titular da raiz de confiança em vigor."
   },
   "device": {
     "removal_unavailable": "Este dispositivo não pode trabalhar na remoção de um dispositivo agora. Tente novamente em instantes.",
@@ -7045,5 +7076,49 @@
       "text": "Seu assistente de IA neste dispositivo está interrompido. Ele permanece interrompido até que seu proprietário o retome.",
       "not_resumed": "Seu assistente de IA não foi retomado. Nada foi alterado."
     }
+  },
+  "self_manifest": {
+    "verified": "Os arquivos desta versão correspondem ao registro publicado.",
+    "files_match_with_caches": "Todo arquivo publicado está inalterado. O Python também fez suas próprias cópias de trabalho neste dispositivo ({caches}). Elas não estão no registro publicado, portanto não foram verificadas.",
+    "files_differ": "Alguns arquivos desta versão diferem do registro publicado. Reinstale esta versão a partir de sua fonte oficial.",
+    "record_withdrawn": "O registro publicado desta versão foi retirado. Atualize para a versão mais recente.",
+    "row_refused": "O registro desta versão não é aceito, portanto seus arquivos não podem ser verificados. Recomenda-se atualizar para a versão mais recente.",
+    "approval_refused": "A aprovação de lançamento desta versão não é aceita, portanto seus arquivos não podem ser verificados. É recomendável atualizar para a versão mais recente.",
+    "not_registered": "Nenhum registro publicado desta versão foi encontrado, portanto seus arquivos não podem ser verificados. Não se sabe de nada errado.",
+    "nobody_asked_yet": "Este dispositivo ainda não conseguiu solicitar o registro desta versão. Ele tentará novamente por conta própria. Não se sabe de nada errado.",
+    "record_superseded": "O registro publicado desta versão foi substituído, e o novo ainda não chegou aqui. Este dispositivo verificará novamente por conta própria. Não se sabe de nada errado.",
+    "row_waiting": "O registro desta versão ainda está chegando. Este dispositivo verificará novamente por conta própria. Não se sabe de nada errado.",
+    "blob_not_held": "A lista de arquivos desta versão ainda está chegando. Este dispositivo verificará novamente por conta própria. Não se sabe de nada errado.",
+    "approval_not_held": "A aprovação de lançamento desta versão ainda está chegando. Este dispositivo verificará novamente por conta própria. Não se sabe de nada errado.",
+    "approval_waiting": "A aprovação de lançamento desta versão ainda está sendo confirmada. Este dispositivo verificará novamente por conta própria. Não se sabe de nada errado.",
+    "store_unavailable": "Este dispositivo não conseguiu ler seus próprios registros agora. Ele tentará novamente por conta própria. Não se sabe de nada errado.",
+    "not_checked_yet": "Este dispositivo ainda não verificou seus arquivos. Ele fará isso por conta própria em breve. Não se sabe de nada errado.",
+    "cannot_compare_yet": "Esta versão está registrada como publicada. Ela ainda não pode comparar seus próprios arquivos com esse registro.",
+    "install_folder_unreadable": "Esta versão está registrada como publicada, mas este dispositivo não conseguiu ler a pasta em que está instalada, portanto seus arquivos não foram comparados. Não se sabe de nada errado.",
+    "files_unreadable": "Esta versão está registrada como publicada, mas alguns de seus arquivos não puderam ser lidos, portanto a comparação não pôde ser concluída. Não se sabe de mais nada errado.",
+    "record_unusable": "Esta versão está registrada como publicada, mas esse registro não pode ser usado para comparar arquivos. Não se sabe de nada errado com os arquivos.",
+    "no_installed_tree": "Este dispositivo não conseguiu encontrar onde está instalado, portanto seus arquivos não podem ser verificados. Não se sabe de nada errado.",
+    "phone_app": "Em celulares, a loja de aplicativos reempacota o aplicativo, portanto seus arquivos não podem ser comparados com o registro publicado. Não se sabe de nada errado.",
+    "standalone_binary": "Este tipo de instalação ainda não pode ser comparado com um registro publicado. Não se sabe de nada errado.",
+    "comparison_stopped": "Este dispositivo começou a comparar seus arquivos e não conseguiu terminar. Peça a ele para verificar novamente. Não se sabe de nada errado."
+  },
+  "system_data": {
+    "ownership_not_ended": "Seus dados aqui foram apagados, mas sua propriedade sobre este dispositivo não pôde ser encerrada, porque sua chave não está nele. Até que você a encerre, este dispositivo pode continuar aparecendo como seu. Para encerrá-la, abra o CIRIS em um dispositivo que tenha sua chave, vá em Eu, depois Meus dispositivos, e libere este dispositivo.",
+    "ownership_end_failed": "Nada foi apagado. Este dispositivo não conseguiu encerrar sua propriedade sobre ele, e apagá-lo agora o deixaria aparecendo como seu. Tente novamente. Se continuar falhando, o log deste dispositivo diz o motivo."
+  },
+  "proxy": {
+    "agent_not_answering": "O assistente de IA neste dispositivo não está respondendo no momento.",
+    "agent_answer_not_passed": "O assistente de IA respondeu, mas este dispositivo não conseguiu repassar a resposta."
+  },
+  "block": {
+    "inviter_refused": "Você bloqueou a pessoa que enviou este convite. Desbloqueie-a para aceitá-lo, ou recuse-o.",
+    "refusal_undecided": "Este dispositivo ainda não consegue dizer se você bloqueou a pessoa que enviou isto. Tente novamente em breve.",
+    "refusal_unreadable": "Este dispositivo não conseguiu verificar se você bloqueou a pessoa que enviou isto. Nada foi enviado."
+  },
+  "peer": {
+    "block_self": "Você não pode bloquear a si mesmo.",
+    "block_malformed": "Esse bloqueio não pôde ser feito. Nada foi alterado.",
+    "block_store_unavailable": "Este dispositivo não conseguiu salvar o bloqueio no momento. Nada foi alterado.",
+    "trust_malformed": "Essa não é uma configuração de confiança que este dispositivo conhece. Nada foi alterado."
   }
 }

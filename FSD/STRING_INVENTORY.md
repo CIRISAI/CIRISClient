@@ -9,14 +9,14 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `dd42d3a43`. CI carries it forward.
 
-**6538 keys in 29 languages.**
+**6601 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 5408 |
+| client | 5414 |
 | server | 393 |
 | agent | 28 |
-| unclaimed | 709 |
+| unclaimed | 766 |
 
 ## Held in the app
 
@@ -30,12 +30,12 @@ bound: the node serves that screen once it answers.
 
 ## Duplicates
 
-390 English strings sit under 1061 keys.
+392 English strings sit under 1065 keys.
 
-- **Same in every language:** 86 groups, 182 keys.
+- **Same in every language:** 87 groups, 184 keys.
   Candidates to share a key, for a person to confirm.
 - **Short, and differ in at least one language:** 282 groups, 831 keys. Context can explain these: read before merging.
-- **Sentences that differ:** 22 groups, 48 keys.
+- **Sentences that differ:** 23 groups, 50 keys.
   Identical English, translated differently: drift until read.
 - **Confirmation facts:** 130 keys, 45 of them duplicates.
   CC 4.5.13 derives these, so they go when their card flips.
@@ -48,6 +48,7 @@ Sentences that differ, most languages first:
 | No answer: it isn't known whether this was recorded. | 2 | 24 |
 | This session's delegation does not grant that action. | 4 | 21 |
 | This message couldn't be opened right now. Refresh to try again. | 2 | 18 |
+| Your sign-in has ended. Sign in again. | 2 | 16 |
 | That request didn't come through whole. | 2 | 16 |
 | Households aren't available on this device yet. | 2 | 15 |
 | Waiting for {who} to accept | 2 | 15 |
@@ -85,30 +86,37 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `mesh_config` | 34 |
 | `network` | 34 |
 | `commons` | 28 |
+| `accord` | 26 |
 | `chat` | 25 |
+| `self_manifest` | 23 |
 | `final_genesis` | 22 |
 | `call` | 21 |
 | `duty` | 21 |
 | `errors` | 20 |
 | `moderation` | 19 |
 | `family` | 17 |
-| `accord` | 16 |
 | `membership` | 14 |
 | `add_device` | 12 |
 | `nav` | 11 |
 | `community` | 10 |
 | `contacts` | 10 |
 | `notes` | 9 |
+| `trust_root` | 9 |
 | `custody` | 7 |
 | `mesh` | 7 |
 | `self` | 6 |
 | `startup` | 6 |
 | `consent` | 5 |
-| `trust_root` | 4 |
+| `auth` | 4 |
+| `peer` | 4 |
+| `block` | 3 |
+| `ceremony` | 3 |
 | `system` | 3 |
 | `decisions` | 2 |
-| `auth` | 1 |
+| `proxy` | 2 |
+| `system_data` | 2 |
 | `call_room_has_no_key` | 1 |
+| `claim` | 1 |
 | `config` | 1 |
 | `delegation_denied` | 1 |
 | `families` | 1 |
@@ -119,6 +127,7 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `onion_tier_unavailable_floor` | 1 |
 | `onion_tier_unavailable_liveness` | 1 |
 | `owner_requests` | 1 |
+| `self_identity` | 1 |
 | `setup_anonymous_requires_unannounced` | 1 |
 | `setup_options_bad_request` | 1 |
 | `setup_options_store_unavailable` | 1 |

@@ -37,7 +37,17 @@
       "bad_request": "Diperlukan kunci pemegang dan tepat satu lokasi kunci (kunci USB atau seed).",
       "wrong_key": "Kunci pada token bukan pemegang yang Anda pilih. Tidak ada yang ditandatangani.",
       "sign_failed": "Penandatanganan dengan token tidak berhasil. Tidak ada draf yang dibuat."
-    }
+    },
+    "owner_session_required": "Hanya pemilik perangkat ini yang dapat melihat apa yang menunggu mereka. Masuk sebagai pemilik.",
+    "delegate_may_not_act": "Sesi masuk ini bertindak atas nama pemilik, dan itu tidak mencakup melihat apa yang menunggu mereka. Pemilik harus masuk sendiri.",
+    "canonical_no_head": "Perangkat ini tidak memiliki akar kepercayaan tunggal yang berlaku, sehingga tidak ada yang dapat ditambahkan.",
+    "canonical_unknown": "Perangkat ini tidak menyimpan akar kepercayaan tertunda seperti itu.",
+    "canonical_unavailable": "Perangkat ini tidak dapat membaca akar kepercayaan saat ini. Coba lagi sebentar lagi.",
+    "canonical_bad_request": "Proposal tersebut tidak dapat dibaca. Tidak ada yang dikirim.",
+    "canonical_not_a_holder": "Kunci tersebut bukan pemegang akar kepercayaan yang berlaku.",
+    "canonical_not_this_proposal": "Tanda tangan tersebut berlaku untuk proposal yang berbeda. Tidak ada yang dikirim.",
+    "canonical_refused": "Aturan akar kepercayaan tidak mengizinkan proposal ini. Tidak ada yang berubah.",
+    "canonical_seat_refused": "Salah satu server yang akan ditambahkan memiliki catatan yang tidak valid. Tidak ada yang berubah."
   },
   "adapters": {
     "navigation": {
@@ -316,7 +326,8 @@
       "ambiguous_name": "Nama masuk itu dimiliki oleh lebih dari satu akun di perangkat ini, sehingga masuk dengannya hanya akan menjadi tebakan. Gunakan id akun Anda sebagai gantinya, atau minta pemilik perangkat ini untuk menyelesaikan duplikasi tersebut.",
       "invalid_credentials": "kredensial tidak valid",
       "no_password_set": "belum ada kata sandi yang diatur untuk akun ini",
-      "store_unavailable": "Perangkat ini tidak dapat membaca penyimpanan identitasnya, sehingga proses masuk tidak dapat diselesaikan. Ini adalah masalah pada perangkat ini, bukan pada akun Anda."
+      "store_unavailable": "Perangkat ini tidak dapat membaca penyimpanan identitasnya, sehingga proses masuk tidak dapat diselesaikan. Ini adalah masalah pada perangkat ini, bukan pada akun Anda.",
+      "body_invalid": "Permintaan masuk tidak dapat dibaca, sehingga Anda tidak masuk. Coba lagi."
     },
     "loopback_only": "Ini hanya dapat dilakukan di perangkat itu sendiri, bukan melalui jaringan.",
     "not_signed_in": "Anda belum masuk. Masuklah sebagai pemilik perangkat ini, lalu coba lagi.",
@@ -364,7 +375,8 @@
     },
     "session": {
       "invalid_token": "bukan token sesi yang diterbitkan oleh node ini — tidak ada sesi untuk dikeluarkan",
-      "missing_bearer": "token bearer tidak ada atau formatnya salah"
+      "missing_bearer": "token bearer tidak ada atau formatnya salah",
+      "inactive": "Sesi masuk Anda telah berakhir. Masuk kembali."
     },
     "session_expired": "Sesi Anda sudah tidak berlaku. Masuk lagi untuk melanjutkan.",
     "owner_gate": {
@@ -404,6 +416,9 @@
       "session_invalid": "sesi tidak valid atau telah kedaluwarsa",
       "store_unavailable": "Perangkat ini tidak dapat mempertahankan proses masuk saat ini (penyimpanan sesi tersegelnya tidak terbuka).",
       "unknown": "Perangkat ini tidak lagi dipertahankan tetap masuk. Masuk kembali."
+    },
+    "owner_hint": {
+      "store_unavailable": "Perangkat ini tidak dapat membaca siapa pemiliknya saat ini. Coba lagi sebentar lagi."
     }
   },
   "common_back": "Kembali",
@@ -5039,7 +5054,13 @@
     "graph_legend_partnership": "Kemitraan / delegasi — Anda menyerahkan suatu tugas KEPADA asisten AI (atau orang tepercaya).",
     "graph_legend_consent": "Persetujuan — aliran data bercakupan tertentu yang dapat dicabut dari satu titik ke titik lain.",
     "graph_legend_trust": "Kepercayaan — kewenangan yang didelegasikan atas seluruh suatu domain (mis. medis, hukum).",
-    "graph_legend_delegate_steward": "Delegasi → asisten AI/orang · Steward → perangkat/komunitas/anak"
+    "graph_legend_delegate_steward": "Delegasi → asisten AI/orang · Steward → perangkat/komunitas/anak",
+    "data_left_imported_skills": "Skill yang Anda impor ke asisten AI masih ada di perangkat ini.",
+    "data_left_skill_drafts": "Draf skill yang sedang Anda impor masih ada di perangkat ini.",
+    "data_left_assistant_signing_secret": "Rahasia yang digunakan asisten AI untuk menandatangani proses masuknya masih ada di perangkat ini.",
+    "data_left_assistant_keys": "Kunci yang digunakan asisten AI untuk melindungi rahasia yang disimpannya masih ada di perangkat ini.",
+    "data_left_assistant_folder_not_checked": "Perangkat ini tidak dapat memeriksa folder milik asisten AI itu sendiri, sehingga mungkin masih ada sesuatu di sana, kemungkinan sebuah kunci.",
+    "data_left_assistant_debug_recording": "Rekaman debug percakapan dengan asisten AI masih ada di perangkat ini."
   },
   "moderation": {
     "ladder": {
@@ -6227,7 +6248,12 @@
     "not_a_seat": "Perangkat ini bukan kedudukan yang dihitung dalam genesis saat ini.",
     "withdraw_failed": "Perangkat ini tidak dapat mencabut penerimaannya atas akar kepercayaan tersebut.",
     "head_unknown": "Perangkat ini tidak memiliki bundle kepercayaan dengan sidik jari tersebut dalam riwayatnya.",
-    "later_bundle_unconfirmed": "Perangkat ini sudah memiliki bundle kepercayaan. Untuk mengambil yang lebih baru, konfirmasikan."
+    "later_bundle_unconfirmed": "Perangkat ini sudah memiliki bundle kepercayaan. Untuk mengambil yang lebih baru, konfirmasikan.",
+    "accept_failed": "Perangkat ini tidak dapat menerima akar kepercayaan tersebut.",
+    "no_owner": "Perangkat ini belum memiliki pemilik, sehingga tidak ada yang dapat menerima akar kepercayaan atas namanya.",
+    "not_held": "Perangkat ini tidak memiliki akar kepercayaan tersebut, sehingga tidak dapat diterima di sini.",
+    "not_in_force": "Perangkat ini memiliki catatan akar kepercayaan tersebut, tetapi catatan itu belum berlaku di sini, sehingga tidak dapat diterima.",
+    "owner_pen_unavailable": "Kunci pemilik tidak dapat dibuka di perangkat ini. Terima akar kepercayaan di perangkat yang memilikinya."
   },
   "users_active": "Aktif",
   "users_api_role": "Peran API",
@@ -6733,7 +6759,8 @@
     "password_not_forwarded": "kata sandi hanya berlaku pada perangkat tempat kata sandi itu diketikkan; mengklaim perangkat lain tidak memerlukan kata sandi — owner binding yang ditandatangani adalah buktinya, dan pemilik masuk di sana dengan ID federasinya",
     "signer_unavailable": "Identitas Anda tidak dapat dibuka untuk menandatangani klaim ini.",
     "target_refused": "Perangkat lain menolak klaim tersebut.",
-    "target_unreachable": "Perangkat lain tidak dapat dihubungi. Pastikan perangkat tersebut aktif dan dapat dijangkau, lalu coba lagi."
+    "target_unreachable": "Perangkat lain tidak dapat dihubungi. Pastikan perangkat tersebut aktif dan dapat dijangkau, lalu coba lagi.",
+    "key_record_missing": "Perangkat ini menyimpan kunci Anda tetapi tidak menyimpan catatan yang menyertainya, sehingga belum dapat diklaim dengan kunci tersebut. Sambungkan ke internet dan coba lagi, atau pulihkan kunci dari cadangan Anda."
   },
   "session": {
     "state": {
@@ -6987,7 +7014,8 @@
     "split_engine_awaits_persist": "Perangkat ini belum dapat menandatangani untuk dirinya sendiri pada home yang terbagi."
   },
   "self_identity": {
-    "alias_held": "Home ini sudah menyimpan kunci dengan nama itu."
+    "alias_held": "Home ini sudah menyimpan kunci dengan nama itu.",
+    "owner_unreadable": "Perangkat ini tidak dapat membaca siapa pemiliknya, sehingga tidak ada kunci yang dibuat."
   },
   "server": {
     "not_in_0_6": "Ini belum tersedia di versi ini."
@@ -7032,7 +7060,10 @@
     "store_unavailable": "Nama itu tidak dapat disimpan saat ini. Coba lagi."
   },
   "ceremony": {
-    "mesh_not_running": "Perangkat ini belum terhubung ke jaringan. Coba lagi sesaat lagi."
+    "mesh_not_running": "Perangkat ini belum terhubung ke jaringan. Coba lagi sesaat lagi.",
+    "owner_only": "Hanya pemilik perangkat ini yang dapat melakukan ini. Masuk sebagai pemilik, atau lakukan langsung di perangkat tersebut.",
+    "no_plan": "Rencana yang disepakati tidak ada dalam permintaan ini, sehingga tidak ada yang disusun.",
+    "not_a_holder": "Kunci tersebut bukan pemegang akar kepercayaan yang berlaku."
   },
   "device": {
     "removal_unavailable": "Perangkat ini tidak dapat mengerjakan penghapusan perangkat saat ini. Coba lagi sesaat lagi.",
@@ -7045,5 +7076,49 @@
       "text": "Asisten AI Anda pada perangkat ini dihentikan. Asisten AI Anda tetap berhenti sampai pemiliknya melanjutkannya.",
       "not_resumed": "Asisten AI Anda tidak dilanjutkan. Tidak ada yang berubah."
     }
+  },
+  "self_manifest": {
+    "verified": "Berkas versi ini sesuai dengan catatan yang dipublikasikan.",
+    "files_match_with_caches": "Setiap berkas yang dipublikasikan tidak berubah. Python juga membuat salinan kerjanya sendiri di perangkat ini ({caches}). Salinan itu tidak ada dalam catatan yang dipublikasikan, sehingga tidak diperiksa.",
+    "files_differ": "Sebagian berkas versi ini berbeda dari catatan yang dipublikasikan. Instal ulang versi ini dari sumber resminya.",
+    "record_withdrawn": "Catatan yang dipublikasikan untuk versi ini telah ditarik. Perbarui ke versi terbaru.",
+    "row_refused": "Catatan versi ini tidak diterima, sehingga berkasnya tidak dapat diperiksa. Pembaruan ke versi terbaru disarankan.",
+    "approval_refused": "Persetujuan rilis untuk versi ini tidak diterima, sehingga berkasnya tidak dapat diperiksa. Memperbarui ke versi terbaru disarankan.",
+    "not_registered": "Tidak ditemukan catatan yang dipublikasikan untuk versi ini, sehingga berkasnya tidak dapat diperiksa. Tidak ada yang diketahui salah.",
+    "nobody_asked_yet": "Perangkat ini belum dapat meminta catatan versi ini. Perangkat ini akan mencoba lagi dengan sendirinya. Tidak ada yang diketahui salah.",
+    "record_superseded": "Catatan yang dipublikasikan untuk versi ini telah digantikan, dan catatan baru itu belum tiba di sini. Perangkat ini akan memeriksa lagi dengan sendirinya. Tidak ada yang diketahui salah.",
+    "row_waiting": "Catatan versi ini masih dalam proses tiba. Perangkat ini akan memeriksa lagi dengan sendirinya. Tidak ada yang diketahui salah.",
+    "blob_not_held": "Daftar berkas versi ini masih dalam proses tiba. Perangkat ini akan memeriksa lagi dengan sendirinya. Tidak ada yang diketahui salah.",
+    "approval_not_held": "Persetujuan rilis untuk versi ini masih dalam proses tiba. Perangkat ini akan memeriksa lagi dengan sendirinya. Tidak ada yang diketahui salah.",
+    "approval_waiting": "Persetujuan rilis untuk versi ini masih dalam proses konfirmasi. Perangkat ini akan memeriksa lagi dengan sendirinya. Tidak ada yang diketahui salah.",
+    "store_unavailable": "Perangkat ini tidak dapat membaca catatannya sendiri saat ini. Perangkat ini akan mencoba lagi dengan sendirinya. Tidak ada yang diketahui salah.",
+    "not_checked_yet": "Perangkat ini belum memeriksa berkasnya. Perangkat ini akan melakukannya dengan sendirinya sebentar lagi. Tidak ada yang diketahui salah.",
+    "cannot_compare_yet": "Versi ini tercatat sebagai telah dipublikasikan. Versi ini belum dapat membandingkan berkasnya sendiri dengan catatan tersebut.",
+    "install_folder_unreadable": "Versi ini tercatat sebagai dipublikasikan, tetapi perangkat ini tidak dapat membaca folder tempatnya terpasang, sehingga berkasnya tidak dibandingkan. Tidak ada yang diketahui salah.",
+    "files_unreadable": "Versi ini tercatat sebagai dipublikasikan, tetapi sebagian berkasnya tidak dapat dibaca, sehingga perbandingan tidak dapat diselesaikan. Tidak ada hal lain yang diketahui salah.",
+    "record_unusable": "Versi ini tercatat sebagai dipublikasikan, tetapi catatan tersebut tidak dapat digunakan untuk membandingkan berkas. Tidak ada yang diketahui salah dengan berkas tersebut.",
+    "no_installed_tree": "Perangkat ini tidak dapat menemukan tempat pemasangannya, sehingga berkasnya tidak dapat diperiksa. Tidak ada yang diketahui salah.",
+    "phone_app": "Pada ponsel, toko aplikasi mengemas ulang aplikasi, sehingga berkasnya tidak dapat dibandingkan dengan catatan yang dipublikasikan. Tidak ada yang diketahui salah.",
+    "standalone_binary": "Jenis pemasangan ini belum dapat dibandingkan dengan catatan yang dipublikasikan. Tidak ada yang diketahui salah.",
+    "comparison_stopped": "Perangkat ini mulai membandingkan berkasnya tetapi tidak dapat menyelesaikannya. Minta perangkat ini untuk memeriksa lagi. Tidak ada yang diketahui salah."
+  },
+  "system_data": {
+    "ownership_not_ended": "Data Anda di sini telah dihapus, tetapi kepemilikan Anda atas perangkat ini tidak dapat diakhiri, karena kunci Anda tidak ada padanya. Sebelum Anda mengakhirinya, perangkat ini mungkin masih tampak sebagai milik Anda. Untuk mengakhirinya, buka CIRIS di perangkat yang memiliki kunci Anda, buka Saya, lalu Perangkat saya, dan lepaskan perangkat ini.",
+    "ownership_end_failed": "Tidak ada yang dihapus. Perangkat ini tidak dapat mengakhiri kepemilikan Anda atasnya, dan menghapusnya sekarang akan membuatnya tetap tampak sebagai milik Anda. Coba lagi. Jika terus gagal, log perangkat ini mencatat alasannya."
+  },
+  "proxy": {
+    "agent_not_answering": "Asisten AI di perangkat ini tidak menjawab saat ini.",
+    "agent_answer_not_passed": "Asisten AI telah menjawab, tetapi perangkat ini tidak dapat meneruskan jawaban tersebut."
+  },
+  "block": {
+    "inviter_refused": "Anda memblokir orang yang mengirim undangan ini. Buka blokir mereka untuk menerimanya, atau tolak undangan ini.",
+    "refusal_undecided": "Perangkat ini belum dapat memastikan apakah Anda memblokir orang yang mengirim ini. Coba lagi sebentar lagi.",
+    "refusal_unreadable": "Perangkat ini tidak dapat memeriksa apakah Anda memblokir orang yang mengirim ini. Tidak ada yang dikirim."
+  },
+  "peer": {
+    "block_self": "Anda tidak dapat memblokir diri sendiri.",
+    "block_malformed": "Blokir tersebut tidak dapat dibuat. Tidak ada yang berubah.",
+    "block_store_unavailable": "Perangkat ini tidak dapat menyimpan blokir saat ini. Tidak ada yang berubah.",
+    "trust_malformed": "Itu bukan pengaturan kepercayaan yang dikenali perangkat ini. Tidak ada yang berubah."
   }
 }

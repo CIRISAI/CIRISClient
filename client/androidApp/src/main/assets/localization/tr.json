@@ -37,7 +37,17 @@
       "bad_request": "Bir sahip anahtarı ve tam olarak bir anahtar konumu (bir USB anahtarı veya bir tohum) gereklidir.",
       "wrong_key": "Token üzerindeki anahtar, seçtiğiniz sahip değil. Hiçbir şey imzalanmadı.",
       "sign_failed": "Token imzalanmadı. Hiçbir taslak oluşturulmadı."
-    }
+    },
+    "owner_session_required": "Yalnızca bu cihazın sahibi, kendisi için bekleyenleri görebilir. Sahip olarak oturum açın.",
+    "delegate_may_not_act": "Bu oturum açma, sahip adına hareket ediyor ve bu, onlar için bekleyenleri görmeyi kapsamıyor. Sahibin kendisinin oturum açması gerekir.",
+    "canonical_no_head": "Bu cihazda yürürlükte tek bir güven kökü yok, bu nedenle eklenecek bir şey yok.",
+    "canonical_unknown": "Bu cihaz böyle beklemede bir güven kökü tutmuyor.",
+    "canonical_unavailable": "Bu cihaz şu anda güven kökünü okuyamıyor. Kısa süre sonra tekrar deneyin.",
+    "canonical_bad_request": "Bu teklif okunamadı. Hiçbir şey gönderilmedi.",
+    "canonical_not_a_holder": "Bu anahtar, yürürlükteki güven kökünün sahiplerinden biri değil.",
+    "canonical_not_this_proposal": "Bu imza farklı bir teklif üzerine atılmış. Hiçbir şey gönderilmedi.",
+    "canonical_refused": "Güven kökünün kuralları bu teklife izin vermiyor. Hiçbir şey değişmedi.",
+    "canonical_seat_refused": "Eklenecek sunuculardan birinin kaydı geçerli değil. Hiçbir şey değişmedi."
   },
   "adapters": {
     "navigation": {
@@ -316,7 +326,8 @@
       "ambiguous_name": "Bu giriş adı bu cihazda birden fazla hesaba ait, bu nedenle onunla oturum açmak bir tahmin olur. Bunun yerine hesap kimliğinizi kullanın ya da bu cihazın sahibinden çakışmayı çözmesini isteyin.",
       "invalid_credentials": "geçersiz kimlik bilgileri",
       "no_password_set": "bu hesap için parola belirlenmemiş",
-      "store_unavailable": "Bu cihaz kimlik deposunu okuyamadı, bu nedenle oturum açma tamamlanamadı. Bu, hesabınızla değil, bu cihazla ilgili bir sorun."
+      "store_unavailable": "Bu cihaz kimlik deposunu okuyamadı, bu nedenle oturum açma tamamlanamadı. Bu, hesabınızla değil, bu cihazla ilgili bir sorun.",
+      "body_invalid": "Oturum açma isteği okunamadı, bu nedenle oturum açmadınız. Tekrar deneyin."
     },
     "loopback_only": "Bu işlem yalnızca cihazın kendisinde yapılabilir, ağ üzerinden yapılamaz.",
     "not_signed_in": "Oturum açmadınız. Bu cihazın sahibi olarak oturum açın, ardından tekrar deneyin.",
@@ -364,7 +375,8 @@
     },
     "session": {
       "invalid_token": "bu düğümün ürettiği bir oturum belirteci değil — çıkış yapılacak bir şey yok",
-      "missing_bearer": "eksik veya hatalı biçimlendirilmiş taşıyıcı (bearer) belirteci"
+      "missing_bearer": "eksik veya hatalı biçimlendirilmiş taşıyıcı (bearer) belirteci",
+      "inactive": "Oturumunuz sona erdi. Tekrar oturum açın."
     },
     "session_expired": "Oturumunuz artık geçerli değil. Devam etmek için tekrar oturum açın.",
     "owner_gate": {
@@ -404,6 +416,9 @@
       "session_invalid": "geçersiz ya da süresi dolmuş oturum",
       "store_unavailable": "Bu cihaz şu anda bir oturum açmayı tutamıyor (mühürlü oturum deposu açık değil).",
       "unknown": "Bu cihaz artık oturum açık tutulmuyor. Tekrar oturum açın."
+    },
+    "owner_hint": {
+      "store_unavailable": "Bu cihaz şu anda kime ait olduğunu okuyamadı. Kısa süre sonra tekrar deneyin."
     }
   },
   "common_back": "Geri",
@@ -5039,7 +5054,13 @@
     "graph_legend_partnership": "Ortaklık / yetki devri — bir görevi bir yapay zeka asistanına (veya güvendiğiniz bir kişiye) verirsiniz.",
     "graph_legend_consent": "Onay — bir noktadan diğerine, kapsamı belirli ve geri alınabilir bir veri akışı.",
     "graph_legend_trust": "Güven — bir alanın tamamı üzerinde devredilmiş yetki (ör. tıbbi, hukuki).",
-    "graph_legend_delegate_steward": "Yetki devri → yapay zeka asistanına/kişiye · Gözetmenlik → cihaza/topluluğa/çocuğa"
+    "graph_legend_delegate_steward": "Yetki devri → yapay zeka asistanına/kişiye · Gözetmenlik → cihaza/topluluğa/çocuğa",
+    "data_left_imported_skills": "Yapay zeka asistanına içe aktardığınız beceriler hâlâ bu cihazda.",
+    "data_left_skill_drafts": "İçe aktarmakta olduğunuz becerilerin taslakları hâlâ bu cihazda.",
+    "data_left_assistant_signing_secret": "Yapay zeka asistanının oturum açmalarını imzalamak için kullandığı sır hâlâ bu cihazda.",
+    "data_left_assistant_keys": "Yapay zeka asistanının sakladığı sırları korumak için kullandığı anahtar hâlâ bu cihazda.",
+    "data_left_assistant_folder_not_checked": "Bu cihaz, yapay zeka asistanının kendi klasörünü kontrol edemedi, bu nedenle orada hâlâ bir şey, muhtemelen bir anahtar, kalmış olabilir.",
+    "data_left_assistant_debug_recording": "Yapay zeka asistanıyla yapılan konuşmaların bir hata ayıklama kaydı hâlâ bu cihazda."
   },
   "moderation": {
     "ladder": {
@@ -6227,7 +6248,12 @@
     "not_a_seat": "Bu cihaz, geçerli genesis'te sayılan bir koltuk değil.",
     "withdraw_failed": "Bu cihaz, o güven köküne verdiği kabulü geri çekemedi.",
     "head_unknown": "Bu cihazın geçmişinde bu parmak izine sahip bir güven paketi yok.",
-    "later_bundle_unconfirmed": "Bu cihazda zaten bir güven paketi var. Daha yeni bir tanesini almak için onu onaylayın."
+    "later_bundle_unconfirmed": "Bu cihazda zaten bir güven paketi var. Daha yeni bir tanesini almak için onu onaylayın.",
+    "accept_failed": "Bu cihaz bu güven kökünü kabul edemedi.",
+    "no_owner": "Bu cihazın henüz bir sahibi yok, bu nedenle adına bir güven kökü kabul edilecek kimse yok.",
+    "not_held": "Bu cihaz bu güven kökünü tutmuyor, bu nedenle burada kabul edilemez.",
+    "not_in_force": "Bu cihaz bu güven kökünün kayıtlarını tutuyor, ancak bunlar burada henüz yürürlükte değil, bu nedenle kabul edilemez.",
+    "owner_pen_unavailable": "Sahibin anahtarı bu cihazda açılamıyor. Güven kökünü, onu tutan bir cihazda kabul edin."
   },
   "users_active": "Aktif kullanıcılar",
   "users_api_role": "API Rolü",
@@ -6733,7 +6759,8 @@
     "password_not_forwarded": "bir parola yalnızca yazıldığı cihazda ayarlanır; başka bir cihazı sahiplenmek parola gerektirmez — kanıt imzalı sahiplik bağlamasıdır ve sahibi orada federasyon kimliğiyle oturum açar",
     "signer_unavailable": "Sahiplenme talebini imzalamak için kimliğiniz açılamadı.",
     "target_refused": "Diğer cihaz sahiplenmeyi reddetti.",
-    "target_unreachable": "Diğer cihaza erişilemedi. Açık ve erişilebilir olduğundan emin olup tekrar deneyin."
+    "target_unreachable": "Diğer cihaza erişilemedi. Açık ve erişilebilir olduğundan emin olup tekrar deneyin.",
+    "key_record_missing": "Bu cihaz anahtarınızı tutuyor ama ona eşlik eden kaydı tutmuyor, bu nedenle henüz bu anahtarla sahiplenilemiyor. İnternete bağlanıp tekrar deneyin ya da anahtarı yedeğinizden geri yükleyin."
   },
   "session": {
     "state": {
@@ -6987,7 +7014,8 @@
     "split_engine_awaits_persist": "Bu cihaz, bölünmüş bir home üzerinde henüz kendi adına imza atamıyor."
   },
   "self_identity": {
-    "alias_held": "Bu ev bu adla bir anahtarı zaten tutuyor."
+    "alias_held": "Bu ev bu adla bir anahtarı zaten tutuyor.",
+    "owner_unreadable": "Bu cihaz kime ait olduğunu okuyamadı, bu nedenle hiçbir anahtar oluşturulmadı."
   },
   "server": {
     "not_in_0_6": "Bu, bu sürümde henüz kullanılamıyor."
@@ -7032,7 +7060,10 @@
     "store_unavailable": "Bu ad şu anda kaydedilemedi. Tekrar deneyin."
   },
   "ceremony": {
-    "mesh_not_running": "Bu cihaz henüz ağa bağlı değil. Birazdan tekrar deneyin."
+    "mesh_not_running": "Bu cihaz henüz ağa bağlı değil. Birazdan tekrar deneyin.",
+    "owner_only": "Bunu yalnızca bu cihazın sahibi yapabilir. Sahip olarak oturum açın ya da bunu cihazın kendisinde yapın.",
+    "no_plan": "Üzerinde anlaşılan plan bu istekte eksikti, bu nedenle hiçbir taslak hazırlanmadı.",
+    "not_a_holder": "Bu anahtar, yürürlükteki güven kökünün sahiplerinden biri değil."
   },
   "device": {
     "removal_unavailable": "Bu cihaz şu anda bir cihazı kaldırma üzerinde çalışamıyor. Birazdan tekrar deneyin.",
@@ -7045,5 +7076,49 @@
       "text": "Bu cihazdaki yapay zeka asistanınız durduruldu. Sahibi onu devam ettirene kadar durdurulmuş kalır.",
       "not_resumed": "Yapay zeka asistanınız devam ettirilmedi. Hiçbir şey değişmedi."
     }
+  },
+  "self_manifest": {
+    "verified": "Bu sürümün dosyaları yayımlanan kayıtla eşleşiyor.",
+    "files_match_with_caches": "Yayımlanan her dosya değişmedi. Python ayrıca bu cihazda kendi çalışma kopyalarını da oluşturdu ({caches}). Bunlar yayımlanan kayıtta yer almadığından kontrol edilmediler.",
+    "files_differ": "Bu sürümün bazı dosyaları yayımlanmış kayıttan farklı. Bu sürümü resmi kaynağından yeniden yükleyin.",
+    "record_withdrawn": "Bu sürümün yayımlanan kaydı geri çekildi. En son sürüme güncelleyin.",
+    "row_refused": "Bu sürümün kaydı kabul edilmiyor, bu nedenle dosyaları kontrol edilemiyor. En son sürüme güncellemeniz önerilir.",
+    "approval_refused": "Bu sürüm için yayın onayı kabul edilmiyor, bu nedenle dosyaları kontrol edilemiyor. En son sürüme güncellemeniz önerilir.",
+    "not_registered": "Bu sürüme ait yayımlanmış bir kayıt bulunamadı, bu nedenle dosyaları kontrol edilemiyor. Herhangi bir sorun olduğu bilinmiyor.",
+    "nobody_asked_yet": "Bu cihaz bu sürümün kaydını henüz isteyemedi. Kendiliğinden tekrar deneyecek. Herhangi bir sorun olduğu bilinmiyor.",
+    "record_superseded": "Bu sürümün yayımlanan kaydı değiştirildi ve yenisi buraya henüz ulaşmadı. Bu cihaz kendiliğinden tekrar kontrol edecek. Herhangi bir sorun olduğu bilinmiyor.",
+    "row_waiting": "Bu sürümün kaydı hâlâ ulaşıyor. Bu cihaz kendiliğinden tekrar kontrol edecek. Herhangi bir sorun olduğu bilinmiyor.",
+    "blob_not_held": "Bu sürümün dosya listesi hâlâ ulaşıyor. Bu cihaz kendiliğinden tekrar kontrol edecek. Yanlış olduğu bilinen bir şey yok.",
+    "approval_not_held": "Bu sürüm için yayın onayı hâlâ ulaşıyor. Bu cihaz kendiliğinden tekrar kontrol edecek. Yanlış olduğu bilinen bir şey yok.",
+    "approval_waiting": "Bu sürüm için yayın onayı hâlâ doğrulanıyor. Bu cihaz kendiliğinden tekrar kontrol edecek. Yanlış olduğu bilinen bir şey yok.",
+    "store_unavailable": "Bu cihaz kendi kayıtlarını şu anda okuyamadı. Kendiliğinden tekrar deneyecek. Herhangi bir sorun olduğu bilinmiyor.",
+    "not_checked_yet": "Bu cihaz dosyalarını henüz kontrol etmedi. Kısa süre içinde bunu kendiliğinden yapacak. Herhangi bir sorun olduğu bilinmiyor.",
+    "cannot_compare_yet": "Bu sürüm yayımlanmış olarak kayıtlı. Henüz kendi dosyalarını bu kayıtla karşılaştıramıyor.",
+    "install_folder_unreadable": "Bu sürüm yayımlanmış olarak kayıtlı, ancak bu cihaz yüklü olduğu klasörü okuyamadığı için dosyaları karşılaştırılmadı. Herhangi bir sorun olduğu bilinmiyor.",
+    "files_unreadable": "Bu sürüm yayımlanmış olarak kayıtlı, ancak dosyalarından bazıları okunamadığı için karşılaştırma tamamlanamadı. Başka bir sorun olduğu bilinmiyor.",
+    "record_unusable": "Bu sürüm yayımlanmış olarak kayıtlı, ancak bu kayıt dosyaları karşılaştırmak için kullanılamıyor. Dosyalarla ilgili herhangi bir sorun olduğu bilinmiyor.",
+    "no_installed_tree": "Bu cihaz nereye yüklü olduğunu bulamadı, bu nedenle dosyaları kontrol edilemiyor. Herhangi bir sorun olduğu bilinmiyor.",
+    "phone_app": "Telefonlarda uygulama mağazası uygulamayı yeniden paketlediğinden, dosyaları yayımlanan kayıtla karşılaştırılamıyor. Herhangi bir sorun olduğu bilinmiyor.",
+    "standalone_binary": "Bu tür bir kurulum henüz yayımlanan bir kayıtla karşılaştırılamıyor. Herhangi bir sorun olduğu bilinmiyor.",
+    "comparison_stopped": "Bu cihaz dosyalarını karşılaştırmaya başladı ancak bitiremedi. Tekrar kontrol etmesini isteyin. Yanlış olduğu bilinen bir şey yok."
+  },
+  "system_data": {
+    "ownership_not_ended": "Buradaki verileriniz silindi, ancak anahtarınız bu cihazda olmadığı için bu cihaz üzerindeki sahipliğiniz sonlandırılamadı. Siz sonlandırana kadar bu cihaz hâlâ size aitmiş gibi görünebilir. Sonlandırmak için anahtarınızın bulunduğu bir cihazda CIRIS'i açın, Ben'e, ardından Cihazlarım'a gidin ve bu cihazı serbest bırakın.",
+    "ownership_end_failed": "Hiçbir şey silinmedi. Bu cihaz üzerindeki sahipliğinizi sonlandıramadı ve şimdi silinmesi, cihazın hâlâ size aitmiş gibi görünmesine neden olur. Tekrar deneyin. Sorun sürerse, bu cihazın günlüğü nedenini belirtir."
+  },
+  "proxy": {
+    "agent_not_answering": "Bu cihazdaki yapay zeka asistanı şu anda yanıt vermiyor.",
+    "agent_answer_not_passed": "Yapay zeka asistanı yanıt verdi, ancak bu cihaz yanıtı iletemedi."
+  },
+  "block": {
+    "inviter_refused": "Bu daveti gönderen kişiyi engellediniz. Kabul etmek için engeli kaldırın ya da daveti reddedin.",
+    "refusal_undecided": "Bu cihaz, bunu gönderen kişiyi engelleyip engellemediğinizi henüz söyleyemiyor. Kısa süre sonra tekrar deneyin.",
+    "refusal_unreadable": "Bu cihaz, bunu gönderen kişiyi engelleyip engellemediğinizi kontrol edemedi. Hiçbir şey gönderilmedi."
+  },
+  "peer": {
+    "block_self": "Kendinizi engelleyemezsiniz.",
+    "block_malformed": "Bu engelleme yapılamadı. Hiçbir şey değişmedi.",
+    "block_store_unavailable": "Bu cihaz şu anda engellemeyi kaydedemedi. Hiçbir şey değişmedi.",
+    "trust_malformed": "Bu, bu cihazın bildiği bir güven ayarı değil. Hiçbir şey değişmedi."
   }
 }

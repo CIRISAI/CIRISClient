@@ -37,7 +37,17 @@
       "bad_request": "Ana buƙatar maɓallin mai riƙe da wuri guda daidai na maɓalli (maɓallin USB ko seed).",
       "wrong_key": "Maɓallin da ke kan alamar shiga ba shi ne mai riƙe da kuka zaɓa ba. Ba a sa hannu kan komai ba.",
       "sign_failed": "Alamar shiga ba ta sa hannu ba. Ba a tsara komai ba."
-    }
+    },
+    "owner_session_required": "Mai wannan na'ura kaɗai ne zai iya ganin abin da yake jiransa. Ku shiga a matsayin mai shi.",
+    "delegate_may_not_act": "Wannan shiga yana aiki ne a madadin mai shi, kuma hakan ba ya haɗa da ganin abin da ke jiransu ba. Dole ne mai shi ya shiga da kansa.",
+    "canonical_no_head": "Wannan na'ura ba ta da tushen amincewa guda ɗaya mai aiki, don haka babu abin da za a ƙara masa.",
+    "canonical_unknown": "Wannan na'ura ba ta riƙe da irin wannan tushen amincewa mai jiran aiki ba.",
+    "canonical_unavailable": "Wannan na'ura ba za ta iya karanta tushen amincewa a yanzu ba. Ku sake gwadawa an jima kaɗan.",
+    "canonical_bad_request": "Ba a iya karanta wancan shawarar ba. Ba a aika komai ba.",
+    "canonical_not_a_holder": "Wannan maɓalli ba mai riƙe da tushen amincewa mai aiki ba ne.",
+    "canonical_not_this_proposal": "Wannan sa hannu na wata shawara ce dabam. Ba a aika komai ba.",
+    "canonical_refused": "Ka'idojin tushen amincewa ba su yarda da wannan shawarar ba. Ba a canza komai ba.",
+    "canonical_seat_refused": "Ɗaya daga cikin sabobin da za a ƙara yana da rikodin da ba ingantacce ba. Ba a canza komai ba."
   },
   "adapters": {
     "navigation": {
@@ -316,7 +326,8 @@
       "ambiguous_name": "Wannan sunan shiga na fiye da asusu ɗaya ne a wannan na'urar, don haka shiga da shi zai zama hasashe kawai. Yi amfani da id ɗin asusunku a maimakon haka, ko nemi mai wannan na'urar ya warware kwafin.",
       "invalid_credentials": "bayanan shiga ba daidai ba ne",
       "no_password_set": "ba a saita kalmar sirri don wannan asusun ba",
-      "store_unavailable": "Wannan na'ura ta kasa karanta ma'adanar shaidarta, don haka ba a iya kammala shiga ba. Wannan matsala ce ta wannan na'urar, ba ta asusunku ba."
+      "store_unavailable": "Wannan na'ura ta kasa karanta ma'adanar shaidarta, don haka ba a iya kammala shiga ba. Wannan matsala ce ta wannan na'urar, ba ta asusunku ba.",
+      "body_invalid": "Ba a iya karanta shigarwa ba, don haka ba a shigar da ku ba. Ku sake gwadawa."
     },
     "loopback_only": "Ana iya yin wannan a kan na'urar kanta kawai, ba ta hanyar sadarwa ba.",
     "not_signed_in": "Ba ku shiga ba. Ku shiga a matsayin mai wannan na'urar, sannan ku sake gwadawa.",
@@ -364,7 +375,8 @@
     },
     "session": {
       "invalid_token": "ba token ɗin zama da wannan node ya ƙirƙira ba ne — babu abin da za a fitar",
-      "missing_bearer": "babu bearer token ko kuma tsarinsa ba daidai ba ne"
+      "missing_bearer": "babu bearer token ko kuma tsarinsa ba daidai ba ne",
+      "inactive": "Zaman shigarku ya ƙare. Ku sake shiga."
     },
     "session_expired": "Zamanka ya ƙare. Ka sake shiga don ci gaba.",
     "owner_gate": {
@@ -404,6 +416,9 @@
       "session_invalid": "zama marar inganci ko wanda ya ƙare",
       "store_unavailable": "Wannan na'ura ba za ta iya riƙe shiga a yanzu ba (ma'adanar zamanta da aka rufe ba a buɗe take ba).",
       "unknown": "Ba a ƙara riƙe wannan na'ura cikin shiga ba. Sake shiga."
+    },
+    "owner_hint": {
+      "store_unavailable": "Wannan na'ura ta kasa karanta mai ita a yanzu. Ku sake gwadawa an jima kaɗan."
     }
   },
   "common_back": "Komawa",
@@ -5039,7 +5054,13 @@
     "graph_legend_partnership": "Abokantaka / wakilci — kuna mika aiki GA mataimakin AI (ko amintaccen mutum).",
     "graph_legend_consent": "Yarda — gudanarwar bayanai mai iyaka, mai iya sokewa daga wannan wuri zuwa wani.",
     "graph_legend_trust": "Amincewa — ikon da aka wakilta a kan wani yanki gaba ɗaya (misali kiwon lafiya, shari'a).",
-    "graph_legend_delegate_steward": "Wakilta → mataimakin AI/mutum · Mai kula → na'ura/al'umma/yaro"
+    "graph_legend_delegate_steward": "Wakilta → mataimakin AI/mutum · Mai kula → na'ura/al'umma/yaro",
+    "data_left_imported_skills": "Ƙwarewar da kuka shigo da su cikin mataimakin AI har yanzu suna kan wannan na'ura.",
+    "data_left_skill_drafts": "Daftarin ƙwarewar da kuke shigo da su har yanzu suna kan wannan na'ura.",
+    "data_left_assistant_signing_secret": "Asirin da mataimakin AI ke sa hannu kan shigarsa da shi har yanzu yana kan wannan na'ura.",
+    "data_left_assistant_keys": "Maɓallin da mataimakin AI ke kare ɓoyayyun bayanansa da shi har yanzu yana kan wannan na'ura.",
+    "data_left_assistant_folder_not_checked": "Wannan na'ura ta kasa duba fayil ɗin mataimakin AI da kansa, don haka wataƙila akwai wani abu a can, wataƙila maɓalli.",
+    "data_left_assistant_debug_recording": "Rikodin gyaran kuskure na tattaunawa da mataimakin AI har yanzu yana kan wannan na'ura."
   },
   "moderation": {
     "ladder": {
@@ -6227,7 +6248,12 @@
     "not_a_seat": "Wannan na'ura ba kujera da aka ƙidaya ba ce a cikin genesis na yanzu.",
     "withdraw_failed": "Wannan na'ura ba ta iya janye karɓar wannan tushen amincewa ba.",
     "head_unknown": "Wannan na'urar ba ta da fakitin amincewa mai wannan yatsar hannu a tarihinta.",
-    "later_bundle_unconfirmed": "Wannan na'urar tana da fakitin amincewa tuni. Don ɗaukar wani na baya-bayan nan, ku tabbatar da shi."
+    "later_bundle_unconfirmed": "Wannan na'urar tana da fakitin amincewa tuni. Don ɗaukar wani na baya-bayan nan, ku tabbatar da shi.",
+    "accept_failed": "Wannan na'ura ta kasa karɓar wannan tushen amincewa.",
+    "no_owner": "Wannan na'ura ba ta da mai ita tukuna, don haka babu wanda za a karɓa wa tushen amincewa.",
+    "not_held": "Wannan na'ura ba ta riƙe da wannan tushen amincewa ba, don haka ba a iya karɓar ta a nan ba.",
+    "not_in_force": "Wannan na'ura tana riƙe da rikodin wannan tushen amincewa, amma ba su aiki a nan ba tukuna, don haka ba a iya karɓar ta ba.",
+    "owner_pen_unavailable": "Ba a iya buɗe maɓallin mai shi a wannan na'ura ba. Ku karɓi tushen amincewa a wata na'ura da ke riƙe da shi."
   },
   "users_active": "Mai Aiki",
   "users_api_role": "Matsayin API",
@@ -6733,7 +6759,8 @@
     "password_not_forwarded": "ana saita kalmar sirri ne kawai a kan na'urar da aka buga ta a kai; da'awar wata na'ura ba ta buƙatar ɗaya ba — owner binding da aka sa hannu a kai shi ne shaidar, kuma mai mallakar ya shiga a can da ID na haɗin gwiwarsa",
     "signer_unavailable": "Ba a iya buɗe shaidarku don sa hannu kan da'awar ba.",
     "target_refused": "Wata na'urar ta ƙi da'awar.",
-    "target_unreachable": "Ba a iya isa ga wata na'urar ba. Tabbatar tana aiki kuma ana iya isa mata, sannan sake gwadawa."
+    "target_unreachable": "Ba a iya isa ga wata na'urar ba. Tabbatar tana aiki kuma ana iya isa mata, sannan sake gwadawa.",
+    "key_record_missing": "Wannan na'ura tana riƙe da maɓallinku amma ba rikodin da ya dace da shi ba, don haka ba a iya yin da'awarsa da wannan maɓallin tukuna. Ku haɗa da intanet ku sake gwadawa, ko ku dawo da maɓallin daga ajiyarku."
   },
   "session": {
     "state": {
@@ -6984,7 +7011,8 @@
     "peering_not_in_0_6": "Haɗa na'urori biyu ta wannan hanyar ba ya samuwa a kan wannan na'ura. Maimakon haka, ku ƙara mutumin ta lambar sadarwarsu."
   },
   "self_identity": {
-    "alias_held": "Wannan gida ya riga yana riƙe da maɓalli mai wannan sunan."
+    "alias_held": "Wannan gida ya riga yana riƙe da maɓalli mai wannan sunan.",
+    "owner_unreadable": "Wannan na'ura ta kasa karanta mai ita, don haka ba a yi wani maɓalli ba."
   },
   "server": {
     "not_in_0_6": "Wannan ba ya samuwa a cikin wannan sigar tukuna."
@@ -7032,7 +7060,10 @@
     "store_unavailable": "Ba a iya ajiye wannan sunan a yanzu ba. Ku sake gwadawa."
   },
   "ceremony": {
-    "mesh_not_running": "Wannan na'urar ba ta haɗu da hanyar sadarwa tukuna ba. Ku sake gwadawa bayan ɗan lokaci."
+    "mesh_not_running": "Wannan na'urar ba ta haɗu da hanyar sadarwa tukuna ba. Ku sake gwadawa bayan ɗan lokaci.",
+    "owner_only": "Mai wannan na'ura kaɗai ne zai iya yin wannan. Ku shiga a matsayin mai shi, ko ku yi shi a kan na'urar da kanta.",
+    "no_plan": "Shirin da aka amince da shi bai kasance a cikin wannan buƙatar ba, don haka ba a tsara komai ba.",
+    "not_a_holder": "Wannan maɓalli ba mai riƙe da tushen amincewa mai aiki ba ne."
   },
   "device": {
     "removal_unavailable": "Wannan na'urar ba za ta iya yin aiki kan cire na'ura a yanzu ba. Ku sake gwadawa bayan ɗan lokaci.",
@@ -7045,5 +7076,49 @@
       "text": "Mataimakin AI ɗinku a wannan na'ura ya tsaya. Zai ci gaba da tsayawa har sai mai mallakarsa ya sake kunna shi.",
       "not_resumed": "Mataimakin AI ɗinku ba a sake kunna shi ba. Babu abin da ya canza."
     }
+  },
+  "self_manifest": {
+    "verified": "Fayilolin wannan sigar sun yi daidai da rikodin da aka buga.",
+    "files_match_with_caches": "Kowane fayil da aka buga bai canza ba. Python ma ya yi kwafin aikinsa na kansa a wannan na'ura ({caches}). Ba su cikin rikodin da aka buga, don haka ba a duba su ba.",
+    "files_differ": "Wasu daga cikin fayilolin wannan sigar sun bambanta da rikodin da aka wallafa. Ku sake shigar da wannan sigar daga tushenta na hukuma.",
+    "record_withdrawn": "An janye rikodin da aka buga na wannan sigar. Ku sabunta zuwa sabuwar sigar.",
+    "row_refused": "Ba a karɓi rikodin wannan sigar ba, don haka ba a iya duba fayilolinta ba. Ana ba da shawarar sabunta zuwa sabuwar sigar.",
+    "approval_refused": "Ba a karɓi amincewar fitarwa don wannan sigar ba, don haka ba a iya duba fayilolinta ba. Ana ba da shawarar sabunta zuwa sabuwar sigar.",
+    "not_registered": "Ba a sami rikodin da aka buga na wannan sigar ba, don haka ba a iya duba fayilolinta ba. Babu abin da aka sani yana da matsala.",
+    "nobody_asked_yet": "Wannan na'ura har yanzu ba ta iya neman rikodin wannan sigar ba. Za ta sake gwadawa da kanta. Babu abin da aka sani yana da matsala.",
+    "record_superseded": "An maye gurbin rikodin da aka buga na wannan sigar, kuma sabon bai isa nan ba tukuna. Wannan na'ura za ta sake dubawa da kanta. Babu abin da aka sani yana da matsala.",
+    "row_waiting": "Rikodin wannan sigar yana cikin isowa. Wannan na'ura za ta sake dubawa da kanta. Babu abin da aka sani yana da matsala.",
+    "blob_not_held": "Jerin fayilolin wannan sigar har yanzu suna kan hanya. Wannan na'ura za ta sake dubawa da kanta. Babu wani abu da aka sani yana da matsala.",
+    "approval_not_held": "Amincewar fitarwa don wannan sigar har yanzu tana kan hanya. Wannan na'ura za ta sake dubawa da kanta. Babu wani abu da aka sani yana da matsala.",
+    "approval_waiting": "Ana tabbatar da amincewar fitarwa don wannan sigar har yanzu. Wannan na'ura za ta sake dubawa da kanta. Babu wani abu da aka sani yana da matsala.",
+    "store_unavailable": "Wannan na'ura ta kasa karanta rikodinta na kanta yanzu. Za ta sake gwadawa da kanta. Babu abin da aka sani yana da matsala.",
+    "not_checked_yet": "Wannan na'ura har yanzu ba ta duba fayilolinta ba. Za ta yi hakan da kanta ba da daɗewa ba. Babu abin da aka sani yana da matsala.",
+    "cannot_compare_yet": "Wannan sigar tana rikodi a matsayin wacce aka wallafa. Ba za ta iya kwatanta fayilolinta da wancan rikodin ba tukuna.",
+    "install_folder_unreadable": "An yi rikodin wannan sigar a matsayin wadda aka buga, amma wannan na'ura ta kasa karanta kundin da aka shigar da ita a ciki, don haka ba a kwatanta fayilolinta ba. Babu abin da aka sani yana da matsala.",
+    "files_unreadable": "An yi rikodin wannan sigar a matsayin wadda aka buga, amma an kasa karanta wasu fayilolinta, don haka kwatancen bai kammala ba. Babu wani abin da aka sani yana da matsala.",
+    "record_unusable": "An yi rikodin wannan sigar a matsayin wadda aka buga, amma ba za a iya amfani da wannan rikodin don kwatanta fayiloli ba. Babu abin da aka sani yana da matsala da fayilolin.",
+    "no_installed_tree": "Wannan na'ura ta kasa samun inda aka shigar da ita, don haka ba a iya duba fayilolinta ba. Babu abin da aka sani yana da matsala.",
+    "phone_app": "A wayoyi, shagon manhajoji yana sake tattara manhajar, don haka ba a iya kwatanta fayilolinta da rikodin da aka buga ba. Babu abin da aka sani yana da matsala.",
+    "standalone_binary": "Irin wannan shigarwar ba za a iya kwatanta ta da rikodin da aka buga ba tukuna. Babu abin da aka sani yana da matsala.",
+    "comparison_stopped": "Wannan na'ura ta fara kwatanta fayilolinta amma ba ta iya kammalawa ba. Ku roƙe ta ta sake dubawa. Babu wani abu da aka sani yana da matsala."
+  },
+  "system_data": {
+    "ownership_not_ended": "An share bayananku a nan, amma ba a iya kawo ƙarshen mallakarku na wannan na'ura ba, domin maɓallinku ba ya kanta. Har sai kun kawo ƙarshenta, wannan na'ura na iya ci gaba da nuna kamar taku ce. Don kawo ƙarshenta, buɗe CIRIS a wata na'ura da ke da maɓallinku, je zuwa Ni, sannan Na'urorina, sai ku sako wannan na'ura.",
+    "ownership_end_failed": "Ba a share komai ba. Wannan na'ura ta kasa kawo ƙarshen mallakarku a kanta, kuma share ta yanzu zai bar ta nuna kamar taku ce. Sake gwadawa. Idan ya ci gaba da faduwa, rajistar wannan na'ura za ta faɗi dalili."
+  },
+  "proxy": {
+    "agent_not_answering": "Mataimakin AI a kan wannan na'ura ba ya amsawa a yanzu.",
+    "agent_answer_not_passed": "Mataimakin AI ya amsa, amma wannan na'ura ta kasa isar da amsar."
+  },
+  "block": {
+    "inviter_refused": "Kun toshe mutumin da ya aiko wannan gayyatar. Ku cire toshewar don karɓa, ko ku ƙi ta.",
+    "refusal_undecided": "Wannan na'ura ba za ta iya tantancewa tukuna ko kun toshe mutumin da ya aiko wannan ba. Ku sake gwadawa an jima kaɗan.",
+    "refusal_unreadable": "Wannan na'ura ta kasa duba ko kun toshe mutumin da ya aiko wannan. Ba a aika komai ba."
+  },
+  "peer": {
+    "block_self": "Ba za ku iya toshe kanku ba.",
+    "block_malformed": "Ba a iya yin wannan toshewar ba. Ba a canza komai ba.",
+    "block_store_unavailable": "Wannan na'ura ta kasa ajiye toshewar a yanzu. Ba a canza komai ba.",
+    "trust_malformed": "Wannan ba saitin amincewa da wannan na'ura ta sani ba ne. Ba a canza komai ba."
   }
 }
