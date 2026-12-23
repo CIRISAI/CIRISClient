@@ -38,6 +38,7 @@
     "POST /v1/system/local-shutdown :: DataManagement, Login",
     "POST /v1/system/runtime/{} :: Interact, Runtime",
     "PUT /v1/config/{} :: Config, Transport",
+    "PUT /v1/self/network/port-mapping :: MorePage, Setup",
     "PUT /v1/system/adapters/{}/reload :: Adapters, LLMSettings"
   ],
   "uncited": {

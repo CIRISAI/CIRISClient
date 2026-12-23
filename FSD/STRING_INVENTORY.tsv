@@ -713,7 +713,7 @@ config.not_set	server	server	-	-	-	-	-
 config.owner_row_in_force	server	server	-	-	-	-	-
 config.set_awaits_persist	server	server	-	-	-	-	-
 config.store_unavailable	server	server	-	-	-	-	-
-config.write_failed	server	server	-	-	-	-	-
+config.write_failed	server	client,server	literal	-	-	-	-
 connect.blocked	unclaimed	-	-	-	-	-	-
 connect.busy_there	unclaimed	-	-	-	-	-	-
 connect.cancelled	unclaimed	-	-	-	-	-	-
@@ -827,7 +827,7 @@ custody.receipts_unreadable	unclaimed	-	-	-	-	-	-
 decisions.awaiting_members	unclaimed	-	-	-	-	-	-
 decisions.not_found	unclaimed	-	-	-	-	-	-
 deferral.unknown_request	server	server,agent	-	-	-	-	-
-delegation_denied	unclaimed	-	-	-	43	differs:21	-
+delegation_denied	client	client	literal	-	43	differs:21	-
 description	client	client	literal	-	-	-	-
 device.removal_delegated	server	server	-	-	-	-	-
 device.removal_objection_refused	server	server	-	-	-	-	-
@@ -2915,6 +2915,17 @@ mobile.device_of	client	client	literal	-	-	-	-
 mobile.device_unnamed_title	client	client	literal	-	-	-	-
 mobile.device_yours	client	client	literal	-	230	differs:3	-
 mobile.device_yours_named	client	client	literal	-	-	-	-
+mobile.direct_connect_allow	client	client	literal	-	-	-	-
+mobile.direct_connect_ask_title	client	client	literal	-	-	-	-
+mobile.direct_connect_asking	client	client	literal	-	-	-	-
+mobile.direct_connect_body	client	client	literal	-	-	-	-
+mobile.direct_connect_next_start	client	client	literal	-	-	-	-
+mobile.direct_connect_no_answer	client	client	literal	-	-	-	-
+mobile.direct_connect_opened	client	client	literal	-	-	-	-
+mobile.direct_connect_router_refused	client	client	literal	-	-	-	-
+mobile.direct_connect_shared_address	client	client	literal	-	-	-	-
+mobile.direct_connect_still_open	client	client	literal	-	-	-	-
+mobile.direct_connect_title	client	client	literal	-	-	-	-
 mobile.directory_picker_approve	client	client	literal	-	231	differs:16	-
 mobile.directory_picker_save_title	client	client	literal	-	-	-	-
 mobile.directory_picker_usb_title	client	client	literal	-	-	-	-

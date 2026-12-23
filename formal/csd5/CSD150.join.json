@@ -1,0 +1,249 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-150",
+ "surface": "direct_connect",
+ "registry_draft": 7,
+ "distinct_states": 489,
+ "context": [],
+ "locals": {
+  "write_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "refused",
+    "not_known"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "setting": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "served",
+      "refused",
+      "not_served",
+      "not_offered"
+     ],
+     "keyed_on": "reason_id",
+     "served_by": "node@1"
+    },
+    "stored": {
+     "type": "bool"
+    },
+    "next_boot": {
+     "type": "bool"
+    },
+    "ask": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "router": {
+     "type": "enum",
+     "values": [
+      "none",
+      "opened",
+      "asking",
+      "no_answer",
+      "refused",
+      "shared_address",
+      "still_open"
+     ],
+     "keyed_on": "status"
+    }
+   },
+   "where": [
+    "setting.kind = served or (not setting.ask and not setting.stored and not setting.next_boot and setting.router = none)",
+    "not setting.ask or (not setting.stored and not setting.next_boot and setting.router = none)",
+    "setting.next_boot or setting.stored or setting.router in [none, still_open]",
+    "setting.next_boot or not setting.stored or setting.router != still_open",
+    "not setting.next_boot or not setting.stored or setting.router in [none, still_open]",
+    "not setting.next_boot or setting.stored or setting.router != still_open"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/self/network/port-mapping"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "served": "setting = ok and setting.kind = served",
+  "asks": "setting = ok and setting.ask",
+  "saving": "turn_on = pending or turn_off = pending"
+ },
+ "writes": {
+  "turn_on": {
+   "family": "config:{scope}",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "allow",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_direct_connect_allow"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "asks",
+     "enabled": "not saving",
+     "per": null
+    },
+    {
+     "id": "turn_on",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_direct_connect_turn_on"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "served and not setting.stored",
+     "enabled": "not saving",
+     "per": null
+    }
+   ],
+   "entered_at": "self",
+   "observed_by": "setting",
+   "via": {
+    "verb": "PUT",
+    "path": "/v1/self/network/port-mapping"
+   },
+   "in_flight": true
+  },
+  "turn_off": {
+   "family": "config:{scope}",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "not_now",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_direct_connect_not_now"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "asks",
+     "enabled": "not saving",
+     "per": null
+    },
+    {
+     "id": "turn_off",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_direct_connect_turn_off"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "served and setting.stored",
+     "enabled": "not saving",
+     "per": null
+    }
+   ],
+   "entered_at": "self",
+   "observed_by": "setting",
+   "via": {
+    "verb": "PUT",
+    "path": "/v1/self/network/port-mapping"
+   },
+   "in_flight": true
+  }
+ },
+ "drawn": [
+  {
+   "id": "question",
+   "primitive": "StepFlow",
+   "bound_to": null,
+   "per": "step",
+   "present": "asks",
+   "tags": {
+    "root": "step_direct_connect_question.<step>",
+    "next": "step_direct_connect_question__next.<step>"
+   }
+  },
+  {
+   "id": "what",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "served",
+   "tags": {
+    "root": "txt_direct_connect_what"
+   }
+  },
+  {
+   "id": "saving",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "served and saving",
+   "tags": {
+    "root": "txt_direct_connect_saving"
+   }
+  },
+  {
+   "id": "not_saved",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "served and write_result = refused",
+   "tags": {
+    "root": "txt_direct_connect_not_saved"
+   }
+  },
+  {
+   "id": "not_known",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "served and write_result = not_known",
+   "tags": {
+    "root": "txt_direct_connect_not_known"
+   }
+  },
+  {
+   "id": "next_start",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "setting"
+   },
+   "per": null,
+   "present": "served and setting.next_boot",
+   "tags": {
+    "root": "txt_direct_connect_next_start"
+   }
+  },
+  {
+   "id": "router",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "setting"
+   },
+   "per": null,
+   "present": "served and not setting.next_boot and setting.router != none",
+   "tags": {
+    "root": "txt_direct_connect_router"
+   }
+  }
+ ]
+}

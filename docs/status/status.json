@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "360bdcaba1a38a050fea0302466d7cbb5ba142e0",
+  "commit": "eaf22077c2bd37dc84f6f6614ec78b3681fe2db5",
   "date": "2026-12-22",
   "client_version": "0.7.0"
  },
@@ -99,21 +99,21 @@
   }
  ],
  "totals": {
-  "cards": 106,
+  "cards": 107,
   "stages": {
    "envisioned": 9,
    "sketched": 18,
-   "building": 72,
+   "building": 73,
    "testable": 7,
    "verified": 0,
    "shipped": 0
   },
-  "model_checked": 82,
+  "model_checked": 83,
   "model_draft": 2,
-  "cases": 1813,
-  "cases_tested": 308,
-  "gaps": 929,
-  "cards_with_gaps": 84,
+  "cases": 1833,
+  "cases_tested": 328,
+  "gaps": 931,
+  "cards_with_gaps": 85,
   "flows_running": 11,
   "flows_agent": 3,
   "flows_draft": 37,
@@ -9147,6 +9147,43 @@
      "id": "shell-moderation-everyone",
      "card": "Moderation's Everyone form is under More, rules (section 2.7); its group form is on the group's page",
      "code": "More's rules row holds Accord, ProvisionAccordHolder and Constitutional only, so Moderation is reached from a group's page and from a message in a chat, never in its Everyone form; the node does not serve that form yet"
+    }
+   ],
+   "flows": [],
+   "proof": {
+    "linux": null,
+    "windows": null,
+    "macos": null,
+    "android": null,
+    "ios": null
+   }
+  },
+  {
+   "id": "CSD-150",
+   "title": "Direct connections (setup's last question, and the switch on This device)",
+   "file": "FSD/CSD/CSD-150-direct-connect.md",
+   "group": "unplaced",
+   "where": "its entry names no placed screen",
+   "stage": "building",
+   "model": {
+    "kind": "checked",
+    "states": 489,
+    "parts": 0
+   },
+   "cases": {
+    "total": 20,
+    "tested": 20
+   },
+   "gaps": [
+    {
+     "id": "poll-keeps-answer",
+     "card": "the 15 s read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the section goes on every timed read",
+     "code": "the timed read keeps the section drawn while it is out, and one with no answer changes nothing. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005 and CSD-094 have it)"
+    },
+    {
+     "id": "this-device-second-door",
+     "card": "the row for this device under Me, My devices, opens the same page (CSD-149 section 2.2)",
+     "code": "This device is reached from More only, so the switch has one door"
     }
    ],
    "flows": [],

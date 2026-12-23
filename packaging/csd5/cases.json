@@ -83,7 +83,8 @@
   "CSD-145": 5,
   "CSD-146": 5,
   "CSD-147": 226,
-  "CSD-149": 2
+  "CSD-149": 2,
+  "CSD-150": 20
  },
  "cases": [
   {
@@ -18286,6 +18287,192 @@
    "card": "CSD-149",
    "member": "list",
    "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-150 write_result=refused",
+   "card": "CSD-150",
+   "member": "write_result",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_direct_connect_not_saved"
+   ]
+  },
+  {
+   "id": "CSD-150 write_result=not_known",
+   "card": "CSD-150",
+   "member": "write_result",
+   "kind": "write",
+   "outcome": "not_known",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_direct_connect_not_known"
+   ]
+  },
+  {
+   "id": "CSD-150 setting=ok",
+   "card": "CSD-150",
+   "member": "setting",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-150 setting=failed",
+   "card": "CSD-150",
+   "member": "setting",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-150 setting.kind=served",
+   "card": "CSD-150",
+   "member": "setting.kind",
+   "kind": "read",
+   "outcome": "served",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-150 setting.kind=refused",
+   "card": "CSD-150",
+   "member": "setting.kind",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-150 setting.kind=not_served",
+   "card": "CSD-150",
+   "member": "setting.kind",
+   "kind": "read",
+   "outcome": "not_served",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-150 setting.kind=not_offered",
+   "card": "CSD-150",
+   "member": "setting.kind",
+   "kind": "read",
+   "outcome": "not_offered",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-150 setting.router=opened",
+   "card": "CSD-150",
+   "member": "setting.router",
+   "kind": "read",
+   "outcome": "opened",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-150 setting.router=asking",
+   "card": "CSD-150",
+   "member": "setting.router",
+   "kind": "read",
+   "outcome": "asking",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_direct_connect_poll"
+   ]
+  },
+  {
+   "id": "CSD-150 setting.router=no_answer",
+   "card": "CSD-150",
+   "member": "setting.router",
+   "kind": "read",
+   "outcome": "no_answer",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-150 setting.router=refused",
+   "card": "CSD-150",
+   "member": "setting.router",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-150 setting.router=shared_address",
+   "card": "CSD-150",
+   "member": "setting.router",
+   "kind": "read",
+   "outcome": "shared_address",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-150 setting.router=still_open",
+   "card": "CSD-150",
+   "member": "setting.router",
+   "kind": "read",
+   "outcome": "still_open",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-150 turn_on=done",
+   "card": "CSD-150",
+   "member": "turn_on",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-150 turn_on=refused",
+   "card": "CSD-150",
+   "member": "turn_on",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-150 turn_on=failed",
+   "card": "CSD-150",
+   "member": "turn_on",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-150 turn_off=done",
+   "card": "CSD-150",
+   "member": "turn_off",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-150 turn_off=refused",
+   "card": "CSD-150",
+   "member": "turn_off",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-150 turn_off=failed",
+   "card": "CSD-150",
+   "member": "turn_off",
+   "kind": "write",
    "outcome": "failed",
    "confirm_before": false,
    "view_tags": []

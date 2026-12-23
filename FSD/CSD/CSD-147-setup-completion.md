@@ -47,6 +47,9 @@ What the person can do here:
   landed is not redone. If the CIRIS ID or the claim did not land, they can finish without the
   claim. If the node turns out to have an owner already, they are offered sign-in as that owner.
   Open appears once every item has settled; when every item is done the app opens by itself.
+  Before it opens, with an owner session in hand, this device's node may say to put one more
+  question, whether its router may let other devices connect directly: that page is CSD-150's
+  (§2.1 there). It is not an item of Apply, and it never holds the app from opening.
 
 **Which writes hold which confirmation.**
 
@@ -735,6 +738,7 @@ block says `confirm: step` with the signing act `run_anchor` and the item's line
 | the age answer | `POST /v1/self/age` | CIRISServer | 0.6: 501 `self.age_awaits_persist` until CIRISPersist#1307 |
 | visible to the network | `POST /v1/federation/announce` | CIRISServer `src/claim_remote.rs` | live; a refusal is a bare `{error}` |
 | the privacy options | `POST /v1/setup/options` | CIRISServer `src/setup_options.rs` | live (CSD-088 §3.1 is the contract) |
+| the router question, before the app opens | `GET /v1/self/network/port-mapping`, `PUT /v1/self/network/port-mapping` `{enabled}` | CIRISServer `src/self_network.rs` | CSD-150's; cited |
 | be scored | `POST` / `GET /v1/self/consent/capacity-analysis` | CIRISServer `src/capacity_consent.rs` | live on 0.6; withdrawing is CSD-039's |
 | share traces | `PUT /v1/config/traces.capture` | CIRISServer | live; the full contract is CSD-039's |
 | the assistant's setup | `POST /v1/setup/complete`, `GET /v1/setup/status` | CIRISAgent | live, not idempotent (CIRISAgent#1193); 0.6 answers 409 `owner_not_verifiable` until the owner binding is verifiable (unverified, CIRISAgent, provisional) |
