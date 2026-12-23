@@ -49,11 +49,23 @@ data class RemoveContactResponse(
     /** The node's own answer to "are they still a contact". */
     val contact: Boolean = false,
     /**
-     * 0.6 only: the nodes whose dial-hint records were deleted. Its presence
-     * says the node removed records from its own list and signed nothing, so no
-     * consent was withdrawn. A 0.5 answer has no such member.
+     * From 0.6: the nodes whose dial-hint records were deleted. Its presence
+     * says no consent grant was withdrawn; whether the contact ended elsewhere
+     * too is [withdrawnEverywhere]. A 0.5 answer has no such member.
      */
     val removed: List<String>? = null,
+    /**
+     * 0.7.7: did the removal end the contact on every device of this person's (the withdrawals are signed)? False when it
+     * stayed on this device. Null on a node that signs none.
+     */
+    @SerialName("withdrawn_everywhere")
+    val withdrawnEverywhere: Boolean? = null,
+    /** 0.7.7: who signed, one per contact ended. Empty where there was nobody to end: a row that is a device and no person. */
+    @SerialName("withdrawal_signed_by")
+    val withdrawalSignedBy: List<String> = emptyList(),
+    /** 0.7.7: why it stayed on this device. The node's own English, for the log. */
+    @SerialName("withdrawal_not_signed_reason")
+    val withdrawalNotSignedReason: String? = null,
 ) {
     /** The node answered as 0.6 does: local records removed, no consent row written. */
     val removedLocally: Boolean get() = removed != null

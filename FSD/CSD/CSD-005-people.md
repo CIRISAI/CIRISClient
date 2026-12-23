@@ -356,7 +356,8 @@ has passed it on) and `delivered` are "Waiting for {who} to accept"; `accepted` 
 the bundle's sentence for it, and nothing where the bundle has none. Only `direction: out` is read:
 an `in` entry is an invitation. Try again is then the node's own (`POST …/{request_id}/try`), also
 offered while it waits for its next try, and "Cancel this request" (`DELETE …/{request_id}`) is
-offered until something has left: what a mail node already has cannot be called back. A stage this
+offered while the node is at it and nothing has left: what a mail node already has cannot be called
+back, and a request that stopped (cancelled, or given up) has Try again alone. A stage this
 app does not know changes nothing. The log has each stage with its reason and what each node
 answered. Not in the model as a value of its own: it is one of the small
 lines a row can carry (`flagged`), and its Try again is the unconfirmed first open (gap
@@ -451,8 +452,21 @@ peers are not part of it.
   directory entry; CC's ruling), so it is one step. The code
   puts a sheet in front of it (§6: `remove-confirmed`). What the sheet and the result line
 say depends on the edition: on any edition other than 1 (0.6, or not yet read) they say the
-contact is removed from this node's list and that nothing was signed or sent; on edition 1
-(0.5) they say the consent is withdrawn and who signs.
+contact is removed from this node's list and that nothing was signed or sent, and the sheet's third
+fact is the way back ("How this is undone": their contact code, pasted or scanned). A node that names
+the feature `contacts:remove-ends-contact` (0.7.7: pending (CIRISServer)) signs the withdrawals of
+what was addressed to that contact (CC 2.6.8: withdrawing the binding ends the contact on every node
+of the signer), and there, and only there, the sheet says so before the act: *What changes*, "They are
+taken off your contacts on all your devices. Their devices are told that you ended it."; *What stays*,
+"Chats and groups you share stay, and you can both still write there." After the act the line says how
+far it reached, from the answer: `withdrawn_everywhere` true "Removed {who} from your contacts on all
+your devices.", false "Removed {who} from this device's contacts. Your other devices may still list
+them.", and today's sentence where the node sends none, or where nobody signed because the row named
+no person. They stay listed on the other person's side, no longer `mutual`; no request appears there,
+and asking again is a new request. On edition 1
+(0.5) they say the consent is withdrawn and who signs. Before 2026-12-23 that sheet had two facts
+on every edition but 1, and `ConfirmSheet` threw: the app closed on a phone and drew nothing on a
+desktop.
 * **Accepting an invitation to talk** attests a `membership:{stage}` row at stage
   `acceptance`, confirmed `always`, placed at `community`: every room the server founds,
   a two-person chat included, is a community, and households are not in 0.6 (CIRISServer

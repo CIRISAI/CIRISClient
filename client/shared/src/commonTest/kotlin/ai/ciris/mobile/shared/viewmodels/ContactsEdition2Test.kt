@@ -60,4 +60,16 @@ class ContactsEdition2Test {
         assertEquals(rows, mergeContactsByKey(rows))
         assertNull(mergeContactsByKey(rows).first().node)
     }
+
+    @Test
+    fun aRemovalSaysHowFarItReachedAsTheNodeAnsweredIt() {
+        fun words(more: String) = (contactRemovalOf(
+            kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(RemoveContactResponse.serializer(), """{"key_id":"k","removed":["n1"]$more}"""),
+            NodeEdition.EDITION_2,
+        ) as ContactRemoval.RemovedFromList).wordsKey()
+        assertEquals("mobile.contacts_removed_local", words(""), "up to 0.7.6: nothing signed, nothing sent")
+        assertEquals("mobile.contacts_removed_everywhere", words(""","rows_withdrawn":2,"withdrawal_signed_by":["person_key"],"withdrawn_everywhere":true,"withdrawal_not_signed_reason":null"""))
+        assertEquals("mobile.contacts_removed_here_only", words(""","rows_withdrawn":0,"withdrawal_signed_by":[],"withdrawn_everywhere":false,"withdrawal_not_signed_reason":"no key here""""))
+        assertEquals("mobile.contacts_removed_local", words(""","rows_withdrawn":0,"withdrawal_signed_by":[],"withdrawn_everywhere":true"""), "a row that names no person: nothing ended anywhere else")
+    }
 }

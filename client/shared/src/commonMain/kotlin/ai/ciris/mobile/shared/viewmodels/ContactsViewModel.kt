@@ -91,6 +91,8 @@ class ContactsViewModel(
     private val readNotesRooms: suspend () -> List<String> = { api.notesRooms(nodeUrl()) },
     /** The app's one open per contact: a person just added is asked through it, and every row draws from it. */
     private val opens: ContactOpens? = null,
+    /** The node says a removal ends the contact (`Capability.CONTACTS_REMOVE_ENDS_CONTACT`): what the confirm says before it. */
+    val removalEndsContact: () -> Boolean = { false },
 ) : BaseFederationViewModel(apiClient) {
 
     /** The node's edition now. Edition 2 is a 0.6 node, where a contact is a local entry. */
@@ -1233,7 +1235,9 @@ class ContactsViewModel(
                 PlatformLogger.i(
                     tag,
                     "[removeContact] ${trimmed.take(16)}… withdrawn=${resp.withdrawn.size} " +
-                        "remaining=${resp.remainingGrants.size} contact=${resp.contact}",
+                        "remaining=${resp.remainingGrants.size} contact=${resp.contact} " +
+                        "everywhere=${resp.withdrawnEverywhere ?: "not said"} signed_by=${resp.withdrawalSignedBy.joinToString(",").ifEmpty { "none" }}" +
+                        (resp.withdrawalNotSignedReason?.let { " not signed: $it" } ?: ""),
                 )
                 refreshContacts()
             } catch (e: NodeRefusal) {
@@ -1634,13 +1638,20 @@ sealed interface ContactRemoval {
     data class Refused(override val keyId: String, val reasonId: String?, val detail: String?) : ContactRemoval
 
     /**
-     * 0.6: the node deleted its own records of this contact. Nothing was signed,
-     * no consent was withdrawn and nothing was sent to them.
+     * From 0.6: the node deleted its own records of this contact. [everywhere] null: nothing was signed and nothing was
+     * sent to them. True: the contact ended on all this person's devices. False: it stayed on this device only.
      */
-    data class RemovedFromList(override val keyId: String, val nodes: Int) : ContactRemoval
+    data class RemovedFromList(override val keyId: String, val nodes: Int, val everywhere: Boolean? = null) : ContactRemoval
 
     /** No answer (no response, a timeout, a 5xx or a 404 with no id): it is not known whether they were removed. */
     data class NotKnown(override val keyId: String) : ContactRemoval
+}
+
+/** What a removal that took the contact off a list says, by how far the node says it reached. */
+fun ContactRemoval.RemovedFromList.wordsKey(): String = when (everywhere) {
+    true -> "mobile.contacts_removed_everywhere"
+    false -> "mobile.contacts_removed_here_only"
+    null -> "mobile.contacts_removed_local"
 }
 
 /**
@@ -1673,7 +1684,9 @@ fun contactForPerson(listed: List<Contact>, keyId: String?, fedId: String?): Con
  */
 fun contactRemovalOf(resp: RemoveContactResponse, edition: NodeEdition = NodeEdition.UNKNOWN): ContactRemoval =
     if (edition == NodeEdition.EDITION_2 || resp.removedLocally) {
-        ContactRemoval.RemovedFromList(resp.keyId, resp.removed?.size ?: 0)
+        // "Everywhere" with nobody who signed is a row that names no person: there was no contact to end anywhere else.
+        val everywhere = resp.withdrawnEverywhere.takeIf { it != true || resp.withdrawalSignedBy.isNotEmpty() }
+        ContactRemoval.RemovedFromList(resp.keyId, resp.removed?.size ?: 0, everywhere)
     } else if (resp.complete) {
         ContactRemoval.Removed(resp.keyId, resp.withdrawn.size)
     } else {

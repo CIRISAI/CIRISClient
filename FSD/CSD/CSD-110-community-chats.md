@@ -111,8 +111,8 @@ read that proves it on it is their row.
 **A chat that never came to anything is offered for removal, and never removed by itself**
 (CIRISClient#646). A node marks the rooms left over from lost attempts to start a chat
 `unfinished_chat: true` (0.7.7: pending (CIRISServer)). Such a row says "This chat was never
-finished. You can remove it." and has Remove, one step: `POST /v1/communities/{id}/leave`, as every
-way out. It does not open, because its contact's chat is another room; New chat does not take it for
+finished. You can remove it." and has Remove: `POST /v1/communities/{id}/leave`. The code asks first, in the
+sheet every room's Leave has (gap `unfinished-remove-confirmed`). It does not open, because its contact's chat is another room; New chat does not take it for
 that chat, and it is no group on People. A refusal is said by its id above the rows, no answer says
 it isn't known, and the rooms are read again either way.
 
@@ -708,6 +708,20 @@ on that card after a waiting row opens it. CC settled the decline (CC 4.5.13,
 inbox this list draws today asks a confirm before a decline (gap
 `invite-decline-confirmed`).
 
+The sheet the code puts in front of removing an unfinished chat, in a draft fence (gap
+`unfinished-remove-confirmed`):
+
+```yaml csd5-draft
+sheets:
+  - {id: leave_unfinished, tag: sheet_community_chats_leave_unfinished}
+  - {id: leave_unfinished_confirm, tag: btn_community_chats_leave_unfinished_confirm}
+  - {id: leave_unfinished_cancel, tag: btn_community_chats_leave_unfinished_cancel}
+  - {id: leave_unfinished_note, tag: community_chats_leave_unfinished_note}
+  - {id: leave_unfinished_fact_1, tag: community_chats_leave_unfinished_fact_1}
+  - {id: leave_unfinished_fact_2, tag: community_chats_leave_unfinished_fact_2}
+  - {id: leave_unfinished_fact_3, tag: community_chats_leave_unfinished_fact_3}
+```
+
 A pair room whose contact is gone is drawn with its sentence and does not open:
 the model's disabled `open_pair` with that sentence as its reason is the same
 thing, since the row has no press and the flag beside it is the reason.
@@ -925,6 +939,11 @@ the circle alone, because the row's title is the group's name. Both are proposed
   code: 'on edition 2 the top bar reads the room row (chat_with, member_count, members[].person); before the edition is known, or on a node that names none, it still falls to the chat answer''s memberKeyIds'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
   open_while: 'pairRoster\(community\?\.memberKeyIds'
+- id: unfinished-remove-confirmed
+  card: 'removing an unfinished chat is a leave, a way out: one step with no confirm (CC 4.5.13; transitions.json confirm false at stage resignation)'
+  code: 'Remove opens the sheet a room''s Leave has (which room, what changes, who signs), and only its confirm leaves'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatsScreen.kt
+  open_while: 'tagPrefix = "community_chats_leave_unfinished"'
 - id: invite-decline-confirmed
   card: 'declining an invitation is a way out and takes one step (CC 4.5.13, 2026-12-02); only accepting is confirmed'
   code: 'the inbox''s Decline opens AnswerConfirm, as Accept does: request() asks a confirm whatever the answer'

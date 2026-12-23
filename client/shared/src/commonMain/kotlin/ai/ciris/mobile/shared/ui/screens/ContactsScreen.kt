@@ -38,6 +38,7 @@ import ai.ciris.mobile.shared.ui.theme.Tone
 import ai.ciris.mobile.shared.ui.theme.tone
 import ai.ciris.mobile.shared.viewmodels.AddContactOutcome
 import ai.ciris.mobile.shared.viewmodels.ContactCodeState
+import ai.ciris.mobile.shared.viewmodels.wordsKey
 import ai.ciris.mobile.shared.viewmodels.ContactRemoval
 import ai.ciris.mobile.shared.viewmodels.ContactsRead
 import ai.ciris.mobile.shared.viewmodels.ContactsViewModel
@@ -681,7 +682,14 @@ private fun ContactsScreenBody(
         val who = c.knownName() ?: ai.ciris.mobile.shared.ceg.unnamedPerson()
         ConfirmSheet(
             title = localizedString("mobile.contacts_remove_confirm_title", "who", who),
-            facts = if (!removalWithdrawsConsent(viewModel.edition())) {
+            facts = if (viewModel.removalEndsContact()) {
+                // The node signs it and it reaches further than this device: what ends, and what does not.
+                listOf(
+                    ConfirmFact(localizedString("mobile.consent_withdraw_fact_who"), ai.ciris.mobile.shared.ceg.personFact(c.knownName(), c.keyId)),
+                    ConfirmFact(localizedString("mobile.contacts_remove_fact_local_label"), localizedString("mobile.contacts_remove_ends_value")),
+                    ConfirmFact(localizedString("nav.stop.fact_keeps_label"), localizedString("mobile.contacts_remove_stays_value")),
+                )
+            } else if (!removalWithdrawsConsent(viewModel.edition())) {
                 // Not edition 1 (0.6, or not read yet): the node deletes its own records. Nothing is signed and
                 // nothing is sent, so neither the consent line nor the signer line.
                 listOf(
@@ -745,7 +753,7 @@ private fun RemovalOutcome(removal: ContactRemoval, onDismiss: () -> Unit) {
         }
         is ContactRemoval.RemovedFromList -> Row(pad.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                localizedString("mobile.contacts_removed_local", "who", who),
+                localizedString(removal.wordsKey(), "who", who),
                 style = type.body, color = t.ok,
                 modifier = Modifier.weight(1f).testable(PeopleTags.REMOVE_DONE),
             )

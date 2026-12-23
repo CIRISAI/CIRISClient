@@ -130,6 +130,8 @@ class KeptRequestsWireTest {
         fun of(stage: String) = ChatRequestState.ofNode(ConnectRequest("r", "ann", "out", stage))!!
         assertFalse(of("held_for_them").canCancel, "a mail node has it: it can't be called back")
         assertFalse(of("delivered").canCancel)
+        val cancelled = ChatRequestState.ofNode(ConnectRequest("r", "ann", "out", "stopped", reasonId = "connect.cancelled"))!!
+        assertTrue(cancelled.canRetry && !cancelled.canCancel, "a cancelled request is not cancelled again")
         assertFalse(of("sending").canRetry, "the node is at it now")
         // Coming back to the app leaves what the node keeps to the node.
         node.kept = list(request("ann", "stopped"))

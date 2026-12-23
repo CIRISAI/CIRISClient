@@ -126,6 +126,8 @@ fun ChatsScreen(
     val starting by viewModel.starting.collectAsState()
     val startResult by viewModel.startResult.collectAsState()
     val removing by viewModel.removing.collectAsState()
+    // The unfinished chat whose Remove was pressed: asked as leaving any room is, before anything is sent.
+    var removeAsked by remember { mutableStateOf<ChatsRow.Room?>(null) }
     val removeResult by viewModel.removeResult.collectAsState()
     val foundBusy by founding.busy.collectAsState()
     val foundRefusal by founding.refusal.collectAsState()
@@ -341,7 +343,7 @@ fun ChatsScreen(
                             )
                         }
                     }
-                    is ChatsRow.Room -> RoomRow(row, onOpenPairChat, onOpenRoom, onRemove = viewModel::removeUnfinished, removing = removing != null)
+                    is ChatsRow.Room -> RoomRow(row, onOpenPairChat, onOpenRoom, onRemove = { removeAsked = row }, removing = removing != null)
                 }
             }
         }
@@ -354,6 +356,22 @@ fun ChatsScreen(
             val text = localizedString("mobile.chats_filter_empty", "circle", circleName(filter!!))
             Text(text, style = type.body, color = t.dim, modifier = Modifier.testable("txt_community_chats_filter_empty", text))
         }
+    }
+
+    removeAsked?.let { row ->
+        ConfirmSheet(
+            title = localizedString("mobile.community_confirm_leave_title", "name", row.title),
+            facts = listOf(
+                ConfirmFact(localizedString("mobile.community_confirm_who"), row.title),
+                ConfirmFact(localizedString("mobile.community_confirm_what"), localizedString("mobile.community_confirm_leave_what")),
+                ConfirmFact(localizedString("mobile.community_confirm_signs"), localizedString("mobile.community_confirm_signs_leave")),
+            ),
+            confirmLabel = localizedString("mobile.community_confirm_leave_go"),
+            onConfirm = { removeAsked = null; viewModel.removeUnfinished(row.room.communityId) },
+            onDismiss = { removeAsked = null },
+            destructive = true,
+            tagPrefix = "community_chats_leave_unfinished",
+        )
     }
 
     confirming?.let { contact ->
@@ -389,7 +407,7 @@ private fun RoomRow(
     row: ChatsRow.Room,
     onOpenPairChat: (room: CommunityRoom, contact: Contact) -> Unit,
     onOpenRoom: (room: CommunityRoom) -> Unit,
-    onRemove: (communityId: String) -> Unit,
+    onRemove: () -> Unit,
     removing: Boolean,
 ) {
     val room = row.room
@@ -419,7 +437,7 @@ private fun RoomRow(
                     if (room.unfinishedChat) {
                         CirisTextButton(
                             localizedString("mobile.common_remove"), tag = "btn_community_chats_unfinished_remove.$key",
-                            onClick = { onRemove(room.communityId) }, enabled = !removing,
+                            onClick = onRemove, enabled = !removing,
                         )
                     }
                 }

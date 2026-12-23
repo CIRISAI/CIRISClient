@@ -1,16 +1,32 @@
 package ai.ciris.mobile.shared.ui.primitives
 
+import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.api.ConsentWithdrawApi
 import ai.ciris.mobile.shared.api.ContactRequestsApi
+import ai.ciris.mobile.shared.api.ContactsApi
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.chat.RoomModeration
+import ai.ciris.mobile.shared.models.drive.NoteListing
+import ai.ciris.mobile.shared.models.federation.CommunityRoom
+import ai.ciris.mobile.shared.models.federation.Contact
+import ai.ciris.mobile.shared.models.federation.ContactListResponse
 import ai.ciris.mobile.shared.models.federation.ContactRequest
 import ai.ciris.mobile.shared.models.federation.ContactRequestIgnoreAnswer
 import ai.ciris.mobile.shared.models.federation.ContactRequestList
+import ai.ciris.mobile.shared.models.federation.FederationPeerListResponse
 import ai.ciris.mobile.shared.models.federation.InboxInvite
+import ai.ciris.mobile.shared.models.federation.RemoveContactResponse
 import ai.ciris.mobile.shared.platform.DebugLogBuffer
 import ai.ciris.mobile.shared.platform.TestAutomation
+import ai.ciris.mobile.shared.ui.screens.ChatsScreen
 import ai.ciris.mobile.shared.ui.screens.ContactRequestsSection
+import ai.ciris.mobile.shared.ui.screens.ContactsScreen
 import ai.ciris.mobile.shared.ui.screens.RevealConfirm
+import ai.ciris.mobile.shared.viewmodels.ChatsApi
+import ai.ciris.mobile.shared.viewmodels.ChatsViewModel
+import ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel
 import ai.ciris.mobile.shared.viewmodels.ContactRequestsViewModel
+import ai.ciris.mobile.shared.viewmodels.ContactsViewModel
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
@@ -68,8 +84,82 @@ class ConfirmSheetDrawnTest {
             val on = draw { ConfirmSheet("Sure of what?", List(n) { ConfirmFact("What", "$it") }, "Go", {}, {}, tagPrefix = "wrong$n") }
             assertTrue("sheet_wrong$n" in on && "btn_wrong${n}_confirm" in on && "btn_wrong${n}_cancel" in on, "$n facts: ${on.keys}")
             assertEquals(n, facts(on, "wrong$n").size)
-            assertTrue(DebugLogBuffer.entries.value.any { "[wrong$n]" in it.message && "got $n" in it.message }, "$n facts: not logged")
+            assertTrue(DebugLogBuffer.entries.value.any { "got $n: Sure of what?" in it.message }, "$n facts: not logged")
         }
+    }
+
+    /** A screen that stays up while its buttons are pressed. */
+    private fun walk(content: @Composable () -> Unit, steps: (press: (String) -> Unit) -> Unit) {
+        drawn.clear()
+        ImageComposeScene(1080, 2400, Density(3f), content = content).use { scene ->
+            var at = 0L
+            fun frames() = repeat(10) { scene.render(at); at += 100_000_000L }
+            frames()
+            steps { tag ->
+                assertTrue(TestAutomation.triggerClick(tag), "$tag is not there to press: ${drawn.keys}")
+                frames()
+            }
+        }
+    }
+
+    /** Remove threw on every node but edition 1, since client 0.6.0: the sheet had two facts there. */
+    @Test
+    fun removeOnAContactGoesThroughItsConfirmToTheCallOnEveryEdition() {
+        for ((edition, ends) in NodeEdition.entries.map { it to false } + (NodeEdition.EDITION_2 to true)) {
+            val removed = mutableListOf<String>()
+            val vm = ContactsViewModel(
+                CIRISApiClient(baseUrl = "http://node.invalid:4243"), { "http://node.invalid:4243" },
+                api = object : ContactsApi {
+                    override suspend fun listContacts(nodeUrl: String) = ContactListResponse(contacts = listOf(Contact(keyId = "k-ann", aliasOverride = "Ann")), total = 1)
+                    override suspend fun listPeers() = FederationPeerListResponse()
+                    override suspend fun addContact(nodeUrl: String, keyId: String) = throw UnsupportedOperationException()
+                    override suspend fun contactCode(nodeUrl: String, nodes: String?) = throw UnsupportedOperationException()
+                    override suspend fun announceThisDevice(nodeUrl: String) = throw UnsupportedOperationException()
+                },
+                withdraw = object : ConsentWithdrawApi {
+                    override suspend fun removeContact(nodeUrl: String, keyId: String): RemoveContactResponse { removed += keyId; return RemoveContactResponse(keyId = keyId) }
+                    override suspend fun revokeGrant(nodeUrl: String, attestationId: String, token: String?) = throw UnsupportedOperationException()
+                },
+                edition = { edition },
+                removalEndsContact = { ends },
+            ).also { made += it }
+            walk({ ContactsScreen(vm, onBack = {}) }) { press ->
+                press("btn_receipt_k-ann")
+                press("btn_receipt_act_remove_k-ann")
+                assertEquals(3, facts(drawn, "contacts_remove").size, "$edition: ${drawn.keys}")
+                // What it says before the act is what this node does: only one that ends the contact says so.
+                assertEquals(ends, drawn.values.any { "mobile.contacts_remove_ends_value" in it.orEmpty() }, "$edition ends=$ends: $drawn")
+                assertEquals(!ends && edition != NodeEdition.EDITION_1, drawn.values.any { "mobile.contacts_remove_fact_local_value" in it.orEmpty() })
+                assertTrue(removed.isEmpty(), "$edition: nothing goes before the confirm")
+                press("btn_contacts_remove_confirm")
+            }
+            assertEquals(listOf("k-ann"), removed, "$edition")
+        }
+    }
+
+    @Test
+    fun removingAnUnfinishedChatAsksFirst() {
+        val left = mutableListOf<String>()
+        val vm = ChatsViewModel(object : ChatsApi {
+            override suspend fun rooms() = listOf(CommunityRoom(communityId = "chat:room:v1:left", name = "chat", memberCount = 1, isPairRoom = true, unfinishedChat = true))
+            override suspend fun notes() = NoteListing(room = "")
+            override suspend fun agentHistory() = Unit
+            override suspend fun contacts() = emptyList<Contact>()
+            override suspend fun startChat(keyId: String) = throw UnsupportedOperationException()
+            override suspend fun leave(communityId: String) { left += communityId }
+        }, { false }).also { made += it }
+        val founding = CommunitiesViewModel(CIRISApiClient(baseUrl = "http://node.invalid:4243"), "community") { "http://node.invalid:4243" }.also { made += it }
+        walk({ ChatsScreen(vm, founding, hasAgent = false, onOpenPairChat = { _, _ -> }, onOpenRoom = {}, onOpenNotes = {}, onOpenAgent = {}, onStarted = { _, _ -> }) }) { press ->
+            val remove = drawn.keys.single { it.startsWith("btn_community_chats_unfinished_remove.") }
+            press(remove)
+            assertEquals(3, facts(drawn, "community_chats_leave_unfinished").size)
+            assertTrue(left.isEmpty(), "one press sends nothing")
+            press("btn_community_chats_leave_unfinished_cancel")
+            assertTrue(left.isEmpty())
+            press(remove)
+            press("btn_community_chats_leave_unfinished_confirm")
+        }
+        assertEquals(listOf("chat:room:v1:left"), left)
     }
 
     @Test
