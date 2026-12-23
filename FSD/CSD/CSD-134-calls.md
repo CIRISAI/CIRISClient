@@ -1640,6 +1640,7 @@ pair or a triple that includes `Call`.
 | value | endpoint | owner | state |
 |---|---|---|---|
 | open the pair room | `POST /v1/chat` | CIRISServer; the card is CSD-091 | called by the embedded chat screen, as CSD-091 §3 states it |
+| the request a node keeps, after its Try again or Cancel | `GET /v1/contacts/connect-requests` | CIRISServer; CSD-091 | called by the embedded chat screen, as CSD-091 §3 |
 | the transcript, and a send | `GET /v1/chat/{room}/messages`, `POST /v1/chat/{room}/messages` | CIRISServer; CSD-091 | called by the embedded chat screen, as CSD-091 §3 |
 | a message's history | `GET /v1/chat/{room}/messages/{attestation_id}/history` | CIRISServer; CSD-091 | called by the embedded chat screen, as CSD-091 §3 |
 | replace, withdraw, recant one's own message | `POST /v1/chat/{room}/messages/{attestation_id}/{op}` | CIRISServer; CSD-091 | called by the embedded chat screen, as CSD-091 §3 |

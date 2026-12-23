@@ -47,7 +47,27 @@
     "canonical_not_a_holder": "That key isn't a holder of the trust root in force.",
     "canonical_not_this_proposal": "That signature is over a different proposal. Nothing was sent.",
     "canonical_refused": "The trust root's rules don't allow this proposal. Nothing changed.",
-    "canonical_seat_refused": "One of the servers to add has a record that isn't valid. Nothing changed."
+    "canonical_seat_refused": "One of the servers to add has a record that isn't valid. Nothing changed.",
+    "device": {
+      "owner_session_required": "Sign in as this device's owner first.",
+      "delegate_may_not_act": "This sign-in acts for the owner, and that doesn't include acting as an accord holder. Sign in as yourself.",
+      "not_a_holder": "That key isn't one of the accord's holder keys, so it can't run a drill or a halt.",
+      "holders_not_judged": "This device couldn't check who the holders are right now. Nothing was sent. Try again shortly.",
+      "draft_unknown": "That draft is gone or too old. Start again.",
+      "already_submitted": "This was already sent. Start a new one to do it again.",
+      "kind_mismatch": "This draft is for a different action. Start again.",
+      "wrong_slot_key": "That isn't the security key this was made for. Use that holder's key.",
+      "wrong_second_half": "That isn't the USB stick that belongs with this security key. Use the matching one.",
+      "second_half_unreadable": "The key file on the USB stick couldn't be read. Nothing was signed.",
+      "wrapped_not_served": "The key file on this stick is locked, and this device can't open it safely. Nothing was signed.",
+      "second_half_loopback_only": "Do this on the device the USB stick is plugged into. Nothing was signed.",
+      "bad_signature": "The security key's signature doesn't match. Nothing was sent. Try again.",
+      "bad_mldsa_signature": "The second signature doesn't match. Nothing was sent. Try again.",
+      "mldsa_signature_malformed": "The second signature is incomplete. Nothing was sent. Try again.",
+      "draft_failed": "This device couldn't prepare that. Nothing was sent. Try again.",
+      "no_randomness": "This device couldn't prepare that. Nothing was sent. Try again.",
+      "bad_request": "That request wasn't understood. Nothing was sent."
+    }
   },
   "adapters": {
     "navigation": {
@@ -177,7 +197,8 @@
     "voice_not_the_devices": "The new device's answer is not its own.",
     "session_not_ready": "This device isn't yours yet, so there is no sign-in to collect.",
     "session_pickup_invalid": "That sign-in can only be collected by the app that asked to join.",
-    "session_collected": "This device's sign-in was already collected, or its time ran out. Sign in with your key."
+    "session_collected": "This device's sign-in was already collected, or its time ran out. Sign in with your key.",
+    "invite_being_answered": "Another of your devices is answering that invitation."
   },
   "admin": {
     "accept_writes": {
@@ -524,7 +545,8 @@
     "epoch_closed": "The room's key changed while this was being made. Try again.",
     "not_the_author": "Only the person who wrote a message can replace, withdraw or recant it.",
     "contact_is_a_node": "That contact is a device, not a person, so there is no one to chat with. Ask the person for their contact code: People → Share my code.",
-    "device_list_unreadable": "This device can't read your device list right now. Try again in a moment."
+    "device_list_unreadable": "This device can't read your device list right now. Try again in a moment.",
+    "no_device_list": "This member can't be matched to a person's device, so it can't leave the room this way."
   },
   "claim": {
     "bad_request": "That claim request couldn't be read.",
@@ -5295,7 +5317,7 @@
     "item_not_in_room": "that is not a message or a file in this room",
     "not_flagged": "no moderator of this room has flagged that item — there is nothing to reveal",
     "not_a_moderator": "Only someone who moderates this room can flag or clear what is in it.",
-    "nothing_to_clear": "No moderator of this room has flagged that item, so there is nothing to clear.",
+    "nothing_to_clear": "You have no flag on this to clear.",
     "unknown_class": "An item is flagged as reported or as potentially harmful, and nothing else.",
     "flag_failed": "The moderator's decision could not be signed and recorded, so nothing changed.",
     "delegate_may_not_moderate": "A delegated session can't flag or clear for the owner. A moderator's decision is signed with their own key.",
@@ -5310,7 +5332,16 @@
     "unknown_action": "an item in a room is revealed with reveal",
     "nothing_to_take_down": "That item has no separate content to take down.",
     "takedown_needs_reason": "Say why you're taking this down, in your own words.",
-    "takedown_failed": "The takedown could not be signed and recorded, so nothing changed."
+    "takedown_failed": "The takedown could not be signed and recorded, so nothing changed.",
+    "class_unknown": "That kind of flag isn't one this room uses.",
+    "malformed": "That request wasn't understood.",
+    "item_not_found": "That message or file isn't in this room.",
+    "nothing_to_reveal": "Nothing on this is held.",
+    "nothing_to_hide": "You haven't chosen to see this, so there's nothing to take back.",
+    "undecided": "This room's flags can't be read right now. Try again in a moment.",
+    "delegate_may_not_act": "This sign-in acts for the owner, and that doesn't include flagging or choosing to see held messages.",
+    "delegation_denied": "This sign-in can't read this room.",
+    "cannot_be_shown": "This was reported and nobody kept it within 48 hours, so it isn't shown."
   },
   "nav": {
     "group": {
@@ -7021,7 +7052,9 @@
     "mesh_not_running": "This device isn't connected to the network yet. Try again in a moment.",
     "owner_only": "Only this device's owner can do this. Sign in as the owner, or do it on the device itself.",
     "no_plan": "The agreed plan was missing from this request, so nothing was drafted.",
-    "not_a_holder": "That key isn't a holder of the trust root in force."
+    "not_a_holder": "That key isn't a holder of the trust root in force.",
+    "refused": "This device didn't accept that step. Nothing was changed.",
+    "bad_request": "That step wasn't understood. Nothing was changed."
   },
   "device": {
     "removal_unavailable": "This device can't work on removing a device right now. Try again in a moment.",
@@ -7078,5 +7111,37 @@
     "block_malformed": "That block couldn't be made. Nothing changed.",
     "block_store_unavailable": "This device couldn't save the block right now. Nothing changed.",
     "trust_malformed": "That isn't a trust setting this device knows. Nothing changed."
+  },
+  "connect": {
+    "looking": "Looking for this person's devices.",
+    "nobody_to_ask": "This device isn't connected to anyone who could help find this person. It tries again by itself.",
+    "key_not_found": "This person's devices haven't been found yet. This device keeps looking.",
+    "rows_not_kept": "This person was found, but their details haven't reached this device yet. It keeps trying.",
+    "no_answer": "Nobody who could help find this person has answered yet. This device tries again by itself.",
+    "not_connected": "This device isn't connected right now. The request goes out when it is.",
+    "no_route_yet": "There is no way to reach this person's device yet. This device keeps trying.",
+    "busy_there": "The other side is busy. This device tries again in a minute.",
+    "device_not_ready": "This device couldn't do its part yet. It tries again by itself.",
+    "cannot_sign": "This device can't sign for you right now. The request goes on when it can.",
+    "device_on_hold": "One of your devices asked to remove this one. Until you answer that, this device sends nothing by itself.",
+    "cancelled": "You cancelled this request.",
+    "contact_removed": "You removed this person from your contacts, so the request stopped.",
+    "blocked": "You blocked this person, so no request goes to them. Unblock them first.",
+    "id_unreadable": "This person's ID can't be read, so the request can't be sent.",
+    "in_blocked": "You blocked this person, so their request isn't shown.",
+    "in_ignored": "You ignored this person's contact request, so it isn't shown.",
+    "in_declined_before": "You said no to this person's invitation before, so it isn't shown again.",
+    "in_answered_before": "You already answered this invitation.",
+    "in_waits_on_details": "This device is waiting for more details about this person before you can answer.",
+    "in_not_readable": "An invitation arrived that this device couldn't read.",
+    "in_for_someone_else": "An invitation arrived that was made for someone else.",
+    "in_not_saved": "An invitation arrived, but this device couldn't save it.",
+    "still_trying": "The invitation hasn't gone out yet. This device keeps trying by itself.",
+    "still_preparing": "This chat is still being prepared on this device. Try again in a moment.",
+    "not_found": "There is no such request on this device.",
+    "owner_only": "Only you can see and change your connection requests."
+  },
+  "rooms": {
+    "device_not_live": "That device isn't active any more."
   }
 }

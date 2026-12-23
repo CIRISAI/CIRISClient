@@ -3,3 +3,4 @@
 # A truncated (prefix) value can never be declared.
 id	server_text_sha256	reason
 add_device.join_pending	fc717e65b7298b9982bc95ab26aeafe8823406c01a9b044c9d3ecee0e95074d9	the server names the state; the bundle adds what to do (wait, then a new code), the only way through until CIRISServer fixes the refusal (client 0.7.0)
+chat.no_device_list	118a6320483f81666b873880fac11956534f4c8a520395c900868faa5e5d5682	CIRISServer's own words for 0.7.7 (its list of messages, not final): any room, not only a public one; the pinned source still has the older sentence

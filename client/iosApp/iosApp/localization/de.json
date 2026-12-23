@@ -5072,7 +5072,6 @@
     "item_not_in_room": "das ist weder eine Nachricht noch eine Datei in diesem Raum",
     "not_flagged": "kein Moderator dieses Raums hat dieses Element markiert — es gibt nichts anzuzeigen",
     "not_a_moderator": "Nur wer diesen Raum moderiert, kann markieren oder die Markierung aufheben, was sich darin befindet.",
-    "nothing_to_clear": "Kein Moderator dieses Raums hat dieses Element markiert, daher gibt es nichts aufzuheben.",
     "unknown_class": "Ein Element wird als gemeldet oder als potenziell schädlich markiert, und nichts anderes.",
     "flag_failed": "Die Entscheidung des Moderators konnte nicht signiert und erfasst werden, daher wurde nichts geändert.",
     "delegate_may_not_moderate": "Eine delegierte Sitzung kann für den Inhaber nicht markieren oder die Markierung aufheben. Die Entscheidung eines Moderators wird mit dessen eigenem Schlüssel signiert.",

@@ -5072,7 +5072,6 @@
     "item_not_in_room": "đó không phải là tin nhắn hoặc tệp trong phòng này",
     "not_flagged": "không có người kiểm duyệt nào của phòng này gắn cờ mục đó — không có gì để hiển thị",
     "not_a_moderator": "Chỉ người kiểm duyệt phòng này mới có thể gắn cờ hoặc gỡ cờ những gì có trong đó.",
-    "nothing_to_clear": "Không có người kiểm duyệt nào của phòng này gắn cờ mục đó, nên không có gì để gỡ.",
     "unknown_class": "Một mục được gắn cờ là đã báo cáo hoặc có khả năng gây hại, và không gì khác.",
     "flag_failed": "Quyết định của người kiểm duyệt không thể được ký và ghi lại, nên không có gì thay đổi.",
     "delegate_may_not_moderate": "Một phiên được ủy quyền không thể gắn cờ hoặc gỡ cờ thay cho chủ sở hữu. Quyết định của người kiểm duyệt được ký bằng khóa của riêng họ.",

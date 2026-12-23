@@ -5072,7 +5072,6 @@
     "item_not_in_room": "ce n'est ni un message ni un fichier dans ce salon",
     "not_flagged": "aucun modérateur de ce salon n'a signalé cet élément — il n'y a rien à révéler",
     "not_a_moderator": "Seule une personne qui modère ce salon peut signaler ou effacer ce qu'il contient.",
-    "nothing_to_clear": "Aucun modérateur de ce salon n'a signalé cet élément, il n'y a donc rien à effacer.",
     "unknown_class": "Un élément est signalé comme « signalé par un utilisateur » ou comme « potentiellement dangereux », et rien d'autre.",
     "flag_failed": "La décision du modérateur n'a pas pu être signée et enregistrée, rien n'a donc changé.",
     "delegate_may_not_moderate": "Une session déléguée ne peut ni signaler ni effacer pour le propriétaire. La décision d'un modérateur est signée avec sa propre clé.",

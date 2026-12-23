@@ -5072,7 +5072,6 @@
     "item_not_in_room": "eso no es un mensaje ni un archivo en esta sala",
     "not_flagged": "ningún moderador de esta sala ha marcado ese elemento — no hay nada que revelar",
     "not_a_moderator": "Solo alguien que modera esta sala puede marcar o quitar marcas de lo que hay en ella.",
-    "nothing_to_clear": "Ningún moderador de esta sala ha marcado ese elemento, así que no hay nada que quitar.",
     "unknown_class": "Un elemento se marca como reportado o como potencialmente dañino, y nada más.",
     "flag_failed": "La decisión del moderador no pudo firmarse ni registrarse, así que nada cambió.",
     "delegate_may_not_moderate": "Una sesión delegada no puede marcar ni quitar marcas en nombre del propietario. La decisión de un moderador se firma con su propia clave.",

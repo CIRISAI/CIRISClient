@@ -5072,7 +5072,6 @@
     "item_not_in_room": "isso não é uma mensagem ou um arquivo nesta sala",
     "not_flagged": "nenhum moderador desta sala sinalizou esse item — não há nada a revelar",
     "not_a_moderator": "Somente quem modera esta sala pode sinalizar ou remover sinalizações do que está nela.",
-    "nothing_to_clear": "Nenhum moderador desta sala sinalizou esse item, portanto não há nada a remover.",
     "unknown_class": "Um item é sinalizado como denunciado ou como potencialmente prejudicial, e nada mais.",
     "flag_failed": "A decisão do moderador não pôde ser assinada e registrada, portanto nada mudou.",
     "delegate_may_not_moderate": "Uma sessão delegada não pode sinalizar ou remover sinalizações pelo titular. A decisão de um moderador é assinada com sua própria chave.",

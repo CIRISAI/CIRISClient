@@ -5072,7 +5072,6 @@
     "item_not_in_room": "bu, bu odadaki bir mesaj veya dosya değil",
     "not_flagged": "bu odanın hiçbir moderatörü bu öğeyi işaretlememiş — gösterilecek bir şey yok",
     "not_a_moderator": "Bu odadaki içeriği yalnızca bu odayı yöneten biri işaretleyebilir veya işaretini kaldırabilir.",
-    "nothing_to_clear": "Bu odanın hiçbir moderatörü bu öğeyi işaretlememiş, bu nedenle kaldırılacak bir şey yok.",
     "unknown_class": "Bir öğe yalnızca bildirildi veya potansiyel olarak zararlı olarak işaretlenir, başka hiçbir şekilde değil.",
     "flag_failed": "Moderatörün kararı imzalanıp kaydedilemedi, bu nedenle hiçbir şey değişmedi.",
     "delegate_may_not_moderate": "Yetki devri alan bir oturum, sahibi adına işaretleyemez veya işareti kaldıramaz. Bir moderatörün kararı kendi anahtarıyla imzalanır.",

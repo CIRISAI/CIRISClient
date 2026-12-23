@@ -9,14 +9,14 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `dd42d3a43`. CI carries it forward.
 
-**6559 keys in 29 languages.**
+**6618 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
 | client | 5375 |
-| server | 393 |
+| server | 398 |
 | agent | 28 |
-| unclaimed | 763 |
+| unclaimed | 817 |
 
 ## Held in the app
 
@@ -30,9 +30,9 @@ bound: the node serves that screen once it answers.
 
 ## Duplicates
 
-386 English strings sit under 1047 keys.
+387 English strings sit under 1049 keys.
 
-- **Same in every language:** 87 groups, 184 keys.
+- **Same in every language:** 88 groups, 186 keys.
   Candidates to share a key, for a person to confirm.
 - **Short, and differ in at least one language:** 276 groups, 813 keys. Context can explain these: read before merging.
 - **Sentences that differ:** 23 groups, 50 keys.
@@ -81,19 +81,20 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `commons_surface` | 58 |
 | `setup` | 57 |
 | `admin` | 56 |
+| `accord` | 44 |
 | `adapters` | 43 |
 | `drive` | 37 |
 | `mesh_config` | 34 |
 | `network` | 34 |
 | `commons` | 28 |
-| `accord` | 26 |
+| `moderation` | 28 |
+| `connect` | 27 |
 | `chat` | 25 |
 | `self_manifest` | 23 |
 | `final_genesis` | 22 |
 | `call` | 21 |
 | `duty` | 21 |
 | `errors` | 20 |
-| `moderation` | 19 |
 | `family` | 17 |
 | `membership` | 14 |
 | `add_device` | 12 |

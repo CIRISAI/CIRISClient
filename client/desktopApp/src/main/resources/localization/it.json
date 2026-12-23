@@ -5072,7 +5072,6 @@
     "item_not_in_room": "non è un messaggio o un file in questa stanza",
     "not_flagged": "nessun moderatore di questa stanza ha segnalato quell'elemento — non c'è nulla da rivelare",
     "not_a_moderator": "Solo chi modera questa stanza può segnalare o rimuovere la segnalazione di ciò che contiene.",
-    "nothing_to_clear": "Nessun moderatore di questa stanza ha segnalato quell'elemento, quindi non c'è nulla da rimuovere.",
     "unknown_class": "Un elemento viene contrassegnato come segnalato oppure come potenzialmente dannoso, e nient'altro.",
     "flag_failed": "Non è stato possibile firmare e registrare la decisione del moderatore, quindi nulla è cambiato.",
     "delegate_may_not_moderate": "Una sessione delegata non può segnalare né rimuovere segnalazioni per conto del proprietario. La decisione di un moderatore viene firmata con la propria chiave personale.",

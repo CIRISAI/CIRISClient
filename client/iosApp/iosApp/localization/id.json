@@ -5072,7 +5072,6 @@
     "item_not_in_room": "itu bukan pesan atau berkas di ruang ini",
     "not_flagged": "tidak ada moderator ruang ini yang menandai item itu — tidak ada yang perlu ditampilkan",
     "not_a_moderator": "Hanya orang yang memoderasi ruang ini yang dapat menandai atau menghapus tanda pada apa yang ada di dalamnya.",
-    "nothing_to_clear": "Tidak ada moderator ruang ini yang menandai item itu, sehingga tidak ada yang perlu dihapus.",
     "unknown_class": "Sebuah item hanya dapat ditandai sebagai dilaporkan atau berpotensi berbahaya, tidak ada yang lain.",
     "flag_failed": "Keputusan moderator tidak dapat ditandatangani dan dicatat, sehingga tidak ada yang berubah.",
     "delegate_may_not_moderate": "Sesi yang didelegasikan tidak dapat menandai atau menghapus tanda atas nama pemilik. Keputusan seorang moderator ditandatangani dengan kuncinya sendiri.",
