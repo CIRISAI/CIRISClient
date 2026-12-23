@@ -63,7 +63,7 @@ object PretendCall {
         }
         return StageView(
             title = if (n == 1) others[0].name else "Garden club",
-            status = StageStatus("txt_call_clock", if (n > 2) "${clockText(760)} · ${n + 1}" else clockText(134)),
+            status = StageStatus("txt_call_clock", if (n > 1) "${clockText(760)} · ${n + 1} people" else clockText(134)),
             saved = "Not saved",
             self = StageFace(id = "pretend-self", name = "You", picture = if (voice) null else figure("pretend-self")),
             others = others, compact = compact, preview = true, cameraOff = if (voice) null else false,

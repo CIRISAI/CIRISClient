@@ -11,6 +11,10 @@ import ai.ciris.mobile.shared.calls.platformAppInFront
 import ai.ciris.mobile.shared.calls.platformRingNotifier
 import ai.ciris.mobile.shared.calls.platformRingSound
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.ui.glyphs.GlyphName
+import ai.ciris.mobile.shared.ui.primitives.InitialsCircle
+import ai.ciris.mobile.shared.ui.primitives.OverPicture
+import ai.ciris.mobile.shared.ui.primitives.RoundControl
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -100,41 +104,59 @@ fun IncomingCallBanner(
                 tonalElevation = 6.dp,
                 shadowElevation = 6.dp,
                 shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.secondaryContainer,
+                color = OverPicture.stage,
                 modifier = Modifier.fillMaxWidth().testable("row_call_incoming_${ring.room}", if (ring.video) "video" else "voice"),
             ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        localizedString(if (ring.video) "mobile.call_incoming_video" else "mobile.call_incoming_voice", "who", who),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.testable("txt_call_incoming_${ring.room}", if (sounding) "sound" else "quiet"),
-                    )
-                    if (inCallRoom != null) {
-                        Text(
-                            localizedString("mobile.call_incoming_leaves_current"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.testable("txt_call_incoming_leaves_current"),
-                        )
+                val answer = {
+                    watcher.answered(ring.room)
+                    onAnswer(ring)
+                }
+                val decline: () -> Unit = {
+                    val reason = if (inCallRoom != null) DeclineReason.BUSY else DeclineReason.DECLINED
+                    scope.launch { watcher.decline(ring.room, reason) }
+                }
+                // The name, what kind of call, and two round buttons: the call's own language (CSD-134 §2.8). On a
+                // narrow page or at large text the buttons go under the name.
+                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f).widthIn(min = 180.dp).align(androidx.compose.ui.Alignment.CenterVertically),
+                    ) {
+                        InitialsCircle(ring.byPerson ?: ring.room, who, 48.dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                who,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = OverPicture.ink,
+                                modifier = Modifier.testable("txt_call_incoming_${ring.room}", if (sounding) "sound" else "quiet"),
+                            )
+                            Text(
+                                localizedString(if (ring.video) "mobile.call_video" else "mobile.call_voice"),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = OverPicture.dim,
+                            )
+                            if (inCallRoom != null) {
+                                Text(
+                                    localizedString("mobile.call_incoming_leaves_current"),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OverPicture.ink,
+                                    modifier = Modifier.testable("txt_call_incoming_leaves_current"),
+                                )
+                            }
+                        }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        val answer = {
-                            watcher.answered(ring.room)
-                            onAnswer(ring)
-                        }
-                        val decline: () -> Unit = {
-                            val reason = if (inCallRoom != null) DeclineReason.BUSY else DeclineReason.DECLINED
-                            scope.launch { watcher.decline(ring.room, reason) }
-                        }
-                        Button(
-                            onClick = answer,
-                            modifier = Modifier.testableClickable("btn_call_answer_${ring.room}") { answer() },
-                        ) { Text(localizedString("mobile.call_answer")) }
-                        OutlinedButton(
-                            onClick = decline,
-                            modifier = Modifier.testableClickable("btn_call_decline_${ring.room}") { decline() },
-                        ) { Text(localizedString("mobile.call_decline")) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        RoundControl(GlyphName.HANG_UP, localizedString("mobile.call_decline"), "btn_call_decline_${ring.room}", decline, danger = true, size = 48.dp)
+                        RoundControl(
+                            if (ring.video) GlyphName.CAMERA else GlyphName.ANSWER, localizedString("mobile.call_answer"), "btn_call_answer_${ring.room}", answer,
+                            active = true, size = 48.dp,
+                        )
                     }
                 }
             }

@@ -107,22 +107,28 @@ internal fun DestinationsShell(
         onOpen = { onOpen(Screen.Interact) },
     )
     val publishedTitle = rememberShellCardTitleSlot()
+    val stage = remember { mutableStateOf(false) }
+    val stop: @Composable () -> Unit = { StopEverything(onStop, compact = !band.rail) }
     val body: @Composable ColumnScope.() -> Unit = {
         // ONE TITLE (CSD-149 §2.1, 1): the top bar names the opened thing, and the header under it keeps the back
         // arrow. A screen that publishes its own title (a chat's name) keeps it in the header, under the destination.
         val opened = (openedName?.takeIf { it.isNotBlank() } ?: cardTitle(screen, open)).takeIf { publishedTitle.value == null }
-        TopBar(open, opened, onStop, compact = !band.rail)
+        // A page that fills the screen with a picture (a call's stage, CSD-134 §2.8) draws the back, the name and the
+        // stop on it, in their places; the bar would stand over the picture with a second name.
+        if (!stage.value) TopBar(open, opened, onStop, compact = !band.rail)
         // THE CONDITIONS NOTICE'S PLACE (CSD-149 §2.1, 2): shown under the top bar when it has something to say, and
         // absent otherwise. Its content is the shell `notice` CIRISConstitution ruled on 2026-12-19
         // (CIRISConstitution#251, registry draft 7), drawn by CSD-146 (NoticePlace.kt).
         notice()
-        CardHeader(null, onBack, publishedTitle.value)
+        if (!stage.value) CardHeader(null, onBack, publishedTitle.value)
         // The other cards of the entry that opened this page are rows ON the page, its last (CSD-149 §2.11): the page
         // draws them where its own content ends, so nothing sits above what waits for the person's answer.
         val rows = pageRows(screen, hasAgent)
         val pageRowsSlot: (@Composable () -> Unit)? = if (rows.isEmpty()) null else ({ PageRows(rows, onOpen) })
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            CompositionLocalProvider(LocalShellCardTitle provides publishedTitle, LocalShellPageRows provides pageRowsSlot) { content() }
+            CompositionLocalProvider(
+                LocalShellCardTitle provides publishedTitle, LocalShellPageRows provides pageRowsSlot, LocalShellStage provides ShellStage(stage, stop),
+            ) { content() }
         }
     }
     if (band.rail) {
@@ -134,7 +140,7 @@ internal fun DestinationsShell(
     } else {
         Column(modifier = Modifier.fillMaxSize().background(t.ground)) {
             Column(modifier = Modifier.weight(1f).fillMaxWidth()) { body() }
-            if (!hostsComposer) BottomBar(open, onDestination, assistant)
+            if (!hostsComposer && !stage.value) BottomBar(open, onDestination, assistant)
         }
     }
 }
@@ -199,7 +205,21 @@ private fun TopBar(open: ShellDestination?, opened: String?, onStop: () -> Unit,
             )
         }
         // The stop (CSD-145): always on screen, above the scroll, in the same place in every destination.
-        Row(
+        StopEverything(onStop, compact)
+    }
+}
+
+/** What a page that fills the screen with a picture is given: say so with [up], and draw [stop] at the end of its own top line. */
+internal class ShellStage(val up: androidx.compose.runtime.MutableState<Boolean>, val stop: @Composable () -> Unit)
+
+internal val LocalShellStage = androidx.compose.runtime.staticCompositionLocalOf<ShellStage?> { null }
+
+/** CSD-145's stop, the same control wherever the top line is drawn: at its end, in the person's own ground or on the dark one. */
+@Composable
+internal fun StopEverything(onStop: () -> Unit, compact: Boolean) {
+    val t = CirisTheme.tokens
+    val type = CirisTheme.type
+    Row(
             modifier = Modifier
                 .clip(CirisShape.chip)
                 .background(t.danger.copy(alpha = 0.10f).compositeOver(t.ground))
@@ -211,7 +231,6 @@ private fun TopBar(open: ShellDestination?, opened: String?, onStop: () -> Unit,
         ) {
             Glyph(GlyphName.STOP, tint = t.danger, size = 16.dp, contentDescription = localizedString("nav.stop_everything"))
             if (!compact) Text(localizedString("nav.stop_everything"), style = type.label, color = t.danger)
-        }
     }
 }
 

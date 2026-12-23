@@ -14,29 +14,30 @@ import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
+import ai.ciris.mobile.shared.ui.primitives.OverPicture
+import ai.ciris.mobile.shared.ui.primitives.PanelFrame
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,7 +58,6 @@ import androidx.compose.ui.unit.dp
  * shown only on a node that declares calls, so nobody meets this screen as a
  * dead end before both halves exist.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CallScreen(
     roomLabel: String,
@@ -72,6 +72,10 @@ fun CallScreen(
     call: ai.ciris.mobile.shared.viewmodels.CallViewModel? = null,
     /** Names a person key from this device's contacts; null when they are not a contact. */
     nameOf: (String) -> String? = { null },
+    /** Someone in the call has no name here: the contacts are read again, once per person (CSD-134 §2.8). */
+    onUnnamed: () -> Unit = {},
+    /** The room's messages as they arrive: each one's id, and whether it is this person's own. For the count on Chat. */
+    messages: List<Pair<String, Boolean>> = emptyList(),
     /**
      * The room's own chat, messages and files, shown with the call (CSD-091 in
      * CSD-134); `onClose` hides it. Null leaves the call without one.
@@ -107,166 +111,223 @@ fun CallScreen(
         if (answer != null && state == null) advance(answer, emptySet())
     }
 
-    val inCall = call?.state?.collectAsState()?.value is ai.ciris.mobile.shared.calls.CallState.InCall &&
-        state is CallPermissionState.Ready
-    val compact = LocalIsCompactWindow.current
-    // Beside the call on a wide window, from the start; below it on a phone, when asked for.
-    var chatOpen by remember(compact) { mutableStateOf(!compact) }
-    val chatShown = chat != null && inCall && chatOpen
-    Scaffold(
-        bottomBar = {
-            if (inCall && call != null) {
-                CallControls(
-                    call, onBack,
-                    chatOpen = if (chat != null) chatShown else null,
-                    onChat = { chatOpen = !chatOpen },
-                )
+    val live = call?.state?.collectAsState()?.value
+    val ready = state as? CallPermissionState.Ready
+    if (ready != null && call != null) {
+        val video = ready.kind == CallKind.VIDEO && !ready.audioOnly
+        // Joined once; a call already going (the person came back to it) is not joined again.
+        androidx.compose.runtime.LaunchedEffect(call) {
+            if (call.state.value is ai.ciris.mobile.shared.calls.CallState.Idle) {
+                call.join(video, if (answer != null || !alertOffered) null else alert)
             }
-        },
-        topBar = {
-            ScreenTopBar(
-                title = { Text(roomLabel.ifBlank { localizedString("mobile.call_title") }) },
-                navigationIcon = {
-                    if (!LocalIsCompactWindow.current) {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier.testableClickable("btn_call_back") { onBack() },
-                        ) {
-                            Icon(CIRISIcons.arrowBack, contentDescription = localizedString("common_back"))
+        }
+        when (live) {
+            is ai.ciris.mobile.shared.calls.CallState.InCall -> {
+                LiveCall(call, live, ready, roomLabel, nameOf, onUnnamed, messages, onBack, chat)
+                return
+            }
+            is ai.ciris.mobile.shared.calls.CallState.Left -> {
+                CallPage(roomLabel, onBack) { EndedCall(call, live, onBack) }
+                return
+            }
+            is ai.ciris.mobile.shared.calls.CallState.Refused -> {
+                CallPage(roomLabel, onBack) {
+                    Text(
+                        if (live.reasonId == ai.ciris.mobile.shared.calls.CallSession.CALL_FULL) fullText(live.maxPeople) else localizedString(live.reasonId),
+                        color = MaterialTheme.colorScheme.error,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.testable("state_call_refused", live.reasonId),
+                    )
+                    ToChat(onBack)
+                }
+                return
+            }
+            else -> {
+                // On the stage already, dark and empty: the call is on its way and the page does not change under it.
+                CompositionLocalProvider(LocalContentColor provides OverPicture.ink) {
+                    Box(Modifier.fillMaxSize().background(OverPicture.stage), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(roomLabel.ifBlank { localizedString("mobile.call_title") }, style = MaterialTheme.typography.titleLarge)
+                            Text(localizedString("mobile.call_joining"), modifier = Modifier.testable("state_call_connecting"))
                         }
                     }
-                },
-            )
-        },
-    ) { padding ->
-      // The call is never taken out of composition to show the chat: its join
-      // runs from a LaunchedEffect, and leaving composition would join again.
-      //
-      // ROOM FOR BOTH. The chat used to take a fixed 420dp beside the call on
-      // every window that was not a phone, so on a tablet or a narrow desktop
-      // window the video was left a thin slice. Beside only where the call
-      // keeps at least as much width as the chat; otherwise the chat goes
-      // BELOW and each takes half the height. One Box with the call always its
-      // first child, sized by modifier, so changing arrangement never moves
-      // the call out of composition.
-      //
-      // A PHONE TOO (CIRISClient#370). On a compact window the chat used to
-      // cover the call: no video tile and no Share screen until the person
-      // found "Close", which on a phone reads as closing the call. The chat
-      // now never covers the call on any window ([callChatPlace] has no such
-      // answer), and Share screen is held above the call's controls instead
-      // of at the end of the scrolling content, so it is in view whenever
-      // the call is, however little height the call has.
-      androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-       val place = callChatPlace(chatShown, compact, maxWidth.value)
-       val beside = place == CallChatPlace.BESIDE
-       val below = place == CallChatPlace.BELOW
-       val callSize = when {
-           beside -> Modifier.width(maxWidth - CALL_CHAT_WIDTH).fillMaxHeight()
-           below -> Modifier.fillMaxWidth().height(maxHeight / 2)
-           else -> Modifier.fillMaxSize()
-       }
-       androidx.compose.foundation.layout.Box(callSize.align(androidx.compose.ui.Alignment.TopStart)) {
-       Column(Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp)
-                .testableVerticalScroll(name = "call_screen").testable("call_screen"),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            when (val s = state) {
-                null -> {
-                    call?.let { ReachLines(it) { k -> ai.ciris.mobile.shared.calls.callName(k, emptyMap(), nameOf) } }
-                    CallChoice(onChoose = { advance(it, emptySet()) })
-                    if (alertOffered) AlertChoice(alert, onChoose = { alert = it })
                 }
-                is CallPermissionState.Asking -> Text(
-                    localizedString(
-                        if (s.source == MediaSource.MICROPHONE) "mobile.call_asking_microphone"
-                        else "mobile.call_asking_camera"
-                    ),
-                    modifier = Modifier.testable("call_asking", s.source.name.lowercase()),
-                )
-                CallPermissionState.MicrophoneDenied -> {
+                return
+            }
+        }
+    }
+    CallPage(roomLabel, onBack) {
+        when (val s = state) {
+            null -> {
+                call?.let { ReachLines(it) { k -> ai.ciris.mobile.shared.calls.callName(k, emptyMap(), nameOf) } }
+                CallChoice(onChoose = { advance(it, emptySet()) })
+                if (alertOffered) AlertRow(alert, onChoose = { alert = it })
+                // Only where it is so: a computer keeps the call whatever the width of its window (CIRISClient#584).
+                if (ai.ciris.mobile.shared.calls.ActiveCalls.backgroundLeavesCall()) {
                     Text(
-                        localizedString("mobile.call_microphone_denied"),
-                        modifier = Modifier.testable("call_microphone_denied"),
+                        localizedString("mobile.call_ends_away"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.testable("txt_call_ends_away"),
                     )
-                    OutlinedButton(
-                        onClick = { state = null },
-                        modifier = Modifier.testableClickable("btn_call_try_again") { state = null },
-                    ) { Text(localizedString("mobile.call_try_again")) }
                 }
-                is CallPermissionState.Unavailable -> Text(
+            }
+            is CallPermissionState.Asking -> Text(
+                localizedString(
+                    if (s.source == MediaSource.MICROPHONE) "mobile.call_asking_microphone"
+                    else "mobile.call_asking_camera"
+                ),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.testable("call_asking", s.source.name.lowercase()),
+            )
+            is CallPermissionState.MicrophoneDenied -> {
+                Text(
+                    localizedString("mobile.call_microphone_denied"),
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.testable("call_microphone_denied"),
+                )
+                OutlinedButton(
+                    onClick = { state = null },
+                    modifier = Modifier.testableClickable("btn_call_try_again") { state = null },
+                ) { Text(localizedString("mobile.call_try_again")) }
+            }
+            is CallPermissionState.Unavailable -> {
+                Text(
                     localizedString(
                         if (s.reason == MediaUnavailable.NO_DEVICE) "mobile.call_unavailable_no_device"
                         else "mobile.call_unavailable_platform"
                     ),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     modifier = Modifier.testable("call_unavailable", s.reason.name.lowercase()),
                 )
-                is CallPermissionState.Ready -> {
-                    val video = s.kind == CallKind.VIDEO && !s.audioOnly
-                    Text(
-                        localizedString(if (video) "mobile.call_ready_video" else "mobile.call_ready_voice"),
-                        modifier = Modifier.testable("call_ready", if (video) "video" else "voice"),
-                    )
-                    if (s.audioOnly) {
-                        Text(
-                            localizedString("mobile.call_audio_only"),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testable("call_audio_only"),
-                        )
-                    }
-                    if (call == null) {
-                        Text(
-                            localizedString("mobile.call_not_connecting"),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testable("call_not_connecting"),
-                        )
-                    } else {
-                        // Joined once; a call already going (the person came back to it) is not joined again.
-                        androidx.compose.runtime.LaunchedEffect(call) {
-                            if (call.state.value is ai.ciris.mobile.shared.calls.CallState.Idle) {
-                                call.join(video, if (answer != null || !alertOffered) null else alert)
-                            }
-                        }
-                        LiveCall(call, nameOf, onBack)
-                    }
-                }
+                ToChat(onBack)
             }
-            CallSaveState()
-            remember { ai.ciris.mobile.shared.calls.media.h264Download() }?.let { H264Control(it, call) }
-        }
-        // Share screen, held under the call's content and above its controls: not scrolled away.
-        // Its own height is bounded, since a desktop lists every window to choose from.
-        val live = call?.state?.collectAsState()?.value as? ai.ciris.mobile.shared.calls.CallState.InCall
-        if (inCall && call != null && live?.videoAllowed == true) {
-            Column(
-                modifier = Modifier.fillMaxWidth().heightIn(max = CALL_SHARE_MAX_HEIGHT)
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                    .testableVerticalScroll(name = "call_share"),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) { ShareControls(call) }
-        }
-       }
-       }
-        if (beside && chat != null) {
-            androidx.compose.foundation.layout.Box(
-                Modifier.align(androidx.compose.ui.Alignment.TopEnd).width(CALL_CHAT_WIDTH).fillMaxHeight()
-                    .testable("card_call_chat", "beside"),
-            ) {
-                Row { androidx.compose.material3.VerticalDivider(); chat { chatOpen = false } }
+            is CallPermissionState.Ready -> {
+                // No call to join: this node serves none.
+                Text(
+                    localizedString("mobile.call_not_connecting"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable("call_not_connecting"),
+                )
+                ToChat(onBack)
             }
         }
-        if (below && chat != null) {
-            androidx.compose.foundation.layout.Box(
-                Modifier.align(androidx.compose.ui.Alignment.BottomStart).fillMaxWidth().height(maxHeight / 2)
-                    .testable("card_call_chat", "below"),
-            ) {
-                Column { androidx.compose.material3.HorizontalDivider(); chat { chatOpen = false } }
-            }
-        }
-      }
     }
+}
+
+/** The page before a call and after it: the name, and what there is to do, in the middle and never wider than a hand. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun CallPage(roomLabel: String, onBack: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val name = roomLabel.ifBlank { localizedString("mobile.call_title") }
+    Column(Modifier.fillMaxSize()) {
+        ScreenTopBar(
+            title = { Text(name) },
+            navigationIcon = {
+                if (!LocalIsCompactWindow.current) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.testableClickable("btn_call_back") { onBack() },
+                    ) { Icon(CIRISIcons.arrowBack, contentDescription = localizedString("common_back")) }
+                }
+            },
+        )
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
+            Column(
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+                modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth().testableVerticalScroll(name = "call_screen")
+                    .testable("call_screen").padding(horizontal = 24.dp, vertical = 40.dp),
+            ) {
+                ai.ciris.mobile.shared.ui.primitives.InitialsCircle(name, name, 96.dp)
+                Text(name, style = MaterialTheme.typography.headlineSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                content()
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToChat(onBack: () -> Unit) = OutlinedButton(
+    onClick = onBack,
+    modifier = Modifier.testableClickable("btn_call_to_chat") { onBack() },
+) { Text(localizedString("mobile.call_to_chat")) }
+
+/** After a call that this person did not end: that it ended, how long it was, why where that is not simply that somebody left. */
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.EndedCall(
+    call: ai.ciris.mobile.shared.viewmodels.CallViewModel,
+    s: ai.ciris.mobile.shared.calls.CallState.Left,
+    onBack: () -> Unit,
+) {
+    val from by call.startedMs.collectAsState()
+    val to by call.endedMs.collectAsState()
+    Text(localizedString("mobile.call_ended"), style = MaterialTheme.typography.titleMedium)
+    val lasted = from?.let { a -> to?.let { b -> ai.ciris.mobile.shared.calls.stage.clockText((b - a) / 1000) } }
+    if (lasted != null) Text(lasted, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testable("txt_call_lasted", lasted))
+    if (s.reason != ai.ciris.mobile.shared.calls.LeaveReason.NO_ANSWER) s.noAnswer?.let { NoAnswerLine(it) }
+    // The node's own reason for the end, where it has a sentence (CSD-134 §2.7); else the
+    // end as `ended` words it. The tag's value is the reason's last word either way.
+    val endId = s.endId
+    val plain = s.reason == ai.ciris.mobile.shared.calls.LeaveReason.LEFT && endId == null
+    Text(
+        when {
+            plain -> ""
+            s.reason == ai.ciris.mobile.shared.calls.LeaveReason.FULL -> fullText(s.maxPeople)
+            endId != null -> localizedString(endId)
+            else -> localizedString(youLeftKey(s.reason))
+        },
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testable("state_call_left", endId?.substringAfterLast('.') ?: s.reason.wire),
+    )
+    // This device is out of the call (its socket is closed); only the node's record may lag.
+    val unconfirmed by call.leaveUnconfirmed.collectAsState()
+    if (unconfirmed) {
+        Text(
+            localizedString("mobile.call_left_unconfirmed"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.testable("txt_call_left_unconfirmed"),
+        )
+    }
+    // Removed from the room, a setting that refuses calls, or an expired room: not
+    // something a tap undoes.
+    if (s.reason !in NO_REJOIN) {
+        Button(
+            onClick = { call.rejoin() },
+            modifier = Modifier.testableClickable("btn_call_rejoin") { call.rejoin() },
+        ) { Text(localizedString("mobile.call_again")) }
+    }
+    ToChat(onBack)
+}
+
+/** How the others hear of the call: one quiet row that names the choice and opens the three (CSD-134 §2.8). */
+@Composable
+private fun AlertRow(
+    chosen: ai.ciris.mobile.shared.calls.CallAlert,
+    onChoose: (ai.ciris.mobile.shared.calls.CallAlert) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    if (!open) {
+        androidx.compose.material3.TextButton(
+            onClick = { open = true },
+            modifier = Modifier.testableClickable("btn_call_alerts", chosen.wire) { open = true },
+        ) {
+            Text(
+                localizedString(
+                    when (chosen) {
+                        ai.ciris.mobile.shared.calls.CallAlert.RING -> "mobile.call_alert_ring"
+                        ai.ciris.mobile.shared.calls.CallAlert.NOTIFY -> "mobile.call_alert_notify"
+                        ai.ciris.mobile.shared.calls.CallAlert.OPEN -> "mobile.call_alert_open"
+                    }
+                ),
+            )
+            Icon(CIRISIcons.arrowDown, contentDescription = null)
+        }
+    } else AlertChoice(chosen, onChoose)
 }
 
 /**
@@ -283,18 +344,13 @@ fun CallScreen(
 @Composable
 private fun H264Control(
     h264: ai.ciris.mobile.shared.calls.media.H264Download,
-    call: ai.ciris.mobile.shared.viewmodels.CallViewModel?,
 ) {
     val state by h264.state.collectAsState()
     var showLicence by remember { mutableStateOf(false) }
-    val needed = call?.h264Needed?.collectAsState()?.value == true
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxWidth().testable("card_call_h264", state.name.lowercase()),
     ) {
-        if (needed) {
-            Text(localizedString("mobile.call_h264_needed"), modifier = Modifier.testable("txt_call_h264_needed"))
-        }
         Text(
             localizedString(
                 when (state) {
@@ -353,18 +409,28 @@ private fun H264Control(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun CallChoice(onChoose: (CallKind) -> Unit) {
-    Text(localizedString("mobile.call_choose"))
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-        Button(
-            onClick = { onChoose(CallKind.VOICE) },
-            modifier = Modifier.weight(1f).testableClickable("btn_call_voice") { onChoose(CallKind.VOICE) },
-        ) { Text(localizedString("mobile.call_voice")) }
-        Button(
-            onClick = { onChoose(CallKind.VIDEO) },
-            modifier = Modifier.weight(1f).testableClickable("btn_call_video") { onChoose(CallKind.VIDEO) },
-        ) { Text(localizedString("mobile.call_video")) }
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth(),
+    ) {
+        for ((kind, tag, words) in listOf(
+            Triple(CallKind.VOICE, "btn_call_voice", "mobile.call_voice"), Triple(CallKind.VIDEO, "btn_call_video", "mobile.call_video"),
+        )) {
+            Button(
+                onClick = { onChoose(kind) },
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+                modifier = Modifier.weight(1f).widthIn(min = 150.dp).testableClickable(tag) { onChoose(kind) },
+            ) {
+                ai.ciris.mobile.shared.ui.glyphs.Glyph(
+                    if (kind == CallKind.VOICE) ai.ciris.mobile.shared.ui.glyphs.GlyphName.ANSWER else ai.ciris.mobile.shared.ui.glyphs.GlyphName.CAMERA,
+                    tint = LocalContentColor.current, size = 20.dp,
+                )
+                androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                Text(localizedString(words))
+            }
+        }
     }
 }
 
@@ -411,369 +477,397 @@ private fun AlertChoice(
     }
 }
 
-/**
- * Always on screen, so silence never reads as either answer (CSD-134). Saving is
- * the person's own stream only, and it is not ready until CIRISPersist#1067.
- */
+/** Everyone and everything of a live call, put on the stage (CSD-134 §2.8). What is drawn how is [CallStage]'s. */
 @Composable
-private fun CallSaveState() {
-    Text(localizedString("mobile.call_not_saved"), modifier = Modifier.testable("txt_call_save_state", "not_saved"))
-    OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.testable("opt_call_save_mine")) {
-        Text(localizedString("mobile.call_save"))
+private fun LiveCall(
+    call: ai.ciris.mobile.shared.viewmodels.CallViewModel,
+    s: ai.ciris.mobile.shared.calls.CallState.InCall,
+    ready: CallPermissionState.Ready,
+    roomLabel: String,
+    contactName: (String) -> String?,
+    onUnnamed: () -> Unit,
+    messages: List<Pair<String, Boolean>>,
+    onBack: () -> Unit,
+    chat: (@Composable (onClose: () -> Unit) -> Unit)?,
+) {
+    // F7: everything in the call is keyed by the room key on 0.6; a name comes from the fed-ID the node sent for it.
+    val known: (String) -> String? = { k -> ai.ciris.mobile.shared.calls.callNameKnown(k, s.names) { contactName(it) ?: ai.ciris.mobile.shared.ceg.PersonNames.known(it) } }
+    val someone = localizedString("mobile.call_someone")
+    // The contact's name, else the short key, as the chat names a sender.
+    fun name(key: String?): String = key?.let { known(it) ?: ai.ciris.mobile.shared.calls.callName(it, s.names, contactName) } ?: someone
+    fun named(member: String): String = name(s.personKeyOf(member) ?: s.attendees[member]?.person ?: member)
+
+    val tiles = ai.ciris.mobile.shared.calls.CallSession.tilesFor(s)
+    // A contact added after the app read its contacts is a piece of their key until they are read again: once for each.
+    var asked by remember(s.callId) { mutableStateOf(emptySet<String>()) }
+    val unnamed = (tiles.mapNotNull { it.person } + s.rung.keys).filter { known(it) == null }.toSet() - asked
+    androidx.compose.runtime.LaunchedEffect(unnamed) { if (unnamed.isNotEmpty()) { asked = asked + unnamed; onUnnamed() } }
+
+    val look by call.look.collectAsState()
+    val pictures by call.pictures.collectAsState()
+    val self by call.selfPicture.collectAsState()
+    val muted by call.muted.collectAsState()
+    val cameraOff by call.cameraOff.collectAsState()
+    val videoUnavailable by call.videoUnavailable.collectAsState()
+    val arrangement by call.arrangement.collectAsState()
+    val pinned by call.pinned.collectAsState()
+    val started by call.startedMs.collectAsState()
+    val compact = LocalIsCompactWindow.current
+    var panel by remember(s.callId) { mutableStateOf(CallPanel.NONE) }
+    // The runner reads what was heard; a person sees who speaks. Twice a second, with the running time.
+    var tick by remember { mutableStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(500); tick++ } }
+
+    // ── who ──
+    val reconnecting = ai.ciris.mobile.shared.calls.CallSession.reconnectingPeople(s)
+    val again = localizedString("mobile.call_tile_reconnecting")
+    fun isBack(a: ai.ciris.mobile.shared.calls.Attendee) = (a.person ?: a.member) in reconnecting || a.member in reconnecting
+    val streams = pictures.filterKeys { it !in s.shares }
+    val faces = tiles.associate { a ->
+        val id = a.person ?: a.member
+        val nodes = s.people?.firstOrNull { it.person == a.person }?.nodes.orEmpty() + a.member
+        val picture = streams.entries.firstOrNull { it.value.publisher in nodes }
+        val heard = call.heard(a.member).also { tick }
+        id to StageFace(
+            id = id, name = name(a.person ?: s.personKeyOf(a.member)), picture = picture?.value?.image, stream = picture?.key,
+            speaking = id in look.speaking, says = again.takeIf { isBack(a) && tiles.size > 1 },
+            value = "frames=${heard?.frames ?: 0} hz=${heard?.hz?.let { kotlin.math.round(it).toInt() } ?: 0} " +
+                "audio=${a.sendingAudio} video=${a.sendingVideo} paused=${a.videoPaused ?: ""}",
+        )
     }
+    val order = ai.ciris.mobile.shared.calls.stage.StageOrder.settle(look.order, faces.keys)
+    val shares = s.shares.map { (stream, share) -> StageShare(stream, name(share.person), pictures[stream]?.image) }
+
+    // ── the line under the name ──
+    var slow by remember(s.callId) { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(s.callId, s.ready) {
+        slow = false
+        if (!s.ready) { kotlinx.coroutines.delay(CONNECT_PATIENCE_MS); slow = true }
+    }
+    val status = statusOf(s, tiles.size, tiles.filter(::isBack), slow, started.also { tick }, ::name)
+
+    // ── the notices ──
+    val audioUnavailable by call.audioUnavailable.collectAsState()
+    val h264Needed by call.h264Needed.collectAsState()
+    val shareState by call.shareState.collectAsState()
+    val shareStopUnconfirmed by call.shareStopUnconfirmed.collectAsState()
+    val facts = ai.ciris.mobile.shared.calls.stage.NoticeFacts(
+        microphoneMissing = audioUnavailable, cameraMissing = videoUnavailable, audioOnly = ready.audioOnly, talkingMuted = look.talkingMuted,
+        h264Needed = "".takeIf { h264Needed },
+        shareRefused = (shareState as? ai.ciris.mobile.shared.calls.CallShare.State.Refused)?.reasonId,
+        shareNotKnown = shareState is ai.ciris.mobile.shared.calls.CallShare.State.NotKnown,
+        shareStopUnconfirmed = shareStopUnconfirmed && shareState is ai.ciris.mobile.shared.calls.CallShare.State.Stopped,
+    )
+    val notices = ai.ciris.mobile.shared.calls.stage.rank(s, facts).map { noticeOf(it, s, call, ::named, { panel = CallPanel.MORE }) }
+
+    // ── the messages that came while the chat was closed ──
+    var seen by remember(s.callId) { mutableStateOf<Set<String>?>(null) }
+    androidx.compose.runtime.LaunchedEffect(messages, panel) {
+        if (seen == null && messages.isNotEmpty() || panel == CallPanel.CHAT) seen = messages.map { it.first }.toSet()
+    }
+    val unread = seen?.let { ai.ciris.mobile.shared.calls.stage.unread(messages, it) } ?: 0
+
+    // ── sharing ──
+    val sharing = rememberShare(call)
+    val mark = if (shareState is ai.ciris.mobile.shared.calls.CallShare.State.Sharing) StageNotice(
+        "txt_call_sharing",
+        localizedString(if (sharing.kind == ai.ciris.mobile.shared.calls.media.VideoKind.WINDOW) "mobile.call_sharing_window" else "mobile.call_sharing_screen"),
+        sharing.kind?.name?.lowercase() ?: "screen",
+        StageAct("btn_call_share_stop", localizedString("mobile.call_share_stop")) { call.stopShare() },
+    ) else null
+
+    val view = StageView(
+        title = roomLabel.ifBlank { localizedString("mobile.call_title") },
+        status = status, saved = localizedString("mobile.call_not_saved"),
+        self = StageFace("self", localizedString("mobile.call_you"), self),
+        others = order.mapNotNull { faces[it] }, shares = shares, pinned = pinned, speaker = look.speaker, arrangement = arrangement,
+        notices = notices, sharing = mark, muted = muted, cameraOff = if (videoUnavailable || !s.videoAllowed) null else cameraOff,
+        canShare = s.videoAllowed && sharing.offered, panel = panel, unread = unread, compact = compact,
+    )
+    val acts = StageActs(
+        back = onBack, mute = { call.setMuted(!muted) }, camera = { call.setCameraOff(!cameraOff) },
+        leave = { call.leave(); onBack() },
+        share = { if (sharing.choices().isEmpty()) sharing.start(null) else panel = CallPanel.SHARE },
+        panel = { panel = it }, pin = call::pin, arrange = call::arrange,
+        drawn = { items, first -> call.drawn(items.map { it.id }.toSet(), first) },
+    )
+    // The stage is the page: the shell's bar gives way, and its stop stands on the stage's own top line.
+    val shell = ai.ciris.mobile.shared.ui.shell.LocalShellStage.current
+    androidx.compose.runtime.DisposableEffect(shell) { shell?.up?.value = true; onDispose { shell?.up?.value = false } }
+    // Another page of the app draws no stage: nothing is decoded for it, and the sound goes on.
+    androidx.compose.runtime.DisposableEffect(call) { onDispose { call.drawn(emptySet()) } }
+
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(OverPicture.stage).testable("call_ready", if (ready.kind == CallKind.VIDEO && !ready.audioOnly) "video" else "voice")) {
+        val shown = panel != CallPanel.NONE && !(panel == CallPanel.CHAT && chat == null)
+        val place = callChatPlace(shown, compact, maxWidth.value)
+        val stageSize = when (place) {
+            CallChatPlace.BESIDE -> Modifier.width(maxWidth - CALL_CHAT_WIDTH).fillMaxHeight()
+            CallChatPlace.BELOW -> Modifier.fillMaxWidth().height(maxHeight * 0.45f)
+            CallChatPlace.NONE -> Modifier.fillMaxSize()
+        }
+        // The stage is always the first child and only its size changes, so opening a panel never starts it anew.
+        Box(stageSize.align(androidx.compose.ui.Alignment.TopStart).testable("call_screen")) { CallStage(view, acts, stop = shell?.stop ?: {}) }
+        if (shown) {
+            val frame = if (place == CallChatPlace.BESIDE) Modifier.align(androidx.compose.ui.Alignment.TopEnd).width(CALL_CHAT_WIDTH).fillMaxHeight()
+            else Modifier.align(androidx.compose.ui.Alignment.BottomStart).fillMaxWidth().height(maxHeight * 0.55f)
+            val beside = if (place == CallChatPlace.BESIDE) "beside" else "below"
+            val close = { panel = CallPanel.NONE }
+            when (panel) {
+                CallPanel.CHAT -> Box(frame.background(MaterialTheme.colorScheme.background).testable("card_call_chat", beside)) { chat?.invoke(close) }
+                CallPanel.PEOPLE -> PanelFrame(localizedString("mobile.people_title"), "card_call_people_sheet", "btn_call_panel_close", close, frame, beside, scrolls = false) {
+                    PeopleList(view, tiles.associate { (it.person ?: it.member) to it }, s, ::name, acts)
+                }
+                CallPanel.SHARE -> PanelFrame(localizedString("mobile.call_share"), "card_call_share_sheet", "btn_call_panel_close", close, frame, beside) {
+                    sharing.choices().forEach { c ->
+                        OutlinedButton(
+                            onClick = { panel = CallPanel.NONE; sharing.start(c) },
+                            modifier = Modifier.fillMaxWidth().testableClickable("btn_call_share_pick_${c.id}") { panel = CallPanel.NONE; sharing.start(c) },
+                        ) { Text(c.title) }
+                    }
+                }
+                else -> PanelFrame(localizedString("nav.destination.more"), "card_call_more_sheet", "btn_call_panel_close", close, frame, beside) {
+                    MorePanel(call, s, view, acts, sharing, ::named)
+                }
+            }
+        }
+    }
+}
+
+/** The one line under the name. */
+@Composable
+private fun statusOf(
+    s: ai.ciris.mobile.shared.calls.CallState.InCall,
+    others: Int,
+    back: List<ai.ciris.mobile.shared.calls.Attendee>,
+    slow: Boolean,
+    startedMs: Long?,
+    name: (String?) -> String,
+): StageStatus {
+    val rung = s.rung.toList().sortedBy { it.first }
+    return when (ai.ciris.mobile.shared.calls.stage.statusLine(s, others, back.size, slow)) {
+        ai.ciris.mobile.shared.calls.stage.StatusLine.WAITING -> StageStatus("txt_call_waiting", localizedString("mobile.call_waiting"))
+        ai.ciris.mobile.shared.calls.stage.StatusLine.NOT_REACHED -> StageStatus("txt_call_not_reached", localizedString("mobile.call_not_reached"))
+        ai.ciris.mobile.shared.calls.stage.StatusLine.CONNECTING -> StageStatus("txt_call_connecting", localizedString("mobile.claim_node_connecting"))
+        ai.ciris.mobile.shared.calls.stage.StatusLine.RECONNECTING ->
+            StageStatus("txt_call_tile_reconnecting.${back.first().member}", localizedString("mobile.call_tile_reconnecting"), "link_closed")
+        ai.ciris.mobile.shared.calls.stage.StatusLine.RINGING -> {
+            val (who, how) = rung.first { it.second == ai.ciris.mobile.shared.calls.RungState.RINGING }
+            StageStatus("row_call_rung_$who", localizedString("mobile.call_rung_ringing", "who", name(who)), how.wire ?: "other")
+        }
+        ai.ciris.mobile.shared.calls.stage.StatusLine.RUNG -> {
+            val (who, how) = rung.first()
+            val key = rungKey(how)
+            if (key == null) StageStatus("state_call_alone", localizedString("mobile.call_alone"))
+            else StageStatus("row_call_rung_$who", localizedString(key, "who", name(who)), how.wire ?: "other")
+        }
+        ai.ciris.mobile.shared.calls.stage.StatusLine.NO_ANSWER -> {
+            val why = s.noAnswer ?: ai.ciris.mobile.shared.calls.NoAnswer.TIMEOUT
+            StageStatus("txt_call_no_answer", localizedString(noAnswerKey(why)), why.name.lowercase())
+        }
+        ai.ciris.mobile.shared.calls.stage.StatusLine.ALONE -> StageStatus("state_call_alone", localizedString("mobile.call_alone"))
+        ai.ciris.mobile.shared.calls.stage.StatusLine.CLOCK -> {
+            val time = ai.ciris.mobile.shared.calls.stage.clockText(startedMs?.let { (kotlinx.datetime.Clock.System.now().toEpochMilliseconds() - it) / 1000 } ?: 0)
+            StageStatus("txt_call_clock", if (others < 2) time else time + " · " + localizedString("mobile.community_chat_room", "count", (others + 1).toString()), time)
+        }
+    }
+}
+
+/** A notice in words, with its act. Every person in it is named. */
+@Composable
+private fun noticeOf(
+    n: ai.ciris.mobile.shared.calls.stage.Notice,
+    s: ai.ciris.mobile.shared.calls.CallState.InCall,
+    call: ai.ciris.mobile.shared.viewmodels.CallViewModel,
+    named: (String) -> String,
+    more: () -> Unit,
+): StageNotice {
+    val who = n.who?.let(named) ?: localizedString("mobile.call_someone")
+    val again = localizedString("mobile.call_try_again")
+    val refusals by ai.ciris.mobile.shared.calls.media.SuppliedMedia.shared.refusals.collectAsState()
+    return when (n.kind) {
+        ai.ciris.mobile.shared.calls.stage.NoticeKind.STRANDED -> StageNotice(
+            "txt_call_stranded", localizedString("mobile.call_cannot_reach_others"),
+            act = StageAct("btn_call_rejoin_stranded", localizedString("mobile.call_rejoin")) { call.rejoinInCall("stranded") },
+        )
+        ai.ciris.mobile.shared.calls.stage.NoticeKind.PATH_FAILED -> {
+            val f = s.pathFailures.getValue(n.who.orEmpty())
+            val t = ai.ciris.mobile.shared.calls.MediaPathText
+            val head = t.headline(f, f.person?.let(named) ?: who)
+            StageNotice(
+                "row_call_path.${f.member}", localizedString(head.key, head.params), f.cause,
+                act = if (t.offersRetry(f)) StageAct("row_call_path__act.${f.member}", localizedString("mobile.call_path_try_again")) { call.rejoinInCall("path") }
+                else StageAct("btn_call_path_details", localizedString("mobile.call_path_details"), more),
+            )
+        }
+        ai.ciris.mobile.shared.calls.stage.NoticeKind.MICROPHONE -> {
+            // A microphone that is there and did not start is said as that (CIRISClient#633). Why it did not is never guessed.
+            val failed by call.microphoneFailed.collectAsState()
+            StageNotice(
+                "txt_call_audio_unavailable",
+                localizedString(if (failed) "mobile.call_microphone_not_started" else "mobile.call_audio_unavailable_here"),
+                refusals[ai.ciris.mobile.shared.calls.media.SuppliedKind.MICROPHONE] ?: if (failed) "not_started" else null,
+                act = if (call.audioRetryable) StageAct("btn_call_microphone_retry", again) { call.retryMicrophone() } else null,
+            )
+        }
+        ai.ciris.mobile.shared.calls.stage.NoticeKind.CAMERA -> {
+            val why by call.cameraFailure.collectAsState()
+            StageNotice(
+                "txt_call_video_unavailable",
+                localizedString(
+                    when (why) {
+                        ai.ciris.mobile.shared.calls.media.MediaOpenFailure.IN_USE -> "mobile.call_camera_in_use"
+                        ai.ciris.mobile.shared.calls.media.MediaOpenFailure.NOT_STARTED -> "mobile.call_camera_not_started"
+                        null -> "mobile.call_video_unavailable_here"
+                    }
+                ),
+                refusals[ai.ciris.mobile.shared.calls.media.SuppliedKind.CAMERA] ?: why?.wire,
+                act = StageAct("btn_call_camera_retry", again) { call.retryCamera() },
+            )
+        }
+        ai.ciris.mobile.shared.calls.stage.NoticeKind.NEW_CALL_WANTED -> StageNotice("txt_call_new_call_wanted", localizedString("mobile.call_new_call_wanted"))
+        ai.ciris.mobile.shared.calls.stage.NoticeKind.TALKING_MUTED -> StageNotice(
+            "txt_call_talking_muted", localizedString("mobile.call_talking_muted"),
+            act = StageAct("btn_call_unmute", localizedString("mobile.call_unmute")) { call.setMuted(false) },
+        )
+        ai.ciris.mobile.shared.calls.stage.NoticeKind.SHARE_REFUSED -> StageNotice("txt_call_share_refused", localizedString(n.detail.orEmpty()), n.detail)
+        ai.ciris.mobile.shared.calls.stage.NoticeKind.SHARE_NOT_KNOWN -> StageNotice("txt_call_share_not_known", localizedString("mobile.call_share_not_known"))
+        ai.ciris.mobile.shared.calls.stage.NoticeKind.SHARE_STOP_UNCONFIRMED -> StageNotice("txt_call_share_stop_unconfirmed", localizedString("mobile.call_share_stop_unconfirmed"))
+        ai.ciris.mobile.shared.calls.stage.NoticeKind.H264_NEEDED -> StageNotice(
+            "txt_call_h264_needed", localizedString("mobile.call_h264_needed"),
+            act = StageAct("btn_call_h264_show", localizedString("nav.destination.more"), more),
+        )
+        ai.ciris.mobile.shared.calls.stage.NoticeKind.AUDIO_ONLY -> StageNotice("call_audio_only", localizedString("mobile.call_audio_only"))
+        ai.ciris.mobile.shared.calls.stage.NoticeKind.VIDEO_LIMITED ->
+            StageNotice("txt_call_video_limited", localizedString(ai.ciris.mobile.shared.calls.CallSession.VIDEO_TWO_PEOPLE_ONLY), n.detail ?: "")
+        ai.ciris.mobile.shared.calls.stage.NoticeKind.OWN_WITHHELD -> StageNotice("txt_call_own_withheld", localizedString("mobile.call_own_withheld"))
+        ai.ciris.mobile.shared.calls.stage.NoticeKind.MUST_UPDATE -> StageNotice("txt_call_must_update.${n.who}", localizedString("mobile.call_member_must_update", "name", who))
+        ai.ciris.mobile.shared.calls.stage.NoticeKind.IN_OTHER_CALL -> StageNotice("txt_call_in_other_call.${n.who}", localizedString("mobile.call_rung_busy", "who", who))
+        ai.ciris.mobile.shared.calls.stage.NoticeKind.MEMBER_WAITS -> StageNotice("txt_call_member_waits.${n.who}", localizedString("mobile.call_member_waits", "name", who))
+        ai.ciris.mobile.shared.calls.stage.NoticeKind.MEMBERS_WAIT -> StageNotice("txt_call_members_wait", localizedString("mobile.call_members_wait"))
+        ai.ciris.mobile.shared.calls.stage.NoticeKind.PAUSED -> StageNotice("txt_call_tile_paused_" + n.who, who + " · " + localizedString(n.detail.orEmpty()), n.detail)
+        ai.ciris.mobile.shared.calls.stage.NoticeKind.PATH_RESTORED -> {
+            val r = s.pathRestored.getValue(n.who.orEmpty())
+            val line = ai.ciris.mobile.shared.calls.MediaPathText.restored(
+                r, r.person?.let(named) ?: who, r.through?.let { r.throughPerson?.let(named) ?: named(it) } ?: localizedString("mobile.call_path_relayer_unnamed"),
+            )
+            StageNotice("row_call_path_restored.${n.who}", localizedString(line.key, line.params), r.via ?: "")
+        }
+        ai.ciris.mobile.shared.calls.stage.NoticeKind.DEPARTED -> {
+            val why = s.departed.getValue(n.who.orEmpty())
+            StageNotice("row_call_departed_${n.who}", localizedString(memberLeftKey(why), "who", who), why.wire)
+        }
+    }
+}
+
+/** Everyone in the call: who they are, what they send, and a tap that gives them the large place. A search from ten on. */
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.PeopleList(
+    view: StageView,
+    tiles: Map<String, ai.ciris.mobile.shared.calls.Attendee>,
+    s: ai.ciris.mobile.shared.calls.CallState.InCall,
+    name: (String?) -> String,
+    acts: StageActs,
+) {
+    var find by remember { mutableStateOf("") }
+    if (view.others.size >= 10) {
+        ai.ciris.mobile.shared.ui.primitives.CirisTextField(
+            tag = "input_call_find", value = find, onValueChange = { find = it }, placeholder = localizedString("mobile.call_people_find"),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+    }
+    val shown = view.others.filter { find.isBlank() || it.name.contains(find.trim(), ignoreCase = true) }
+    androidx.compose.foundation.lazy.LazyColumn(
+        state = ai.ciris.mobile.shared.platform.rememberTestableLazyListState("call_people"),
+        modifier = Modifier.fillMaxWidth().weight(1f),
+    ) {
+        items(shown.size, key = { shown[it].id }) { i ->
+            val f = shown[i]
+            val a = tiles[f.id]
+            val says = when {
+                f.says != null -> f.says
+                a?.sendingVideo == true -> localizedString("mobile.call_tile_video")
+                f.speaking -> localizedString("mobile.call_tile_audio")
+                else -> localizedString("mobile.call_tile_quiet")
+            }
+            val on = view.pinned == f.id
+            Row(
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth().testableClickable("btn_call_pin_person.${f.id}", if (on) "on" else "") { acts.pin(if (on) null else f.id) }
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            ) {
+                ai.ciris.mobile.shared.ui.primitives.InitialsCircle(f.id, f.name, 36.dp)
+                Column(Modifier.weight(1f).testable("row_call_person.${f.id}", says)) {
+                    Text(f.name)
+                    Text(says, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (on) Text(localizedString("mobile.call_pinned"), style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        // Who was rung and is not here, and what came of it.
+        val absent = s.rung.filterKeys { it !in tiles }.toList().sortedBy { it.first }.filter { rungKey(it.second) != null }
+        items(absent.size, key = { "rung-" + absent[it].first }) { i ->
+            val (who, how) = absent[i]
+            Text(
+                localizedString(rungKey(how).orEmpty(), "who", name(who)),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp).testable("row_call_rung_$who", how.wire ?: "other"),
+            )
+        }
+    }
+}
+
+/** What is an option or a detail and not the state of the call now: the other notices, how the stage is arranged, relaying, the codec, saving. */
+@Composable
+private fun MorePanel(
+    call: ai.ciris.mobile.shared.viewmodels.CallViewModel,
+    s: ai.ciris.mobile.shared.calls.CallState.InCall,
+    view: StageView,
+    acts: StageActs,
+    share: ShareActs,
+    named: (String) -> String,
+) {
+    view.notices.drop(1).forEach { n ->
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(n.text, modifier = Modifier.testable(n.tag, n.value))
+            n.act?.takeIf { it.tag != "btn_call_h264_show" && it.tag != "btn_call_path_details" }?.let { a ->
+                OutlinedButton(onClick = a.run, modifier = Modifier.testableClickable(a.tag) { a.run() }) { Text(a.label) }
+            }
+        }
+    }
+    if (view.others.isNotEmpty()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testable("opt_call_layout", view.arrangement.name.lowercase())) {
+            listOf(
+                ai.ciris.mobile.shared.calls.stage.Arrangement.EVERYONE to "mobile.call_layout_everyone",
+                ai.ciris.mobile.shared.calls.stage.Arrangement.FOCUS to "mobile.call_layout_focus",
+            ).forEach { (a, key) ->
+                androidx.compose.material3.FilterChip(
+                    selected = view.arrangement == a, onClick = { acts.arrange(a) }, label = { Text(localizedString(key)) },
+                    modifier = Modifier.testableClickable("opt_call_layout.${a.name.lowercase()}") { acts.arrange(a) },
+                )
+            }
+        }
+    }
+    // On a phone Share is here; on a wide window it is a control.
+    if (view.compact && view.sharing == null && view.canShare) {
+        OutlinedButton(onClick = acts.share, modifier = Modifier.testableClickable("btn_call_share") { acts.share() }) { Text(localizedString("mobile.call_share")) }
+    }
+    if (s.videoAllowed && !share.offered) {
+        Text(
+            localizedString("mobile.call_share_unavailable_here"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testable("txt_call_share_unavailable_here", share.refusal),
+        )
+    }
+    if (!s.relaySeat) RelayRow(call, s)
+    remember { ai.ciris.mobile.shared.calls.media.h264Download() }?.let { H264Control(it) }
+    // Saving is the person's own stream only, and it waits on CIRISPersist#1067: said, with no button that cannot act.
     Text(
         localizedString("mobile.call_save_unavailable"),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.testable("txt_call_save_unavailable"),
     )
-}
-
-/** The call once joined: who is here, what they send, and the controls. */
-@Composable
-private fun LiveCall(
-    call: ai.ciris.mobile.shared.viewmodels.CallViewModel,
-    nameOf: (String) -> String?,
-    onBack: () -> Unit,
-) {
-    val state by call.state.collectAsState()
-    val muted by call.muted.collectAsState()
-    // A phone app going to the background leaves the call, from any screen; a desktop window
-    // does not: the app holds that rule where it holds the call (CIRISApp.kt,
-    // ActiveCalls.backgrounded; CSD-134 §2, §2.3; CIRISClient#584).
-    when (val s = state) {
-        ai.ciris.mobile.shared.calls.CallState.Idle,
-        ai.ciris.mobile.shared.calls.CallState.Joining -> Text(
-            localizedString("mobile.call_joining"),
-            modifier = Modifier.testable("state_call_connecting"),
-        )
-        is ai.ciris.mobile.shared.calls.CallState.Refused -> Text(
-            if (s.reasonId == ai.ciris.mobile.shared.calls.CallSession.CALL_FULL) fullText(s.maxPeople) else localizedString(s.reasonId),
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.testable("state_call_refused", s.reasonId),
-        )
-        is ai.ciris.mobile.shared.calls.CallState.Left -> {
-            if (s.reason != ai.ciris.mobile.shared.calls.LeaveReason.NO_ANSWER) s.noAnswer?.let { NoAnswerLine(it) }
-            // The node's own reason for the end, where it has a sentence (CSD-134 §2.7); else the
-            // end as `ended` words it. The tag's value is the reason's last word either way.
-            val endId = s.endId
-            Text(
-                when {
-                    s.reason == ai.ciris.mobile.shared.calls.LeaveReason.FULL -> fullText(s.maxPeople)
-                    endId != null -> localizedString(endId)
-                    else -> localizedString(youLeftKey(s.reason))
-                },
-                modifier = Modifier.testable("state_call_left", endId?.substringAfterLast('.') ?: s.reason.wire),
-            )
-            // This device is out of the call (its socket is closed); only the node's record may lag.
-            val unconfirmed by call.leaveUnconfirmed.collectAsState()
-            if (unconfirmed) {
-                Text(
-                    localizedString("mobile.call_left_unconfirmed"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("txt_call_left_unconfirmed"),
-                )
-            }
-            // Removed from the room, a setting that refuses calls, or an expired room: not
-            // something a tap undoes.
-            if (s.reason !in NO_REJOIN) {
-                Button(
-                    onClick = { call.rejoin() },
-                    modifier = Modifier.testableClickable("btn_call_rejoin") { call.rejoin() },
-                ) { Text(localizedString("mobile.call_rejoin")) }
-            }
-        }
-        is ai.ciris.mobile.shared.calls.CallState.InCall -> {
-            // F7: everything in the call is keyed by the room key on 0.6; a name comes
-            // from the fed-ID the node sent for it, never from the room key itself.
-            val nameByKey = nameOf
-            @Suppress("NAME_SHADOWING")
-            // The contact's name, else the short key, as the chat names a sender.
-            val nameOf: (String) -> String? = { k -> ai.ciris.mobile.shared.calls.callName(k, s.names, nameByKey) }
-            // The node said it has a link to no one in the call, and none has come up since (CSD-134
-            // §2.4). Not while this device waits to be let in, and gone with the next link or media:
-            // a line that stayed over a working call had both people press Rejoin (CIRISClient#633).
-            if (s.stranded) {
-                Text(
-                    localizedString("mobile.call_cannot_reach_others"),
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.testable("txt_call_stranded"),
-                )
-                Button(
-                    onClick = { call.rejoinInCall("stranded") },
-                    modifier = Modifier.testableClickable("btn_call_rejoin_stranded") { call.rejoinInCall("stranded") },
-                ) { Text(localizedString("mobile.call_rejoin")) }
-            }
-            // What a node with per-device calls says while the call goes on (CSD-134 §2.7). Each is a
-            // line and nothing else: none ends the call, and none has a button.
-            if (s.newCallWanted) {
-                Text(
-                    localizedString("mobile.call_new_call_wanted"),
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.testable("txt_call_new_call_wanted"),
-                )
-            }
-            if (s.ownMediaWithheld) {
-                Text(
-                    localizedString("mobile.call_own_withheld"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("txt_call_own_withheld"),
-                )
-            }
-            MemberNotices(s, nameByKey)
-            val audioUnavailable by call.audioUnavailable.collectAsState()
-            // In test mode a supplied file that was refused is the reason, carried in the tag.
-            val suppliedRefusals by ai.ciris.mobile.shared.calls.media.SuppliedMedia.shared.refusals.collectAsState()
-            if (audioUnavailable) {
-                // A microphone that is there and did not start is said as that, with a way to try
-                // again (CIRISClient#633). Why it did not is never guessed: no platform says.
-                val microphoneFailed by call.microphoneFailed.collectAsState()
-                Text(
-                    localizedString(
-                        if (microphoneFailed) "mobile.call_microphone_not_started" else "mobile.call_audio_unavailable_here",
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable(
-                        "txt_call_audio_unavailable",
-                        suppliedRefusals[ai.ciris.mobile.shared.calls.media.SuppliedKind.MICROPHONE]
-                            ?: if (microphoneFailed) "not_started" else null,
-                    ),
-                )
-                if (call.audioRetryable) {
-                    OutlinedButton(
-                        onClick = { call.retryMicrophone() },
-                        modifier = Modifier.testableClickable("btn_call_microphone_retry") { call.retryMicrophone() },
-                    ) { Text(localizedString("mobile.call_try_again")) }
-                }
-            }
-            if (!s.videoAllowed) {
-                Text(
-                    localizedString(ai.ciris.mobile.shared.calls.CallSession.VIDEO_TWO_PEOPLE_ONLY),
-                    modifier = Modifier.testable("txt_call_video_limited", s.videoMaxPeople?.toString() ?: ""),
-                )
-            }
-            val videoUnavailable by call.videoUnavailable.collectAsState()
-            if (videoUnavailable) {
-                // The camera is there and did not start: said as that, and as "another program is
-                // using it" only where the platform's own error is that (CIRISClient#633). With no
-                // reason from the platform the general line stays. Try again asks the device again.
-                val cameraFailure by call.cameraFailure.collectAsState()
-                Text(
-                    localizedString(
-                        when (cameraFailure) {
-                            ai.ciris.mobile.shared.calls.media.MediaOpenFailure.IN_USE -> "mobile.call_camera_in_use"
-                            ai.ciris.mobile.shared.calls.media.MediaOpenFailure.NOT_STARTED -> "mobile.call_camera_not_started"
-                            null -> "mobile.call_video_unavailable_here"
-                        },
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable(
-                        "txt_call_video_unavailable",
-                        suppliedRefusals[ai.ciris.mobile.shared.calls.media.SuppliedKind.CAMERA] ?: cameraFailure?.wire,
-                    ),
-                )
-                OutlinedButton(
-                    onClick = { call.retryCamera() },
-                    modifier = Modifier.testableClickable("btn_call_camera_retry") { call.retryCamera() },
-                ) { Text(localizedString("mobile.call_try_again")) }
-            }
-            // Until the node says ready nothing goes out: say so, rather than look like a
-            // call that is up and silent (CSD-134; Eric's call of 2026-11-26).
-            // Not ready after a while, and the node has said nothing about why: the call has
-            // failed so far, and the person is told, not left looking at a call that seems up.
-            var slow by remember(s.callId) { mutableStateOf(false) }
-            androidx.compose.runtime.LaunchedEffect(s.callId, s.ready) {
-                slow = false
-                if (!s.ready) { kotlinx.coroutines.delay(CONNECT_PATIENCE_MS); slow = true }
-            }
-            // A call still ringing someone has not failed to reach them: the ring says where it is.
-            // Nor has a call the room was only told of, or not told of at all: nobody is
-            // expected yet, and "Waiting for others to join" says so.
-            val ringing = s.rung.values.any { it == ai.ciris.mobile.shared.calls.RungState.RINGING } && s.noAnswer == null
-            val waitingOnPeople = ringing ||
-                s.rung.values.any { it == ai.ciris.mobile.shared.calls.RungState.NOTIFIED } ||
-                s.alert == ai.ciris.mobile.shared.calls.CallAlert.OPEN
-            if (s.waiting) {
-                // In the call and not let into it yet: the node says when it is (`call_started`).
-                // This is the reason nothing is connected, so it is said in place of "Connecting".
-                Text(
-                    localizedString("mobile.call_waiting"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("txt_call_waiting"),
-                )
-            } else if (!s.ready && !(waitingOnPeople && s.attendees.isEmpty())) {
-                val notReached = slow && s.pathFailures.isEmpty()
-                Text(
-                    localizedString(if (notReached) "mobile.call_not_reached" else "mobile.call_connecting"),
-                    color = if (notReached) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable(if (notReached) "txt_call_not_reached" else "txt_call_connecting"),
-                )
-            }
-            // The person's own camera, from the moment it opens: they see what the others will.
-            val self by call.selfPicture.collectAsState()
-            self?.let { picture ->
-                Column(modifier = Modifier.testable("media_call_self")) {
-                    androidx.compose.foundation.Image(
-                        bitmap = picture,
-                        contentDescription = localizedString("mobile.call_you"),
-                        modifier = Modifier.fillMaxWidth(0.35f).aspectRatio(picture.width.toFloat() / picture.height),
-                    )
-                    Text(localizedString("mobile.call_you"), style = MaterialTheme.typography.bodySmall)
-                }
-            }
-            // One picture per stream: a member's camera and their screen are two tiles.
-            val pictures by call.pictures.collectAsState()
-            pictures.forEach { (stream, picture) ->
-                val isShare = stream in s.shares
-                val owner = (s.shares[stream]?.person ?: s.attendees[picture.publisher]?.person ?: s.personKeyOf(picture.publisher))
-                    ?.let { nameOf(it) } ?: localizedString("mobile.call_someone")
-                Column(modifier = Modifier.testable("media_call_video_$stream", picture.publisher)) {
-                    androidx.compose.foundation.Image(
-                        bitmap = picture.image,
-                        contentDescription = if (isShare) {
-                            localizedString("mobile.call_someones_screen", "who", owner)
-                        } else owner,
-                        modifier = Modifier.fillMaxWidth().aspectRatio(picture.image.width.toFloat() / picture.image.height),
-                    )
-                    if (isShare) Text(localizedString("mobile.call_someones_screen", "who", owner))
-                }
-            }
-            val tiles = ai.ciris.mobile.shared.calls.CallSession.tilesFor(s)
-            if (tiles.isEmpty()) {
-                Text(localizedString("mobile.call_alone"), modifier = Modifier.testable("state_call_alone"))
-            }
-            RungLines(s, nameOf)
-            // Re-read the measurements twice a second, so the tiles (and the runner) see sound arrive.
-            var tick by remember { mutableStateOf(0) }
-            androidx.compose.runtime.LaunchedEffect(Unit) {
-                while (true) { kotlinx.coroutines.delay(500); tick++ }
-            }
-            // People whose link dropped and has not come back (`leg_down`, cause `link_closed`).
-            val reconnecting = ai.ciris.mobile.shared.calls.CallSession.reconnectingPeople(s)
-            Column(modifier = Modifier.testable("card_call_tiles", tiles.size.toString())) {
-                tiles.forEach { a ->
-                    val heard = call.heard(a.member).also { tick }
-                    val who = (a.person ?: s.personKeyOf(a.member))?.let { nameOf(it) ?: localizedString("mobile.call_someone") }
-                        ?: localizedString("mobile.call_someone")
-                    val tag = "row_call_tile_" + a.member
-                    Text(
-                        who + " · " + localizedString(
-                            when {
-                                a.sendingVideo -> "mobile.call_tile_video"
-                                a.sendingAudio || (heard?.frames ?: 0) > 0 -> "mobile.call_tile_audio"
-                                else -> "mobile.call_tile_quiet"
-                            }
-                        ),
-                        modifier = Modifier.testable(
-                            tag,
-                            "frames=${heard?.frames ?: 0} hz=${heard?.hz?.let { kotlin.math.round(it).toInt() } ?: 0} " +
-                                "audio=${a.sendingAudio} video=${a.sendingVideo} paused=${a.videoPaused ?: ""}",
-                        ),
-                    )
-                    // The node's reason this person's video stopped reaching this device, by id.
-                    a.videoPaused?.takeIf { it.isNotEmpty() }?.let { reason ->
-                        Text(
-                            localizedString(reason),
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.testable("txt_call_tile_paused_" + a.member, reason),
-                        )
-                    }
-                    // The link to this person dropped; the device is trying again. They are still
-                    // in the call: the line goes when the link is back, or when they leave.
-                    if ((a.person ?: a.member) in reconnecting || a.member in reconnecting) {
-                        val member = a.member
-                        Text(
-                            localizedString("mobile.call_tile_reconnecting"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testable("txt_call_tile_reconnecting.$member", "link_closed"),
-                        )
-                    }
-                }
-            }
-            // CSD-134 §2.1: a member this device could not reach directly, and why. They
-            // stay in the call; a restore clears the panel.
-            // The node names the owner when it can (CIRISServer 0.5.254); else the attendee map does.
-            fun personOf(member: String, sent: String? = null) =
-                (sent ?: s.attendees[member]?.person)?.let { nameOf(it) }
-            s.pathFailures.values.sortedBy { it.member }.forEach { f ->
-                MediaPathPanel(
-                    failure = f,
-                    person = personOf(f.member, f.person) ?: localizedString("mobile.call_path_unnamed"),
-                    onRetry = { call.rejoinInCall("path") },
-                )
-            }
-            s.pathRestored.filterKeys { it !in s.pathFailures }.entries.sortedBy { it.key }.forEach { (member, r) ->
-                val line = ai.ciris.mobile.shared.calls.MediaPathText.restored(
-                    r,
-                    personOf(member, r.person) ?: localizedString("mobile.call_path_unnamed"),
-                    r.through?.let { personOf(it, r.throughPerson) } ?: localizedString("mobile.call_path_relayer_unnamed"),
-                )
-                Text(
-                    localizedString(line.key, line.params),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("row_call_path_restored.$member", r.via ?: ""),
-                )
-            }
-            if (!s.relaySeat) RelayRow(call, s)
-            // Share screen is not here: the screen holds it above the call's controls, in view
-            // whenever the call is (CIRISClient#370). Sharing is video: in a call that carries
-            // none, the line above says why there is no button.
-            s.departed.forEach { (member, reason) ->
-                Text(
-                    localizedString(memberLeftKey(reason)),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("row_call_departed_$member", reason.wire),
-                )
-            }
-        }
-    }
-}
-
-/**
- * Camera, mute and Leave, in the screen's bottom bar while in a call: always on screen,
- * however long the call's content grows (the two-node ring run found Leave scrolled
- * out of reach behind extra tiles).
- */
-@Composable
-private fun CallControls(
-    call: ai.ciris.mobile.shared.viewmodels.CallViewModel,
-    onBack: () -> Unit,
-    /** Whether the room's chat is showing; null where the call has no chat to show. */
-    chatOpen: Boolean? = null,
-    onChat: () -> Unit = {},
-) {
-    val muted by call.muted.collectAsState()
-    val videoUnavailable by call.videoUnavailable.collectAsState()
-    val cameraOff by call.cameraOff.collectAsState()
-    androidx.compose.material3.Surface(tonalElevation = 3.dp) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testable("card_call_controls"),
-        ) {
-            if (!videoUnavailable) {
-                OutlinedButton(
-                    onClick = { call.setCameraOff(!cameraOff) },
-                    modifier = Modifier.weight(1f).testableClickable("btn_call_camera") { call.setCameraOff(!cameraOff) },
-                ) { Text(localizedString(if (cameraOff) "mobile.call_camera_on" else "mobile.call_camera_off")) }
-            }
-            OutlinedButton(
-                onClick = { call.setMuted(!muted) },
-                modifier = Modifier.weight(1f).testableClickable("btn_call_mute") { call.setMuted(!muted) },
-            ) { Text(localizedString(if (muted) "mobile.call_unmute" else "mobile.call_mute")) }
-            if (chatOpen != null) {
-                OutlinedButton(
-                    onClick = onChat,
-                    modifier = Modifier.weight(1f).testableClickable("btn_call_chat") { onChat() },
-                    // "Hide chat", not "Close": on a phone "Close" beside Leave read as closing the call (#370).
-                ) { Text(localizedString(if (chatOpen) "mobile.call_chat_hide" else "mobile.call_chat")) }
-            }
-            Button(
-                onClick = { call.leave(); onBack() },
-                modifier = Modifier.weight(1f).testableClickable("btn_call_leave") { call.leave(); onBack() },
-            ) { Text(localizedString("mobile.call_leave")) }
-        }
-    }
+    s.pathFailures.values.sortedBy { it.member }.forEach { f -> MediaPathDetails(f, f.person?.let(named) ?: named(f.member)) }
 }
 
 /** How long "Connecting…" may last before the screen says the call has reached no one. */
@@ -877,92 +971,26 @@ private fun RelayRow(call: ai.ciris.mobile.shared.viewmodels.CallViewModel, s: a
     }
 }
 
-/**
- * Share a screen or a window (CSD-134). Desktop lists its own choices; phones and
- * the browser show the system's picker. While sharing, the screen says what is
- * shared, including that a whole screen shows this call too.
- */
+/** Sharing a screen or a window (CSD-134): a desktop lists its own choices; phones and the browser show the system's picker. */
+private class ShareActs(
+    val offered: Boolean,
+    /** Test mode: the supplied screen clip was refused, and why. */
+    val refusal: String?,
+    val kind: ai.ciris.mobile.shared.calls.media.VideoKind?,
+    val choices: () -> List<ai.ciris.mobile.shared.calls.media.ShareChoice>,
+    val start: (ai.ciris.mobile.shared.calls.media.ShareChoice?) -> Unit,
+)
+
 @Composable
-private fun ShareControls(call: ai.ciris.mobile.shared.viewmodels.CallViewModel) {
+private fun rememberShare(call: ai.ciris.mobile.shared.viewmodels.CallViewModel): ShareActs {
     val platformPicker = ai.ciris.mobile.shared.calls.media.rememberSharePicker()
     // Test mode only: a supplied screen clip is one more choice, so a runner shares without the OS picker.
     val picker = remember(platformPicker) { platformPicker.withSuppliedMedia() }
-    val suppliedRefusals by ai.ciris.mobile.shared.calls.media.SuppliedMedia.shared.refusals.collectAsState()
-    val share by call.shareState.collectAsState()
-    var choosing by remember { mutableStateOf(false) }
-    var sharedKind by remember { mutableStateOf<ai.ciris.mobile.shared.calls.media.VideoKind?>(null) }
-    when (val st = share) {
-        is ai.ciris.mobile.shared.calls.CallShare.State.Sharing -> {
-            Text(
-                localizedString(
-                    if (sharedKind == ai.ciris.mobile.shared.calls.media.VideoKind.WINDOW) "mobile.call_sharing_window"
-                    else "mobile.call_sharing_screen"
-                ),
-                modifier = Modifier.testable("txt_call_sharing", sharedKind?.name?.lowercase() ?: "screen"),
-            )
-            OutlinedButton(
-                onClick = { call.stopShare() },
-                modifier = Modifier.testableClickable("btn_call_share_stop") { call.stopShare() },
-            ) { Text(localizedString("mobile.call_share_stop")) }
-        }
-        is ai.ciris.mobile.shared.calls.CallShare.State.Starting -> Text(localizedString("mobile.call_share_starting"))
-        else -> {
-            val stopUnconfirmed by call.shareStopUnconfirmed.collectAsState()
-            if (st is ai.ciris.mobile.shared.calls.CallShare.State.Stopped && stopUnconfirmed) {
-                Text(
-                    localizedString("mobile.call_share_stop_unconfirmed"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("txt_call_share_stop_unconfirmed"),
-                )
-            }
-            if (st is ai.ciris.mobile.shared.calls.CallShare.State.NotKnown) {
-                Text(
-                    localizedString("mobile.call_share_not_known"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("txt_call_share_not_known"),
-                )
-            }
-            if (st is ai.ciris.mobile.shared.calls.CallShare.State.Refused) {
-                Text(
-                    localizedString(st.reasonId),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("txt_call_share_refused", st.reasonId),
-                )
-            }
-            val start: (ai.ciris.mobile.shared.calls.media.ShareChoice?) -> Unit = { choice ->
-                choosing = false
-                picker.pick(choice) { source ->
-                    if (source != null) {
-                        sharedKind = source.kind
-                        call.startShare(source)
-                    }
-                }
-            }
-            val screenRefused = suppliedRefusals[ai.ciris.mobile.shared.calls.media.SuppliedKind.SCREEN]
-            if (picker.unavailable != null || screenRefused != null) {
-                // A supplied screen clip that was refused: sharing cannot go on as asked, and the tag says why.
-                Text(
-                    localizedString("mobile.call_share_unavailable_here"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("txt_call_share_unavailable_here", screenRefused),
-                )
-            } else {
-                OutlinedButton(
-                    onClick = { if (picker.choices().isEmpty()) start(null) else choosing = true },
-                    modifier = Modifier.testableClickable("btn_call_share") {
-                        if (picker.choices().isEmpty()) start(null) else choosing = true
-                    },
-                ) { Text(localizedString("mobile.call_share")) }
-                if (choosing) {
-                    picker.choices().forEach { c ->
-                        OutlinedButton(
-                            onClick = { start(c) },
-                            modifier = Modifier.fillMaxWidth().testableClickable("btn_call_share_pick_${c.id}") { start(c) },
-                        ) { Text(c.title) }
-                    }
-                }
-            }
-        }
+    val refusals by ai.ciris.mobile.shared.calls.media.SuppliedMedia.shared.refusals.collectAsState()
+    var kind by remember { mutableStateOf<ai.ciris.mobile.shared.calls.media.VideoKind?>(null) }
+    val refused = refusals[ai.ciris.mobile.shared.calls.media.SuppliedKind.SCREEN]
+    return ShareActs(picker.unavailable == null && refused == null, refused, kind, { picker.choices() }) { choice ->
+        picker.pick(choice) { source -> if (source != null) { kind = source.kind; call.startShare(source) } }
     }
 }
 
@@ -973,133 +1001,48 @@ private fun ShareControls(call: ai.ciris.mobile.shared.viewmodels.CallViewModel)
  * where edge says trying again could help.
  */
 @Composable
-private fun MediaPathPanel(
-    failure: ai.ciris.mobile.shared.calls.MediaPathFailure,
-    person: String,
-    onRetry: () -> Unit,
-) {
+private fun MediaPathDetails(failure: ai.ciris.mobile.shared.calls.MediaPathFailure, person: String) {
     val t = ai.ciris.mobile.shared.calls.MediaPathText
-    val m = failure.member
-    var open by remember(m) { mutableStateOf(false) }
-    Column(
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier.fillMaxWidth().testable("row_call_path.$m", failure.cause),
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
         val head = t.headline(failure, person)
         Text(localizedString(head.key, head.params), color = MaterialTheme.colorScheme.error)
         val mine = localizedString(t.natKey(failure.localNat?.legacyClass))
         val theirs = failure.peerNat?.let { localizedString(t.natKey(it.legacyClass)) }
         listOfNotNull(t.relay(failure), t.networks(failure, person, mine, theirs), t.portOpen(failure), t.advice(failure, person))
             .forEach { line -> Text(localizedString(line.key, line.params), style = MaterialTheme.typography.bodySmall) }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (t.offersRetry(failure)) {
-                OutlinedButton(
-                    onClick = onRetry,
-                    modifier = Modifier.testableClickable("row_call_path__act.$m") { onRetry() },
-                ) { Text(localizedString("mobile.call_path_try_again")) }
-            }
-            androidx.compose.material3.TextButton(onClick = { open = !open }) {
-                Text(localizedString(if (open) "mobile.call_path_details_hide" else "mobile.call_path_details"))
-            }
-        }
-        if (open) {
-            t.details(failure).forEach { d ->
-                Text(
-                    d,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        t.details(failure).forEach { d ->
+            Text(
+                d,
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
 
-/**
- * People of the room who are not in the call, and why, as a node with per-device calls says
- * it (CIRISServer 0.7.2; CSD-134 §2.7): they must update, they are in another call, they are
- * waiting to be let in. One line each, until they join. A person is named as a contact is
- * named, or as "Someone in this room": never by a key.
- */
-@Composable
-private fun MemberNotices(s: ai.ciris.mobile.shared.calls.CallState.InCall, contactName: (String) -> String?) {
-    @Composable
-    fun who(key: String): String = ai.ciris.mobile.shared.calls.callNameKnown(key, s.names) { k ->
-        contactName(k) ?: ai.ciris.mobile.shared.ceg.PersonNames.known(k)
-    } ?: localizedString("mobile.call_someone")
-    s.mustUpdate.sorted().forEach { m ->
-        Text(
-            localizedString("mobile.call_member_must_update", "name", who(m)),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testable("txt_call_must_update.$m"),
-        )
-    }
-    // The ring's own line already says "is in another call" for someone it found busy.
-    val saidBusy = s.rung.filterValues { it == ai.ciris.mobile.shared.calls.RungState.BUSY }.keys
-    s.inOtherCall.filterNot { it in saidBusy }.sorted().forEach { m ->
-        Text(
-            localizedString("mobile.call_rung_busy", "who", who(m)),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testable("txt_call_in_other_call.$m"),
-        )
-    }
-    s.waits.sorted().forEach { m ->
-        Text(
-            localizedString("mobile.call_member_waits", "name", who(m)),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testable("txt_call_member_waits.$m"),
-        )
-    }
-    if (s.othersWait) {
-        Text(
-            localizedString("mobile.call_members_wait"),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testable("txt_call_members_wait"),
-        )
-    }
+/** What came of ringing someone, as a sentence with {who}; null where their own tile says it. */
+private fun rungKey(state: ai.ciris.mobile.shared.calls.RungState): String? = when (state) {
+    ai.ciris.mobile.shared.calls.RungState.RINGING -> "mobile.call_rung_ringing"
+    ai.ciris.mobile.shared.calls.RungState.NOTIFIED -> "mobile.call_rung_notified"
+    ai.ciris.mobile.shared.calls.RungState.BUSY -> "mobile.call_rung_busy"
+    ai.ciris.mobile.shared.calls.RungState.DECLINED -> "mobile.call_rung_declined"
+    ai.ciris.mobile.shared.calls.RungState.UNREACHABLE -> "mobile.call_rung_unreachable"
+    ai.ciris.mobile.shared.calls.RungState.REFUSED -> "mobile.call_rung_refused"
+    ai.ciris.mobile.shared.calls.RungState.IN_CALL,
+    ai.ciris.mobile.shared.calls.RungState.OTHER -> null
 }
 
-/**
- * How the ring went for each person this call rang (CIRISServer 0.5.255), until they
- * join: their tile then speaks for them. Nothing is shown for someone already in the call.
- */
-@Composable
-private fun RungLines(s: ai.ciris.mobile.shared.calls.CallState.InCall, nameOf: (String) -> String?) {
-    // Someone is in the call when a leg to them is up or their node's media arrives, not
-    // because the attendance record still lists them (it keeps the last minute's).
-    val joined = (s.people?.filter { it.connected }?.map { it.person }.orEmpty() +
-        s.attendees.values.filter { it.streamId != null }.mapNotNull { it.person }).toSet()
-    s.rung.filterKeys { it !in joined }.toList().sortedBy { it.first }.forEach { (person, state) ->
-        val key = when (state) {
-            ai.ciris.mobile.shared.calls.RungState.RINGING -> "mobile.call_rung_ringing"
-            ai.ciris.mobile.shared.calls.RungState.NOTIFIED -> "mobile.call_rung_notified"
-            ai.ciris.mobile.shared.calls.RungState.BUSY -> "mobile.call_rung_busy"
-            ai.ciris.mobile.shared.calls.RungState.DECLINED -> "mobile.call_rung_declined"
-            ai.ciris.mobile.shared.calls.RungState.UNREACHABLE -> "mobile.call_rung_unreachable"
-            ai.ciris.mobile.shared.calls.RungState.REFUSED -> "mobile.call_rung_refused"
-            ai.ciris.mobile.shared.calls.RungState.IN_CALL,
-            ai.ciris.mobile.shared.calls.RungState.OTHER -> null
-        } ?: return@forEach
-        val who = nameOf(person) ?: localizedString("mobile.call_someone")
-        Text(
-            localizedString(key, "who", who),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testable("row_call_rung_$person", state.wire ?: "other"),
-        )
-    }
-    s.noAnswer?.let { NoAnswerLine(it) }
+private fun noAnswerKey(why: ai.ciris.mobile.shared.calls.NoAnswer): String = when (why) {
+    ai.ciris.mobile.shared.calls.NoAnswer.TIMEOUT -> "mobile.call_no_answer_timeout"
+    ai.ciris.mobile.shared.calls.NoAnswer.UNREACHABLE -> "mobile.call_no_answer_unreachable"
+    ai.ciris.mobile.shared.calls.NoAnswer.DECLINED -> "mobile.call_no_answer_declined"
 }
 
 @Composable
 private fun NoAnswerLine(why: ai.ciris.mobile.shared.calls.NoAnswer) {
     Text(
-        localizedString(
-            when (why) {
-                ai.ciris.mobile.shared.calls.NoAnswer.TIMEOUT -> "mobile.call_no_answer_timeout"
-                ai.ciris.mobile.shared.calls.NoAnswer.UNREACHABLE -> "mobile.call_no_answer_unreachable"
-                ai.ciris.mobile.shared.calls.NoAnswer.DECLINED -> "mobile.call_no_answer_declined"
-            }
-        ),
+        localizedString(noAnswerKey(why)),
         color = MaterialTheme.colorScheme.error,
         modifier = Modifier.testable("txt_call_no_answer", why.name.lowercase()),
     )
@@ -1148,9 +1091,6 @@ private val CALL_CHAT_WIDTH = 420.dp
 /** Beside only when the call keeps at least the chat's width plus room for a picture; narrower, the chat goes below. */
 private val CALL_BESIDE_MIN_WIDTH = 900.dp
 
-/** The most height the held Share screen block takes (a desktop's list of windows scrolls inside it). */
-private val CALL_SHARE_MAX_HEIGHT = 220.dp
-
 /** Where the room's chat sits on the call screen. There is no answer in which it covers the call. */
 internal enum class CallChatPlace { NONE, BESIDE, BELOW }
 
@@ -1164,4 +1104,29 @@ internal fun callChatPlace(chatShown: Boolean, compact: Boolean, widthDp: Float)
     !chatShown -> CallChatPlace.NONE
     !compact && widthDp >= CALL_BESIDE_MIN_WIDTH.value -> CallChatPlace.BESIDE
     else -> CallChatPlace.BELOW
+}
+
+/**
+ * The room's messages while its call is on screen, for the count on the Chat control (CSD-134 §2.8). The chat starts
+ * closed, and a closed chat reads nothing, so the room is entered and read here on the chat's own pace; opening the
+ * chat enters the same room again and changes nothing.
+ */
+@Composable
+internal fun messagesWhileInCall(
+    chat: ai.ciris.mobile.shared.viewmodels.UserChatViewModel,
+    communityId: String, label: String, memberCount: Int?,
+): List<Pair<String, Boolean>> {
+    androidx.compose.runtime.LaunchedEffect(communityId) {
+        val open = chat.community.value?.communityId
+        if (open != communityId) chat.enterRoom(communityId, label, memberCount)
+        val pace = ai.ciris.mobile.shared.platform.PollPace()
+        while (true) {
+            pace.pause(5_000)
+            chat.poll()?.join()
+        }
+    }
+    val community by chat.community.collectAsState()
+    val messages by chat.messages.collectAsState()
+    if (community?.communityId != communityId) return emptyList()
+    return messages.map { it.attestationId to it.mine }
 }

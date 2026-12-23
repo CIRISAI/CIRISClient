@@ -32,7 +32,7 @@ class StageTest {
     fun nobodyIsLostAndNobodyIsTwice() = walk { what, i, pages ->
         for (p in pages) assertEquals(p.drawn.size, p.drawn.map { it.id }.toSet().size, "$what: a tile twice on one page")
         val seen = pages.flatMap { it.drawn }.toSet()
-        assertTrue(StageItem.Self("me") in seen, "$what: oneself is nowhere")
+        assertTrue(StageItem.Self("me") in seen || pages.first().selfInCorner, "$what: oneself is nowhere")
         val people = seen.count { it is StageItem.Person }
         assertEquals(i.others.size, people + pages.first().more, "$what: people drawn and people counted")
     }

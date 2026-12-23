@@ -3220,6 +3220,11 @@ private fun CIRISAppSession(
                     onBack = { currentScreen = call.room },
                     call = callVm,
                     nameOf = { person -> contacts.firstOrNull { it.keyId == person }?.aliasOverride },
+                    // Someone added after the contacts were read (CSD-134 §2.8): read them again.
+                    onUnnamed = { contactsViewModel.refreshContacts() },
+                    messages = ai.ciris.mobile.shared.ui.screens.messagesWhileInCall(
+                        userChatViewModel, call.room.communityId, call.room.contactLabel, call.room.memberCount,
+                    ),
                     // The room's chat, messages and files, beside the call. Nothing here
                     // leaves the call screen: leaving it would end the call.
                     chat = { onClose ->

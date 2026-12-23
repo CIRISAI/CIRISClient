@@ -95,10 +95,10 @@ fun initialsOf(name: String): String {
 
 /** A person without a picture. The name stands beside it, so a screen reader hears it once. */
 @Composable
-fun InitialsCircle(key: String, name: String, size: Dp) {
+fun InitialsCircle(key: String, name: String, size: Dp, modifier: Modifier = Modifier) {
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.size(size).clip(CircleShape).background(OverPicture.colourOf(key)),
+        modifier = modifier.size(size).clip(CircleShape).background(OverPicture.colourOf(key)),
     ) {
         // The circle does not grow with the text size, so its letters do not either.
         val density = androidx.compose.ui.platform.LocalDensity.current
@@ -132,6 +132,8 @@ fun RoundControl(
     badge: Int = 0,
     badgeSays: String? = null,
     size: Dp = 52.dp,
+    /** What a screen reader hears where the word alone is short: "Share screen" for "Share". */
+    says: String? = null,
 ) {
     val fill = if (danger) OverPicture.leave else if (active) OverPicture.ink else OverPicture.control
     val paint = if (active && !danger) OverPicture.stage else OverPicture.ink
@@ -139,14 +141,15 @@ fun RoundControl(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp),
         modifier = modifier
-            .sizeIn(minWidth = 60.dp, minHeight = 48.dp).widthIn(max = 108.dp)
+            .sizeIn(minWidth = 52.dp, minHeight = 48.dp).widthIn(max = 116.dp)
             .clip(RoundedCornerShape(14.dp))
             .testableClickable(tag, value) { onClick() }
             .semantics(mergeDescendants = true) {
                 role = Role.Button
+                if (says != null) contentDescription = says
                 if (badge > 0 && badgeSays != null) stateDescription = badgeSays
             }
-            .padding(horizontal = 3.dp, vertical = 2.dp),
+            .padding(horizontal = 1.dp, vertical = 2.dp),
     ) {
         Box {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.size(size).clip(CircleShape).background(fill)) {
@@ -166,7 +169,7 @@ fun RoundControl(
         Text(
             label,
             color = OverPicture.ink,
-            style = CirisTheme.type.label.copy(fontSize = 12.sp, lineHeight = 15.sp),
+            style = CirisTheme.type.body.copy(fontSize = 12.sp, lineHeight = 15.sp),
             textAlign = TextAlign.Center,
         )
     }
@@ -208,24 +211,38 @@ fun NoticePlate(
     act: (@Composable () -> Unit)? = null,
     more: (@Composable () -> Unit)? = null,
 ) {
-    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-    androidx.compose.foundation.layout.FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier.widthIn(max = 560.dp).clip(RoundedCornerShape(14.dp)).background(OverPicture.stage.copy(alpha = 0.9f))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-    ) {
-        Text(
-            text,
-            color = OverPicture.ink,
-            style = CirisTheme.type.body,
-            modifier = Modifier.align(Alignment.CenterVertically).weight(1f, fill = false).widthIn(min = 160.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite },
-        )
-        act?.invoke()
-        more?.invoke()
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        // Beside the words where both fit in about two lines, under them where they do not.
+        val narrow = maxWidth < 480.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale
+        val plate = Modifier.widthIn(max = 720.dp).clip(RoundedCornerShape(14.dp)).background(OverPicture.tile)
+        if (narrow) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = plate.fillMaxWidth().testableVerticalScroll(name = "call_notice").padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                NoticeWords(text, Modifier)
+                if (act != null || more != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { act?.invoke(); more?.invoke() }
+            }
+        } else {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+                modifier = plate.padding(horizontal = 14.dp, vertical = 8.dp),
+            ) {
+                NoticeWords(text, Modifier.weight(1f, fill = false))
+                act?.invoke()
+                more?.invoke()
+            }
+        }
     }
 }
+
+@Composable
+private fun NoticeWords(text: String, modifier: Modifier) = Text(
+    text,
+    color = OverPicture.ink,
+    style = CirisTheme.type.body,
+    modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+)
 
 /** The frame of a panel beside or over the stage: its name, a close, and what is in it, reached by scrolling. */
 @Composable

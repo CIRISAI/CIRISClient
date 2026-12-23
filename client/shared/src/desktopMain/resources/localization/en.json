@@ -4683,6 +4683,8 @@
     "call_left_unconfirmed": "This device stopped sending and left. No confirmation came back.",
     "call_share_stop_unconfirmed": "This device stopped sending. No confirmation came back.",
     "call_share_not_known": "It isn't known whether sharing started, because no answer came back. This device is not sharing.",
+    "call_video_stop": "Stop video",
+    "call_video_start": "Start video",
     "call_layout_everyone": "Everyone",
     "call_layout_focus": "Focus",
     "call_pinned": "Pinned",

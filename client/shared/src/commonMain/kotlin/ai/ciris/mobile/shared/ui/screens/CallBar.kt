@@ -52,6 +52,7 @@ fun CallBar(
         tonalElevation = 3.dp,
         modifier = modifier.fillMaxWidth().testable("card_call_bar", if (live != null) "in_call" else "joining"),
     ) {
+        Column {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -86,13 +87,40 @@ fun CallBar(
                     OutlinedButton(
                         onClick = { call.setCameraOff(!cameraOff) },
                         modifier = Modifier.testableClickable("btn_call_bar_camera") { call.setCameraOff(!cameraOff) },
-                    ) { Text(localizedString(if (cameraOff) "mobile.call_camera_on" else "mobile.call_camera_off")) }
+                    ) { Text(localizedString(if (cameraOff) "mobile.call_video_start" else "mobile.call_video_stop")) }
                 }
             }
             Button(
                 onClick = onLeave,
                 modifier = Modifier.testableClickable("btn_call_bar_leave") { onLeave() },
             ) { Text(localizedString("mobile.call_leave")) }
+        }
+            // Someone who shares and walks away from the call shows others what they did not mean to (CSD-134 §2.8).
+            val share by call.shareState.collectAsState()
+            val stopUnconfirmed by call.shareStopUnconfirmed.collectAsState()
+            if (share is ai.ciris.mobile.shared.calls.CallShare.State.Sharing) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, bottom = 6.dp),
+                ) {
+                    Text(
+                        localizedString("mobile.call_share_notification_text"),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.weight(1f).testable("txt_call_bar_sharing"),
+                    )
+                    Button(
+                        onClick = { call.stopShare() },
+                        modifier = Modifier.testableClickable("btn_call_bar_share_stop") { call.stopShare() },
+                    ) { Text(localizedString("mobile.call_share_stop")) }
+                }
+            } else if (stopUnconfirmed) {
+                Text(
+                    localizedString("mobile.call_share_stop_unconfirmed"),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(start = 24.dp, end = 12.dp, bottom = 6.dp).testable("txt_call_bar_share_unconfirmed"),
+                )
+            }
         }
     }
 }

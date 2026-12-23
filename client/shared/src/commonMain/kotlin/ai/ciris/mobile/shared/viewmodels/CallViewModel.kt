@@ -16,6 +16,7 @@ import ai.ciris.mobile.shared.calls.media.H264Download
 import ai.ciris.mobile.shared.calls.media.MeasuringSink
 import ai.ciris.mobile.shared.calls.media.opusAvailable
 import ai.ciris.mobile.shared.calls.media.toImageBitmap
+import ai.ciris.mobile.shared.calls.personKeyOf
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -185,6 +186,59 @@ class CallViewModel(
 
     private var audio: CallAudio? = null
     private var starting = false
+
+    // ── the stage (CSD-134 §2.8) ─────────────────────────────────────────
+
+    private val director = ai.ciris.mobile.shared.calls.stage.StageDirector()
+    /** The order of the tiles, who speaks, who has the large place, and speech while muted. */
+    val look: StateFlow<ai.ciris.mobile.shared.calls.stage.StageDirector.Look> = director.look
+    private val _arrangement = MutableStateFlow(ai.ciris.mobile.shared.calls.stage.Arrangement.AUTO)
+    /** The person's own choice; it lasts for the call. */
+    val arrangement: StateFlow<ai.ciris.mobile.shared.calls.stage.Arrangement> = _arrangement.asStateFlow()
+    private val _pinned = MutableStateFlow<String?>(null)
+    val pinned: StateFlow<String?> = _pinned.asStateFlow()
+    private val _startedMs = MutableStateFlow<Long?>(null)
+    /** When this device and someone else were first both in the call, for the running time; null before. */
+    val startedMs: StateFlow<Long?> = _startedMs.asStateFlow()
+    private val _endedMs = MutableStateFlow<Long?>(null)
+    val endedMs: StateFlow<Long?> = _endedMs.asStateFlow()
+    /** What is on screen: people and shares by their ids. Null while no stage says so: then everything is decoded. */
+    private val onScreen = MutableStateFlow<Set<String>?>(null)
+    private val firstPage = MutableStateFlow(0)
+    /** Loudness on its way to the director: a level each frame, from the sound's own thread. Null is this microphone. */
+    private val levels = kotlinx.coroutines.channels.Channel<Pair<String?, Double>>(256, kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
+    private var directing: kotlinx.coroutines.Job? = null
+
+    fun arrange(value: ai.ciris.mobile.shared.calls.stage.Arrangement) { _arrangement.value = value; _pinned.value = null }
+    fun pin(who: String?) { _pinned.value = who }
+    /** The stage's word for what it draws; null when there is no stage (another page, a hidden window). */
+    fun drawn(ids: Set<String>?, first: Int = 0) { onScreen.value = ids; firstPage.value = first }
+
+    private fun nowMs() = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+
+    /** One coroutine tells the director everything, so it is never asked from two threads. */
+    private fun direct() {
+        if (directing != null) return
+        directing = scope.launch {
+            var looked = 0L
+            while (true) {
+                val level = kotlinx.coroutines.withTimeoutOrNull(LOOK_EVERY_MS) { levels.receive() }
+                val now = nowMs()
+                val call = state.value as? CallState.InCall
+                if (level != null && call != null) {
+                    val (from, loud) = level
+                    if (from == null) director.microphone(loud, _muted.value, now)
+                    else director.heard(call.stageKey(from), loud, now)
+                }
+                if (now - looked < LOOK_EVERY_MS) continue
+                looked = now
+                if (call == null) continue
+                if (!_muted.value) director.microphone(0.0, false, now)
+                director.people(ai.ciris.mobile.shared.calls.CallSession.tilesFor(call).map { it.stageId })
+                director.look(now, firstPage.value, _pinned.value)
+            }
+        }
+    }
     /** Other people's video: their decoders and tiles. It never holds this device's camera. */
     private var video: ai.ciris.mobile.shared.calls.media.CallVideo? = null
     /**
@@ -328,6 +382,9 @@ class CallViewModel(
                 startStats()
             }
             if (s is CallState.InCall) {
+                direct()
+                _endedMs.value = null
+                if (_startedMs.value == null && s.ready && ai.ciris.mobile.shared.calls.CallSession.tilesFor(s).isNotEmpty()) _startedMs.value = nowMs()
                 _pictures.end(s.endedStreams)
                 if (pruneJob == null) pruneJob = scope.launch {
                     while (true) { kotlinx.coroutines.delay(ai.ciris.mobile.shared.calls.StreamPictures.PRUNE_EVERY_MS); _pictures.prune() }
@@ -340,6 +397,8 @@ class CallViewModel(
             }
             if (s is CallState.Left || s is CallState.Refused) {
                 pruneJob?.cancel(); pruneJob = null
+                directing?.cancel(); directing = null
+                if (_endedMs.value == null) _endedMs.value = nowMs()
                 _pictures.clear()
                 statsJob?.cancel(); statsJob = null
                 stopAudio()
@@ -417,7 +476,14 @@ class CallViewModel(
                     _h264Needed.value = true
                 }
             },
-        ).also { it.start() }
+        ).also { v ->
+            v.setDrawn { publisher, stream ->
+                val seen = onScreen.value ?: return@setDrawn true
+                val call = state.value as? CallState.InCall ?: return@setDrawn true
+                if (stream in call.shares) stream in seen else call.stageKey(publisher) in seen
+            }
+            v.start()
+        }
     }
 
     /**
@@ -614,7 +680,7 @@ class CallViewModel(
         // Said again at each start: a device that was missing may be there at a Try again.
         _audioUnavailable.value = mic == null || speaker == null
         if (mic == null) return
-        val s = MeasuringSink(speaker)
+        val s = MeasuringSink(speaker) { publisher, level -> levels.trySend(publisher to level) }
         sink = s
         var started = true
         // The device is there and may still not open (desktop: the line is opened at start, and
@@ -635,7 +701,7 @@ class CallViewModel(
             }
             override fun stop() = mic.stop()
         }
-        audio = CallAudio(session, guarded, s, scope).also { it.muted = _muted.value; it.start() }
+        audio = CallAudio(session, guarded, s, scope, onMutedLevel = { levels.trySend(null to it) }).also { it.muted = _muted.value; it.start() }
         if (!started) {
             _microphoneFailed.value = true
             _audioUnavailable.value = true
@@ -684,6 +750,8 @@ class CallViewModel(
     /** A new stream after leaving: rejoining is never the old stream resumed. */
     fun rejoin() {
         starting = false
+        _startedMs.value = null
+        _endedMs.value = null
         statsNotServed = false
         session.join(wantsVideo, wantsAlert) { relayForJoin() }
     }
@@ -710,6 +778,16 @@ class CallViewModel(
         scope.launch { videoLock.withLock { stopCamera() } }.invokeOnCompletion { scope.cancel() }
     }
 }
+
+/** How often the stage is looked at again. */
+private const val LOOK_EVERY_MS = 250L
+
+/** The id a tile is keyed by: the person, or the publisher while the node has not said whose it is. */
+internal val ai.ciris.mobile.shared.calls.Attendee.stageId: String get() = person ?: member
+
+/** The tile a publisher's sound or picture belongs to. */
+internal fun CallState.InCall.stageKey(publisher: String): String =
+    personKeyOf(publisher) ?: attendees[publisher]?.person ?: publisher
 
 /** A frame that cannot be converted costs one picture, never the call. */
 private fun ai.ciris.mobile.shared.calls.media.VideoFrame.toImageBitmapSafe(): androidx.compose.ui.graphics.ImageBitmap? =
