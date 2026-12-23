@@ -1,0 +1,93 @@
+package ai.ciris.mobile.shared.calls.stage
+
+import ai.ciris.mobile.shared.calls.Attendee
+import ai.ciris.mobile.shared.calls.CallState
+import ai.ciris.mobile.shared.calls.LeaveReason
+import ai.ciris.mobile.shared.calls.MediaPathFailure
+import ai.ciris.mobile.shared.calls.NoAnswer
+import ai.ciris.mobile.shared.calls.PathRestored
+import ai.ciris.mobile.shared.calls.RungState
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** One notice at a time, and one line under the name (CSD-134 §2.8). */
+class CallNoticesTest {
+    private val call = CallState.InCall(
+        callId = "c", myStreamId = "s", epoch = 1, frameBudgetBytes = 1, serviceTier = null, attendees = emptyMap(), ready = true,
+    )
+    private fun failure(who: String) = MediaPathFailure(
+        member = who, cause = "other", reasonId = null, retryable = true, retryAfterS = null, detail = null, localNat = null, peerNat = null,
+        relay = null, tried = emptyList(),
+    )
+
+    /** The call in which every kind is true at once. */
+    private val everything = call.copy(
+        strandedSaid = true, pathFailures = mapOf("a" to failure("a")), newCallWanted = true, videoAllowed = false, videoMaxPeople = 2,
+        ownMediaWithheld = true, mustUpdate = setOf("b"), inOtherCall = setOf("c"), waits = setOf("d"), othersWait = true,
+        attendees = mapOf("e" to Attendee("e", videoPaused = "call.shed")), pathRestored = mapOf("f" to PathRestored("f", "direct")),
+        departed = mapOf("g" to LeaveReason.LEFT),
+    )
+    private val allFacts = NoticeFacts(
+        microphoneMissing = true, cameraMissing = true, audioOnly = true, talkingMuted = true, h264Needed = "h",
+        shareRefused = "call.share_unavailable", shareNotKnown = true, shareStopUnconfirmed = true,
+    )
+
+    @Test
+    fun everyKindHasItsPlaceInTheOrder() {
+        val said = rank(everything, allFacts)
+        assertEquals(NoticeKind.entries.toList(), said.map { it.kind }, "each once, in the enum's order")
+        assertEquals(said.map { it.kind.rank }, said.map { it.kind.rank }.sorted(), "to act on, to know, past")
+        assertEquals(NoticeKind.STRANDED, said.first().kind)
+    }
+
+    @Test
+    fun aQuietCallSaysNothing() = assertTrue(rank(call, NoticeFacts()).isEmpty())
+
+    @Test
+    fun whatNeedsThePersonComesBeforeWhatIsPast() {
+        val s = call.copy(departed = mapOf("b" to LeaveReason.LEFT, "a" to LeaveReason.LOST))
+        assertEquals(listOf("a", "b"), rank(s, NoticeFacts()).map { it.who })
+        assertEquals(NoticeKind.CAMERA, rank(s, NoticeFacts(cameraMissing = true)).first().kind)
+    }
+
+    @Test
+    fun aDeviceWaitingToBeLetInIsNotStranded() =
+        assertFalse(rank(call.copy(strandedSaid = true, waiting = true), NoticeFacts()).any { it.kind == NoticeKind.STRANDED })
+
+    @Test
+    fun aPathThatCameBackIsNotAlsoBroken() {
+        val s = call.copy(pathFailures = mapOf("a" to failure("a")), pathRestored = mapOf("a" to PathRestored("a", "direct")))
+        assertEquals(listOf(NoticeKind.PATH_FAILED), rank(s, NoticeFacts()).map { it.kind })
+    }
+
+    @Test
+    fun oneLineUnderTheName() {
+        fun line(s: CallState.InCall, others: Int = 0, reconnecting: Int = 0, slow: Boolean = false) = statusLine(s, others, reconnecting, slow)
+        val early = call.copy(ready = false)
+        assertEquals(StatusLine.WAITING, line(call.copy(waiting = true), others = 2))
+        assertEquals(StatusLine.RINGING, line(early.copy(rung = mapOf("a" to RungState.RINGING)), slow = true), "a ring is not a call that reached no one")
+        assertEquals(StatusLine.NO_ANSWER, line(early.copy(rung = mapOf("a" to RungState.RINGING), noAnswer = NoAnswer.TIMEOUT)))
+        assertEquals(StatusLine.RUNG, line(early.copy(rung = mapOf("a" to RungState.DECLINED))))
+        assertEquals(StatusLine.CONNECTING, line(early, others = 1))
+        assertEquals(StatusLine.NOT_REACHED, line(early, others = 1, slow = true))
+        assertEquals(StatusLine.ALONE, line(call))
+        assertEquals(StatusLine.CLOCK, line(call, others = 1))
+        assertEquals(StatusLine.RECONNECTING, line(call, others = 1, reconnecting = 1))
+        assertEquals(StatusLine.CLOCK, line(call, others = 3, reconnecting = 1), "with more, it is on that person's tile")
+    }
+
+    @Test
+    fun theClockReadsAsAClock() {
+        assertEquals(listOf("0:00", "0:09", "2:14", "12:40", "1:02:03", "0:00"), listOf(0L, 9, 134, 760, 3_723, -5).map(::clockText))
+    }
+
+    @Test
+    fun onesOwnMessagesAreNotUnread() {
+        val messages = listOf("1" to false, "2" to true, "3" to false)
+        assertEquals(2, unread(messages, emptySet()))
+        assertEquals(1, unread(messages, setOf("1", "2")))
+        assertEquals(0, unread(emptyList(), setOf("9")))
+    }
+}
