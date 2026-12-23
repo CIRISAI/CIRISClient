@@ -195,3 +195,106 @@ def test_a_process_still_for_the_full_count_is_treated_as_hung():
     r = _run_watchdog("3", 30)
     assert "Treating as hung" in r.stdout + r.stderr, r.stdout
     assert "3 heartbeats in a row" in r.stdout + r.stderr, r.stdout
+
+
+# ── publish.yml's `publish-finished`: a tag's finished wheels, before the last Mac leg ──────────
+#
+# It uploads to PyPI, where nothing can be taken back, and it can be dispatched by hand with any run id. So what it
+# refuses is held here by RUNNING its two steps, with a `gh` and a `dist/` of our own. In this file and not in one of
+# its own: build.yml names the test files it runs, and a change to build.yml starts a hosted Mac.
+
+TAG_RUN = ".github/workflows/publish.yml push v9.8.7 abc"
+
+
+@pytest.fixture(scope="module")
+def jobs() -> dict:
+    return yaml.safe_load(PUBLISH.read_text(encoding="utf-8"))["jobs"]
+
+
+def _step(jobs: dict, starts: str) -> str:
+    found = [s["run"] for s in jobs["publish-finished"]["steps"] if s.get("name", "").startswith(starts)]
+    assert len(found) == 1, f"publish-finished has {len(found)} steps named {starts!r}"
+    return found[0]
+
+
+def _bash(script: str, cwd: pathlib.Path, **env: str) -> subprocess.CompletedProcess:
+    tools = cwd / "tools"
+    tools.mkdir(exist_ok=True)
+    # `gh api <what> ...`: the run's facts, or the commit the tag names now. `sha256sum` is not on every Mac.
+    (tools / "gh").write_text('#!/bin/sh\ncase "$2" in */actions/runs/*) echo "$FAKE_RUN";; *) echo "$FAKE_TAG";; esac\n')
+    (tools / "sha256sum").write_text("#!/bin/sh\ntrue\n")
+    for t in tools.iterdir():
+        t.chmod(0o755)
+    import os  # noqa: PLC0415
+    return subprocess.run(["bash", "-c", script], cwd=cwd, capture_output=True, text=True,
+                          env={**os.environ, "PATH": f"{tools}:{os.environ['PATH']}", "GITHUB_REPOSITORY": "o/r",
+                               "GITHUB_ENV": str(cwd / "env"), **env})
+
+
+def test_only_a_tags_own_publish_run_is_taken(jobs, tmp_path):
+    check = _step(jobs, "The run is this repository's publish run")
+    good = _bash(check, tmp_path, FROM_RUN="1", FAKE_RUN=TAG_RUN, FAKE_TAG="abc")
+    assert good.returncode == 0, good.stdout + good.stderr
+    assert (tmp_path / "env").read_text() == "VERSION=9.8.7\n"
+    for why, run_id, facts, tag_at in (
+        ("not a run id", "1; true", TAG_RUN, "abc"),
+        ("another workflow", "1", TAG_RUN.replace("publish.yml", "preview.yml"), "abc"),
+        ("dispatched by hand", "1", TAG_RUN.replace(" push ", " workflow_dispatch "), "abc"),
+        ("a branch", "1", TAG_RUN.replace("v9.8.7", "main"), "abc"),
+        ("a preview's tag", "1", TAG_RUN.replace("v9.8.7", "preview-9.8.7"), "abc"),
+        ("a tag that has moved since", "1", TAG_RUN, "def"),
+    ):
+        r = _bash(check, tmp_path, FROM_RUN=run_id, FAKE_RUN=facts, FAKE_TAG=tag_at)
+        assert r.returncode != 0, f"{why} was taken"
+
+
+def test_with_from_run_nothing_is_built_and_nothing_else_uploads(jobs):
+    """Every other job is off: by `!inputs.from_run`, or because it runs on a tag's push alone."""
+    for name, job in jobs.items():
+        cond = str(job.get("if", ""))
+        if name == "publish-finished":
+            assert "inputs.from_run != ''" in cond and "inputs.target == 'pypi'" in cond, cond
+            continue
+        on_push_only = "&& github.event_name == 'push' &&" in cond
+        assert "!inputs.from_run" in cond or on_push_only, f"{name} would run beside a from_run upload: if: {cond!r}"
+    assert "needs" not in jobs["publish-finished"], "it waits for no leg of its own run: they are all skipped"
+    assert jobs["publish-finished"]["concurrency"] == {"group": "publish-upload-pypi", "cancel-in-progress": False}
+
+
+WHEELS = {
+    "linux": "ciris_client-9.8.7-py3-none-manylinux_2_17_x86_64.whl",
+    "windows": "ciris_client-9.8.7-py3-none-win_amd64.whl",
+    "intel": "ciris_client-9.8.7-py3-none-macosx_10_9_x86_64.whl",
+    "arm": "ciris_client-9.8.7-py3-none-macosx_11_0_arm64.whl",
+    "universal": "ciris_client-9.8.7-py3-none-any.whl",
+    "wasm": "ciris_client_wasm-9.8.7-py3-none-any.whl",
+}
+
+
+@pytest.mark.parametrize("finished,held", [
+    (("linux", "windows", "intel", "universal", "wasm"), True),    # 0.7.1: Apple silicon had no Mac
+    (("linux", "arm", "universal", "wasm"), True),
+    (("linux", "universal"), True),
+    (("linux", "windows", "intel", "arm", "universal", "wasm"), False),
+])
+def test_the_universal_wheel_waits_for_both_mac_wheels(jobs, tmp_path, finished, held):
+    """Before both are up, pip on a Mac takes the py3-none-any wheel and installs a client without the app. The web
+    client's wheel has the same ending and is not held back."""
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    for w in finished:
+        (dist / WHEELS[w]).touch()
+    r = _bash(_step(jobs, "Only this version's wheels"), tmp_path, VERSION="9.8.7")
+    assert r.returncode == 0, r.stdout + r.stderr
+    left = {p.name for p in dist.iterdir()}
+    assert left == {WHEELS[w] for w in finished} - ({WHEELS["universal"]} if held else set())
+
+
+def test_another_versions_wheel_or_an_empty_upload_is_refused(jobs, tmp_path):
+    step = _step(jobs, "Only this version's wheels")
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / WHEELS["universal"]).touch()                     # held back, so nothing is left
+    assert _bash(step, tmp_path, VERSION="9.8.7").returncode != 0
+    (dist / WHEELS["linux"].replace("9.8.7", "9.8.6")).touch()
+    assert _bash(step, tmp_path, VERSION="9.8.7").returncode != 0
