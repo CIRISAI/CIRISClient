@@ -51,7 +51,11 @@ sealed interface NodeWait {
  * node after a reset is slower, and how much slower varies, so the deadline is
  * about 16 times the worst case we have measured. A node still silent after
  * that is broken, not slow, and the person gets an error with Retry, not a
- * splash that never changes.
+ * splash that never changes. It is for reads of a node that is up.
+ *
+ * A NODE THAT HAS NOT ANSWERED SINCE IT STARTED has longer: [firstStartSeconds], ten minutes, unless its host says it
+ * has ended ([ai.ciris.mobile.shared.backend.FirstStart]). "Silent after 90 s is broken" stopped being true with
+ * server 0.7.7, which changes the store at its first start after an update and answers nothing meanwhile.
  */
 object NodeBindWait {
     const val FIRST_DELAY_MS = 250L
@@ -67,6 +71,9 @@ object NodeBindWait {
 
     /** The deadline for this device: never shorter than the startup budget it already has. */
     fun deadlineSeconds(): Int = maxOf(DEADLINE_SECONDS, StartupBudget.seconds())
+
+    /** The deadline for a node's first answer since it was started. */
+    fun firstStartSeconds(): Int = ai.ciris.mobile.shared.backend.FirstStart.LIMIT_SECONDS
 }
 
 /**

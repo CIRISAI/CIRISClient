@@ -287,7 +287,8 @@ code asks (`StartupViewModel.startCIRIS`, then the
 **Each wait is one read.** The code asks `node`, `gate` and `setup` again and
 again until a deadline (`NodeBindWait`: 250 ms doubling to 2 s, for 90 s, or
 for the start-up budget where that is longer; the first-run check: every
-500 ms, 61 times). The model keeps one read for the whole wait: `pending` while
+500 ms, 61 times). A node nobody has heard since it was started has ten minutes
+instead (section 2.3). The model keeps one read for the whole wait: `pending` while
 it is being asked, `failed` when the deadline passed with no usable answer,
 `ok` on the first answer that settles it. Those are the code's own three states
 (`NodeWait.Idle`, `Waiting`, `TimedOut`). For `gate`, an answer that says an AI
@@ -339,7 +340,7 @@ reads:
   # shared API client: the progress is the backend's own console lines (the prep and verify steps, `[SERVICE n/m] STARTED`), and
   # the wait ends when the platform's own liveness poll answers (`PythonRuntime.*.kt`: Android and iOS ask the node's
   # GET /v1/system/health, or GET /health where the install has no AI assistant; desktop asks GET /v1/identity).
-  # `failed`: nothing answered in the runtime's time, the services did not come up in 60 s, or the backend ended its own start
+  # `failed`: the runtime ended, or nothing answered in the ten minutes a first answer has (section 2.3), the services did not come up in 60 s, or the backend ended its own start
   # with a line that names no code.
   # `kind`: `started` is a start that was shown and ended ready. `already_serving` is a backend that answered its first check with
   # no light counted this launch (section 2.1). `refused` is the AI assistant ending its own start with a stable code on its
@@ -527,7 +528,7 @@ observed on a node.
   open_while: 'attempts < maxAttempts \|\| _consolidatorStatus\.value != null'
 - id: error-reason-english
   card: 'the reason under the error''s title is in the person''s language: the node''s or the AI assistant''s own where one was given, what did not answer where nothing did'
-  code: 'a cause with no stable code (`StartupError.Raw`) has no localized text, so its English detail is drawn as it came: the runtime''s exception (desktop: ''Cannot connect to CIRIS server at <url>. Please ensure the server is running.''; iOS: ''Server not responding at <url> after 60s''), a `[FATAL]` line, or a literal of the launch'
+  code: 'a cause with no stable code (`StartupError.Raw`) has no localized text, so its English detail is drawn as it came: the runtime''s exception (desktop: ''Cannot connect to CIRIS server at <url>. Please ensure the server is running.''; iOS: ''Server not responding at <url> after 600s''), a `[FATAL]` line, or a literal of the launch'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/StartupError.kt
   open_while: 'is StartupError\.Raw -> null'
 - id: retry-keeps-gate
@@ -577,6 +578,67 @@ observed on a node.
   open_until: 'wiped_after_release_at|wipedAfterReleaseAt'
   blocked_on: 'section 5: where the sentence is drawn'
 ```
+
+### 2.3 The first answer of a start (server 0.7.7)
+
+A node that changes its store at its first start after an update runs and
+answers nothing meanwhile: seconds on a computer, a minute or more on a phone.
+The version before cannot open the store afterwards. So silence before the first
+answer is not a failure.
+
+* **It is waited for as long as it lives, up to ten minutes** (`FirstStart`):
+  not started again, not ended, on every platform. A refused connection is "not
+  up yet" while the host says the process lives, and where the host cannot tell.
+  A host that says it has ended is believed at once. The time is time awake: a
+  phone that sleeps in the middle loses none of it.
+* **One that dies before its first answer is started once more** by the desktop
+  app, inside the same start and under the same line; a second death is the
+  error with Retry. Exit 75 is no death (CSD-039). On Android the supervisor
+  starts the service again and the wait goes on; on an iPhone the runtime is a
+  thread of the app, so its end is the error.
+* **An error that says nothing answered goes away by itself** when something
+  does: it is asked every two seconds while it is drawn. One with another cause
+  stays.
+* **A node that dies after it has answered** is started again at the
+  supervisor's next look: the desktop app holds the process and asks it, not the
+  port.
+* **A node that has answered since it was started and falls silent** has the
+  shorter waits: 5 s after a resume, 90 s here.
+* **What the person sees** is `startup_waiting_node` with its seconds, on the
+  status line, from the fifth second on; a step the backend names itself stands
+  for three seconds first. On an iPhone the same words stand under the steps
+  Swift draws while this screen does not exist yet. No error is drawn meanwhile.
+* **After ten minutes** it is said, with Retry. Retry waits again: it starts
+  nothing beside a node that lives and does not end it.
+* **Android** stops its service three minutes after the app goes to the
+  background, but not while a start has not answered, for at most ten minutes
+  since it began. **An iPhone** gives an app in the background some seconds and
+  then suspends it, the node with it; both go on when the app is opened again. If
+  iOS ends the suspended app, the next opening is a new start, and what becomes
+  of the half-changed store is the node's: pending (CIRISServer).
+* **A desktop app closed in the middle** ends the node it started by its ordinary
+  stop, and gives it 15 s before a harder one (5 s for a node that has answered).
+
+**No second node beside another program's.** Before the desktop app starts a
+node it asks whether another process has the home open, and waits for that one,
+up to the same ten minutes, instead of starting. In this order (`HomeHolder`,
+`PythonRuntime.desktop.kt`):
+
+1. the launcher started the backend and looks after it: it says so with
+   `CIRIS_BACKEND_BY_LAUNCHER=1` (CIRISAgent 3.1.1), or, older, gives the app two
+   addresses or the AI assistant's. The app then never starts or restarts one,
+   and stops one only for Start over or Erase everything (CSD-039). When that backend dies the app says "The AI assistant stopped", with a
+   Retry that looks again and starts nothing;
+2. `<home>/run/ciris-agent.json` or `<home>/data/serving.json` names a process
+   that lives and started when the file says;
+3. a port the node needs is held.
+
+If it answers, it is used; if it leaves, the start goes on; if neither happens,
+the app says who has the home open and starts nothing. It is never ended.
+
+Tests: `FirstStartTest`, `BackendSupervisorTest`, `StartupFirstAnswerTest`,
+`OneNodePerHomeTest`, `HomeHolderTest`. Not yet observed on a node that changes
+its store: pending (CIRISServer 0.7.7).
 
 ## 3. Contracts (who)
 
@@ -652,7 +714,8 @@ with the session held now, and any other 401 stands (`SessionGate`,
 **What the launch sends, and what it waits on (CIRISClient#476).** Between the
 backend answering and the first screen, Startup stays drawn and these run one
 after another, each a wait the person sits through: the node's bind (asked
-again for up to 90 s, then the error with Retry); `GET /v1/setup/status`; one
+again for up to 90 s once this start has heard it, and for up to ten minutes
+before that (section 2.3), then the error with Retry); `GET /v1/setup/status`; one
 gate probe (`GET /v1/system/health`); the first-run check (`/v1/setup/status`,
 then `GET /v1/setup/owned-nodes`, asked again every 500 ms for up to 30 s
 while the backend does not answer); the kept session's load (5 s); `GET

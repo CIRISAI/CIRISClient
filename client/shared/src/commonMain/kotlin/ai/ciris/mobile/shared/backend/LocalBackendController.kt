@@ -33,6 +33,12 @@ interface LocalBackendController {
     val canRevive: Boolean
 
     /**
+     * Is there a backend on this device that may still be starting, so that silence before its first answer is "not
+     * yet" ([FirstStart])? Also where somebody else starts it and this app may not: it waits, and reports.
+     */
+    val waitsForFirstAnswer: Boolean get() = canRevive
+
+    /**
      * Cheap, local, non-networked: is the host still there?
      *
      * This is what makes a 30-second thaw budget safe. Without it the only way

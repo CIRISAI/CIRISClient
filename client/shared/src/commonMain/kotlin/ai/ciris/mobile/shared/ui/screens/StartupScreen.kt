@@ -107,6 +107,15 @@ fun StartupScreen(
     val showServiceLights = showLights && clientMode?.isNode != true
     val nodeWait by viewModel.nodeWait.collectAsState()
     val brainWait by viewModel.brainWait.collectAsState()
+    // An error that says nothing answered ends when something does, without a press.
+    val unanswered = errorMessage != null || nodeWait is NodeWait.TimedOut
+    LaunchedEffect(unanswered) {
+        val pace = ai.ciris.mobile.shared.platform.PollPace()
+        while (unanswered) {
+            pace.pause(2_000)
+            if (viewModel.retryIfAnswering()) break
+        }
+    }
 
     // Language rotation for startup screen when no explicit language selection
     val localization = LocalLocalization.current

@@ -58,7 +58,10 @@ class AndroidBackendController(context: Context) : LocalBackendController {
         // safe one — the supervisor degrades to patience and lets the probe
         // decide, instead of reading "our service is not running" as death.
         attachIfAnswering() != null -> HostLiveness.UNKNOWN
-        PythonRuntimeService.isRunning -> HostLiveness.ALIVE
+        // The runtime said so itself: the service is still up then, and used to pass for a living runtime.
+        PythonRuntimeService.endedWhy() != null -> HostLiveness.DEAD
+        // main() blocks for as long as the runtime lives, with the service stopped too: it is this process's.
+        PythonRuntimeService.isRunning || PythonRuntimeService.startIsUnderWay -> HostLiveness.ALIVE
         else -> HostLiveness.DEAD
     }
 

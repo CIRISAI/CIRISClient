@@ -72,6 +72,8 @@ fun mayReviveEmbeddedBackend(endpoint: BackendEndpoint): Boolean = embeddedAgent
  */
 fun hostOverlayFor(endpoint: BackendEndpoint, state: BackendState): HostOverlay = when {
     !embeddedAgentExpected(endpoint) -> HostOverlay.NONE
+    // Never over a first start: the startup screen is there, and says how long it has been.
+    state is BackendState.Thawing && state.firstStart -> HostOverlay.NONE
     state is BackendState.Thawing || state is BackendState.Reviving -> HostOverlay.RESUMING
     state is BackendState.GaveUp -> HostOverlay.RESTART_REQUIRED
     else -> HostOverlay.NONE

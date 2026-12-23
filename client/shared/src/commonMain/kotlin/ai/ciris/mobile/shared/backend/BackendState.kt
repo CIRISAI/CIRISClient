@@ -44,7 +44,12 @@ sealed interface BackendState {
      * alive until [budgetMs] elapses. NOT an error state, and never rendered
      * as one.
      */
-    data class Thawing(val elapsedMs: Long, val budgetMs: Long) : BackendState
+    data class Thawing(
+        val elapsedMs: Long,
+        val budgetMs: Long,
+        /** It has not answered once since it was started ([FirstStart]): the startup screen says so, no overlay does. */
+        val firstStart: Boolean = false,
+    ) : BackendState
 
     /**
      * Positive evidence of death, or the thaw budget expired without one.
@@ -182,6 +187,12 @@ data class RevivePolicy(
      * not from a hunch, and keep the two separate whatever the numbers say.
      */
     val bootBudgetMs: Long = 90_000,
+
+    /**
+     * How long a node that has not answered ONCE since it was started may be silent while its host does not say it has
+     * ended ([FirstStart]). It comes before both budgets above, which judge a node that has answered.
+     */
+    val firstStartMs: Long = FirstStart.LIMIT_MS,
     val maxAttempts: Int = 5,
     val backoffMs: List<Long> = listOf(1_000, 2_000, 4_000, 8_000, 16_000),
     val backoffCapMs: Long = 30_000,

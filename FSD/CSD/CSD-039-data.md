@@ -203,7 +203,9 @@ and that answers. A node the app did not start is used and never stopped. From
 ends with exit code 75 and touches no port: that is not a crash, so the app starts
 no other and looks for the one that holds the home. It is this home's own when
 `<home>/data/serving.json` and the `/health` of what answers at the app's address
-name the same `instance_id`; nothing else is used, and nothing is stopped.
+name the same `instance_id`; nothing else is used, and nothing is stopped. A
+node that has not answered since it was started, and a home another program has
+open, are waited for: CSD-080 section 2.3.
 
 Setting this device up again after Start over fails on a 0.7.6 node for a reason
 of the node's own: pending (CIRISServer#1092). The app does nothing about it.

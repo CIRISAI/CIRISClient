@@ -1,5 +1,8 @@
 package ai.ciris.mobile.shared.platform
 
+import ai.ciris.mobile.shared.backend.FirstAnswer
+import ai.ciris.mobile.shared.backend.FirstStart
+import ai.ciris.mobile.shared.backend.awaitFirstAnswer
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -187,6 +190,10 @@ actual class PythonRuntime : PythonRuntimeProtocol {
             serverStartedByThisProcess = false
         }
 
+        /** Why the runtime in this process has ended, or null: the service sets it, which knows (`PythonRuntimeService`). */
+        @Volatile
+        var runtimeEnded: () -> String? = { null }
+
         // Static callback storage for logcat reader to forward lines to ViewModel
         @Volatile
         private var _outputLineCallback: ((String) -> Unit)? = null
@@ -215,6 +222,11 @@ actual class PythonRuntime : PythonRuntimeProtocol {
 
     @Volatile
     private var healthyOnFirstCheck = false
+
+    /** Did the last health check get an HTTP answer, whatever it said? */
+    @Volatile
+    private var spoke = false
+    override fun hostEnded(): String? = runtimeEnded()
     override val answeredFirstHealthCheck: Boolean get() = healthyOnFirstCheck
 
     // Server URL - must use localhost (not 127.0.0.1) for Same-Origin Policy.
@@ -249,21 +261,30 @@ actual class PythonRuntime : PythonRuntimeProtocol {
         // Wait for server to become healthy
         // Service status comes from logcat reader in MainActivity, forwarded via _outputLineCallback
         healthyOnFirstCheck = false
-        repeat(120) { attempt ->
-            val health = checkHealth()
-            Log.d(TAG, "[startServer] Health check attempt $attempt: ${health.getOrNull()}")
-            if (health.getOrNull() == true) {
-                Log.i(TAG, "[startServer] Server is healthy after $attempt attempts")
-                healthyOnFirstCheck = attempt == 0
+        // Until something has answered it is waited for as long as its host lives, up to ten minutes (FirstStart). An
+        // API that answers and is not ready keeps the older limit, and then the later steps judge it.
+        var notReady = 0
+        var endedFor = 0
+        val answer = awaitFirstAnswer(
+            answers = {
+                spoke = false
+                val healthy = checkHealth().getOrNull() == true
+                if (!healthy && spoke) notReady++
+                healthy || notReady >= 120
+            },
+            // Said to have ended for a few seconds together: a Retry is about to start it again.
+            ended = { hostEnded().also { endedFor = if (it == null) 0 else endedFor + 1 }?.takeIf { endedFor >= 5 } },
+        )
+        when (answer) {
+            is FirstAnswer.Answered -> {
+                Log.i(TAG, "[startServer] answered after ${answer.attempt} attempts (${notReady} of them not ready)")
+                healthyOnFirstCheck = answer.attempt == 0
                 serverStarted = true
-                return@withContext Result.success(serverUrl)
+                Result.success(serverUrl)
             }
-            delay(1000)
+            is FirstAnswer.Ended -> Result.failure(Exception(answer.why))
+            FirstAnswer.Silent -> Result.failure(Exception("Server not responding at $serverUrl after ${FirstStart.LIMIT_SECONDS}s"))
         }
-        // Timeout - return success anyway to let higher-level code handle it
-        Log.w(TAG, "[startServer] Timeout waiting for server health after 120 attempts")
-        serverStarted = true
-        Result.success(serverUrl)
     }
 
     actual override suspend fun checkHealth(): Result<Boolean> = withContext(Dispatchers.IO) {
@@ -277,7 +298,9 @@ actual class PythonRuntime : PythonRuntimeProtocol {
                 readTimeout = 5000
             }
 
-            if (connection.responseCode != 200) {
+            val code = connection.responseCode
+            spoke = true
+            if (code != 200) {
                 connection.disconnect()
                 return@withContext Result.success(false)
             }
