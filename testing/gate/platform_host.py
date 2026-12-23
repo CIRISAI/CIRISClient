@@ -337,6 +337,8 @@ class ClientPlatform:
         self.node_binary = self._download_node(leg, timeout_s)
         leg.vars.update({"node_binary": str(self.node_binary), "client_platform": self.client_platform,
                          "capture_dir": capture_dir()})
+        if self.client_platform == "desktop":
+            leg.vars["app_jar"] = str(self.artifact)     # a scene's other person runs the same app (two_apps.py)
         leg.info.update({"artifact": str(self.artifact), "server": _server_tag(),
                          "node_binary": str(self.node_binary)})
         done = f"{self.artifact.name}; ciris-server {_server_tag()} staged"
@@ -392,7 +394,7 @@ class ClientPlatform:
                 if why:
                     raise LegFailed(f"the node serves without a mesh, so the run would be invalid: {why}")
                 cross = across_runners()
-                leg.info["node_reach"] = "canonical" if cross else "none"
+                leg.info["node_reach"] = leg.vars["node_reach"] = "canonical" if cross else "none"
                 how = (f"started as shipped, dialling the canonical: device {cross.get('device')} of a run across "
                        "runners" if cross else "--bootstrap none")
                 return f"ciris-server {_server_tag()} serving at {url} ({how}; TTL {leg.node_env})"

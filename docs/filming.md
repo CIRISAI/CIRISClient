@@ -5,17 +5,20 @@ Clips of the app for people who have not seen it: the first run, a chat, a group
 used. The harness films and cuts nothing: it leaves the clip, a cut list and a contact sheet, and editing is
 someone else's job (ciris-harness `capture.py`).
 
-## The three specs
+## The specs
 
 | spec | what it films | the app's first run |
 |---|---|---|
 | `marketing_first_run` | setup from its first screen to Chats, with the AI assistant's item on the left once it answers (CSD-149 §2.2) | the clip itself |
 | `marketing_chat` | Chats as the app opens, the chat with the seeded person, a reply sent | unfilmed, before the clip |
 | `marketing_group` | People, a group, a member invited | unfilmed, before the clip |
+| `marketing_call` | a video call between two people: the chat, the call, both pictures, the hang-up; from both sides | unfilmed, before the clip |
+| `marketing_photos` | cat photographs shown from one person's screen in a call, and a line about them in the chat after it | unfilmed, before the clip |
 
 The chat and the group are journeys (`testing/gate/case_overlays/destinations/`): the leg takes the app through a
 first run to an owned app, unfilmed, then films the journey. The seeded person, the message they sent and the reply
-typed are the journeys' own (`chat_with_person.yaml`, `group_member_invited.yaml`).
+typed are the journeys' own (`chat_with_person.yaml`, `group_member_invited.yaml`). The call and the photographs are journeys too, in `video_call.yaml`, and need a second
+app: see "A call, with two people" below.
 
 ## Filming on a runner
 
@@ -67,8 +70,59 @@ video) at 10 frames a second, and falls back to PNG frames at 5 when the app ser
 4. The AI assistant's item is drawn only where an assistant is attached and has answered; a node-only leg has none.
 5. "Stop everything" is at the end of the top bar in every destination. That is the design (CSD-149 §2.1: the
    stop is CSD-145's, in the same place everywhere), not a stray control.
-6. A journey's leg names the owner by the run's test label, not by `display_name`: ciris-harness 0.14.0 applies the
-   name in `first_run run` and not in `journey run`, so a group's founder and moderator rows read `gate-<hex>`
-   (CIRISHarness#95, `evidence/blocked_upstream.tsv`). Until it ships, at a desk, post the name to the app's test
-   server while the journey runs (`POST /display-name` on `127.0.0.1:9091`, `{"name": "..."}`, again after each
-   restart of the app), or cut the rows that name the owner.
+6. In a call: both pictures are there, each has the right name under it, and nobody is cut off by the window's edge.
+
+## The media
+
+A call needs faces, and a photograph needs a photograph. `testing/gate/marketing_media.json` names each one: its page,
+its file, the file's sha256, its licence and where that is written, when it was checked, who made it, what it is for and
+how it is converted. The files themselves are never committed, because this repository is public.
+
+```sh
+python3 -m testing.gate.marketing_media check      # the manifest alone, no network
+python3 -m testing.gate.marketing_media fetch      # download, check, convert; a filmed run does this by itself
+```
+
+They go into `$CIRIS_MARKETING_MEDIA`, or a directory under the system's temporary one. The script refuses a clip whose
+page no longer says it is free (Mixkit has a Restricted licence, which marketing may not use), a file that is not the one
+in the manifest, a cache inside this repository, and a photograph that still says where it was taken.
+
+The people in the clips are real, so four rules hold:
+
+- Their footage is cut, scaled and looped, and nothing else. No change to a face, a voice, clothes or a background.
+- The microphones are silent. Nobody is given words they did not say.
+- Nothing in a scene may read as them recommending the app. Everyday small talk only.
+- Adults only, under the scene's invented names (Maya Chen, Sam Rivera).
+
+Mixkit's terms also forbid offering a clip by itself, as stock. Use it inside a scene, and credit Mixkit where there is
+room for it.
+
+To add an item: read its licence, write it down in the manifest with the date, and run `fetch`. A licence that is not
+one of the two there needs a rule in `marketing_media.py` first.
+
+## A call, with two people
+
+A journey drives one app, and a call needs somebody to answer. So the seed of these two scenes starts the other person's
+app as well: a second desktop app, on that person's own node, which answers the ring and shows a screen by pressing the
+same buttons a person would (`testing/gate/two_apps.py`). In test mode an app plays a supplied file where its camera,
+microphone or screen would be, so no device of the machine is opened. The caller does not hang up until the other person
+is done (`hold` in `video_call.yaml`).
+
+```sh
+python3 -m pip install -r testing/requirements.txt ciris-client==<version>     # the desktop jar is in the wheel
+python3 -m pip install --require-hashes --only-binary :all: -r testing/gate/ffmpeg-requirements.txt
+CIRIS_CLIP_FPS=15 python3 -m testing.gate.film_local marketing_call --node-binary <ciris-server> --jar <the jar> --out <dir>
+```
+
+`film_local` films any of the journey specs on this machine's desktop, on nodes it makes, which dial nobody, and deletes
+afterwards. It leaves the caller's clip at `capture/clips/app.mp4`, the other person's at `capture/other_side/sam.mp4`,
+and a contact sheet beside each. A run takes about two minutes. The other person's clip starts before the caller's and
+runs on after the hang-up, so cut both ends: after it, their app says "Someone left the call." with no name.
+
+What does not film yet:
+
+- **A photograph in a chat.** The app draws no picture that was sent: it is a line with the file's name, on every
+  platform (CSD-007, CIRISClient#475). That is why the cats are on a shared screen. When a chat draws pictures, film it
+  there.
+- **These two scenes on a phone, or on a runner.** The second app is a desktop app, and only a desktop leg has one to
+  start. A desktop runner has the parts, and no run has tried it.

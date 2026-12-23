@@ -134,6 +134,17 @@ def test_the_picked_contact_is_pressed_by_the_row_the_screen_draws(j):
     assert "row_community_add_contact_$key" in pick.tags
 
 
+def test_the_filmed_scenes_with_two_people_plan_and_their_media_are_whole(j):
+    """marketing_call and marketing_photos (docs/filming.md): each plans to the hang-up on a node, its seed's second app
+    is one the host can start, and the media manifest is whole. testing/test_marketing_media.py holds the rest."""
+    from testing.gate import film_local, marketing_media  # noqa: PLC0415
+    assert marketing_media.problems(marketing_media.load()) == []
+    for spec in ("marketing_call", "marketing_photos"):
+        name = film_local.journey_of(spec)[2]
+        assert task_seed.check(jr.load(j, name).seeds) == []
+        assert "leave" in [s.inst for s in _plan(j, name).steps if s.card == "CSD-134"]
+
+
 def test_each_journey_s_seed_is_one_the_host_makes(j):
     for name in ("chat_with_person", "group_member_invited", "chat_with_person_destinations",
                  "group_member_invited_destinations"):

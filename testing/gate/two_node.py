@@ -246,6 +246,9 @@ class PeerSpec:
     port: int = PEER_PORT
     host: str = "127.0.0.1"
     bootstrap_peers: List[str] = field(default_factory=list)
+    #: A name and a password for the owner, so an app can sign in on this node (two_apps.py). Blank: a console-only owner.
+    owner_username: str = ""
+    owner_password: str = field(default="", repr=False)
 
     @property
     def listen_addr(self) -> str:
@@ -285,7 +288,9 @@ class PeerSpec:
     def claim_command(self, node_code: str, claim_pin: str) -> List[str]:
         return [str(self.binary), "claim", "--backend", "software", *self._node(),
                 "--node-code", node_code, "--claim-pin", claim_pin,
-                "--cohort-scope", "self", "--target-url", self.read_url]
+                "--cohort-scope", "self", "--target-url", self.read_url,
+                *(["--owner-username", self.owner_username, "--owner-password", self.owner_password]
+                  if self.owner_username else [])]
 
 
 def parse_claim_output(text: str) -> Tuple[str, str]:
@@ -380,8 +385,9 @@ class PeerNode:
         # The node's environment, for the console calls too: `identity create`
         # and `claim` sign the owner's key and binding in their own process.
         got = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=node_env())
+        said = ["***" if self.spec.owner_password and a == self.spec.owner_password else a for a in cmd]
         with self.log.open("a", encoding="utf-8") as fh:
-            fh.write(f"\n$ {' '.join(cmd)}\n{got.stdout}\n{got.stderr}\n")
+            fh.write(f"\n$ {' '.join(said)}\n{got.stdout}\n{got.stderr}\n")
         if got.returncode:
             raise FixtureUnavailable(f"{what} exited {got.returncode}: {got.stderr.strip()[-300:]}")
         return got.stdout
@@ -1328,7 +1334,8 @@ class TwoNodeFixture:
     def __init__(self, binary: Path, work: Path, *, node_url: str = DEFAULT_NODE_URL,
                  username: str = "qaadmin", password: str = "QaAdmin!2345",
                  local_token: str = "", port: int = PEER_PORT, key_id: str = "",
-                 message: str = "", keep_home: bool = False, **waits: float) -> None:
+                 message: str = "", keep_home: bool = False, owner: Tuple[str, str] = ("", ""),
+                 **waits: float) -> None:
         self.work = Path(work)
         self.node_url = node_url.rstrip("/")
         self.username, self.password, self.local_token = username, password, local_token
@@ -1336,7 +1343,8 @@ class TwoNodeFixture:
         self.keep_home, self.waits = keep_home, waits
         self.spec = PeerSpec(binary=Path(binary), home=self.work / "home",
                              key_id=key_id or unique_key_id(), port=port,
-                             bootstrap_peers=[transport_of(self.node_url)])
+                             bootstrap_peers=[transport_of(self.node_url)],
+                             owner_username=owner[0], owner_password=owner[1])
         self.node: Optional[PeerNode] = None
         self.values: Optional[FixtureValues] = None
         #: The two nodes as the seeding saw them (URL and owner session), for a caller that seeds more over the

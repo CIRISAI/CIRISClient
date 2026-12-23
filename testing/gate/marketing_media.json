@@ -1,0 +1,218 @@
+{
+ "$comment": "The footage and photographs of the marketing scenes: where each comes from, under what licence, and how it is converted. The files are never committed (this repository is public); testing/gate/marketing_media.py fetches, checks and converts them into a cache outside it. docs/filming.md, 'The media'.",
+ "marketing_media": 1,
+ "rules": [
+  "The people are real. Their footage is cut, scaled and looped, and nothing else: no change to a face, a voice, clothes or a background, and no sound put over it.",
+  "Nothing in a scene may read as them recommending the product. Small talk only, adults only, invented names.",
+  "A Mixkit clip under the Restricted licence is refused. Mixkit's terms forbid offering an item by itself, as stock: use it in a scene.",
+  "A photograph keeps no metadata, so no place it was taken."
+ ],
+ "items": [
+  {
+   "id": "call_man",
+   "for": "Sam Rivera's camera",
+   "license": "Mixkit Stock Video Free License",
+   "license_url": "https://mixkit.co/license/modal/videoFree/",
+   "source": "mixkit",
+   "checked": "2026-12-23",
+   "page": "https://mixkit.co/free-stock-video/guy-facing-in-the-middle-of-a-video-call-on-10457/",
+   "url": "https://assets.mixkit.co/videos/10457/10457-720.mp4",
+   "sha256": "f1cb173bd7303335a4df5a307495d8c31189429bcfbe0a090678faa79345fa57",
+   "creator": null,
+   "convert": {
+    "to": "y4m",
+    "size": [
+     640,
+     360
+    ],
+    "fps": 15,
+    "play": [
+     [
+      0,
+      10.0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "call_woman",
+   "for": "Maya Chen's camera",
+   "license": "Mixkit Stock Video Free License",
+   "license_url": "https://mixkit.co/license/modal/videoFree/",
+   "source": "mixkit",
+   "checked": "2026-12-23",
+   "page": "https://mixkit.co/free-stock-video/cheerful-smiling-woman-looking-straight-at-the-camera-43828/",
+   "url": "https://assets.mixkit.co/videos/43828/43828-720.mp4",
+   "sha256": "7deb27ad73d193e44c8a051875ca9e93e313a57065450bb028e422d2f1764e12",
+   "creator": null,
+   "convert": {
+    "to": "y4m",
+    "size": [
+     640,
+     360
+    ],
+    "fps": 15,
+    "play": [
+     [
+      0,
+      6.867
+     ],
+     [
+      2.867,
+      6.867
+     ],
+     [
+      2.867,
+      6.867
+     ],
+     [
+      2.867,
+      6.867
+     ]
+    ]
+   },
+   "note": "The clip is 7 s and a call is longer. Its frames at 2.87 s and 6.87 s are nearly the same picture, so it plays once and then repeats that part: a loop the eye does not catch."
+  },
+  {
+   "id": "call_woman_waving",
+   "for": "an alternate for Maya Chen's camera; no scene uses it",
+   "license": "Mixkit Stock Video Free License",
+   "license_url": "https://mixkit.co/license/modal/videoFree/",
+   "source": "mixkit",
+   "checked": "2026-12-23",
+   "page": "https://mixkit.co/free-stock-video/young-woman-waving-at-her-cell-phone-on-a-video-39798/",
+   "url": "https://assets.mixkit.co/videos/39798/39798-720.mp4",
+   "sha256": "f5fb4d862fac9c531b8af5d52c1ea36d0fed9d11c733cab8bb0f0d1667671b1c",
+   "creator": null,
+   "convert": {
+    "to": "y4m",
+    "size": [
+     640,
+     360
+    ],
+    "fps": 15,
+    "play": [
+     [
+      0,
+      11.0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "cat_slipper",
+   "for": "cat photo",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "commons",
+   "checked": "2026-12-23",
+   "page": "https://commons.wikimedia.org/wiki/File:Kitten_inside_slipper_(Unsplash).jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/3/3d/Kitten_inside_slipper_%28Unsplash%29.jpg",
+   "sha256": "6ff0e470abd2a1f8cc6507ed656358f99a580399531b4535d79ff0320b9a8618",
+   "creator": "Lara Crespo",
+   "original": "https://unsplash.com/photos/zD1J3-tuEOA",
+   "convert": {
+    "to": "jpeg",
+    "long_side": 1600
+   }
+  },
+  {
+   "id": "cat_tabby",
+   "for": "cat photo",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "commons",
+   "checked": "2026-12-23",
+   "page": "https://commons.wikimedia.org/wiki/File:Relaxed_tabby_cat_(Unsplash).jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/a/a6/Relaxed_tabby_cat_%28Unsplash%29.jpg",
+   "sha256": "bae9b047d8df92be42a432835ba3b5b663f4c5373ab4337091635f5f06b0ac82",
+   "creator": "Erik-Jan Leusink",
+   "original": "https://unsplash.com/photos/O7ePLfRRlBs",
+   "convert": {
+    "to": "jpeg",
+    "long_side": 1600
+   }
+  },
+  {
+   "id": "cat_scholar",
+   "for": "cat photo",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "commons",
+   "checked": "2026-12-23",
+   "page": "https://commons.wikimedia.org/wiki/File:Cat_scholar_(Unsplash).jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/d/df/Cat_scholar_%28Unsplash%29.jpg",
+   "sha256": "7771fbcc27e73daa4e5fa9f548ea7da7efb9cc22cbe27d016fbd9f644f7d0cdf",
+   "creator": "Daria Nepriakhina",
+   "original": "https://unsplash.com/photos/p6ac4ss5vVM",
+   "convert": {
+    "to": "jpeg",
+    "long_side": 1600
+   }
+  },
+  {
+   "id": "cat_gaspard",
+   "for": "cat photo",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "commons",
+   "checked": "2026-12-23",
+   "page": "https://commons.wikimedia.org/wiki/File:Gaspard_the_too_big_cat_(Unsplash).jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/b/b5/Gaspard_the_too_big_cat_%28Unsplash%29.jpg",
+   "sha256": "6d12e8e90f5642bc8cbb89c2fa5f79767da647669d13da9f8218eb9a6a0b687b",
+   "creator": "Elsa Noblet",
+   "original": "https://unsplash.com/photos/CjOS7xAM8tM",
+   "convert": {
+    "to": "jpeg",
+    "long_side": 1600
+   }
+  },
+  {
+   "id": "cat_nap",
+   "for": "cat photo",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "commons",
+   "checked": "2026-12-23",
+   "page": "https://commons.wikimedia.org/wiki/File:Cute_napping_kitten_(Unsplash).jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/d/de/Cute_napping_kitten_%28Unsplash%29.jpg",
+   "sha256": "4533607b33a5f59525cf18518827a35d8ecd95a1ed2f4a2891f5d8f92d098288",
+   "creator": "Dan Gold",
+   "original": "https://unsplash.com/photos/f8nTaC227lo",
+   "convert": {
+    "to": "jpeg",
+    "long_side": 1600
+   }
+  }
+ ],
+ "made": [
+  {
+   "id": "silence",
+   "for": "both microphones: nobody speaks over the footage",
+   "make": {
+    "to": "wav",
+    "silence_s": 2
+   }
+  },
+  {
+   "id": "cat_slideshow",
+   "for": "the screen Sam Rivera shares in marketing_photos",
+   "make": {
+    "to": "y4m",
+    "from": [
+     "cat_slipper",
+     "cat_nap",
+     "cat_tabby",
+     "cat_gaspard"
+    ],
+    "size": [
+     1280,
+     720
+    ],
+    "fps": 6,
+    "each_s": 4,
+    "fade_s": 0.5
+   }
+  }
+ ]
+}
