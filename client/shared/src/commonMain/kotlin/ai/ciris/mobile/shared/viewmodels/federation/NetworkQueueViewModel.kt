@@ -5,7 +5,7 @@ import ai.ciris.mobile.shared.models.federation.FederationMetricsResponse
 import ai.ciris.mobile.shared.viewmodels.BaseFederationViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import ai.ciris.mobile.shared.platform.PollPace
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -62,11 +62,12 @@ class NetworkQueueViewModel(
     fun startAutoRefresh(intervalMs: Long = 5_000L) {
         autoRefreshJob?.cancel()
         autoRefreshJob = viewModelScope.launch {
+            val pace = PollPace()
             while (isActive) {
                 runRead("getFederationMetrics:auto") {
                     apiClient.getFederationMetrics()
                 }?.let { _metrics.value = it }
-                delay(intervalMs)
+                pace.pause(intervalMs)
             }
         }
     }

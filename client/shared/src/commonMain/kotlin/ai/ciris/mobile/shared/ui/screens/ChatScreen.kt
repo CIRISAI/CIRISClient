@@ -228,9 +228,10 @@ fun ChatScreen(
     // top bar's refresh asks now.
     val reinviting = !isRoom && inviteNotSent != null
     LaunchedEffect(joining, reinviting, communityId) {
+        val pace = ai.ciris.mobile.shared.platform.PollPace()
         while (joining || reinviting) {
-            delay(PAIR_RECHECK_MS)
-            viewModel.recheck()
+            pace.pause(PAIR_RECHECK_MS)
+            viewModel.recheck()?.join()
         }
     }
 
@@ -241,9 +242,10 @@ fun ChatScreen(
     // The open room re-reads itself while it is on screen (CSD-091). The view model
     // decides whether a tick reads anything; a failed quiet read draws nothing.
     LaunchedEffect(communityId, contactKeyId) {
+        val pace = ai.ciris.mobile.shared.platform.PollPace()
         while (true) {
-            delay(CHAT_POLL_MS)
-            viewModel.poll()
+            pace.pause(CHAT_POLL_MS)
+            viewModel.poll()?.join()
         }
     }
 

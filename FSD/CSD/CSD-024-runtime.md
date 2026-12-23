@@ -507,7 +507,7 @@ entry in the same commit.
   card: 'the 2 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the values go and the block is loading on every timed read'
   code: 'the timed read keeps the last answer drawn while it is out and replaces it when the answer lands. The code is right for a timed read; the model cannot say so (CSD5 section 6, item 1, as CSD-011 carries it). Build the code''s behaviour, not the flicker'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/RuntimeViewModel.kt
-  open_while: 'delay\(POLL_INTERVAL_MS\)'
+  open_while: 'pace\.pause\(POLL_INTERVAL_MS\)'
 - id: step-dispatch-unconfirmed
   card: 'a step that will reach PERFORM_ACTION, or may (no step answered on this visit), is sent only from the confirm of a sheet that names the action from the last step''s answer (selected_action) or says this device cannot see which; only a step known to stop short of it takes one press (L6; section 7, question 2)'
   code: 'Step (btn_pipeline_step) calls onSingleStep, which sends POST /v1/system/runtime/step at once in every case; nothing reads selected_action from the answer and no sheet stands in front of a dispatching step'

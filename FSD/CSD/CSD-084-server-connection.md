@@ -327,7 +327,7 @@ makes by hand keeps it with that node, so a typed address is not handed it.
   card: 'the five-second read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the status block is loading for every quiet read'
   code: 'startPolling asks every POLL_INTERVAL_MS (5 s) and keeps the old word until the next answer or failure lands; nothing says a read is out. The code is right for a timed read; the model cannot say so (CSD5 §6, item 1, the reading CSD-005 carries)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServerConnectionViewModel.kt
-  open_while: 'delay\(POLL_INTERVAL_MS\)'
+  open_while: 'pace\.pause\(POLL_INTERVAL_MS\)'
 - id: status-before-an-answer
   card: 'before the first read of a visit answers, the status block is idle or loading: nothing is said of a node that has not answered'
   code: 'the view model starts at DISCONNECTED (Disconnected) before anything is asked, and a later visit draws the last word of the earlier one until its first read lands'

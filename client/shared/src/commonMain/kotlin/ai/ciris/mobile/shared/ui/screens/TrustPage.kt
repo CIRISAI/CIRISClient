@@ -98,6 +98,7 @@ fun TrustPage(
     // NODE mode fetches once — a node's substrate attestation is effectively
     // static, so a 5s poll would only churn the log without new information.
     LaunchedEffect(Unit) {
+        val pace = ai.ciris.mobile.shared.platform.PollPace()
         while (true) {
             fetchVerifyStatus(
                 apiClient = apiClient,
@@ -110,7 +111,7 @@ fun TrustPage(
                 onError = { error = it; loading = false }
             )
             if (isNode) break // node: single fetch, no 5s poll
-            kotlinx.coroutines.delay(5000) // Poll every 5 seconds
+            pace.pause(5000) // 5 seconds after the answer
         }
     }
 

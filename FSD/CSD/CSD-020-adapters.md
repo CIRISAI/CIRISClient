@@ -938,7 +938,8 @@ session that did not start from the catalog reads the catalog again instead.
   it is drawn (`startPolling`, `POLL_INTERVAL_MS`). The sign-in's session is
   read every second for up to two minutes (`startOAuthPolling`), every two
   seconds by the dialog while it waits (`OAuthStepContent`), and once when the
-  app comes back to the foreground (`checkOAuthOnResume`). The model has each as
+  app comes back to the foreground (`checkOAuthOnResume`); each waits for its
+  last answer, and one of these reads is open at a time (CIRISClient#647). The model has each as
   a read that may answer at any step, and the two minutes as the sign-in's
   `unknown`.
 * *Writes in flight.* The model keeps two in flight, the sign-in and a
@@ -1171,7 +1172,7 @@ entry in the same commit.
   card: 'the 10 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the rows go and the block is loading on every timed read'
   code: 'startPolling asks every POLL_INTERVAL_MS (10 s) through fetchAdaptersInternal, which sets no loading, so the last rows, or the last failure, stay drawn while the read is out and Refresh stays on; the answer replaces them. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005, CSD-016 and CSD-084 have it)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
-  open_while: 'delay\(POLL_INTERVAL_MS\)\s*\n\s*try \{\s*\n\s*fetchAdaptersInternal\(\)'
+  open_while: 'pace\.pause\(POLL_INTERVAL_MS\)\s*\n\s*try \{\s*\n\s*fetchAdaptersInternal\(\)'
   blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
 - id: owners-stop-drawn-as-failed
   card: 'the owner''s stop is the list''s `refused`, a 423 whose detail.kind says so, drawn with notice.stop.text (state_adapters_list__refused); on the detail and the catalog it is their `refused`, and on a write its decline'

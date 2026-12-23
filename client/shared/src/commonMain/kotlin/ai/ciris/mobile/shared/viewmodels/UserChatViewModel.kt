@@ -385,6 +385,10 @@ class UserChatViewModel(
     private fun nextEpoch(): Long {
         _left.value = null
         entryEpoch += 1
+        // The last entry's own asks: their answers would be dropped, and this entry's must not wait for them. The
+        // recheck is let go of and not cancelled: it is a POST that sends an invitation.
+        polling?.cancel()
+        rechecking = null
         return entryEpoch
     }
 
@@ -440,15 +444,20 @@ class UserChatViewModel(
      * the transcript is read. A no-op for an open room or a room of more than
      * two: there is nothing to re-check.
      */
-    fun recheck() {
+    fun recheck(): Job? {
         // An open room whose invitation did not leave is asked again too: the
         // open is what sends it, and the notice clears when it has gone.
-        if (_pairPhase.value == PairPhase.OPEN && _inviteNotSent.value == null) return
-        val contact = roomContactKeyId ?: return
-        val node = roomNodeUrl ?: return
+        if (_pairPhase.value == PairPhase.OPEN && _inviteNotSent.value == null) return null
+        val contact = roomContactKeyId ?: return null
+        val node = roomNodeUrl ?: return null
         val epoch = entryEpoch
-        viewModelScope.launch { openPair(node, contact, epoch, "recheck") }
+        // One at a time: the ask that is out for this entry is the answer to this one (CIRISClient#647).
+        rechecking?.takeIf { it.isActive }?.let { return it }
+        return viewModelScope.launch { openPair(node, contact, epoch, "recheck") }.also { rechecking = it }
     }
+
+    /** The [recheck] that is out; another entry lets go of it ([nextEpoch]). */
+    private var rechecking: Job? = null
 
     /** `POST /v1/chat`, published only under [epoch]; reads the transcript once the room is OPEN. */
     private suspend fun openPair(node: String, contactKeyId: String, epoch: Long, operation: String) {
@@ -944,7 +953,11 @@ class UserChatViewModel(
     private var revising: Int = 0
 
     /** A quiet re-read is out. One at a time. */
-    private var polling: Boolean = false
+    private var polling: Job? = null
+
+    /** Bumped per transcript read, and per read of the room's files: an answer to an older ask is dropped (CIRISClient#647). */
+    private var transcriptRequest = 0L
+    private var filesRequest = 0L
 
     /**
      * The open room re-reads itself (CSD-091): the transcript, read again without the
@@ -954,37 +967,39 @@ class UserChatViewModel(
      * screen: no refusal, no detail, the transcript kept. The person's own Refresh is
      * where a failure is reported.
      */
-    fun poll() {
+    fun poll(): Job? {
+        polling?.takeIf { it.isActive }?.let { return it }
         // A room this person left or was removed from is not read again by itself: the answer is final.
-        if (_roomGone.value != null) return
-        if (polling || _pairPhase.value != PairPhase.OPEN) return
-        if (_loading.value || _sending.value || revising > 0) return
-        val id = _community.value?.communityId ?: return
-        val node = roomNodeUrl ?: return
+        if (_roomGone.value != null) return null
+        if (_pairPhase.value != PairPhase.OPEN) return null
+        if (_loading.value || _sending.value || revising > 0) return null
+        val id = _community.value?.communityId ?: return null
+        val node = roomNodeUrl ?: return null
         val epoch = entryEpoch
-        polling = true
-        viewModelScope.launch {
+        val request = transcriptRequest
+        return viewModelScope.launch {
             try {
                 val transcript = chat.transcript(node, id)
                 // Another entry, or a read or write that started meanwhile, owns the screen now.
                 if (epoch != entryEpoch || _loading.value || _sending.value || revising > 0) return@launch
+                // Or one that started AND ended meanwhile (a message sent): what it read is newer than this.
+                if (request != transcriptRequest) return@launch
                 val messagesChanged = transcript.messages != _messages.value
                 if (messagesChanged) _messages.value = transcript.messages
                 if (transcript.viewerDuties != _viewerDuties.value) _viewerDuties.value = transcript.viewerDuties
                 if (transcript.acceptsAttachments != _acceptsAttachments.value) _acceptsAttachments.value = transcript.acceptsAttachments
                 if (transcript.withdrawEffect != _withdrawEffect.value) _withdrawEffect.value = transcript.withdrawEffect
                 // As loadMessages does: a changed transcript may carry a file row the list does not have yet.
-                if (messagesChanged) viewModelScope.launch { loadRoomFiles(node, id, epoch) }
+                // Part of this quiet read, so the next one waits for it too.
+                if (messagesChanged) loadRoomFiles(node, id, epoch)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: NodeRefusal) {
                 PlatformLogger.w(tag, "[poll] quiet read refused: status=${e.statusCode} reason_id=${e.reasonId ?: "<none>"}")
             } catch (e: Exception) {
                 PlatformLogger.w(tag, "[poll] quiet read failed: ${e::class.simpleName}")
-            } finally {
-                polling = false
             }
-        }
+        }.also { polling = it }
     }
 
     // ─── Leaving the room ──────────────────────────────────────────────────────
@@ -1057,6 +1072,7 @@ class UserChatViewModel(
      */
     private suspend fun loadMessages(node: String, communityId: String, epoch: Long) {
         _loading.value = true
+        val request = ++transcriptRequest
         try {
             val transcript = chat.transcript(node, communityId)
             if (epoch != entryEpoch) {
@@ -1067,6 +1083,8 @@ class UserChatViewModel(
                 )
                 return
             }
+            // Asked again since (a message was sent, one was changed): the newer read's answer is the transcript.
+            if (request != transcriptRequest) return
             // Server order, verbatim: oldest first, by the SIGNED asserted_at.
             _messages.value = transcript.messages
             _viewerDuties.value = transcript.viewerDuties
@@ -1075,16 +1093,16 @@ class UserChatViewModel(
             // Its own job: the transcript is loaded now, whatever the drive read does.
             viewModelScope.launch { loadRoomFiles(node, communityId, epoch) }
         } catch (e: NodeRefusal) {
-            if (epoch == entryEpoch) recordRefusal("listChatMessages", e)
+            if (epoch == entryEpoch && request == transcriptRequest) recordRefusal("listChatMessages", e)
         } catch (e: Exception) {
-            if (epoch == entryEpoch) {
+            if (epoch == entryEpoch && request == transcriptRequest) {
                 noAnswer()
                 PlatformLogger.e(tag, "[listChatMessages] ${e.message}", e)
             }
         } finally {
             // A superseded load must not clear the NEW room's spinner or claim
-            // its transcript arrived.
-            if (epoch == entryEpoch) {
+            // its transcript arrived; nor may a read another was asked after.
+            if (epoch == entryEpoch && request == transcriptRequest) {
                 _loading.value = false
                 _transcriptLoaded.value = true
             }
@@ -1109,6 +1127,7 @@ class UserChatViewModel(
      */
     private suspend fun loadRoomFiles(node: String, communityId: String, epoch: Long) {
         val drive = driveAt(node)
+        val request = ++filesRequest
         val entries = mutableListOf<DriveEntry>()
         try {
             var after: String? = null
@@ -1122,7 +1141,7 @@ class UserChatViewModel(
             PlatformLogger.i(tag, "[roomFiles] not read for ${communityId.take(24)}…: ${e.message}")
             return
         }
-        if (epoch == entryEpoch) _roomFiles.value = entries
+        if (epoch == entryEpoch && request == filesRequest) _roomFiles.value = entries
     }
 
     private suspend fun <T> callTyped(operation: String, block: suspend () -> T): T? = try {

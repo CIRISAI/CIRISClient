@@ -18,11 +18,11 @@ import ai.ciris.mobile.shared.approvals.TicketBudgetState
 import ai.ciris.mobile.shared.approvals.toPendingApproval
 import ai.ciris.mobile.shared.approvals.toPendingApprovalOrNull
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.platform.SecureStorage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -238,6 +238,7 @@ class WiseAuthorityViewModel(
         logInfo(method, "Starting session-wide approval watch (interval=${WATCH_INTERVAL_MS}ms)")
 
         watchJob = viewModelScope.launch {
+            val pace = PollPace()
             while (isActive) {
                 try {
                     fetchDataInternal()
@@ -247,7 +248,7 @@ class WiseAuthorityViewModel(
                     // an error banner over an unrelated screen.
                     logDebug(method, "Watch cycle failed: ${e::class.simpleName}: ${e.message}")
                 }
-                delay(WATCH_INTERVAL_MS)
+                pace.pause(WATCH_INTERVAL_MS)
             }
         }
     }
@@ -301,6 +302,7 @@ class WiseAuthorityViewModel(
 
         pollingJob = viewModelScope.launch {
             var pollCount = 0
+            val pace = PollPace()
             while (isActive) {
                 pollCount++
                 logDebug(method, "Poll cycle #$pollCount starting")
@@ -325,7 +327,7 @@ class WiseAuthorityViewModel(
                     }
                 }
 
-                delay(POLL_INTERVAL_MS)
+                pace.pause(POLL_INTERVAL_MS)
             }
         }
     }

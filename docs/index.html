@@ -157,7 +157,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
 </div></footer>
 <script id="status-data" type="application/json">{
  "built": {
-  "commit": "62477433fa1513d88b4aa9ae746ee8d49dede92e",
+  "commit": "3796c124d01b6d7a95f5555be3539be825b8e13a",
   "date": "2026-12-22",
   "client_version": "0.7.0"
  },
@@ -8247,7 +8247,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
     {
      "id": "poll-keeps-answer",
      "card": "a re-read is pending until the node answers, and each read is drawn in its own state while it is (CSD/5 L3)",
-     "code": "the list reads itself again every 10 s with the rows kept while the read is out, and a quiet read that fails changes nothing: a list that went stale says so only at the next read the person asks for"
+     "code": "the list reads itself again 10 s after its last answer with the rows kept while the read is out, and a quiet read that fails changes nothing: a list that went stale says so only at the next read the person asks for"
     },
     {
      "id": "chats-waiting-above",

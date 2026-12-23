@@ -132,11 +132,12 @@ fun SelfRosterCard(viewModel: SelfRosterViewModel, labels: Map<String, String>, 
     LaunchedEffect(viewModel, notOnV62) {
         // Edition 2: the routes are not called, so there is nothing to poll.
         if (notOnV62) return@LaunchedEffect
+        val pace = ai.ciris.mobile.shared.platform.PollPace()
         while (true) {
             viewModel.refresh().join()
             val s = viewModel.state.value
             if (s.nodeTooOld) break
-            delay(if (s.open.isNotEmpty()) 5_000 else 30_000)
+            pace.pause(if (s.open.isNotEmpty()) 5_000 else 30_000)
         }
     }
 
