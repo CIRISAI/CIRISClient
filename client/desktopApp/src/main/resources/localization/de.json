@@ -5006,7 +5006,7 @@
     "data_over_section": "Von vorn beginnen oder löschen",
     "data_over_helper": "Nutzen Sie dieses Gerät selbst weiter? Beginnen Sie von vorn. Geben Sie es an jemand anderen weiter? Löschen Sie alles.",
     "data_start_over": "Von vorn beginnen",
-    "data_start_over_desc": "Löscht Ihre CIRIS-Daten auf diesem Gerät und führt die Ersteinrichtung erneut aus. Ihr Schlüssel bleibt erhalten. Auch Ihre Chats, Gruppen und Kontakte sind dann von diesem Gerät verschwunden. Die Personen darin werden nicht benachrichtigt, und was sie schreiben, erreicht Sie hier nicht mehr. Um wieder miteinander zu schreiben, bitten Sie die Personen, zuerst den alten Chat zu verlassen, und fügen Sie einander dann erneut hinzu.",
+    "data_start_over_desc": "Löscht Ihre CIRIS-Daten auf diesem Gerät und führt die Ersteinrichtung erneut aus. Ihr Schlüssel bleibt erhalten. Auch Ihre Chats, Gruppen und Kontakte sind dann von diesem Gerät verschwunden. Die Personen darin werden nicht benachrichtigt, und was sie schreiben, erreicht Sie hier nicht mehr. Um wieder miteinander zu schreiben, bitten Sie die Personen, zuerst den alten Chat zu verlassen, und fügen Sie einander dann erneut hinzu. Tun Sie das nicht, wenn Sie CIRIS auch auf einem anderen Gerät verwenden: Dort funktionieren Ihre Chats weiterhin.",
     "data_start_over_confirm": "Dieses Gerät zurücksetzen?",
     "data_start_over_fact_who": "Ihre CIRIS-Daten auf diesem Gerät.",
     "data_starting_over": "Wird zurückgesetzt…",

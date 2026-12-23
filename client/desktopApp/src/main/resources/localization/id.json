@@ -5011,7 +5011,7 @@
     "data_over_section": "Mulai dari awal atau hapus",
     "data_over_helper": "Menggunakan perangkat ini sendiri? Mulai dari awal. Memberikannya kepada orang lain? Hapus semua.",
     "data_start_over": "Mulai dari awal",
-    "data_start_over_desc": "Menghapus data CIRIS Anda di perangkat ini dan menjalankan penyiapan awal lagi. Kunci Anda tetap disimpan. Obrolan, grup, dan kontak Anda juga hilang dari perangkat ini. Orang-orang di dalamnya tidak diberi tahu, dan apa yang mereka tulis tidak lagi sampai kepada Anda di sini. Untuk berbicara lagi, minta mereka keluar dari obrolan lama terlebih dahulu, lalu tambahkan satu sama lain kembali.",
+    "data_start_over_desc": "Menghapus data CIRIS Anda di perangkat ini dan menjalankan penyiapan awal lagi. Kunci Anda tetap disimpan. Obrolan, grup, dan kontak Anda juga hilang dari perangkat ini. Orang-orang di dalamnya tidak diberi tahu, dan apa yang mereka tulis tidak lagi sampai kepada Anda di sini. Untuk berbicara lagi, minta mereka keluar dari obrolan lama terlebih dahulu, lalu tambahkan satu sama lain kembali. Jangan lakukan itu jika Anda juga menggunakan CIRIS di perangkat lain: obrolan Anda masih berfungsi di sana.",
     "data_start_over_confirm": "Mulai dari awal di perangkat ini?",
     "data_start_over_fact_who": "Data CIRIS Anda di perangkat ini.",
     "data_starting_over": "Memulai dari awal…",

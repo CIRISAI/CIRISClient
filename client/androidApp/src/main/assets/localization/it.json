@@ -5003,7 +5003,7 @@
     "data_over_section": "Ricomincia da capo o cancella",
     "data_over_helper": "Usi questo dispositivo tu stesso? Ricomincia da capo. Lo stai dando a qualcun altro? Cancella tutto.",
     "data_start_over": "Ricomincia da capo",
-    "data_start_over_desc": "Cancella i tuoi dati CIRIS su questo dispositivo ed esegue di nuovo la configurazione iniziale. La tua chiave viene mantenuta. Anche le tue chat, i tuoi gruppi e i tuoi contatti spariscono da questo dispositivo. Le persone che ne fanno parte non vengono avvisate, e ciò che scrivono non ti arriva più qui. Per tornare a parlarvi, chiedi loro di lasciare prima la vecchia chat, poi aggiungetevi di nuovo a vicenda.",
+    "data_start_over_desc": "Cancella i tuoi dati CIRIS su questo dispositivo ed esegue di nuovo la configurazione iniziale. La tua chiave viene mantenuta. Anche le tue chat, i tuoi gruppi e i tuoi contatti spariscono da questo dispositivo. Le persone che ne fanno parte non vengono avvisate, e ciò che scrivono non ti arriva più qui. Per tornare a parlarvi, chiedi loro di lasciare prima la vecchia chat, poi aggiungetevi di nuovo a vicenda. Non farlo se usi CIRIS anche su un altro dispositivo: lì le tue chat funzionano ancora.",
     "data_start_over_confirm": "Ricominciare da capo su questo dispositivo?",
     "data_start_over_fact_who": "I tuoi dati CIRIS su questo dispositivo.",
     "data_starting_over": "Ricominciando da capo…",
