@@ -4488,7 +4488,7 @@
     "direct_connect_asking": "Perguntando ao seu roteador…",
     "direct_connect_no_answer": "Seu roteador não respondeu. Alguns roteadores não oferecem isso, ou estão com isso desativado.",
     "direct_connect_router_refused": "Seu roteador recusou.",
-    "direct_connect_shared_address": "Seu provedor de internet compartilha um endereço entre várias residências, portanto isso não pode funcionar aqui.",
+    "direct_connect_shared_address": "Seu roteador não está conectado diretamente à internet: há outro roteador ou o seu provedor de internet no meio, portanto isso não pode funcionar aqui.",
     "direct_connect_still_open": "Seu roteador não fechou a porta, portanto ela pode permanecer aberta por até duas horas, ou até que o roteador reinicie.",
     "call_path_port_open": "Uma porta está aberta no seu roteador (UPnP/NAT-PMP/PCP).",
     "call_path_action_local": "Sua rede bloqueia chamadas diretas. Tente uma rede diferente, por exemplo Wi-Fi em vez de dados móveis.",

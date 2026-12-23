@@ -2636,7 +2636,7 @@
     "direct_connect_asking": "Ana tambayar router ɗinku…",
     "direct_connect_no_answer": "Router ɗinku bai ba da amsa ba. Wasu router ɗin ba sa bayar da wannan, ko kuma an kashe shi.",
     "direct_connect_router_refused": "Router ɗinku ya ƙi.",
-    "direct_connect_shared_address": "Mai ba ku sabis na intanet yana raba adireshi guda tsakanin gidaje da yawa, don haka wannan ba zai yi aiki a nan ba.",
+    "direct_connect_shared_address": "Router ɗinku bai haɗu da intanet kai tsaye ba: akwai wani router ko mai ba ku sabis na intanet a tsakani, don haka wannan ba zai yi aiki a nan ba.",
     "direct_connect_still_open": "Router ɗinku bai rufe tashar ba, don haka za ta iya ci gaba da buɗewa har zuwa awa biyu, ko har sai router ɗin ya sake kunnawa.",
     "call_path_port_open": "Akwai port a buɗe a kan router ɗinku (UPnP/NAT-PMP/PCP).",
     "call_path_action_local": "Hanyar sadarwarku tana toshe kiraye-kirayen kai-tsaye. Ku gwada wata hanyar sadarwa dabam, misali Wi-Fi maimakon bayanan wayar hannu.",

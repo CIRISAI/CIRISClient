@@ -4780,7 +4780,7 @@
     "direct_connect_asking": "Yönlendiricinize soruluyor…",
     "direct_connect_no_answer": "Yönlendiriciniz yanıt vermedi. Bazı yönlendiriciler bunu sunmaz veya kapalı tutar.",
     "direct_connect_router_refused": "Yönlendiriciniz reddetti.",
-    "direct_connect_shared_address": "İnternet sağlayıcınız tek bir adresi birden fazla hane arasında paylaştırıyor, bu yüzden bu burada çalışamaz.",
+    "direct_connect_shared_address": "Yönlendiriciniz internete doğrudan bağlı değil: arada başka bir yönlendirici veya internet sağlayıcınız var, bu yüzden bu burada çalışamaz.",
     "direct_connect_still_open": "Yönlendiriciniz bağlantı noktasını kapatmadı, bu yüzden en fazla iki saat boyunca veya yönlendirici yeniden başlayana kadar açık kalabilir.",
     "call_path_port_open": "Yönlendiricinizde bir bağlantı noktası açık (UPnP/NAT-PMP/PCP).",
     "call_path_action_local": "Ağınız doğrudan aramaları engelliyor. Farklı bir ağ deneyin, örneğin mobil veri yerine Wi-Fi.",

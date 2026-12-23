@@ -3268,7 +3268,7 @@
     "direct_connect_asking": "Ihr Router wird gefragt…",
     "direct_connect_no_answer": "Ihr Router hat nicht geantwortet. Manche Router bieten dies nicht an oder haben es deaktiviert.",
     "direct_connect_router_refused": "Ihr Router hat abgelehnt.",
-    "direct_connect_shared_address": "Ihr Internetanbieter teilt eine Adresse unter mehreren Haushalten, daher kann dies hier nicht funktionieren.",
+    "direct_connect_shared_address": "Ihr Router ist nicht direkt mit dem Internet verbunden: Dazwischen liegt ein weiterer Router oder Ihr Internetanbieter, daher kann dies hier nicht funktionieren.",
     "direct_connect_still_open": "Ihr Router hat den Port nicht geschlossen, daher kann er bis zu zwei Stunden lang geöffnet bleiben oder bis der Router neu startet.",
     "call_path_port_open": "Auf Ihrem Router ist ein Port geöffnet (UPnP/NAT-PMP/PCP).",
     "call_path_action_local": "Ihr Netzwerk blockiert Direktanrufe. Versuchen Sie ein anderes Netzwerk, zum Beispiel WLAN statt mobiler Daten.",

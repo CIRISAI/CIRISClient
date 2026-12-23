@@ -1103,7 +1103,7 @@
     "direct_connect_asking": "라우터에 요청하는 중…",
     "direct_connect_no_answer": "라우터가 응답하지 않았습니다. 일부 라우터는 이 기능을 제공하지 않거나 꺼져 있을 수 있습니다.",
     "direct_connect_router_refused": "라우터가 거부했습니다.",
-    "direct_connect_shared_address": "사용자의 인터넷 제공업체가 여러 가정과 하나의 주소를 공유하고 있어, 이곳에서는 이 기능을 사용할 수 없습니다.",
+    "direct_connect_shared_address": "라우터가 인터넷에 직접 연결되어 있지 않습니다. 중간에 다른 라우터나 인터넷 제공업체가 있어, 이곳에서는 이 기능을 사용할 수 없습니다.",
     "direct_connect_still_open": "라우터가 포트를 닫지 않아, 최대 두 시간 동안 또는 라우터가 재시작될 때까지 열려 있을 수 있습니다.",
     "call_path_port_open": "귀하의 라우터에서 포트가 열려 있습니다(UPnP/NAT-PMP/PCP).",
     "call_path_action_local": "귀하의 네트워크가 직접 통화를 차단하고 있습니다. 모바일 데이터 대신 Wi-Fi 등 다른 네트워크를 사용해 보십시오.",

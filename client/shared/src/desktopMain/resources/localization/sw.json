@@ -1401,7 +1401,7 @@
     "direct_connect_asking": "Inauliza router yako…",
     "direct_connect_no_answer": "Router yako haikujibu. Baadhi ya router hazitoi huduma hii, au zimeizima.",
     "direct_connect_router_refused": "Router yako imekataa.",
-    "direct_connect_shared_address": "Mtoa huduma wako wa intaneti anashiriki anwani moja kati ya nyumba kadhaa, kwa hivyo hii haiwezi kufanya kazi hapa.",
+    "direct_connect_shared_address": "Router yako haijaunganishwa moja kwa moja na intaneti: kuna router nyingine au mtoa huduma wako wa intaneti katikati, kwa hivyo hii haiwezi kufanya kazi hapa.",
     "direct_connect_still_open": "Router yako haikufunga bandari, kwa hivyo inaweza kubaki wazi kwa hadi saa mbili, au mpaka router itakapoanzishwa upya.",
     "call_path_port_open": "Bandari imefunguliwa kwenye ruta yako (UPnP/NAT-PMP/PCP).",
     "call_path_action_local": "Mtandao wako unazuia simu za moja kwa moja. Jaribu mtandao mwingine, kwa mfano Wi-Fi badala ya data ya simu.",

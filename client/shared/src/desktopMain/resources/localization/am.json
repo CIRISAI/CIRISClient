@@ -1094,7 +1094,7 @@
     "direct_connect_asking": "ራውተርዎን በመጠየቅ ላይ…",
     "direct_connect_no_answer": "ራውተርዎ አልመለሰም። አንዳንድ ራውተሮች ይህን አያቀርቡም፣ ወይም አጥፍተውታል።",
     "direct_connect_router_refused": "ራውተርዎ እምቢ አለ።",
-    "direct_connect_shared_address": "የኢንተርኔት አቅራቢዎ አንድ አድራሻ በበርካታ ቤቶች መካከል ይጋራል፣ ስለዚህ ይህ እዚህ ሊሰራ አይችልም።",
+    "direct_connect_shared_address": "ራውተርዎ ከኢንተርኔት ጋር በቀጥታ አልተገናኘም፦ ሌላ ራውተር ወይም የኢንተርኔት አቅራቢዎ በመካከል አለ፣ ስለዚህ ይህ እዚህ ሊሰራ አይችልም።",
     "direct_connect_still_open": "ራውተርዎ ወደቡን አልዘጋም፣ ስለዚህ እስከ ሁለት ሰዓት ድረስ፣ ወይም ራውተሩ እንደገና እስኪጀምር ድረስ ክፍት ሆኖ ሊቆይ ይችላል።",
     "call_path_port_open": "በእርስዎ ራውተር ላይ ወደብ ክፍት ነው (UPnP/NAT-PMP/PCP)።",
     "call_path_action_local": "የእርስዎ አውታረ መረብ ቀጥተኛ ጥሪዎችን ያግዳል። ሌላ አውታረ መረብ ይሞክሩ፣ ለምሳሌ Wi-Fi ከሞባይል ዳታ ይልቅ።",

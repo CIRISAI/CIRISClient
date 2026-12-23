@@ -4346,7 +4346,7 @@
     "direct_connect_asking": "正在询问您的路由器……",
     "direct_connect_no_answer": "您的路由器没有响应。有些路由器不支持此功能，或已将其关闭。",
     "direct_connect_router_refused": "您的路由器拒绝了此请求。",
-    "direct_connect_shared_address": "您的互联网服务提供商将同一个地址分享给多个家庭使用，因此此功能在这里无法生效。",
+    "direct_connect_shared_address": "您的路由器没有直接连接到互联网：中间还有另一台路由器或您的互联网服务提供商，因此此功能在这里无法生效。",
     "direct_connect_still_open": "您的路由器没有关闭该端口，因此它可能会保持开放最长两小时，或直到路由器重启为止。",
     "call_path_port_open": "您的路由器上已开放一个端口（UPnP/NAT-PMP/PCP）。",
     "call_path_action_local": "您的网络阻止了直接通话。请尝试使用其他网络，例如改用 Wi-Fi 而非移动数据。",
