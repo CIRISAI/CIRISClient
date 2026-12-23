@@ -178,6 +178,36 @@ the code, and no sentence about this device's data uses them.
 | the same, on an iPhone | the app: everything in the CIRIS home but the halt records, the app's keychain entries (`ai.ciris.mobile`) and the remembered Apple account | the halt records; the wrapping key in the keychain, which opens nothing once the home is gone; the App Attest key id in the app's defaults |
 | the same, on a computer | the app: the names the node's wipe removes, inside the CIRIS home, and this home's saved preferences | imported skills (`adapters/`), `install.json`, `setup_options.json`, `operator.toml`, the halt records, `run/` (the window's heartbeat: a time and a process number), any file CIRIS did not write; on a Mac the wrapping key in the login keychain, which opens nothing once the home is gone |
 
+**After it, the app is as it opens.** The node clears its own home. What this app
+holds ends in one step at every door (`AppSession.kt`, `forgetEndedSession`):
+
+* *in memory*, everything: the wizard and the step it had reached, chats,
+  contacts and the requests still being sent, calls, trust, approvals, the
+  session. The next session of the app begins on the startup screen, once, and
+  the wizard on its first step. On Android the restart of the process does this;
+  on an iPhone and a computer the app does it without closing;
+* *kept on the device by this app*: the session and remember tokens, how the
+  person signed in, whether sign-in is asked every time, their name, the AI
+  provider's key and choices, the approvals already announced, the servers
+  connected to. After Start over only how the app looks stays (language, colours,
+  brightness, the live background's settings); after Erase everything, nothing.
+  An act on a CIRIS on another machine ends the session with it and leaves the
+  rest of what this device keeps.
+
+One node runs in one home. A stop this app asked for holds back the supervisor,
+which starts CIRIS again when it has died, until the start that follows has
+ended (`BackendHold`); a start asked for while one is under way waits for that
+one's result; and the node the app stops when it closes is the one it started
+and that answers. A node the app did not start is used and never stopped. From
+0.7.7, pending (CIRISServer), a node locks its home, and one started beside it
+ends with exit code 75 and touches no port: that is not a crash, so the app starts
+no other and looks for the one that holds the home. It is this home's own when
+`<home>/data/serving.json` and the `/health` of what answers at the app's address
+name the same `instance_id`; nothing else is used, and nothing is stopped.
+
+Setting this device up again after Start over fails on a 0.7.6 node for a reason
+of the node's own: pending (CIRISServer#1092). The app does nothing about it.
+
 **The halt records stay, at every door.** They are two files at the root of the
 CIRIS home, `HUMANITY_ACCORD_HALT` and `HUMANITY_ACCORD_RELEASES.jsonl`
 (CIRISServer v0.7.6 `src/accord_halt.rs`). The owner, 2026-12-22, on the erase

@@ -90,6 +90,11 @@ class DataManagementViewModel(
      * passes [NodeSwitcherViewModel.forgetWipedNode]; the default does nothing.
      */
     private val forgetNodeProfiles: (WipedNode) -> Unit = {},
+    /**
+     * Forget what this app keeps for a setup or session that ended ([ai.ciris.mobile.shared.auth.forgetEndedSession]).
+     * `CIRISApp` passes it over this app's own storage; the default does nothing, so no test clears a real one.
+     */
+    private val forgetSession: suspend (everything: Boolean) -> Unit = {},
     /** The wiped node's `key_id`, read BEFORE the wipe. Its public NodeCode by default. */
     readNodeKeyId: (suspend () -> String?)? = null,
     /** Delete the persisted session token. [SecureStorage.deleteAccessToken] by default. */
@@ -266,7 +271,11 @@ class DataManagementViewModel(
         val next = afterLeftover
         afterLeftover = null
         _leftover.value = null
-        if (next != null) viewModelScope.launch { next() }
+        if (next != null) {
+            // The person may have read for longer than a hold lasts.
+            ai.ciris.mobile.shared.backend.BackendHold.hold()
+            viewModelScope.launch { next() }
+        }
     }
 
     // Legacy aliases for backwards compatibility
@@ -449,6 +458,8 @@ class DataManagementViewModel(
             try {
                 // Call the admin-protected API endpoint
                 logInfo(method, "Calling /v1/system/data/reset-account API...")
+                // The node ends itself a moment after it answers: the supervisor must not take that for a death.
+                ai.ciris.mobile.shared.backend.BackendHold.hold()
                 val result = try {
                     resetAccountCall()
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -456,6 +467,7 @@ class DataManagementViewModel(
                 } catch (e: Exception) {
                     ResetAccountResult(false, "No answer", false, noAnswer = true)
                 }
+                if (!result.success) ai.ciris.mobile.shared.backend.BackendHold.release()
 
                 if (!result.success && result.reasonId == OWNERSHIP_END_FAILED) {
                     // Ending the ownership failed, so the node erased nothing: a refusal, however it was sent.
@@ -601,6 +613,12 @@ class DataManagementViewModel(
             clearLiveToken = { apiClient.clearAccessToken() },
             forgetProfiles = forgetNodeProfiles,
         )
+        // Only for the CIRIS on this device: an act on somebody else's machine does not end what this device keeps.
+        // The check due after the restart is kept through it.
+        if (ai.ciris.mobile.shared.platform.isLoopbackUrl(target.baseUrl)) {
+            runCatching { resetCheck.keepAcross { forgetSession(target.identityDestroyed) } }
+                .onFailure { logWarn("forgetWiped", "the ended session could not all be forgotten: ${it::class.simpleName}") }
+        }
     }
 
     /**
@@ -631,6 +649,7 @@ class DataManagementViewModel(
                 // Call the admin-protected API endpoint
                 logWarn(method, "Calling /v1/system/data/wipe-signing-key API...")
                 val target = wipeTarget(identityDestroyed = true)
+                ai.ciris.mobile.shared.backend.BackendHold.hold()
                 val result = try {
                     wipeSigningKeyCall()
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -638,6 +657,7 @@ class DataManagementViewModel(
                 } catch (e: Exception) {
                     WipeSigningKeyResult(false, "No answer", false, noAnswer = true)
                 }
+                if (!result.success) ai.ciris.mobile.shared.backend.BackendHold.release()
 
                 if (!result.success && result.reasonId == OWNERSHIP_END_FAILED) {
                     // Ending the ownership failed, so the node erased nothing: a refusal, however it was sent.

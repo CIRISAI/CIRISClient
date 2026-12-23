@@ -798,19 +798,13 @@ class SettingsViewModel(
                 // Only delete the .env file - keep everything else
                 envFileUpdater.deleteEnvFile().getOrThrow()
 
-                logInfo(method, ".env deleted successfully - restarting app for setup wizard")
-                _resetSuccess.value = true
-
-                // Invoke callback for any cleanup before restart
-                onSuccess()
-
-                // Small delay to let UI update
-                kotlinx.coroutines.delay(100)
-
-                // Restart the app completely - this kills the process and relaunches
-                // The Python runtime will start fresh without CIRIS_CONFIGURED
-                logInfo(method, "Triggering app restart...")
+                logInfo(method, ".env deleted successfully - restarting for setup")
+                // The restart first: [onSuccess] ends this app session, and this view model with it (AppSessions).
+                // Android ends the process here and a desktop closes; an iPhone signals the runtime and goes on.
+                ai.ciris.mobile.shared.backend.BackendHold.hold()
                 AppRestarter.restartApp()
+                _resetSuccess.value = true
+                onSuccess()
 
             } catch (e: Exception) {
                 logError(method, "Failed to re-run setup: ${e::class.simpleName}: ${e.message}")
