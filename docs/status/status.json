@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "431db1c4faef98cc0a08adf006ed50cb2afa81d8",
+  "commit": "57d31e3ae9b1033951908adabacd0afd313ce6a4",
   "date": "2026-12-22",
   "client_version": "0.7.0"
  },
@@ -111,8 +111,8 @@
   "model_checked": 82,
   "model_draft": 2,
   "cases": 1790,
-  "cases_tested": 281,
-  "gaps": 937,
+  "cases_tested": 283,
+  "gaps": 935,
   "cards_with_gaps": 84,
   "flows_running": 11,
   "flows_agent": 3,
@@ -2338,13 +2338,8 @@
      "code": "SettingsScreen's LaunchedEffect calls viewModel.loadCurrentLocation() on every build, so a node build sends GET /v1/setup/location, which the node does not serve itself and has no assistant to forward to"
     },
     {
-     "id": "rerun-on-node",
-     "card": "Re-run setup is the assistant's: present only when mode = agent",
-     "code": "btn_rerun_setup is drawn on every build, outside the agent plane's gate; on a node build, with no assistant to configure, it still deletes this device's .env file and restarts the app into the wizard"
-    },
-    {
      "id": "rerun-failure-transient",
-     "card": "a re-run that could not delete the configuration says so under the button until the next press (txt_agent_settings_reset_not_done)",
+     "card": "setting up the AI assistant again, when it could not delete the configuration, says so under the button until the next press (txt_agent_settings_reset_not_done)",
      "code": "SettingsViewModel.rerunSetupWizard puts Failed to re-run setup and the exception's text in a snackbar, in English, gone after a few seconds"
     },
     {
@@ -2370,7 +2365,7 @@
     {
      "id": "lines-untagged",
      "card": "every line the model draws carries its derived tag, among them the AI configuration's route line (txt_agent_settings_ai_route), the re-run confirmation (sheet_agent_settings_rerun_confirm), the communities card (card_agent_settings_communities_card) and App info (card_agent_settings_app_info, txt_agent_settings_app_version, txt_agent_settings_app_mode)",
-     "code": "the provider and model line under LLM settings, the reset AlertDialog itself (its buttons are btn_reset_confirm and btn_reset_cancel), the communities column and the App info rows carry no tag"
+     "code": "the provider and model line under LLM settings, the AlertDialog of Set up the AI assistant again itself (its buttons are btn_reset_confirm and btn_reset_cancel), the communities column and the App info rows carry no tag"
     }
    ],
    "flows": [],
@@ -3828,7 +3823,7 @@
    },
    "cases": {
     "total": 33,
-    "tested": 3
+    "tested": 5
    },
    "gaps": [
     {
@@ -6201,11 +6196,6 @@
      "code": "on Android and an iPhone it is drawn only when the error text holds auth_personal_install_observer_blocked (CIRISApp.kt:5394), a code no node sends (CIRISServer 0.7.5 answers 403 auth.oauth.no_local_identity; in CIRISAgent 3.0.13 only a comment names it), so it is never drawn; on a computer the browser path's refusal never asks for it (CIRISApp.kt:5501-5512). Latent beside it: observerBlocked is set back only by the card's own two ways out (CIRISApp.kt:5733, :5773), not by the provider button, a password sign-in or a sign-in that succeeds, so a drawn card would hide a later outcome, on this visit and the next"
     },
     {
-     "id": "card-reset-unconfirmed",
-     "card": "the recovery card's Reset this device opens the same confirmation as the footer link: an erase of this device's data cannot be undone, so it is confirmed (CSD5 section 5)",
-     "code": "btn_reset_setup calls onResetSetup at once, from its onClick and from its test handler, and the erase starts with no confirmation (LoginScreen.kt:1067-1081); only the footer link opens the dialog. Latent while the card is never drawn (wrong-account-card-unreachable)"
-    },
-    {
      "id": "hint-hidden-by-refusal",
      "card": "the owner line stays drawn beside a refusal and beside a sign-in with no answer, over the form as over the chooser, the whole difference between a wrong door and a broken lock (section 1)",
      "code": "the chooser draws the recovery card, else the error line, else the owner line: any error hides the owner hint (LoginScreen.kt:359-403), and the form is not given it and never draws it (LocalLoginForm, :722-903)"
@@ -6228,7 +6218,7 @@
     {
      "id": "refusal-line-rewritten",
      "card": "a refusal, a sign-in not linked to the owner, a held sign-in and a reset that left a node running are each drawn whole, as the sentence their id names in the person's language (`refusal`, `not_linked`, `reset_failed`)",
-     "code": "the chooser's and the form's error lines rewrite what they are given (LoginScreen.kt:367-381, :776-785). A sentence over 100 characters is cut mid-word: in English mobile.signin_not_linked_to_owner ends at rather than signed in and auth.login.ambiguous_name at would be a gu, each losing its way out, and the same sentences are cut in most of the 29 bundles. A sentence that holds connect, timeout or cancel becomes a stock one: in French auth.oauth.no_local_identity, auth.oauth.native_token_invalid, mobile.signin_not_linked_to_owner and auth.login.ambiguous_name read as Cannot connect to server, and in Italian mobile.reset_still_running reads as Sign-in was cancelled"
+     "code": "the chooser's and the form's error lines rewrite what they are given (LoginScreen.kt:367-381, :776-785). A sentence over 100 characters is cut mid-word: in English mobile.signin_not_linked_to_owner ends at rather than signed in and auth.login.ambiguous_name at would be a gu, each losing its way out, and the same sentences are cut in most of the 29 bundles. A sentence that holds connect, timeout or cancel becomes a stock one: in French auth.oauth.no_local_identity, auth.oauth.native_token_invalid, mobile.signin_not_linked_to_owner and auth.login.ambiguous_name read as Cannot connect to server"
     },
     {
      "id": "failed-signin-not-reread",
@@ -6273,7 +6263,7 @@
     {
      "id": "english-on-screen",
      "card": "every sentence this screen draws is in the person's language",
-     "code": "the Login arm sets English directly: progress (Running in limited mode (no LLM), Connecting to backend..., Limited mode - configure LLM; CIRISApp.kt:5346, :5366, :5373, :5679, :5699, :5706), the wrong-account line (:5405) and the reset that did not complete (:5917)"
+     "code": "the Login arm sets English directly: progress (Running in limited mode (no LLM), Connecting to backend..., Limited mode - configure LLM; CIRISApp.kt:5346, :5366, :5373, :5679, :5699, :5706)"
     },
     {
      "id": "setup-banner-never-clears",

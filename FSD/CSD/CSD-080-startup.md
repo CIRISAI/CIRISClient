@@ -218,7 +218,7 @@ states above apply unchanged. One line in the log says which path was taken
 composition, and the view models to one Activity; neither outlives a recreated
 Activity. The process keeps the route (`ScreenResume`, `ScreenResume.kt`): the
 last screen shown inside the shell, forgotten at Login, Setup and Server
-Connection, at a return to Startup (Retry, a reset, a change of node), and
+Connection, at a return to Startup (Retry, Start over or Erase everything of CSD-039 section 1.1, a change of node), and
 with the process. A screen recreated over a backend that was already serving
 (healthy on the first check, or a view model that was READY before the
 composition began, which is what a configuration change leaves) lands there

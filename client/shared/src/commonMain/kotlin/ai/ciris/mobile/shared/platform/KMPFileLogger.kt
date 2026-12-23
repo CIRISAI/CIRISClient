@@ -1,5 +1,8 @@
 package ai.ciris.mobile.shared.platform
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+
 /**
  * Centralized file-based logger for KMP.
  *
@@ -41,7 +44,9 @@ object KMPFileLogger {
         }
     }
 
-    fun log(level: String, tag: String, message: String) {
+    fun log(level: String, tag: String, message: String) = unlessPaused { write(level, tag, message) }
+
+    private fun write(level: String, tag: String, message: String) {
         if (!initialized) ensureInitialized()
         val dir = logDir ?: return
 
@@ -66,6 +71,47 @@ object KMPFileLogger {
             }
         } catch (_: Exception) {
             // Logging must never crash the app
+        }
+    }
+
+    // ── Paused while the log's own folder is erased (CSD-081; CIRISClient#643) ──
+
+    private val paused = MutableStateFlow(false)
+    private val writing = MutableStateFlow(0)
+    private var restart = false
+
+    /**
+     * Run [block] with no line written to the file. The log is in the CIRIS home, which an erase deletes: a line
+     * written meanwhile puts its file back into the folder being removed, and the erase then says it did not complete.
+     * Lines in that time go to the console only. A line already being written is waited for, within a bound. The first
+     * line afterwards starts the file again, folder and all: without that, a deleted folder ended the log silently
+     * until the app was restarted.
+     */
+    fun <T> pausedWhile(block: () -> T): T {
+        paused.value = true
+        var spins = 0
+        while (writing.value > 0 && spins < MAX_SPINS) spins++
+        try {
+            return block()
+        } finally {
+            restart = true
+            paused.value = false
+        }
+    }
+
+    private const val MAX_SPINS = 50_000_000
+
+    private fun unlessPaused(line: () -> Unit) {
+        writing.update { it + 1 }
+        try {
+            if (paused.value) return
+            if (restart) {
+                restart = false
+                logDir?.let { dir -> try { init(dir) } catch (_: Exception) { /* logging must never crash the app */ } }
+            }
+            line()
+        } finally {
+            writing.update { it - 1 }
         }
     }
 

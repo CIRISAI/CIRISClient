@@ -16447,6 +16447,8 @@ class CIRISApiClient internal constructor(
             logInfo(method, "Reset result: success=$dataSuccess, preserved=${apiResponse.data?.signingKeyPreserved}")
 
             ResetAccountResult(
+                reasonId = apiResponse.data?.reasonId,
+                places = apiResponse.data?.notRemovedPlaces?.map { it.id },
                 success = dataSuccess,
                 message = apiResponse.data?.message ?: apiResponse.message ?: "Unknown response",
                 signingKeyPreserved = apiResponse.data?.signingKeyPreserved ?: true,
@@ -16538,6 +16540,8 @@ class CIRISApiClient internal constructor(
             logWarn(method, "Wipe result: success=$dataSuccess, walletDestroyed=${apiResponse.data?.walletAccessDestroyed}")
 
             WipeSigningKeyResult(
+                reasonId = apiResponse.data?.reasonId,
+                places = apiResponse.data?.notRemovedPlaces?.map { it.id },
                 success = dataSuccess,
                 message = apiResponse.data?.message ?: apiResponse.message ?: "Unknown response",
                 walletAccessDestroyed = apiResponse.data?.walletAccessDestroyed ?: true,
@@ -19104,6 +19108,10 @@ data class CapacityData(
 
 // ===== Data Management API Models =====
 
+/** One place `data.not_removed_places` names as still on the device (CIRISServer 0.7.7). */
+@Serializable
+data class NotRemovedPlace(val id: String = "")
+
 /**
  * Result of reset account operation (preserves signing key).
  */
@@ -19121,6 +19129,8 @@ data class ResetAccountResult(
     val finishesOnRestart: Boolean = false,
     /** The node answered 2xx: a [success] false here is its word that the reset did not complete, not a refusal. */
     val answered: Boolean = false,
+    /** `data.not_removed_places` ids (CIRISServer 0.7.7): null when the node does not send the member, which is not "none". */
+    val places: List<String>? = null,
 )
 
 /**
@@ -19143,6 +19153,10 @@ data class ResetAccountApiData(
     val notRemoved: List<String>? = null,
     @SerialName("finishes_on_restart")
     val finishesOnRestart: Boolean? = null,
+    @SerialName("reason_id")
+    val reasonId: String? = null,
+    @SerialName("not_removed_places")
+    val notRemovedPlaces: List<NotRemovedPlace>? = null,
 )
 
 /**
@@ -19163,6 +19177,8 @@ data class WipeSigningKeyResult(
     val finishesOnRestart: Boolean = false,
     /** The node answered 2xx: a [success] false here is its word that the wipe did not complete, not a refusal. */
     val answered: Boolean = false,
+    /** `data.not_removed_places` ids (CIRISServer 0.7.7): null when the node does not send the member, which is not "none". */
+    val places: List<String>? = null,
 )
 
 /**
@@ -19186,6 +19202,10 @@ data class WipeSigningKeyApiData(
     val notRemoved: List<String>? = null,
     @SerialName("finishes_on_restart")
     val finishesOnRestart: Boolean? = null,
+    @SerialName("reason_id")
+    val reasonId: String? = null,
+    @SerialName("not_removed_places")
+    val notRemovedPlaces: List<NotRemovedPlace>? = null,
 )
 
 // ===== Location Search API Models =====

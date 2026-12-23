@@ -2345,7 +2345,7 @@ private fun L5Content(status: VerifyStatusResponse, onCopyDiagnostics: () -> Uni
     // Use OUR declared level (calculateActualLevel), not verify's removed maxLevel claim.
     if (status.calculateActualLevel() == 4 && keyStatus.contains("not_found", ignoreCase = true)) {
         Text(
-            text = localizedString("mobile.trust_wizard_hint"),
+            text = localizedString("mobile.trust_ai_setup_hint"),
             fontSize = 10.sp,
             color = Color(0xFF2563EB),
             fontStyle = FontStyle.Italic,

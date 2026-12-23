@@ -134,6 +134,13 @@ object Capability {
      * Data screen says so before the act (CSD-039).
      */
     const val NODE_RESET_CLEARS_ASSISTANT_FILES = "node:reset-clears-assistant-files"
+
+    /**
+     * Start over and Erase everything (the node's reset and wipe) each sign the end of the owner's ownership of this
+     * device before anything is cleared (CIRISServer 0.7.7). A FEATURE, as [CHAT_CALL]. With it the confirm's third
+     * fact says so; without it nothing is signed, and the fact says that (CSD-039 section 1.1).
+     */
+    const val NODE_RESET_ENDS_OWNERSHIP = "node:reset-ends-ownership"
 }
 
 /**

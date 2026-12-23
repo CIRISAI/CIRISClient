@@ -23,7 +23,7 @@ fun SignOutConfirm(signOut: SignOut) {
         facts = listOf(
             ConfirmFact(localizedString("mobile.sign_out_fact_ends"), localizedString("mobile.sign_out_ends")),
             ConfirmFact(localizedString("mobile.sign_out_fact_stays"), localizedString("mobile.sign_out_stays")),
-            ConfirmFact(localizedString("mobile.sign_out_fact_back"), localizedString("mobile.sign_out_back")),
+            ConfirmFact(localizedString("mobile.sign_out_fact_back"), localizedString("mobile.sign_out_fact_back_how")),
         ),
         confirmLabel = localizedString("mobile.identity_sign_out"),
         onConfirm = { signOut.confirm() },

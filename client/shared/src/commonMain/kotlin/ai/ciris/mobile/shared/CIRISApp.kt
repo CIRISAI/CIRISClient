@@ -3956,6 +3956,10 @@ fun CIRISApp(
                         ai.ciris.mobile.shared.models.capability.Capability.NODE_RESET_CLEARS_ASSISTANT_FILES,
                     ),
                     hostedElsewhere = !ai.ciris.mobile.shared.platform.isLoopbackUrl(nodeRoutes.value),
+                    resetEndsOwnership = nodeCapabilities.hasFeature(
+                        ai.ciris.mobile.shared.models.capability.Capability.NODE_RESET_ENDS_OWNERSHIP,
+                    ),
+                    readHalted = { runCatching { apiClient.getAccordHaltStatus(nodeRoutes.value) }.getOrNull()?.halted == true },
                     onNavigateBack = {
                         PlatformLogger.i(TAG, "[Screen.DataManagement] Navigating back to Interact")
                         currentScreen = Screen.Interact
@@ -5441,7 +5445,7 @@ fun CIRISApp(
                                                         // errorMessage in the else branch if for any
                                                         // reason the card doesn't render.
                                                         loginErrorMessage =
-                                                            "This device is set up for a different account. Choose a different Google account or reset the device."
+                                                            LocalizationHelper.getString("mobile.login_wrong_account_body_generic")
                                                         val parsedHint = ai.ciris.mobile.shared.utils.parseOwnerHintFromErrorBody(errText)
                                                         if (parsedHint != null) {
                                                             ownerHint = parsedHint
@@ -5833,7 +5837,7 @@ fun CIRISApp(
                             var stopResult: ai.ciris.mobile.shared.platform.AttachedStop? = null
                             val declaredHome = if (ai.ciris.mobile.shared.platform.isDesktop()) {
                                 // THE LOCAL NODE'S HOME, EXPLICITLY. The button
-                                // says "Reset this device"; asking the ACTIVE
+                                // says "on this device"; asking the ACTIVE
                                 // node where it lives asks a remote machine when
                                 // the client is pointed at one, and hands that
                                 // path to a LOCAL filesystem wipe — deleting from
@@ -5945,7 +5949,7 @@ fun CIRISApp(
                                 // was not.
                                 platformLog(TAG, "[WARN][onResetSetup] local data erased; the CIRIS node at $attachedLive is still running with its previous state — restart it to finish")
                                 loginErrorMessage =
-                                    LocalizationHelper.getString("mobile.reset_still_running", mapOf("address" to attachedLive.toString()))
+                                    LocalizationHelper.getString("mobile.login_erase_all_still_running", mapOf("address" to attachedLive.toString()))
                             }
 
                             if (!wiped) {
@@ -5957,8 +5961,7 @@ fun CIRISApp(
                                 // told, on the screen that tells them, and the session is
                                 // dropped so a half-wiped node cannot be signed back into.
                                 loginErrorMessage =
-                                    "Reset did not complete: local data could not be erased. " +
-                                        "Reinstalling the app clears it."
+                                    LocalizationHelper.getString("mobile.login_erase_all_not_complete")
                                 settingsViewModel.logout {
                                     currentAccessToken = null
                                     platformLog(TAG, "[WARN][onResetSetup] wipe failed — logged out, staying on Login")
@@ -6018,6 +6021,8 @@ fun CIRISApp(
                     ownerHint = ownerHint,
                     observerBlocked = observerBlocked,
                     newIdentityOutcome = signinState?.newIdentity,
+                    // No answer, or a latch it cannot read, says nothing: the records are kept either way.
+                    readHalted = { runCatching { apiClient.getAccordHaltStatus() }.getOrNull()?.halted == true },
                     // Start the local form EXPANDED only where there is no sign-in
                     // alternative. A null callback used to mean exactly that — but desktop
                     // now has the node's browser flow (#1028), and forcing the form there

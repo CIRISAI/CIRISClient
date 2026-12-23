@@ -13,10 +13,10 @@ Agent usage recorded at CIRISAgent `dd42d3a43`. CI carries it forward.
 
 | Owner | Keys |
 |---|---|
-| client | 5421 |
+| client | 5423 |
 | server | 393 |
 | agent | 28 |
-| unclaimed | 766 |
+| unclaimed | 764 |
 
 ## Held in the app
 
@@ -30,14 +30,14 @@ bound: the node serves that screen once it answers.
 
 ## Duplicates
 
-392 English strings sit under 1065 keys.
+390 English strings sit under 1060 keys.
 
 - **Same in every language:** 87 groups, 184 keys.
   Candidates to share a key, for a person to confirm.
-- **Short, and differ in at least one language:** 282 groups, 831 keys. Context can explain these: read before merging.
+- **Short, and differ in at least one language:** 280 groups, 826 keys. Context can explain these: read before merging.
 - **Sentences that differ:** 23 groups, 50 keys.
   Identical English, translated differently: drift until read.
-- **Confirmation facts:** 130 keys, 45 of them duplicates.
+- **Confirmation facts:** 132 keys, 45 of them duplicates.
   CC 4.5.13 derives these, so they go when their card flips.
 
 Sentences that differ, most languages first:
@@ -114,7 +114,6 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `system` | 3 |
 | `decisions` | 2 |
 | `proxy` | 2 |
-| `system_data` | 2 |
 | `call_room_has_no_key` | 1 |
 | `claim` | 1 |
 | `config` | 1 |

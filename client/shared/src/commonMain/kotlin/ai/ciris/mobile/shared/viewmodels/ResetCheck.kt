@@ -33,6 +33,8 @@ data class ResetCheckResult(
     val outcome: ResetCheckOutcome,
     /** The act's answer's `data.message` (0.7.6: a neutral sentence), drawn as a detail line; null when it sent none. */
     val detail: String? = null,
+    /** What the act's answer said stayed (`data.not_removed_places` ids), said again with the verdict. */
+    val places: List<String> = emptyList(),
 ) {
     /** Said in the danger colour, with what to do. */
     val notDone: Boolean get() = outcome == ResetCheckOutcome.STILL_SET_UP || outcome == ResetCheckOutcome.OLD_SESSION_WORKS
@@ -57,7 +59,7 @@ fun notBack(kind: UnknownActKind, tail: List<String>, desktop: Boolean, remote: 
         NotBack(headline = "mobile.data_check_stopped_remote", hint = null, tail = emptyList(), detail = detail)
     } else {
         NotBack(
-            headline = if (kind == UnknownActKind.WIPE_KEY) "mobile.data_check_not_back_wipe" else "mobile.data_check_not_back_reset",
+            headline = if (kind == UnknownActKind.WIPE_KEY) "mobile.data_erase_all_not_back" else "mobile.data_start_over_not_back",
             hint = if (tail.isNotEmpty()) null else if (desktop) "mobile.data_check_not_back_desktop" else "mobile.data_check_not_back_phone",
             tail = tail,
             detail = detail,
@@ -65,7 +67,7 @@ fun notBack(kind: UnknownActKind, tail: List<String>, desktop: Boolean, remote: 
     }
 
 @Serializable
-private data class PendingCheck(val kind: String, val session: String? = null, val message: String? = null)
+private data class PendingCheck(val kind: String, val session: String? = null, val message: String? = null, val places: List<String> = emptyList())
 
 /**
  * Where the due check is kept across a restart. [SecureStorage] by default: it holds the session from before.
@@ -107,8 +109,8 @@ class ResetCheck(
     private val json = Json { ignoreUnknownKeys = true }
 
     /** The act was answered: check it after the restart. [session] is the session from before the act, or null. */
-    suspend fun arm(kind: UnknownActKind, session: String?, message: String? = null) {
-        store.save(json.encodeToString(PendingCheck.serializer(), PendingCheck(kind.name, session, message?.takeIf { it.isNotBlank() })))
+    suspend fun arm(kind: UnknownActKind, session: String?, message: String? = null, places: List<String> = emptyList()) {
+        store.save(json.encodeToString(PendingCheck.serializer(), PendingCheck(kind.name, session, message?.takeIf { it.isNotBlank() }, places)))
     }
 
     suspend fun disarm() = store.save(null)
@@ -169,7 +171,7 @@ class ResetCheck(
         }
         // Asked once: a later start may find a new owner set up, which is not this act's answer.
         store.save(null)
-        return ResetCheckResult(kind, outcome, due.message)
+        return ResetCheckResult(kind, outcome, due.message, due.places)
     }
 
     private suspend fun remoteOutcome(session: String?): ResetCheckOutcome {

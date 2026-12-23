@@ -900,7 +900,7 @@ CIRISAgent v3.0.13 (`ciris_engine/logic/adapters/api/routes/system/llm_routes.py
 | breaker config | `PUT /v1/system/llm/providers/{name}/circuit-breaker/config` | CIRISAgent | live (`llm_routes.py:592-660`), **not called**: `LLMSettingsViewModel.updateCircuitBreakerConfig` has no caller |
 | hosted-services status | `GET /v1/system/llm/ciris-services/status` | CIRISAgent | live (`llm_routes.py:1127-1145`) |
 | turn hosted off | `POST /v1/system/llm/ciris-services/disable` | CIRISAgent | live (`llm_routes.py:1035-1078`) |
-| turn hosted on | `POST /v1/system/llm/ciris-services/enable` | CIRISAgent | live (`llm_routes.py:1087-1117`, setup-or-ADMIN) — **called**: `enableCirisServices` from `switch_ciris_services` and `btn_enable_ciris_services`, so undoing `disable` needs no factory reset; its success is read as a failure today (gap `enable-success-read-as-failure`) |
+| turn hosted on | `POST /v1/system/llm/ciris-services/enable` | CIRISAgent | live (`llm_routes.py:1087-1117`, setup-or-ADMIN) — **called**: `enableCirisServices` from `switch_ciris_services` and `btn_enable_ciris_services`, so undoing `disable` needs no Start over (CSD-039 section 1.1); its success is read as a failure today (gap `enable-success-read-as-failure`) |
 | how the owner signs in | `GET /v1/auth/owner-hint` | CIRISServer (the node, no session) | live (`src/auth/session.rs:1273-1310`) — `getOwnerHint`, from `LLMSettingsViewModel.readHostedAiOffer` |
 | list a provider's models | `POST /v1/setup/list-models` | CIRISAgent | live (`setup/llm_routes.py:222-234`, setup-or-auth) — `CIRISApiClient.listModels`, from `checkLlmConfig` (`api/LlmConfigCheck.kt`, the cloud form's check), and on every BYOK configuration read from `SettingsViewModel.fetchModelsForProvider` with the key this device stored, whose answer nothing drawn reads (gap `open-lists-models-unread`) |
 | find a local server | `POST /v1/setup/discover-local-llm` | CIRISAgent | live (`setup/llm_routes.py:237-284`) — `CIRISApiClient.discoverLocalLlmServers`, from `LocalLlmDiscovery.kt:104-138` (`LLMSettingsViewModel.discoverLocalServers` has no caller) |
@@ -1041,7 +1041,7 @@ controls (`parts-untagged`), is what moves them from read to seen.
    list nor anything else here says which model a provider is asked for (§2,
    `llm_model_id`).
 4. **`enable` is reachable — closed.** `enableCirisServices` calls the route
-   (`CirisServicesToggleTest`), so undoing `disable` needs no factory reset; the
+   (`CirisServicesToggleTest`), so undoing `disable` needs no Start over (CSD-039 section 1.1); the
    copy says it applies after the AI assistant restarts, which is what the route does.
    But the client reads the route's `disabled: false` as failure, so an applied
    enable takes the failure branch: the switch stays off and the status is not

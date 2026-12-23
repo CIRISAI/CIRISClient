@@ -42,11 +42,16 @@ question 1; the client lead decides).
 | plane | sections | works without an agent? |
 |---|---|---|
 | **the PERSON's, on this device** | language, theme, brightness, live background, classic-viz, the Visualization entry | yes — all local (`SecureStorage`) |
-| **the PERSON's, on the node** | ground (location), sign out, re-run setup, data management, consent | sign out yes; **ground no** |
-| **the AGENT's** | AI configuration → LLM, agent mode, attestation | no |
+| **the PERSON's, on the node** | ground (location), sign out, data management, consent | sign out yes; **ground no** |
+| **the AGENT's** | AI configuration → LLM, agent mode, attestation, set up the AI assistant again | no |
+
+**Set up the AI assistant again** changes how the AI assistant is set up and keeps
+the person's data and key. It is neither of the two acts that clear this device,
+Start over and Erase everything (CSD-039 section 1.1), and its confirm says where
+those are. With no AI assistant it is not drawn.
 
 The screen gates the agent's plane — agent mode, AI
-configuration, the Interface entry — and the ground search on the probed
+configuration, the Interface entry, setting up the AI assistant again — and the ground search on the probed
 `ClientMode` (`SettingsPlanes`, `hasAgent` threaded from `CIRISApp.kt`). On a
 node build the ground section says why it is absent
 (`txt_settings_location_needs_agent`) instead of offering a search its node
@@ -145,7 +150,7 @@ local:
   # The last switch of the assistant's mode: stored, to take effect when the assistant restarts; declined by the
   # assistant (too little disk for Server, or a sentence with no id); or no answer came.
   mode_result:     {type: enum, values: [none, restart, declined, unknown]}
-  # Re-running setup could not delete this device's configuration.
+  # Setting up the AI assistant again could not delete its configuration.
   reset_failed:    {type: bool}
 reads:
   # GET /v1/setup/status on the node, no session (CIRISServer src/auth/bootstrap.rs `setup_status`, loopback only).
@@ -209,7 +214,8 @@ writes:
     row: null
     confirm: false
     observed_by: place
-  # Re-run setup: deletes this device's .env (EnvFileUpdater.deleteEnvFile) and restarts the app into the wizard
+  # Set up the AI assistant again (the code: rerun setup). Neither Start over nor Erase everything (CSD-039 section 1.1): it
+  # keeps all data and the key. It deletes this device's .env (EnvFileUpdater.deleteEnvFile) and restarts the app into the wizard
   # (AppRestarter.restartApp). No route. The configuration it deletes cannot be put back, so it is confirmed (L6).
   rerun_setup:
     via: local
@@ -294,8 +300,8 @@ instances:
   - {id: classic_viz, primitive: Choice, var: classic_viz, enabled: live_background, was: switch_force_classic_viz}
   - {id: theme, primitive: Choice, var: theme, was: "chip_color_$theme"}
   - {id: brightness, primitive: Choice, var: brightness, was: "chip_brightness_$pref"}
-  # Re-run setup's confirmation: what it deletes (the configuration) and what it keeps (conversations, memory,
-  # audit logs), from mobile.settings_rerun_setup_confirm_title and _message.
+  # Its confirmation: what it clears (the AI assistant's settings), what it keeps (conversations, memory, audit logs, the
+  # key), and where clearing data is, from mobile.settings_ai_setup_again_confirm and _body.
   - id: rerun_confirm
     primitive: ConfirmSheet
     shows: []
@@ -386,7 +392,7 @@ acts:
   - {id: viz_settings, present: "mode = agent", effect: [{leave: true}], was: btn_viz_settings}
   # Sign out hands to the shell's sign-out, as CSD-037's does (CSD-149; CSD-037 section 2.5).
   - {id: sign_out, effect: [{leave: true}], was: btn_logout}
-  # Re-run setup is the assistant's: with none, there is no configuration to delete.
+  # Set up the AI assistant again: with none, there is no configuration to delete.
   - {id: rerun, present: "mode = agent", effect: [{set: {reset_failed: false}}, {open: rerun_confirm}], was: btn_rerun_setup}
   # Data management (CSD-039) and consent (CSD-053).
   - {id: data_management, effect: [{leave: true}], was: btn_data_management}
@@ -488,13 +494,8 @@ said; and the one door to set up an assistant later is keyed on an answer that i
   code: 'SettingsScreen''s LaunchedEffect calls viewModel.loadCurrentLocation() on every build, so a node build sends GET /v1/setup/location, which the node does not serve itself and has no assistant to forward to'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_while: 'viewModel\.refresh\(\)\n\s*viewModel\.loadCurrentLocation\(\)'
-- id: rerun-on-node
-  card: 'Re-run setup is the assistant''s: present only when mode = agent'
-  code: 'btn_rerun_setup is drawn on every build, outside the agent plane''s gate; on a node build, with no assistant to configure, it still deletes this device''s .env file and restarts the app into the wizard'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
-  open_while: 'btn_viz_settings(?:(?!hasAgent)[\s\S])*btn_rerun_setup'
 - id: rerun-failure-transient
-  card: 'a re-run that could not delete the configuration says so under the button until the next press (txt_agent_settings_reset_not_done)'
+  card: 'setting up the AI assistant again, when it could not delete the configuration, says so under the button until the next press (txt_agent_settings_reset_not_done)'
   code: 'SettingsViewModel.rerunSetupWizard puts Failed to re-run setup and the exception''s text in a snackbar, in English, gone after a few seconds'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SettingsViewModel.kt
   open_while: '_errorMessage\.value = "Failed to re-run setup: '
@@ -523,7 +524,7 @@ said; and the one door to set up an assistant later is keyed on an answer that i
   decides: 'Eric: whether an answer can be taken back here, or the question offers yes and no only once answered'
 - id: lines-untagged
   card: 'every line the model draws carries its derived tag, among them the AI configuration''s route line (txt_agent_settings_ai_route), the re-run confirmation (sheet_agent_settings_rerun_confirm), the communities card (card_agent_settings_communities_card) and App info (card_agent_settings_app_info, txt_agent_settings_app_version, txt_agent_settings_app_mode)'
-  code: 'the provider and model line under LLM settings, the reset AlertDialog itself (its buttons are btn_reset_confirm and btn_reset_cancel), the communities column and the App info rows carry no tag'
+  code: 'the provider and model line under LLM settings, the AlertDialog of Set up the AI assistant again itself (its buttons are btn_reset_confirm and btn_reset_cancel), the communities column and the App info rows carry no tag'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_until: '(?s)\A(?=.*txt_agent_settings_ai_route)(?=.*sheet_agent_settings_rerun_confirm)(?=.*card_agent_settings_communities_card)(?=.*card_agent_settings_app_info)'
 ```

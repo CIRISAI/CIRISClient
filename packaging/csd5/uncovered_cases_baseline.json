@@ -561,15 +561,13 @@
   "CSD-039 page=ok",
   "CSD-039 reset=done",
   "CSD-039 reset=failed",
-  "CSD-039 reset=refused",
   "CSD-039 rkey.kind=loaded",
   "CSD-039 rkey.kind=not_here",
   "CSD-039 rkey.kind=refused",
   "CSD-039 rkey=failed",
   "CSD-039 rkey=ok",
   "CSD-039 wipe=done",
-  "CSD-039 wipe=failed",
-  "CSD-039 wipe=refused"
+  "CSD-039 wipe=failed"
  ],
  "CSD-040": [
   "CSD-040 mode.answer=declined",

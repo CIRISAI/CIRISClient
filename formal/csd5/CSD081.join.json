@@ -346,6 +346,16 @@
    }
   },
   {
+   "id": "start_over_hint",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "chooser",
+   "tags": {
+    "root": "txt_login_start_over_hint"
+   }
+  },
+  {
    "id": "wrong_account",
    "primitive": "CardShell",
    "bound_to": null,
