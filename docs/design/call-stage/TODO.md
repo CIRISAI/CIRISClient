@@ -20,6 +20,10 @@ line in the commit that does it, and this file with the last one.
 | 9 | In small tiles the name covered the initials | written, not looked at |
 | 10 | A last row that is not full stands in the middle | written, not looked at |
 
+**One test is red:** `CallStagePreviewTest`, at `desk-2`: `btn_call_pin.pretend-000` is reported 0 by 0. The stage takes
+the height of its top line and controls after the first frame, and a tile is laid out again then. Either the test reads
+too early, or the tile really has no size: find out which before changing the check.
+
 ## The next set of pictures, with the real screen
 
 - before the call, ringing out, the incoming ring, after the call
