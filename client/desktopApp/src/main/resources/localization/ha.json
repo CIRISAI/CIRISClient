@@ -65,7 +65,8 @@
       "draft_failed": "Wannan na'ura ta kasa shirya wancan. Ba a aika komai ba. Ku sake gwadawa.",
       "no_randomness": "Wannan na'ura ta kasa shirya wancan. Ba a aika komai ba. Ku sake gwadawa.",
       "bad_request": "Ba a fahimci wancan buƙatar ba. Ba a aika komai ba.",
-      "owner_session_required": "Ku shiga a matsayin mai wannan na'ura da farko."
+      "owner_session_required": "Ku shiga a matsayin mai wannan na'ura da farko.",
+      "delegate_may_not_act": "Wannan shiga yana aiki ne a madadin mai shi, kuma hakan ba ya haɗa da yin aiki a matsayin mai riƙe da accord ba. Ku shiga da kanku."
     }
   },
   "adapters": {
@@ -5049,7 +5050,8 @@
     "data_left_assistant_signing_secret": "Asirin da mataimakin AI ke sa hannu kan shigarsa da shi har yanzu yana kan wannan na'ura.",
     "data_left_assistant_keys": "Maɓallin da mataimakin AI ke kare ɓoyayyun bayanansa da shi har yanzu yana kan wannan na'ura.",
     "data_left_assistant_folder_not_checked": "Wannan na'ura ta kasa duba fayil ɗin mataimakin AI da kansa, don haka wataƙila akwai wani abu a can, wataƙila maɓalli.",
-    "data_left_assistant_debug_recording": "Rikodin gyaran kuskure na tattaunawa da mataimakin AI har yanzu yana kan wannan na'ura."
+    "data_left_assistant_debug_recording": "Rikodin gyaran kuskure na tattaunawa da mataimakin AI har yanzu yana kan wannan na'ura.",
+    "delegations_never_can": "Abubuwan da ba a taɓa wakiltawa: naɗa wani wakili, shafe bayanan CIRIS na wannan na'ura, dakatarwar accord. Ana ƙin waɗannan koyaushe ga wakili."
   },
   "moderation": {
     "ladder": {
@@ -7150,7 +7152,9 @@
     "cannot_sign": "Wannan na'ura ba za ta iya sanya muku hannu a yanzu ba. Buƙatar za ta ci gaba lokacin da za ta iya.",
     "device_on_hold": "Wata daga cikin na'urorinku ta nemi a cire wannan. Har sai kun amsa wannan, wannan na'ura ba za ta aika komai da kanta ba.",
     "cancelled": "Kun soke wannan buƙatar.",
-    "contact_removed": "Kun cire wannan mutumin daga lambobin sadarwarku, don haka buƙatar ta tsaya."
+    "contact_removed": "Kun cire wannan mutumin daga lambobin sadarwarku, don haka buƙatar ta tsaya.",
+    "blocked": "Kun toshe wannan mutumin, don haka babu buƙatar da za ta kai musu. Ku fara cire toshewa.",
+    "id_unreadable": "Ba za a iya karanta ID na wannan mutumin ba, don haka ba za a iya aika buƙatar ba."
   },
   "rooms": {
     "device_not_live": "Wannan na'urar ba ta aiki kuma."

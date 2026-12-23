@@ -5045,6 +5045,7 @@
     "settings_ai_setup_again_confirm": "KI-Assistenten erneut einrichten?",
     "settings_ai_setup_again_body": "Dies löscht die Einstellungen des KI-Assistenten auf diesem Gerät und öffnet die Einrichtung. Ihre Unterhaltungen, Erinnerungen, Audit-Logs und Ihr Schlüssel bleiben erhalten. Um Ihre Daten zu löschen, verwenden Sie Neu beginnen oder Alles löschen unter Daten.",
     "settings_ai_setup_restarting": "Wird neu gestartet…",
+    "trust_ai_setup_hint": "Um einen Identitätsschlüssel für den KI-Assistenten für eine mögliche 5/5-Attestierung zu kaufen, wählen Sie in den Einstellungen „KI-Assistenten erneut einrichten“.",
     "data_left_imported_skills": "Fähigkeiten, die Sie in den KI-Assistenten importiert haben, befinden sich noch auf diesem Gerät.",
     "data_left_skill_drafts": "Entwürfe von Fähigkeiten, die Sie gerade importiert haben, befinden sich noch auf diesem Gerät.",
     "data_left_assistant_signing_secret": "Das Geheimnis, mit dem der KI-Assistent seine Anmeldungen signiert, befindet sich noch auf diesem Gerät.",

@@ -4620,6 +4620,7 @@
     "files_pick_hint": "ለማያያዝ ፋይል ይምረጡ፣ ወይም መጀመሪያ አንድ ይጨምሩ።",
     "moderation_held_flag": "የዚህ ክፍል ተቆጣጣሪ ይህንን እንደ {class} ሰይሞታል። ለማየት መምረጥ ይችላሉ።",
     "moderation_held_gated": "የክፍሉ አባላት የተቆጣጣሪውን ይዞታ በዚህ ላይ አንስተዋል፣ እና ከዚህ ማስታወቂያ ጀርባ ይቆያል። ለማየት መምረጥ ይችላሉ።",
+    "moderation_held_removed": "ይህ ተዘግቧል እና በ48 ሰዓታት ውስጥ ማንም አላቆየውም፣ ስለዚህ አይታይም።",
     "moderation_reveal": "አሳይ",
     "moderation_flag_as": "እንደ {flag} ምልክት አድርግ…",
     "moderation_clear_flag": "ምልክቱን አጽዳ",

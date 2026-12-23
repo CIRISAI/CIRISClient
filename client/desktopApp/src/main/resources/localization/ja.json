@@ -4571,6 +4571,7 @@
     "files_act_revealed": "これで表示できるようになりました。",
     "files_pick_hint": "添付するファイルを選択するか、先にファイルを追加してください。",
     "moderation_held_flag": "このルームのモデレーターがこれを{class}として報告しました。表示するかどうかを選択できます。",
+    "moderation_held_gated": "このルームのメンバーがモデレーターによる保留を解除しましたが、この内容は引き続きこの通知の裏に隠れたままです。表示するかどうかを選択できます。",
     "moderation_reveal": "表示",
     "moderation_flag_as": "{flag}としてフラグを立てる…",
     "moderation_clear_flag": "フラグを解除する",
@@ -5049,7 +5050,8 @@
     "data_left_assistant_signing_secret": "AIアシスタントがサインインに署名するために使用する秘密情報が、まだこのデバイスに残っています。",
     "data_left_assistant_keys": "AIアシスタントが保存された秘密情報を保護するために使用する鍵が、まだこのデバイスに残っています。",
     "data_left_assistant_folder_not_checked": "このデバイスはAIアシスタント専用のフォルダを確認できなかったため、鍵などが残っている可能性があります。",
-    "data_left_assistant_debug_recording": "AIアシスタントとの会話のデバッグ用録音が、まだこのデバイスに残っています。"
+    "data_left_assistant_debug_recording": "AIアシスタントとの会話のデバッグ用録音が、まだこのデバイスに残っています。",
+    "delegations_never_can": "委任できない操作：ほかの人への委任、このデバイスのCIRISデータの消去、アコードの停止。委任先によるこれらの操作は常に拒否されます。"
   },
   "moderation": {
     "ladder": {

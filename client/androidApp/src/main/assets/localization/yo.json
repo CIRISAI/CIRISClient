@@ -5050,7 +5050,8 @@
     "data_left_assistant_signing_secret": "Àṣírí tí olùrànlọ́wọ́ AI fi ń fọwọ́sí àwọn ìwọlé rẹ̀ ṣì wà lórí ẹ̀rọ yìí.",
     "data_left_assistant_keys": "Kọ́kọ́rọ́ tí olùrànlọ́wọ́ AI fi ń dáàbò bo àwọn àṣírí tí a kó pamọ́ ṣì wà lórí ẹ̀rọ yìí.",
     "data_left_assistant_folder_not_checked": "Ẹ̀rọ yìí kò lè yẹ̀wò fódà tirẹ̀ ti olùrànlọ́wọ́ AI, nítorí náà ohun kan lè ṣì wà níbẹ̀, ó ṣeé ṣe kí ó jẹ́ kọ́kọ́rọ́.",
-    "data_left_assistant_debug_recording": "Àkọsílẹ̀ àyẹ̀wò-àṣìṣe (debug) ti àwọn ìfọ̀rọ̀wérọ̀ pẹ̀lú olùrànlọ́wọ́ AI ṣì wà lórí ẹ̀rọ yìí."
+    "data_left_assistant_debug_recording": "Àkọsílẹ̀ àyẹ̀wò-àṣìṣe (debug) ti àwọn ìfọ̀rọ̀wérọ̀ pẹ̀lú olùrànlọ́wọ́ AI ṣì wà lórí ẹ̀rọ yìí.",
+    "delegations_never_can": "Àwọn ohun tí a kì í fi lé aṣojú lọ́wọ́: yíyan aṣojú mìíràn, pípa dátà CIRIS ẹ̀rọ yìí rẹ́, ìdádúró ìfaramọ́. A máa ń kọ ìwọ̀nyí fún aṣojú nígbà gbogbo."
   },
   "moderation": {
     "ladder": {
