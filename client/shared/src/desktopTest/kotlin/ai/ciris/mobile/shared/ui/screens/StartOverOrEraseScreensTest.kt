@@ -76,9 +76,9 @@ class StartOverOrEraseScreensTest {
         return b.w > 0 && b.h > 0 && b.x >= 0 && b.y >= 0 && b.x + b.w <= w && b.y + b.h <= h
     }
 
-    private fun <T> dataScreen(w: Int, h: Int, hasAgent: Boolean = true, clears: Boolean = true, check: (FirstRunKit.Scene) -> T): T {
+    private fun <T> dataScreen(w: Int, h: Int, hasAgent: Boolean = true, clears: Boolean = true, fontScale: Float = 1f, check: (FirstRunKit.Scene) -> T): T {
         val vm = dataVm()
-        return FirstRunKit.Scene(w, h, 1f) {
+        return FirstRunKit.Scene(w, h, 1f, fontScale) {
             FirstRunKit.Themed {
                 DataManagementScreen(vm, onNavigateBack = {}, onResetSetup = {}, hasAgent = hasAgent, resetClearsAssistantFiles = clears)
             }
@@ -166,7 +166,7 @@ class StartOverOrEraseScreensTest {
         s.frames(120)
         assertEquals("Start over on this device?", text("sheet_reset"))
         val changes = text("reset_fact_2")
-        listOf("Erases your CIRIS data on this device", "first-time setup", "Your key is kept", "Your other apps and files are not affected").forEach {
+        listOf("Erases your CIRIS data on this device", "first-time setup", "Your key is kept", "Your chats, groups and contacts are gone from this device too", "aren't told", "ask them to leave the old chat first, then add each other again", "Don't do that if you also use CIRIS on another device: your chats still work there.", "Your other apps and files are not affected").forEach {
             assertTrue(changes.contains(it), "missing '$it': $changes")
         }
         assertTrue(text("reset_fact_3").contains("cannot be undone") || text("reset_fact_3").contains("can't be undone"))
@@ -180,11 +180,35 @@ class StartOverOrEraseScreensTest {
         s.frames(120)
         assertEquals("Erase everything on this device?", text("sheet_wipe_key"))
         val changes = text("wipe_key_fact_2")
-        listOf("all CIRIS data", "including your key", "gone for good", "First-time setup", "a new key", "Your other apps and files are not affected").forEach {
+        listOf("all CIRIS data", "including your key", "gone for good", "Your chats, groups and contacts are gone from this device too", "aren't told", "First-time setup", "a new key", "Your other apps and files are not affected").forEach {
             assertTrue(changes.contains(it), "missing '$it': $changes")
         }
         assertFalse(changes.contains("Your key is kept"))
+        assertFalse(changes.contains("add each other again"), "the device may go to someone else")
         assertTrue(TestAutomation.triggerClick("btn_wipe_key_cancel"))
+        assertEquals(0, acts)
+    }
+
+    @Test
+    fun bothConfirmsAreReadToTheEndOnASmallPhoneAtTheLargestText() {
+        val (w, h) = 360 to 640
+        for ((button, prefix) in listOf("btn_reset_account" to "reset", "btn_wipe_signing_key" to "wipe_key")) {
+            dataScreen(w, h, fontScale = 2f) { s ->
+                assertTrue(TestAutomation.triggerClick(button))
+                s.frames(120)
+                for (b in listOf("btn_${prefix}_cancel", "btn_${prefix}_confirm")) assertTrue(onScreen(b, w, h), "$b is out of reach: ${FirstRunKit.registered[b]}")
+                val last = if ("${prefix}_note" in FirstRunKit.registered) "${prefix}_note" else "${prefix}_fact_3"
+                val top = box("btn_${prefix}_cancel").y
+                val before = box(last)
+                TestAutomationState.requestScroll(testTag = "", direction = "down", amount = 20_000, container = "sheet_$prefix")
+                s.frames(120)
+                val end = box(last)
+                // A line clipped away by the scroll is registered with no size.
+                assertTrue(before.h == 0 || end.y < before.y, "the facts are longer than the phone, so they scroll: $before $end")
+                assertTrue(end.h > 0 && end.y + end.h <= top, "the last line is not readable above the buttons at $top: $end")
+                for (b in listOf("btn_${prefix}_cancel", "btn_${prefix}_confirm")) assertTrue(onScreen(b, w, h), "$b after the scroll")
+            }
+        }
         assertEquals(0, acts)
     }
 

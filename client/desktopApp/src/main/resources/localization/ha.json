@@ -5003,12 +5003,12 @@
     "data_over_section": "Fara daga farko ko share",
     "data_over_helper": "Kuna amfani da wannan na'ura da kanku? Ku fara daga farko. Kuna ba wa wani ne? Ku share komai.",
     "data_start_over": "Fara daga farko",
-    "data_start_over_desc": "Yana shafe bayanan CIRIS ɗinku da ke wannan na'ura kuma yana sake gudanar da shiryawa ta farko. Ana ajiye maɓallinku.",
+    "data_start_over_desc": "Yana shafe bayanan CIRIS ɗinku da ke wannan na'ura kuma yana sake gudanar da shiryawa ta farko. Ana ajiye maɓallinku. Hirarrakinku, ƙungiyoyinku da lambobin sadarwarku ma za su ɓace daga wannan na'ura. Ba a sanar da mutanen da ke cikinsu, kuma abin da suke rubutawa ba zai ƙara isa gare ku a nan ba. Don sake magana, da farko ku roƙe su su fita daga tsohuwar hirar, sannan ku sake ƙara juna. Kada ku yi haka idan kuna amfani da CIRIS a wata na'ura kuma: hirarrakinku suna aiki a can har yanzu.",
     "data_start_over_confirm": "Sake farawa a wannan na'ura?",
     "data_start_over_fact_who": "Bayanan CIRIS ɗinku da ke wannan na'ura.",
     "data_starting_over": "Ana sake farawa…",
     "data_erase_all": "Share komai",
-    "data_erase_all_desc": "Yana share duk bayanan CIRIS a kan wannan na'ura, haɗe da maɓallinku. Duk abin da wannan maɓallin kaɗai zai iya buɗewa ya ɓace har abada.",
+    "data_erase_all_desc": "Yana share duk bayanan CIRIS a kan wannan na'ura, haɗe da maɓallinku. Duk abin da wannan maɓallin kaɗai zai iya buɗewa ya ɓace har abada. Hirarrakinku, ƙungiyoyinku da lambobin sadarwarku ma za su ɓace daga wannan na'ura. Ba a sanar da mutanen da ke cikinsu, kuma abin da suke rubutawa ba zai ƙara isa gare ku a nan ba.",
     "data_erase_all_confirm": "Share komai a kan wannan na'ura?",
     "data_erase_all_fact_who": "Duk bayanan CIRIS a kan wannan na'ura, da maɓallinku.",
     "data_erase_all_next": "Saitin farko zai sake gudana, da sabon maɓalli.",
@@ -5055,7 +5055,9 @@
     "data_left_assistant_folder_not_checked": "Wannan na'ura ta kasa duba fayil ɗin mataimakin AI da kansa, don haka wataƙila akwai wani abu a can, wataƙila maɓalli.",
     "data_left_assistant_debug_recording": "Rikodin gyaran kuskure na tattaunawa da mataimakin AI har yanzu yana kan wannan na'ura.",
     "delegations_never_can": "Abubuwan da ba a taɓa wakiltawa: naɗa wani wakili, shafe bayanan CIRIS na wannan na'ura, dakatarwar accord. Ana ƙin waɗannan koyaushe ga wakili.",
-    "contacts_remove_ends_value": "Ana cire su daga lambobin sadarwarku a kan duk na'urorinku. Ana sanar da na'urorinsu cewa kun cire su daga lambobin sadarwarku."
+    "contacts_remove_ends_value": "Ana cire su daga lambobin sadarwarku a kan duk na'urorinku. Ana sanar da na'urorinsu cewa kun cire su daga lambobin sadarwarku.",
+    "setup_you_name_before": "Wannan shi ne sunan da kuka yi amfani da shi a baya. Ku bar shi don ku riƙe CIRIS ID ɗinku.",
+    "setup_you_name_before_changed": "Da wani suna za ku sami sabon CIRIS ID, kuma mutanen da kuka sani ba za su gane ku ba."
   },
   "moderation": {
     "ladder": {

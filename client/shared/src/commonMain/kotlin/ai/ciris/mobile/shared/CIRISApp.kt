@@ -1434,6 +1434,10 @@ private fun CIRISAppSession(
                 // "Local communities near you": the answer is kept on this device only and sent nowhere.
                 localCommunityIntentStore = ai.ciris.mobile.shared.viewmodels.LocalCommunityIntentStore.stored(secureStorage),
                 // "Require sign-in every time", kept on this device when Apply starts (auth/SignInLock).
+                // The name that leads back to the same CIRIS ID after Start over, for the CIRIS on this device only.
+                previousNameStore = ai.ciris.mobile.shared.auth.PreviousNameStore.stored(secureStorage) {
+                    ai.ciris.mobile.shared.platform.isLoopbackUrl(CIRISApiClient.LOCAL_NODE_URL)
+                },
                 signInLockChooser = { ai.ciris.mobile.shared.auth.SignInLock.shared?.chooseAtFirstRun(it) },
                 // The node's edition, for the under-18 request and scoring. Production never passed it, so the
                 // request always read UNKNOWN and sent nothing (CIRISClient#378).

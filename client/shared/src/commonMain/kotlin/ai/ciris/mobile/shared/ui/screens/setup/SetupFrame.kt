@@ -54,6 +54,7 @@ object SetupTags {
     const val ADD_DEVICE = "btn_setup_you_add_device"
     const val NEW_ID = "btn_setup_you_new_id"
     const val NAME = "input_setup_you_name"
+    const val NAME_BEFORE = "txt_setup_you_name_before"
     const val USERNAME = "input_setup_you_username"
     const val PASSWORD = "input_setup_you_password"
     const val CONFIRM = "input_setup_you_confirm"

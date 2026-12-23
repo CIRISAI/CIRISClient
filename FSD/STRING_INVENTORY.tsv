@@ -4784,6 +4784,8 @@ mobile.setup_you_eyebrow	client	client	literal	-	334	differs:9	-
 mobile.setup_you_lead	client	client	literal	-	-	-	-
 mobile.setup_you_minor_refused_body	client	client	literal	-	-	-	-
 mobile.setup_you_name	client	client	literal	-	-	-	-
+mobile.setup_you_name_before	client	client	literal	-	-	-	-
+mobile.setup_you_name_before_changed	client	client	literal	-	-	-	-
 mobile.setup_you_name_hint	client	client	literal	-	-	-	-
 mobile.setup_you_name_prefilled	client	client	literal	-	-	-	-
 mobile.setup_you_other_device	client	client	literal	-	-	-	-

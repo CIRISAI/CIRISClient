@@ -113,6 +113,9 @@ object PersonNames {
     /** The name this device holds for its owner's own ID, if any. */
     fun ownOf(keyId: String): String? = own[keyId]
 
+    /** The owner's own name, whatever their ID is, where exactly one is known. */
+    fun anyOwn(): String? = own.values.singleOrNull()
+
     const val OWN_STORE_KEY = "own_fed_id_name"
 }
 

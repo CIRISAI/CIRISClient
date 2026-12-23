@@ -476,7 +476,7 @@ class SetupApplyRunner(
      * home's ACTIVE key, so it goes on only when the refusal's `held` member names the active key of the kind
      * the person chose; anything else ends the attempt with the fact that did not match.
      */
-    private fun aliasHeld(e: NodeRefusal) {
+    private suspend fun aliasHeld(e: NodeRefusal) {
         val held = heldKeyOf(e.body)
         val verdict = heldKeyVerdict(held, host.changes.mintBackend)
         if (verdict != null || held == null) {
@@ -487,6 +487,8 @@ class SetupApplyRunner(
         PlatformLogger.i(TAG, "[ORDER] fedid_mint: this home already holds the chosen key (alias_held); claiming with it")
         host.updateApply { it.copy(identity = AppliedIdentity(keyId = held.keyId, heldAlias = held.alias)) }
         set(ApplyItem.IDENTITY, ItemOutcome.Done(SetupViewModel.ALIAS_HELD))
+        // As for a key made now: without it a second Start over had no name to take along.
+        host.keepOnDevice(held.keyId)
     }
 
     /** An identity that could not be made: an OWNED node turns the mint away, which is named, not an ID failure. */

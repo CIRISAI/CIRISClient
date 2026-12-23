@@ -4997,12 +4997,12 @@
     "data_over_section": "Bắt đầu lại hoặc xóa",
     "data_over_helper": "Tự mình sử dụng thiết bị này? Hãy bắt đầu lại. Đưa nó cho người khác? Hãy xóa tất cả.",
     "data_start_over": "Bắt đầu lại",
-    "data_start_over_desc": "Xóa dữ liệu CIRIS của bạn trên thiết bị này và chạy lại thiết lập lần đầu. Khóa của bạn vẫn được giữ lại.",
+    "data_start_over_desc": "Xóa dữ liệu CIRIS của bạn trên thiết bị này và chạy lại thiết lập lần đầu. Khóa của bạn vẫn được giữ lại. Các cuộc trò chuyện, nhóm và liên hệ của bạn cũng biến mất khỏi thiết bị này. Những người trong đó không được thông báo, và những gì họ viết không còn đến được với bạn ở đây. Để trò chuyện lại, trước tiên hãy nhờ họ rời khỏi cuộc trò chuyện cũ, rồi thêm nhau một lần nữa. Đừng làm vậy nếu bạn cũng dùng CIRIS trên thiết bị khác: các cuộc trò chuyện của bạn vẫn hoạt động ở đó.",
     "data_start_over_confirm": "Bắt đầu lại trên thiết bị này?",
     "data_start_over_fact_who": "Dữ liệu CIRIS của bạn trên thiết bị này.",
     "data_starting_over": "Đang bắt đầu lại…",
     "data_erase_all": "Xóa tất cả",
-    "data_erase_all_desc": "Xóa toàn bộ dữ liệu CIRIS trên thiết bị này, bao gồm cả khóa của bạn. Bất cứ thứ gì chỉ khóa đó mới mở được sẽ mất vĩnh viễn.",
+    "data_erase_all_desc": "Xóa toàn bộ dữ liệu CIRIS trên thiết bị này, bao gồm cả khóa của bạn. Bất cứ thứ gì chỉ khóa đó mới mở được sẽ mất vĩnh viễn. Các cuộc trò chuyện, nhóm và liên hệ của bạn cũng biến mất khỏi thiết bị này. Những người trong đó không được thông báo, và những gì họ viết không còn đến được với bạn ở đây.",
     "data_erase_all_confirm": "Xóa tất cả trên thiết bị này?",
     "data_erase_all_fact_who": "Toàn bộ dữ liệu CIRIS trên thiết bị này, và khóa của bạn.",
     "data_erase_all_next": "Thiết lập lần đầu sau đó sẽ chạy lại, với một khóa mới.",
@@ -5055,7 +5055,9 @@
     "contacts_remove_ends_value": "Họ sẽ bị gỡ khỏi danh sách liên hệ của bạn trên tất cả thiết bị của bạn. Thiết bị của họ được thông báo rằng bạn đã chấm dứt liên hệ.",
     "contacts_remove_stays_value": "Các cuộc trò chuyện và nhóm chung vẫn còn, và cả hai vẫn có thể viết ở đó.",
     "contacts_removed_everywhere": "Đã gỡ {who} khỏi danh sách liên hệ của bạn trên tất cả thiết bị của bạn.",
-    "contacts_removed_here_only": "Đã gỡ {who} khỏi danh sách liên hệ của thiết bị này. Các thiết bị khác của bạn có thể vẫn hiển thị họ."
+    "contacts_removed_here_only": "Đã gỡ {who} khỏi danh sách liên hệ của thiết bị này. Các thiết bị khác của bạn có thể vẫn hiển thị họ.",
+    "setup_you_name_before": "Đây là tên bạn đã dùng trước đây. Hãy giữ nguyên để giữ CIRIS ID của bạn.",
+    "setup_you_name_before_changed": "Với tên khác, bạn sẽ có CIRIS ID mới và những người bạn quen sẽ không nhận ra bạn."
   },
   "moderation": {
     "ladder": {

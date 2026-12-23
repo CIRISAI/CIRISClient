@@ -106,7 +106,12 @@ data class SetupUiState(
     val apply: ApplyState = ApplyState(),
     /** Step 1's held browser sign-in (desktop and web). */
     val held: HeldSignInState = HeldSignInState(),
+    /** The name of the setup before a Start over on this device ([ai.ciris.mobile.shared.auth.PreviousName]). */
+    val previousName: ai.ciris.mobile.shared.auth.PreviousName? = null,
 ) {
+    /** What the name now in the field means for the person's CIRIS ID, after a Start over; null when nothing is known. */
+    val previousNameLine: String? get() = ai.ciris.mobile.shared.auth.previousNameLine(previousName, changes.name)
+
     val steps: List<WizardStep> get() = presentSteps(build, changes)
 
     /**
@@ -134,7 +139,7 @@ data class SetupUiState(
     /** "Share its traces?" sits on the agent step, or under Private's Advanced on a build without one. */
     val tracesOnPrivate: Boolean get() = !build.hasAgent
     /** The name came from the provider's display name and is still as it came. */
-    val namePrefilled: Boolean get() = changes.signIn is SignInChoice.Provider && !changes.nameEdited && changes.name.isNotBlank()
+    val namePrefilled: Boolean get() = changes.signIn is SignInChoice.Provider && !changes.nameEdited && changes.name.isNotBlank() && previousName == null
 
     /** The Private step's drawing aid: the node's options and the person's picks together. */
     val privacy: SetupPrivacyState
@@ -195,6 +200,8 @@ class SetupViewModel(
      * Called once when Apply starts. Null keeps the answer in [ApplyState.requireSignInEveryTime] for the app.
      */
     private val signInLockChooser: (suspend (Boolean) -> Unit)? = null,
+    /** The name that leads back to the same CIRIS ID after a Start over; null offers none. */
+    private val previousNameStore: ai.ciris.mobile.shared.auth.PreviousNameStore? = null,
     /** The node's edition (`GET /v1/federation/conformance`), for scoring. Null reads UNKNOWN. */
     nodeEditionProvider: (suspend () -> NodeEdition)? = null,
     /** This device's class for the add-device request: `phone` on Android and iOS, `laptop` elsewhere. */
@@ -283,7 +290,7 @@ class SetupViewModel(
             c.copy(
                 path = IdentityPath.NEW,
                 signIn = SignInChoice.Provider(provider, idToken, subject, email, displayName),
-                name = if (c.nameEdited) c.name else displayName?.trim().orEmpty(),
+                name = nameAtSignIn(c, displayName),
             )
         }
     }
@@ -362,7 +369,7 @@ class SetupViewModel(
                 signIn = SignInChoice.Provider(
                     provider, h.idToken, h.externalId.ifBlank { null }, h.email, h.name, hold = HeldSignIn(h.hold, expiresAt),
                 ),
-                name = if (c.nameEdited) c.name else h.name?.trim().orEmpty(),
+                name = nameAtSignIn(c, h.name),
             )
         }
     }
@@ -394,7 +401,41 @@ class SetupViewModel(
         }
     }
 
-    fun setName(name: String) = edit { it.copy(name = name, nameEdited = true) }
+    fun setName(name: String) {
+        edit { it.copy(name = name, nameEdited = true) }
+        // Cleared by hand: it isn't filled in again, after a restart of the app either.
+        if (name.isBlank() && _state.value.previousName != null) letPreviousNameGo()
+    }
+
+    /** What the person typed, else the name from before a Start over, else the provider's display name. */
+    private fun nameAtSignIn(c: SetupChanges, displayName: String?): String =
+        if (c.nameEdited) c.name else _state.value.previousName?.name ?: displayName?.trim().orEmpty()
+
+    /** Fill in the name from before a Start over, unless the person has typed one. */
+    fun loadPreviousName() {
+        val store = previousNameStore ?: return
+        if (_state.value.previousName != null) return
+        viewModelScope.launch {
+            val before = try { store.load() } catch (e: CancellationException) { throw e } catch (e: Exception) { null } ?: return@launch
+            if (_state.value.apply.phase != ApplyPhase.NOT_STARTED) return@launch
+            update { it.copy(previousName = before) }
+            edit { c -> if (c.nameEdited) c else c.copy(name = before.name) }
+        }
+    }
+
+    private fun letPreviousNameGo() {
+        val store = previousNameStore ?: return
+        viewModelScope.launch {
+            try { store.clear() } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                PlatformLogger.w(TAG, "the name from before was not let go: ${e::class.simpleName}")
+            }
+        }
+    }
+
+    /** Setup has ended, with an owner: the name from before has done its work. */
+    private fun endPreviousName() {
+        if (_state.value.apply.phase in setOf(ApplyPhase.FINISHED, ApplyPhase.OWNER_SIGN_IN)) letPreviousNameGo()
+    }
 
     /** The age answer, held like every other answer until Apply. */
     fun setAge(answer: AgeAnswer) {
@@ -894,6 +935,7 @@ class SetupViewModel(
                 PlatformLogger.w(TAG, "sign-in lock not kept: ${e::class.simpleName}")
             }
             runner.start(claimPin, nodeCode)
+            endPreviousName()
         }
         return true
     }
@@ -901,14 +943,14 @@ class SetupViewModel(
     /** Try one item again; what landed is not redone. False when it may not be retried or Apply is running. */
     fun retry(item: ApplyItem): Boolean {
         if (busy || !_state.value.apply.outcome(item).retryable) return false
-        applyJob = viewModelScope.launch { runner.retry(item) }
+        applyJob = viewModelScope.launch { runner.retry(item); endPreviousName() }
         return true
     }
 
     /** After the claim did not land: finish without it, by choice (an agent build still sends the agent's setup). */
     fun finishWithoutClaim(): Boolean {
         if (busy || _state.value.apply.phase != ApplyPhase.STOPPED || _state.value.apply.claimed) return false
-        applyJob = viewModelScope.launch { runner.finishWithoutClaim() }
+        applyJob = viewModelScope.launch { runner.finishWithoutClaim(); endPreviousName() }
         return true
     }
 
@@ -937,6 +979,13 @@ class SetupViewModel(
             try { localCommunityIntentStore?.set(c.privacy.localCommunity) } catch (e: CancellationException) { throw e } catch (e: Exception) { }
         }
         val name = c.name.trim()
+        if (c.path == IdentityPath.NEW && name.isNotBlank()) {
+            // The key is filed under this name, unless it came from a folder or a token.
+            val hw = c.effectiveHardware
+            val leads = hw.importDir.isNullOrBlank() && hw.linkExistingKey.isBlank()
+            try { store.save(ai.ciris.mobile.shared.auth.PreviousName.SETUP_KEY, ai.ciris.mobile.shared.auth.PreviousName(name, leads).stored()) }
+            catch (e: CancellationException) { throw e } catch (e: Exception) { }
+        }
         if (keyId != null && name.isNotBlank()) {
             // The name the owner typed is the only readable name this ID has (0.6 holds none).
             ai.ciris.mobile.shared.ceg.PersonNames.learnOwn(keyId, name)

@@ -5001,12 +5001,12 @@
     "data_over_section": "Empezar de nuevo o borrar",
     "data_over_helper": "¿Usas este dispositivo tú mismo? Empieza de nuevo. ¿Se lo vas a dar a otra persona? Borra todo.",
     "data_start_over": "Empezar de nuevo",
-    "data_start_over_desc": "Borra tus datos de CIRIS en este dispositivo y ejecuta de nuevo la configuración inicial. Tu clave se conserva.",
+    "data_start_over_desc": "Borra tus datos de CIRIS en este dispositivo y ejecuta de nuevo la configuración inicial. Tu clave se conserva. Tus chats, grupos y contactos también desaparecen de este dispositivo. No se avisa a las personas que están en ellos, y lo que escriban ya no te llegará aquí. Para volver a hablar, pídeles que primero salgan del chat antiguo y luego agréguense de nuevo. No lo hagas si también usas CIRIS en otro dispositivo: allí tus chats siguen funcionando.",
     "data_start_over_confirm": "¿Empezar de nuevo en este dispositivo?",
     "data_start_over_fact_who": "Tus datos de CIRIS en este dispositivo.",
     "data_starting_over": "Empezando de nuevo…",
     "data_erase_all": "Borrar todo",
-    "data_erase_all_desc": "Borra todos los datos de CIRIS en este dispositivo, incluida tu clave. Todo lo que solo esa clave puede abrir se pierde para siempre.",
+    "data_erase_all_desc": "Borra todos los datos de CIRIS en este dispositivo, incluida tu clave. Todo lo que solo esa clave puede abrir se pierde para siempre. Tus chats, grupos y contactos también desaparecen de este dispositivo. No se avisa a las personas que están en ellos, y lo que escriban ya no te llegará aquí.",
     "data_erase_all_confirm": "¿Borrar todo en este dispositivo?",
     "data_erase_all_fact_who": "Todos los datos de CIRIS en este dispositivo, y tu clave.",
     "data_erase_all_next": "La configuración inicial se ejecuta de nuevo, con una clave nueva.",
@@ -5055,7 +5055,9 @@
     "data_left_assistant_signing_secret": "El secreto con el que el asistente de IA firma sus inicios de sesión sigue en este dispositivo.",
     "data_left_assistant_keys": "La clave con la que el asistente de IA protege sus secretos almacenados sigue en este dispositivo.",
     "data_left_assistant_folder_not_checked": "Este dispositivo no pudo comprobar la propia carpeta del asistente de IA, así que puede que todavía haya algo allí, posiblemente una clave.",
-    "data_left_assistant_debug_recording": "Todavía hay una grabación de depuración de conversaciones con el asistente de IA en este dispositivo."
+    "data_left_assistant_debug_recording": "Todavía hay una grabación de depuración de conversaciones con el asistente de IA en este dispositivo.",
+    "setup_you_name_before": "Este es el nombre que usaste antes. Consérvalo para mantener tu CIRIS ID.",
+    "setup_you_name_before_changed": "Con otro nombre obtienes un CIRIS ID nuevo, y las personas que conoces no te reconocerán."
   },
   "moderation": {
     "ladder": {

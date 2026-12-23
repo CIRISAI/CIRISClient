@@ -5000,12 +5000,12 @@
     "data_over_section": "Baştan başla veya sil",
     "data_over_helper": "Bu cihazı kendiniz mi kullanıyorsunuz? Baştan başlayın. Başka birine mi veriyorsunuz? Her şeyi silin.",
     "data_start_over": "Baştan başla",
-    "data_start_over_desc": "Bu cihazdaki CIRIS verilerinizi siler ve ilk kurulumu yeniden çalıştırır. Anahtarınız korunur.",
+    "data_start_over_desc": "Bu cihazdaki CIRIS verilerinizi siler ve ilk kurulumu yeniden çalıştırır. Anahtarınız korunur. Sohbetleriniz, gruplarınız ve kişileriniz de bu cihazdan silinir. İçlerindeki kişilere haber verilmez ve yazdıkları artık burada size ulaşmaz. Yeniden konuşmak için önce onlardan eski sohbetten ayrılmalarını isteyin, sonra birbirinizi yeniden ekleyin. CIRIS'i başka bir cihazda da kullanıyorsanız bunu yapmayın: sohbetleriniz orada çalışmaya devam eder.",
     "data_start_over_confirm": "Bu cihazda baştan başlansın mı?",
     "data_start_over_fact_who": "Bu cihazdaki CIRIS verileriniz.",
     "data_starting_over": "Baştan başlanıyor…",
     "data_erase_all": "Her şeyi sil",
-    "data_erase_all_desc": "Bu cihazdaki anahtarınız dahil tüm CIRIS verilerini siler. Yalnızca o anahtarın açabildiği her şey sonsuza dek kaybolur.",
+    "data_erase_all_desc": "Bu cihazdaki anahtarınız dahil tüm CIRIS verilerini siler. Yalnızca o anahtarın açabildiği her şey sonsuza dek kaybolur. Sohbetleriniz, gruplarınız ve kişileriniz de bu cihazdan silinir. İçlerindeki kişilere haber verilmez ve yazdıkları artık burada size ulaşmaz.",
     "data_erase_all_confirm": "Bu cihazdaki her şey silinsin mi?",
     "data_erase_all_fact_who": "Bu cihazdaki tüm CIRIS verileri ve anahtarınız.",
     "data_erase_all_next": "İlk kurulum, yeni bir anahtarla tekrar çalışır.",
@@ -5055,7 +5055,9 @@
     "contacts_remove_ends_value": "Tüm cihazlarınızda kişilerinizden çıkarılırlar. Bağlantıyı sonlandırdığınız onların cihazlarına bildirilir.",
     "contacts_remove_stays_value": "Paylaştığınız sohbetler ve gruplar kalır; ikiniz de orada yazmaya devam edebilirsiniz.",
     "contacts_removed_everywhere": "{who} tüm cihazlarınızda kişilerinizden kaldırıldı.",
-    "contacts_removed_here_only": "{who} bu cihazın kişilerinden kaldırıldı. Diğer cihazlarınızda hâlâ görünebilir."
+    "contacts_removed_here_only": "{who} bu cihazın kişilerinden kaldırıldı. Diğer cihazlarınızda hâlâ görünebilir.",
+    "setup_you_name_before": "Bu, daha önce kullandığınız ad. CIRIS ID'nizi korumak için değiştirmeyin.",
+    "setup_you_name_before_changed": "Başka bir adla yeni bir CIRIS ID alırsınız ve tanıdığınız kişiler sizi tanımaz."
   },
   "moderation": {
     "ladder": {

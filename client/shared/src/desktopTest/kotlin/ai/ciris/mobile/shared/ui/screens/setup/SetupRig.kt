@@ -28,6 +28,8 @@ internal class SetupRig(
     /** The router question's read and write (CSD-150); null is a build that cannot make them. */
     readRouter: (suspend () -> ai.ciris.mobile.shared.models.PortMapping)? = null,
     writeRouter: (suspend (Boolean) -> ai.ciris.mobile.shared.models.PortMapping)? = null,
+    /** The name from before a Start over; null is a setup with none. */
+    before: ai.ciris.mobile.shared.auth.PreviousNameStore? = null,
 ) : AutoCloseable {
     val options = RecordingOptions(SetupOptions.fromBody(Json.parseToJsonElement(OPTIONS)))
     val join = RecordingAddDevice()
@@ -44,6 +46,7 @@ internal class SetupRig(
         addDeviceApiOverride = join,
         setupOptionsOverride = options,
         deviceStore = { k, v -> kept[k] = v },
+        previousNameStore = before,
         signInAlwaysRequired = signInAlwaysRequired,
         nativeProviderSignIn = nativeProvider,
         addDevicePollMs = 5,
