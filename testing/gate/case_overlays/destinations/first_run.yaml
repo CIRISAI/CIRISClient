@@ -297,6 +297,12 @@ other_ends:
     card: CSD-147
     ends: "not started"
     why: "Back or Change on Review returns to the wizard's step (CSD-083); nothing was sent, and the person goes on from there"
+  back_to_the_name:
+    card: CSD-147
+    ends: "stopped and has_identity and identity_result = refused"
+    why: "the node refused the CIRIS ID, and Back leads to the name on step 1 (CSD-083) with every other answer kept: the
+          node has made and claimed nothing, and the person goes on from there with another name. The card draws it for
+          every refusal; the app only where another name is the answer (CSD-147 `back-only-for-a-taken-name`)"
   owned_by_another:
     card: CSD-147
     ends: "owned"
