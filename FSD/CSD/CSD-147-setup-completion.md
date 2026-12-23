@@ -47,6 +47,9 @@ What the person can do here:
   landed is not redone. If the CIRIS ID or the claim did not land, they can finish without the
   claim. If the node turns out to have an owner already, they are offered sign-in as that owner.
   Open appears once every item has settled; when every item is done the app opens by itself.
+  Before it opens, with an owner session in hand, this device's node may say to put one more
+  question, whether its router may let other devices connect directly: that page is CSD-150's
+  (§2.1 there). It is not an item of Apply, and it never holds the app from opening.
 
 **Which writes hold which confirmation.**
 
@@ -141,6 +144,7 @@ local:
   import_dir: {type: text, lives_while: "not started and hardware = yes"}
   # One outcome per item. `waiting` is not started (or blocked behind an item that did not land); `refused` is the node's answer by
   # reason id; `failed` is no answer, or not sent. `claim_result` is the spine: the claim, or on the add-a-device path the join.
+  # For the claim, `refused` is a 4xx, or a 5xx that gave its reason; a 5xx with no reason is `failed`: it may have landed (CIRISClient#642).
   identity_result:   {type: enum, values: [waiting, done, refused, failed], keyed_on: reason_id}
   claim_result:      {type: enum, values: [waiting, done, refused, failed], keyed_on: reason_id}
   session_result:    {type: enum, values: [waiting, done, refused, failed], keyed_on: reason_id}
@@ -315,7 +319,7 @@ kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/HardwareControls.kt
 flow: setup
 instances:
-  # The bar: Back and Apply before the press; no Back while it runs; Open once every item has settled.
+  # The bar: Back and Apply before the press; no Back while it runs; Back to the name after a refused CIRIS ID; Open once every item has settled.
   - {id: review, primitive: StepFlow, per: step, slots: [next, back], was: step_setup_review}
   # One line per answer, with Change (`row_setup_review_answer.<answer>`, `row_setup_review_answer__act.<answer>`).
   - {id: review_answer, primitive: ItemRow, per: answer, slots: [act], present: "not started", was: row_setup_review_answer}
@@ -339,7 +343,8 @@ acts:
   # Under 18 on the new-ID path: Apply does not start. The press returns to step 1, where the refusal is drawn (CSD-083 `you_refused`);
   # nothing is made, claimed, signed or sent.
   - {id: review_refused, present: "not started and refused", effect: [{leave: true}]}
-  - {id: review_back, present: "not started", effect: [{leave: true}]}
+  # After a refused CIRIS ID it leads to the name (CSD-083, "The name after a Start over"); the wizard keeps every other answer.
+  - {id: review_back, present: "not started or (stopped and has_identity and identity_result = refused)", effect: [{leave: true}]}
   - {id: review_change, per: answer, present: "not started", effect: [{leave: true}]}
   - id: review_inspect
     present: "not started and hardware = yes and import_dir != blank"
@@ -355,12 +360,13 @@ acts:
         on_ok:      [{set: {identity_result: done}}]
         on_refused: [{set: {identity_result: refused}}, {ask: owner_probe}]
         on_fail:    [{set: {identity_result: failed}}, {ask: owner_probe}]
+  # A refused claim asks who owns the device too: one that has an owner is `owned`, and the refusal stands otherwise (§2.2).
   - id: run_claim
     present: r_claim
     effect:
       - issue: claim
         on_ok:      [{set: {claim_result: done}}, {drop: [owner_probe]}]
-        on_refused: [{set: {claim_result: refused}}]
+        on_refused: [{set: {claim_result: refused}}, {ask: owner_probe}]
         on_fail:    [{set: {claim_result: failed}}, {ask: owner_probe}]
   - id: run_join
     present: r_join
@@ -465,6 +471,11 @@ acts:
 ```
 
 ```yaml csd:code_gaps
+- id: back-only-for-a-taken-name
+  card: 'after a refused CIRIS ID the bar draws Back; the model keeps no reason with a refusal, so it draws it for every one (section 2.1: `review_back`)'
+  code: 'Back is drawn only where another name is the answer: the refusal `self_identity.alias_held` (`ApplyState.nameTaken`). Any other refusal of the CIRIS ID keeps Try again and "Finish without claiming" alone'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/ReviewStep.kt
+  open_while: 'backEnabled = a\.nameTaken'
 - id: held-signin-refusal-no-retry
   card: 'a refused owner session offers Try again (`retry_session`)'
   code: 'a held browser sign-in the node refused at Apply (`auth.oauth.hold_expired`, `hold_unknown`, `hold_wrong_provider`) offers none: the same one-use hold cannot be redeemed again, and the line says to sign in again'
@@ -597,6 +608,26 @@ again; the read unanswered too stays "not known", with no Try again. The assista
 no answer is read back once (`setup_seen`) and never sent again (CIRISAgent#1193). A grant that got
 no answer is read once (`grant_seen`) and never sent again.
 
+**A refused claim is said, never drawn as no answer (CIRISClient#642).** A 4xx is a refusal,
+and so is a 5xx that gives its reason. Apply asks who owns this device before it says anything:
+
+* an owner found ends on "sign in as the owner", as after no answer: this claim may have landed all the
+  same, or somebody claimed the device before;
+* no owner, and the read unanswered or not served (`too_old`): the line says the reason. A final one
+  (below) has no Try again; every other has;
+* a 4xx with no reason says it was refused.
+
+A 5xx with no reason is not a refusal: the claim may have landed, so it is read back as no answer is. No
+owner found says that this device still has no owner, so the claim didn't happen (`claim.did_not_land`),
+with Try again; the owner read unanswered too is "not known", with none.
+
+The claim's words are about this device. The shared `claim.*` sentences are written for claiming another
+one (CSD-085: "so the other device wasn't claimed"), so the line has its own for the reasons a person's
+own claim meets (`OwnClaimRefusal`, `mobile.setup_claim_*`); any other id is drawn by the bundle's
+sentence for it, and one with none as refused. The ids the app makes itself (`claim.did_not_land`, the
+three owned outcomes and the rest) each have a sentence, which `ApplyOwnReasonsTest` holds. A
+`Retry-After` on a refusal is not acted on: the person presses Try again.
+
 **The wait.** The assistant's setup can be refused with "not yet" (the owner's standing is not
 verifiable yet). The app asks again by itself, 2 s apart and doubling to 30 s, for at most five
 minutes, with the line working. The model has no timer: it has the refusal when the window ran out
@@ -713,6 +744,7 @@ block says `confirm: step` with the signing act `run_anchor` and the item's line
 | the age answer | `POST /v1/self/age` | CIRISServer | 0.6: 501 `self.age_awaits_persist` until CIRISPersist#1307 |
 | visible to the network | `POST /v1/federation/announce` | CIRISServer `src/claim_remote.rs` | live; a refusal is a bare `{error}` |
 | the privacy options | `POST /v1/setup/options` | CIRISServer `src/setup_options.rs` | live (CSD-088 §3.1 is the contract) |
+| the router question, before the app opens | `GET /v1/self/network/port-mapping`, `PUT /v1/self/network/port-mapping` `{enabled}` | CIRISServer `src/self_network.rs` | CSD-150's; cited |
 | be scored | `POST` / `GET /v1/self/consent/capacity-analysis` | CIRISServer `src/capacity_consent.rs` | live on 0.6; withdrawing is CSD-039's |
 | share traces | `PUT /v1/config/traces.capture` | CIRISServer | live; the full contract is CSD-039's |
 | the assistant's setup | `POST /v1/setup/complete`, `GET /v1/setup/status` | CIRISAgent | live, not idempotent (CIRISAgent#1193); 0.6 answers 409 `owner_not_verifiable` until the owner binding is verifiable (unverified, CIRISAgent, provisional) |
@@ -737,5 +769,6 @@ question for the per-node announce); until CC rules, this card follows the sourc
 Read from source, not observed on a node: every `where:` and branch above. The card-driven runner
 (`python3 -m testing.gate.first_run`) plans and drives this page from the model; the destinations
 `new_id`, `new_id_with_agent` and `not_claimed` end here (the under-18 refusal ends on step 1, CSD-083). The view model is covered
-by `SetupWizardTest`, the screens by `SetupScreensTest` (each names the cases it covers with
+by `SetupWizardTest`, the claim's request, its outcomes and its words on a real socket by
+`ClaimRefusalWireTest`, the screens by `SetupScreensTest` (each names the cases it covers with
 `csd-case:`).

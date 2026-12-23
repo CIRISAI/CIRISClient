@@ -546,20 +546,10 @@
    "btn_delete_traces_cancel",
    "btn_delete_traces_confirm",
    "btn_enable_accord",
-   "btn_wipe_key_cancel",
-   "btn_wipe_key_confirm",
    "delete_traces_fact_1",
    "delete_traces_fact_2",
    "delete_traces_fact_3",
-   "delete_traces_note",
-   "reset_fact_1",
-   "reset_fact_2",
-   "reset_fact_3",
-   "reset_note",
-   "wipe_key_fact_1",
-   "wipe_key_fact_2",
-   "wipe_key_fact_3",
-   "wipe_key_note"
+   "delete_traces_note"
   ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DelegationsScreen.kt": [
    "btn_copy_delegation_actor",

@@ -30,13 +30,41 @@ object PortRelease {
     /** The Edge transport port. Not in [BackendEndpoint] because the client never talks to it. */
     const val EDGE_PORT = 4242
 
-    /** Can this process bind [port] right now? A bind is the only honest probe. */
-    fun isFree(port: Int): Boolean =
+    /**
+     * Can the node take [port] right now? Asked by binding it the way the node does, on every address it may be held on.
+     *
+     * ON LINUX AND macOS THE NODE BINDS WITH SO_REUSEADDR, so a port with only finished connections on it is free to it.
+     * Asked without that option such a port read as held for up to a minute after the node had gone: a start within
+     * that time waited fifteen seconds and was then refused, with nothing listening at all (CIRISClient#643). With the
+     * option macOS lets a second socket bind an address a listener holds more or less narrowly, so each address is
+     * asked by itself, and a port that accepts a connection is held whatever the binds say. On Windows the option
+     * lets one process take another's port, so it is never set there.
+     */
+    fun isFree(port: Int): Boolean {
+        if (accepts(port)) return false
+        if (windows) return binds { ServerSocket().apply { reuseAddress = false } to InetSocketAddress(port) }
+        return binds { ServerSocket().apply { reuseAddress = true } to InetSocketAddress(port) } &&
+            binds { v4() to InetSocketAddress("0.0.0.0", port) } &&
+            binds { v4() to InetSocketAddress("127.0.0.1", port) }
+    }
+
+    private val windows = System.getProperty("os.name", "").lowercase().startsWith("win")
+
+    private fun v4(): ServerSocket =
+        java.nio.channels.ServerSocketChannel.open(java.net.StandardProtocolFamily.INET).socket().apply { reuseAddress = true }
+
+    private fun binds(at: () -> Pair<ServerSocket, InetSocketAddress>): Boolean =
         try {
-            ServerSocket().use {
-                it.reuseAddress = false
-                it.bind(InetSocketAddress(port))
-            }
+            val (socket, address) = at()
+            socket.use { it.bind(address) }
+            true
+        } catch (_: IOException) {
+            false
+        }
+
+    private fun accepts(port: Int): Boolean =
+        try {
+            java.net.Socket().use { it.connect(InetSocketAddress("127.0.0.1", port), 200) }
             true
         } catch (_: IOException) {
             false

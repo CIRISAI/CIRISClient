@@ -90,6 +90,11 @@ class DataManagementViewModel(
      * passes [NodeSwitcherViewModel.forgetWipedNode]; the default does nothing.
      */
     private val forgetNodeProfiles: (WipedNode) -> Unit = {},
+    /**
+     * Forget what this app keeps for a setup or session that ended ([ai.ciris.mobile.shared.auth.forgetEndedSession]).
+     * `CIRISApp` passes it over this app's own storage; the default does nothing, so no test clears a real one.
+     */
+    private val forgetSession: suspend (everything: Boolean) -> Unit = {},
     /** The wiped node's `key_id`, read BEFORE the wipe. Its public NodeCode by default. */
     readNodeKeyId: (suspend () -> String?)? = null,
     /** Delete the persisted session token. [SecureStorage.deleteAccessToken] by default. */
@@ -232,6 +237,13 @@ class DataManagementViewModel(
     private val _lensDeletionResult = MutableStateFlow<LensDeletionResult?>(null)
     val lensDeletionResult: StateFlow<LensDeletionResult?> = _lensDeletionResult.asStateFlow()
 
+    /**
+     * A Start over or Erase everything the node REFUSED (CSD-039 section 1.1): nothing was cleared, so nothing restarts
+     * and no check after a restart is due. [errorMessage] holds the same refusal for the callers that read it.
+     */
+    private val _actRefusal = MutableStateFlow<ActRefusal?>(null)
+    val actRefusal: StateFlow<ActRefusal?> = _actRefusal.asStateFlow()
+
     // Reset state (soft reset - preserves signing key)
     private val _isResetting = MutableStateFlow(false)
     val isResetting: StateFlow<Boolean> = _isResetting.asStateFlow()
@@ -259,7 +271,11 @@ class DataManagementViewModel(
         val next = afterLeftover
         afterLeftover = null
         _leftover.value = null
-        if (next != null) viewModelScope.launch { next() }
+        if (next != null) {
+            // The person may have read for longer than a hold lasts.
+            ai.ciris.mobile.shared.backend.BackendHold.hold()
+            viewModelScope.launch { next() }
+        }
     }
 
     // Legacy aliases for backwards compatibility
@@ -289,6 +305,7 @@ class DataManagementViewModel(
         viewModelScope.launch {
             _isLoading.value = true
             _errorMessage.value = null
+            _actRefusal.value = null
 
             try {
                 // Load lens identifier (shows agent hash and trace count)
@@ -427,6 +444,7 @@ class DataManagementViewModel(
         viewModelScope.launch {
             _isResetting.value = true
             _errorMessage.value = null
+            _actRefusal.value = null
             _unknownAct.value = null
 
             val target = try {
@@ -440,6 +458,8 @@ class DataManagementViewModel(
             try {
                 // Call the admin-protected API endpoint
                 logInfo(method, "Calling /v1/system/data/reset-account API...")
+                // The node ends itself a moment after it answers: the supervisor must not take that for a death.
+                ai.ciris.mobile.shared.backend.BackendHold.hold()
                 val result = try {
                     resetAccountCall()
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -447,11 +467,19 @@ class DataManagementViewModel(
                 } catch (e: Exception) {
                     ResetAccountResult(false, "No answer", false, noAnswer = true)
                 }
+                if (!result.success) ai.ciris.mobile.shared.backend.BackendHold.release()
 
+                if (!result.success && result.reasonId == OWNERSHIP_END_FAILED) {
+                    // Ending the ownership failed, so the node erased nothing: a refusal, however it was sent.
+                    _isResetting.value = false
+                    _actRefusal.value = ActRefusal(UnknownActKind.RESET_ACCOUNT, result.reasonId, result.message)
+                    _errorMessage.value = result.message
+                    return@launch
+                }
                 if (!result.success && result.answered) {
                     // The node answered that it did not complete: said so, and nothing restarts.
                     _isResetting.value = false
-                    _leftover.value = ActOutcome(UnknownActKind.RESET_ACCOUNT, ActOutcomeState.NOT_COMPLETE, result.notRemoved, result.message)
+                    _leftover.value = ActOutcome(UnknownActKind.RESET_ACCOUNT, ActOutcomeState.NOT_COMPLETE, result.notRemoved, result.message, places = result.places.orEmpty())
                     return@launch
                 }
                 if (!result.success) {
@@ -462,6 +490,7 @@ class DataManagementViewModel(
                         noAnswerFrom(UnknownActKind.RESET_ACCOUNT, target.keyId)
                     } else {
                         logError(method, "API reset refused: status reason=${result.reasonId}")
+                        _actRefusal.value = ActRefusal(UnknownActKind.RESET_ACCOUNT, result.reasonId, result.message)
                         _errorMessage.value = result.message
                     }
                     return@launch
@@ -469,7 +498,7 @@ class DataManagementViewModel(
 
                 logInfo(method, "API reset succeeded, signingKeyPreserved=${result.signingKeyPreserved}, not removed=${result.notRemoved.size}")
                 // Checked after the restart, whatever the answer said: the session from before is held until then.
-                runCatching { resetCheck.arm(UnknownActKind.RESET_ACCOUNT, apiClient.getAccessToken(), result.message) }
+                runCatching { resetCheck.arm(UnknownActKind.RESET_ACCOUNT, apiClient.getAccessToken(), result.message, result.places.orEmpty()) }
                 forgetWiped(target)
                 val finish: suspend () -> Unit = {
                     _resetSuccess.value = true
@@ -491,11 +520,14 @@ class DataManagementViewModel(
                         logInfo(method, "Desktop: skipping process restart, UI state flow handles navigation")
                     }
                 }
-                if (result.notRemoved.isNotEmpty()) {
+                if (result.notRemoved.isNotEmpty() || result.places.orEmpty().isNotEmpty() || result.reasonId == OWNERSHIP_NOT_ENDED) {
                     // What stayed is said before the restart, which would take it off the screen.
                     _isResetting.value = false
                     afterLeftover = finish
-                    _leftover.value = ActOutcome(UnknownActKind.RESET_ACCOUNT, stateOf(result.finishesOnRestart), result.notRemoved, result.message)
+                    _leftover.value = ActOutcome(
+                        UnknownActKind.RESET_ACCOUNT, stateOf(result.finishesOnRestart && result.notRemoved.isNotEmpty()), result.notRemoved, result.message,
+                        places = result.places.orEmpty(), ownershipKept = result.reasonId == OWNERSHIP_NOT_ENDED,
+                    )
                 } else {
                     finish()
                 }
@@ -504,7 +536,7 @@ class DataManagementViewModel(
                 throw e
             } catch (e: Exception) {
                 logError(method, "Failed to reset after the answer: ${e::class.simpleName}")
-                _errorMessage.value = "Failed to reset: ${e.message}"
+                _errorMessage.value = "Starting over stopped after the answer: ${e.message}"
                 _isResetting.value = false
             }
         }
@@ -581,6 +613,12 @@ class DataManagementViewModel(
             clearLiveToken = { apiClient.clearAccessToken() },
             forgetProfiles = forgetNodeProfiles,
         )
+        // Only for the CIRIS on this device: an act on somebody else's machine does not end what this device keeps.
+        // The check due after the restart is kept through it.
+        if (ai.ciris.mobile.shared.platform.isLoopbackUrl(target.baseUrl)) {
+            runCatching { resetCheck.keepAcross { forgetSession(target.identityDestroyed) } }
+                .onFailure { logWarn("forgetWiped", "the ended session could not all be forgotten: ${it::class.simpleName}") }
+        }
     }
 
     /**
@@ -604,12 +642,14 @@ class DataManagementViewModel(
         viewModelScope.launch {
             _isWipingSigningKey.value = true
             _errorMessage.value = null
+            _actRefusal.value = null
             _unknownAct.value = null
 
             try {
                 // Call the admin-protected API endpoint
                 logWarn(method, "Calling /v1/system/data/wipe-signing-key API...")
                 val target = wipeTarget(identityDestroyed = true)
+                ai.ciris.mobile.shared.backend.BackendHold.hold()
                 val result = try {
                     wipeSigningKeyCall()
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -617,10 +657,18 @@ class DataManagementViewModel(
                 } catch (e: Exception) {
                     WipeSigningKeyResult(false, "No answer", false, noAnswer = true)
                 }
+                if (!result.success) ai.ciris.mobile.shared.backend.BackendHold.release()
 
+                if (!result.success && result.reasonId == OWNERSHIP_END_FAILED) {
+                    // Ending the ownership failed, so the node erased nothing: a refusal, however it was sent.
+                    _isWipingSigningKey.value = false
+                    _actRefusal.value = ActRefusal(UnknownActKind.WIPE_KEY, result.reasonId, result.message)
+                    _errorMessage.value = result.message
+                    return@launch
+                }
                 if (!result.success && result.answered) {
                     _isWipingSigningKey.value = false
-                    _leftover.value = ActOutcome(UnknownActKind.WIPE_KEY, ActOutcomeState.NOT_COMPLETE, result.notRemoved, result.message)
+                    _leftover.value = ActOutcome(UnknownActKind.WIPE_KEY, ActOutcomeState.NOT_COMPLETE, result.notRemoved, result.message, places = result.places.orEmpty())
                     return@launch
                 }
                 if (!result.success) {
@@ -631,13 +679,14 @@ class DataManagementViewModel(
                         noAnswerFrom(UnknownActKind.WIPE_KEY, target.keyId)
                     } else {
                         logError(method, "API wipe refused: reason=${result.reasonId}")
+                        _actRefusal.value = ActRefusal(UnknownActKind.WIPE_KEY, result.reasonId, result.message)
                         _errorMessage.value = result.message
                     }
                     return@launch
                 }
 
                 logWarn(method, "API wipe succeeded, walletAccessDestroyed=${result.walletAccessDestroyed}, not removed=${result.notRemoved.size}")
-                runCatching { resetCheck.arm(UnknownActKind.WIPE_KEY, apiClient.getAccessToken(), result.message) }
+                runCatching { resetCheck.arm(UnknownActKind.WIPE_KEY, apiClient.getAccessToken(), result.message, result.places.orEmpty()) }
                 forgetWiped(target)
                 val finish: suspend () -> Unit = {
                     _wipeSigningKeySuccess.value = true
@@ -653,10 +702,13 @@ class DataManagementViewModel(
                         logInfo(method, "Desktop: skipping process restart, UI state flow handles navigation")
                     }
                 }
-                if (result.notRemoved.isNotEmpty()) {
+                if (result.notRemoved.isNotEmpty() || result.places.orEmpty().isNotEmpty() || result.reasonId == OWNERSHIP_NOT_ENDED) {
                     _isWipingSigningKey.value = false
                     afterLeftover = finish
-                    _leftover.value = ActOutcome(UnknownActKind.WIPE_KEY, stateOf(result.finishesOnRestart), result.notRemoved, result.message)
+                    _leftover.value = ActOutcome(
+                        UnknownActKind.WIPE_KEY, stateOf(result.finishesOnRestart && result.notRemoved.isNotEmpty()), result.notRemoved, result.message,
+                        places = result.places.orEmpty(), ownershipKept = result.reasonId == OWNERSHIP_NOT_ENDED,
+                    )
                 } else {
                     finish()
                 }
@@ -665,7 +717,7 @@ class DataManagementViewModel(
                 throw e
             } catch (e: Exception) {
                 logError(method, "Failed to wipe signing key after the answer: ${e::class.simpleName}")
-                _errorMessage.value = "Failed to wipe signing key: ${e.message}"
+                _errorMessage.value = "The erase stopped after the answer: ${e.message}"
                 _isWipingSigningKey.value = false
             }
         }
@@ -833,5 +885,26 @@ enum class ActOutcomeState {
 private fun stateOf(finishesOnRestart: Boolean) =
     if (finishesOnRestart) ActOutcomeState.FINISHES_ON_RESTART else ActOutcomeState.STAYED
 
-/** A reset or wipe's answer, said before the restart: [paths] from `data.not_removed`, [detail] its message, never parsed. */
-data class ActOutcome(val kind: UnknownActKind, val state: ActOutcomeState, val paths: List<String>, val detail: String)
+/**
+ * A reset or wipe's answer, said before the restart: [paths] from `data.not_removed`, [detail] its message, never parsed.
+ * [places]: `data.not_removed_places`, ids ([placesSaid] words them). [ownershipKept]: the data was erased and the
+ * ownership of this device was not ended (`system_data.ownership_not_ended`, a hosted device without the owner's key):
+ * one more line, never a failure.
+ */
+data class ActOutcome(
+    val kind: UnknownActKind,
+    val state: ActOutcomeState,
+    val paths: List<String>,
+    val detail: String,
+    val places: List<String> = emptyList(),
+    val ownershipKept: Boolean = false,
+)
+
+/** Refusal: the end of the ownership could not be signed, so nothing was erased (CIRISServer 0.7.7). */
+const val OWNERSHIP_END_FAILED = "system_data.ownership_end_failed"
+
+/** The data was erased and the ownership was not ended (CIRISServer 0.7.7). Not a failure. */
+const val OWNERSHIP_NOT_ENDED = "system_data.ownership_not_ended"
+
+/** The node said no to a reset or a wipe: its [reasonId] when it gave one, and what the client keeps of the answer. */
+data class ActRefusal(val kind: UnknownActKind, val reasonId: String?, val detail: String)

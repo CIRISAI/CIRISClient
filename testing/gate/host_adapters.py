@@ -227,6 +227,11 @@ class _Shell:
     @staticmethod
     def place(device: str, drv) -> dict:
         state = drv.state() or {}
+        # The engine asks this until the app stands where it opens (journey.settle_place). Between Apply and there, setup
+        # may ask one question the plan cannot know of, because the node decides (CSD-150): answered "Not now".
+        if str(state.get("screen") or "") == "Setup":
+            from testing.gate import session_fixture  # noqa: PLC0415
+            session_fixture.answer_router_question(drv)
         return {"screen": str(state.get("screen") or ""), "circle": str(state.get("circle") or ""),
                 "tab": str(state.get("tab") or ""), "destination": str(state.get("destination") or "")}
 

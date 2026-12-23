@@ -1,5 +1,7 @@
 package ai.ciris.mobile.shared.models.drive
 
+import ai.ciris.mobile.shared.models.chat.RoomModeration
+import ai.ciris.mobile.shared.models.chat.isHeld
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -46,11 +48,16 @@ data class V62FileRow(
     @SerialName("asserted_at") val assertedAt: String = "",
     /** True: the bytes travel with the row and open on every device that has it. Null: the node did not say. */
     @SerialName("bytes_in_row") val bytesInRow: Boolean? = null,
+    /** 0.7.7: how the room's moderators stand on this file; absent when nobody flagged it. */
+    val moderation: RoomModeration? = null,
 ) {
+    /** Held: the row stays and its content does not, whatever else the node sent beside it. */
+    private val held: Boolean get() = isHeld(unopenedReason, moderation)
+
     /** The 0.5 `bytes` token this row reads as: an unopened or non-live row is never `here`. */
     val bytesToken: String
         get() = when {
-            unopenedReason != null -> "unopened"
+            unopenedReason != null || held -> "unopened"
             status != "live" -> status
             else -> "here"
         }
@@ -61,11 +68,13 @@ data class V62FileRow(
         attestationId = attestationId,
         authorKeyId = author.orEmpty(),
         assertedAt = assertedAt,
-        filename = name,
-        mediaType = format,
+        filename = name.takeUnless { held },
+        mediaType = format.takeUnless { held },
         bytes = bytesToken,
         detail = unopenedReason ?: if (status != "live") status else "",
-        nameUnread = unopenedReason != null && name == null,
+        moderation = moderation,
+        nameUnread = held || unopenedReason != null && name == null,
+        unopenedReason = unopenedReason,
         bytesInRow = bytesInRow,
         rowDimension = ROW_DIMENSION,
     )
@@ -73,9 +82,9 @@ data class V62FileRow(
     /** What a receipt draws of this row (CSD-007 `details`), from `GET /v1/files/{row}/meta`. */
     fun toDetails(): FileDetails = FileDetails(
         attestationId = attestationId,
-        size = size,
-        format = format,
-        sha256 = sha256,
+        size = size.takeUnless { held },
+        format = format.takeUnless { held },
+        sha256 = sha256.takeUnless { held },
         status = status,
         assertedAt = assertedAt,
         unopenedReason = unopenedReason,
@@ -125,9 +134,13 @@ data class V62FileBytes(
     val format: String? = null,
     val size: Long? = null,
     val sha256: String? = null,
-    @SerialName("data_base64") val dataBase64: String,
+    /** Null when the file is held (0.7.7): the answer then says why, and carries no content. */
+    @SerialName("data_base64") val dataBase64: String? = null,
+    @SerialName("unopened_reason") val unopenedReason: String? = null,
+    val moderation: RoomModeration? = null,
 ) {
-    fun toOpened(): OpenedFile = OpenedFile(
+    /** The file, or [HeldFile] when a moderator's notice holds it. */
+    fun toOpened(): OpenedFile = if (dataBase64 == null || isHeld(unopenedReason, moderation)) throw HeldFile(unopenedReason, moderation) else OpenedFile(
         attestationId = attestationId,
         mediaType = format,
         filename = name,
@@ -137,6 +150,9 @@ data class V62FileBytes(
         bytesBase64 = dataBase64,
     )
 }
+
+/** The node answered a file's read with no bytes: the file is held, and [unopenedReason] and [moderation] say why. */
+class HeldFile(val unopenedReason: String?, val moderation: RoomModeration?) : RuntimeException("held: ${unopenedReason ?: "no bytes"}")
 
 /** `POST /v1/chat/{room}/files` → 201. */
 @Serializable

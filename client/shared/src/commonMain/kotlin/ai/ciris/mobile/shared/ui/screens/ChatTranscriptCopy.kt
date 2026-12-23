@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.models.chat.Presentation
 import ai.ciris.mobile.shared.models.chat.RoomNames
 import ai.ciris.mobile.shared.models.chat.chatEntryText
 import ai.ciris.mobile.shared.models.chat.presentationOf
+import ai.ciris.mobile.shared.models.chat.heldWords
 import ai.ciris.mobile.shared.models.chat.unopenedText
 import ai.ciris.mobile.shared.viewmodels.RoomRow
 
@@ -47,12 +48,14 @@ internal fun transcriptCopyLines(
         is RoomRow.FileAdded -> {
             val author = person(row.entry.authorKeyId, null, row.mine, null)
             val name = fileTitle(row)
+            val held = heldWords(row.entry.unopenedReason, row.entry.moderation, file = true)?.sentence(tr)
             val text = when {
                 row.entry.nameUnread && !row.mine -> tr("mobile.chat_file_added_unread", mapOf("who" to author))
+                row.mine && row.entry.nameUnread -> listOfNotNull(tr("mobile.chat_you", emptyMap()), name.takeIf { held == null }).joinToString(" · ")
                 row.mine -> tr("mobile.chat_file_added_you", mapOf("name" to name))
                 else -> tr("mobile.chat_file_added", mapOf("who" to author, "name" to name))
             }
-            CopyLine(null, null, text)
+            CopyLine(null, null, listOfNotNull(text, held).joinToString(" · "))
         }
         is RoomRow.Message -> {
             val m = row.message
@@ -86,7 +89,7 @@ private fun senderOf(
 
 private fun messageWords(m: CegChatMessage, tr: (String, Map<String, String>) -> String): String {
     val locked = unopenedText(m)
-    if (locked != null) return listOfNotNull(tr(locked.key, emptyMap()), locked.detail).joinToString("\n")
+    if (locked != null) return listOfNotNull(locked.sentence(tr), locked.detail).joinToString("\n")
     val file = m.file?.let { f -> listOf(f.name, inlineFileSize(f.size)).filter { it.isNotBlank() }.joinToString(" · ") }
     return listOfNotNull(m.body.takeIf { it.isNotEmpty() }, file).joinToString("\n")
 }

@@ -981,7 +981,7 @@ private fun ConstraintsEditor(
 
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    localizedString("mobile.delegations_never_delegated"),
+                    localizedString("mobile.delegations_never_can"),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testable("${testTagPrefix}_never_delegated_note"),

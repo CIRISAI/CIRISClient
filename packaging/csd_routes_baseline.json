@@ -6,7 +6,6 @@
     "DELETE /v1/self/add-device :: IdentityManagement, MyDevices",
     "DELETE /v1/system/adapters/{} :: Adapters, LLMSettings",
     "POST /v1/accord/provision-holder :: AccordCeremony, ProvisionAccordHolder",
-    "POST /v1/chat :: AffiliationsChats, Call, CommunityChats, UserChat",
     "POST /v1/chat/{}/files :: Call, Files, UserChat",
     "POST /v1/chat/{}/items/{}/clear :: Call, Files, UserChat",
     "POST /v1/chat/{}/items/{}/flag :: Call, Files, UserChat",
@@ -18,7 +17,7 @@
     "POST /v1/communities :: AffiliationsChats, CommunityChats, Contacts, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity",
     "POST /v1/communities/{}/changes/assemble :: AffiliationsRoster, CommunityRoster, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity",
     "POST /v1/communities/{}/changes/cosign :: AffiliationsRoster, CommunityRoster, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity",
-    "POST /v1/communities/{}/leave :: AffiliationsRoster, Call, CommunityRoster, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity, UserChat",
+    "POST /v1/communities/{}/leave :: AffiliationsChats, AffiliationsRoster, Call, CommunityChats, CommunityRoster, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity, UserChat",
     "POST /v1/communities/{}/members/{}/role :: AffiliationsRoster, CommunityRoster, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity",
     "POST /v1/families/{}/changes/envelope :: HouseholdMembers, LayerFamily",
     "POST /v1/federation/announce :: AddFederationId, Contacts",
@@ -28,7 +27,7 @@
     "POST /v1/self/add-device/{}/confirm :: IdentityManagement, MyDevices",
     "POST /v1/self/add-device/{}/deny :: IdentityManagement, MyDevices",
     "POST /v1/self/identity :: AddFederationId, IdentityManagement",
-    "POST /v1/self/invites/{}/accept :: AffiliationsChats, CommunityChats, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity",
+    "POST /v1/self/invites/{}/accept :: AffiliationsChats, CommunityChats, Contacts, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity",
     "POST /v1/self/invites/{}/decline :: AffiliationsChats, CommunityChats, Contacts, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity",
     "POST /v1/self/nodes/{}/release :: MyDevices, OwnedAgents",
     "POST /v1/self/occurrence/label :: IdentityManagement, OwnedAgents",
@@ -39,6 +38,7 @@
     "POST /v1/system/local-shutdown :: DataManagement, Login",
     "POST /v1/system/runtime/{} :: Interact, Runtime",
     "PUT /v1/config/{} :: Config, Transport",
+    "PUT /v1/self/network/port-mapping :: MorePage, Setup",
     "PUT /v1/system/adapters/{}/reload :: Adapters, LLMSettings"
   ],
   "uncited": {

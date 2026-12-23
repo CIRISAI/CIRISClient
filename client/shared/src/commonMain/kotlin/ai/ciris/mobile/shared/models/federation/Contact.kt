@@ -386,6 +386,8 @@ data class AddContactResponse(
     val occurrenceKeyIds: List<String> = emptyList(),
     @SerialName("chat_community_id")
     val chatCommunityId: String = "",
+    /** The request the node keeps for this person, where the add asked for one (`contacts:connect-request`); else null. */
+    val request: ConnectRequest? = null,
 ) {
     /**
      * Does the standing grant cover chat?
@@ -400,7 +402,7 @@ data class AddContactResponse(
 
     /**
      * The code named a device and no person (`kind: node`). The node recorded it and
-     * answered 200, and People draws "that is a device's code", never "is now a contact".
+     * answered 200, and People draws "that is a device's code", never "is saved as a contact".
      */
     val namesADevice: Boolean get() = kind == Contact.KIND_NODE
 
@@ -472,8 +474,10 @@ fun Contact.chatLine(): ContactChatLine? = when (chatStarted) {
  */
 fun List<Contact>.withChatsFrom(rooms: List<CommunityRoom>): List<Contact> = map { c ->
     if (c.chatStarted != null) return@map c
-    val room = rooms.firstOrNull { r -> r.isPair && !r.chatWith.isNullOrBlank() && (r.chatWith == c.keyId || r.chatWith == c.fedId || r.chatWith == c.identity) }
-        ?: rooms.firstOrNull { r -> c.chatCommunityId.isNotBlank() && r.communityId == c.chatCommunityId }
+    // A room left over from a lost attempt is no open conversation.
+    val real = rooms.filterNot { it.unfinishedChat }
+    val room = real.firstOrNull { r -> r.isPair && !r.chatWith.isNullOrBlank() && (r.chatWith == c.keyId || r.chatWith == c.fedId || r.chatWith == c.identity) }
+        ?: real.firstOrNull { r -> c.chatCommunityId.isNotBlank() && r.inviterProven == true && r.communityId == c.chatCommunityId }
         ?: return@map c
     c.copy(chatStarted = true, chatCommunityId = c.chatCommunityId.ifBlank { room.communityId })
 }

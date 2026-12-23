@@ -90,7 +90,7 @@ fun main() {
 
     // Register JVM shutdown hook to kill server process if we launched one
     Runtime.getRuntime().addShutdownHook(Thread {
-        pythonRuntime.shutdown()
+        pythonRuntime.closeForExit()
     })
 
     // WATCH THE NODE. Desktop spawns a real child process and so can answer
@@ -204,7 +204,7 @@ fun main() {
             // short watchdog so the app ALWAYS dies when the user
             // clicks the red close button. System.exit itself waits on the
             // hooks, so a hard deadline sits behind it.
-            armExitDeadline()
+            armExitDeadline(deadlineMs = pythonRuntime.exitDeadlineMs)
             Thread {
                 runCatching { testServer?.stop() }
             }.also { it.isDaemon = true }.start()
@@ -212,7 +212,7 @@ fun main() {
             Thread {
                 try { Thread.sleep(1500) } catch (_: InterruptedException) {}
                 // If we're still alive 1.5 s later, force-exit. This
-                // runs the JVM shutdown hooks (pythonRuntime.shutdown)
+                // runs the JVM shutdown hooks (pythonRuntime.closeForExit)
                 // on the way out, so the Python subprocess still gets
                 // cleaned up correctly.
                 System.exit(0)

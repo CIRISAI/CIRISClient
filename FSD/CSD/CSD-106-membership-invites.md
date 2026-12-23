@@ -95,6 +95,20 @@ access is decided by the roster (CC 5.2), so a person seated later gets earlier 
 fact because a ConfirmSheet has three fact slots, and it is said for every room, pair
 rooms excepted (a pair has no invite).
 
+**An inviter nobody proved is not named as a contact** (CIRISClient#646; `inviter_proven` null or
+false, 0.7.7: pending (CIRISServer)). The row and the sheet say "Someone who says they are {who}",
+{who} from `claims_to_be` alone, with "This device can't tell whether it's really them." on both,
+and no key is looked up for it. Where this device knows no name for the claim the row and the sheet
+say "Someone wants to connect", never "Someone you haven't named yet". **A decline is told to whoever invited**, and the decline sheet
+says so before it is sent: "They will be told that you declined."
+
+**What a group is called is the inviter's own words** (CIRISClient#646). `group_name` on an
+invitation is free text, proven inviter or not, so it never stands where a name this app vouches
+for would: the row's title is who invited ("Ada invited you as Member"), and under it "The group's
+name, as they wrote it: “Allotment”". Everywhere it is drawn it is in quotation marks it cannot
+close, on one line, at most 60 characters, without control, direction or hidden characters, as
+plain text and never a link (`ui/components/StrangersWords.kt`). It is looked up nowhere.
+
 **Accept is behind a ConfirmSheet with three facts; Decline takes one step.**
 The sheet names *who invites you* (the inviter, by your contact's name for them
 when you have one), *into what* ("The Okafors (household), as Member"), and
@@ -138,7 +152,7 @@ fields:
     use: display-only
     type: string
     example: "Ada invited you as Member · Until 15 Oct 2026"
-    renders: "the invitee's inbox row: the group's name (or a short id when this node does not hold its record), 'Ada invited you as Member', and 'Until {date}'. The group, the inviter, the role and the expiry come from the proposal row as GET /v1/self/invites sends it; nothing is inferred from a roster the invitee cannot read"
+    renders: "the invitee's inbox row: 'Ada invited you as Member' as its title, the group's short id, 'The group's name, as they wrote it: “Allotment”' (left out when the row has none), and 'Until {date}'. The group, the inviter, the role and the expiry come from the proposal row as GET /v1/self/invites sends it; nothing is inferred from a roster the invitee cannot read"
     tag: "invitation_row_*"
   - ceg: x_private:membership_acceptance
     use: emit

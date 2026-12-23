@@ -7,7 +7,7 @@
  "card": "CSD-109",
  "surface": "contacts",
  "registry_draft": 7,
- "distinct_states": 229,
+ "distinct_states": 1253,
  "context": [],
  "locals": {
   "show_ignored": {
@@ -22,6 +22,10 @@
     "held",
     "ignored",
     "unignored",
+    "unproven_accepted",
+    "unproven_declined",
+    "unproven_refused",
+    "unproven_failed",
     "accept_refused",
     "accept_failed",
     "ignore_refused",
@@ -68,17 +72,109 @@
     "verb": "GET",
     "path": "/v1/contacts/requests"
    }
+  },
+  "unproven": {
+   "of": [],
+   "carries": {
+    "waiting": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/self/invites"
+   }
   }
  },
  "previews": {},
  "defs": {
   "has_list": "requests = ok and requests.kind = listed",
   "has_waiting": "has_list and requests.waiting",
+  "has_unproven": "unproven = ok and unproven.waiting",
   "has_ignored": "has_list and requests.ignored",
   "ignored_open": "has_ignored and show_ignored",
   "can_ignore": "has_waiting and requests.ignorable"
  },
  "writes": {
+  "accept_unproven": {
+   "family": "membership:{stage}",
+   "verb": "attest",
+   "scope": "community",
+   "confirm": true,
+   "confirm_mode": "sheet",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "unproven_accept",
+     "primitive": "ConfirmSheet",
+     "tags": {
+      "root": "sheet_contacts_unproven_accept",
+      "fact_1": "sheet_contacts_unproven_accept__fact_1",
+      "fact_2": "sheet_contacts_unproven_accept__fact_2",
+      "fact_3": "sheet_contacts_unproven_accept__fact_3",
+      "note": "sheet_contacts_unproven_accept__note",
+      "confirm": "sheet_contacts_unproven_accept__confirm",
+      "cancel": "sheet_contacts_unproven_accept__cancel"
+     },
+     "shows": [],
+     "sent_from": "confirm",
+     "while": "has_unproven",
+     "opened_by": [
+      {
+       "id": "unproven_accept_open",
+       "present": "has_unproven",
+       "enabled": null,
+       "per": "invite",
+       "tags": {
+        "root": "btn_contacts_unproven_accept_open.<invite>"
+       }
+      }
+     ]
+    }
+   ],
+   "stage": "acceptance",
+   "observed_by": "unproven.waiting",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/self/invites/{}/accept"
+   }
+  },
+  "decline_unproven": {
+   "family": "membership:{stage}",
+   "verb": "attest",
+   "scope": "community",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "unproven_decline_open",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_contacts_unproven_decline_open.<invite>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "has_unproven",
+     "enabled": null,
+     "per": "invite"
+    }
+   ],
+   "stage": "decline",
+   "observed_by": "unproven.waiting",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/self/invites/{}/decline"
+   }
+  },
   "accept": {
    "family": "identity:occurrence",
    "verb": "attest",
@@ -227,6 +323,18 @@
    }
   },
   {
+   "id": "unproven",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "unproven"
+   },
+   "per": "invite",
+   "present": "has_unproven",
+   "tags": {
+    "root": "row_contacts_unproven.<invite>"
+   }
+  },
+  {
    "id": "requests_ignored",
    "primitive": "CardShell",
    "bound_to": {
@@ -255,7 +363,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "result = accepted or result = held or result = ignored or result = unignored",
+   "present": "result = accepted or result = held or result = ignored or result = unignored or result = unproven_accepted or result = unproven_declined",
    "tags": {
     "root": "txt_contacts_request_notice"
    }
@@ -265,7 +373,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "result = accept_refused or result = ignore_refused or result = unignore_refused",
+   "present": "result = accept_refused or result = ignore_refused or result = unignore_refused or result = unproven_refused",
    "tags": {
     "root": "txt_contacts_request_refusal"
    }
@@ -275,7 +383,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "result = accept_failed or result = ignore_failed or result = unignore_failed",
+   "present": "result = accept_failed or result = ignore_failed or result = unignore_failed or result = unproven_failed",
    "tags": {
     "root": "txt_contacts_request_not_known"
    }

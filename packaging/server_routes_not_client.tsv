@@ -59,8 +59,6 @@ GET	/v1/node/diagnostics/memory	operator	operator diagnostics, loopback only, re
 GET	/v1/node/diagnostics/reads	operator	operator diagnostics, loopback only (v0.7.5 src/diag.rs:102)
 GET	/v1/steward-key	not-client	the registry's v4 trust-root body for CIRISVerify 20.x readers (v0.7.5 src/trust_root_api.rs:326-376); the app reads /v1/trust-root and /v1/trust-root/bundle
 GET	/v1/trust-root/statements	not-client	the trust-root body for CIRISVerify 24 readers (v0.7.5 src/trust_root_api.rs:329, :369); the app reads /v1/trust-root and /v1/trust-root/bundle
-GET	/v1/self/network/port-mapping	not-client	the router port-mapping answer (v0.7.5 src/self_network.rs); CSD-134 rules that this release never offers the open-a-port step
-PUT	/v1/self/network/port-mapping	not-client	the router port-mapping answer (v0.7.5 src/self_network.rs); CSD-134 rules that this release never offers the open-a-port step
 GET	/v1/memory/{}/{}	not-client	client method exists with no caller: CIRISApiClient.getNodeEdges (CSD-028 "Still open": wired and uncalled; ids with `/` blocked_by CIRISServer#661)
 POST	/v1/self/oauth-link	not-client	client methods exist with no screen caller: linkOAuthIdentity (none) and preprovisionOAuthEmail (NodeRoutesTableTest only); a sign-in is linked at setup through /v1/auth/oauth/link (CSD-081 §3)
 POST	/v1/setup/connect-node	not-client	client method exists with no caller: CIRISApiClient.connectToNode; its setup card was folded into CSD-083 (CSD-084 §3)

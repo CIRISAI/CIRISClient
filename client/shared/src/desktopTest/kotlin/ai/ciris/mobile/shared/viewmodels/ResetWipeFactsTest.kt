@@ -95,7 +95,6 @@ class ResetWipeFactsTest {
         val en = FirstRunKit.english
         assertTrue(en.getString("mobile.data_reset_will_not_remove").contains("will not remove its data"))
         assertTrue(en.getString("mobile.data_reset_will_not_remove").contains("until CIRIS is updated"))
-        assertFalse(en.getString("mobile.data_wipe_key_deletes_device").contains(".env"))
     }
 
     // ── The answer ───────────────────────────────────────────────────────────
@@ -163,7 +162,7 @@ class ResetWipeFactsTest {
         FirstRunKit.arm()
         FirstRunKit.Scene(500, 800, 1f) { FirstRunKit.Themed { ActOutcomeSheet(out) {} } }.use { s ->
             s.frames(8)
-            assertEquals("The reset did not complete", FirstRunKit.registered["sheet_data_act_leftover"]?.text)
+            assertEquals("Starting over did not complete", FirstRunKit.registered["sheet_data_act_leftover"]?.text)
         }
     }
 
@@ -222,7 +221,7 @@ class ResetWipeFactsTest {
         val r = assertNotNull(c.check(isFirstRun = false))
         assertEquals(ResetCheckOutcome.STILL_SET_UP, r.outcome)
         assertTrue(r.notDone)
-        assertEquals(listOf("mobile.data_check_not_done_reset", "mobile.data_check_still_set_up"), resetCheckWords(r))
+        assertEquals(listOf("mobile.data_start_over_check_not_done", "mobile.data_check_still_set_up"), resetCheckWords(r))
     }
 
     @Test
@@ -232,14 +231,14 @@ class ResetWipeFactsTest {
         c.arm(UnknownActKind.WIPE_KEY, "sess:before")
         val r = assertNotNull(c.check(isFirstRun = true))
         assertEquals(ResetCheckOutcome.OLD_SESSION_WORKS, r.outcome)
-        assertEquals(listOf("mobile.data_check_not_done_wipe", "mobile.data_check_old_session"), resetCheckWords(r))
+        assertEquals(listOf("mobile.data_erase_all_check_not_done", "mobile.data_check_old_session"), resetCheckWords(r))
         FirstRunKit.arm()
         FirstRunKit.Scene(600, 800, 1f) { FirstRunKit.Themed { ResetCheckSheet(r) {} } }.use { s ->
             s.frames(8)
             assertTrue("sheet_reset_check_not_done" in FirstRunKit.registered, FirstRunKit.registered.keys.toString())
             assertEquals("The sign-in from before still works.", FirstRunKit.registered["txt_reset_check_why"]?.text)
             val said = FirstRunKit.registered["txt_reset_check_verdict"]?.text.orEmpty()
-            assertTrue(said.startsWith("The wipe did not remove the data on this device") && said.contains("Update CIRIS"), said)
+            assertTrue(said.startsWith("The erase did not remove the data on this device") && said.contains("Update CIRIS"), said)
         }
     }
 
@@ -269,16 +268,16 @@ class ResetWipeFactsTest {
 
         val kept = listOf("reset not finished: close every CIRIS window or restart the computer", "old data not opened")
         val withOutput = notBack(UnknownActKind.RESET_ACCOUNT, kept, desktop = true)
-        assertEquals("mobile.data_check_not_back_reset", withOutput.headline)
+        assertEquals("mobile.data_start_over_not_back", withOutput.headline)
         assertNull(withOutput.hint, "its own words, shown as they are")
         assertEquals(kept, withOutput.tail)
 
         assertEquals("mobile.data_check_not_back_desktop", notBack(UnknownActKind.WIPE_KEY, emptyList(), desktop = true).hint)
-        assertEquals("mobile.data_check_not_back_wipe", notBack(UnknownActKind.WIPE_KEY, emptyList(), desktop = true).headline)
+        assertEquals("mobile.data_erase_all_not_back", notBack(UnknownActKind.WIPE_KEY, emptyList(), desktop = true).headline)
         assertEquals("mobile.data_check_not_back_phone", notBack(UnknownActKind.RESET_ACCOUNT, emptyList(), desktop = false).hint)
         val en = FirstRunKit.english
         assertTrue(en.getString("mobile.data_check_not_back_desktop").contains("Close every CIRIS window, or restart the computer"))
-        assertTrue(en.getString("mobile.data_check_not_back_reset").contains("did not come back"))
+        assertTrue(en.getString("mobile.data_start_over_not_back").contains("did not come back"))
         assertEquals(UnknownActKind.RESET_ACCOUNT, c.dueKind(), "still due: the check runs when the node answers")
     }
 
@@ -325,12 +324,27 @@ class ResetWipeFactsTest {
         val r = assertNotNull(c.check(isFirstRun = false, remote = true))
         assertEquals(ResetCheckOutcome.OLD_SESSION_WORKS, r.outcome)
         assertTrue(r.notDone, "the danger verdict: it came back and still takes the old session")
-        assertEquals("Wipe complete.", r.detail)
         FirstRunKit.arm()
         FirstRunKit.Scene(600, 800, 1f) { FirstRunKit.Themed { ResetCheckSheet(r) {} } }.use { s ->
             s.frames(8)
             assertTrue("sheet_reset_check_not_done" in FirstRunKit.registered)
-            assertEquals("Wipe complete.", FirstRunKit.registered["txt_reset_check_detail"]?.text)
+            assertNull(FirstRunKit.registered["txt_reset_check_detail"], "what it said before the restart is not said of a CIRIS that answers")
+        }
+    }
+
+    /** Real 0.7.7: "ready to set up", and under it "CIRIS has stopped. Start it again …", of a CIRIS that was running. */
+    @Test
+    fun aDoneCheckDoesNotRepeatThatCirisHasStopped() = runBlocking<Unit> {
+        val stopped = "CIRIS has stopped. Start it again to set it up."
+        val c = ResetCheck(MemoryStore()) { false }
+        c.arm(UnknownActKind.RESET_ACCOUNT, "sess:before", stopped)
+        assertEquals(stopped, c.due()?.second, "kept while nothing answers: there it is true")
+        val r = assertNotNull(c.check(isFirstRun = true))
+        FirstRunKit.arm()
+        FirstRunKit.Scene(600, 800, 1f) { FirstRunKit.Themed { ResetCheckSheet(r) {} } }.use { s ->
+            s.frames(8)
+            assertEquals("Starting over is done. This device is ready to set up.", FirstRunKit.registered["txt_reset_check_verdict"]?.text)
+            assertFalse(FirstRunKit.registered.values.any { "has stopped" in it.text.orEmpty() }, FirstRunKit.registered.toString())
         }
     }
 

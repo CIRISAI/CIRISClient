@@ -12,6 +12,8 @@ import kotlin.test.fail
  * logged `Update config: $key=$value` for every edit; a session token's first eight and last four characters were
  * logged at sign-in; one read logged its whole Authorization header.
  *
+ * Every one of these lines also reaches `kmp_app.log`, on Android too since CIRISClient#646 (its log used to fail in silence).
+ *
  * This scans every log call in the client's sources (Kotlin and Swift) for the shapes that did it. A scan that reads
  * no file has gone blind and fails. [planted] is the red path: each shape is shown to be caught.
  */
@@ -19,7 +21,7 @@ class LogSecretsScanTest {
 
     private companion object {
         /** A log call: the name, then its argument list (read with its parentheses balanced). */
-        val CALL = Regex("""(?<![\w.])(PlatformLogger\.[a-z]+|log(?:Info|Debug|Warn|Error|Exception|V)|platformLog|println|Log\.[a-z]|NSLog|print)\s*\(""")
+        val CALL = Regex("""(?<![\w.])(PlatformLogger\.[a-z]+|KMPFileLogger\.log|logRequest|log(?:Info|Debug|Warn|Error|Exception|V)|platformLog|println|Log\.[a-z]|NSLog|print)\s*\(""")
 
         /** A setting's value beside its key: `$key=$value`, `${key}: ${value}`. */
         val KEY_VALUE = Regex("""\$\{?\s*key\s*}?\s*[=:]\s*\$\{?\s*(?:value|newValue|rawValue)\b""")
@@ -72,6 +74,8 @@ class LogSecretsScanTest {
             """logInfo(method,
                    "the key ${'$'}apiKey")""",
             """println("Authorization: ${'$'}header")""",
+            """KMPFileLogger.log("INFO", TAG, "token=${'$'}accessToken")""",
+            """logRequest(id, "opened with ${'$'}accessToken")""",
         )
         for (line in caught) assertEquals(1, violations(line).size, "not caught: $line")
         val allowed = listOf(

@@ -1,7 +1,7 @@
 # CSD-149 — The shell (five places named for the task; the circle is a label and a filter)
 
 **CSD**: CSD-149 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.10) · **Origin**: CIRISClient#385 (the shell is a grid), with #381, #382 and #383; Eric, 2026-12-10 and again 2026-12-13: option 1 of #385, the circle as a label; his bar: *"best in class usable, which means a simple UX implementing best practices"*
-**Reads with**: CSD-145 (the stop, in this card's top bar), CSD-146 (the conditions notice under it, the shell's `notice`), CSD-006 (the receipt, one level down), CSD-110 (the Chats list), CSD-005 (the People list), CSD-103 (the one page of every group; CSD-100 to CSD-102 cite it), CSD-106 (invitations), CSD-007 (Files), CSD-091, CSD-010 and CSD-008 (the conversations a Chats row opens)
+**Reads with**: CSD-145 (the stop, in this card's top bar), CSD-146 (the conditions notice under it, the shell's `notice`), CSD-150 (the router switch on This device), CSD-006 (the receipt, one level down), CSD-110 (the Chats list), CSD-005 (the People list), CSD-103 (the one page of every group; CSD-100 to CSD-102 cite it), CSD-106 (invitations), CSD-007 (Files), CSD-091, CSD-010 and CSD-008 (the conversations a Chats row opens)
 **Placed**: this card is the frame every placed card is drawn in: the top bar with the stop, the five destinations, and what the frame draws while a destination's list is read or could not be. **No screen of its own** (§2). The lists are their cards' (§6.3, 5): Chats is CSD-110, People CSD-005, Files CSD-007.
 **Registry**: CIRISConstitution ruled #278 on 2026-12-13, as registry draft 6 (rc24, `a6405c2c`), and #251 and #281 on 2026-12-19; the pin is registry draft 7 (rc24-pre3, `6fb9daef`). The frame's CSD/5 model is §2.10 (`formal/csd5/CSD149.tla`); it models the frame and none of the lists.
 **Flow**: none of its own. Its flows are #385's four acceptance tasks (§4). How a person reaches each placed card under this shell is §2.11, and `ciris-harness plan <journey> --mode node` prints a journey's plan from it (the host's `shell` part answers from this card; it is the only shell).
@@ -193,7 +193,12 @@ The same page holds the switch that lets others reach this device directly
 through the router (port mapping). The owner's ruling of 2026-12-14: it is
 a setting, off by default, with one sentence saying what it opens and who
 can then reach the device, and it is never a question in setup
-(CIRISClient#369).
+(CIRISClient#369). The owner's ruling of 2026-12-23 replaces the last part: a
+desktop's setup asks it once, as its last question, "Allow" or "Not now" with
+nothing chosen beforehand; a desktop already set up is not asked, Android has
+the switch alone, and an iPhone has neither (CSD-150 §2.0). The switch, its words and its states are CSD-150's; the
+page draws it under its rows, and draws nothing where the device's node does
+not serve the setting or the reader is not its owner.
 
 **Depth is by picking.** A list of rows, then the picked thing's page, then,
 closed inside it, its technical detail (#381). Adding, inviting and removing a

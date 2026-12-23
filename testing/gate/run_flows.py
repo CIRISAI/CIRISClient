@@ -394,6 +394,8 @@ def sign_in(drv, username: str, password: str, llm: Any = None, artifacts: Optio
     while screen in SIGNED_OUT and time.monotonic() < end:
         if screen == "Login":
             break
+        # Setup's last question, where the node says to ask it (CSD-150): answered "Not now", or the app stays here.
+        session_fixture.answer_router_question(drv)
         time.sleep(0.5)
         screen = drv.screen()
     if screen not in SIGNED_OUT:

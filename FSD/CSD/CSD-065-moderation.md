@@ -870,9 +870,35 @@ hiding it) **does not work yet**: no route lets a moderator withdraw a file they
 did not author, and no read consults moderation events (§3).
 
 
+**What a held item says (server 0.7.7: pending, CIRISServer).** A held message or file keeps its row and
+loses its content for everyone, the author and the moderator included. Its `unopened_reason` is
+`withheld_by_moderation`, or `moderation_undecided` while the node still checks a flag. The row says why
+(`models/chat/HeldItem.kt` `heldWords`, one reading for the transcript, a file's line and the files panel):
+
+| `held_reason` | what it says |
+|---|---|
+| `flag` | a moderator of this room flagged this as {class}; you can choose to see it |
+| `gated` | the members lifted a moderator's hold, and it stays behind this notice; you can choose to see it |
+| `removed` | it was reported and nobody kept it within 48 hours, so it isn't shown |
+| `undecided` | it is held while this device checks a moderator's flag; it shows if the flag doesn't stand |
+
+* **A way to open it is offered only where `may_reveal` is not false**, on the message, on a file's line in
+  the chat, on the file's row and in its receipt (`canReveal`). No sentence says "you can choose to see
+  it" where that is not so. `moderation_undecided` is never opened.
+* **`{class}` is an id and is never drawn.** `infohazard` and `reported` have words; an item of any other
+  class says the sentence it said before 0.7.7. The reveal confirm names every class the choice covers
+  (`classes`), and leaves that line out when one of them has no word.
+* **Absent members read as before:** a node that sends no `held_reason` and no `may_reveal` draws the
+  0.5.243 sentence, the note and Reveal.
+* A refused choice is drawn by its id; `moderation.cannot_be_shown` (409) is what a node answers where
+  nothing can open the item.
+* Nothing here flags, reports, clears, appeals or rules: on an edition 2 node those acts are not drawn,
+  on a message or on a file (CIRISClient#512).
+
 **Reveal (server 0.5.243).** Flags come only from holders of the room's
 `moderate` duty. A withheld message shows why and offers Reveal
-(`btn_moderation_reveal_{id}`); a confirm says it opens the item for this viewer,
+(`btn_moderation_reveal_{id}`); a confirm in three facts (what it is flagged as, or, where the client
+has no word for one of its classes, why it is held; never an id and never half the list) says it opens the item for this viewer,
 on their own devices, and nobody else, signed as their own consent to this one
 item, `POST /v1/chat/{room}/items/{item_attestation_id}/reveal`. The note beneath
 (`chat_moderation_note_{id}`) gives the flag, or that it was cleared, and any

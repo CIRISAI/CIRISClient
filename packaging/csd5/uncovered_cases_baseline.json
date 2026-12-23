@@ -597,15 +597,13 @@
   "CSD-039 page=ok",
   "CSD-039 reset=done",
   "CSD-039 reset=failed",
-  "CSD-039 reset=refused",
   "CSD-039 rkey.kind=loaded",
   "CSD-039 rkey.kind=not_here",
   "CSD-039 rkey.kind=refused",
   "CSD-039 rkey=failed",
   "CSD-039 rkey=ok",
   "CSD-039 wipe=done",
-  "CSD-039 wipe=failed",
-  "CSD-039 wipe=refused"
+  "CSD-039 wipe=failed"
  ],
  "CSD-040": [
   "CSD-040 mode.answer=declined",
@@ -765,9 +763,7 @@
   "CSD-052 fabric.answer=not_here",
   "CSD-052 fabric.answer=refused",
   "CSD-052 fabric=failed",
-  "CSD-052 fabric=ok",
-  "CSD-052 verify=failed",
-  "CSD-052 verify=ok"
+  "CSD-052 fabric=ok"
  ],
  "CSD-053": [
   "CSD-053 nodes=failed",
@@ -1100,11 +1096,7 @@
   "CSD-147 capture_seen=ok @CSD-083(mode=agent)",
   "CSD-147 capture_seen=ok @CSD-083(mode=node)",
   "CSD-147 claim=done @CSD-083(mode=node)",
-  "CSD-147 claim=failed @CSD-083(mode=node)",
-  "CSD-147 claim=refused @CSD-083(mode=node)",
   "CSD-147 claim_result=done @CSD-083(mode=node)",
-  "CSD-147 claim_result=failed @CSD-083(mode=node)",
-  "CSD-147 claim_result=refused @CSD-083(mode=node)",
   "CSD-147 claim_result=waiting @CSD-083(mode=agent)",
   "CSD-147 claim_result=waiting @CSD-083(mode=node)",
   "CSD-147 complete=done @CSD-083(mode=node)",
@@ -1160,8 +1152,6 @@
   "CSD-147 options_seen=ok @CSD-083(mode=agent)",
   "CSD-147 options_seen=ok @CSD-083(mode=node)",
   "CSD-147 owner_probe=failed @CSD-083(mode=agent)",
-  "CSD-147 owner_probe=failed @CSD-083(mode=node)",
-  "CSD-147 owner_probe=ok @CSD-083(mode=node)",
   "CSD-147 privacy_result=done @CSD-083(mode=node)",
   "CSD-147 privacy_result=failed @CSD-083(mode=node)",
   "CSD-147 privacy_result=refused @CSD-083(mode=node)",
@@ -1236,9 +1226,7 @@
   "CSD-085 anchor_result=refused:profile_digest_mismatch",
   "CSD-085 claim=done",
   "CSD-085 claim=failed",
-  "CSD-085 claim=refused",
   "CSD-085 claim_result=failed",
-  "CSD-085 claim_result=refused",
   "CSD-085 deferrals_seen=failed",
   "CSD-085 deferrals_seen=ok",
   "CSD-085 owned=failed",
@@ -1637,10 +1625,8 @@
  "CSD-109": [
   "CSD-109 accept=done:added",
   "CSD-109 accept=done:held",
-  "CSD-109 accept=failed",
   "CSD-109 accept=refused",
   "CSD-109 ignore=done",
-  "CSD-109 ignore=failed",
   "CSD-109 ignore=refused",
   "CSD-109 requests.kind=listed",
   "CSD-109 requests.kind=not_served",
@@ -1658,7 +1644,6 @@
   "CSD-109 result=unignore_refused",
   "CSD-109 result=unignored",
   "CSD-109 unignore=done",
-  "CSD-109 unignore=failed",
   "CSD-109 unignore=refused"
  ],
  "CSD-110": [

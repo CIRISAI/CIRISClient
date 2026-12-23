@@ -6,7 +6,6 @@ import ai.ciris.mobile.shared.ui.theme.PaperTokens
 import ai.ciris.mobile.shared.ui.theme.Tone
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -43,11 +42,11 @@ class PrimitiveRulesTest {
     }
 
     @Test
-    fun aConfirmNamesExactlyThreeFacts() {
+    fun aConfirmThatDoesNotNameThreeFactsIsAFaultForTheLogAndNeverThrows() {
         val f = ConfirmFact("a", "1")
-        assertFailsWith<IllegalArgumentException> { confirmFacts(listOf(f, f)) }
-        assertFailsWith<IllegalArgumentException> { confirmFacts(listOf(f, f, f, f)) }
-        assertEquals(3, confirmFacts(listOf(f, f, f)).size)
+        for (n in listOf(0, 1, 2, 4)) assertEquals("a confirm names exactly three facts, got $n", confirmFactsFault(List(n) { f }))
+        assertEquals(null, confirmFactsFault(listOf(f, f, f)))
+        assertEquals(null, confirmFactsFault(listOf(f, f), allowTwo = true))
     }
 
     @Test

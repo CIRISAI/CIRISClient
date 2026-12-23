@@ -27,7 +27,12 @@ class DesktopBackendController(
     private val runtime: PythonRuntime,
 ) : LocalBackendController {
 
-    override val canRevive: Boolean = true
+    /**
+     * Not when the launcher started the backend and looks after it: one that died is reported, with a Retry that looks
+     * again, and nothing says it is being restarted when nobody here is doing that.
+     */
+    override val canRevive: Boolean get() = !runtime.backendByLauncher
+    override val waitsForFirstAnswer: Boolean = true
 
     /**
      * `isServerStarted` is a flag we set; the process handle is the ground
@@ -41,16 +46,9 @@ class DesktopBackendController(
      * and a refused connection still supplies the evidence to act.
      */
     override suspend fun hostLiveness(): HostLiveness =
-        when (runtime.isServerStarted()) {
-            true -> HostLiveness.ALIVE
-            false -> HostLiveness.UNKNOWN
-        }
+        runtime.hostLiveness()
 
-    /**
-     * Kill and respawn. Idempotent in the sense the supervisor needs: shutdown
-     * on an already-dead process is a no-op, and `startServer` attaches to a
-     * listening node rather than starting a second one.
-     */
+    /** Stop the node this app started, if it did, and start it again: [PythonRuntime.reviveServer]. */
     override suspend fun revive(): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             // NEVER A SECOND NODE (CIRISClient#52).
@@ -76,8 +74,9 @@ class DesktopBackendController(
                 )
                 return@runCatching Unit
             }
-            runtime.shutdown()
-            runtime.startServer().getOrThrow()
+            // THE RUNTIME OWNS THE START (CIRISClient#643): one at a time. When a start is already under way this
+            // waits for that one and takes its result; it stops nothing and starts nothing beside it.
+            runtime.reviveServer().getOrThrow()
             Unit
         }
     }

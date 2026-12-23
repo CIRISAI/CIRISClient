@@ -32,6 +32,9 @@ enum class ContactRequestNotice {
     ACCEPT_PENDING,
     IGNORED,
     UNIGNORED,
+    /** An unproven invitation, answered behind its own confirm. */
+    UNPROVEN_ACCEPTED,
+    UNPROVEN_DECLINED,
 }
 
 /**
@@ -50,11 +53,16 @@ class ContactRequestsViewModel(
     private val onAccepted: () -> Unit = {},
     private val pollMs: Long = POLL_MS,
     private val wait: suspend (ms: Long) -> Unit = { delay(it) },
+    /** The app's one open per contact: accepting sends or joins the request to chat, as an add does (CIRISClient#646). */
+    private val opens: ContactOpens? = null,
 ) : ViewModel() {
 
     companion object {
         private const val TAG = "ContactRequestsVM"
         const val POLL_MS = 15_000L
+
+        /** "That change was not made.": what is said where the node gave no reason of its own. */
+        const val NOT_MADE = "mobile.community_act_failed"
     }
 
     /** Advanced by [clearSessionState] and [nodeChanged]; a publish after an await re-checks it. */
@@ -62,6 +70,48 @@ class ContactRequestsViewModel(
 
     private val _read = MutableStateFlow<ContactRequestsRead>(ContactRequestsRead.NotAsked)
     val read: StateFlow<ContactRequestsRead> = _read.asStateFlow()
+
+    private val _unproven = MutableStateFlow<List<ai.ciris.mobile.shared.models.federation.InboxInvite>>(emptyList())
+
+    /**
+     * Two-person invitations whose sender the node did not prove (CIRISClient#646), read with the requests. They stand
+     * here, with the people who are not contacts, and never on the row of the contact they claim to be.
+     */
+    val unproven: StateFlow<List<ai.ciris.mobile.shared.models.federation.InboxInvite>> = _unproven.asStateFlow()
+
+    private val _askingUnproven = MutableStateFlow<InviteAnswerAsk?>(null)
+    /** The answer to an unproven invitation that waits on its own confirm. */
+    val askingUnproven: StateFlow<InviteAnswerAsk?> = _askingUnproven.asStateFlow()
+
+    private suspend fun readUnproven(e: Long) {
+        val next = try { api.unproven(nodeUrl()) } catch (x: Exception) {
+            if (x is kotlinx.coroutines.CancellationException) throw x
+            PlatformLogger.w(TAG, "[unproven] invitations not read: ${(x as? NodeRefusal)?.reasonId ?: x::class.simpleName}")
+            return
+        }
+        if (e != epoch) return
+        _unproven.value = next
+        // The sheet is about an invitation that waits. One that is gone, or has been proven since, closes it.
+        if (_askingUnproven.value?.invite?.let { a -> next.none { it.proposalId == a.proposalId } } == true) _askingUnproven.value = null
+    }
+
+    fun requestUnproven(invite: ai.ciris.mobile.shared.models.federation.InboxInvite, accept: Boolean) {
+        clearMessages()
+        _askingUnproven.value = InviteAnswerAsk(invite, accept)
+    }
+
+    fun cancelUnproven() {
+        _askingUnproven.value = null
+    }
+
+    fun confirmUnproven() {
+        val ask = _askingUnproven.value ?: return
+        _askingUnproven.value = null
+        answer(if (ask.accept) "acceptUnproven" else "declineUnproven") {
+            api.answerUnproven(nodeUrl(), ask.invite.proposalId, ask.accept)
+            if (ask.accept) ContactRequestNotice.UNPROVEN_ACCEPTED else ContactRequestNotice.UNPROVEN_DECLINED
+        }
+    }
 
     private val _confirming = MutableStateFlow<ContactRequest?>(null)
     val confirming: StateFlow<ContactRequest?> = _confirming.asStateFlow()
@@ -72,6 +122,14 @@ class ContactRequestsViewModel(
     /** The node's refusal of the last answer, rendered by its `contacts.*` id. */
     private val _refusal = MutableStateFlow<NodeRefusal?>(null)
     val refusal: StateFlow<NodeRefusal?> = _refusal.asStateFlow()
+
+    private val _notKnown = MutableStateFlow(false)
+
+    /**
+     * The last answer got no usable reply (none, a dropped connection, a 5xx with no reason): it is not known whether it
+     * was done, so the list is read again and the row stays unless that says otherwise. Never drawn as a refusal.
+     */
+    val notKnown: StateFlow<Boolean> = _notKnown.asStateFlow()
 
     private val _notice = MutableStateFlow<ContactRequestNotice?>(null)
     val notice: StateFlow<ContactRequestNotice?> = _notice.asStateFlow()
@@ -102,6 +160,7 @@ class ContactRequestsViewModel(
     }
 
     private suspend fun reload(e: Long) {
+        readUnproven(e)
         val before = _read.value
         if (before !is ContactRequestsRead.Loaded) _read.value = ContactRequestsRead.Loading
         val next = try {
@@ -124,7 +183,7 @@ class ContactRequestsViewModel(
                 // A failed poll keeps the rows it has; the error state is for a first read.
                 before is ContactRequestsRead.Loaded -> before
                 x is NodeRefusal -> ContactRequestsRead.Failed(x, x.detail)
-                else -> ContactRequestsRead.Failed(null, x.message ?: x::class.simpleName)
+                else -> ContactRequestsRead.Failed(null, null)
             }
         }
         if (e != epoch) return
@@ -146,9 +205,23 @@ class ContactRequestsViewModel(
         val request = _confirming.value ?: return
         _confirming.value = null
         answer("accept") {
-            val added = api.accept(nodeUrl(), request)
+            // An entry whose accept names another route is not sent at all: that is known, and is said as that.
+            if (ai.ciris.mobile.shared.api.acceptKeyOf(request) == null) throw NodeRefusal(NOT_MADE, null, 400)
+            val url = nodeUrl()
+            val requestId = newRequestId()
+            logRequest(requestId, "accept pressed")
+            val connect = opens?.nodeKeeps?.invoke() == true
+            val added = api.accept(url, request, requestId, connect)
             if (added.reasonId != null) ContactRequestNotice.ACCEPT_PENDING
-            else ContactRequestNotice.ACCEPTED.also { onAccepted() }
+            else {
+                logRequest(requestId, "contact saved")
+                // Asked in the accept itself where the node keeps requests; else sent now, or joined if one is out.
+                if (connect) added.request?.let { opens?.follow(url, it) }
+                else if (added.keyId.isNotBlank() && !added.namesADevice) {
+                    opens?.start(url, added.keyId, OpenWhy.ADD, added.chatCommunityId, requestId)
+                }
+                ContactRequestNotice.ACCEPTED.also { onAccepted() }
+            }
         }
     }
 
@@ -182,7 +255,7 @@ class ContactRequestsViewModel(
             } catch (x: NodeRefusal) {
                 if (e != epoch) return@launch
                 PlatformLogger.w(TAG, "[$what] refused reason_id=${x.reasonId ?: "<none>"} status=${x.statusCode}")
-                _refusal.value = x
+                if (x.isNoAnswer()) _notKnown.value = true else _refusal.value = x
                 // Answered elsewhere, withdrawn, or not ignored after all: the
                 // re-read stops the row offering what the node just refused.
                 reload(e)
@@ -190,7 +263,8 @@ class ContactRequestsViewModel(
                 if (x is kotlinx.coroutines.CancellationException) throw x
                 if (e != epoch) return@launch
                 PlatformLogger.w(TAG, "[$what] failed: ${x.message}")
-                _refusal.value = NodeRefusal(null, x.message, 0)
+                _notKnown.value = true
+                reload(e)
             } finally {
                 if (e == epoch) _busy.value = false
             }
@@ -199,6 +273,7 @@ class ContactRequestsViewModel(
 
     fun clearMessages() {
         _refusal.value = null
+        _notKnown.value = false
         _notice.value = null
     }
 
@@ -219,6 +294,8 @@ class ContactRequestsViewModel(
         stopPolling()
         _read.value = ContactRequestsRead.NotAsked
         _confirming.value = null
+        _unproven.value = emptyList()
+        _askingUnproven.value = null
         _busy.value = false
         clearMessages()
     }

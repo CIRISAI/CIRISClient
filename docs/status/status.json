@@ -1,7 +1,7 @@
 {
  "built": {
-  "commit": "a16274386d5ae6f423324a787d2addd837ea007d",
-  "date": "2026-12-22",
+  "commit": "e8d33e19856c1dc63fe1b53d8751dba857a5de64",
+  "date": "2026-12-23",
   "client_version": "0.7.0"
  },
  "schema": "ciris-client-status/1",
@@ -99,21 +99,21 @@
   }
  ],
  "totals": {
-  "cards": 106,
+  "cards": 107,
   "stages": {
    "envisioned": 9,
    "sketched": 18,
-   "building": 72,
+   "building": 73,
    "testable": 7,
    "verified": 0,
    "shipped": 0
   },
-  "model_checked": 85,
+  "model_checked": 86,
   "model_draft": 18,
-  "cases": 1843,
-  "cases_tested": 273,
-  "gaps": 1010,
-  "cards_with_gaps": 102,
+  "cases": 1886,
+  "cases_tested": 331,
+  "gaps": 1005,
+  "cards_with_gaps": 103,
   "flows_running": 11,
   "flows_agent": 3,
   "flows_draft": 37,
@@ -627,10 +627,15 @@
     "parts": 0
    },
    "cases": {
-    "total": 35,
-    "tested": 24
+    "total": 38,
+    "tested": 27
    },
    "gaps": [
+    {
+     "id": "add-sends-request",
+     "card": "the first open of the pair room is the confirmed step (membership:{stage} attest, confirm true, CC 4.5.13; CSD-091 section 2.3.1): the four-fact sheet comes before it, also where the add or Try again is what sends it",
+     "code": "an answered add, and Try again on the row, send POST /v1/chat with no sheet of their own; the press on Add contact is the only one. The line beside that button, \"Adding someone also sends them a request to chat.\" (txt_contacts_add_sends_request), stands in for the sheet until the sheet question is settled (CIRISClient#646)"
+    },
     {
      "id": "remove-confirmed",
      "card": "removing a contact is the grant's withdraw, a way out: one step with no confirm, the way back offered after it (CC 4.5.13; transitions.json confirm false). It destroys no copy the person holds, so no part of it is confirmed",
@@ -2338,13 +2343,8 @@
      "code": "SettingsScreen's LaunchedEffect calls viewModel.loadCurrentLocation() on every build, so a node build sends GET /v1/setup/location, which the node does not serve itself and has no assistant to forward to"
     },
     {
-     "id": "rerun-on-node",
-     "card": "Re-run setup is the assistant's: present only when mode = agent",
-     "code": "btn_rerun_setup is drawn on every build, outside the agent plane's gate; on a node build, with no assistant to configure, it still deletes this device's .env file and restarts the app into the wizard"
-    },
-    {
      "id": "rerun-failure-transient",
-     "card": "a re-run that could not delete the configuration says so under the button until the next press (txt_agent_settings_reset_not_done)",
+     "card": "setting up the AI assistant again, when it could not delete the configuration, says so under the button until the next press (txt_agent_settings_reset_not_done)",
      "code": "SettingsViewModel.rerunSetupWizard puts Failed to re-run setup and the exception's text in a snackbar, in English, gone after a few seconds"
     },
     {
@@ -2370,7 +2370,7 @@
     {
      "id": "lines-untagged",
      "card": "every line the model draws carries its derived tag, among them the AI configuration's route line (txt_agent_settings_ai_route), the re-run confirmation (sheet_agent_settings_rerun_confirm), the communities card (card_agent_settings_communities_card) and App info (card_agent_settings_app_info, txt_agent_settings_app_version, txt_agent_settings_app_mode)",
-     "code": "the provider and model line under LLM settings, the reset AlertDialog itself (its buttons are btn_reset_confirm and btn_reset_cancel), the communities column and the App info rows carry no tag"
+     "code": "the provider and model line under LLM settings, the AlertDialog of Set up the AI assistant again itself (its buttons are btn_reset_confirm and btn_reset_cancel), the communities column and the App info rows carry no tag"
     }
    ],
    "flows": [],
@@ -3939,7 +3939,7 @@
    },
    "cases": {
     "total": 33,
-    "tested": 3
+    "tested": 5
    },
    "gaps": [
     {
@@ -5082,12 +5082,12 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 4130,
+    "states": 46114,
     "parts": 0
    },
    "cases": {
     "total": 9,
-    "tested": 0
+    "tested": 2
    },
    "gaps": [
     {
@@ -5096,19 +5096,14 @@
      "code": "the More row is labelled nav.surface.trust (\"Trust\") and the page's title is mobile.screen_trust_security (\"Trust & Security\")"
     },
     {
-     "id": "state-not-said",
-     "card": "the page is in exactly one state and says which (state_trust_ladder, whose value is the state): idle before the first ask, loading while a read is out, error when none could be read, populated when the node answered",
-     "code": "no tag carries the state: trust_loading marks the loading card (also drawn before the first ask) and trust_tiers the tier column of the answered page, and the error card has no tag of its own, only its retry"
-    },
-    {
      "id": "read-failure-called-attestation-failed",
      "card": "a read that could not be read is the error state: \"Couldn't read this\" and its second line (mobile.state_read_failed, mobile.state_read_failed_body). It says nothing about the attestation, which nobody read",
      "code": "getVerifyStatus catches every failure (no answer, a timeout, any status but 200, a body with no data) and returns loaded = false with the message, and the page draws that, and a 200 that says loaded: false, as ErrorCard: \"Attestation Failed\" (mobile.trust_failed) over the English exception text. Since #618, with the mode probed as with an AI assistant, that includes the node's 502 when its AI assistant does not answer and the AI assistant's 401 (its owner's stop; the read sends no session) or 429, none of them about the attestation"
     },
     {
      "id": "poll-keeps-answer",
-     "card": "the 5 s read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the page is the loading card on every timed read",
-     "code": "with an AI assistant attached the page asks every 5 s and keeps the last answer drawn while the read is out; the answer replaces it, so a timed read that fails draws the error card and one that succeeds the page again, and Refresh stays enabled while a timed read is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-016 has it)"
+     "card": "the timed read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the page is the loading card on every timed read",
+     "code": "while a check is waiting the page asks again and keeps the last answer drawn while that read is out; the answer replaces it, so a timed read that fails draws the error card and one that succeeds the page again, and Refresh stays enabled while a timed read is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-016 has it)"
     },
     {
      "id": "refresh-reason",
@@ -5116,49 +5111,14 @@
      "code": "the refresh glyph is disabled while a refresh or retry is out, with no words"
     },
     {
-     "id": "refresh-reruns-nothing",
-     "card": "Refresh asks the node again, and no word on the page promises more than that",
-     "code": "Refresh sends GET ?refresh=true, drops its answer, waits 3 s and asks again; the v0.7.5 handler takes no query (CIRISServer src/health.rs:637), and the AI assistant's 3.1 handler passes the query to the node and never starts an attestation (CIRISAgent 3.1 routes/verify_status.py:16-17, :138), so on either route both are the same read and the 3 s is a wait for nothing. The opened Verify Log tells the person \"Tap refresh to re-run attestation\" (mobile.trust_no_diagnostics), which neither does"
-    },
-    {
      "id": "copy-reason",
-     "card": "the Verify Log's Copy, disabled while the answer has no log, says why beside it (mobile.trust_no_diagnostics)",
-     "code": "Copy is a greyed TextButton with no words; the sentence is drawn only inside the opened log. On the node's answer it is never enabled (the node sends no diagnostic_info); only the AI assistant's 3.1 answer can enable it"
-    },
-    {
-     "id": "binary-check-vocabulary",
-     "card": "Level 1, binary loaded, passes when the node says its CIRISVerify binary is loaded and its self-check passed (attestation:self_verify)",
-     "code": "Level 1 passes only on binary_self_check == \"verified\" (calculateActualLevel and the tier), and CIRISServer v0.7.5 sends \"ok\" (src/health.rs:688). Every level above needs Level 1, so wherever the node's answer is read (node-only, and with an AI assistant before 3.1) the page is drawn \"Attestation Level 0/5\", and a node with its key as \"Issues Detected - Verification incomplete\". The AI assistant's 3.1 answer carries its own word and leaves the node's out (CIRISAgent 3.1 routes/verify_status.py:26-30), so with it Level 1 can pass"
-    },
-    {
-     "id": "unsent-drawn-as-failed",
-     "card": "a check the node did not send is drawn as not reported, never as failed and never counted against a level (CSD/5 L3, L4: a not_sent fact is not a value)",
-     "code": "getVerifyStatus defaults every absent check to false, and the tiers draw each with a cross in the error tone and count it: the DNS and HTTPS flags, env_ok, file_integrity_ok, module_integrity_ok, play_integrity_ok, registry_key_status (drawn \"Not_checked\" as pending, and still counted against Level 5), sources. CIRISServer v0.7.5 sends none of them (src/health.rs:664-702), and that answer is read node-only and with an AI assistant before 3.1. The AI assistant's 3.1 answer sends every check flag with its own value (AttestationResult's bools, kept by exclude_none) except registry_ok and audit_ok, which stay the node's (NODE_OWNED, CIRISAgent 3.1 routes/verify_status.py:76-93), but may still leave registry_key_status out. The node's own checks map, which the 3.1 answer keeps as the node's, is misread (parseChecks expects an object per check and the node sends a bool, so each becomes ok = false) and drawn nowhere, and role is dropped"
-    },
-    {
-     "id": "refresh-pressable-while-off",
-     "card": "Refresh, disabled while the read is out, cannot be pressed (CSD/5 L5: a disabled control is not an act)",
-     "code": "the IconButton is given enabled = !loading, its testableClickable modifier is not, and that modifier adds a clickable of its own (enabled by default, TestAutomation.kt:347-367), so a press on the disabled glyph, a pointer's or a driven one, sends the read again while one is out"
-    },
-    {
-     "id": "copy-pressable-while-off",
-     "card": "the Verify Log's Copy, disabled while the answer has no log, cannot be pressed",
-     "code": "the TextButton is given enabled = !diagnostics.isNullOrEmpty(), its testableClickable modifier is not, so a press on the greyed Copy still runs onCopyDiagnostics and puts the English words \"No diagnostics\" on the clipboard; on the node's answer, which never carries diagnostic_info, that is every press"
+     "card": "the Verify Log's Copy, disabled while the answer has no log, says why beside it (mobile.trust_not_reported)",
+     "code": "Copy is a greyed TextButton with no words; \"Not reported\" is drawn only inside the opened log"
     },
     {
      "id": "assistant-badge-is-node-version",
      "card": "what is drawn as the AI assistant's version is the AI assistant's own report (CC 3.4.5: a running configuration is a self-report)",
-     "code": "with an AI assistant attached the summary draws \"AI assistant v{version}\" (mobile.trust_agent_ver) from agent_version. Where the node's answer is read with an AI assistant (one before 3.1, after its 404; or before the mode is probed, after a refusal) that is the node's own version (CIRISServer v0.7.5 src/health.rs:671, env!(\"CARGO_PKG_VERSION\")). From the AI assistant's 3.1 answer it is the AI assistant's (agent_version is not node-owned, CIRISAgent 3.1 routes/verify_status.py:30-35)"
-    },
-    {
-     "id": "verify-badge-is-node-version",
-     "card": "what is drawn as CIRISVerify's version is the CIRISVerify the answer was computed with (CC 3.4.5: a running configuration is a self-report)",
-     "code": "the summary draws \"CIRISVerify v{version}\" (mobile.trust_verify_ver) from version, in every mode. CIRISServer v0.7.5 fills it with its own package version (src/health.rs:670, env!(\"CARGO_PKG_VERSION\"): 0.7.5, whose CIRISVerify is v25.0.0, Cargo.toml:3), and the AI assistant's 3.1 answer keeps the node's value (version is node-owned, CIRISAgent 3.1 routes/verify_status.py:76-93), so the badge names the node's release, not CIRISVerify's, on either route"
-    },
-    {
-     "id": "parts-untagged",
-     "card": "the summary is card_trust_summary with its level (txt_trust_level); each tier is row_trust_tier.<tier> with its verdict (chip_trust_tier_verdict.<tier>) and, opened, its detail (txt_trust_tier_detail.<tier>); the Verify Log is card_trust_log and, opened, txt_trust_log_text",
-     "code": "TrustSummaryCard, the tiers' badges and contents, and DiagnosticsLogCard register no tag of their own (the tier header's item_tier_<n> is its toggle), so a flow can press a tier open and cannot read whether it passed"
+     "code": "with an AI assistant attached the page draws \"AI assistant v{version}\" (mobile.trust_agent_ver) from agent_version. Where the node's answer is read with an AI assistant (one before 3.1, after its 404; or before the mode is probed, after a refusal) that is the node's own version (CIRISServer v0.7.5 src/health.rs:671, env!(\"CARGO_PKG_VERSION\")). From the AI assistant's 3.1 answer it is the AI assistant's (agent_version is not node-owned, CIRISAgent 3.1 routes/verify_status.py:30-35)"
     },
     {
      "id": "words-built-in-code",
@@ -5770,7 +5730,7 @@
     },
     {
      "id": "history-absent-drawn-as-none",
-     "card": "the history section is not_on_this_node on a node that does not serve events (0.6), error when a read failed, and \"nothing withdrawn, superseded, or recanted yet\" only when the node answered empty",
+     "card": "the history section says it is not available here on a node whose events this app does not read (edition 2), error when a read failed, and \"nothing withdrawn, superseded, or recanted yet\" only when the node answered empty",
      "code": "the events read is swallowed on failure, a bare 404 included, and the section draws accord_history_empty for any empty history"
     },
     {
@@ -6268,7 +6228,7 @@
     {
      "id": "error-reason-english",
      "card": "the reason under the error's title is in the person's language: the node's or the AI assistant's own where one was given, what did not answer where nothing did",
-     "code": "a cause with no stable code (`StartupError.Raw`) has no localized text, so its English detail is drawn as it came: the runtime's exception (desktop: 'Cannot connect to CIRIS server at <url>. Please ensure the server is running.'; iOS: 'Server not responding at <url> after 60s'), a `[FATAL]` line, or a literal of the launch"
+     "code": "a cause with no stable code (`StartupError.Raw`) has no localized text, so its English detail is drawn as it came: the runtime's exception (desktop: 'Cannot connect to CIRIS server at <url>. Please ensure the server is running.'; iOS: 'Server not responding at <url> after 600s'), a `[FATAL]` line, or a literal of the launch"
     },
     {
      "id": "retry-keeps-gate",
@@ -6358,11 +6318,6 @@
      "code": "on Android and an iPhone it is drawn only when the error text holds auth_personal_install_observer_blocked (CIRISApp.kt:5394), a code no node sends (CIRISServer 0.7.5 answers 403 auth.oauth.no_local_identity; in CIRISAgent 3.0.13 only a comment names it), so it is never drawn; on a computer the browser path's refusal never asks for it (CIRISApp.kt:5501-5512). Latent beside it: observerBlocked is set back only by the card's own two ways out (CIRISApp.kt:5733, :5773), not by the provider button, a password sign-in or a sign-in that succeeds, so a drawn card would hide a later outcome, on this visit and the next"
     },
     {
-     "id": "card-reset-unconfirmed",
-     "card": "the recovery card's Reset this device opens the same confirmation as the footer link: an erase of this device's data cannot be undone, so it is confirmed (CSD5 section 5)",
-     "code": "btn_reset_setup calls onResetSetup at once, from its onClick and from its test handler, and the erase starts with no confirmation (LoginScreen.kt:1067-1081); only the footer link opens the dialog. Latent while the card is never drawn (wrong-account-card-unreachable)"
-    },
-    {
      "id": "hint-hidden-by-refusal",
      "card": "the owner line stays drawn beside a refusal and beside a sign-in with no answer, over the form as over the chooser, the whole difference between a wrong door and a broken lock (section 1)",
      "code": "the chooser draws the recovery card, else the error line, else the owner line: any error hides the owner hint (LoginScreen.kt:359-403), and the form is not given it and never draws it (LocalLoginForm, :722-903)"
@@ -6385,7 +6340,7 @@
     {
      "id": "refusal-line-rewritten",
      "card": "a refusal, a sign-in not linked to the owner, a held sign-in and a reset that left a node running are each drawn whole, as the sentence their id names in the person's language (`refusal`, `not_linked`, `reset_failed`)",
-     "code": "the chooser's and the form's error lines rewrite what they are given (LoginScreen.kt:367-381, :776-785). A sentence over 100 characters is cut mid-word: in English mobile.signin_not_linked_to_owner ends at rather than signed in and auth.login.ambiguous_name at would be a gu, each losing its way out, and the same sentences are cut in most of the 29 bundles. A sentence that holds connect, timeout or cancel becomes a stock one: in French auth.oauth.no_local_identity, auth.oauth.native_token_invalid, mobile.signin_not_linked_to_owner and auth.login.ambiguous_name read as Cannot connect to server, and in Italian mobile.reset_still_running reads as Sign-in was cancelled"
+     "code": "the chooser's and the form's error lines rewrite what they are given (LoginScreen.kt:367-381, :776-785). A sentence over 100 characters is cut mid-word: in English mobile.signin_not_linked_to_owner ends at rather than signed in and auth.login.ambiguous_name at would be a gu, each losing its way out, and the same sentences are cut in most of the 29 bundles. A sentence that holds connect, timeout or cancel becomes a stock one: in French auth.oauth.no_local_identity, auth.oauth.native_token_invalid, mobile.signin_not_linked_to_owner and auth.login.ambiguous_name read as Cannot connect to server"
     },
     {
      "id": "failed-signin-not-reread",
@@ -6430,7 +6385,7 @@
     {
      "id": "english-on-screen",
      "card": "every sentence this screen draws is in the person's language",
-     "code": "the Login arm sets English directly: progress (Running in limited mode (no LLM), Connecting to backend..., Limited mode - configure LLM; CIRISApp.kt:5346, :5366, :5373, :5679, :5699, :5706), the wrong-account line (:5405) and the reset that did not complete (:5917)"
+     "code": "the Login arm sets English directly: progress (Running in limited mode (no LLM), Connecting to backend..., Limited mode - configure LLM; CIRISApp.kt:5346, :5366, :5373, :5679, :5699, :5706)"
     },
     {
      "id": "setup-banner-never-clears",
@@ -6504,6 +6459,11 @@
      "id": "provider-name-prefill",
      "card": "a provider sign-in fills the name from the provider's display name, which the model cannot write (a text is blank or filled), so the model asks the person to type it",
      "code": "holdProviderSignIn prefills the name from the display name when the person has not edited it"
+    },
+    {
+     "id": "name-from-before-start-over",
+     "card": "after a Start over the name is filled in and a line under it says what the name means for the CIRIS ID; the model has no setup before this one, so its name starts blank and it asks the person to type it",
+     "code": "loadPreviousName fills the name and YouStep draws previousNameLine under it"
     },
     {
      "id": "named-provider-rows-not-modelled",
@@ -6792,13 +6752,13 @@
    },
    "cases": {
     "total": 27,
-    "tested": 8
+    "tested": 10
    },
    "gaps": [
     {
      "id": "claim-no-answer-no-reread",
      "card": "a claim that got no answer asks this device's own node what it holds (GET /v1/setup/owned-nodes) and says what it found; the claim is never re-sent",
-     "code": "a claim that threw is worded from the exception and nothing is asked; only a claim that landed refreshes the list"
+     "code": "a claim that got no answer is worded from the exception and nothing is asked; only a claim that landed refreshes the list"
     }
    ],
    "flows": [
@@ -7094,8 +7054,8 @@
     "parts": 0
    },
    "cases": {
-    "total": 20,
-    "tested": 10
+    "total": 23,
+    "tested": 13
    },
    "gaps": [
     {
@@ -7106,7 +7066,7 @@
     {
      "id": "pair-open-unconfirmed",
      "card": "the first open of a pair room founds it and invites the contact (membership:{stage} attest, confirm true, CC 4.5.13): it is sent from a four-fact ConfirmSheet (what moves, where it goes, that it widens, the way back)",
-     "code": "People opens the chat, and so POST /v1/chat, on one tap when no invitation waits; no sheet"
+     "code": "People opens the chat, and so POST /v1/chat, on one tap when no invitation waits; an answered add and Try again send it too (CSD-005 add-sends-request); no sheet"
     },
     {
      "id": "pair-decline-confirmed",
@@ -7209,7 +7169,7 @@
     {
      "id": "reach-outcome-not-told-apart",
      "card": "an announce the node refused is said by its reason id, and one that got no answer says it is not known whether this device was made reachable: two lines, never one under the other's tag and never in an exception's words",
-     "code": "every failure, a refusal or no answer, draws \"Could not make this device reachable.\" followed by the exception's own English, under text_contact_code_reachable_status. The bundle has no English for the node's two ids, federation.announce_refused and federation.announce_failed (the rest of the route's refusals carry none, CIRISServer#1058)"
+     "code": "every failure, a refusal or no answer, draws \"Could not make this device reachable.\", a refusal followed by the node's own English, under text_contact_code_reachable_status. The bundle has no English for the node's two ids, federation.announce_refused and federation.announce_failed (the rest of the route's refusals carry none, CIRISServer#1058)"
     },
     {
      "id": "announce-no-reread",
@@ -7217,9 +7177,9 @@
      "code": "no answer, like a refusal, sets the status to failed and reads nothing again; the client has no call to /v1/federation/people/{fed_id}/nodes"
     },
     {
-     "id": "code-failure-shows-exception",
-     "card": "a code read that got no answer draws \"No answer came back for your contact code. Close this and try again.\" and nothing else; a refused read is its own state, with the node's reason by its id",
-     "code": "after a read with no answer the block's detail is the exception's own English (loadContactCode, and recoverFromStalePicker when its re-read gets no answer); a refusal draws the node's own English (its `error` or `detail`: key ids, an encoder token) under its id; a refusal and no answer are both drawn under contact_code_error"
+     "id": "code-refusal-not-its-own-state",
+     "card": "a code read the node refused is its own state, with the node's reason by its id and nothing else; one that got no answer draws \"No answer came back for your contact code. Close this and try again.\"",
+     "code": "a refusal and no answer are both drawn under contact_code_error, and a refusal draws the node's own English (its `error` or `detail`: key ids, an encoder token) under its id"
     },
     {
      "id": "own-name-not-by-outcome",
@@ -8209,23 +8169,23 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 229,
+    "states": 1253,
     "parts": 0
    },
    "cases": {
-    "total": 25,
-    "tested": 0
+    "total": 37,
+    "tested": 15
    },
    "gaps": [
+    {
+     "id": "unproven-decline-confirmed",
+     "card": "declining an unproven invitation is a way out, one step (CC 4.5.13), as CSD-005 decline-confirmed",
+     "code": "Decline opens a sheet first. It is where the person is told, before they press, that the one who invited is told of a decline (CIRISClient#646)"
+    },
     {
      "id": "ignore-drawn-without-offer",
      "card": "Ignore is drawn on a request only when its entry carries the node's own `ignore` member (`requests.ignorable`); a 0.6 entry carries none, and its row has Accept alone",
      "code": "the Ignore chip is drawn on every waiting row and the entry's `ignore` member is read by nothing. On a CIRISServer v0.7.5 node the route answers 503 contacts.store_unavailable every time, so each press draws \"This device could not read its contact records. Nothing was changed. Try again shortly.\""
-    },
-    {
-     "id": "answer-not-known",
-     "card": "an accept, an ignore or an un-ignore that gets no answer says so in its own line (`request_not_known`), never under a refusal's tag and never in an exception's words, and the list is read again",
-     "code": "ContactRequestsViewModel.answer puts the exception's message in `_refusal` (a NodeRefusal with no id and status 0), which the section draws under contact_requests_refusal, and does not read the list again. An accept the client did not send at all (an entry whose `accept` is not POST /v1/contacts, `acceptKeyOf`) goes the same way, its English drawn as a refusal"
     },
     {
      "id": "outcome-line-close",
@@ -8241,11 +8201,6 @@
      "id": "accept-sheet-outlives-request",
      "card": "the accept sheet is open only over a list that holds its request: a read that no longer lists it closes the sheet",
      "code": "`confirming` is cleared only by Cancel and by Confirm. A read that drops the request leaves the sheet open, and Confirm then sends the add for a person who is no longer asking"
-    },
-    {
-     "id": "read-failure-shows-exception",
-     "card": "a first read that got no answer draws \"Couldn't read your requests.\" and nothing else: no answer came, so there is no reason to give. A refused read is its own state, with the node's reason by its id",
-     "code": "both are drawn under contact_requests_error, and after a read with no answer the sentence ends in the exception's own message, in English"
     },
     {
      "id": "requests-poll-keeps-answer",
@@ -8282,18 +8237,23 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 80060,
+    "states": 389820,
     "parts": 0
    },
    "cases": {
-    "total": 20,
-    "tested": 9
+    "total": 25,
+    "tested": 14
    },
    "gaps": [
     {
      "id": "chat-roster-from-chat-answer",
      "card": "a pair names the other person from the room row's chat_with; a room says member_count and names the members whose person it knows, from members[].person (section 2.3)",
      "code": "on edition 2 the top bar reads the room row (chat_with, member_count, members[].person); before the edition is known, or on a node that names none, it still falls to the chat answer's memberKeyIds"
+    },
+    {
+     "id": "unfinished-remove-confirmed",
+     "card": "removing an unfinished chat is a leave, a way out: one step with no confirm (CC 4.5.13; transitions.json confirm false at stage resignation)",
+     "code": "Remove opens the sheet a room's Leave has (which room, what changes, who signs), and only its confirm leaves"
     },
     {
      "id": "invite-decline-confirmed",
@@ -8318,7 +8278,7 @@
     {
      "id": "chats-start-without-sheet",
      "card": "starting a chat with a new person meets a sheet that says who will see it, before POST /v1/chat founds it (the ruling on CIRISConstitution#278)",
-     "code": "New chat on the list founds it from the sheet's confirm. Every other way in still founds it with no sheet: the chat screen sends POST /v1/chat when it opens (People's Open chat, and again after the sheet, where the node answers with the room that exists)"
+     "code": "New chat on the list founds it from the sheet's confirm. Every other way in still founds it with no sheet: the chat screen sends POST /v1/chat when it opens (People's Open chat, and again after the sheet, where the node answers with the room that exists), and an answered add on People sends it at once (CSD-005 add-sends-request)"
     }
    ],
    "flows": [
@@ -9371,14 +9331,19 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 2056602,
+    "states": 2059922,
     "parts": 0
    },
    "cases": {
     "total": 226,
-    "tested": 86
+    "tested": 92
    },
    "gaps": [
+    {
+     "id": "back-only-for-a-taken-name",
+     "card": "after a refused CIRIS ID the bar draws Back; the model keeps no reason with a refusal, so it draws it for every one (section 2.1: `review_back`)",
+     "code": "Back is drawn only where another name is the answer: the refusal `self_identity.alias_held` (`ApplyState.nameTaken`). Any other refusal of the CIRIS ID keeps Try again and \"Finish without claiming\" alone"
+    },
     {
      "id": "held-signin-refusal-no-retry",
      "card": "a refused owner session offers Try again (`retry_session`)",
@@ -9585,6 +9550,43 @@
      "id": "shell-moderation-everyone",
      "card": "Moderation's Everyone form is under More, rules (section 2.7); its group form is on the group's page",
      "code": "More's rules row holds Accord, ProvisionAccordHolder and Constitutional only, so Moderation is reached from a group's page and from a message in a chat, never in its Everyone form; the node does not serve that form yet"
+    }
+   ],
+   "flows": [],
+   "proof": {
+    "linux": null,
+    "windows": null,
+    "macos": null,
+    "android": null,
+    "ios": null
+   }
+  },
+  {
+   "id": "CSD-150",
+   "title": "Direct connections (setup's last question, and the switch on This device)",
+   "file": "FSD/CSD/CSD-150-direct-connect.md",
+   "group": "unplaced",
+   "where": "its entry names no placed screen",
+   "stage": "building",
+   "model": {
+    "kind": "checked",
+    "states": 489,
+    "parts": 0
+   },
+   "cases": {
+    "total": 20,
+    "tested": 20
+   },
+   "gaps": [
+    {
+     "id": "poll-keeps-answer",
+     "card": "the 15 s read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the section goes on every timed read",
+     "code": "the timed read keeps the section drawn while it is out, and one with no answer changes nothing. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005 and CSD-094 have it)"
+    },
+    {
+     "id": "this-device-second-door",
+     "card": "the row for this device under Me, My devices, opens the same page (CSD-149 section 2.2)",
+     "code": "This device is reached from More only, so the switch has one door"
     }
    ],
    "flows": [],

@@ -56,6 +56,7 @@ ALLOWED: dict[tuple[str, str], str] = {
     **dict.fromkeys((
         ("StartupViewModel.kt", "delay(100)"),
         ("StartupViewModel.kt", "delay(200)"),
+        ("StartupViewModel.kt", "delay(1_000)"),
     ), "local, StartupViewModel: the splash's counter and the runtime's own prepare and service counts, which end with startup"),
     **dict.fromkeys((
         ("CIRISApp.kt", "delay(500)"),
@@ -100,7 +101,7 @@ ALLOWED: dict[tuple[str, str], str] = {
         ("PythonRuntime.android.kt", "delay(500)"),
         ("PythonRuntime.android.kt", "delay(retryDelay)"),
         ("PythonRuntime.ios.kt", "kotlinx.coroutines.delay(1000)"),
-        ("PythonRuntime.desktop.kt", "delay(1000)"),
+        ("FirstStart.kt", "delay(1_000)"),
         ("ServerManager.kt", "delay(1000)"),
         ("ServerManager.kt", "delay(retryDelay)"),
         ("CIRISApp.kt", "kotlinx.coroutines.delay(1000)"),

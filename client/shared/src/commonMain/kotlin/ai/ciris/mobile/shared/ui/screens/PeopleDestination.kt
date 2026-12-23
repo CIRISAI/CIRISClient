@@ -25,6 +25,7 @@ import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.ui.theme.Tone
 import ai.ciris.mobile.shared.ui.theme.tone
 import ai.ciris.mobile.shared.viewmodels.AddContactOutcome
+import ai.ciris.mobile.shared.viewmodels.wordsKey
 import ai.ciris.mobile.shared.viewmodels.ContactRemoval
 import ai.ciris.mobile.shared.viewmodels.ContactsRead
 import ai.ciris.mobile.shared.viewmodels.ContactsViewModel
@@ -118,6 +119,7 @@ internal fun PeopleDestinationBody(
     val addBusy by viewModel.addBusy.collectAsState()
     val chatIneligible by viewModel.chatIneligible.collectAsState()
     val pairInvites by viewModel.pairInvites.collectAsState()
+    val requestStates by viewModel.requests.collectAsState()
     val declining by viewModel.declining.collectAsState()
     val groupsRead by viewModel.groupsRead.collectAsState()
     val notesRooms by viewModel.notesRooms.collectAsState()
@@ -137,6 +139,7 @@ internal fun PeopleDestinationBody(
             PeopleOutcomeLine(
                 outcome = outcome,
                 edition = viewModel.edition(),
+                request = (outcome as? PeopleOutcome.Added)?.contact?.let { requestStates[it.keyId] },
                 onOpenChat = host.onOpenAdded,
                 onDismiss = viewModel::dismissOutcome,
             )
@@ -254,6 +257,9 @@ internal fun PeopleDestinationBody(
                 onOpenReceipt = host.onOpenReceipt,
                 invited = contact.keyId in pairInvites,
                 declining = declining == contact.keyId,
+                request = requestStates[contact.keyId],
+                onRequestAgain = { viewModel.requestAgain(contact) },
+                onRequestCancel = { viewModel.cancelRequest(contact) },
                 onAccept = { host.onOpenChat(contact) },
                 onDecline = { host.onDecline(contact) },
             )
@@ -439,6 +445,8 @@ private fun GroupRow(room: CommunityRoom, onOpen: () -> Unit) {
 internal fun PeopleOutcomeLine(
     outcome: PeopleOutcome,
     edition: NodeEdition,
+    /** Where the request to the person just added stands. It moves while the line is up, so the line never outlives it. */
+    request: ai.ciris.mobile.shared.viewmodels.ChatRequestState? = null,
     onOpenChat: (Contact) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -467,6 +475,10 @@ internal fun PeopleOutcomeLine(
         Text(act.uppercase(), style = type.label, color = t.mute)
         Text(words.line, style = type.body, color = line, modifier = Modifier.testable(tag, words.line))
         words.detail?.let { Text(it, style = type.body, color = t.dim) }
+        // Saved here is one fact and the request is another (CIRISClient#646). Its Try again is on the person's row.
+        (outcome as? PeopleOutcome.Added)?.contact?.let { c ->
+            ai.ciris.mobile.shared.ui.components.requestWords(request, c.knownName() ?: ai.ciris.mobile.shared.ceg.PersonNames.known(c.keyId))
+        }?.let { Text(listOfNotNull(it.line, it.reason).joinToString(" "), style = type.body, color = t.tone(it.tone)) }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val added = (outcome as? PeopleOutcome.Added)?.contact
             if (added != null) {
@@ -501,7 +513,7 @@ private fun outcomeWords(outcome: PeopleOutcome): OutcomeWords = when (outcome) 
             // Their name when one is known; else a sentence of its own. Never the key (CIRISClient#406, #414).
             val named = outcome.contact?.let { it.knownName() ?: ai.ciris.mobile.shared.ceg.PersonNames.known(it.keyId) }
             OutcomeWords(
-                named?.let { localizedString("mobile.contacts_added", "who", it) } ?: localizedString("mobile.contacts_added_unnamed"),
+                named?.let { localizedString("mobile.contacts_saved", "who", it) } ?: localizedString("mobile.contacts_saved_unnamed"),
             )
         }
     }
@@ -520,7 +532,7 @@ private fun outcomeWords(outcome: PeopleOutcome): OutcomeWords = when (outcome) 
                 (listOf(localizedString("mobile.contacts_remove_remaining_body", "count", r.withdrawn.toString())) + r.remainingGrants)
                     .joinToString("\n"),
             )
-            is ContactRemoval.RemovedFromList -> OutcomeWords(localizedString("mobile.contacts_removed_local", "who", who))
+            is ContactRemoval.RemovedFromList -> OutcomeWords(localizedString(r.wordsKey(), "who", who))
             else -> OutcomeWords(localizedString("mobile.contacts_removed", "who", who))
         }
     }

@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.backend
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -119,12 +120,62 @@ class BackendSupervisorTest {
         // the socket layer said nothing is listening. That IS evidence.
         val fake = Fake(host = HostLiveness.UNKNOWN)
         val clock = Clock()
-        val sup = supervisor(fake, clock, { ProbeOutcome.REFUSED })
+        var outcome = ProbeOutcome.ANSWERED
+        val sup = supervisor(fake, clock, { outcome })
+        sup.tick() // it was up: before a start's first answer a refusal is only "not yet"
+        outcome = ProbeOutcome.REFUSED
 
         sup.onResumed()
         sup.tick()
 
         assertEquals(1, fake.reviveCalls)
+    }
+
+    // ------------------------------------------------------------------
+    // A restart someone asked for (CIRISClient#643)
+    // ------------------------------------------------------------------
+
+    @Test
+    fun a_restart_someone_asked_for_is_not_a_death_and_costs_no_attempt() = runTest {
+        val fake = Fake(host = HostLiveness.DEAD)
+        val clock = Clock()
+        var held = true
+        val sup = BackendSupervisor(
+            probe = { ProbeOutcome.REFUSED }, controller = fake, ownership = { Ownership.OURS },
+            now = { clock.t }, heldBack = { held },
+        )
+        sup.onResumed()
+        repeat(20) { clock.advance(5_000); sup.tick() }
+        assertEquals(0, fake.reviveCalls, "it started a node beside the one being started")
+        assertIs<BackendState.Thawing>(sup.state.value)
+
+        // It ended and nothing answers: now it is a death, with every attempt still to spend.
+        held = false
+        clock.advance(5_000); sup.tick()
+        assertEquals(1, fake.reviveCalls)
+    }
+
+    @Test
+    fun a_home_another_node_holds_is_asked_about_once_and_not_in_a_loop() = runTest {
+        val fake = Fake(host = HostLiveness.DEAD, reviveResult = { Result.failure(HomeInUseException("CIRIS already runs in this home")) })
+        val clock = Clock()
+        val sup = supervisor(fake, clock, { ProbeOutcome.REFUSED })
+        sup.onResumed()
+        repeat(20) { clock.advance(60_000); sup.tick() }
+        assertEquals(1, fake.reviveCalls)
+        assertIs<BackendState.GaveUp>(sup.state.value)
+        sup.retryNow()
+        clock.advance(60_000); sup.tick()
+        assertEquals(2, fake.reviveCalls, "a person may ask again")
+    }
+
+    @Test
+    fun a_hold_ends_by_itself() {
+        BackendHold.hold(nowMs = 1_000)
+        assertTrue(BackendHold.active(nowMs = 1_000 + BackendHold.LONGEST_MS - 1))
+        assertFalse(BackendHold.active(nowMs = 1_000 + BackendHold.LONGEST_MS))
+        BackendHold.release()
+        assertFalse(BackendHold.active(nowMs = 1_001))
     }
 
     // ------------------------------------------------------------------
@@ -309,9 +360,12 @@ class BackendSupervisorTest {
         // forever on it.
         val fake = Fake(host = HostLiveness.ALIVE)
         val clock = Clock()
-        val sup = supervisor(fake, clock, { ProbeOutcome.TIMEOUT })
+        var outcome = ProbeOutcome.ANSWERED
+        val sup = supervisor(fake, clock, { outcome })
 
         kotlinx.coroutines.test.runTest {
+            sup.tick() // it has answered: the ten minutes of a first start are not for it
+            outcome = ProbeOutcome.TIMEOUT
             sup.onResumed()
             repeat(3) { clock.advance(5_000); sup.tick() }
             assertTrue(fake.reviveCalls > 0, "the thaw budget must expire, not stall")
@@ -391,5 +445,96 @@ class BackendSupervisorTest {
         sup.retryNow()
         clock.advance(30_000); sup.tick()
         assertTrue(fake.reviveCalls > 2, "a human said try again")
+    }
+
+    // ------------------------------------------------------------------
+    // The first start after an update (server 0.7.7: the store is changed, no API answers meanwhile)
+    // ------------------------------------------------------------------
+
+    /** A node that lives, and answers from [answersAt] on. A second a step. */
+    private suspend fun firstStart(host: HostLiveness, answersAt: Long, minutes: Int): Pair<Fake, BackendSupervisor> {
+        val fake = Fake(host = host)
+        val clock = Clock()
+        val sup = supervisor(fake, clock, { if (clock.t >= answersAt) ProbeOutcome.ANSWERED else ProbeOutcome.REFUSED })
+        repeat(minutes * 60) {
+            clock.advance(1_000)
+            sup.tick()
+            if (clock.t < answersAt) {
+                val s = assertIs<BackendState.Thawing>(sup.state.value, "after ${clock.t / 1000} s")
+                assertTrue(s.firstStart)
+                assertFalse(noticeFor(s).isError, "waiting is not an error")
+                assertEquals(HostOverlay.NONE, hostOverlayFor(ai.ciris.mobile.shared.platform.AGENT_ENDPOINT, s))
+            }
+        }
+        return fake to sup
+    }
+
+    @Test
+    fun a_living_node_that_has_not_answered_is_left_alone_for_three_and_nine_minutes() = runTest {
+        for (host in listOf(HostLiveness.ALIVE, HostLiveness.UNKNOWN)) for (m in listOf(3, 9)) {
+            val (fake, sup) = firstStart(host, answersAt = m * 60_000L, minutes = m)
+            assertEquals(BackendState.Live, sup.state.value)
+            assertEquals(0, fake.reviveCalls, "$host, $m minutes")
+        }
+    }
+
+    @Test
+    fun without_the_first_starts_time_a_node_nobody_can_vouch_for_is_started_again() = runTest {
+        // What the app did before, so that the tests above are known to be able to fail.
+        val fake = Fake(host = HostLiveness.UNKNOWN)
+        val clock = Clock()
+        val sup = supervisor(fake, clock, { ProbeOutcome.REFUSED }, policy = RevivePolicy(firstStartMs = 0))
+        repeat(180) { clock.advance(1_000); sup.tick() }
+        assertTrue(fake.reviveCalls > 0)
+    }
+
+    @Test
+    fun one_that_dies_in_the_middle_is_acted_on_at_once() = runTest {
+        val (fake, sup) = firstStart(HostLiveness.ALIVE, answersAt = Long.MAX_VALUE, minutes = 2)
+        fake.host = HostLiveness.DEAD
+        sup.tick()
+        assertEquals(1, fake.reviveCalls)
+    }
+
+    @Test
+    fun one_that_lives_and_never_answers_is_reported_and_never_started_again() = runTest {
+        val fake = Fake(host = HostLiveness.ALIVE)
+        val clock = Clock()
+        val sup = supervisor(fake, clock, { ProbeOutcome.REFUSED })
+        repeat(20 * 60) { clock.advance(1_000); sup.tick() }
+        assertTrue(noticeFor(sup.state.value).isError, "after ten minutes it is said: ${sup.state.value}")
+        assertEquals(0, fake.reviveCalls)
+        // Retry waits again, and starts nothing beside it either.
+        sup.retryNow()
+        repeat(5 * 60) { clock.advance(1_000); sup.tick() }
+        assertIs<BackendState.Thawing>(sup.state.value)
+        assertEquals(0, fake.reviveCalls)
+    }
+
+    @Test
+    fun one_that_has_answered_and_falls_silent_keeps_the_short_wait() = runTest {
+        val fake = Fake(host = HostLiveness.ALIVE)
+        val clock = Clock()
+        var outcome = ProbeOutcome.ANSWERED
+        val sup = supervisor(fake, clock, { outcome })
+        sup.tick()
+        outcome = ProbeOutcome.TIMEOUT
+        repeat(7) { clock.advance(1_000); sup.tick() }
+        assertEquals(1, fake.reviveCalls)
+        // What it started has the long wait again.
+        repeat(8 * 60) { clock.advance(1_000); sup.tick() }
+        assertEquals(1, fake.reviveCalls)
+    }
+
+    @Test
+    fun a_phone_that_slept_in_the_middle_goes_on_waiting() = runTest {
+        val fake = Fake(host = HostLiveness.ALIVE)
+        val clock = Clock()
+        val sup = supervisor(fake, clock, { ProbeOutcome.REFUSED })
+        repeat(60) { clock.advance(1_000); sup.tick() }
+        sup.onBackgrounded(); clock.advance(8 * 3_600_000L); sup.onResumed()
+        repeat(60) { clock.advance(1_000); sup.tick() }
+        assertIs<BackendState.Thawing>(sup.state.value)
+        assertEquals(0, fake.reviveCalls)
     }
 }

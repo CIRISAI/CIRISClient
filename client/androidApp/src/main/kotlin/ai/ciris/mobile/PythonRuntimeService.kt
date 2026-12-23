@@ -1,5 +1,6 @@
 package ai.ciris.mobile
 
+import ai.ciris.mobile.shared.backend.FirstStart
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -33,17 +34,39 @@ import kotlinx.coroutines.launch
  * - When app goes to background, a 3-minute timeout starts
  * - If app returns to foreground before timeout, timer is cancelled
  * - If timeout expires while app is still in background, service stops to save battery
+ * - A start that has not answered yet is not stopped by it, for at most ten minutes since it began: the node may be
+ *   changing its store after an update (FirstStart)
  * - This allows OAuth/purchase flows to complete while preventing indefinite background running
  */
 class PythonRuntimeService : Service(), DefaultLifecycleObserver {
 
     companion object {
         private const val TAG = "PythonRuntimeService"
+
+        /** A call to main() that has not ended yet. The process's, not the service instance's: Python is the process's. */
+        private val startUnderWay = java.util.concurrent.atomic.AtomicBoolean(false)
         private const val CHANNEL_ID = "ciris_runtime_channel"
         private const val NOTIFICATION_ID = 1001
 
         /** Background timeout for OAuth/purchase flows (3 minutes) */
         private const val BACKGROUND_TIMEOUT_MS = 180_000L
+
+        /** How often a stop that was put off is looked at again. */
+        private const val BACKGROUND_RECHECK_MS = 5_000L
+
+        /** When the start under way began (elapsedRealtime), and whether anything has answered since. */
+        @Volatile private var startedAt = 0L
+        @Volatile private var answered = false
+
+        /** main() has returned or thrown and no start is under way: nothing runs in this process. */
+        @Volatile private var mainEnded = false
+
+        /** A start is under way: main() blocks for as long as the runtime lives. */
+        val startIsUnderWay: Boolean get() = startUnderWay.get()
+
+        /** Why the runtime has ended, or null while it runs or was never started. */
+        fun endedWhy(): String? =
+            if (mainEnded && !startUnderWay.get()) lastStartupError ?: "CIRIS ended on this device" else null
 
         var isRunning = false
             private set
@@ -91,6 +114,8 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
         Log.i(TAG, "Service created")
         createNotificationChannel()
 
+        ai.ciris.mobile.shared.platform.PythonRuntime.runtimeEnded = ::endedWhy
+
         // Register for app lifecycle events on main thread
         mainHandler.post {
             ProcessLifecycleOwner.get().lifecycle.addObserver(this)
@@ -104,6 +129,17 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
         isRunning = true
         acquireMulticastLock()
 
+        // ONE START AT A TIME IN THIS PROCESS (CIRISClient#643). `serverStarted` is set only when main() has returned, so
+        // a second start command that came meanwhile (the Activity's and the supervisor's, in the same second) called
+        // main() again: two nodes in one home. The second asker leaves it to the first.
+        if (!startUnderWay.compareAndSet(false, true)) {
+            Log.i(TAG, "a start is already under way — not starting a second node")
+            return START_STICKY
+        }
+        mainEnded = false
+        answered = false
+        startedAt = android.os.SystemClock.elapsedRealtime()
+        serviceScope.launch { noteFirstAnswer() }
         serviceScope.launch {
             try {
                 initializePython()
@@ -117,7 +153,10 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
                 lastStartupError = e.message?.takeIf { it.isNotBlank() }
                     ?: e::class.simpleName
                     ?: "the runtime failed to start"
+                mainEnded = true
                 updateNotification("Error: ${e.message}")
+            } finally {
+                startUnderWay.set(false)
             }
         }
 
@@ -175,7 +214,11 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
         cancelBackgroundTimeout()
 
         backgroundTimeoutRunnable = Runnable {
-            if (isAppInForeground) {
+            val sinceStart = android.os.SystemClock.elapsedRealtime() - startedAt
+            if (!isAppInForeground && !FirstStart.mayStopForBattery(startUnderWay.get(), answered, sinceStart)) {
+                Log.i(TAG, "Background timeout: the start of ${sinceStart / 1000}s ago has not answered yet - not stopping it")
+                backgroundTimeoutRunnable?.let { mainHandler.postDelayed(it, BACKGROUND_RECHECK_MS) }
+            } else if (isAppInForeground) {
                 Log.i(TAG, "Background timeout expired but app is now in foreground - continuing")
             } else if (BuildConfig.TEST_MODE_ENABLED) {
                 // QA/dev build: DON'T stop on the background timeout. The mobile
@@ -237,6 +280,7 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
             val mobileMain = py.getModule("mobile_main")
             // Call main() which starts the full CIRIS runtime
             mobileMain.callAttr("main")
+            mainEnded = true
             serverStarted = true
             Log.i(TAG, "CIRIS server started (node read API on :4243)")
         } catch (e: Exception) {
@@ -245,10 +289,20 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
         }
     }
 
+    /** Look once a second for the first answer of the start under way; [answered] is what the background stop asks. */
+    private suspend fun noteFirstAnswer() {
+        while (!answered && startUnderWay.get()) {
+            if (healthCode() != null) answered = true else kotlinx.coroutines.delay(1_000)
+        }
+    }
+
     /**
      * Check if an orphan server from a previous instance is running.
      */
-    private fun isOrphanServerRunning(): Boolean {
+    private fun isOrphanServerRunning(): Boolean = healthCode() == 200
+
+    /** What the node's health route answers, whatever it is; null when nothing does. */
+    private fun healthCode(): Int? {
         return try {
             val url = java.net.URL("http://127.0.0.1:4243/v1/system/health" /* the node, never the assistant: CIRISServer#1041 */)
             val connection = url.openConnection() as java.net.HttpURLConnection
@@ -257,9 +311,9 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
             connection.requestMethod = "GET"
             val responseCode = connection.responseCode
             connection.disconnect()
-            responseCode == 200
+            responseCode
         } catch (e: Exception) {
-            false
+            null
         }
     }
 

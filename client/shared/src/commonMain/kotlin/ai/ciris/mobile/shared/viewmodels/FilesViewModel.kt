@@ -493,6 +493,12 @@ class FilesViewModel(
                     in OpenState.WAITS -> OpenState.AwaitingKey(entry, e)
                     else -> OpenState.NotOpened(entry, e, e.detail ?: entry.detail)
                 }
+            } catch (e: ai.ciris.mobile.shared.models.drive.HeldFile) {
+                // Held since the list was read, or opened from a message: the row's own words say why.
+                OpenState.NotOpened(
+                    entry.copy(filename = null, mediaType = null, bytes = "unopened", nameUnread = true, moderation = e.moderation, unopenedReason = e.unopenedReason),
+                    null, "",
+                )
             } catch (e: Exception) {
                 OpenState.NotOpened(entry, null, e.message ?: "error")
             }
@@ -500,6 +506,19 @@ class FilesViewModel(
     }
 
     /** Open the file a message in this room carries: the id and the room are all the read needs. */
+    /**
+     * The room's files as the chat behind this panel just read them: a file held since this list was read is held here
+     * too, in the list and where it is open. Nothing is asked, and no row is added or taken away.
+     */
+    fun follow(read: List<DriveEntry>) {
+        val held = read.filter { ai.ciris.mobile.shared.models.chat.isHeld(it.unopenedReason, it.moderation) }.associateBy { it.attestationId }
+        if (held.isEmpty()) return
+        (_state.value as? FilesState.Listed)?.let { s ->
+            _state.value = FilesState.Listed(s.groups.map { g -> g.copy(entries = g.entries.map { held[it.attestationId] ?: it }) })
+        }
+        (_open.value as? OpenState.Opened)?.let { o -> held[o.entry.attestationId]?.let { _open.value = OpenState.NotOpened(it, null, "") } }
+    }
+
     fun openAttachment(attestationId: String) {
         val roomId = room ?: return
         openFile(DriveEntry(FilesCohort.COMMUNITY.wire, roomId, attestationId, authorKeyId = "", assertedAt = "", bytes = ""))

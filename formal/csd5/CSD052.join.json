@@ -7,7 +7,7 @@
  "card": "CSD-052",
  "surface": "trust",
  "registry_draft": 7,
- "distinct_states": 4130,
+ "distinct_states": 46114,
  "context": [
   "mode"
  ],
@@ -25,7 +25,29 @@
   "verify": {
    "of": [],
    "carries": {
+    "manifest": {
+     "type": "enum",
+     "values": [
+      "absent",
+      "verified",
+      "files_match_with_caches",
+      "mismatch",
+      "not_registered",
+      "waiting",
+      "not_checkable",
+      "unknown"
+     ],
+     "keyed_on": "state"
+    },
+    "files_named": {
+     "type": "bool",
+     "facet": "data"
+    },
     "attempted": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "pending": {
      "type": "bool",
      "facet": "data"
     },
@@ -50,7 +72,9 @@
      "facet": "data"
     }
    },
-   "where": []
+   "where": [
+    "verify.manifest = mismatch or not verify.files_named"
+   ]
   },
   "fabric": {
    "of": [],
@@ -78,6 +102,7 @@
  "previews": {},
  "defs": {
   "answered": "verify = ok",
+  "levelled": "verify = ok and mode = agent",
   "fabric_listed": "verify = ok and fabric = ok and fabric.answer = listed"
  },
  "writes": {},
@@ -105,13 +130,61 @@
    }
   },
   {
+   "id": "check",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "verify"
+   },
+   "per": "part",
+   "present": "answered",
+   "tags": {
+    "root": "card_trust_check.<part>"
+   }
+  },
+  {
+   "id": "check_state",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "verify"
+   },
+   "per": "part",
+   "present": "answered",
+   "tags": {
+    "root": "txt_trust_check_state.<part>"
+   }
+  },
+  {
+   "id": "check_reason",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "verify"
+   },
+   "per": "part",
+   "present": "answered",
+   "tags": {
+    "root": "txt_trust_check_reason.<part>"
+   }
+  },
+  {
+   "id": "check_files",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "verify"
+   },
+   "per": "part",
+   "present": "answered and verify.files_named",
+   "tags": {
+    "root": "txt_trust_check_files.<part>"
+   }
+  },
+  {
    "id": "summary",
    "primitive": "CardShell",
    "bound_to": {
     "read": "verify"
    },
    "per": null,
-   "present": "answered",
+   "present": "levelled",
    "tags": {
     "root": "card_trust_summary"
    }
@@ -123,9 +196,21 @@
     "read": "verify"
    },
    "per": null,
-   "present": "answered",
+   "present": "levelled",
    "tags": {
     "root": "txt_trust_level"
+   }
+  },
+  {
+   "id": "verdict",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "verify"
+   },
+   "per": null,
+   "present": "levelled and verify.attempted",
+   "tags": {
+    "root": "txt_trust_verdict"
    }
   },
   {
@@ -135,9 +220,21 @@
     "read": "verify"
    },
    "per": null,
-   "present": "answered and not verify.attempted",
+   "present": "levelled and not verify.attempted",
    "tags": {
     "root": "txt_trust_not_attempted"
+   }
+  },
+  {
+   "id": "tiers",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "verify"
+   },
+   "per": null,
+   "present": "levelled",
+   "tags": {
+    "root": "card_trust_tiers"
    }
   },
   {
@@ -147,7 +244,7 @@
     "read": "verify"
    },
    "per": "tier",
-   "present": "answered",
+   "present": "levelled",
    "tags": {
     "root": "row_trust_tier.<tier>"
    }
@@ -159,7 +256,7 @@
     "read": "verify"
    },
    "per": "tier",
-   "present": "answered",
+   "present": "levelled",
    "tags": {
     "root": "chip_trust_tier_verdict.<tier>"
    }
@@ -171,7 +268,7 @@
     "read": "verify"
    },
    "per": "tier",
-   "present": "answered and tier_open",
+   "present": "levelled and tier_open",
    "tags": {
     "root": "txt_trust_tier_detail.<tier>"
    }
@@ -183,7 +280,7 @@
     "read": "verify"
    },
    "per": null,
-   "present": "answered and tier_open and verify.hosts_unreachable",
+   "present": "levelled and tier_open and verify.hosts_unreachable",
    "tags": {
     "root": "txt_trust_hosts_unreachable"
    }
@@ -195,7 +292,7 @@
     "read": "verify"
    },
    "per": null,
-   "present": "answered and tier_open and verify.hosts_disagree",
+   "present": "levelled and tier_open and verify.hosts_disagree",
    "tags": {
     "root": "txt_trust_hosts_disagree"
    }
@@ -207,7 +304,7 @@
     "read": "verify"
    },
    "per": null,
-   "present": "answered",
+   "present": "levelled",
    "tags": {
     "root": "card_trust_log"
    }
@@ -219,7 +316,7 @@
     "read": "verify"
    },
    "per": null,
-   "present": "answered and log_open",
+   "present": "levelled and log_open",
    "tags": {
     "root": "txt_trust_log_text"
    }

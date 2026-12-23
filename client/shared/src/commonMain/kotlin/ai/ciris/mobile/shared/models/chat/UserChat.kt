@@ -331,8 +331,9 @@ data class StartChatRequest(
  */
 @Serializable
 data class ChatCommunity(
+    /** Blank only on a 202 from a node that keeps requests: no room yet, and [request] is what to follow. */
     @SerialName("community_id")
-    val communityId: String,
+    val communityId: String = "",
     @SerialName("community_name")
     val communityName: String = "",
     @SerialName("member_key_ids")
@@ -363,6 +364,8 @@ data class ChatCommunity(
      */
     @SerialName("invitation_refused")
     val invitationRefused: InvitationRefused? = null,
+    /** The request the node keeps for this person (`contacts:connect-request`); null where both are already in the chat. */
+    val request: ai.ciris.mobile.shared.models.federation.ConnectRequest? = null,
 ) {
     companion object {
         const val STATE_OPEN = "open"
@@ -434,7 +437,15 @@ const val PAIR_ROOM_PREFIX = "chat:pair:v1:"
  * by the proposer.
  */
 val ai.ciris.mobile.shared.models.federation.InviteInbox.pairRooms: List<ai.ciris.mobile.shared.models.federation.InboxInvite>
-    get() = invites.filter { !it.superseded && it.isPairRoom && (it.groupId.startsWith(PAIR_ROOM_PREFIX) || !it.chatWith.isNullOrBlank()) }
+    get() = invites.filter { it.proven && !it.superseded && it.isPairRoom && (it.groupId.startsWith(PAIR_ROOM_PREFIX) || !it.chatWith.isNullOrBlank()) }
+
+/**
+ * The two-person invitations whose sender the node did NOT prove (CIRISClient#646). One whose row is not marked a pair
+ * is in the groups' inbox, in the same words. Never in [pairRooms], so never on a
+ * contact's row: they are drawn apart, as "Someone who says they are …" (CSD-109).
+ */
+val ai.ciris.mobile.shared.models.federation.InviteInbox.unprovenPairRooms: List<ai.ciris.mobile.shared.models.federation.InboxInvite>
+    get() = invites.filter { !it.proven && !it.superseded && it.isPairRoom }
 
 /** ``GET /v1/chat/{community_id}/messages`` → the transcript, OLDEST FIRST. */
 @Serializable

@@ -325,6 +325,12 @@ dim chip that says why when tapped (`receipt_act_unavailable`); it never acts.
 **One room's files.** The same card, in room mode, is the files panel of a chat
 room: it lists exactly that room (`cohort=community&room_id`) and adds into it.
 
+**A held file (server 0.7.7: pending, CIRISServer).** The row stays and says why it is held, in CSD-065
+§2.4's words (`files_withheld_{id}`), with no name, type, size or preview, and nothing about where its
+bytes are. It is opened by the viewer's own choice where `moderation.may_reveal` is not false, and not at
+all otherwise. A file held since the list was read says the same in place of opening: its read answers
+200 with `data_base64: null`. On edition 2 the receipt draws no flag, clear, appeal or ruling.
+
 **In a room (server 0.5.243).** A row a moderator of the room flagged carries
 `moderation`. While `withheld` it shows "Withheld by a moderator" (`files_withheld_{id}`);
 tapping it, or Reveal under its menu (`btn_file_act_reveal_{id}`), opens the
@@ -406,10 +412,15 @@ exists only so the gate reaches the hint. A row tap in picker mode is not modell
 
 **Two limits of the stand-in and the edition conjuncts.** In picker mode the receipt's
 Open still opens the file, which the model allows, and `btn_files_picker_open` exists in no
-Kotlin: a flow or atlas that enumerates acts must skip it. `withheld` and `written_nobody`
-are modelled only where the edition read says 0.5, while the code draws them from the
-row's `moderation` and the answer's `crossed` without reading the edition; where that
-read failed on a 0.5 node the code draws them and the model does not.
+Kotlin: a flow or atlas that enumerates acts must skip it. `written_nobody`
+is modelled only where the edition read says 0.5, while the code draws it from the
+answer's `crossed` without reading the edition; where that read failed on a 0.5 node
+the code draws it and the model does not.
+
+**A held row has no Open.** `drive.withheld` says that a row of the listing is held, not
+which, so the model's `open` is on every row. In the code a held row has no Open: a tap
+or Reveal opens the reveal confirm where the node allows it, and otherwise neither is
+there (CSD-065 §2.4). A 0.5 row is the exception, its receipt's Open is refused by id.
 
 **A digest mismatch is a failed read.** `failed` is "no answer, or one that could
 not be read" (`CSD5.md` §1). Bytes that do not hash to the digest sent with them are
@@ -625,8 +636,8 @@ instances:
   - {id: pick_hint, primitive: FieldRow, present: "on_screen and picker", was: files_pick_hint}
   - {id: room_header, primitive: FieldRow, per: room, present: "has_rows and circle in [community, affiliations]", was: "files_room_$roomId"}
   - {id: file_row, primitive: ItemRow, per: file, present: has_rows, was: "files_row_$attestationId"}
-  # 0.5 only: a moderator withheld the row (`moderation`); a 0.6 listing carries no `moderation`.
-  - {id: withheld, primitive: FieldRow, of: drive, per: file, present: "has_rows and drive.withheld and edition = ok and not edition.two", was: "files_withheld_$attestationId"}
+  # The row is held behind a moderator's notice, and says why (CSD-065 §2.4): 0.5.243, and 0.7.7 (pending, CIRISServer).
+  - {id: withheld, primitive: FieldRow, of: drive, per: file, present: "has_rows and drive.withheld", was: "files_withheld_$attestationId"}
   - {id: bytes, primitive: FieldRow, of: drive, per: file, present: has_rows}
   # "This file may not open on other devices yet.", only where the node said both things.
   - {id: other_devices, primitive: FieldRow, of: drive, per: file, present: "has_rows and drive.limited", was: "txt_files_other_devices.$attestationId"}

@@ -632,7 +632,7 @@ class CommunitiesViewModel(
                 if (epoch != sessionEpoch) return@launch
                 // No answer (a timeout, a dropped connection, an unreadable reply): not a refusal, and the
                 // write may have happened, so the room is read again.
-                _refusal.value = CommunityActRefusal(op, null, e.message ?: e::class.simpleName, answered = false)
+                _refusal.value = CommunityActRefusal(op, null, null, answered = false)
                 refresh()
                 // The open room too: a role, a co-sign or an assembly may have changed it.
                 _selected.value?.let { loadDetail(it) }
@@ -719,7 +719,7 @@ class CommunitiesViewModel(
             e is RouteNotOnThisHost -> CommunityReadFailure.NotOnThisNode
             e is NodeRefusal && e.statusCode == 404 && e.reasonId == null -> CommunityReadFailure.NotOnThisNode
             e is NodeRefusal -> CommunityReadFailure.Refused(e.reasonId, e.detail)
-            else -> CommunityReadFailure.Refused(null, e.message ?: e::class.simpleName)
+            else -> CommunityReadFailure.Refused(null, null)
         }
 
         fun detailFailure(e: Throwable): CommunityDetailRead =
@@ -774,7 +774,7 @@ class CommunitiesViewModel(
 
         /** The contact a pair room is with: the contact whose derived pair id IS the room's id. */
         fun pairContact(room: CommunityRoom, contacts: List<Contact>): Contact? =
-            if (!room.isPair) null
+            if (!room.isPair || room.inviterProven != true) null
             else contacts.firstOrNull { room.chatWith != null && it.keyId == room.chatWith }
                 ?: contacts.firstOrNull { it.chatCommunityId == room.communityId }
 
@@ -785,7 +785,8 @@ class CommunitiesViewModel(
          * `is_pair_room: false` and the founding name "chat", which nobody chose.
          */
         fun chatContact(room: CommunityRoom, contacts: List<Contact>): Contact? =
-            pairContact(room, contacts)
+            if (room.inviterProven != true) null
+            else pairContact(room, contacts)
                 ?: contacts.firstOrNull { it.chatStarted != false && it.chatCommunityId.isNotBlank() && it.chatCommunityId == room.communityId }
 
         /**

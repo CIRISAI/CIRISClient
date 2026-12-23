@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.api.ClientConnectRequestsApi
 import ai.ciris.mobile.shared.api.SlowNode
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.chat.ChatCommunity
@@ -46,6 +47,7 @@ class SlowNodeReadsTest {
             override suspend fun agentHistory() = Unit
             override suspend fun contacts() = client.listContacts(url).contacts
             override suspend fun startChat(keyId: String): ChatCommunity = client.startChat(keyId, url)
+            override suspend fun leave(communityId: String) { client.leaveCommunity(communityId, url) }
         },
         hasAgent = { false },
     )
@@ -120,6 +122,94 @@ class SlowNodeReadsTest {
         assertTrue(slow.gets("/v1/contacts").size >= 4)
     }
 
+    // ── The requests a node keeps, read beside the rows (CIRISClient#646) ──
+
+    private fun opens(client: CIRISApiClient) = ContactOpens(
+        nodeKeeps = { true }, kept = ClientConnectRequestsApi(client),
+    ) { n, c, id -> client.startChat(c, n, id, connectRequest = true) }
+
+    @Test
+    fun theKeptRequestsAreReadOneAtATimeWhoeverAsks() = runTest {
+        val slow = slow()
+        slow.kept["k-ann"] = "stopped"
+        val client = slow.client()
+        val opens = opens(client)
+        val vm = ContactsViewModel(client, { slow.node.url }, opens = opens)
+        vm.load()
+        var adding = false
+        every(60_000) { adding = !adding }
+        every(10_000) { vm.poll(sheetOpen = adding) }
+        every(35_000) { vm.refresh() }
+        every(47_000) { opens.tryAgain(slow.node.url, "k-ann", OpenWhy.RETRY) }
+        every(47_500) { opens.tryAgain(slow.node.url, "k-ann", OpenWhy.CHAT) }
+        advanceTimeBy(600_000)
+        stop(vm, opens)
+        assertEquals(1, slow.worst["GET ${SlowNode.KEPT}"], "asked at ${slow.gets(SlowNode.KEPT).map { it.atMs }}")
+        assertTrue(slow.gets(SlowNode.KEPT).size >= 10, "it goes on reading: ${slow.gets(SlowNode.KEPT).size}")
+        assertTrue(slow.asked.count { it.path.endsWith("/try") } >= 20)
+    }
+
+    @Test
+    fun anAnswerFromBeforeAPressIsNeverShownAfterIt() = runTest {
+        val slow = slow(100)
+        val url = slow.node.url
+        slow.kept["k-ann"] = "sending"
+        val client = slow.client()
+        val opens = opens(client)
+        val vm = ContactsViewModel(client, { url }, opens = opens)
+        fun stage() = opens.states.value[ContactOpens.Key(url, "k-ann")]?.nodeStage
+        vm.load()
+        advanceTimeBy(5_000)
+        assertEquals("sending", stage())
+
+        slow.answersAfterMs = 25_000
+        val seen = mutableListOf<String?>()
+        backgroundScope.launch { opens.states.collect { seen += stage() } }
+        // The list is asked for while the request is stopped, and Try again is pressed before it answers.
+        slow.kept["k-ann"] = "stopped"
+        vm.poll(sheetOpen = true)
+        advanceTimeBy(1_000)
+        opens.tryAgain(url, "k-ann", OpenWhy.RETRY)
+        advanceTimeBy(60_000)
+        assertEquals("preparing", stage())
+        assertTrue("stopped" !in seen, "the answer from before the press was shown: $seen")
+        assertEquals(3, slow.gets(SlowNode.KEPT).size, "the running read, and one more")
+
+        // Cancel the same way: the list that still names the request must not bring it back.
+        slow.kept["k-ann"] = "finding_keys"
+        vm.poll(sheetOpen = true)
+        advanceTimeBy(1_000)
+        opens.cancel(url, "k-ann")
+        advanceTimeBy(60_000)
+        assertEquals(null, stage())
+        assertTrue("finding_keys" !in seen, "$seen")
+        assertEquals(5, slow.gets(SlowNode.KEPT).size)
+        assertEquals(1, slow.worst["GET ${SlowNode.KEPT}"])
+        stop(vm, opens)
+    }
+
+    @Test
+    fun aChatRemovedWhileTheListIsOutDoesNotComeBack() = runTest {
+        val slow = slow(100)
+        slow.unfinished = "room-2"
+        val vm = chats(slow.client(), slow.node.url)
+        fun ids() = (vm.rooms.value as? ChatsRead.Ok)?.value?.map { it.communityId }
+        vm.refresh()
+        advanceTimeBy(1_000)
+        assertEquals(listOf(SlowNode.ROOM, "room-2"), ids())
+        slow.answersAfterMs = 25_000
+        val seen = mutableListOf<List<String>?>()
+        vm.poll()
+        advanceTimeBy(1_000)
+        vm.removeUnfinished("room-2")
+        advanceTimeBy(1_000)
+        backgroundScope.launch { vm.rooms.collect { seen += ids() } }
+        advanceTimeBy(60_000)
+        assertEquals(listOf(SlowNode.ROOM), ids())
+        assertTrue(seen.none { it?.contains("room-2") == true }, "$seen")
+        stop(vm)
+    }
+
     @Test
     fun anOpenChatNeverHasTwoOfTheSameReadOpen() = runTest {
         val slow = slow()
@@ -132,6 +222,25 @@ class SlowNodeReadsTest {
         stop(vm)
         assertEquals(emptyMap(), slow.overlapped())
         assertTrue(slow.asked.count { it.path.endsWith("/messages") } >= 4)
+    }
+
+    /** On 0.6 an open chat reads its files with every quiet read: messages that answer fast must not pile up a slow file list. */
+    @Test
+    fun aRoomsFilesAreReadOnceAtATimeWhereTheMessagesAnswerFast() = runTest {
+        val slow = slow()
+        slow.slowOnly = SlowNode.FILES
+        val vm = chat(slow.client(), slow.node.url)
+        vm.enterRoom(SlowNode.ROOM, "Allotment", 3)
+        every(5_000) { vm.poll() }
+        // Leaving the files panel, and Refresh.
+        every(12_000) { vm.refreshRoomFiles() }
+        every(33_000) { vm.refresh() }
+        advanceTimeBy(200_000)
+        val shown = vm.timeline.value.mapNotNull { (it as? RoomRow.FileAdded)?.entry?.attestationId }
+        stop(vm)
+        assertEquals(1, slow.worst["GET ${SlowNode.FILES}"], "asked at ${slow.gets(SlowNode.FILES).map { it.atMs }}")
+        assertTrue(slow.gets(SlowNode.FILES).size in 5..9, "it goes on reading: ${slow.gets(SlowNode.FILES).size}")
+        assertEquals(listOf("f-1"), shown)
     }
 
     @Test
@@ -184,6 +293,44 @@ class SlowNodeReadsTest {
         stop(chats, people, chat, groups)
         assertEquals(null, slow.worst["GET /v1/contacts"]?.takeIf { it > 1 })
         assertEquals(null, slow.worst["GET /v1/communities"]?.takeIf { it > 1 })
+    }
+
+    /**
+     * EVERY list these screens share, not two of them: the invitations were open two and three times at once on a slow
+     * node, asked by People's rows, its requests, the groups' inbox on Chats and a request to a person.
+     */
+    @Test
+    fun everyListTheScreensShareIsOpenOnceWhoeverAsks() = runTest {
+        val slow = slow()
+        val client = slow.client()
+        val url = slow.node.url
+        val opens = ContactOpens(
+            nodeKeeps = { true }, kept = ClientConnectRequestsApi(client),
+            invitedBy = { n, c, r -> client.listMyInvites(n).waitsFrom(c, r) },
+        ) { n, c, id -> client.startChat(c, n, id, connectRequest = true) }
+        val chats = chats(client, url)
+        val people = ContactsViewModel(client, { url }, opens = opens)
+        val requests = ContactRequestsViewModel(ai.ciris.mobile.shared.api.ClientContactRequestsApi(client), { url }, opens = opens)
+        val inbox = InvitationsViewModel(ai.ciris.mobile.shared.api.ClientMembershipInvites(client) { url })
+        val groups = CommunitiesViewModel(client, "community") { url }
+        val chat = chat(client, url)
+        fun open() {
+            chats.refresh(); people.load(); people.loadGroups(); requests.load(); inbox.load(); groups.refresh()
+            groups.select(SlowNode.ROOM); chat.enterRoom(SlowNode.ROOM, "Allotment", 3)
+        }
+        open()
+        requests.startPolling()
+        every(10_000) { chats.poll(); chats.pollBeside(); people.poll() }
+        every(5_000) { chat.poll() }
+        // Going from one screen to the other and back, faster than the node answers.
+        every(12_000) { open() }
+        advanceTimeBy(300_000)
+        val shared = slow.worst.filterKeys { it.startsWith("GET ") && !it.endsWith("/messages") }
+        stop(chats, people, requests, inbox, groups, chat, opens)
+        for (path in listOf("/v1/self/invites", "/v1/notes", "/v1/contacts/requests", SlowNode.KEPT, "/v1/communities/${SlowNode.ROOM}", "/v1/federation/peers")) {
+            assertTrue("GET $path" in shared, "$path was never asked: ${shared.keys}")
+        }
+        assertEquals(emptyMap(), shared.filterValues { it > 1 }, "open more than once at the same time")
     }
 
     // ── a change the person made is never undone by an answer from before it ─────────────────────────────────

@@ -1,6 +1,8 @@
 package ai.ciris.mobile.shared.platform
 
 import android.content.Context
+import android.system.Os
+import android.system.OsConstants
 import android.util.Log
 import java.io.File
 
@@ -32,11 +34,10 @@ actual fun wipeLocalData(declaredNodeHome: String?): Boolean {
         // state we are trying to reach anyway.
         Log.w(TAG, "CIRIS_HOME not resolvable — nothing to delete there")
     } else {
-        val deleted = runCatching { home.deleteRecursively() }.getOrDefault(false)
-        val gone = !home.exists()
-        Log.i(TAG, "CIRIS_HOME wipe: path=${home.absolutePath} deleteRecursively=$deleted gone=$gone")
-        // deleteRecursively() reports false if ANY child survived, so trust the
-        // directory's own existence rather than the return value.
+        // The app's log may be in the home: no line may put it back between the delete and the look at what is left.
+        // The halt's records stay ([eraseHome]); anything else left is a failed erase.
+        val gone = KMPFileLogger.pausedWhile { runCatching { eraseHome(AndroidHome(home)) }.getOrDefault(false) }
+        Log.i(TAG, "CIRIS_HOME wipe: path=${home.absolutePath} gone=$gone")
         if (!gone) ok = false
     }
 
@@ -74,6 +75,33 @@ actual fun wipeLocalData(declaredNodeHome: String?): Boolean {
 
     Log.i(TAG, "wipeLocalData complete, ok=$ok")
     return ok
+}
+
+/**
+ * Delete [f] and what is in it, and nothing a link in it leads to, as the desktop's does (CIRISClient#643). Kotlin's
+ * `deleteRecursively()` follows a link to a folder and erases what is there. `lstat` asks about the link itself (this
+ * module's minSdk is 24, and `java.nio.file` needs 26). When it cannot answer, the folder is not entered: only the
+ * name is deleted, which fails on a folder with something in it and is then reported.
+ */
+private fun deleteWithoutFollowing(f: File): Boolean {
+    val plainFolder = runCatching { OsConstants.S_ISDIR(Os.lstat(f.path).st_mode) }.getOrDefault(false)
+    if (plainFolder) f.listFiles()?.forEach { deleteWithoutFollowing(it) }
+    return f.delete()
+}
+
+private class AndroidHome(private val home: File) : HomeEntries {
+    override fun names(): List<String>? = home.list()?.toList()
+    override fun homeExists(): Boolean = home.exists()
+    override fun isPlainFile(name: String): Boolean? =
+        runCatching { Os.lstat(File(home, name).path).st_mode }.getOrNull()?.let { mode ->
+            when {
+                OsConstants.S_ISREG(mode) -> true
+                OsConstants.S_ISLNK(mode) || OsConstants.S_ISDIR(mode) -> false
+                else -> null
+            }
+        }
+    override fun delete(name: String) { deleteWithoutFollowing(File(home, name)) }
+    override fun deleteEmptyHome() { home.delete() }
 }
 
 private var wipeContext: Context? = null

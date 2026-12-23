@@ -46,33 +46,49 @@ actual class PythonRuntime : PythonRuntimeProtocol {
 
     /**
      * On iOS, the server is started by Swift before Compose UI loads.
-     * Polls health up to 60 times (1s apart) waiting for cognitive_state WORK/SETUP.
+     * Polls health once a second, waiting for cognitive_state WORK/SETUP, or for the node to answer where there is no AI assistant.
      */
     actual override suspend fun startServer(): Result<String> {
         println("[PythonRuntime.iOS] startServer() called — polling for server at $serverUrl")
 
         _healthyOnFirstCheck = false
-        for (attempt in 0 until 60) {
-            // Drive UI service lights from file on each poll
-            pollStartupStatus()
-
-            val health = checkHealth()
-            val isHealthy = health.getOrNull() == true
-            println("[PythonRuntime.iOS] Health check attempt $attempt: healthy=$isHealthy")
-
-            if (isHealthy) {
+        // Until something has answered it is waited for as long as the runtime's thread lives, up to ten minutes
+        // (FirstStart). An API that answers and is not ready keeps the older 60 reads.
+        var notReady = 0
+        val answer = ai.ciris.mobile.shared.backend.awaitFirstAnswer(
+            before = { pollStartupStatus() }, // the service lights, from the file, on each read
+            answers = {
+                spoke = false
+                val healthy = checkHealth().getOrNull() == true
+                if (!healthy && spoke) notReady++
+                healthy
+            },
+            ended = { hostEnded() ?: if (notReady >= 60) "Server not responding at $serverUrl after 60s" else null },
+        )
+        return when (answer) {
+            is ai.ciris.mobile.shared.backend.FirstAnswer.Answered -> {
                 pollStartupStatus() // Final poll
                 _serverStarted = true
-                _healthyOnFirstCheck = attempt == 0
-                println("[PythonRuntime.iOS] Server is healthy after $attempt attempts")
-                return Result.success(serverUrl)
+                _healthyOnFirstCheck = answer.attempt == 0
+                println("[PythonRuntime.iOS] Server is healthy after ${answer.attempt} attempts")
+                Result.success(serverUrl)
             }
-            kotlinx.coroutines.delay(1000)
+            is ai.ciris.mobile.shared.backend.FirstAnswer.Ended -> Result.failure(Exception(answer.why))
+            ai.ciris.mobile.shared.backend.FirstAnswer.Silent ->
+                Result.failure(Exception("Server not responding at $serverUrl after ${ai.ciris.mobile.shared.backend.FirstStart.LIMIT_SECONDS}s"))
         }
-
-        println("[PythonRuntime.iOS] Server did not become healthy after 60s")
-        return Result.failure(Exception("Server not responding at $serverUrl after 60s"))
     }
+
+    /** Did the last health check get an HTTP answer, whatever it said? */
+    private var spoke = false
+
+    /** The runtime is a thread of this app; Swift says when it has finished ([ai.ciris.mobile.shared.backend.IosBackendBridge]). */
+    override fun hostEnded(): String? =
+        if (ai.ciris.mobile.shared.backend.IosBackendBridge.hostLiveness() == ai.ciris.mobile.shared.backend.HostLiveness.DEAD) {
+            "CIRIS ended on this device"
+        } else {
+            null
+        }
 
     /**
      * One read of the node's one-time CLAIM PIN from its durable `<home>/claim_pin`
@@ -156,6 +172,7 @@ actual class PythonRuntime : PythonRuntimeProtocol {
 
                 val httpResponse = response as? NSHTTPURLResponse
                 val statusCode = httpResponse?.statusCode?.toInt() ?: -1
+                spoke = true
                 if (statusCode != 200 || data == null) {
                     println("[PythonRuntime.iOS] checkHealth HTTP $statusCode (data=${data != null})")
                     continuation.resume(Result.success(false))

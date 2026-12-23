@@ -94,6 +94,166 @@ class LocalDataWipeTest {
         assertTrue(home.listFiles()?.isEmpty() == true)
     }
 
+    // -- WHAT THE NODE'S OWN WIPE REMOVES (CIRISServer v0.7.6 Item::WIPE, CIRISClient#643) -------------------
+
+    private val nodeWipeDirs = listOf("databases", "archive", "audit_keys", ".secrets", ".ciris_keys")
+    private val nodeWipeFiles =
+        listOf("prior_mesh.json", "owner_last_confirmed.json", "calls_over.json", ".device_auth_session.json")
+
+    private fun populateNodeWipe() {
+        nodeWipeDirs.forEach { File(home, "$it/deep").mkdirs(); File(home, "$it/deep/f").writeText("theirs") }
+        nodeWipeFiles.forEach { File(home, it).writeText("{}") }
+    }
+
+    /** Names beside the removed ones that a person, or another program, put there. */
+    private fun populateNeighbours(): List<File> = listOf(
+        "databases.sqlite", "databases_mine/notes.db", "archive.zip", "archive-2019/tax.pdf", "my archive/letter.txt",
+        "prior_mesh.json.bak", "calls_over.json.old", "audit_keys.md", ".secrets.gpg", ".ciris_keys_backup/key",
+        "adapters/my_skill/skill.md", "photos/cat.jpg", "install.json",
+    ).map { File(home, it).apply { parentFile.mkdirs(); writeText("mine") } }
+
+    @Test
+    fun `removes every name the node's own wipe removes`() {
+        populateNodeWipe()
+        assertTrue(wipeGeneratedState(home, checkout = false))
+        (nodeWipeDirs + nodeWipeFiles).forEach { assertFalse(File(home, it).exists(), "left for the next person: $it") }
+    }
+
+    @Test
+    fun `a file or folder that only starts with one of the names survives, and so do imported skills`() {
+        populate()
+        populateNodeWipe()
+        val mine = populateNeighbours()
+        assertTrue(wipeGeneratedState(home, checkout = false))
+        mine.forEach { assertTrue(it.exists() && it.readText() == "mine", "deleted something it does not own: ${it.name}") }
+        assertTrue(File(home, "my_thesis.txt").exists())
+        assertTrue(File(home, "src/main.py").exists())
+        assertTrue(File(home, ".git/HEAD").exists())
+    }
+
+    @Test
+    fun `the same names one level down, or beside the home, are never reached`() {
+        val parent = Files.createTempDirectory("ciris-wipe-parent").toFile()
+        try {
+            val inner = File(parent, "ciris").apply { mkdirs() }
+            val beside = File(parent, "archive/old.txt").apply { parentFile.mkdirs(); writeText("mine") }
+            val below = File(inner, "work/databases/ledger.db").apply { parentFile.mkdirs(); writeText("mine") }
+            File(inner, "archive").mkdirs()
+            assertTrue(wipeGeneratedState(inner, checkout = false))
+            assertFalse(File(inner, "archive").exists())
+            assertTrue(beside.exists(), "deleted outside the home")
+            assertTrue(below.exists(), "deleted a folder of the person's by its name alone")
+        } finally {
+            parent.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `a symlink under one of the names goes and what it points at survives`() {
+        val volume = Files.createTempDirectory("ciris-wipe-volume").toFile()
+        try {
+            val kept = File(volume, "old-chats.db").apply { writeText("mine") }
+            val link = File(home, "archive").toPath()
+            Files.createSymbolicLink(link, volume.toPath())
+            assertTrue(wipeGeneratedState(home, checkout = false))
+            assertFalse(Files.exists(link, java.nio.file.LinkOption.NOFOLLOW_LINKS), "the link stayed")
+            assertTrue(kept.exists(), "walked through the link and erased its target")
+        } finally {
+            volume.deleteRecursively()
+        }
+    }
+
+    // -- A LINK INSIDE a removed folder. The check on the top-level name never sees it. -----------------------
+
+    @Test
+    fun `a link to a folder deep inside a removed one goes and its target's contents survive`() {
+        val outside = Files.createTempDirectory("ciris-wipe-outside").toFile()
+        try {
+            val kept = File(outside, "photos/cat.jpg").apply { parentFile.mkdirs(); writeText("mine") }
+            File(home, "archive/deep").mkdirs()
+            File(home, "archive/deep/old.db").writeText("theirs")
+            val link = File(home, "archive/deep/link").toPath()
+            Files.createSymbolicLink(link, outside.toPath())
+            assertTrue(wipeGeneratedState(home, checkout = false))
+            assertTrue(kept.exists() && kept.readText() == "mine", "walked through a link inside archive/ and erased what it points at")
+            assertFalse(Files.exists(link, java.nio.file.LinkOption.NOFOLLOW_LINKS), "the link stayed")
+            assertFalse(File(home, "archive").exists())
+        } finally {
+            outside.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `a link to a file and a link to nothing inside a removed folder go and the file survives`() {
+        val outside = Files.createTempDirectory("ciris-wipe-outside").toFile()
+        try {
+            val kept = File(outside, "ledger.db").apply { writeText("mine") }
+            File(home, "data").mkdirs()
+            Files.createSymbolicLink(File(home, "data/ledger.db").toPath(), kept.toPath())
+            Files.createSymbolicLink(File(home, "data/gone").toPath(), File(outside, "not-there").toPath())
+            assertTrue(wipeGeneratedState(home, checkout = false))
+            assertEquals("mine", kept.readText())
+            assertFalse(File(home, "data").exists())
+        } finally {
+            outside.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `in a checkout the node's names go and tracked source stays`() {
+        populate()
+        populateNodeWipe()
+        assertTrue(wipeGeneratedState(home, checkout = true))
+        assertTrue(File(home, "config/essential.yaml").exists())
+        assertTrue(File(home, "src/main.py").exists())
+        assertTrue(File(home, ".git/HEAD").exists())
+        (nodeWipeDirs + nodeWipeFiles).forEach { assertFalse(File(home, it).exists(), "left: $it") }
+    }
+
+    // -- THE APP'S OWN LOG is in `logs`: a line written during the erase must not put it back. -----------------
+
+    @Test
+    fun `a log line written while its folder is being removed does not fail the erase, and the log starts again after`() {
+        val logs = File(home, "logs")
+        val file = File(logs, "kmp_app.log")
+        KMPFileLogger.init(logs.path)
+        KMPFileLogger.log("INFO", "Test", "before")
+        assertTrue(file.readText().contains("before"))
+
+        val logged = mutableListOf<String>()
+        val whileLogging: (File) -> Unit = { f ->
+            f.listFiles()?.forEach { it.deleteRecursively() }
+            if (f.name == "logs") KMPFileLogger.log("INFO", "Test", "during").also { logged += f.name }
+            f.delete()
+            if (f.name == "logs") KMPFileLogger.log("INFO", "Test", "between the delete and the check")
+        }
+        assertTrue(wipeGeneratedState(home, checkout = false, attempts = 1, pauseMs = 1, remove = whileLogging))
+        assertEquals(listOf("logs"), logged, "the line was asked for in the middle of the erase")
+        assertFalse(logs.exists(), "a line put the log back")
+
+        KMPFileLogger.log("INFO", "Test", "after")
+        val now = file.readText()
+        assertTrue(now.contains("after"), "the log did not start again")
+        assertFalse(now.contains("before") || now.contains("during") || now.contains("between"), now)
+    }
+
+    @Test
+    fun `lines from other threads never fail an erase`() {
+        val logs = File(home, "logs")
+        KMPFileLogger.init(logs.path)
+        val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+        val writers = List(4) { n -> Thread { while (!stop.get()) KMPFileLogger.log("INFO", "Test", "writer $n") }.apply { start() } }
+        try {
+            repeat(50) {
+                // What is written after an erase is the next run's; only the erase's own answer is asked about.
+                assertTrue(wipeGeneratedState(home, checkout = false, attempts = 1, pauseMs = 1), "erase $it failed under a running log")
+            }
+        } finally {
+            stop.set(true)
+            writers.forEach { it.join() }
+        }
+    }
+
     // -- A HELD FILE (Windows) ------------------------------------------------
     //
     // On Windows an open handle makes a delete fail outright. The Linux test

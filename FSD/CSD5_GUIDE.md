@@ -240,6 +240,14 @@ screen, each with an `id`, a `primitive` and, unless it is always there, a
 | a confirmation | `ConfirmSheet` | `while:`, `shows:`, and what `confirm:` issues |
 | an image or video | `Media` | alt text and an AI-disclosure value (L10) |
 
+**A ConfirmSheet names three facts, in every branch.** `ConfirmFactsCountTest` (`client/shared/src/desktopTest/`,
+run by the `gradle` job) holds it: it reads every `ConfirmSheet(` in the client and fails where a
+branch has another number or the number cannot be proved from the source (`listOfNotNull`, `+`, a
+list handed in: write the arms out). Two sheets may name two, and the test says which and why:
+Stop everything, and the answer to a start over or an erase. The sheet does not enforce it at
+run time any more: given another number it draws what it has, logs the fault and still asks,
+because a check that threw closed the app under a person's press.
+
 Three rules that catch most first drafts:
 
 - **StateBlock guards must be exhaustive and exclusive.** Exactly one holds in

@@ -305,6 +305,9 @@ class CIRISApiClient internal constructor(
 
     override fun isNodeMode(): Boolean = clientMode?.isNode == true
 
+    /** False until the mode is probed: whether there is an AI assistant here is then not known, and not "yes". */
+    fun isModeKnown(): Boolean = clientMode != null
+
     /**
      * Short-circuit guard for AGENT-only cognitive endpoints. Returns true (and
      * logs a single quiet debug line) when the client is running against a bare
@@ -1525,6 +1528,15 @@ class CIRISApiClient internal constructor(
     /** A streamed upload fails only when nothing moves for this long. */
     private val UPLOAD_STALL_MS = 120_000L
 
+    /**
+     * How long `POST /v1/chat` waits. The node may itself wait 30 s inside it for the other person's keys, so at the
+     * general 30 s the app always gave up first and the reason never arrived (CIRISClient#646).
+     */
+    private val START_CHAT_TIMEOUT_MS = 90_000L
+
+    /** One attempt to reach a person, named in both sides' logs. The node reads it for tracing and nothing else. */
+    private val REQUEST_ID_HEADER = "x-ciris-request-id"
+
     /** How long add-device calls wait: past the node's own 30 s wait for an owner route. */
     private val ADD_DEVICE_TIMEOUT_MS = 45_000L
 
@@ -1769,8 +1781,16 @@ class CIRISApiClient internal constructor(
         canonicalOnly: Boolean? = null,
         trust: PeerTrustState? = null,
     ): FederationPeerListResponse {
+        // The filters are this app's, so every caller shares the one request (OpenReads) and filters its own copy.
+        var peers = openReads.join("GET /v1/federation/peers", LOCAL_NODE_URL, accessToken) { readFederationPeers() }
+        if (canonicalOnly == true) peers = peers.filter { it.canonical }
+        if (trust != null) peers = peers.filter { it.trust == trust }
+        return FederationPeerListResponse(peers = peers, total = peers.size)
+    }
+
+    private suspend fun readFederationPeers(): List<LocalPeerState> {
         val method = "listFederationPeers"
-        logDebug(method, "GET $LOCAL_NODE_URL/v1/federation/peers canonicalOnly=$canonicalOnly trust=${trust?.wire}")
+        logDebug(method, "GET $LOCAL_NODE_URL/v1/federation/peers")
         val client = federationHttpClient()
         return try {
             val response = client.get("$LOCAL_NODE_URL/v1/federation/peers") {
@@ -1779,12 +1799,7 @@ class CIRISApiClient internal constructor(
             if (!response.status.isSuccess()) {
                 throw RuntimeException("Federation peer list failed: ${response.status}")
             }
-            val decoded = decodeFederationEnvelope(response.bodyAsText(), FederationPeerListResponse.serializer())
-            // Node ignores the filter params — filter locally instead.
-            var peers = decoded.peers
-            if (canonicalOnly == true) peers = peers.filter { it.canonical }
-            if (trust != null) peers = peers.filter { it.trust == trust }
-            FederationPeerListResponse(peers = peers, total = peers.size)
+            decodeFederationEnvelope(response.bodyAsText(), FederationPeerListResponse.serializer()).peers
         } catch (e: Exception) {
             logException(method, e, "url=$LOCAL_NODE_URL")
             throw e
@@ -2188,8 +2203,12 @@ class CIRISApiClient internal constructor(
 
     /** `GET /v1/chat/{room}/files`: the room's file rows, live or not. */
     suspend fun listRoomFilesV62(roomId: String, nodeUrl: String): ai.ciris.mobile.shared.models.drive.V62RoomFiles =
-        getV62("listRoomFilesV62", "$nodeUrl/v1/chat/${roomId.encodeURLPathPart()}/files",
-            ai.ciris.mobile.shared.models.drive.V62RoomFiles.serializer())
+        // An open chat reads them with every quiet read, and again as it opens, sends or closes the files panel, which
+        // reads them too: one open at a time (OpenReads). Never one from before a flag, a reveal, an upload or a removal.
+        openReads.join("GET /v1/chat/$roomId/files", nodeUrl, accessToken) {
+            getV62("listRoomFilesV62", "$nodeUrl/v1/chat/${roomId.encodeURLPathPart()}/files",
+                ai.ciris.mobile.shared.models.drive.V62RoomFiles.serializer())
+        }
 
     /** `GET /v1/files/{row}` on 0.6: the row found in any room the person is in, with its bytes. */
     suspend fun readFileV62(attestationId: String, nodeUrl: String): ai.ciris.mobile.shared.models.drive.V62FileBytes =
@@ -2857,7 +2876,11 @@ class CIRISApiClient internal constructor(
     }
 
     /** `GET /v1/notes`: notes to self, newest last. */
-    suspend fun readNotes(nodeUrl: String): NoteListing {
+    suspend fun readNotes(nodeUrl: String): NoteListing =
+        // The Chats list, People's groups and Notes all ask this one: one open at a time (OpenReads).
+        openReads.join("GET /v1/notes", nodeUrl, accessToken) { fetchNotes(nodeUrl) }
+
+    private suspend fun fetchNotes(nodeUrl: String): NoteListing {
         val method = "readNotes"
         logInfo(method, "GET $nodeUrl/v1/notes")
         val client = federationHttpClient()
@@ -2986,19 +3009,25 @@ class CIRISApiClient internal constructor(
      * agent, which does not serve the 0.5.218 contact surface (CIRISAgent#1213)
      * — see [ai.ciris.mobile.shared.viewmodels.contactsNodeUrl].
      */
-    suspend fun addContact(keyId: String, nodeUrl: String = baseUrl): AddContactResponse {
+    suspend fun addContact(keyId: String, nodeUrl: String = baseUrl, requestId: String? = null, connectRequest: Boolean = false): AddContactResponse {
         val method = "addContact"
-        logInfo(method, "POST $nodeUrl/v1/contacts key_id=${keyId.take(16)}…")
+        // [keyId] can be a contact code: no part of it goes into a log.
+        logInfo(method, "POST $nodeUrl/v1/contacts request=${requestId ?: "none"}")
         val client = federationHttpClient()
         return try {
-            val body = buildJsonObject { put("key_id", keyId) }
+            val body = buildJsonObject {
+                put("key_id", keyId)
+                // Only where the node names the feature (Capability.CONTACTS_CONNECT_REQUEST): the caller asks.
+                if (connectRequest) put("connect_request", true)
+            }
             val response = client.post("$nodeUrl/v1/contacts") {
                 authHeader()?.let { header("Authorization", it) }
+                requestId?.let { header(REQUEST_ID_HEADER, it) }
                 contentType(ContentType.Application.Json)
                 setBody(body.toString())
             }
             val raw = response.bodyAsText()
-            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
+            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw, logBody = false)
             val decoded = jsonConfig.decodeFromString(AddContactResponse.serializer(), raw)
                 .copy(httpStatus = response.status.value)
             if (decoded.pending) {
@@ -3180,28 +3209,40 @@ class CIRISApiClient internal constructor(
      * whose messages cannot replicate to the other member is one nothing ever
      * leaves, so [addContact] is the prerequisite, not a nicety.
      */
-    suspend fun startChat(keyId: String, nodeUrl: String = LOCAL_NODE_URL): ChatCommunity {
+    suspend fun startChat(keyId: String, nodeUrl: String = LOCAL_NODE_URL, requestId: String? = null, connectRequest: Boolean = false): ChatCommunity {
         // The chat routes are the NODE's (`src/contacts_chat.rs`, CSD-091):
         // the caller names the node, never `baseUrl` (CIRISAgent#1213).
         val method = "startChat"
-        logInfo(method, "POST $nodeUrl/v1/chat key_id=${keyId.take(16)}…")
-        val client = federationHttpClient()
+        logInfo(method, "POST $nodeUrl/v1/chat request=${requestId ?: "none"}")
+        val client = federationHttpClient(START_CHAT_TIMEOUT_MS)
         return try {
-            val body = buildJsonObject { put("key_id", keyId) }
+            val body = buildJsonObject {
+                put("key_id", keyId)
+                // Only where the node names the feature (Capability.CONTACTS_CONNECT_REQUEST): the caller asks.
+                if (connectRequest) put("connect_request", true)
+            }
             val response = client.post("$nodeUrl/v1/chat") {
                 authHeader()?.let { header("Authorization", it) }
+                requestId?.let { header(REQUEST_ID_HEADER, it) }
                 contentType(ContentType.Application.Json)
                 setBody(body.toString())
             }
             val raw = response.bodyAsText()
-            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
+            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw, logBody = false)
             val decoded = jsonConfig.decodeFromString(ChatCommunity.serializer(), raw)
+            if (decoded.communityId.isBlank() && decoded.request == null) {
+                throw kotlinx.serialization.SerializationException("neither a room nor a request")
+            }
             logInfo(
                 method,
                 "community=${decoded.communityId.take(24)}… members=${decoded.memberKeyIds.size} " +
                     "fresh=${decoded.freshlyCreated} state=${decoded.state ?: "<none: pre-0.5.218>"}",
             )
             decoded
+        } catch (e: kotlinx.serialization.SerializationException) {
+            // The decoder's own message quotes the answer, which names both people's keys.
+            logError(method, "the answer could not be read request=${requestId ?: "none"}")
+            throw e
         } catch (e: Exception) {
             logException(method, e, "url=$nodeUrl")
             throw e
@@ -4333,7 +4374,11 @@ class CIRISApiClient internal constructor(
      * `delegates_to(user → node)` owner-binding objects in the graph (NOT a
      * client-side store). By construction the local node appears once self-claimed.
      */
-    suspend fun getOwnedNodes(nodeUrl: String = LOCAL_NODE_URL): OwnedNodesDto {
+    suspend fun getOwnedNodes(nodeUrl: String = LOCAL_NODE_URL): OwnedNodesDto =
+        // Ten screens ask who owns this device: one open at a time (OpenReads).
+        openReads.join("GET /v1/setup/owned-nodes", nodeUrl, accessToken) { readOwnedNodes(nodeUrl) }
+
+    private suspend fun readOwnedNodes(nodeUrl: String): OwnedNodesDto {
         val method = "getOwnedNodes"
         logDebug(method, "GET $nodeUrl/v1/setup/owned-nodes")
         val client = federationHttpClient()
@@ -4424,8 +4469,9 @@ class CIRISApiClient internal constructor(
      * @param localNodeUrl base URL of THIS device's local node (defaults to
      *        [LOCAL_NODE_URL]). NOT the target node — the local node reaches the
      *        target itself.
-     * @return the parsed [ClaimRemoteResponse]; on a non-2xx the method throws
-     *         after logging so callers can surface the node's message.
+     * @return the parsed [ClaimRemoteResponse]. A non-2xx is an answer and throws a
+     *         [NodeRefusal] with the node's `reason_id`, status, body and `Retry-After`
+     *         (CIRISClient#642); any other exception is no answer.
      */
     suspend fun claimRemote(
         nodeCode: String,
@@ -4478,11 +4524,10 @@ class CIRISApiClient internal constructor(
                 setBody(bodyText)
             }
             val raw = response.bodyAsText()
-            if (!response.status.isSuccess()) {
-                logException(method, RuntimeException("status=${response.status} body=${raw.take(300)}"), "localNodeUrl=$localNodeUrl")
-                throw RuntimeException("claim-remote failed: ${response.status}: ${raw.take(200)}")
-            }
+            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw, response.headers["Retry-After"])
             decodeFederationEnvelope(raw, ClaimRemoteResponse.serializer())
+        } catch (e: NodeRefusal) {
+            throw e
         } catch (e: Exception) {
             logException(method, e, "localNodeUrl=$localNodeUrl")
             throw e
@@ -10406,6 +10451,9 @@ class CIRISApiClient internal constructor(
             val verifyStatus = VerifyStatusResponse(
                 loaded = loaded,
                 version = (data["version"] as? JsonPrimitive)?.content,
+                verifyVersion = (data["verify_version"] as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotBlank() }?.content,
+                manifest = ai.ciris.mobile.shared.viewmodels.SoftwareManifest.parse(data["manifest"]),
+                agentManifest = ai.ciris.mobile.shared.viewmodels.SoftwareManifest.parse(data["agent_manifest"]),
                 agentVersion = (data["agent_version"] as? JsonPrimitive)?.content,
                 hardwareType = (data["hardware_type"] as? JsonPrimitive)?.content,
                 keyStatus = (data["key_status"] as? JsonPrimitive)?.content ?: "none",
@@ -10415,17 +10463,17 @@ class CIRISApiClient internal constructor(
                 diagnosticInfo = (data["diagnostic_info"] as? JsonPrimitive)?.content,
                 disclaimer = (data["disclaimer"] as? JsonPrimitive)?.content
                     ?: "CIRISVerify provides cryptographic attestation of agent identity.",
-                // Attestation level checks
-                dnsUsOk = (data["dns_us_ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
-                dnsEuOk = (data["dns_eu_ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
-                httpsUsOk = (data["https_us_ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
-                httpsEuOk = (data["https_eu_ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
-                binaryOk = (data["binary_ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
-                fileIntegrityOk = (data["file_integrity_ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
-                registryOk = (data["registry_ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
-                auditOk = (data["audit_ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
-                envOk = (data["env_ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
-                playIntegrityOk = (data["play_integrity_ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
+                // Attestation level checks: a check the answer does not carry stays null (not reported, never failed)
+                dnsUsOk = (data["dns_us_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
+                dnsEuOk = (data["dns_eu_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
+                httpsUsOk = (data["https_us_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
+                httpsEuOk = (data["https_eu_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
+                binaryOk = (data["binary_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
+                fileIntegrityOk = (data["file_integrity_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
+                registryOk = (data["registry_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
+                auditOk = (data["audit_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
+                envOk = (data["env_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
+                playIntegrityOk = (data["play_integrity_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
                 playIntegrityVerdict = (data["play_integrity_verdict"] as? JsonPrimitive)?.content,
                 maxLevel = (data["max_level"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 0,
                 levelPending = (data["level_pending"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
@@ -10458,6 +10506,8 @@ class CIRISApiClient internal constructor(
                 pythonIntegrityOk = (data["python_integrity_ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
                 pythonModulesChecked = (data["python_modules_checked"] as? JsonPrimitive)?.content?.toIntOrNull(),
                 pythonModulesPassed = (data["python_modules_passed"] as? JsonPrimitive)?.content?.toIntOrNull(),
+                pythonModulesFailed = (data["python_modules_failed"] as? JsonPrimitive)?.content?.toIntOrNull(),
+                pythonFailedModules = (data["python_failed_modules"] as? JsonObject)?.keys?.toList(),
                 pythonTotalHash = (data["python_total_hash"] as? JsonPrimitive)?.content,
                 pythonHashValid = (data["python_hash_valid"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
                 // v0.8.4: Detail lists for UI
@@ -10494,7 +10544,7 @@ class CIRISApiClient internal constructor(
                 // v0.9.7: Cache timestamp
                 cachedAt = (data["cached_at"] as? JsonPrimitive)?.content,
                 // v0.9.7: Unified module integrity (cross-validation)
-                moduleIntegrityOk = (data["module_integrity_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull() ?: false,
+                moduleIntegrityOk = (data["module_integrity_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
                 moduleIntegritySummary = (data["module_integrity_summary"] as? JsonObject)?.let { obj ->
                     obj.entries.associate { (k, v) -> k to ((v as? JsonPrimitive)?.content?.toIntOrNull() ?: 0) }
                 },
@@ -16447,6 +16497,8 @@ class CIRISApiClient internal constructor(
             logInfo(method, "Reset result: success=$dataSuccess, preserved=${apiResponse.data?.signingKeyPreserved}")
 
             ResetAccountResult(
+                reasonId = apiResponse.data?.reasonId,
+                places = apiResponse.data?.notRemovedPlaces?.map { it.id },
                 success = dataSuccess,
                 message = apiResponse.data?.message ?: apiResponse.message ?: "Unknown response",
                 signingKeyPreserved = apiResponse.data?.signingKeyPreserved ?: true,
@@ -16538,6 +16590,8 @@ class CIRISApiClient internal constructor(
             logWarn(method, "Wipe result: success=$dataSuccess, walletDestroyed=${apiResponse.data?.walletAccessDestroyed}")
 
             WipeSigningKeyResult(
+                reasonId = apiResponse.data?.reasonId,
+                places = apiResponse.data?.notRemovedPlaces?.map { it.id },
                 success = dataSuccess,
                 message = apiResponse.data?.message ?: apiResponse.message ?: "Unknown response",
                 walletAccessDestroyed = apiResponse.data?.walletAccessDestroyed ?: true,
@@ -17369,7 +17423,11 @@ class CIRISApiClient internal constructor(
     // delegate may read the inbox; only the owner's own session answers.
 
     /** `GET /v1/self/invites` — every live, unanswered invitation naming this node's owner. */
-    suspend fun listMyInvites(nodeUrl: String = LOCAL_NODE_URL): ai.ciris.mobile.shared.models.federation.InviteInbox {
+    suspend fun listMyInvites(nodeUrl: String = LOCAL_NODE_URL): ai.ciris.mobile.shared.models.federation.InviteInbox =
+        // People, its requests, the groups' inbox and every request to a person ask this one: one open at a time (OpenReads).
+        openReads.join("GET /v1/self/invites", nodeUrl, accessToken) { readMyInvites(nodeUrl) }
+
+    private suspend fun readMyInvites(nodeUrl: String): ai.ciris.mobile.shared.models.federation.InviteInbox {
         val raw = familyCall("listMyInvites", HttpMethod.Get, nodeUrl, "/v1/self/invites")
         return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.InviteInbox.serializer(), raw)
     }
@@ -17381,6 +17439,25 @@ class CIRISApiClient internal constructor(
             "/v1/self/invites/${proposalId.encodeURLPathPart()}/accept", buildJsonObject { },
         )
         return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.InviteAnswer.serializer(), raw)
+    }
+
+    /** `GET /v1/contacts/connect-requests`: the requests this node keeps, both directions. */
+    suspend fun listConnectRequests(nodeUrl: String = LOCAL_NODE_URL): List<ai.ciris.mobile.shared.models.federation.ConnectRequest> =
+        openReads.join("GET /v1/contacts/connect-requests", nodeUrl, accessToken) { readConnectRequests(nodeUrl) }
+
+    private suspend fun readConnectRequests(nodeUrl: String): List<ai.ciris.mobile.shared.models.federation.ConnectRequest> {
+        val raw = familyCall("listConnectRequests", HttpMethod.Get, nodeUrl, "/v1/contacts/connect-requests")
+        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.ConnectRequestList.serializer(), raw).requests
+    }
+
+    /** `POST /v1/contacts/connect-requests/{request_id}/try`: try now, before the node's own next try. */
+    suspend fun tryConnectRequest(requestId: String, nodeUrl: String = LOCAL_NODE_URL) {
+        familyCall("tryConnectRequest", HttpMethod.Post, nodeUrl, "/v1/contacts/connect-requests/${requestId.encodeURLPathPart()}/try", buildJsonObject { })
+    }
+
+    /** `DELETE /v1/contacts/connect-requests/{request_id}`: the node stops trying. What a mail node already has is not called back. */
+    suspend fun cancelConnectRequest(requestId: String, nodeUrl: String = LOCAL_NODE_URL) {
+        familyCall("cancelConnectRequest", HttpMethod.Delete, nodeUrl, "/v1/contacts/connect-requests/${requestId.encodeURLPathPart()}")
     }
 
     /** `POST /v1/self/invites/{proposal_id}/decline` — final: joining later takes a new invitation. */
@@ -17475,7 +17552,10 @@ class CIRISApiClient internal constructor(
     // (`POST /v1/contacts`), so it is not repeated here.
 
     /** `GET /v1/contacts/requests` — who added this owner and has not been added back, and who was ignored. */
-    suspend fun listContactRequests(nodeUrl: String = LOCAL_NODE_URL): ai.ciris.mobile.shared.models.federation.ContactRequestList {
+    suspend fun listContactRequests(nodeUrl: String = LOCAL_NODE_URL): ai.ciris.mobile.shared.models.federation.ContactRequestList =
+        openReads.join("GET /v1/contacts/requests", nodeUrl, accessToken) { readContactRequests(nodeUrl) }
+
+    private suspend fun readContactRequests(nodeUrl: String): ai.ciris.mobile.shared.models.federation.ContactRequestList {
         val raw = familyCall("listContactRequests", HttpMethod.Get, nodeUrl, "/v1/contacts/requests")
         return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.ContactRequestList.serializer(), raw)
     }
@@ -17630,6 +17710,28 @@ class CIRISApiClient internal constructor(
     }
     // ===== end: Data (CSD-039) erasure and receipts =====
 
+    // ─── The router switch (CSD-150) ─────────────────────────────────────────
+
+    /** `GET {nodeUrl}/v1/self/network/port-mapping`, the owner's: see [ai.ciris.mobile.shared.models.PortMapping]. */
+    suspend fun getPortMapping(nodeUrl: String): ai.ciris.mobile.shared.models.PortMapping {
+        val url = "$nodeUrl/v1/self/network/port-mapping"
+        val raw = communityCall("getPortMapping", url) { it.get(url) { authHeader()?.let { h -> header("Authorization", h) } } }
+        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.PortMapping.serializer(), raw)
+    }
+
+    /** `PUT {nodeUrl}/v1/self/network/port-mapping {"enabled"}`: stores the owner's answer, and answers as the read does. */
+    suspend fun putPortMapping(enabled: Boolean, nodeUrl: String): ai.ciris.mobile.shared.models.PortMapping {
+        val url = "$nodeUrl/v1/self/network/port-mapping"
+        val raw = communityCall("putPortMapping", url) {
+            it.put(url) {
+                authHeader()?.let { h -> header("Authorization", h) }
+                contentType(ContentType.Application.Json)
+                setBody("{\"enabled\":$enabled}")
+            }
+        }
+        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.PortMapping.serializer(), raw)
+    }
+
     // ─── Communities and affiliations (CSD-102, CSD-103) ─────────────────────
     //
     // CIRISServer `src/communities.rs` (0.5.216): N-member rooms at the
@@ -17704,7 +17806,11 @@ class CIRISApiClient internal constructor(
     suspend fun getCommunity(
         communityId: String,
         nodeUrl: String = LOCAL_NODE_URL,
-    ): ai.ciris.mobile.shared.models.federation.CommunityRoom {
+    ): ai.ciris.mobile.shared.models.federation.CommunityRoom =
+        // An open chat and its group's page ask for the same room: one open at a time (OpenReads).
+        openReads.join("GET /v1/communities/$communityId", nodeUrl, accessToken) { readCommunity(communityId, nodeUrl) }
+
+    private suspend fun readCommunity(communityId: String, nodeUrl: String): ai.ciris.mobile.shared.models.federation.CommunityRoom {
         val method = "getCommunity"
         val url = "$nodeUrl/v1/communities/${communityId.encodeURLPathPart()}"
         logInfo(method, "GET $url")
@@ -19104,6 +19210,10 @@ data class CapacityData(
 
 // ===== Data Management API Models =====
 
+/** One place `data.not_removed_places` names as still on the device (CIRISServer 0.7.7). */
+@Serializable
+data class NotRemovedPlace(val id: String = "")
+
 /**
  * Result of reset account operation (preserves signing key).
  */
@@ -19121,6 +19231,8 @@ data class ResetAccountResult(
     val finishesOnRestart: Boolean = false,
     /** The node answered 2xx: a [success] false here is its word that the reset did not complete, not a refusal. */
     val answered: Boolean = false,
+    /** `data.not_removed_places` ids (CIRISServer 0.7.7): null when the node does not send the member, which is not "none". */
+    val places: List<String>? = null,
 )
 
 /**
@@ -19143,6 +19255,10 @@ data class ResetAccountApiData(
     val notRemoved: List<String>? = null,
     @SerialName("finishes_on_restart")
     val finishesOnRestart: Boolean? = null,
+    @SerialName("reason_id")
+    val reasonId: String? = null,
+    @SerialName("not_removed_places")
+    val notRemovedPlaces: List<NotRemovedPlace>? = null,
 )
 
 /**
@@ -19163,6 +19279,8 @@ data class WipeSigningKeyResult(
     val finishesOnRestart: Boolean = false,
     /** The node answered 2xx: a [success] false here is its word that the wipe did not complete, not a refusal. */
     val answered: Boolean = false,
+    /** `data.not_removed_places` ids (CIRISServer 0.7.7): null when the node does not send the member, which is not "none". */
+    val places: List<String>? = null,
 )
 
 /**
@@ -19186,6 +19304,10 @@ data class WipeSigningKeyApiData(
     val notRemoved: List<String>? = null,
     @SerialName("finishes_on_restart")
     val finishesOnRestart: Boolean? = null,
+    @SerialName("reason_id")
+    val reasonId: String? = null,
+    @SerialName("not_removed_places")
+    val notRemovedPlaces: List<NotRemovedPlace>? = null,
 )
 
 // ===== Location Search API Models =====

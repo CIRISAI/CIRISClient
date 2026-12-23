@@ -134,15 +134,16 @@ fun LoginScreen(
     // What an account this node has never seen would get if it signed in now,
     // from GET /v1/auth/signin-state (CSD-081). Null = the node did not say.
     newIdentityOutcome: ai.ciris.mobile.shared.models.NewIdentityOutcome? = null,
+    // Asked when the confirm of Erase everything opens (CSD-081): this device's own node, no session.
+    readHalted: suspend () -> Boolean = { false },
     modifier: Modifier = Modifier
 ) {
     var marketingOptIn by remember { mutableStateOf(false) }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showLoginForm by remember { mutableStateOf(showLocalLoginForm) }
-    // 2.9.3 — confirmation gate for the always-on Reset device link in
-    // the Login footer (see #794 Bug C). Reset device wipes user state +
-    // re-runs setup; we don't want a stray tap to do that silently.
+    // The confirm before Erase everything (CSD-039 section 1.1, CIRISClient#643), for the footer link and for the
+    // recovery card alike: it takes the device's key too, so no press starts it at once.
     var showResetConfirm by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
 
@@ -360,7 +361,7 @@ fun LoginScreen(
                         ObserverBlockedRecoveryCard(
                             ownerHint = ownerHint,
                             onChooseDifferentAccount = onChooseDifferentAccount,
-                            onResetSetup = onResetSetup,
+                            onEraseEverything = { showResetConfirm = true },
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                     } else if (errorMessage != null) {
@@ -573,8 +574,8 @@ fun LoginScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Privacy link + 2.9.3 always-on Reset device escape hatch.
-                    // The Reset device button was previously only inside the
+                    // Privacy link + 2.9.3 always-on Erase everything escape hatch.
+                    // The button was previously only inside the
                     // ObserverBlockedRecoveryCard, which doesn't render on a
                     // bugged install (#794). Putting it in the footer means
                     // there's an always-reachable recovery affordance for any
@@ -604,14 +605,14 @@ fun LoginScreen(
                                 }
                         )
                         Text(
-                            text = localizedString("mobile.login_reset_device"),
+                            text = localizedString("mobile.data_erase_all"),
                             color = LoginColors.White.copy(alpha = 0.55f),
                             fontSize = 12.sp,
                             modifier = Modifier
                                 .clickable {
                                     PlatformLogger.i(
                                         "LoginScreen",
-                                        "[ResetDevice] Reset device link clicked from Login footer"
+                                        "[EraseEverything] link clicked from Login footer"
                                     )
                                     showResetConfirm = true
                                 }
@@ -625,6 +626,18 @@ fun LoginScreen(
                             }
                         )
                     }
+
+                    // Only Erase everything is here. Start over would leave the owner's key on the device for someone
+                    // who has not proved who they are, so it is on the Data page, behind the sign-in; said here.
+                    val startOverHint = localizedString("mobile.login_start_over_hint")
+                    Text(
+                        text = startOverHint,
+                        color = LoginColors.White.copy(alpha = 0.7f),
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.width(280.dp).padding(top = 8.dp).testable("txt_login_start_over_hint", startOverHint),
+                    )
 
                     // Log export lives in the footer, NOT behind an error branch.
                     //
@@ -668,50 +681,59 @@ fun LoginScreen(
                 )
             }
 
-            // 2.9.3 — confirmation dialog for the always-on Reset device
-            // link. Reset device is destructive (wipes user state, returns
-            // to setup wizard); we never want it triggered without an
-            // explicit confirmation.
             if (showResetConfirm) {
-                AlertDialog(
-                    onDismissRequest = { showResetConfirm = false },
-                    title = {
-                        Text(localizedString("mobile.login_reset_device_confirm_title"))
+                EraseEverythingDialog(
+                    // Android and iOS delete the whole CIRIS home, imported skills with it. A computer keeps them.
+                    skillsStay = isDesktopMode,
+                    onConfirm = {
+                        showResetConfirm = false
+                        onResetSetup()
                     },
-                    text = {
-                        Text(localizedString("mobile.login_reset_device_confirm_body"))
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                showResetConfirm = false
-                                onResetSetup()
-                            },
-                            // Same reason as the link above: TextButton handles
-                            // its own click, so the test server needs a registered
-                            // handler or the reset flow stays undrivable.
-                            modifier = Modifier.testableWithHandler("btn_reset_device_confirm") {
-                                showResetConfirm = false
-                                onResetSetup()
-                            },
-                        ) {
-                            Text(localizedString("mobile.login_reset_device"))
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(
-                            onClick = { showResetConfirm = false },
-                            modifier = Modifier.testableWithHandler("btn_reset_device_cancel") {
-                                showResetConfirm = false
-                            },
-                        ) {
-                            Text(localizedString("mobile.login_reset_device_cancel"))
-                        }
-                    },
+                    onDismiss = { showResetConfirm = false },
+                    readHalted = readHalted,
                 )
             }
         }
     }
+}
+
+/** Erase everything, from the sign-in screen: what goes (the key too), what stays, and that it can't be undone. */
+@Composable
+internal fun EraseEverythingDialog(
+    skillsStay: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    /** Is a halt in force on this device? An erase keeps its records, so it is said, and only then. */
+    readHalted: suspend () -> Boolean = { false },
+) {
+    val halted by androidx.compose.runtime.produceState(false) { value = readHalted() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            val title = localizedString("mobile.data_erase_all_confirm")
+            Text(title, modifier = Modifier.testable("txt_erase_dialog_title", title))
+        },
+        text = {
+            val said = listOfNotNull(
+                if (skillsStay) localizedString("mobile.data_imported_skills_stay") else null,
+                localizedString("mobile.login_erase_all_body"),
+            ).joinToString(" ") + if (halted) "\n\n" + localizedString("mobile.constitutional_halt_active") else ""
+            Column(Modifier.testableVerticalScroll(name = "erase_dialog")) {
+                Text(said, modifier = Modifier.testable("txt_erase_dialog_body", said))
+            }
+        },
+        confirmButton = {
+            // testableWithHandler: TextButton handles its own click, so the test server needs a registered handler.
+            TextButton(onClick = onConfirm, modifier = Modifier.testableWithHandler("btn_reset_device_confirm") { onConfirm() }) {
+                Text(localizedString("mobile.data_erase_all"), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.testableWithHandler("btn_reset_device_cancel") { onDismiss() }) {
+                Text(localizedString("mobile.confirm_cancel"))
+            }
+        },
+    )
 }
 
 /**
@@ -974,7 +996,7 @@ private fun ConnectionStatusBadge(
 //   2) ObserverBlockedRecoveryCard — full recovery card shown after a
 //      sign-in attempt failed with 403 auth_personal_install_observer_-
 //      blocked. Pairs the hint with primary "Choose different account"
-//      and secondary "Reset device" buttons.
+//      and secondary "Erase everything" buttons.
 //
 // Privacy: every field rendered here was returned by the server's
 // /v1/auth/owner-hint endpoint, which only ever serialises a masked
@@ -1006,7 +1028,8 @@ private fun ObserverBlockedRecoveryCard(
     // login_wrong_account_body_generic when hint is unavailable.
     ownerHint: ai.ciris.mobile.shared.models.OwnerHint?,
     onChooseDifferentAccount: () -> Unit,
-    onResetSetup: () -> Unit,
+    /** Opens the same confirm as the footer link; never erases at once. */
+    onEraseEverything: () -> Unit,
 ) {
     val title = localizedString("mobile.login_wrong_account_title")
     val ownerString = if (ownerHint != null) {
@@ -1016,9 +1039,9 @@ private fun ObserverBlockedRecoveryCard(
     } else {
         localizedString("mobile.login_wrong_account_body_generic")
     }
-    val body = localizedString("mobile.login_wrong_account_body", "owner", ownerString)
+    val body = localizedString("mobile.login_wrong_account_ways_out", "owner", ownerString)
     val chooseAccountLabel = localizedString("mobile.login_choose_different_account")
-    val resetLabel = localizedString("mobile.login_reset_device")
+    val eraseLabel = localizedString("mobile.data_erase_all")
 
     Surface(
         color = LoginColors.White.copy(alpha = 0.10f),
@@ -1065,7 +1088,7 @@ private fun ObserverBlockedRecoveryCard(
             }
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedButton(
-                onClick = onResetSetup,
+                onClick = onEraseEverything,
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = LoginColors.White,
                 ),
@@ -1077,10 +1100,10 @@ private fun ObserverBlockedRecoveryCard(
                     .fillMaxWidth()
                     .height(40.dp)
                     .testableClickable("btn_reset_setup") {
-                        onResetSetup()
+                        onEraseEverything()
                     },
             ) {
-                Text(text = resetLabel, fontSize = 13.sp)
+                Text(text = eraseLabel, fontSize = 13.sp)
             }
         }
     }

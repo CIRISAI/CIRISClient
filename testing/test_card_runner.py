@@ -296,6 +296,42 @@ class Driver(_DriverBase):
         self.assertTrue(any(h["result"] == "unreadable" for h in holds))
 
 
+class RouterQuestionAfterSetup(_DriverBase):
+    """A 0.7.7 desktop's node says to ask about the router after Apply (CSD-150), over the shell a plain first run ends on
+    (`ends_on: btn_stop_everything`). The plain `new_id` run failed there on a real node, 3 of 3."""
+
+    def end_of_new_id(self, asks: bool, driver=None) -> tuple:
+        from types import SimpleNamespace  # noqa: PLC0415
+        from ciris_harness import first_run as fr  # noqa: PLC0415
+        from testing.gate import host_adapters  # noqa: PLC0415
+        app = FakeApp(J, "CSD-083", {"mode": "node"}, asks_router=asks)
+        srv = serve(app)
+        self.servers.append(srv)
+        url = f"http://127.0.0.1:{srv.server_address[1]}"
+        drv = (driver or host_adapters.screen)(url)      # the host's own `screen` part: what every engine command drives
+        t = cp.plan(J, "new_id", texts=TEXTS, context={"mode": "node"})
+        dr.DeviceDriver(drv, timeout=2.0, texts=TEXTS).run(t.steps)
+        rec = SimpleNamespace(doc={})
+        fr._land(J, "new_id", drv, SimpleNamespace(timeout=3.0), rec, None)
+        return app, rec.doc["ends_on"]
+
+    def test_the_plain_first_run_answers_not_now_and_lands_on_the_shell(self) -> None:
+        app, ended = self.end_of_new_id(asks=True)
+        self.assertTrue(ended["drawn"])
+        self.assertEqual([c for c in app.clicked if "direct_connect" in c], ["btn_direct_connect_not_now"])
+
+    def test_with_no_question_nothing_of_it_is_pressed(self) -> None:
+        app, ended = self.end_of_new_id(asks=False)
+        self.assertTrue(ended["drawn"])
+        self.assertEqual([c for c in app.clicked if "direct_connect" in c], [])
+
+    def test_a_driver_that_does_not_answer_it_is_the_failure_that_was_seen(self) -> None:
+        def silent(url):
+            return TestAutomationServer(base_url=url, answers_router_question=False)
+        with self.assertRaisesRegex(dr.DriveFailure, "btn_stop_everything"):
+            self.end_of_new_id(asks=True, driver=silent)
+
+
 class PlantedDriver(_DriverBase):
     def test_a_claim_that_landed_where_the_card_says_refused_goes_red(self) -> None:
         # The run plans a refused claim (finish without it); the app's node says yes instead, so Apply keeps running

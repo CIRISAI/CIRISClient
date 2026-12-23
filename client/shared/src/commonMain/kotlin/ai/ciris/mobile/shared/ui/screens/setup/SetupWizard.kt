@@ -9,7 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,10 +40,26 @@ fun SetupWizard(
     openBrowser: (String) -> Boolean = { ai.ciris.mobile.shared.platform.openUrlInBrowser(it) },
 ) {
     val s by viewModel.state.collectAsState()
-    val env = remember(viewModel, sources, providerSignIn, onFinished, onOwnerSignIn) {
-        SetupEnv(viewModel, sources, providerSignIn, claimPin, nodeCode, onFinished, onOwnerSignIn, openBrowser)
+    // Apply is done. Where this device's node says to, one question is put before the app opens (CSD-150, [RouterStep]).
+    val question = remember(sources) {
+        sources.portMapping?.let { read -> sources.putPortMapping?.let { write -> ai.ciris.mobile.shared.ui.shell.DirectConnect(read, write) } }
+    }
+    var applied by remember { mutableStateOf<OwnerSession?>(null) }
+    var asking by remember { mutableStateOf(false) }
+    val finish: (OwnerSession?) -> Unit = remember(question, onFinished) {
+        { session ->
+            // With no owner session nothing can be asked or stored. A second press of Open changes nothing.
+            if (applied == null) { if (session == null || question == null) onFinished(session) else applied = session }
+        }
+    }
+    applied?.let { session ->
+        LaunchedEffect(session) { if (question != null && routerQuestionDue(question)) asking = true else onFinished(session) }
+    }
+    val env = remember(viewModel, sources, providerSignIn, finish, onOwnerSignIn) {
+        SetupEnv(viewModel, sources, providerSignIn, claimPin, nodeCode, finish, onOwnerSignIn, openBrowser)
     }
     LaunchedEffect(viewModel) {
+        viewModel.loadPreviousName()
         viewModel.probeAddDevice()
         // Read where a provider could be offered: the native control, or (no native control) a held browser sign-in.
         if (!s.build.nativeProviderSignIn || providerSignIn != null) viewModel.loadSigninState()
@@ -56,7 +74,7 @@ fun SetupWizard(
     // iPhone its headings were drawn under the clock and the island (CIRISAgent run 50667551922, ios stills
     // you_step, agent_step; client 0.6.17). Zero on a desktop.
     Box(modifier.fillMaxSize().statusBarsPadding()) {
-        when (s.step) {
+        if (asking && question != null) RouterStep(s, question) { applied?.let(onFinished) } else when (s.step) {
             WizardStep.YOU -> YouStep(s, env)
             WizardStep.SECURE -> SecureStep(s, env)
             WizardStep.PRIVATE -> PrivateStep(s, env)

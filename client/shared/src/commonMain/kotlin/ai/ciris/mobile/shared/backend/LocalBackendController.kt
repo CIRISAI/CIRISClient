@@ -33,6 +33,12 @@ interface LocalBackendController {
     val canRevive: Boolean
 
     /**
+     * Is there a backend on this device that may still be starting, so that silence before its first answer is "not
+     * yet" ([FirstStart])? Also where somebody else starts it and this app may not: it waits, and reports.
+     */
+    val waitsForFirstAnswer: Boolean get() = canRevive
+
+    /**
      * Cheap, local, non-networked: is the host still there?
      *
      * This is what makes a 30-second thaw budget safe. Without it the only way
@@ -53,6 +59,12 @@ interface LocalBackendController {
      */
     suspend fun revive(): Result<Unit>
 }
+
+/**
+ * A node already runs in this home and this app cannot use it. Not a crash: starting one again gives the same answer,
+ * so [BackendSupervisor] stops here and leaves the next try to a person.
+ */
+class HomeInUseException(message: String) : RuntimeException(message)
 
 /**
  * The honest controller for a platform with no local backend, and for any

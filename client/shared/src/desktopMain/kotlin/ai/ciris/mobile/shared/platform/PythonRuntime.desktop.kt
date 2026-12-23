@@ -10,10 +10,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import ai.ciris.mobile.shared.models.capability.BackendOwnership
 import java.io.BufferedReader
-import kotlinx.coroutines.runBlocking
+
+/** `ciris-server` ends with this when another process holds its home (CIRISServer 0.7.7). */
+private const val HOME_HELD_EXIT = 75
 
 /** How many of the backend's last console lines are kept for [PythonRuntime.recentOutput]. */
 private const val RECENT_OUTPUT_LINES = 12
@@ -45,7 +50,16 @@ private const val RECENT_OUTPUT_LINES = 12
  *
  * The server URL can be overridden via the CIRIS_API_URL environment variable.
  */
-actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
+actual class PythonRuntime internal constructor(
+    /** This process's environment; a test gives its own. */
+    private val env: (String) -> String?,
+    /** The ports that must be free before a start; null is [backendPorts]'s own rule. */
+    private val portsToFree: List<Int>?,
+    /** How long a start may be silent, and another process in this home waited for ([FirstStart]); a test gives less. */
+    private val firstStartMs: Long = ai.ciris.mobile.shared.backend.FirstStart.LIMIT_MS,
+) : PythonRuntimeProtocol {
+    actual constructor() : this({ System.getenv(it) }, null)
+
     private var _serverUrl: String = run {
         // CIRIS_API_URL names an agent; with none, a CIRIS_NODE_URL the launcher or a test named IS the
         // backend this runtime attaches to. Probing only :4243 here launched a second ciris-server in the
@@ -53,7 +67,7 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
         // against two loopback nodes, 2026-12-10).
         // ONE BASE, THE NODE (CIRISServer#1041; server 0.7.4): CIRIS_NODE_URL first, and an address on
         // the AI assistant's :8080 becomes its node on the same host. Nothing is asked of :8080.
-        val envUrl = ai.ciris.mobile.shared.platform.NodeRoutes.baseFromEnv { System.getenv(it) }
+        val envUrl = ai.ciris.mobile.shared.platform.NodeRoutes.baseFromEnv(env)
         println("[PythonRuntime.desktop] backend URL (CIRIS_NODE_URL as the node; CIRIS_API_URL not read): $envUrl")
         // NODE VENDOR DRIFT #15 (restored after the 2.9.28 re-vendor dropped it):
         // default to the ciris-server read API — node base :4242 → API :4243.
@@ -64,12 +78,22 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
     /**
      * An AI assistant was named (the launcher sets its :8080): its node is the assistant's to start
      * and stop. This runtime attaches to it and waits for it; it never launches a node beside it,
-     * which would be a second node in the same home.
+     * which would be a second node in the same home. The launcher gives two addresses, the assistant's and
+     * its node's; two different ones say the same whatever ports they have. From CIRISAgent 3.1.1 it says so
+     * outright: `CIRIS_BACKEND_BY_LAUNCHER=1`.
      */
-    private val assistantInstall: Boolean =
+    val backendByLauncher: Boolean = env("CIRIS_BACKEND_BY_LAUNCHER")?.trim() == "1" || twoAddressesGiven() ||
         listOf("CIRIS_NODE_URL", "CIRIS_API_URL").any { name ->
-            System.getenv(name)?.let { ai.ciris.mobile.shared.platform.NodeRoutes.namesAssistant(it) } == true
+            env(name)?.let { ai.ciris.mobile.shared.platform.NodeRoutes.namesAssistant(it) } == true
         }
+
+    private fun twoAddressesGiven(): Boolean {
+        fun port(name: String) = env(name)?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() }?.substringAfterLast(':')
+        val assistant = port("CIRIS_API_URL") ?: return false
+        val node = port("CIRIS_NODE_URL") ?: return false
+        return assistant != node
+    }
+
     private var _initialized = false
     private var _serverStarted = false
     @Volatile
@@ -84,7 +108,110 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
         get() = synchronized(_recentOutput) { _recentOutput.toList() }
 
     // Server process we launched (null if server was already running)
+    @Volatile
     private var _serverProcess: Process? = null
+
+    /** The process id of the node this app started and will stop, or null when it started none. */
+    internal val startedPid: Long? get() = _serverProcess?.pid()
+
+    // ── ONE OWNER OF THE START (CIRISClient#643) ──
+    // The supervisor's revive and the startup screen's retry each looked, found nothing on the port, and each started
+    // a node in the same home in the same second. One start runs at a time; whoever asks meanwhile waits for it and
+    // gets its result. A stop makes the start before it void ([stops]): it may still be waiting for a port, and it
+    // must not start a node after somebody stopped CIRIS.
+    private val startLock = Any()
+    private val startScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private var underWay: Deferred<Result<String>>? = null
+    private var underWayStop = 0
+    private var stops = 0
+    private var closing = false
+
+    /** The start whose node is still to give its first answer; while it stands, that node is waited for, not started again. */
+    @Volatile
+    private var firstAnswerDue = false
+
+    /** Did the last start end with no node running? The supervisor may act on that at once. */
+    @Volatile
+    private var startFailed = false
+
+    /**
+     * What this app knows of the node it started: running, ended, or nothing (it started none, or attached to one).
+     * The process is the evidence; "started" was a flag of ours.
+     */
+    fun hostLiveness(): ai.ciris.mobile.shared.backend.HostLiveness = synchronized(startLock) {
+        val p = _serverProcess
+        when {
+            p?.isAlive == true -> ai.ciris.mobile.shared.backend.HostLiveness.ALIVE
+            underWay?.isActive == true -> ai.ciris.mobile.shared.backend.HostLiveness.ALIVE
+            p != null || startFailed -> ai.ciris.mobile.shared.backend.HostLiveness.DEAD
+            else -> ai.ciris.mobile.shared.backend.HostLiveness.UNKNOWN
+        }
+    }
+
+    override fun hostEnded(): String? = endedWhy()
+
+    private fun endedWhy(): String? = synchronized(startLock) {
+        val p = _serverProcess ?: return@synchronized null
+        if (p.isAlive) return@synchronized null
+        "CIRIS ended with ${p.exitValue()} while it was starting." +
+            recentOutput.takeLast(4).joinToString("\n", prefix = "\n").trimEnd()
+    }
+
+    private suspend fun oneStart(what: String, start: suspend (stop: Int) -> String): Result<String> {
+        val run = synchronized(startLock) {
+            underWay?.takeIf { it.isActive && underWayStop == stops }?.also {
+                println("[PythonRuntime.desktop] $what: a start is already under way — waiting for it")
+            } ?: run {
+                val stop = stops
+                underWayStop = stop
+                startScope.async {
+                    runCatching { start(stop) }.also { startFailed = it.isFailure && _serverProcess?.isAlive != true }
+                }.also { underWay = it }
+            }
+        }
+        return run.await()
+    }
+
+    /**
+     * The node this app started ended at once because another holds the home (CIRISServer 0.7.7: a lock on the home,
+     * exit [HOME_HELD_EXIT], no port touched). Nodes up to 0.7.6 have no lock and never end this way.
+     */
+    private fun refusedForHeldHome(): Boolean = synchronized(startLock) {
+        val p = _serverProcess ?: return@synchronized false
+        if (p.isAlive || p.exitValue() != HOME_HELD_EXIT) return@synchronized false
+        _serverProcess = null
+        _ownership = BackendOwnership.ATTACHED
+        true
+    }
+
+    /**
+     * Is what answers at [serverUrl] the node of THIS home? A serving node writes `<home>/data/serving.json` with the
+     * `instance_id` it makes at each start, and answers the same id in `/health`. The same id in both is that node; a
+     * file that is not there yet, a node that does not say, or another id is not known to be it, and is not used.
+     */
+    private suspend fun answersForThisHome(): Boolean {
+        val here = runCatching { instanceIdIn(java.io.File(nodeHomeDir(), "data/serving.json").readText()) }.getOrNull()
+        val there = runCatching { instanceIdIn(httpClient.get("$serverUrl/health").bodyAsText()) }.getOrNull()
+        val same = here != null && here == there
+        println("[PythonRuntime.desktop] the home's node is ${here ?: "not named yet"}, the one answering is ${there ?: "not named"}: ${if (same) "it is this home's" else "not used"}")
+        return same
+    }
+
+    /** Who has this home open, or holds a port a node here needs; null when a start may go on. */
+    private fun homeHeldBy(): String? =
+        HomeHolder.of(nodeHomeDir())
+            ?: backendPorts().filter { !PortRelease.isFree(it) }.takeIf { it.isNotEmpty() }
+                ?.let { "another process, on port ${it.joinToString()}," }
+
+    private fun instanceIdIn(json: String): String? =
+        Regex("\"instance_id\"\\s*:\\s*\"([^\"]+)\"").find(json)?.groupValues?.get(1)
+
+    /** Is the start that began at [stop] still wanted? */
+    private fun stillWanted(stop: Int) {
+        synchronized(startLock) {
+            check(!closing && stop == stops) { "CIRIS was stopped while it was starting" }
+        }
+    }
 
     // THE FACT THE COMMENT ABOVE ENCODES AS A NULL. "null if server was already
     // running" is also null when nothing is running and null after we stopped
@@ -123,7 +250,18 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
         _initialized = true
     }
 
-    actual override suspend fun startServer(): Result<String> = runCatching {
+    actual override suspend fun startServer(): Result<String> = oneStart("startServer()") { startOnce(it) }
+
+    /** The supervisor's restart: stop the node this app started, then start it. Joins a start already under way. */
+    suspend fun reviveServer(): Result<String> = oneStart("reviveServer()") { stop ->
+        if (ai.ciris.mobile.shared.backend.BackendHold.active()) error("a restart someone asked for is under way")
+        _serverStarted = false
+        // A node that has not given its first answer is not stopped here: it may be changing its store (FirstStart).
+        if (!(firstAnswerDue && _serverProcess?.isAlive == true)) _serverProcess?.let { stopProcess(it) }
+        startOnce(stop)
+    }
+
+    private suspend fun startOnce(stop: Int): String {
         println("[PythonRuntime.desktop] startServer() called, checking for server at $serverUrl")
 
         // Check if server is already running and in a usable state
@@ -132,49 +270,75 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
         when (existingServerState) {
             ExistingServerState.PRESENT -> {
                 println("[PythonRuntime.desktop] A backend is already serving $serverUrl — attaching to it")
-                _ownership = BackendOwnership.ATTACHED
+                // Its first answer after a long start is still our own node's.
+                if (!(firstAnswerDue && _serverProcess?.isAlive == true)) _ownership = BackendOwnership.ATTACHED
             }
-            ExistingServerState.STUCK_SHUTDOWN -> {
-                println("[PythonRuntime.desktop] Detected stuck server in shutdown state - attempting to kill...")
-                if (!killStuckServer()) {
-                    throw RuntimeException(
-                        "A CIRIS server is stuck in shutdown state on $serverUrl but could not be killed.\n\n" +
-                        "Please manually kill the process:\n" +
-                        "  Linux/Mac: lsof -i :${getPort()} | grep LISTEN | awk '{print \$2}' | xargs kill\n" +
-                        "  Windows: netstat -ano | findstr :${getPort()} then taskkill /PID <pid> /F\n\n" +
-                        "Then restart the application."
-                    )
-                }
-                println("[PythonRuntime.desktop] Killed stuck server, launching fresh instance...")
-                launchServerProcess()
-                _ownership = BackendOwnership.LAUNCHED
-            }
-            ExistingServerState.NOT_RUNNING -> if (assistantInstall) {
+            ExistingServerState.NOT_RUNNING -> if (_serverProcess?.isAlive == true) {
+                // RETRY WAITS AGAIN. The node this app started is running and has not answered yet; another beside it
+                // would be two in one home, and ending it could be in the middle of its store.
+                println("[PythonRuntime.desktop] The node this app started (PID: ${_serverProcess?.pid()}) is still starting — waiting for it")
+            } else if (backendByLauncher) {
                 println("[PythonRuntime.desktop] The AI assistant's node at $serverUrl is not answering yet — waiting for it, not launching a node beside it")
                 _ownership = BackendOwnership.ATTACHED
             } else {
                 println("[PythonRuntime.desktop] No server detected, launching backend...")
-                launchServerProcess()
-                _ownership = BackendOwnership.LAUNCHED
+                _ownership = if (launchServerProcess(stop)) BackendOwnership.LAUNCHED else BackendOwnership.ATTACHED
             }
         }
 
         // Wait for server to become healthy
         _healthyOnFirstCheck = false
-        repeat(120) { attempt ->
-            val health = checkHealth()
-            println("[PythonRuntime.desktop] Health check attempt $attempt: ${health.getOrNull()}")
-            if (health.getOrNull() == true) {
-                println("[PythonRuntime.desktop] Server is healthy!")
-                _serverStarted = true
-                // A backend this call launched is a start however fast it answered.
-                _healthyOnFirstCheck = attempt == 0 && existingServerState == ExistingServerState.PRESENT
-                // No PIN capture here: the claim PIN is read from the node's file
-                // at claim time (readLocalClaimPin + ClaimPinFile.await), never
-                // latched from stdout (CIRISClient#184).
-                return@runCatching serverUrl
+        var homeHeld = false
+        // As long as its process lives it is waited for, up to ten minutes: a node may be changing its store after an
+        // update and answer nothing meanwhile (FirstStart). One that has ended is said to have ended at once.
+        suspend fun firstAnswer() = ai.ciris.mobile.shared.backend.awaitFirstAnswer(
+            before = { attempt ->
+                stillWanted(stop)
+                if (!homeHeld && refusedForHeldHome()) {
+                    homeHeld = true
+                    println("[PythonRuntime.desktop] ciris-server ended with $HOME_HELD_EXIT: a node already runs in this home — looking for it, starting no other")
+                }
+                if (attempt < 5 || attempt % 10 == 0) println("[PythonRuntime.desktop] Health check attempt $attempt")
+            },
+            // With the home held by another, what answers is used only when it is that one.
+            answers = { checkHealth().getOrNull() == true && (!homeHeld || answersForThisHome()) },
+            ended = { endedWhy() },
+            limitMs = firstStartMs,
+        )
+        var answer = firstAnswer()
+        // ONE THAT DIED IS STARTED ONCE MORE, inside the same start and under the same waiting line; a second death is
+        // the error. A home held by another (exit 75) is no death: that one is looked for, above.
+        if (answer is ai.ciris.mobile.shared.backend.FirstAnswer.Ended && !backendByLauncher) {
+            println("[PythonRuntime.desktop] ${answer.why} — starting it once more")
+            _ownership = if (launchServerProcess(stop)) BackendOwnership.LAUNCHED else BackendOwnership.ATTACHED
+            answer = firstAnswer()
+        }
+        if (answer is ai.ciris.mobile.shared.backend.FirstAnswer.Answered) {
+            println("[PythonRuntime.desktop] Server is healthy!")
+            _serverStarted = true
+            firstAnswerDue = false
+            // What answers is not the process this app started when that one has ended: it is someone else's.
+            synchronized(startLock) {
+                if (_serverProcess?.isAlive == false) {
+                    println("[PythonRuntime.desktop] the node this app started has ended and another answers — attached to it")
+                    _serverProcess = null
+                    _ownership = BackendOwnership.ATTACHED
+                }
             }
-            delay(1000)
+            // A backend this call launched is a start however fast it answered.
+            _healthyOnFirstCheck = answer.attempt == 0 && existingServerState == ExistingServerState.PRESENT
+            // No PIN capture here: the claim PIN is read from the node's file
+            // at claim time (readLocalClaimPin + ClaimPinFile.await), never
+            // latched from stdout (CIRISClient#184).
+            return serverUrl
+        }
+        if (answer is ai.ciris.mobile.shared.backend.FirstAnswer.Ended) {
+            throw RuntimeException("Cannot connect to CIRIS server at $serverUrl. ${answer.why}")
+        }
+        if (homeHeld) {
+            throw ai.ciris.mobile.shared.backend.HomeInUseException(
+                "CIRIS already runs in ${nodeHomeDir().path} and does not answer at $serverUrl. Close the other CIRIS, then start this app again.",
+            )
         }
         throw RuntimeException("Cannot connect to CIRIS server at $serverUrl. Please ensure the server is running.")
     }
@@ -261,7 +425,6 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
         // decides is only "is something already on this port", and an
         // unhealthy answer is still an answer.
         PRESENT,
-        STUCK_SHUTDOWN    // Server responding but in shutdown or other bad state
     }
 
     /**
@@ -330,50 +493,6 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
     }
 
     /**
-     * Attempt to kill a stuck server process.
-     * Returns true if successful or if server is no longer responding.
-     */
-    private suspend fun killStuckServer(): Boolean {
-        val port = getPort()
-        val isWindows = System.getProperty("os.name", "").lowercase().contains("win")
-
-        try {
-            // Find and kill process on the port
-            val killProcess = if (isWindows) {
-                // Windows: use netstat + taskkill
-                ProcessBuilder("cmd", "/c",
-                    "for /f \"tokens=5\" %a in ('netstat -ano ^| findstr :$port ^| findstr LISTENING') do taskkill /PID %a /F"
-                ).start()
-            } else {
-                // Unix: use lsof + kill
-                ProcessBuilder("sh", "-c",
-                    "lsof -ti :$port | xargs kill -9 2>/dev/null || true"
-                ).start()
-            }
-
-            killProcess.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)
-
-            // Wait a moment for port to be released
-            delay(2000)
-
-            // Verify server is no longer responding
-            return try {
-                httpClient.get("$serverUrl/v1/system/health")
-                // Still responding - kill failed
-                println("[PythonRuntime.desktop] Server still responding after kill attempt")
-                false
-            } catch (_: Exception) {
-                // Not responding - kill succeeded
-                println("[PythonRuntime.desktop] Server successfully killed")
-                true
-            }
-        } catch (e: Exception) {
-            println("[PythonRuntime.desktop] Error killing stuck server: ${e.message}")
-            return false
-        }
-    }
-
-    /**
      * Launch the local **ciris-server** node as a subprocess.
      *
      * NODE VENDOR DRIFT #15 (restored after the 2.9.28 re-vendor dropped it):
@@ -409,8 +528,10 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
      * on the readiness probe waiting for a server that will never come up).
      *
      * Captures stdout and forwards to the output callback for UI updates.
+     *
+     * False when a live backend turned out to hold the ports: nothing was started, and that one is used.
      */
-    private fun launchServerProcess() {
+    private suspend fun launchServerProcess(stop: Int): Boolean {
         println("[PythonRuntime.desktop] Launching local ciris-server node...")
 
         val cirisServer = findExecutable("ciris-server")
@@ -428,39 +549,31 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
         println("[PythonRuntime.desktop] Found ciris-server at: $cirisServer")
         println("[PythonRuntime.desktop] Node home: $home (node listens on :${getNodeListenPort()}, API on :${getPort()})")
 
-        // Nothing answered on the API (we are here because checkExistingServer
-        // said NOT_RUNNING), but a backend that was just killed — by us on a
-        // factory reset, or by whoever launched it — can still hold its ports
-        // for a couple of seconds. Starting into that gap is CIRISClient#40.
-        // Wait for the ports, and if they never clear say WHICH, in our words,
-        // rather than letting Edge init fail in its.
-        val held = PortRelease.awaitFree(backendPorts(), timeoutMs = 15_000)
-        if (held.isNotEmpty()) {
-            // ASK AGAIN BEFORE BLAMING ANYONE (CIRISClient#53).
-            //
-            // The old text asserted "nothing is answering", which this code had
-            // not checked — it knew only that a port was busy. When the probe
-            // above was wrong about a first-run backend, that produced a hard
-            // failure telling the user to `kill -9` the very agent they were
-            // setting up, in an error whose two halves contradicted each other:
-            // held by another process, and nothing answering.
-            //
-            // A held port with something answering on it is not a stuck
-            // shutdown — it is a backend, and the right response is to use it.
-            if (runBlocking { checkExistingServer() } != ExistingServerState.NOT_RUNNING) {
-                println(
-                    "[PythonRuntime.desktop] ports $held are held BY A LIVE BACKEND at $serverUrl — " +
-                        "attaching instead of starting a second one"
-                )
-                return
+        // NOBODY ELSE IN THIS HOME, OR NO START. Nothing answered on the API, but another process may have the home
+        // open: the AI assistant with its node inside, changing the store and silent; a backend that was just stopped
+        // and still holds its ports for a moment (CIRISClient#40). It is waited for, never ended and never joined by a
+        // second node. If it answers, it is the one to use (CIRISClient#53); if it leaves, the start goes on.
+        var saidHolder: String? = null
+        val waited = ai.ciris.mobile.shared.backend.awaitFirstAnswer(
+            before = { stillWanted(stop) },
+            answers = { checkExistingServer() != ExistingServerState.NOT_RUNNING },
+            ended = {
+                val holder = homeHeldBy()
+                if (holder != null && holder != saidHolder) println("[PythonRuntime.desktop] $holder has $home open and does not answer yet — waiting, starting no other")
+                if (holder != null) saidHolder = holder
+                if (holder == null) "nobody else is here" else null
+            },
+            limitMs = firstStartMs,
+        )
+        when (waited) {
+            is ai.ciris.mobile.shared.backend.FirstAnswer.Answered -> {
+                println("[PythonRuntime.desktop] $serverUrl answers — attaching instead of starting a second one")
+                return false
             }
-            throw RuntimeException(
-                "Cannot start the CIRIS backend: port(s) $held are held and nothing answered on " +
-                "$serverUrl when asked. A previous backend is most likely still " +
-                "shutting down or stuck (CIRISAgent#1152).\n\n" +
-                "  Linux/Mac: lsof -i :${held.first()} | grep LISTEN | awk '{print \$2}' | xargs kill -9\n" +
-                "  Windows: netstat -ano | findstr :${held.first()} then taskkill /PID <pid> /F\n\n" +
-                "Then restart the application."
+            is ai.ciris.mobile.shared.backend.FirstAnswer.Ended -> Unit
+            ai.ciris.mobile.shared.backend.FirstAnswer.Silent -> throw ai.ciris.mobile.shared.backend.HomeInUseException(
+                "CIRIS was not started a second time: $saidHolder has $home open, and nothing answered at $serverUrl " +
+                    "for ${firstStartMs / 1000} seconds. Close the other CIRIS, then start this app again.",
             )
         }
 
@@ -474,7 +587,7 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
                 "${NodeLaunchArgs.KEY_ID_VAR} in the home's .env: ${recorded ?: "not recorded"} -> " +
                 "${args.drop(2).ifEmpty { listOf("(the home's own key)") }}",
         )
-        _serverProcess = ProcessBuilder(listOf(cirisServer) + args)
+        val builder = ProcessBuilder(listOf(cirisServer) + args)
             .redirectErrorStream(true)  // Merge stderr into stdout
             .also { pb ->
                 // A node this app starts on a desktop is a LAPTOP, not a server:
@@ -485,9 +598,15 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
                 pb.environment()["CIRIS_DEVICE_CLASS"] =
                     NodeDeviceClass.forDesktopSpawn(pb.environment()["CIRIS_DEVICE_CLASS"])
             }
-            .start()
+        // Asked and started in one step: a stop comes wholly before (nothing starts) or wholly after (it stops this one).
+        synchronized(startLock) {
+            check(!closing && stop == stops) { "CIRIS was stopped while it was starting" }
+            _serverProcess = builder.start()
+            firstAnswerDue = true
+        }
         println("[PythonRuntime.desktop] Started ciris-server (PID: ${_serverProcess?.pid()})")
         startStdoutReader()
+        return true
     }
 
     /**
@@ -524,8 +643,8 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
                 // run) had the app looking in /home/<user>/ciris while the node
                 // wrote to $HOME/ciris. The claim PIN was then "not captured"
                 // with the file sitting readable a directory away.
-                val explicit = System.getenv("CIRIS_HOME")
-                val home = System.getenv("HOME")
+                val explicit = env("CIRIS_HOME")
+                val home = env("HOME")
                 when {
                     !explicit.isNullOrBlank() -> java.io.File(explicit)
                     !home.isNullOrBlank() -> java.io.File(home, "ciris")
@@ -573,7 +692,7 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
         } else {
             listOf(name)
         }
-        val pathDirs = System.getenv("PATH")?.split(java.io.File.pathSeparator) ?: emptyList()
+        val pathDirs = env("PATH")?.split(java.io.File.pathSeparator) ?: emptyList()
         for (dir in pathDirs) {
             for (candidate in candidates) {
                 val f = java.io.File(dir, candidate)
@@ -645,51 +764,81 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
     }
 
     actual override fun shutdown() {
+        // From here on no start that began before this one may start a node.
+        val (mine, attached) = synchronized(startLock) {
+            stops++
+            val p = _serverProcess
+            val a = p == null && _ownership == BackendOwnership.ATTACHED
+            if (p != null) _ownership = BackendOwnership.NONE
+            p to a
+        }
         _serverStarted = false
-        if (_serverProcess == null && _ownership == BackendOwnership.ATTACHED) {
+        if (attached) {
             // SAY SO. This used to fall through silently, and the caller — a
             // Reset about to delete the node's files — read the silence as
             // "stopped" (CIRISClient#55). The process is not ours to stop.
             println("[PythonRuntime.desktop] shutdown(): attached to a backend we did not launch — not stopping it")
             return
         }
-        // Kill the server process if we launched it
-        _serverProcess?.let { proc ->
-            println("[PythonRuntime.desktop] Shutting down server process (PID: ${proc.pid()})...")
-            // ONE SIGTERM, a bounded grace, then SIGKILL, then WAIT FOR THE PORTS
-            // (CIRISClient#40).
-            //
-            // `waitFor(timeout)` RETURNS FALSE on timeout; it does not throw. The
-            // previous code only escalated inside a catch, so a backend that
-            // ignored SIGTERM was left running with `_serverProcess = null` —
-            // and the agent does ignore it (CIRISAgent#1152: the signal is
-            // logged and never acted on). The grace stays, so a build where
-            // #1152 is fixed gets its graceful release; it is not relied on.
-            //
-            // Never a second SIGTERM: the agent's handler turns it into
-            // KeyboardInterrupt, which bypasses the graceful release entirely.
-            proc.destroy()
-            val exited = try {
-                proc.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
-            } catch (_: Exception) {
-                false
-            }
-            if (!exited) {
-                println("[PythonRuntime.desktop] Backend did not exit on SIGTERM within 5s — SIGKILL")
-                proc.destroyForcibly()
-                try { proc.waitFor(10, java.util.concurrent.TimeUnit.SECONDS) } catch (_: Exception) {}
-            }
-            _serverProcess = null
-            _ownership = BackendOwnership.NONE
-            // The pid being gone is not the ports being free: SIGKILL releases
-            // them about 2s later, and a backend started in that gap dies on
-            // "Edge transport ports are held by another process".
-            val held = PortRelease.awaitFree(backendPorts(), timeoutMs = 15_000)
-            if (held.isEmpty()) {
-                println("[PythonRuntime.desktop] Backend ports released: ${backendPorts()}")
-            } else {
-                println("[PythonRuntime.desktop] WARNING: ports still held 15s after SIGKILL: $held")
-            }
+        mine?.let { stopProcess(it) }
+    }
+
+    /**
+     * The app is closing: stop the node it started, and start no other. The supervisor runs until the process ends, and
+     * a node it started now would outlive the app.
+     */
+    fun closeForExit() {
+        synchronized(startLock) { closing = true }
+        shutdown()
+    }
+
+    /**
+     * How long the ordinary stop has before a harder one. A node that has not answered yet may be in the middle of
+     * changing its store and gets longer to put it down.
+     */
+    private val stopGraceSeconds: Long get() = if (firstAnswerDue) 15 else 5
+
+    /** How long closing the app may take: the stop above, and a little. The window is gone at once either way. */
+    val exitDeadlineMs: Long get() = (stopGraceSeconds + 3) * 1_000
+
+    /**
+     * End [proc], which this app started, and wait for its ports. It stays the app's own until it has ended: an app
+     * closed in the middle of a restart still finds it here and ends it.
+     */
+    private fun stopProcess(proc: Process) {
+        println("[PythonRuntime.desktop] Shutting down server process (PID: ${proc.pid()})...")
+        // ONE SIGTERM, a bounded grace, then SIGKILL, then WAIT FOR THE PORTS
+        // (CIRISClient#40).
+        //
+        // `waitFor(timeout)` RETURNS FALSE on timeout; it does not throw. The
+        // previous code only escalated inside a catch, so a backend that
+        // ignored SIGTERM was left running with `_serverProcess = null` —
+        // and the agent does ignore it (CIRISAgent#1152: the signal is
+        // logged and never acted on). The grace stays, so a build where
+        // #1152 is fixed gets its graceful release; it is not relied on.
+        //
+        // Never a second SIGTERM: the agent's handler turns it into
+        // KeyboardInterrupt, which bypasses the graceful release entirely.
+        proc.destroy()
+        val exited = try {
+            proc.waitFor(stopGraceSeconds, java.util.concurrent.TimeUnit.SECONDS)
+        } catch (_: Exception) {
+            false
+        }
+        if (!exited) {
+            println("[PythonRuntime.desktop] Backend did not exit on SIGTERM within ${stopGraceSeconds}s — SIGKILL")
+            proc.destroyForcibly()
+            try { proc.waitFor(10, java.util.concurrent.TimeUnit.SECONDS) } catch (_: Exception) {}
+        }
+        synchronized(startLock) { if (_serverProcess === proc) _serverProcess = null }
+        // The pid being gone is not the ports being free: SIGKILL releases
+        // them about 2s later, and a backend started in that gap dies on
+        // "Edge transport ports are held by another process".
+        val held = PortRelease.awaitFree(backendPorts(), timeoutMs = 15_000)
+        if (held.isEmpty()) {
+            println("[PythonRuntime.desktop] Backend ports released: ${backendPorts()}")
+        } else {
+            println("[PythonRuntime.desktop] WARNING: ports still held 15s after SIGKILL: $held")
         }
     }
 
@@ -699,7 +848,7 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
      * install hands off from one to the other, so a restart must see both clear.
      */
     private fun backendPorts(): List<Int> =
-        listOf(
+        portsToFree ?: listOf(
             getPort().toIntOrNull() ?: 4243,
             getNodeListenPort().toIntOrNull() ?: PortRelease.EDGE_PORT,
             8080, 4243, PortRelease.EDGE_PORT,

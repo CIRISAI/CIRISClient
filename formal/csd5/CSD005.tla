@@ -236,6 +236,12 @@ Press_chat_accept ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Open_accept(st)}}
 
+Press_request_cancel ==
+    /\ st.sheet = "none"
+    /\ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.c_contacts_flagged = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in ({Ask_contacts(st)} \cup {Ask_contacts(st)} \cup {Ask_contacts(st)})}
+
 Press_chat_decline ==
     /\ st.sheet = "none"
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.r_invites = "ok")) /\ (st.c_invites_waiting = "true"))
@@ -287,6 +293,7 @@ Next ==
     \/ Press_pending_forget
     \/ Press_chat
     \/ Press_chat_accept
+    \/ Press_request_cancel
     \/ Press_chat_decline
     \/ Press_receipt
     \/ Press_receipt_close
@@ -355,6 +362,7 @@ Inv_L3_drawn_only_when_answered ==
     /\ (((((st.r_groups = "ok") /\ (st.c_groups_kind = "listed")) /\ (st.c_groups_any = "true")) /\ (~((st.r_notes = "ok") /\ (st.c_notes_names = "true")))) => st.r_groups = "ok")
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_held = "true")) /\ (~(st.l_forgot = "true"))) => st.r_contacts = "ok")
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.c_contacts_trust_sent = "true")) => st.r_contacts = "ok")
+    /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.c_contacts_flagged = "true")) => st.r_contacts = "ok")
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.c_contacts_flagged = "true")) => st.r_contacts = "ok")
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.c_contacts_flagged = "true")) => st.r_contacts = "ok")
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.c_contacts_flagged = "true")) => st.r_contacts = "ok")

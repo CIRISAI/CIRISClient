@@ -9,14 +9,14 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `dd42d3a43`. CI carries it forward.
 
-**6538 keys in 29 languages.**
+**6639 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 5408 |
-| server | 393 |
+| client | 5395 |
+| server | 511 |
 | agent | 28 |
-| unclaimed | 709 |
+| unclaimed | 705 |
 
 ## Held in the app
 
@@ -30,14 +30,14 @@ bound: the node serves that screen once it answers.
 
 ## Duplicates
 
-390 English strings sit under 1061 keys.
+388 English strings sit under 1051 keys.
 
-- **Same in every language:** 86 groups, 182 keys.
+- **Same in every language:** 88 groups, 186 keys.
   Candidates to share a key, for a person to confirm.
-- **Short, and differ in at least one language:** 282 groups, 831 keys. Context can explain these: read before merging.
-- **Sentences that differ:** 22 groups, 48 keys.
+- **Short, and differ in at least one language:** 276 groups, 813 keys. Context can explain these: read before merging.
+- **Sentences that differ:** 24 groups, 52 keys.
   Identical English, translated differently: drift until read.
-- **Confirmation facts:** 130 keys, 45 of them duplicates.
+- **Confirmation facts:** 132 keys, 45 of them duplicates.
   CC 4.5.13 derives these, so they go when their card flips.
 
 Sentences that differ, most languages first:
@@ -46,8 +46,10 @@ Sentences that differ, most languages first:
 |---|---|---|
 | Your age range is set. Protective defaults are active. | 2 | 25 |
 | No answer: it isn't known whether this was recorded. | 2 | 24 |
+| This was reported and nobody kept it within 48 hours, so it isn' | 2 | 22 |
 | This session's delegation does not grant that action. | 4 | 21 |
 | This message couldn't be opened right now. Refresh to try again. | 2 | 18 |
+| Your sign-in has ended. Sign in again. | 2 | 16 |
 | That request didn't come through whole. | 2 | 16 |
 | Households aren't available on this device yet. | 2 | 15 |
 | Waiting for {who} to accept | 2 | 15 |
@@ -85,20 +87,20 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `mesh_config` | 34 |
 | `network` | 34 |
 | `commons` | 28 |
-| `chat` | 25 |
+| `chat` | 24 |
 | `final_genesis` | 22 |
 | `call` | 21 |
 | `duty` | 21 |
 | `errors` | 20 |
-| `moderation` | 19 |
+| `accord` | 18 |
+| `moderation` | 18 |
 | `family` | 17 |
-| `accord` | 16 |
 | `membership` | 14 |
 | `add_device` | 12 |
-| `nav` | 11 |
-| `community` | 10 |
 | `contacts` | 10 |
+| `nav` | 10 |
 | `notes` | 9 |
+| `community` | 8 |
 | `custody` | 7 |
 | `mesh` | 7 |
 | `self` | 6 |
@@ -110,7 +112,6 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `auth` | 1 |
 | `call_room_has_no_key` | 1 |
 | `config` | 1 |
-| `delegation_denied` | 1 |
 | `families` | 1 |
 | `files_chunked_not_served` | 1 |
 | `mesh_shape_file_too_large` | 1 |

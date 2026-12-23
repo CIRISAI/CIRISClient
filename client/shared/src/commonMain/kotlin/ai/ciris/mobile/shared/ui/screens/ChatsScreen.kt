@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.models.chat.ChatCommunity
 import ai.ciris.mobile.shared.models.drive.NoteListing
 import ai.ciris.mobile.shared.models.federation.CommunityRoom
@@ -29,6 +30,7 @@ import ai.ciris.mobile.shared.ui.primitives.circleName
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.ui.theme.Tone
 import ai.ciris.mobile.shared.viewmodels.ChatPeople
+import ai.ciris.mobile.shared.viewmodels.ChatRemove
 import ai.ciris.mobile.shared.viewmodels.ChatStart
 import ai.ciris.mobile.shared.viewmodels.ChatsList
 import ai.ciris.mobile.shared.viewmodels.ChatsRead
@@ -110,6 +112,8 @@ fun ChatsScreen(
     onStarted: (contact: Contact, chat: ChatCommunity) -> Unit,
     /** The invitee's inbox (CSD-106), drawn above the list until Waiting for you is built. */
     invitations: InvitationsViewModel? = null,
+    /** `Capability.CONTACTS_REMOVE_ENDS_CONTACT`: the chat of two outlives the contact, and opens as a room. */
+    removalKeepsChat: Boolean = false,
 ) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
@@ -117,12 +121,17 @@ fun ChatsScreen(
     val notes by viewModel.notes.collectAsState()
     val agent by viewModel.agent.collectAsState()
     val names by viewModel.names.collectAsState()
+    val namesRead by viewModel.namesRead.collectAsState()
     val filter by viewModel.filter.collectAsState()
     val picking by viewModel.picking.collectAsState()
     val people by viewModel.people.collectAsState()
     val confirming by viewModel.confirming.collectAsState()
     val starting by viewModel.starting.collectAsState()
     val startResult by viewModel.startResult.collectAsState()
+    val removing by viewModel.removing.collectAsState()
+    // The unfinished chat whose Remove was pressed: asked as leaving any room is, before anything is sent.
+    var removeAsked by remember { mutableStateOf<ChatsRow.Room?>(null) }
+    val removeResult by viewModel.removeResult.collectAsState()
     val foundBusy by founding.busy.collectAsState()
     val foundRefusal by founding.refusal.collectAsState()
     val foundApplied by founding.applied.collectAsState()
@@ -152,7 +161,7 @@ fun ChatsScreen(
 
     val unnamedPerson = ai.ciris.mobile.shared.ceg.unnamedPersonTitle()
     val unnamedRoom = localizedString("mobile.chat_title_fallback")
-    val rows = ChatsList.rows(hasAgent, agent, notes, rooms, names, filter, unnamedPerson, unnamedRoom)
+    val rows = ChatsList.rows(hasAgent, agent, notes, rooms, names, filter, unnamedPerson, unnamedRoom, removalKeepsChat, namesRead)
 
     Column(
         modifier = Modifier.fillMaxSize().testable("screen_community_chats")
@@ -298,6 +307,13 @@ fun ChatsScreen(
         }
 
         // ── The rows every answered read gave, in the order the line above them states ──
+        // What the last Remove on an unfinished chat left, when it is still there.
+        val notRemoved = when (val r = removeResult) {
+            ChatRemove.None -> null
+            is ChatRemove.Refused -> refusalLine(r.reasonId, r.detail)
+            ChatRemove.NotKnown -> localizedString("mobile.data_act_no_answer")
+        }
+        notRemoved?.let { Text(it, style = type.body, color = t.danger, modifier = Modifier.testable("txt_community_chats_remove_result", it)) }
         if (rows.any { it is ChatsRow.Room }) {
             val rule = localizedString("mobile.chats_order_by_name")
             Text(rule, style = type.label, color = t.mute, modifier = Modifier.testable("txt_community_chats_order", rule))
@@ -330,7 +346,7 @@ fun ChatsScreen(
                             )
                         }
                     }
-                    is ChatsRow.Room -> RoomRow(row, onOpenPairChat, onOpenRoom)
+                    is ChatsRow.Room -> RoomRow(row, onOpenPairChat, onOpenRoom, onRemove = { removeAsked = row }, removing = removing != null)
                 }
             }
         }
@@ -343,6 +359,22 @@ fun ChatsScreen(
             val text = localizedString("mobile.chats_filter_empty", "circle", circleName(filter!!))
             Text(text, style = type.body, color = t.dim, modifier = Modifier.testable("txt_community_chats_filter_empty", text))
         }
+    }
+
+    removeAsked?.let { row ->
+        ConfirmSheet(
+            title = localizedString("mobile.community_confirm_leave_title", "name", row.title),
+            facts = listOf(
+                ConfirmFact(localizedString("mobile.community_confirm_who"), row.title),
+                ConfirmFact(localizedString("mobile.community_confirm_what"), localizedString("mobile.community_confirm_leave_what")),
+                ConfirmFact(localizedString("mobile.community_confirm_signs"), localizedString("mobile.community_confirm_signs_leave")),
+            ),
+            confirmLabel = localizedString("mobile.community_confirm_leave_go"),
+            onConfirm = { removeAsked = null; viewModel.removeUnfinished(row.room.communityId) },
+            onDismiss = { removeAsked = null },
+            destructive = true,
+            tagPrefix = "community_chats_leave_unfinished",
+        )
     }
 
     confirming?.let { contact ->
@@ -378,6 +410,8 @@ private fun RoomRow(
     row: ChatsRow.Room,
     onOpenPairChat: (room: CommunityRoom, contact: Contact) -> Unit,
     onOpenRoom: (room: CommunityRoom) -> Unit,
+    onRemove: () -> Unit,
+    removing: Boolean,
 ) {
     val room = row.room
     val key = roomKey(room.communityId)
@@ -394,15 +428,32 @@ private fun RoomRow(
             glyph = if (room.isTwoPersonChat) GlyphName.SEND else GlyphName.NEW_GROUP,
             title = row.title,
             chips = listOf(ChipSpec(people, tag = peopleTag)),
-            flags = if (row.opens) emptyList() else listOf(
-                RowFlag(localizedString("mobile.community_chat_not_a_contact"), tag = "txt_community_chats_not_a_contact.$key"),
-            ),
-            trailing = { ScopePill(row.circle, tag = "scope_community_chats_room_scope.$key") },
+            flags = when {
+                row.opens -> emptyList()
+                // Left over from a lost attempt: said, and removed only when the person presses Remove.
+                room.unfinishedChat -> listOf(RowFlag(localizedString("mobile.chats_unfinished"), tag = "txt_community_chats_unfinished.$key", tone = Tone.DIM))
+                else -> listOf(RowFlag(localizedString("mobile.community_chat_not_a_contact"), tag = "txt_community_chats_not_a_contact.$key"))
+            },
+            trailing = {
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ScopePill(row.circle, tag = "scope_community_chats_room_scope.$key")
+                    if (room.unfinishedChat) {
+                        CirisTextButton(
+                            localizedString("mobile.common_remove"), tag = "btn_community_chats_unfinished_remove.$key",
+                            onClick = onRemove, enabled = !removing,
+                        )
+                    }
+                }
+            },
             tag = if (room.isPair) "btn_community_chats_open_pair.$key" else "btn_community_chats_open_room.$key",
             onClick = when {
+                // Opening it would open the chat that did come to something.
+                room.unfinishedChat -> null
                 // A room the node does not call a pair is entered by its id, under the title its row shows.
                 !room.isPair -> ({ onOpenRoom(if (contact != null) room.copy(name = row.title) else room) })
                 contact != null -> ({ onOpenPairChat(room, contact) })
+                // Its contact was removed and the chat stays: entered by its id, under the title its row shows.
+                row.opensByRoom -> ({ onOpenRoom(room.copy(name = row.title)) })
                 else -> null
             },
         )
@@ -437,8 +488,9 @@ private fun NewChat(
                 val text = refusalLine(startResult.reasonId, startResult.detail)
                 Text(text, style = type.body, color = t.danger, modifier = Modifier.testable("txt_community_chats_start_refused", text))
             }
-            ChatStart.NotKnown -> {
-                val text = localizedString("mobile.data_act_no_answer")
+            is ChatStart.NotKnown -> {
+                val text = startResult.contact.knownName()?.let { localizedString("mobile.request_not_known", "who", it) }
+                    ?: localizedString("mobile.request_not_known_unnamed")
                 Text(text, style = type.body, color = t.danger, modifier = Modifier.testable("txt_community_chats_start_unknown", text))
             }
         }

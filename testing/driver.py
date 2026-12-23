@@ -28,6 +28,7 @@ below for the ones we bind.
 from __future__ import annotations
 
 import json
+import os
 import time
 import urllib.error
 import urllib.request
@@ -45,6 +46,21 @@ _SECRET_MARKERS = ("password", "secret", "token", "api_key", "apikey")
 def _looks_secret(test_tag: str) -> bool:
     t = test_tag.lower()
     return any(m in t for m in _SECRET_MARKERS)
+
+
+# ── Setup's last question (CSD-150, CIRISClient#369) ──────────────────────────
+#
+# Where this device's node says to ask (a desktop, ciris-server 0.7.7 and later), setup puts one question after Apply and
+# before the app opens: may other devices connect to this one directly. It covers the shell until it is answered. No plan
+# knows of it, because the node decides whether it is drawn, and a run can meet it from anywhere: the end of a first run,
+# a journey's start, a flow's sign-in. So it is answered HERE, in the one driver every run looks at the app through,
+# whenever a look finds it. Always "Not now": a run must not ask anybody's router to open a port.
+
+ROUTER_NOT_NOW = "btn_direct_connect_not_now"
+#: The two controls that ask the real router: the question's "Allow" and the switch on This device. `click` refuses them.
+ROUTER_OPENS = frozenset({"btn_direct_connect_allow", "btn_direct_connect_turn_on"})
+#: Set to 1 for a run that means to, on a machine with no real router behind it (or one that may be asked).
+ROUTER_ENV = "CIRIS_TEST_MAY_ASK_ROUTER"
 
 
 class DriverError(RuntimeError):
@@ -115,6 +131,8 @@ class TestAutomationServer:
     base_url: str = "http://127.0.0.1:9091"
     timeout: float = 10.0
     trace: list[str] = field(default_factory=list)
+    #: Setup's router question is answered "Not now" whenever a look at the app finds it (above).
+    answers_router_question: bool = True
 
     # ---- transport ----------------------------------------------------
 
@@ -156,9 +174,14 @@ class TestAutomationServer:
     def screen(self) -> str:
         """The screen the app believes it is showing."""
         r = self._call("GET", "/screen")
-        if isinstance(r, dict):
-            return str(r.get("screen") or r.get("currentScreen") or "")
-        return str(r or "")
+        cur = str(r.get("screen") or r.get("currentScreen") or "") if isinstance(r, dict) else str(r or "")
+        # A caller that waits for the app to leave Setup may never read the tree, and the question holds it there.
+        if cur == "Setup" and self.answers_router_question:
+            try:
+                self.tree()
+            except DriverError:
+                pass  # a read mid-transition; the caller looks again
+        return cur
 
     def state(self) -> dict:
         """
@@ -194,7 +217,14 @@ class TestAutomationServer:
     def tree(self) -> list[Element]:
         r = self._call("GET", "/tree")
         raw = r.get("elements", []) if isinstance(r, dict) else (r or [])
-        return [Element.from_json(e) for e in raw if isinstance(e, dict)]
+        elements = [Element.from_json(e) for e in raw if isinstance(e, dict)]
+        if self.answers_router_question and any(
+                e.test_tag == ROUTER_NOT_NOW and e.can_click is not False for e in elements):
+            try:
+                self.click(ROUTER_NOT_NOW)
+            except DriverError:
+                pass  # it left, or is being saved, between the look and the press; the next look sees
+        return elements
 
     def element(self, test_tag: str) -> Element | None:
         try:
@@ -232,7 +262,12 @@ class TestAutomationServer:
     def click(self, test_tag: str) -> Any:
         """Click, and return the app's answer: `action` says whether a
         programmatic handler ran ("click") or desktop fell back to a
-        coordinate click ("mouse-click"), which `click_refused` tells apart."""
+        coordinate click ("mouse-click"), which `click_refused` tells apart.
+
+        Never the two that ask the real router for a port (ROUTER_OPENS), whoever plans it: a case, a flow, a walk."""
+        if test_tag in ROUTER_OPENS and os.environ.get(ROUTER_ENV) != "1":
+            raise DriverError(f"{test_tag} is not pressed: it asks this machine's real router to open a port (CSD-150). "
+                              f"Set {ROUTER_ENV}=1 only where that is meant.")
         return self._call("POST", "/click", {"testTag": test_tag})
 
     def input(self, test_tag: str, text: str, clear_first: bool = True,

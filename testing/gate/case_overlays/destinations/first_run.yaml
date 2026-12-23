@@ -11,6 +11,14 @@
 # changes a card. An answer sequence (`claim: [failed, done]`) is the node's answers to that member in order; an item
 # that is a mapping is an answer that carries those values (`{kind: resting}`); every listed answer must happen.
 
+# AFTER THE LAST STEP. Where this device's node says to ask (a desktop, ciris-server 0.7.7 and later), setup puts one
+# question once Apply has ended, before the app opens (CSD-150). It is on no plan here: the node decides whether it is
+# drawn, and a run ends at Apply's Open (`auto_open`), which the engine takes as the app having left the page. It covers
+# the shell, so `ends_on` below is not drawn until it is answered. THE HOST ANSWERS IT, in the driver behind its `screen`
+# part: whenever `tree` finds `btn_direct_connect_not_now` drawn, it is pressed (testing/driver.py). No run presses
+# `btn_direct_connect_allow`. A consumer of the cards bundle needs the same in its own `screen` part: neither the bundle
+# nor the engine answers it.
+
 journey: first_run
 
 # The members CSD/5 has no word for yet, per card.
@@ -289,6 +297,12 @@ other_ends:
     card: CSD-147
     ends: "not started"
     why: "Back or Change on Review returns to the wizard's step (CSD-083); nothing was sent, and the person goes on from there"
+  back_to_the_name:
+    card: CSD-147
+    ends: "stopped and has_identity and identity_result = refused"
+    why: "the node refused the CIRIS ID, and Back leads to the name on step 1 (CSD-083) with every other answer kept: the
+          node has made and claimed nothing, and the person goes on from there with another name. The card draws it for
+          every refusal; the app only where another name is the answer (CSD-147 `back-only-for-a-taken-name`)"
   owned_by_another:
     card: CSD-147
     ends: "owned"

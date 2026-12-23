@@ -92,6 +92,13 @@ object PersonNames {
     /** Forget everything a session taught (sign-out): the next person must not read this one's names. */
     fun forgetRoomMembers() = roomNames.clear()
 
+    /** Forget every name, the owner's own included: Start over and Erase everything. */
+    fun forgetAll() {
+        names.clear()
+        own.clear()
+        roomNames.clear()
+    }
+
     /**
      * What is DRAWN for [keyId]. The owner's own name goes through the test-mode display override
      * ([ai.ciris.mobile.shared.testing.TestDisplayName], a marketing scene's name), which outside test mode is the
@@ -105,6 +112,9 @@ object PersonNames {
 
     /** The name this device holds for its owner's own ID, if any. */
     fun ownOf(keyId: String): String? = own[keyId]
+
+    /** The owner's own name, whatever their ID is, where exactly one is known. */
+    fun anyOwn(): String? = own.values.singleOrNull()
 
     const val OWN_STORE_KEY = "own_fed_id_name"
 }

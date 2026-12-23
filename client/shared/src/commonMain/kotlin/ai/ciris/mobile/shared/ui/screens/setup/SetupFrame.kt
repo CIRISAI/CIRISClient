@@ -40,6 +40,8 @@ object SetupTags {
     const val STEP_PRIVATE = "step_setup_private"
     const val STEP_AGENT = "step_setup_agent"
     const val STEP_REVIEW = "step_setup_review"
+    /** After Apply, where the node says to ask: CSD-150's question, not one of the wizard's steps. */
+    const val STEP_ROUTER = "step_direct_connect_question"
 
     // You
     const val AGE = "opt_setup_you_age"
@@ -52,6 +54,7 @@ object SetupTags {
     const val ADD_DEVICE = "btn_setup_you_add_device"
     const val NEW_ID = "btn_setup_you_new_id"
     const val NAME = "input_setup_you_name"
+    const val NAME_BEFORE = "txt_setup_you_name_before"
     const val USERNAME = "input_setup_you_username"
     const val PASSWORD = "input_setup_you_password"
     const val CONFIRM = "input_setup_you_confirm"
@@ -164,7 +167,7 @@ sealed interface ProviderSignInResult {
 
 /**
  * The reads the steps make that are not the view model's own (the agent's lists, a test call). Each is a
- * read: nothing here writes. Null = this build cannot make that read, and the step says nothing of it.
+ * read: nothing here writes but [putPortMapping]. Null = this build cannot make that read, and the step says nothing of it.
  */
 class SetupSources(
     val consentDisclosure: (suspend () -> ConsentDisclosure)? = null,
@@ -173,6 +176,10 @@ class SetupSources(
     val validateLlm: (suspend (ValidateLlmRequest) -> LlmValidationResult)? = null,
     /** `POST /v1/setup/list-models`, read once after a valid key (CIRISClient#600). */
     val listModels: (suspend (ValidateLlmRequest) -> ai.ciris.mobile.shared.api.CIRISApiClient.ModelListResult)? = null,
+    /** `GET /v1/self/network/port-mapping`, read once Apply is done: whether this device's node says to put its question. */
+    val portMapping: (suspend () -> ai.ciris.mobile.shared.models.PortMapping)? = null,
+    /** The one write here, and only from that question's two answers (CSD-150): `PUT` of the same route. */
+    val putPortMapping: (suspend (Boolean) -> ai.ciris.mobile.shared.models.PortMapping)? = null,
 )
 
 /** What the steps are handed besides the view model and its state. */

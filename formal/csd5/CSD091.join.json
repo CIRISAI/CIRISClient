@@ -117,6 +117,36 @@
   "room_gone": "room = ok and room.gone != here"
  },
  "writes": {
+  "cancel_request": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "request_cancel",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_chat_request_cancel"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "joining",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "room",
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/contacts/connect-requests/{}"
+   }
+  },
   "send": {
    "family": "chat:*",
    "verb": "attest",

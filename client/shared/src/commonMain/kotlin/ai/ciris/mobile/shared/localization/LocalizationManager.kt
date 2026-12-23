@@ -35,7 +35,7 @@ class LocalizationManager(
 ) {
     companion object {
         private const val TAG = "LocalizationManager"
-        private const val PREF_KEY_LANGUAGE = "ciris_language"
+        internal const val PREF_KEY_LANGUAGE = "ciris_language"
         private const val DEFAULT_LANGUAGE = "en"
     }
 

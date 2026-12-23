@@ -48,7 +48,7 @@ def default_oracle(app: "FakeApp", g: cp.CardGraph, s: tuple, edges: list[cp.Edg
 class FakeApp:
     def __init__(self, j: cp.Journey, card: str, context: dict | None = None, oracle=default_oracle,
                  hide: set | None = None, texts: dict | None = None, screens: dict | None = None, on_input=None,
-                 picker: bool = False):
+                 picker: bool = False, asks_router: bool = False):
         self.j, self.oracle, self.hide = j, oracle, set(hide or ())
         self.texts = dict(texts or {})          # instance -> the text it draws
         self.screens = dict(screens or {})      # screen name -> (card, context)
@@ -73,6 +73,10 @@ class FakeApp:
         self.shown_name: str | None = None
         # The chain left the card for the shell (SHELL_TAG): the screen is the shell from then on.
         self.left = False
+        # The node says to ask (CSD-150): after the chain has left, setup's last question covers the shell until it is
+        # answered. `clicked` is every tag pressed, by name.
+        self.asks_router = asks_router
+        self.clicked: list[str] = []
         self._open(card, context or {})
 
     def _open(self, card: str, ctx: dict) -> None:
@@ -160,8 +164,9 @@ class FakeApp:
         self.tick()
         with self.lock:
             if self.left:
-                return [{"testTag": SHELL_TAG, "x": 0, "y": 0, "width": 10, "height": 10, "text": "",
-                         "canClick": True, "canInput": False, "inputValue": None}]
+                shown = ("btn_direct_connect_not_now", "btn_direct_connect_allow") if self.asks_router else (SHELL_TAG,)
+                return [{"testTag": tag, "x": 0, "y": 0, "width": 10, "height": 10, "text": "",
+                         "canClick": True, "canInput": False, "inputValue": None} for tag in shown]
             out: list[dict] = []
             for g, s in self._cards():
                 seen = {e["testTag"] for e in out}
@@ -221,6 +226,10 @@ class FakeApp:
     def click(self, tag: str) -> tuple[int, dict]:
         self.tick()
         with self.lock:
+            self.clicked.append(tag)
+            if self.left and self.asks_router and tag.startswith("btn_direct_connect_"):
+                self.asks_router = False       # either answer opens the app
+                return 200, {"success": True, "action": "click"}
             g, s, iid, val = self._find(tag)
             if iid is None:
                 return 404, {"success": False, "error": f"no element {tag}"}

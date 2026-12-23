@@ -65,4 +65,11 @@ class AccordReadDrawTest {
             }
         }
     }
+
+    /** A 0.7.7 node lists its history and this app does not read it: the note is about here, never that none is listed. */
+    @Test
+    fun theHistoryNoteNeverSaysTheDeviceListsNone() {
+        assertEquals(null, AccordReadDraw.historyNoteKey(NodeEdition.EDITION_1))
+        for (e in listOf(NodeEdition.EDITION_2, NodeEdition.UNKNOWN)) assertEquals("mobile.attestation_unavailable", AccordReadDraw.historyNoteKey(e))
+    }
 }

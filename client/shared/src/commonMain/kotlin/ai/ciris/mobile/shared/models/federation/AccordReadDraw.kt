@@ -45,6 +45,13 @@ object AccordReadDraw {
         AccordRead.ASKING, AccordRead.ANSWERED -> null
     }
 
+    /**
+     * The history section's note where this app does not read the history: every node but the earlier mesh's. Never
+     * "this device does not list this": a 0.7.7 node lists it (`accord:history`), and it is this app that does not.
+     */
+    fun historyNoteKey(edition: NodeEdition): String? =
+        if (edition == NodeEdition.EDITION_1) null else "mobile.attestation_unavailable"
+
     /** The Accord screen's family section when no family is held. Null while asking. */
     fun familyAbsentKey(read: AccordRead, edition: NodeEdition): String? =
         sectionNoteKey(read) ?: if (read == AccordRead.ANSWERED) {

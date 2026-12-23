@@ -64,6 +64,40 @@ enum class ClaimFailure {
 }
 
 /**
+ * A refused claim of the person's OWN device, in its own words (CIRISClient#642).
+ *
+ * The bundle's sentences for these ids are the claim route's, and that route mostly claims ANOTHER device ("so the
+ * other device wasn't claimed"). First run claims the device in hand through the same route, so CSD-147's claim line
+ * asks here first; an id that is not here is drawn by the bundle's own sentence for it. The shared sentences stay as
+ * they are: the server's text is compared with them.
+ */
+object OwnClaimRefusal {
+    private val LINES = mapOf(
+        "claim.binding_unsigned" to "mobile.setup_claim_binding_unsigned",
+        "claim.no_identity" to "mobile.setup_claim_no_identity",
+        // The claim is delivered to this device's own address: that is what did not answer, or said no.
+        "claim.target_unreachable" to "mobile.setup_claim_target_unreachable",
+        "claim.target_refused" to "mobile.setup_claim_target_refused",
+        "auth.claim.pin_invalid" to "mobile.setup_claim_pin_refused",
+        "auth.claim.wrong_node" to "mobile.setup_claim_wrong_device",
+        "auth.claim.already_claimed" to "mobile.setup_claim_already_claimed",
+    )
+
+    /** Every id that has a line of its own here. */
+    val ALL: Set<String> = LINES.keys
+
+    /** The bundle key of this device's own sentence for a claim refusal, or null when the id's shared one is drawn. */
+    fun key(id: String?): String? = id?.let { LINES[it] }
+}
+
+/**
+ * What the node answered a claim with, as one text for [classifyClaimFailure]: the status, the id and the whole body,
+ * so the codes are found wherever the body puts them and the prose patterns still read an older node's sentence.
+ */
+fun claimRefusalText(status: Int, reasonId: String?, body: String?): String =
+    "claim-remote failed: $status: ${reasonId.orEmpty()}: ${body.orEmpty()}"
+
+/**
  * Classify a claim failure from whatever the node said.
  *
  * Order matters: the codes are checked first and win outright. A message can

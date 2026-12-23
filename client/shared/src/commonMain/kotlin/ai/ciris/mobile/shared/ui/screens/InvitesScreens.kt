@@ -9,6 +9,11 @@ import ai.ciris.mobile.shared.models.federation.InboxInvite
 import ai.ciris.mobile.shared.models.federation.InviteState
 import ai.ciris.mobile.shared.models.federation.NodeDecision
 import ai.ciris.mobile.shared.platform.testable
+import ai.ciris.mobile.shared.ui.components.inviteRowText
+import ai.ciris.mobile.shared.ui.components.invitedGroupName
+import ai.ciris.mobile.shared.ui.components.unprovenInviter
+import ai.ciris.mobile.shared.ui.components.unprovenTitle
+import ai.ciris.mobile.shared.ui.components.unprovenWarning
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.primitives.ChipSpec
 import ai.ciris.mobile.shared.ui.primitives.CirisTextButton
@@ -116,7 +121,7 @@ fun InvitationsInbox(
                         for (inv in mine) {
                             InboxRow(
                                 invite = inv,
-                                inviter = nameOf(inv.proposerKeyId),
+                                inviter = inviterOf(inv, nameOf),
                                 busy = busy,
                                 onAccept = { viewModel.request(inv, accept = true) },
                                 onDecline = { viewModel.request(inv, accept = false) },
@@ -133,7 +138,7 @@ fun InvitationsInbox(
             AnswerConfirm(
                 invite = ask.invite,
                 accept = ask.accept,
-                inviter = nameOf(ask.invite.proposerKeyId),
+                inviter = inviterOf(ask.invite, nameOf),
                 onConfirm = viewModel::confirm,
                 onDismiss = viewModel::cancelConfirm,
             )
@@ -141,29 +146,44 @@ fun InvitationsInbox(
     }
 }
 
+/** Who invited, by the name this person has for them; null where the sender was not proven and claims nobody known here. */
+@Composable
+private fun inviterOf(invite: InboxInvite, nameOf: (String) -> String): String? =
+    if (invite.proven) invite.proposerKeyId?.let(nameOf) ?: ai.ciris.mobile.shared.ceg.unnamedPersonTitle() else unprovenInviter(invite)
+
 @Composable
 private fun InboxRow(
     invite: InboxInvite,
-    inviter: String,
+    inviter: String?,
     busy: Boolean,
     onAccept: () -> Unit,
     onDecline: () -> Unit,
 ) {
-    val group = groupLabel(invite)
     val role = invite.role?.let { roleWord(it) }
-    ItemRow(
-        glyph = GlyphName.INVITE,
-        glyphTint = CirisTheme.tokens.brand,
-        title = group,
-        meta = shortKey(invite.groupId, head = 16, tail = 4),
-        secondary = if (role != null) {
+    val localization = ai.ciris.mobile.shared.localization.LocalLocalization.current
+    val text = inviteRowText(
+        invite,
+        whoInvited = if (inviter == null) {
+            unprovenTitle(invite)
+        } else if (role != null) {
             localizedString("mobile.invites_row_from", mapOf("who" to inviter, "role" to role))
         } else {
             localizedString("mobile.invites_row_from_norole", "who", inviter)
         },
-        flags = listOfNotNull(readableDate(invite.expiresAt)?.let {
-            RowFlag(localizedString("mobile.invites_until", "date", it), tag = InviteTags.expires(invite.proposalId), tone = Tone.DIM)
-        }),
+        called = { localization?.getString("mobile.invites_group_called", mapOf("group" to it)) ?: it },
+    )
+    ItemRow(
+        glyph = GlyphName.INVITE,
+        glyphTint = CirisTheme.tokens.brand,
+        title = text.title,
+        meta = shortKey(invite.groupId, head = 16, tail = 4),
+        secondary = text.secondary,
+        flags = listOfNotNull(
+            if (invite.proven) null else RowFlag(unprovenWarning()),
+            readableDate(invite.expiresAt)?.let {
+                RowFlag(localizedString("mobile.invites_until", "date", it), tag = InviteTags.expires(invite.proposalId), tone = Tone.DIM)
+            },
+        ),
         tag = InviteTags.row(invite.proposalId),
         trailing = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -189,7 +209,7 @@ private fun InboxRow(
 private fun AnswerConfirm(
     invite: InboxInvite,
     accept: Boolean,
-    inviter: String,
+    inviter: String?,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -202,14 +222,18 @@ private fun AnswerConfirm(
         mapOf("group" to group, "kind" to kindWord, "role" to (invite.role?.let { roleWord(it) } ?: roleWord(ROLE_MEMBER))),
     )
     val means = when {
-        !accept -> localizedString("mobile.invites_decline_means")
+        // A decline is a signed row that reaches whoever invited: said before it is sent.
+        !accept -> localizedString("mobile.invites_decline_means") + " " + localizedString("mobile.invite_decline_told")
         invite.groupKind == InboxInvite.KIND_FAMILY -> localizedString("mobile.invites_accept_means_family")
         else -> localizedString("mobile.invites_accept_means_community")
     }
     ConfirmSheet(
         title = localizedString(if (accept) "mobile.invites_accept_title" else "mobile.invites_decline_title", "group", group),
         facts = listOf(
-            ConfirmFact(localizedString("mobile.invites_confirm_who"), inviter),
+            ConfirmFact(
+                localizedString("mobile.invites_confirm_who"),
+                if (invite.proven) inviter.orEmpty() else "${unprovenTitle(invite)}. ${unprovenWarning()}",
+            ),
             ConfirmFact(localizedString("mobile.invites_confirm_into"), into),
             ConfirmFact(
                 localizedString(if (accept) "mobile.invites_confirm_means" else "mobile.invites_confirm_means_decline"),
@@ -489,7 +513,7 @@ fun SeatApproveConfirm(
 
 @Composable
 private fun groupLabel(invite: InboxInvite): String =
-    invite.groupName?.takeIf { it.isNotBlank() } ?: shortKey(invite.groupId, head = 16, tail = 4)
+    invitedGroupName(invite) ?: shortKey(invite.groupId, head = 16, tail = 4)
 
 @Composable
 private fun roleWord(role: String): String = when (role) {

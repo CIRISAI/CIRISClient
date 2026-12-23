@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.models.filterAdaptersForPlatform
 import ai.ciris.mobile.shared.models.optionalFeatureAdapters
 import ai.ciris.mobile.shared.platform.Platform
 import ai.ciris.mobile.shared.platform.getPlatform
+import ai.ciris.mobile.shared.platform.isLoopbackUrl
 import ai.ciris.mobile.shared.ui.screens.setup.ProviderSignIn
 import ai.ciris.mobile.shared.ui.screens.setup.SetupSources
 import ai.ciris.mobile.shared.ui.screens.setup.SetupWizard
@@ -49,6 +50,12 @@ fun SetupScreen(
             toolDisclosure = { apiClient.getSetupToolDisclosure() },
             validateLlm = { r -> apiClient.validateLlmConfiguration(r.provider, r.api_key, r.base_url, r.model) },
             listModels = { r -> apiClient.listModels(r.provider, r.api_key, r.base_url) },
+            // This device's own node, never one elsewhere (CSD-150).
+            portMapping = {
+                val node = CIRISApiClient.LOCAL_NODE_URL
+                if (isLoopbackUrl(node)) apiClient.getPortMapping(node) else ai.ciris.mobile.shared.models.PortMapping(offered = false)
+            },
+            putPortMapping = { on -> apiClient.putPortMapping(on, CIRISApiClient.LOCAL_NODE_URL) },
         )
     }
     SetupWizard(

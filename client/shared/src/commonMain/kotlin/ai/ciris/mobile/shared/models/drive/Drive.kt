@@ -91,6 +91,8 @@ data class DriveEntry(
      * [V62FileRow.toEntry]. A null [filename] with this set is never "Untitled".
      */
     @kotlinx.serialization.Transient val nameUnread: Boolean = false,
+    /** 0.6: the row's `unopened_reason`, beside [bytes] and [detail]. Set by [V62FileRow.toEntry]; null on a 0.5 listing. */
+    @kotlinx.serialization.Transient val unopenedReason: String? = null,
     /** `bytes_in_row`: true when the bytes travel with the row. Null when the node did not say (an older node). */
     @SerialName("bytes_in_row") val bytesInRow: Boolean? = null,
     /**

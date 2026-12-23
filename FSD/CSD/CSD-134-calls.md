@@ -432,9 +432,9 @@ this client does not know reads as the generic one ("Couldn't connect to {person
   no network advice.
 - **Advice is about the side that blocks.** This network is symmetric or port-restricted:
   "Try a different network, for example Wi-Fi instead of mobile data." Only theirs: "The
-  network of {person} blocks direct calls", with nothing to press. The open-a-port
-  wizard is 0.6 work (`/v1/self/network/port-mapping` is refactor-cut), so the LTS
-  never offers it. A held router mapping is said only when `router_mapping` is
+  network of {person} blocks direct calls", with nothing to press. The router
+  switch is a setting on This device (CSD-150, `/v1/self/network/port-mapping`), and a
+  call never offers it. A held router mapping is said only when `router_mapping` is
   `held_*`, which is always `not_tried` on the LTS.
 - `nat_undetermined` says plainly that this network's type couldn't be fully
   determined; `both_nats_random` says at once that a direct call isn't possible
@@ -1640,6 +1640,7 @@ pair or a triple that includes `Call`.
 | value | endpoint | owner | state |
 |---|---|---|---|
 | open the pair room | `POST /v1/chat` | CIRISServer; the card is CSD-091 | called by the embedded chat screen, as CSD-091 §3 states it |
+| the request a node keeps, after its Try again or Cancel | `GET /v1/contacts/connect-requests` | CIRISServer; CSD-091 | called by the embedded chat screen, as CSD-091 §3 |
 | the transcript, and a send | `GET /v1/chat/{room}/messages`, `POST /v1/chat/{room}/messages` | CIRISServer; CSD-091 | called by the embedded chat screen, as CSD-091 §3 |
 | a message's history | `GET /v1/chat/{room}/messages/{attestation_id}/history` | CIRISServer; CSD-091 | called by the embedded chat screen, as CSD-091 §3 |
 | replace, withdraw, recant one's own message | `POST /v1/chat/{room}/messages/{attestation_id}/{op}` | CIRISServer; CSD-091 | called by the embedded chat screen, as CSD-091 §3 |

@@ -115,6 +115,62 @@ class OpenReadsTest {
         during.await(); after.await()
     }
 
+    /** A file held, shown again, added or taken away: the read asked after it is its own, and says so. */
+    @Test
+    fun aRoomsFilesAreNeverReadFromBeforeAHoldARevealAnUploadOrARemoval() = runTest {
+        val slow = SlowNode(this, 20_000)
+        val client = slow.client()
+        val url = slow.node.url
+        val asks = mutableListOf<kotlinx.coroutines.Deferred<List<String>>>()
+        suspend fun ask(opens: Int, what: String) {
+            asks += async { client.listRoomFilesV62(SlowNode.ROOM, url).files.map { it.attestationId + if (it.unopenedReason != null) " held" else "" } }
+            advanceTimeBy(100)
+            assertEquals(opens, slow.gets(SlowNode.FILES).size, what)
+        }
+        ask(1, "the first")
+        ask(1, "with nothing changed, the open one is joined")
+        client.moderateRoomItem(SlowNode.ROOM, "f-1", "reported", url)
+        ask(2, "held")
+        client.revealRoomItem(SlowNode.ROOM, "f-1", url)
+        ask(3, "revealed")
+        client.writeRoomFileV62(SlowNode.ROOM, "b.txt", "text/plain", "aGk=", url)
+        ask(4, "added")
+        client.withdrawFile("f-1", "community", SlowNode.ROOM, url)
+        ask(5, "removed")
+        assertEquals(
+            listOf(listOf("f-1"), listOf("f-1"), listOf("f-1 held"), listOf("f-1"), listOf("f-1", "f-2"), listOf("f-2")),
+            asks.awaitAll(),
+        )
+    }
+
+    /** Ten screens share this read, and a claim, a Start over and a sign-in are exactly what its answer turns on. */
+    @Test
+    fun whoOwnsThisDeviceIsNeverSharedAcrossAClaimAStartOverOrASignIn() = runTest {
+        val slow = SlowNode(this, 20_000)
+        val client = slow.client(null)
+        val url = slow.node.url
+        val asks = mutableListOf<kotlinx.coroutines.Deferred<String?>>()
+        suspend fun ask(opens: Int, what: String) {
+            asks += async { client.getOwnedNodes(url).owner }
+            advanceTimeBy(100)
+            assertEquals(opens, slow.gets(SlowNode.OWNED).size, what)
+        }
+        ask(1, "the first")
+        ask(1, "with nothing changed, the open one is joined")
+        val claim = async { runCatching { client.claimRemote("code", "pin", "self", localNodeUrl = url) } }
+        advanceTimeBy(50)
+        ask(2, "asked while the claim is out")
+        claim.await()
+        ask(3, "claimed: neither the one from before it nor the one from during it")
+        client.setAccessToken("owner-session")
+        ask(4, "signed in")
+        client.resetAccount()
+        ask(5, "started over")
+        client.clearAccessToken()
+        ask(6, "and signed out")
+        assertEquals(listOf(null, null, "me", "me", "me", null, null), asks.awaitAll())
+    }
+
     @Test
     fun nothingIsSharedAcrossASignInASignOutOrANode() = runTest {
         val slow = SlowNode(this, 20_000)

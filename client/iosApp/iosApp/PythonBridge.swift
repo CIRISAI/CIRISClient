@@ -380,17 +380,22 @@ import Compression
     ///
     /// No thread at all reports UNKNOWN rather than dead: "we have not looked"
     /// is not "it died".
-    @objc public static func reportRuntimeThreadState() {
+    @objc public static func reportRuntimeThreadState(quietly: Bool = false) {
         if let thread = runtimeThread {
             IosBackendBridge.shared.setRuntimeThreadState(
                 isExecuting: thread.isExecuting,
                 isFinished: thread.isFinished
             )
-            NSLog("[PythonBridge] reported thread state: executing=\(thread.isExecuting) finished=\(thread.isFinished)")
-        } else {
+            if !quietly { NSLog("[PythonBridge] reported thread state: executing=\(thread.isExecuting) finished=\(thread.isFinished)") }
+        } else if !quietly {
             // No thread yet — say nothing rather than assert death.
             NSLog("[PythonBridge] no runtime thread to report")
         }
+    }
+
+    /// The runtime ran and has ended: positive evidence, where "no answer" is not.
+    @objc public static func runtimeHasEnded() -> Bool {
+        return runtimeThread?.isFinished ?? false
     }
 
     /// Wait for the runtime to resume or restart after iOS suspended it

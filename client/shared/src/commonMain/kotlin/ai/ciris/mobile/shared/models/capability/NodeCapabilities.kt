@@ -134,6 +134,27 @@ object Capability {
      * Data screen says so before the act (CSD-039).
      */
     const val NODE_RESET_CLEARS_ASSISTANT_FILES = "node:reset-clears-assistant-files"
+
+    /**
+     * Start over and Erase everything (the node's reset and wipe) each sign the end of the owner's ownership of this
+     * device before anything is cleared (CIRISServer 0.7.7). A FEATURE, as [CHAT_CALL]. With it the confirm's third
+     * fact says so; without it nothing is signed, and the fact says that (CSD-039 section 1.1).
+     */
+    const val NODE_RESET_ENDS_OWNERSHIP = "node:reset-ends-ownership"
+
+    /**
+     * The node keeps a request to reach a person and carries on after the screen, the app or the device closes
+     * (0.7.7: pending, CIRISServer; CIRISClient#646). A FEATURE, as [CHAT_CALL]. With it the app says
+     * `connect_request: true` on the add and on the open, and reads where each stands. Without it nothing changes.
+     */
+    const val CONTACTS_CONNECT_REQUEST = "contacts:connect-request"
+
+    /**
+     * Removing a contact ends it: the node signs the withdrawals as this person, so the contact goes on all their devices,
+     * and the other person's devices are told (0.7.7: pending, CIRISServer). A FEATURE, as [CHAT_CALL]. Without it a removal
+     * takes the contact off that device's own list, with nothing signed and nothing sent. The confirm reads this before the act.
+     */
+    const val CONTACTS_REMOVE_ENDS_CONTACT = "contacts:remove-ends-contact"
 }
 
 /**

@@ -836,14 +836,12 @@ KNOWN_UNLOCALIZED: Tuple[str, ...] = (
     # The build registry's routes are an operator's and a build pipeline's, not the app's:
     "builds.chunked_not_served", "builds.disk_full", "builds.draft_refused", "builds.kind_unknown",
     "builds.malformed_body", "builds.manifest_hash_mismatch", "builds.no_row", "builds.no_such_route",
+    "builds.approval_refused", "builds.blob_too_large", "builds.row_withdrawn",
     "builds.not_a_build_row", "builds.not_a_statement", "builds.pipeline_not_granted",
     "builds.rate_limited", "builds.statement_refused", "builds.store_unavailable",
-    "builds.tree_blob_not_held", "builds.tree_blob_refused",
-    # The genesis ceremony's pipeline answers a ceremony tool, and provisioning a holder from a node is retired:
-    "ceremony.bad_request", "ceremony.refused", "accord.provision_holder_retired",
-    # Internal to a device's room-binding key, and to leaving a PUBLIC room, which the app does not offer
-    # (private rooms only until block and moderation work, CIRISClient#512):
-    "rooms.device_not_live", "chat.no_device_list",
+    "builds.tree_blob_refused",
+    # Provisioning a holder from a node is retired:
+    "accord.provision_holder_retired",
 )
 
 

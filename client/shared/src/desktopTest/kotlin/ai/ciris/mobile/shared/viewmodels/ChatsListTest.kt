@@ -371,7 +371,7 @@ class ChatsListTest {
         var left = false
         vm.confirmStart { _, _ -> left = true }
         assertFalse(left)
-        assertEquals(ChatStart.NotKnown, vm.startResult.value)
+        assertTrue(vm.startResult.value is ChatStart.NotKnown)
         assertEquals(2, node.asked.count { it == "rooms" }, "it is not known whether the chat was founded, so the rooms are read again")
     }
 
