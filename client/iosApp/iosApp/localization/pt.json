@@ -4997,12 +4997,12 @@
     "data_over_section": "Começar de novo ou apagar",
     "data_over_helper": "Vai usar este dispositivo você mesmo? Comece de novo. Vai dar a outra pessoa? Apague tudo.",
     "data_start_over": "Começar de novo",
-    "data_start_over_desc": "Apaga seus dados do CIRIS neste dispositivo e executa a configuração inicial novamente. Sua chave é mantida.",
+    "data_start_over_desc": "Apaga seus dados do CIRIS neste dispositivo e executa a configuração inicial novamente. Sua chave é mantida. Suas conversas, grupos e contatos também somem deste dispositivo. As pessoas que estão neles não são avisadas, e o que elas escreverem não chega mais a você aqui. Para voltar a conversar, adicionem um ao outro novamente.",
     "data_start_over_confirm": "Recomeçar neste dispositivo?",
     "data_start_over_fact_who": "Seus dados do CIRIS neste dispositivo.",
     "data_starting_over": "Recomeçando…",
     "data_erase_all": "Apagar tudo",
-    "data_erase_all_desc": "Apaga todos os dados do CIRIS neste dispositivo, incluindo sua chave. Tudo o que só essa chave pode abrir se perde para sempre.",
+    "data_erase_all_desc": "Apaga todos os dados do CIRIS neste dispositivo, incluindo sua chave. Tudo o que só essa chave pode abrir se perde para sempre. Suas conversas, grupos e contatos também somem deste dispositivo. As pessoas que estão neles não são avisadas, e o que elas escreverem não chega mais a você aqui.",
     "data_erase_all_confirm": "Apagar tudo neste dispositivo?",
     "data_erase_all_fact_who": "Todos os dados do CIRIS neste dispositivo, e sua chave.",
     "data_erase_all_next": "A configuração inicial é então executada novamente, com uma nova chave.",
@@ -5055,7 +5055,9 @@
     "contacts_remove_ends_value": "Eles são removidos dos seus contatos em todos os seus dispositivos. Os dispositivos deles são informados de que você encerrou o contato.",
     "contacts_remove_stays_value": "As conversas e os grupos que vocês compartilham continuam, e ambos ainda podem escrever neles.",
     "contacts_removed_everywhere": "{who} foi removido dos seus contatos em todos os seus dispositivos.",
-    "contacts_removed_here_only": "{who} foi removido dos contatos deste dispositivo. Seus outros dispositivos ainda podem mostrar essa pessoa."
+    "contacts_removed_here_only": "{who} foi removido dos contatos deste dispositivo. Seus outros dispositivos ainda podem mostrar essa pessoa.",
+    "setup_you_name_before": "Este é o nome que você usava antes. Mantenha-o para conservar seu CIRIS ID.",
+    "setup_you_name_before_changed": "Com outro nome você recebe um novo CIRIS ID, e as pessoas que você conhece não vão reconhecer você."
   },
   "moderation": {
     "ladder": {

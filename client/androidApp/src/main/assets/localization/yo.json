@@ -5000,12 +5000,12 @@
     "data_over_section": "Bẹ̀rẹ̀ padà tàbí pa á rẹ́",
     "data_over_helper": "Ṣé ìwọ fúnra rẹ ń lo ẹ̀rọ yìí? Bẹ̀rẹ̀ padà. Ṣé o fẹ́ fi fún ẹlòmíràn? Pa ohun gbogbo rẹ́.",
     "data_start_over": "Bẹ̀rẹ̀ padà",
-    "data_start_over_desc": "Ó ń pa àwọn dátà CIRIS rẹ rẹ́ lórí ẹ̀rọ yìí, ó sì ń ṣe ìṣètò àkọ́kọ́ lẹ́ẹ̀kan sí i. A óò pa kọ́kọ́rọ́ rẹ mọ́.",
+    "data_start_over_desc": "Ó ń pa àwọn dátà CIRIS rẹ rẹ́ lórí ẹ̀rọ yìí, ó sì ń ṣe ìṣètò àkọ́kọ́ lẹ́ẹ̀kan sí i. A óò pa kọ́kọ́rọ́ rẹ mọ́. Àwọn ìjíròrò, ẹgbẹ́ àti olùbánisọ̀rọ̀ rẹ náà yóò parẹ́ kúrò lórí ẹ̀rọ yìí. A kò ní sọ fún àwọn ènìyàn inú wọn, ohun tí wọ́n bá sì kọ kò ní dé ọ̀dọ̀ rẹ níbí mọ́. Láti tún bá ara yín sọ̀rọ̀, ẹ tún fi ara yín kún un.",
     "data_start_over_confirm": "Bẹ̀rẹ̀ padà lórí ẹ̀rọ yìí?",
     "data_start_over_fact_who": "Àwọn dátà CIRIS rẹ lórí ẹ̀rọ yìí.",
     "data_starting_over": "Ń bẹ̀rẹ̀ padà…",
     "data_erase_all": "Pa ohun gbogbo rẹ́",
-    "data_erase_all_desc": "Ó máa ń pa gbogbo dátà CIRIS rẹ́ lórí ẹ̀rọ yìí, títí kan kọ́kọ́rọ́ rẹ. Ohunkóhun tí kọ́kọ́rọ́ yẹn nìkan lè ṣí yóò parẹ́ títí láé.",
+    "data_erase_all_desc": "Ó máa ń pa gbogbo dátà CIRIS rẹ́ lórí ẹ̀rọ yìí, títí kan kọ́kọ́rọ́ rẹ. Ohunkóhun tí kọ́kọ́rọ́ yẹn nìkan lè ṣí yóò parẹ́ títí láé. Àwọn ìjíròrò, ẹgbẹ́ àti olùbánisọ̀rọ̀ rẹ náà yóò parẹ́ kúrò lórí ẹ̀rọ yìí. A kò ní sọ fún àwọn ènìyàn inú wọn, ohun tí wọ́n bá sì kọ kò ní dé ọ̀dọ̀ rẹ níbí mọ́.",
     "data_erase_all_confirm": "Pa ohun gbogbo rẹ́ lórí ẹ̀rọ yìí?",
     "data_erase_all_fact_who": "Gbogbo dátà CIRIS lórí ẹ̀rọ yìí, àti kọ́kọ́rọ́ rẹ.",
     "data_erase_all_next": "Ìṣètò àkọ́kọ́ yóò sì tún ṣiṣẹ́ padà, pẹ̀lú kọ́kọ́rọ́ tuntun.",
@@ -5055,7 +5055,9 @@
     "contacts_remove_ends_value": "A ó mú wọn kúrò nínú àkójọ olùbánisọ̀rọ̀ rẹ lórí gbogbo ẹ̀rọ rẹ. A óò sọ fún àwọn ẹ̀rọ wọn pé o ti fòpin sí ìbánisọ̀rọ̀ náà.",
     "contacts_remove_stays_value": "Àwọn ìjíròrò àti ẹgbẹ́ tí ẹ jọ wà nínú rẹ̀ yóò wà síbẹ̀, ẹ̀yin méjèèjì sì tún lè kọ̀wé níbẹ̀.",
     "contacts_removed_everywhere": "A mú {who} kúrò nínú àkójọ olùbánisọ̀rọ̀ rẹ lórí gbogbo ẹ̀rọ rẹ.",
-    "contacts_removed_here_only": "A mú {who} kúrò nínú àkójọ olùbánisọ̀rọ̀ ẹ̀rọ yìí. Ó ṣeé ṣe kí àwọn ẹ̀rọ rẹ mìíràn ṣì máa fi wọ́n hàn."
+    "contacts_removed_here_only": "A mú {who} kúrò nínú àkójọ olùbánisọ̀rọ̀ ẹ̀rọ yìí. Ó ṣeé ṣe kí àwọn ẹ̀rọ rẹ mìíràn ṣì máa fi wọ́n hàn.",
+    "setup_you_name_before": "Èyí ni orúkọ tí o lò tẹ́lẹ̀. Fi í sílẹ̀ bẹ́ẹ̀ láti pa CIRIS ID rẹ mọ́.",
+    "setup_you_name_before_changed": "Pẹ̀lú orúkọ mìíràn, o máa gba CIRIS ID tuntun, àwọn ènìyàn tí o mọ̀ kò sì ní dá ọ mọ̀."
   },
   "moderation": {
     "ladder": {

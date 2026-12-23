@@ -5007,12 +5007,12 @@
     "data_over_section": "Anza upya au futa",
     "data_over_helper": "Unatumia kifaa hiki mwenyewe? Anza upya. Unampa mtu mwingine? Futa kila kitu.",
     "data_start_over": "Anza upya",
-    "data_start_over_desc": "Inafuta data yako ya CIRIS kwenye kifaa hiki na kuendesha usanidi wa mara ya kwanza tena. Ufunguo wako unabaki.",
+    "data_start_over_desc": "Inafuta data yako ya CIRIS kwenye kifaa hiki na kuendesha usanidi wa mara ya kwanza tena. Ufunguo wako unabaki. Mazungumzo, vikundi na anwani zako pia vinaondoka kwenye kifaa hiki. Watu waliomo hawaarifiwi, na wanachoandika hakikufikii tena hapa. Ili kuzungumza tena, ongezaneni upya.",
     "data_start_over_confirm": "Anza upya kwenye kifaa hiki?",
     "data_start_over_fact_who": "Data yako ya CIRIS kwenye kifaa hiki.",
     "data_starting_over": "Inaanza upya…",
     "data_erase_all": "Futa kila kitu",
-    "data_erase_all_desc": "Inafuta data yote ya CIRIS kwenye kifaa hiki, ikiwemo ufunguo wako. Chochote ambacho ufunguo huo pekee ndio unaweza kukifungua kitapotea kabisa.",
+    "data_erase_all_desc": "Inafuta data yote ya CIRIS kwenye kifaa hiki, ikiwemo ufunguo wako. Chochote ambacho ufunguo huo pekee ndio unaweza kukifungua kitapotea kabisa. Mazungumzo, vikundi na anwani zako pia vinaondoka kwenye kifaa hiki. Watu waliomo hawaarifiwi, na wanachoandika hakikufikii tena hapa.",
     "data_erase_all_confirm": "Futa kila kitu kwenye kifaa hiki?",
     "data_erase_all_fact_who": "Data yote ya CIRIS kwenye kifaa hiki, na ufunguo wako.",
     "data_erase_all_next": "Usanidi wa mara ya kwanza utaendeshwa tena, na ufunguo mpya.",
@@ -5055,7 +5055,9 @@
     "contacts_remove_ends_value": "Wanaondolewa kwenye anwani zako kwenye vifaa vyako vyote. Vifaa vyao vinaarifiwa kuwa umesitisha uhusiano huo.",
     "contacts_remove_stays_value": "Mazungumzo na vikundi mnavyoshiriki vinabaki, na nyote wawili bado mnaweza kuandika humo.",
     "contacts_removed_everywhere": "{who} ameondolewa kwenye anwani zako kwenye vifaa vyako vyote.",
-    "contacts_removed_here_only": "{who} ameondolewa kwenye anwani za kifaa hiki. Vifaa vyako vingine bado vinaweza kumwonyesha."
+    "contacts_removed_here_only": "{who} ameondolewa kwenye anwani za kifaa hiki. Vifaa vyako vingine bado vinaweza kumwonyesha.",
+    "setup_you_name_before": "Hili ndilo jina ulilotumia awali. Liache kama lilivyo ili ubaki na CIRIS ID yako.",
+    "setup_you_name_before_changed": "Kwa jina lingine unapata CIRIS ID mpya, na watu unaowajua hawatakutambua."
   },
   "moderation": {
     "ladder": {

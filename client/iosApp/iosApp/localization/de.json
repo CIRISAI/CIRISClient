@@ -5006,12 +5006,12 @@
     "data_over_section": "Von vorn beginnen oder löschen",
     "data_over_helper": "Nutzen Sie dieses Gerät selbst weiter? Beginnen Sie von vorn. Geben Sie es an jemand anderen weiter? Löschen Sie alles.",
     "data_start_over": "Von vorn beginnen",
-    "data_start_over_desc": "Löscht Ihre CIRIS-Daten auf diesem Gerät und führt die Ersteinrichtung erneut aus. Ihr Schlüssel bleibt erhalten.",
+    "data_start_over_desc": "Löscht Ihre CIRIS-Daten auf diesem Gerät und führt die Ersteinrichtung erneut aus. Ihr Schlüssel bleibt erhalten. Auch Ihre Chats, Gruppen und Kontakte sind dann von diesem Gerät verschwunden. Die Personen darin werden nicht benachrichtigt, und was sie schreiben, erreicht Sie hier nicht mehr. Um wieder miteinander zu schreiben, fügen Sie einander erneut hinzu.",
     "data_start_over_confirm": "Dieses Gerät zurücksetzen?",
     "data_start_over_fact_who": "Ihre CIRIS-Daten auf diesem Gerät.",
     "data_starting_over": "Wird zurückgesetzt…",
     "data_erase_all": "Alles löschen",
-    "data_erase_all_desc": "Löscht alle CIRIS-Daten auf diesem Gerät, einschließlich Ihres Schlüssels. Alles, was nur dieser Schlüssel öffnen kann, ist endgültig verloren.",
+    "data_erase_all_desc": "Löscht alle CIRIS-Daten auf diesem Gerät, einschließlich Ihres Schlüssels. Alles, was nur dieser Schlüssel öffnen kann, ist endgültig verloren. Auch Ihre Chats, Gruppen und Kontakte sind dann von diesem Gerät verschwunden. Die Personen darin werden nicht benachrichtigt, und was sie schreiben, erreicht Sie hier nicht mehr.",
     "data_erase_all_confirm": "Alles auf diesem Gerät löschen?",
     "data_erase_all_fact_who": "Alle CIRIS-Daten auf diesem Gerät sowie Ihr Schlüssel.",
     "data_erase_all_next": "Die Ersteinrichtung läuft dann erneut ab, mit einem neuen Schlüssel.",
@@ -5055,7 +5055,9 @@
     "data_left_assistant_keys": "Der Schlüssel, mit dem der KI-Assistent seine gespeicherten Geheimnisse schützt, befindet sich noch auf diesem Gerät.",
     "data_left_assistant_folder_not_checked": "Dieses Gerät konnte den eigenen Ordner des KI-Assistenten nicht überprüfen, daher könnte sich dort noch etwas befinden, möglicherweise ein Schlüssel.",
     "data_left_assistant_debug_recording": "Eine Debug-Aufzeichnung von Gesprächen mit dem KI-Assistenten befindet sich noch auf diesem Gerät.",
-    "contacts_remove_ends_value": "Diese Person wird auf allen Ihren Geräten aus Ihren Kontakten entfernt. Den Geräten dieser Person wird mitgeteilt, dass Sie den Kontakt beendet haben."
+    "contacts_remove_ends_value": "Diese Person wird auf allen Ihren Geräten aus Ihren Kontakten entfernt. Den Geräten dieser Person wird mitgeteilt, dass Sie den Kontakt beendet haben.",
+    "setup_you_name_before": "Diesen Namen haben Sie zuvor verwendet. Behalten Sie ihn, um Ihre CIRIS ID zu behalten.",
+    "setup_you_name_before_changed": "Mit einem anderen Namen erhalten Sie eine neue CIRIS ID, und die Personen, die Sie kennen, erkennen Sie nicht wieder."
   },
   "moderation": {
     "ladder": {

@@ -4997,12 +4997,12 @@
     "data_over_section": "重新开始或擦除",
     "data_over_helper": "自己使用本设备？请重新开始。将其交给他人？请擦除全部内容。",
     "data_start_over": "重新开始",
-    "data_start_over_desc": "这将擦除本设备上您的 CIRIS 数据，并重新运行首次设置。您的密钥将被保留。",
+    "data_start_over_desc": "这将擦除本设备上您的 CIRIS 数据，并重新运行首次设置。您的密钥将被保留。您的聊天、群组和联系人也会从本设备上消失。其中的人不会收到通知，他们之后写的内容也不会再送达到这里。要重新交谈，请再次互相添加。",
     "data_start_over_confirm": "要在本设备上重新开始吗？",
     "data_start_over_fact_who": "本设备上您的 CIRIS 数据。",
     "data_starting_over": "正在重新开始……",
     "data_erase_all": "擦除全部内容",
-    "data_erase_all_desc": "将擦除本设备上的所有 CIRIS 数据，包括您的密钥。只有该密钥才能打开的内容将永久丢失。",
+    "data_erase_all_desc": "将擦除本设备上的所有 CIRIS 数据，包括您的密钥。只有该密钥才能打开的内容将永久丢失。您的聊天、群组和联系人也会从本设备上消失。其中的人不会收到通知，他们之后写的内容也不会再送达到这里。",
     "data_erase_all_confirm": "要擦除本设备上的全部内容吗？",
     "data_erase_all_fact_who": "本设备上的所有 CIRIS 数据，以及您的密钥。",
     "data_erase_all_next": "随后将再次运行首次设置，并使用新密钥。",
@@ -5055,7 +5055,9 @@
     "contacts_remove_ends_value": "对方将从您所有设备的联系人中移除。对方的设备会被告知您已结束该联系人关系。",
     "contacts_remove_stays_value": "你们共有的聊天和群组会保留，双方仍可在其中发送消息。",
     "contacts_removed_everywhere": "已将 {who} 从您所有设备的联系人中移除。",
-    "contacts_removed_here_only": "已将 {who} 从本设备的联系人中移除。您的其他设备上可能仍会显示对方。"
+    "contacts_removed_here_only": "已将 {who} 从本设备的联系人中移除。您的其他设备上可能仍会显示对方。",
+    "setup_you_name_before": "这是您之前使用的名称。保留它即可保留您的 CIRIS ID。",
+    "setup_you_name_before_changed": "使用其他名称会得到新的 CIRIS ID，您认识的人将认不出您。"
   },
   "moderation": {
     "ladder": {

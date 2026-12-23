@@ -5001,12 +5001,12 @@
     "data_over_section": "Recommencer ou effacer",
     "data_over_helper": "Vous utilisez cet appareil vous-même ? Recommencez. Vous le donnez à quelqu'un d'autre ? Effacez tout.",
     "data_start_over": "Recommencer",
-    "data_start_over_desc": "Efface vos données CIRIS sur cet appareil et relance la configuration initiale. Votre clé est conservée.",
+    "data_start_over_desc": "Efface vos données CIRIS sur cet appareil et relance la configuration initiale. Votre clé est conservée. Vos chats, groupes et contacts disparaissent aussi de cet appareil. Les personnes qui s'y trouvent ne sont pas prévenues, et ce qu'elles écrivent ne vous parvient plus ici. Pour vous parler à nouveau, ajoutez-vous l'un l'autre une nouvelle fois.",
     "data_start_over_confirm": "Recommencer à zéro sur cet appareil ?",
     "data_start_over_fact_who": "Vos données CIRIS sur cet appareil.",
     "data_starting_over": "Recommencement…",
     "data_erase_all": "Tout effacer",
-    "data_erase_all_desc": "Efface toutes les données CIRIS sur cet appareil, y compris votre clé. Tout ce que seule cette clé peut ouvrir est perdu définitivement.",
+    "data_erase_all_desc": "Efface toutes les données CIRIS sur cet appareil, y compris votre clé. Tout ce que seule cette clé peut ouvrir est perdu définitivement. Vos chats, groupes et contacts disparaissent aussi de cet appareil. Les personnes qui s'y trouvent ne sont pas prévenues, et ce qu'elles écrivent ne vous parvient plus ici.",
     "data_erase_all_confirm": "Tout effacer sur cet appareil ?",
     "data_erase_all_fact_who": "Toutes les données CIRIS sur cet appareil, ainsi que votre clé.",
     "data_erase_all_next": "La configuration initiale s'exécute alors à nouveau, avec une nouvelle clé.",
@@ -5055,7 +5055,9 @@
     "data_left_assistant_signing_secret": "Le secret avec lequel l'assistant IA signe ses connexions se trouve encore sur cet appareil.",
     "data_left_assistant_keys": "La clé avec laquelle l'assistant IA protège ses secrets stockés se trouve encore sur cet appareil.",
     "data_left_assistant_folder_not_checked": "Cet appareil n'a pas pu vérifier le dossier propre à l'assistant IA ; il se peut donc que quelque chose s'y trouve encore, éventuellement une clé.",
-    "data_left_assistant_debug_recording": "Un enregistrement de débogage des conversations avec l'assistant IA se trouve encore sur cet appareil."
+    "data_left_assistant_debug_recording": "Un enregistrement de débogage des conversations avec l'assistant IA se trouve encore sur cet appareil.",
+    "setup_you_name_before": "C'est le nom que vous utilisiez avant. Gardez-le pour conserver votre CIRIS ID.",
+    "setup_you_name_before_changed": "Avec un autre nom, vous obtenez un nouveau CIRIS ID, et les personnes que vous connaissez ne vous reconnaîtront pas."
   },
   "moderation": {
     "ladder": {

@@ -4997,12 +4997,12 @@
     "data_over_section": "처음부터 시작 또는 삭제",
     "data_over_helper": "이 기기를 직접 사용하시나요? 처음부터 시작하세요. 다른 사람에게 주시나요? 전체 삭제하세요.",
     "data_start_over": "처음부터 시작",
-    "data_start_over_desc": "이 기기의 CIRIS 데이터를 삭제하고 최초 설정을 다시 실행합니다. 사용자의 키는 유지됩니다.",
+    "data_start_over_desc": "이 기기의 CIRIS 데이터를 삭제하고 최초 설정을 다시 실행합니다. 사용자의 키는 유지됩니다. 채팅, 그룹, 연락처도 이 기기에서 사라집니다. 그 안에 있는 사람들에게는 알려지지 않으며, 그들이 쓰는 내용은 더 이상 여기로 전달되지 않습니다. 다시 대화하려면 서로를 다시 추가하세요.",
     "data_start_over_confirm": "이 기기를 초기화하시겠습니까?",
     "data_start_over_fact_who": "이 기기에 있는 사용자의 CIRIS 데이터입니다.",
     "data_starting_over": "초기화 중…",
     "data_erase_all": "전체 삭제",
-    "data_erase_all_desc": "사용자의 키를 포함하여 이 기기의 모든 CIRIS 데이터를 삭제합니다. 그 키로만 열 수 있는 것은 영구적으로 사라집니다.",
+    "data_erase_all_desc": "사용자의 키를 포함하여 이 기기의 모든 CIRIS 데이터를 삭제합니다. 그 키로만 열 수 있는 것은 영구적으로 사라집니다. 채팅, 그룹, 연락처도 이 기기에서 사라집니다. 그 안에 있는 사람들에게는 알려지지 않으며, 그들이 쓰는 내용은 더 이상 여기로 전달되지 않습니다.",
     "data_erase_all_confirm": "이 기기의 모든 데이터를 삭제하시겠습니까?",
     "data_erase_all_fact_who": "이 기기의 모든 CIRIS 데이터와 사용자의 키.",
     "data_erase_all_next": "그런 다음 새로운 키로 최초 설정이 다시 실행됩니다.",
@@ -5055,7 +5055,9 @@
     "contacts_remove_ends_value": "그들은 사용자의 모든 기기의 연락처에서 제거됩니다. 그들의 기기에는 사용자가 연락처 관계를 끝냈다는 사실이 전달됩니다.",
     "contacts_remove_stays_value": "함께 있는 채팅과 그룹은 그대로 남으며, 두 사람 모두 계속 글을 쓸 수 있습니다.",
     "contacts_removed_everywhere": "{who}님을 사용자의 모든 기기의 연락처에서 제거했습니다.",
-    "contacts_removed_here_only": "{who}님을 이 기기의 연락처에서 제거했습니다. 다른 기기에는 아직 표시될 수 있습니다."
+    "contacts_removed_here_only": "{who}님을 이 기기의 연락처에서 제거했습니다. 다른 기기에는 아직 표시될 수 있습니다.",
+    "setup_you_name_before": "이전에 사용한 이름입니다. CIRIS ID를 유지하려면 그대로 두세요.",
+    "setup_you_name_before_changed": "다른 이름을 쓰면 새 CIRIS ID를 받게 되며, 아는 사람들이 사용자를 알아보지 못합니다."
   },
   "moderation": {
     "ladder": {

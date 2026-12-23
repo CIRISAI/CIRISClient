@@ -5003,12 +5003,12 @@
     "data_over_section": "Ricomincia da capo o cancella",
     "data_over_helper": "Usi questo dispositivo tu stesso? Ricomincia da capo. Lo stai dando a qualcun altro? Cancella tutto.",
     "data_start_over": "Ricomincia da capo",
-    "data_start_over_desc": "Cancella i tuoi dati CIRIS su questo dispositivo ed esegue di nuovo la configurazione iniziale. La tua chiave viene mantenuta.",
+    "data_start_over_desc": "Cancella i tuoi dati CIRIS su questo dispositivo ed esegue di nuovo la configurazione iniziale. La tua chiave viene mantenuta. Anche le tue chat, i tuoi gruppi e i tuoi contatti spariscono da questo dispositivo. Le persone che ne fanno parte non vengono avvisate, e ciò che scrivono non ti arriva più qui. Per tornare a parlarvi, aggiungetevi di nuovo a vicenda.",
     "data_start_over_confirm": "Ricominciare da capo su questo dispositivo?",
     "data_start_over_fact_who": "I tuoi dati CIRIS su questo dispositivo.",
     "data_starting_over": "Ricominciando da capo…",
     "data_erase_all": "Cancella tutto",
-    "data_erase_all_desc": "Cancella tutti i dati CIRIS su questo dispositivo, inclusa la tua chiave. Tutto ciò che solo quella chiave può aprire va perduto per sempre.",
+    "data_erase_all_desc": "Cancella tutti i dati CIRIS su questo dispositivo, inclusa la tua chiave. Tutto ciò che solo quella chiave può aprire va perduto per sempre. Anche le tue chat, i tuoi gruppi e i tuoi contatti spariscono da questo dispositivo. Le persone che ne fanno parte non vengono avvisate, e ciò che scrivono non ti arriva più qui.",
     "data_erase_all_confirm": "Cancellare tutto su questo dispositivo?",
     "data_erase_all_fact_who": "Tutti i dati CIRIS su questo dispositivo, e la tua chiave.",
     "data_erase_all_next": "La configurazione iniziale viene quindi eseguita di nuovo, con una nuova chiave.",
@@ -5055,7 +5055,9 @@
     "data_left_assistant_folder_not_checked": "Questo dispositivo non è riuscito a verificare la cartella propria dell'assistente IA, quindi potrebbe essere rimasto qualcosa, forse una chiave.",
     "data_left_assistant_debug_recording": "Una registrazione di debug delle conversazioni con l'assistente IA è ancora presente su questo dispositivo.",
     "delegations_never_can": "Mai delegabili: la delega ad altri, la cancellazione dei dati CIRIS di questo dispositivo, l'arresto dell'accord. A un delegato vengono sempre rifiutati.",
-    "contacts_removed_here_only": "{who} non è più tra i contatti di questo dispositivo. Potrebbe comparire ancora sugli altri tuoi dispositivi."
+    "contacts_removed_here_only": "{who} non è più tra i contatti di questo dispositivo. Potrebbe comparire ancora sugli altri tuoi dispositivi.",
+    "setup_you_name_before": "Questo è il nome che usavi prima. Mantienilo per conservare il tuo CIRIS ID.",
+    "setup_you_name_before_changed": "Con un altro nome ottieni un nuovo CIRIS ID, e le persone che conosci non ti riconosceranno."
   },
   "moderation": {
     "ladder": {

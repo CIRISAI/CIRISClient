@@ -5011,12 +5011,12 @@
     "data_over_section": "Mulai dari awal atau hapus",
     "data_over_helper": "Menggunakan perangkat ini sendiri? Mulai dari awal. Memberikannya kepada orang lain? Hapus semua.",
     "data_start_over": "Mulai dari awal",
-    "data_start_over_desc": "Menghapus data CIRIS Anda di perangkat ini dan menjalankan penyiapan awal lagi. Kunci Anda tetap disimpan.",
+    "data_start_over_desc": "Menghapus data CIRIS Anda di perangkat ini dan menjalankan penyiapan awal lagi. Kunci Anda tetap disimpan. Obrolan, grup, dan kontak Anda juga hilang dari perangkat ini. Orang-orang di dalamnya tidak diberi tahu, dan apa yang mereka tulis tidak lagi sampai kepada Anda di sini. Untuk berbicara lagi, tambahkan satu sama lain kembali.",
     "data_start_over_confirm": "Mulai dari awal di perangkat ini?",
     "data_start_over_fact_who": "Data CIRIS Anda di perangkat ini.",
     "data_starting_over": "Memulai dari awal…",
     "data_erase_all": "Hapus semua",
-    "data_erase_all_desc": "Menghapus semua data CIRIS di perangkat ini, termasuk kunci Anda. Apa pun yang hanya dapat dibuka oleh kunci tersebut akan hilang selamanya.",
+    "data_erase_all_desc": "Menghapus semua data CIRIS di perangkat ini, termasuk kunci Anda. Apa pun yang hanya dapat dibuka oleh kunci tersebut akan hilang selamanya. Obrolan, grup, dan kontak Anda juga hilang dari perangkat ini. Orang-orang di dalamnya tidak diberi tahu, dan apa yang mereka tulis tidak lagi sampai kepada Anda di sini.",
     "data_erase_all_confirm": "Hapus semua di perangkat ini?",
     "data_erase_all_fact_who": "Semua data CIRIS di perangkat ini, dan kunci Anda.",
     "data_erase_all_next": "Penyiapan pertama kali kemudian berjalan lagi, dengan kunci baru.",
@@ -5055,7 +5055,9 @@
     "data_left_assistant_signing_secret": "Rahasia yang digunakan asisten AI untuk menandatangani proses masuknya masih ada di perangkat ini.",
     "data_left_assistant_keys": "Kunci yang digunakan asisten AI untuk melindungi rahasia yang disimpannya masih ada di perangkat ini.",
     "data_left_assistant_folder_not_checked": "Perangkat ini tidak dapat memeriksa folder milik asisten AI itu sendiri, sehingga mungkin masih ada sesuatu di sana, kemungkinan sebuah kunci.",
-    "data_left_assistant_debug_recording": "Rekaman debug percakapan dengan asisten AI masih ada di perangkat ini."
+    "data_left_assistant_debug_recording": "Rekaman debug percakapan dengan asisten AI masih ada di perangkat ini.",
+    "setup_you_name_before": "Ini nama yang Anda gunakan sebelumnya. Pertahankan agar CIRIS ID Anda tetap sama.",
+    "setup_you_name_before_changed": "Dengan nama lain Anda mendapat CIRIS ID baru, dan orang-orang yang Anda kenal tidak akan mengenali Anda."
   },
   "moderation": {
     "ladder": {
