@@ -794,7 +794,6 @@
    "outcome": "ok",
    "confirm_before": false,
    "view_tags": [
-    "txt_files_withheld.<file>",
     "txt_files_written_nobody"
    ]
   },

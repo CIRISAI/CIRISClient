@@ -20,6 +20,9 @@ import ai.ciris.mobile.shared.models.chat.CegChatMessage
 import ai.ciris.mobile.shared.models.chat.PairPhase
 import ai.ciris.mobile.shared.models.chat.Presentation
 import ai.ciris.mobile.shared.models.chat.chatEntryText
+import ai.ciris.mobile.shared.models.chat.canReveal
+import ai.ciris.mobile.shared.models.chat.heldWords
+import ai.ciris.mobile.shared.models.chat.isHeld
 import ai.ciris.mobile.shared.models.chat.unopenedText
 import ai.ciris.mobile.shared.models.chat.presentationOf
 import ai.ciris.mobile.shared.platform.testable
@@ -622,7 +625,7 @@ fun ChatScreen(
                                             // Only a room with a panel can open a file. A withheld
                                             // file goes through Reveal first, as a message does;
                                             // opening it directly is refused by the node.
-                                            onOpen = if (roomFiles == null) null else ({
+                                            onOpen = if (roomFiles == null || !fileOpens(row.entry)) null else ({
                                                 val m = row.entry.moderation
                                                 if (m != null && m.withheld && !m.revealed) revealing = m
                                                 else { openingAttachment = it; filesOpen = true }
@@ -1010,6 +1013,10 @@ fun chatCustodyTarget(message: CegChatMessage): CustodyTarget? =
  * with Open when this room has a files panel. The node sends no such event:
  * the row is the room's drive entry (RoomTimeline.kt).
  */
+/** A file's row offers its content: it is not held, or this viewer can choose to see it. */
+internal fun fileOpens(entry: ai.ciris.mobile.shared.models.drive.DriveEntry): Boolean =
+    !isHeld(entry.unopenedReason, entry.moderation) || canReveal(entry.unopenedReason, entry.moderation)
+
 @Composable
 private fun FileAddedRow(
     row: ai.ciris.mobile.shared.viewmodels.RoomRow.FileAdded,
@@ -1025,9 +1032,9 @@ private fun FileAddedRow(
     } else {
         localizedString("mobile.chat_file_added", mapOf("who" to author, "name" to name))
     }
-    // Withheld by a moderator: said on the row, as the files panel says it.
-    val withheld = row.entry.moderation?.let { it.withheld && !it.revealed } == true
-    val text = if (withheld) added + " · " + localizedString("mobile.files_withheld") else added
+    // Held behind a moderator's notice: said on the row, as the files panel says it.
+    val held = heldWords(row.entry.unopenedReason, row.entry.moderation, file = true)?.sentence { k, p -> localizedString(k, p) }
+    val text = listOfNotNull(added, held).joinToString(" · ")
     Row(
         modifier = Modifier.fillMaxWidth()
             .testable("note_chat_file_added.${row.entry.attestationId}", text),
@@ -1133,7 +1140,7 @@ private fun SystemNoteRow(message: CegChatMessage) {
     // A note whose body did not open asks for its token's sentence by key;
     // answer THAT key with that sentence, not with the message_id's.
     val locked = unopenedText(message)
-    val lockedSentence = locked?.let { localizedString(it.key) }
+    val lockedSentence = locked?.sentence { k, p -> localizedString(k, p) }
     val text = chatEntryText(message) { key -> if (key == locked?.key) lockedSentence else localized }
     val isError = message.kind == CegChatMessage.KIND_ERROR
     Row(
@@ -1269,7 +1276,7 @@ private fun MessageRow(
                         )
                     }
                 } else {
-                    val sentence = localizedString(locked.key)
+                    val sentence = locked.sentence { k, p -> localizedString(k, p) }
                     Column(Modifier.testable("chat_msg_unopened_${message.attestationId}", sentence)) {
                         Text(sentence, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         locked.detail?.let {
@@ -1277,8 +1284,10 @@ private fun MessageRow(
                         }
                     }
                 }
+                val choice = canReveal(message.unopenedReason, message.moderation)
                 message.attachment?.let { file ->
-                    if (onOpenAttachment != null) {
+                    // What a held message carries opens only where the message does.
+                    if (onOpenAttachment != null && (choice || !isHeld(message.unopenedReason, message.moderation))) {
                         TextButton(
                             onClick = { onOpenAttachment(file) },
                             modifier = Modifier.testableClickable("btn_chat_attachment_${message.attestationId}") { onOpenAttachment(file) },
@@ -1286,7 +1295,7 @@ private fun MessageRow(
                     }
                 }
                 message.moderation?.let { m ->
-                    moderationNote(m)?.let { note ->
+                    moderationNote(m, saidAbove = locked?.held != null && locked.held.key != "mobile.chat_unopened_withheld_by_moderation")?.let { note ->
                         Text(
                             note,
                             fontSize = 11.sp,
@@ -1294,7 +1303,7 @@ private fun MessageRow(
                             modifier = Modifier.testable("chat_moderation_note_${message.attestationId}", note),
                         )
                     }
-                    if (m.withheld) {
+                    if (choice) {
                         TextButton(
                             onClick = { onReveal(m) },
                             modifier = Modifier.testableClickable("btn_moderation_reveal_${message.attestationId}") { onReveal(m) },
