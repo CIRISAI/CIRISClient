@@ -3681,7 +3681,7 @@
     "setup_step_anchor_hide_digest": "Ocultar el resumen completo",
     "setup_step_anchor_done": "La identidad de este asistente de IA está anclada a su plantilla firmada: {template}.",
     "setup_step_anchor_done_plain": "La identidad de este asistente de IA está anclada a su plantilla firmada.",
-    "setup_alias_held_not_active": "Este hogar ya tiene una clave con ese nombre, pero no es la clave con la que firma este hogar. No se reclamó nada. Elige otra etiqueta.",
+    "setup_alias_held_not_active": "Este nombre ya se usó en este dispositivo, con un CIRIS ID al que no puede volver. Elige otro nombre.",
     "setup_alias_held_wrong_kind": "Este hogar ya tiene una clave con ese nombre, pero es un tipo de clave distinto del que elegiste. No se reclamó nada. Elige otra etiqueta.",
     "setup_alias_held_unverified": "Este hogar ya tiene una clave con ese nombre, y ninguna respuesta indicó cuál es, así que esta aplicación no puede confirmar que sea la que elegiste. No se reclamó nada. Elige otra etiqueta.",
     "setup_step_anchor_refused": "La identidad de este asistente de IA no está anclada a su plantilla firmada. El asistente de IA rechazó la aprobación.",

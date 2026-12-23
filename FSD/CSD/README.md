@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **103 cards, 1004 gaps** today.
+ahead of, or behind, its code: **103 cards, 1005 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -146,7 +146,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-144](CSD-144-registry-lookups.md) | Registry lookups (a build, a partner, a revocation, the transparency witnesses) | `sketched` | draft | — | — | — | **4** | none yet |
 | [CSD-145](CSD-145-emergency-shutdown.md) | Stop everything (stop the assistant on this device) | `sketched` | yes | 34 | 5 | 2 | **1** | none yet |
 | [CSD-146](CSD-146-notice.md) | What holds now (the notice on every screen) | `building` | yes | 32 | 5 | 5 | **4** | none yet |
-| [CSD-147](CSD-147-setup-completion.md) | First run: Review and apply | `building` | yes | 2,059,922 | 226 | 92 | **14** | — |
+| [CSD-147](CSD-147-setup-completion.md) | First run: Review and apply | `building` | yes | 2,059,922 | 226 | 92 | **15** | — |
 | [CSD-149](CSD-149-shell.md) | The shell (five places named for the task; the circle is a label and a filter) | `building` | yes | 34 | 2 | 0 | **3** | none yet |
 | [CSD-150](CSD-150-direct-connect.md) | Direct connections (setup's last question, and the switch on This device) | `building` | yes | 489 | 20 | 20 | **2** | none yet |
 

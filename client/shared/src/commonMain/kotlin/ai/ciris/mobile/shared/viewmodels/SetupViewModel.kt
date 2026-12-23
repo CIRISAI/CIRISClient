@@ -432,9 +432,13 @@ class SetupViewModel(
         }
     }
 
-    /** Setup has ended, with an owner: the name from before has done its work. */
+    /**
+     * Setup has ended with an owner on this device: the name from before has done its work. Finished without claiming,
+     * the device has none, and setup begins again at the next start: the name is still the one that keeps the CIRIS ID.
+     */
     private fun endPreviousName() {
-        if (_state.value.apply.phase in setOf(ApplyPhase.FINISHED, ApplyPhase.OWNER_SIGN_IN)) letPreviousNameGo()
+        val a = _state.value.apply
+        if (a.phase == ApplyPhase.OWNER_SIGN_IN || (a.phase == ApplyPhase.FINISHED && a.claimed)) letPreviousNameGo()
     }
 
     /** The age answer, held like every other answer until Apply. */
@@ -467,6 +471,13 @@ class SetupViewModel(
     fun back() {
         val s = _state.value
         if (s.apply.phase == ApplyPhase.RUNNING) return
+        // From a stopped Apply only to the name, and only where another name is the answer. Every answer stays; the next
+        // Apply is a first one, because this one did nothing on the node.
+        if (s.apply.nameTaken) {
+            PlatformLogger.i(TAG, "the name is taken on this device; back to step 1")
+            update { it.copy(step = WizardStep.YOU, markMissing = false, apply = ApplyState()) }
+            return
+        }
         val to = previousOf(s.step, s.steps) ?: return
         update { it.copy(step = to, markMissing = false) }
         if (s.step == WizardStep.AGENT) dropLlmCheck()

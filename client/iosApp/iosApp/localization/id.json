@@ -3888,7 +3888,7 @@
     "setup_step_anchor_hide_digest": "Sembunyikan digest lengkap",
     "setup_step_anchor_done": "Identitas asisten AI ini dijangkarkan pada templat yang ditandatanganinya: {template}.",
     "setup_step_anchor_done_plain": "Identitas asisten AI ini dijangkarkan pada templat yang ditandatanganinya.",
-    "setup_alias_held_not_active": "Perangkat ini sudah memiliki kunci dengan nama tersebut, tetapi itu bukan kunci yang digunakan perangkat ini untuk menandatangani. Tidak ada yang diklaim. Pilih label lain.",
+    "setup_alias_held_not_active": "Nama ini pernah digunakan di perangkat ini, dengan CIRIS ID yang tidak dapat dikembalikan. Pilih nama lain.",
     "setup_alias_held_wrong_kind": "Perangkat ini sudah memiliki kunci dengan nama tersebut, tetapi jenisnya berbeda dari kunci yang Anda pilih. Tidak ada yang diklaim. Pilih label lain.",
     "setup_alias_held_unverified": "Perangkat ini sudah memiliki kunci dengan nama tersebut, dan tidak ada jawaban yang menyebutkan kunci mana itu, sehingga aplikasi ini tidak dapat memastikan itu adalah kunci yang Anda pilih. Tidak ada yang diklaim. Pilih label lain.",
     "setup_step_anchor_refused": "Identitas asisten AI ini tidak dijangkarkan pada templat yang ditandatanganinya. Asisten AI menolak persetujuan tersebut.",

@@ -166,8 +166,9 @@ same CIRIS ID. Another name makes a new one. So:
 * the field holds the name typed at that setup, not a name changed since; a
   provider's display name does not replace it, and what the person types does;
 * the line compares aliases, so "ada" for "Ada" keeps the CIRIS ID and says so;
-* it stays through a restart of the app and is gone once setup has ended, or
-  once the field was cleared by hand. Erase everything, the sign-in screen's
+* it stays through a restart of the app and is gone once setup has ended with an
+  owner on this device, or once the field was cleared by hand. Finished without
+  claiming, the device has no owner and setup begins again with it. Erase everything, the sign-in screen's
   erase and a CIRIS on another device leave none;
 * where the app knows only the name shown today, or the key came from a folder or
   a token, the name is filled in and no line is drawn;
@@ -177,7 +178,10 @@ same CIRIS ID. Another name makes a new one. So:
   alias per name for these: pending (CIRISServer);
 * a held key that is not the one the home signs with (`active: false`, another
   person set up in between) ends the identity step with its sentence, and no claim
-  is sent, on a retry either (`heldKeyVerdict`).
+  is sent, on a retry either (`heldKeyVerdict`). The line says to choose another
+  name, and Back leads to this field with every other answer kept: the node has
+  made and claimed nothing, so the next Apply is a first one. Another name, or the
+  one that was filled in, then sets up as always (CSD-147 `review_back`).
 
 The line is held in a draft fence, not gated: whether a Start over came before is an
 input the model of first run does not have, and one more two-way input would double

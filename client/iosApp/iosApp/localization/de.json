@@ -4281,7 +4281,7 @@
     "setup_step_anchor_hide_digest": "Vollständigen Digest ausblenden",
     "setup_step_anchor_done": "Die Identität dieses KI-Assistenten ist an seine signierte Vorlage verankert: {template}.",
     "setup_step_anchor_done_plain": "Die Identität dieses KI-Assistenten ist an seine signierte Vorlage verankert.",
-    "setup_alias_held_not_active": "Dieses Zuhause hält bereits einen Schlüssel mit diesem Namen, aber es ist nicht der Schlüssel, mit dem dieses Zuhause signiert. Es wurde nichts beansprucht. Wählen Sie eine andere Bezeichnung.",
+    "setup_alias_held_not_active": "Dieser Name wurde auf diesem Gerät schon einmal verwendet, mit einer CIRIS ID, zu der es nicht zurückkehren kann. Wählen Sie einen anderen Namen.",
     "setup_alias_held_wrong_kind": "Dieses Zuhause hält bereits einen Schlüssel mit diesem Namen, aber es ist eine andere Art von Schlüssel als die von Ihnen gewählte. Es wurde nichts beansprucht. Wählen Sie eine andere Bezeichnung.",
     "setup_alias_held_unverified": "Dieses Zuhause hält bereits einen Schlüssel mit diesem Namen, und es kam keine Antwort, welcher Schlüssel das ist, sodass diese App nicht bestätigen kann, dass es der von Ihnen gewählte ist. Es wurde nichts beansprucht. Wählen Sie eine andere Bezeichnung.",
     "setup_step_anchor_refused": "Die Identität dieses KI-Assistenten ist nicht an seine signierte Vorlage verankert. Der KI-Assistent hat die Genehmigung abgelehnt.",

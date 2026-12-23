@@ -4000,7 +4000,7 @@
     "setup_step_anchor_hide_digest": "Nascondi il digest completo",
     "setup_step_anchor_done": "L'identità di questo assistente IA è ancorata al suo modello firmato: {template}.",
     "setup_step_anchor_done_plain": "L'identità di questo assistente IA è ancorata al suo modello firmato.",
-    "setup_alias_held_not_active": "Questa home possiede già una chiave con quel nome, ma non è la chiave con cui questa home firma. Non è stato rivendicato nulla. Scegli un'altra etichetta.",
+    "setup_alias_held_not_active": "Questo nome è già stato usato su questo dispositivo, con un CIRIS ID a cui non può tornare. Scegli un altro nome.",
     "setup_alias_held_wrong_kind": "Questa home possiede già una chiave con quel nome, ma è un tipo di chiave diverso da quello che hai scelto. Non è stato rivendicato nulla. Scegli un'altra etichetta.",
     "setup_alias_held_unverified": "Questa home possiede già una chiave con quel nome, e nessuna risposta ha indicato quale chiave sia, quindi questa app non può confermare che sia quella che hai scelto. Non è stato rivendicato nulla. Scegli un'altra etichetta.",
     "setup_step_anchor_refused": "L'identità di questo assistente IA non è ancorata al suo modello firmato. L'assistente IA ha rifiutato l'approvazione.",

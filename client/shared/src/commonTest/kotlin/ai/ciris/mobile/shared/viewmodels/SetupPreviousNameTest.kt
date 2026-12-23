@@ -200,6 +200,71 @@ class SetupPreviousNameTest {
         assertFalse("claim" in node.calls, "Bob's key would have made him the owner: ${node.calls}")
     }
 
+    /** Anna, Start over, Berta, Start over, "Anna" typed again: the claim is refused, and there is a way on. */
+    private suspend fun annaTypedAgain(): SetupViewModel {
+        wizard().setUp("Anna"); startOver()
+        wizard().setUp("Berta"); startOver()
+        val vm = wizard()
+        vm.edit { it.copy(visibility = Visibility.NOT_VISIBLE, deviceName = "Mac mini", privacy = it.privacy.copy(relayOff = true)) }
+        assertTrue(vm.setUp("Anna").nameTaken)
+        return vm
+    }
+
+    @Test
+    fun aTakenNameLeadsBackToTheNameWithEveryOtherAnswerKept() = runBlocking<Unit> {
+        for ((next, id) in listOf("Clara" to "id-of-clara", "Berta" to "id-of-berta")) {
+            kept.m.clear(); home.keys.clear(); home.active = null
+            val vm = annaTypedAgain()
+            val answers = vm.state.value.changes
+            val before = node.writes
+            vm.back()
+            assertEquals(WizardStep.YOU, vm.state.value.step)
+            assertEquals(ApplyState(), vm.state.value.apply, "nothing of the stopped Apply is left")
+            assertEquals(answers, vm.state.value.changes)
+            assertEquals(before, node.writes, "going back tells the node nothing")
+
+            // A third name, or the one that was filled in: to a finished setup.
+            vm.setName(next)
+            assertEquals(if (next == "Berta") NAME_KEEPS_ID else NAME_MAKES_NEW_ID, vm.line)
+            while (!vm.state.value.isReview) assertTrue(vm.next(), "${vm.state.value.missing}")
+            assertTrue(vm.apply(claimPin = { "PIN-1234" }))
+            repeat(500) { if (vm.state.value.apply.phase in setOf(ApplyPhase.NOT_STARTED, ApplyPhase.RUNNING)) delay(10) }
+            val done = vm.state.value.apply
+            assertEquals(ApplyPhase.FINISHED, done.phase, "$done")
+            assertEquals(id, done.identity?.keyId)
+            assertEquals(1, node.calls.count { it == "claim" })
+            assertEquals(answers.copy(name = next), vm.state.value.changes)
+            assertNull(kept.get(PreviousName.NEXT_KEY))
+        }
+    }
+
+    @Test
+    fun aSetupFinishedWithoutAnOwnerKeepsTheNameForTheNextStart() = runBlocking<Unit> {
+        val vm = annaTypedAgain()
+        assertTrue(vm.finishWithoutClaim())
+        repeat(500) { if (vm.state.value.apply.phase == ApplyPhase.RUNNING) delay(10) }
+        assertEquals(ApplyPhase.FINISHED, vm.state.value.apply.phase)
+        assertFalse(vm.state.value.apply.claimed)
+
+        val next = wizard()
+        assertEquals("Berta", next.name, "no owner, so setup begins again, with the name that keeps the CIRIS ID")
+        assertEquals(NAME_KEEPS_ID, next.line)
+        val done = next.setUp()
+        assertEquals("id-of-berta", done.identity?.keyId)
+        assertTrue(done.claimed)
+        assertEquals("", wizard().name, "with an owner it is gone")
+    }
+
+    @Test
+    fun anotherRefusalHasNoWayBack() = runBlocking<Unit> {
+        val vm = wizard()
+        node.mint = { _, _, _ -> throw RecordingSetupNode.refusal(503, "self_identity.owner_unreadable") }
+        val stopped = vm.setUp("Anna")
+        assertEquals(ApplyPhase.STOPPED, stopped.phase)
+        assertFalse(stopped.nameTaken)
+        assertTrue(vm.retry(ApplyItem.IDENTITY), "Try again as before")
+    }
+
     @Test
     fun aNameWithoutLatinLettersIsFilledInAndNothingIsPromised() = runBlocking<Unit> {
         assertEquals("", aliasOf("Анна")); assertEquals("", aliasOf("花子")); assertEquals("jos", aliasOf("José"))

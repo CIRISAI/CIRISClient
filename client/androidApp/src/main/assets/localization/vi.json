@@ -3465,7 +3465,7 @@
     "setup_step_anchor_hide_digest": "Ẩn bản tóm tắt đầy đủ",
     "setup_step_anchor_done": "Danh tính của trợ lý AI này được neo vào mẫu đã ký của nó: {template}.",
     "setup_step_anchor_done_plain": "Danh tính của trợ lý AI này được neo vào mẫu đã ký của nó.",
-    "setup_alias_held_not_active": "Thiết bị này đã có một khóa với tên đó, nhưng đó không phải là khóa mà thiết bị này dùng để ký. Không có gì được xác nhận. Hãy chọn một nhãn khác.",
+    "setup_alias_held_not_active": "Tên này đã từng được dùng trên thiết bị này, với một CIRIS ID mà thiết bị không thể quay lại. Hãy chọn tên khác.",
     "setup_alias_held_wrong_kind": "Thiết bị này đã có một khóa với tên đó, nhưng đó là một loại khóa khác với loại bạn đã chọn. Không có gì được xác nhận. Hãy chọn một nhãn khác.",
     "setup_alias_held_unverified": "Thiết bị này đã có một khóa với tên đó, và không có phản hồi nào cho biết đó là khóa nào, nên ứng dụng này không thể xác nhận đó có phải là khóa bạn đã chọn hay không. Không có gì được xác nhận. Hãy chọn một nhãn khác.",
     "setup_step_anchor_refused": "Danh tính của trợ lý AI này không được neo vào mẫu đã ký của nó. Trợ lý AI đã từ chối sự phê duyệt.",

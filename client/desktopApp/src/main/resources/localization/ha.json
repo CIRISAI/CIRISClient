@@ -4213,7 +4213,7 @@
     "setup_step_anchor_hide_digest": "Ɓoye cikakkiyar lambar tabbatarwa",
     "setup_step_anchor_done": "Shaidar wannan mataimakin AI an ɗaura ta da samfurinsa da aka sa wa hannu: {template}.",
     "setup_step_anchor_done_plain": "Shaidar wannan mataimakin AI an ɗaura ta da samfurinsa da aka sa wa hannu.",
-    "setup_alias_held_not_active": "Wannan gida yana riƙe da maɓalli mai wannan suna tuni, amma ba shi ne maɓallin da wannan gida yake sa hannu da shi ba. Ba a yi da'awar komai ba. Ku zaɓi wata lakabi dabam.",
+    "setup_alias_held_not_active": "An taɓa amfani da wannan suna a wannan na'ura, tare da CIRIS ID da ba za ta iya komawa gare shi ba. Ku zaɓi wani suna.",
     "setup_alias_held_wrong_kind": "Wannan gida yana riƙe da maɓalli mai wannan suna tuni, amma nau'in maɓallin dabam ne da wanda kuka zaɓa. Ba a yi da'awar komai ba. Ku zaɓi wata lakabi dabam.",
     "setup_alias_held_unverified": "Wannan gida yana riƙe da maɓalli mai wannan suna tuni, kuma babu wata amsa da ta bayyana wane maɓalli ne, don haka wannan manhaja ba za ta iya tabbatar da cewa shi ne wanda kuka zaɓa ba. Ba a yi da'awar komai ba. Ku zaɓi wata lakabi dabam.",
     "setup_step_anchor_refused": "Ba a ɗaura shaidar wannan mataimakin AI da samfurinsa da aka sa wa hannu ba. Mataimakin AI ya ƙi amincewar.",
