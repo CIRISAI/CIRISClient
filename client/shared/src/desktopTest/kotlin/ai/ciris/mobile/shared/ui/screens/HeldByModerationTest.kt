@@ -55,6 +55,7 @@ class HeldByModerationTest {
 
     private val made = mutableListOf<ViewModel>()
     private val servers = mutableListOf<HttpServer>()
+    private var savedWords = LocalizationHelper.getManager()
     private val calls = CopyOnWriteArrayList<String>()
     private val seen get() = FirstRunKit.registered
     /** What the last chat drew: a scene takes its tags with it when it closes. */
@@ -62,6 +63,7 @@ class HeldByModerationTest {
 
     @BeforeTest fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
+        savedWords = LocalizationHelper.getManager()
         LocalizationHelper.setManager(FirstRunKit.english)
         FirstRunKit.arm()
     }
@@ -70,6 +72,7 @@ class HeldByModerationTest {
         FirstRunKit.disarm()
         stopViewModels(made)
         servers.forEach { it.stop(0) }
+        LocalizationHelper.setManager(savedWords)
         Dispatchers.resetMain()
     }
 
