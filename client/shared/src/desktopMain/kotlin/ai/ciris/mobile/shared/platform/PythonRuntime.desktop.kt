@@ -291,7 +291,7 @@ actual class PythonRuntime internal constructor(
         var homeHeld = false
         // As long as its process lives it is waited for, up to ten minutes: a node may be changing its store after an
         // update and answer nothing meanwhile (FirstStart). One that has ended is said to have ended at once.
-        val answer = ai.ciris.mobile.shared.backend.awaitFirstAnswer(
+        suspend fun firstAnswer() = ai.ciris.mobile.shared.backend.awaitFirstAnswer(
             before = { attempt ->
                 stillWanted(stop)
                 if (!homeHeld && refusedForHeldHome()) {
@@ -305,6 +305,14 @@ actual class PythonRuntime internal constructor(
             ended = { endedWhy() },
             limitMs = firstStartMs,
         )
+        var answer = firstAnswer()
+        // ONE THAT DIED IS STARTED ONCE MORE, inside the same start and under the same waiting line; a second death is
+        // the error. A home held by another (exit 75) is no death: that one is looked for, above.
+        if (answer is ai.ciris.mobile.shared.backend.FirstAnswer.Ended && !backendByLauncher) {
+            println("[PythonRuntime.desktop] ${answer.why} — starting it once more")
+            _ownership = if (launchServerProcess(stop)) BackendOwnership.LAUNCHED else BackendOwnership.ATTACHED
+            answer = firstAnswer()
+        }
         if (answer is ai.ciris.mobile.shared.backend.FirstAnswer.Answered) {
             println("[PythonRuntime.desktop] Server is healthy!")
             _serverStarted = true

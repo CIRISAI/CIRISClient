@@ -66,6 +66,8 @@ class OneNodePerHomeTest {
                         open(os.path.join(home, "put-down"), "w").close(); os._exit(0)
                     signal.signal(signal.SIGTERM, put_down)
                     open(os.path.join(home, "ready-to-stop"), "w").close()
+                once = os.path.join(home, "dies-once")
+                if os.path.exists(once): os.remove(once); time.sleep(1); print("a first death"); sys.exit(4)
                 if os.path.exists(os.path.join(home, "dies")): time.sleep(1.5); print("the store could not be read"); sys.exit(3)
                 while os.path.exists(os.path.join(home, "changing-store")): time.sleep(0.1)  # alive, no port, no answer
                 time.sleep(0.7)  # a node takes a moment to take its ports
@@ -223,10 +225,43 @@ class OneNodePerHomeTest {
         assertTrue(System.currentTimeMillis() - began < 20_000, "waited on a node that had ended")
         assertTrue("the store could not be read" in failure.message.orEmpty(), failure.message)
         assertEquals(HostLiveness.DEAD, r.hostLiveness())
+        assertEquals(2, starts().size, "started once more, and not again")
         // Then the next start is a start.
         File(home, "dies").delete()
         assertTrue(r.startServer().isSuccess)
+        assertEquals(3, starts().size)
+    }
+
+    @Test
+    fun aNodeThatDiesOnceIsStartedOnceMoreInsideTheSameStart() = runBlocking<Unit> {
+        File(home, "dies-once").createNewFile()
+        val r = runtime()
+        assertTrue(r.startServer().isSuccess)
         assertEquals(2, starts().size)
+        assertEquals(serving(), r.startedPid)
+        assertEquals(BackendOwnership.LAUNCHED, r.backendOwnership)
+    }
+
+    @Test
+    fun aNodeKilledWhileItServesIsStartedAgainAtTheNextLook() = runBlocking<Unit> {
+        val r = runtime()
+        assertTrue(r.startServer().isSuccess)
+        val first = assertNotNull(r.startedPid)
+        var t = 0L
+        val sup = ai.ciris.mobile.shared.backend.BackendSupervisor(
+            probe = { if (serving() != null) ai.ciris.mobile.shared.backend.ProbeOutcome.ANSWERED else ai.ciris.mobile.shared.backend.ProbeOutcome.TIMEOUT },
+            controller = DesktopBackendController(r),
+            ownership = { ai.ciris.mobile.shared.backend.Ownership.OURS },
+            now = { t },
+        )
+        sup.tick()
+        ProcessHandle.of(first).get().destroyForcibly()
+        while (alive(first)) delay(20)
+        t += 1_000; sup.tick() // no answer, however it fails to: the process says it
+        assertEquals(2, starts().size)
+        assertEquals(serving(), r.startedPid)
+        t += 1_000; sup.tick()
+        assertEquals(ai.ciris.mobile.shared.backend.BackendState.Live, sup.state.value)
     }
 
     @Test

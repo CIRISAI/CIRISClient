@@ -96,4 +96,49 @@ class StartupFirstAnswerTest {
         vm.setPhase(StartupPhase.READY); vm.setKeepTimerAlive(false)
         advanceUntilIdle()
     }
+
+    @Test
+    fun an_error_that_nothing_answered_goes_away_when_something_does() = runTest(dispatcher) {
+        val runtime = FakePythonRuntime(serverSuccess = false, servicesOnline = 22)
+        val vm = StartupViewModel(runtime, FakeCIRISApiClient())
+        vm.startCIRIS()
+        advanceUntilIdle()
+        assertEquals(StartupPhase.ERROR, vm.phase.value)
+        assertFalse(vm.retryIfAnswering(), "still silent")
+        assertEquals(StartupPhase.ERROR, vm.phase.value)
+
+        // The supervisor started it meanwhile.
+        runtime.serverSuccess = true
+        runtime.startServer()
+        runtime.healthy = true
+        assertTrue(vm.retryIfAnswering())
+        assertNull(vm.errorMessage.value)
+        advanceUntilIdle()
+        assertEquals(StartupPhase.READY, vm.phase.value)
+        assertFalse(vm.retryIfAnswering())
+    }
+
+    @Test
+    fun an_error_with_another_cause_stays() = runTest(dispatcher) {
+        val runtime = FakePythonRuntime(healthy = true)
+        val vm = StartupViewModel(runtime, FakeCIRISApiClient())
+        vm.onErrorDetected("another cause")
+        runtime.initialize(""); runtime.startServer()
+        assertFalse(vm.retryIfAnswering())
+        assertEquals("another cause", vm.errorMessage.value)
+    }
+
+    @Test
+    fun the_node_reads_error_goes_away_too() = runTest(dispatcher) {
+        val vm = StartupViewModel(FakePythonRuntime(), FakeCIRISApiClient())
+        var up = false
+        assertFalse(vm.awaitNodeBound("http://127.0.0.1:4243", answers = { up }, ended = { "it ended" }, nowMs = { testScheduler.currentTime }))
+        assertFalse(vm.retryIfAnswering())
+        up = true
+        assertTrue(vm.retryIfAnswering())
+        assertEquals(NodeWait.Idle, vm.nodeWait.value)
+        assertEquals(1, vm.nodeWaitRetries.value)
+        vm.setPhase(StartupPhase.READY); vm.setKeepTimerAlive(false)
+        advanceUntilIdle()
+    }
 }

@@ -292,6 +292,7 @@ class StartupViewModel(
             if (elapsed >= deadlineMs || why != null) {
                 val seconds = (elapsed / 1000).toInt()
                 PlatformLogger.e(TAG, "[NODE] $nodeUrl did not answer in ${seconds}s ($refused reads refused)${why?.let { ": $it" } ?: ""} — error with Retry")
+                unansweredRead = answers
                 _nodeWait.value = NodeWait.TimedOut(nodeUrl, seconds, detail = why)
                 setKeepTimerAlive(false)
                 return false
@@ -583,6 +584,7 @@ class StartupViewModel(
         // Clean up callback
         pythonRuntime.setOutputLineCallback(null)
 
+        startUnanswered = result.isFailure
         if (result.isFailure) {
             val errMsg = result.exceptionOrNull()?.message ?: "Unknown"
             PlatformLogger.e(TAG, "[STARTUP] Step 2 FAILED: startServer() -> $errMsg")
@@ -625,6 +627,38 @@ class StartupViewModel(
         PlatformLogger.i(TAG, "[STARTUP][SERVER][${ts2}ms] Final state - verify=${_verifyStepsCompleted.value}, prep=${_prepStepsCompleted.value}, services=${_servicesOnline.value}")
         say("Connected to CIRIS")
         return skipLights
+    }
+
+    /** The error on screen is a start that never answered, so an answer now ends it. */
+    private var startUnanswered = false
+
+    /** The read behind [NodeWait.TimedOut], asked again while that error is drawn. */
+    private var unansweredRead: (suspend () -> Boolean)? = null
+
+    /**
+     * AN ERROR THAT IS NO LONGER TRUE GOES AWAY BY ITSELF. Asked every two seconds while Startup draws one that says
+     * nothing answered: the supervisor may have started CIRIS again, or a person did elsewhere. It does what Retry
+     * does, once something answers; an error with another cause stays. True when it went.
+     */
+    suspend fun retryIfAnswering(): Boolean {
+        val read = unansweredRead
+        return when {
+            _phase.value == StartupPhase.ERROR && startUnanswered -> {
+                val answers = pythonRuntime.checkHealth().getOrNull() == true
+                (answers && _phase.value == StartupPhase.ERROR && startUnanswered).also { if (it) retry() }
+            }
+            _nodeWait.value is NodeWait.TimedOut && read != null -> {
+                val answers = try {
+                    read()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    false
+                }
+                (answers && _nodeWait.value is NodeWait.TimedOut).also { if (it) retryNodeWait() }
+            }
+            else -> false
+        }
     }
 
     /**
@@ -1098,6 +1132,7 @@ class StartupViewModel(
         _errorMessage.value = null
         _startupError.value = null
         pendingFatalCode = null
+        startUnanswered = false
         _servicesOnline.value = 0
         _startedServiceSlots.value = emptySet()
         _elapsedSeconds.value = 0

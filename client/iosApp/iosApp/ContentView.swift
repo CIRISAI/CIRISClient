@@ -1181,6 +1181,19 @@ struct StartupErrorView: View {
                 }
             }
         }
+        .task {
+            // An error that is no longer true goes away by itself: once the node answers, this does what Retry does.
+            // A component that failed to load is another cause, and stays.
+            while !Task.isCancelled && failedSteps.isEmpty {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                if Task.isCancelled { return }
+                let answers = await Task.detached { PythonBridge.checkHealth() }.value
+                if answers && !Task.isCancelled {
+                    onRetry()
+                    return
+                }
+            }
+        }
     }
 
     /// Read the tail of whichever log actually has something in it.

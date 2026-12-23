@@ -591,6 +591,17 @@ answer is not a failure.
   up yet" while the host says the process lives, and where the host cannot tell.
   A host that says it has ended is believed at once. The time is time awake: a
   phone that sleeps in the middle loses none of it.
+* **One that dies before its first answer is started once more** by the desktop
+  app, inside the same start and under the same line; a second death is the
+  error with Retry. Exit 75 is no death (CSD-039). On Android the supervisor
+  starts the service again and the wait goes on; on an iPhone the runtime is a
+  thread of the app, so its end is the error.
+* **An error that says nothing answered goes away by itself** when something
+  does: it is asked every two seconds while it is drawn. One with another cause
+  stays.
+* **A node that dies after it has answered** is started again at the
+  supervisor's next look: the desktop app holds the process and asks it, not the
+  port.
 * **A node that has answered since it was started and falls silent** has the
   shorter waits: 5 s after a resume, 90 s here.
 * **What the person sees** is `startup_waiting_node` with its seconds, on the
