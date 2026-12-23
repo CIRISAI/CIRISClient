@@ -71,7 +71,7 @@ class ConfirmSheetDrawnTest {
     private fun draw(content: @Composable () -> Unit): Map<String, String?> {
         drawn.clear()
         ImageComposeScene(1080, 1920, Density(3f), content = content).use { scene ->
-            repeat(10) { scene.render(it * 100_000_000L) }
+            repeat(10) { scene.render(it * 100_000_000L).close() }   // a frame's pixels are native memory
             return drawn.toMap()
         }
     }
@@ -93,7 +93,7 @@ class ConfirmSheetDrawnTest {
         drawn.clear()
         ImageComposeScene(1080, 2400, Density(3f), content = content).use { scene ->
             var at = 0L
-            fun frames() = repeat(10) { scene.render(at); at += 100_000_000L }
+            fun frames() = repeat(10) { scene.render(at).close(); at += 100_000_000L }
             frames()
             steps { tag ->
                 assertTrue(TestAutomation.triggerClick(tag), "$tag is not there to press: ${drawn.keys}")
