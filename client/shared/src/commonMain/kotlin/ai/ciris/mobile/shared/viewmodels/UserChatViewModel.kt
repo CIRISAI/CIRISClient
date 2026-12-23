@@ -462,6 +462,33 @@ class UserChatViewModel(
     }
 
     /**
+     * The contact of this chat was removed, here or on another device, and the chat stays: it is a room now. The one on
+     * screen goes on as it is, its words, draft and sends untouched; one that is not open is entered by its id. Nothing
+     * asks for the person again: `POST /v1/chat` founds and invites, and would ask them back.
+     */
+    fun contactEnded(communityId: String, contactKeyId: String, name: String, memberCount: Int?) {
+        val open = _community.value
+        if (open != null && roomContactKeyId == contactKeyId && roomNodeUrl == nodeUrl()) {
+            roomContactKeyId = null
+            _pairKey.value = null
+            _following.value = false
+            _inviteNotSent.value = null
+            if (_pairPhase.value != PairPhase.OPEN) {
+                _pairPhase.value = PairPhase.OPEN
+                refresh()
+            }
+            endedRooms[contactKeyId] = open.communityId
+            PlatformLogger.i(tag, "[contactEnded] the open chat goes on as a room")
+        } else {
+            // The room the node answered for them, where this chat was open; a contact row can name another, or none.
+            (endedRooms[contactKeyId] ?: communityId).takeIf { it.isNotBlank() }?.let { enterRoom(it, name, memberCount) }
+        }
+    }
+
+    /** Contact key to the room their chat was in when they stopped being a contact. */
+    private val endedRooms = mutableMapOf<String, String>()
+
+    /**
      * Ask the node again where a pair room's join stands — `POST /v1/chat`
      * again, which is idempotent (the creator's re-open re-derives the same
      * record; a held acceptance is widened by the opener's own pen; the
@@ -546,6 +573,8 @@ class UserChatViewModel(
             PlatformLogger.i(tag, "[$operation] discarding a stale open (epoch $epoch != $entryEpoch)")
             return
         }
+        // The contact ended while this was out ([contactEnded]): the room on screen is that chat, and stays.
+        if (roomContactKeyId != contactKeyId) return
         val opened = when (outcome) {
             is OpenOutcome.Answered -> outcome.community
             is OpenOutcome.Refused -> { openFailed = true; recordRefusal("startChat", outcome.refusal); return }

@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 364860 distinct states with this model; TLC
+   The Python explorer reaches 389820 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -19,7 +19,7 @@ Ask_contacts(s) == [s EXCEPT !.r_contacts = "pending", !.c_contacts_rows = "-"]
 Ask_devices(s) == [s EXCEPT !.r_devices = "pending", !.c_devices_waiting = "-"]
 Ask_inbox(s) == [s EXCEPT !.r_inbox = "pending", !.c_inbox_waiting = "-"]
 Ask_notes(s) == [s EXCEPT !.r_notes = "pending", !.c_notes_any = "-"]
-Ask_rooms(s) == [s EXCEPT !.r_rooms = "pending", !.c_rooms_kind = "-", !.c_rooms_any = "-", !.c_rooms_pair = "-", !.c_rooms_two = "-", !.c_rooms_unfinished = "-", !.c_rooms_self = "-", !.c_rooms_contact = "-"]
+Ask_rooms(s) == [s EXCEPT !.r_rooms = "pending", !.c_rooms_kind = "-", !.c_rooms_any = "-", !.c_rooms_pair = "-", !.c_rooms_two = "-", !.c_rooms_unfinished = "-", !.c_rooms_self = "-", !.c_rooms_contact = "-", !.c_rooms_stays = "-"]
 Open_start(s) == [s EXCEPT !.sheet = "start"]
 Set_founding_false(s) == [s EXCEPT !.l_founding = "false"]
 Set_founding_true(s) == [s EXCEPT !.l_founding = "true"]
@@ -61,6 +61,7 @@ Init == st \in {
          c_rooms_unfinished |-> "-",
          c_rooms_self |-> "-",
          c_rooms_contact |-> "-",
+         c_rooms_stays |-> "-",
          r_notes |-> "idle",
          c_notes_any |-> "-",
          r_agent |-> "idle",
@@ -73,12 +74,12 @@ Init == st \in {
          sheet |-> "none"] :
         mode0 \in {"node", "agent"}}
 
-Answers_rooms == {a \in [kind : {"listed", "refused", "not_mounted"}, any : {"false", "true"}, pair : {"false", "true"}, two : {"false", "true"}, unfinished : {"false", "true"}, self : {"false", "true"}, contact : {"false", "true"}] : ((a.kind = "listed") \/ (((((~(a.any = "true")) /\ (~(a.pair = "true"))) /\ (~(a.contact = "true"))) /\ (~(a.two = "true"))) /\ (~(a.self = "true")))) /\ ((a.any = "true") \/ ((((~(a.pair = "true")) /\ (~(a.contact = "true"))) /\ (~(a.two = "true"))) /\ (~(a.self = "true")))) /\ ((~(a.pair = "true")) \/ (a.two = "true")) /\ ((a.two = "true") \/ (~(a.contact = "true"))) /\ ((a.any = "true") \/ (~(a.unfinished = "true"))) /\ ((~(a.unfinished = "true")) \/ (~(a.self = "true"))) /\ ((~(a.self = "true")) \/ (~(a.two = "true")))}
+Answers_rooms == {a \in [kind : {"listed", "refused", "not_mounted"}, any : {"false", "true"}, pair : {"false", "true"}, two : {"false", "true"}, unfinished : {"false", "true"}, self : {"false", "true"}, contact : {"false", "true"}, stays : {"false", "true"}] : ((~(a.stays = "true")) \/ (((a.pair = "true") /\ (~(a.contact = "true"))) /\ (~(a.unfinished = "true")))) /\ ((a.kind = "listed") \/ (((((~(a.any = "true")) /\ (~(a.pair = "true"))) /\ (~(a.contact = "true"))) /\ (~(a.two = "true"))) /\ (~(a.self = "true")))) /\ ((a.any = "true") \/ ((((~(a.pair = "true")) /\ (~(a.contact = "true"))) /\ (~(a.two = "true"))) /\ (~(a.self = "true")))) /\ ((~(a.pair = "true")) \/ (a.two = "true")) /\ ((a.two = "true") \/ (~(a.contact = "true"))) /\ ((a.any = "true") \/ (~(a.unfinished = "true"))) /\ ((~(a.unfinished = "true")) \/ (~(a.self = "true"))) /\ ((~(a.self = "true")) \/ (~(a.two = "true")))}
 
 Answer_rooms ==
     /\ st.r_rooms = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_rooms = "failed"])
-       \/ \E a \in Answers_rooms : st' = Norm([st EXCEPT !.r_rooms = "ok", !.c_rooms_kind = a.kind, !.c_rooms_any = a.any, !.c_rooms_pair = a.pair, !.c_rooms_two = a.two, !.c_rooms_unfinished = a.unfinished, !.c_rooms_self = a.self, !.c_rooms_contact = a.contact])
+       \/ \E a \in Answers_rooms : st' = Norm([st EXCEPT !.r_rooms = "ok", !.c_rooms_kind = a.kind, !.c_rooms_any = a.any, !.c_rooms_pair = a.pair, !.c_rooms_two = a.two, !.c_rooms_unfinished = a.unfinished, !.c_rooms_self = a.self, !.c_rooms_contact = a.contact, !.c_rooms_stays = a.stays])
 
 Answers_notes == {a \in [any : {"false", "true"}] : TRUE}
 
@@ -169,7 +170,7 @@ Press_unfinished_remove ==
 Press_open_pair ==
     /\ st.sheet = "none"
     /\ ((((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) /\ (~((st.c_rooms_self = "true") /\ (st.r_notes = "ok")))) /\ (st.c_rooms_pair = "true")) /\ (~(st.c_rooms_unfinished = "true")))
-    /\ (st.c_rooms_contact = "true")
+    /\ ((st.c_rooms_contact = "true") \/ (st.c_rooms_stays = "true"))
     /\ st' \in {Norm(t) : t \in {st}}
 
 Press_open_note ==
@@ -391,7 +392,7 @@ Inv_L3_drawn_only_when_answered ==
     /\ ((((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) /\ (~((st.c_rooms_self = "true") /\ (st.r_notes = "ok")))) /\ (st.c_rooms_two = "true")) => st.r_rooms = "ok")
     /\ ((((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) /\ (~((st.c_rooms_self = "true") /\ (st.r_notes = "ok")))) /\ (~(st.c_rooms_two = "true"))) => st.r_rooms = "ok")
     /\ ((((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) /\ (~((st.c_rooms_self = "true") /\ (st.r_notes = "ok")))) /\ (st.c_rooms_unfinished = "true")) => st.r_rooms = "ok")
-    /\ ((((((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) /\ (~((st.c_rooms_self = "true") /\ (st.r_notes = "ok")))) /\ (st.c_rooms_pair = "true")) /\ (~(st.c_rooms_contact = "true"))) /\ (~(st.c_rooms_unfinished = "true"))) => st.r_rooms = "ok")
+    /\ (((((((((st.r_rooms = "ok") /\ (st.c_rooms_kind = "listed")) /\ (st.c_rooms_any = "true")) /\ (~((st.c_rooms_self = "true") /\ (st.r_notes = "ok")))) /\ (st.c_rooms_pair = "true")) /\ (~(st.c_rooms_contact = "true"))) /\ (~(st.c_rooms_stays = "true"))) /\ (~(st.c_rooms_unfinished = "true"))) => st.r_rooms = "ok")
     /\ ((st.r_notes = "ok") => st.r_notes = "ok")
     /\ ((st.r_notes = "ok") => st.r_notes = "ok")
     /\ (((st.x_mode = "agent") /\ (st.r_agent = "ok")) => st.r_agent = "ok")

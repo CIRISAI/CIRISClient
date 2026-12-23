@@ -162,6 +162,8 @@ fun ChatScreen(
     onBack: () -> Unit,
     /** The room row's `member_count`, for a room; the transcript carries no roster. */
     memberCount: Int? = null,
+    /** The contact was removed and the chat stays ([UserChatViewModel.contactEnded]): from here on it is a room. */
+    contactEnded: Boolean = false,
     /** The one "Where is this file" card (CSD-107), offered on a row that is a file. */
     custody: FileCustodyViewModel? = null,
     /** This room's files panel (CSD-091, CSD-110): a view model for one room's drive. Null hides the panel. */
@@ -209,7 +211,7 @@ fun ChatScreen(
     val leaving by viewModel.leaving.collectAsState()
     val left by viewModel.left.collectAsState()
     LaunchedEffect(left) { if (left != null) onLeft?.invoke() }
-    val isRoom = contactKeyId == null
+    val isRoom = contactKeyId == null || contactEnded
     // Who is who, from the room's own row (CSD-110 section 2.3): a pair's other person is the contact, a room's
     // members are named where this device knows the person, and a key with no name is "Member {key}".
     // The name the room's own read gives the other person (0.6.7) wins over the label the
@@ -246,8 +248,9 @@ fun ChatScreen(
         }
     }
 
-    LaunchedEffect(communityId, contactKeyId) {
+    LaunchedEffect(communityId, contactKeyId, contactEnded) {
         if (contactKeyId == null) viewModel.enterRoom(communityId, contactLabel, memberCount)
+        else if (contactEnded) viewModel.contactEnded(communityId, contactKeyId, contactLabel, memberCount)
         else viewModel.enter(communityId, contactKeyId)
     }
     // The open room re-reads itself while it is on screen (CSD-091). The view model
