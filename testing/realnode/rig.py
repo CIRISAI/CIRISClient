@@ -186,10 +186,12 @@ exec {self.venvbin} "$@" $K --listen 127.0.0.1:{self.port} --bootstrap {','.join
         return self.d.click(tag)
 import socket
 def port_free(p):
-    """As the app's PortRelease asks: a bind with no SO_REUSEADDR, so TIME_WAIT counts as held."""
-    with socket.socket(socket.AF_INET6) as s:
-        s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
-        try: s.bind(("::", p)); return True
+    """As the app's PortRelease asks: a bind with no SO_REUSEADDR, so TIME_WAIT counts as held. IPv4 where the machine has no IPv6 (a container)."""
+    try: s, any_address = socket.socket(socket.AF_INET6), "::"
+    except OSError: s, any_address = socket.socket(socket.AF_INET), ""
+    with s:
+        if any_address: s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        try: s.bind((any_address, p)); return True
         except OSError: return False
 def settle(d): until("ports free", lambda: port_free(d.port) and port_free(d.port + 1), 90, soft=True)
 def procs(d):
