@@ -680,7 +680,8 @@ acts:
         on_ok: [{leave: true}]
         on_refused: [{set: {write_refused: true}}]
         on_fail: [{set: {revise_note: true}}, {ask: room}]
-  # CSD-065 §2.4: see one withheld row. The sheet and its route are CSD-065's; 0.6: pending (CIRISServer).
+  # CSD-065 §2.4: see one withheld row. The sheet and its route are CSD-065's; on 0.6 from 0.7.7: pending (CIRISServer).
+  # Drawn only where the node says this viewer may see it (`moderation.may_reveal`, absent on an older node).
   - {id: reveal, per: message, present: "populated and room.extras", effect: [{set: {revealing: true}}], was: "btn_moderation_reveal_${message.attestationId}"}
   - {id: reveal_close, present: revealing, effect: [{set: {revealing: false}}]}
   - {id: attach, present: "open_room and room.attach", effect: [{set: {files_open: true}}]}
@@ -812,8 +813,10 @@ below.
     data_base64}}` or a `file:v1` row through the files routes; CSD-007).
   * **No `viewer_duties`.** The moderator's items fall back to `author_duties` on the
     viewer's own messages, which 0.6 fills from the room's duty holders. The flag,
-    clear, appeal, rule and reveal routes are not served (§3.1), so on 0.6 none of those
-    items is drawn on edition 2, and nothing is called.
+    clear, appeal and rule items are not drawn on edition 2 and nothing of them is called (§3.1).
+    **Reveal is** (server 0.7.7: pending, CIRISServer), on a held message and on a held file's line, only
+    where `moderation.may_reveal` is not false. What a held row says is CSD-065 §2.4's; a held file's line
+    names no file, and a held message's own file or attachment opens only where the message does.
   * **History is not drawn on edition 2:** the route is retired, so the control is
     hidden rather than answering with a one-row record.
   * **A withdraw or recant takes no reason.** The node reads `{body}` for a supersede
@@ -1061,7 +1064,7 @@ on a read and `community.delegate_may_not_author` on a write.
 | leave | `POST /v1/communities/{id}/leave` | **served** (CSD-102 §3): 200 `{community_id, op: "leave", attestation_id}`. No last-founder and no pair-room check: a person can always leave a room (the owner's ruling, CIRISServer#1071), and the client keys no `community.last_founder`. After it, the room's reads answer 404 `community.left` |
 | replace, withdraw, recant | `POST …/messages/{id}/{supersede\|withdraw\|recant}` with `{body}` or `{reason}` | **served, a different shape.** `{body}` for `supersede` (a non-empty body, else 400 `community.malformed`; no 16 KiB check on this route; 400 `community.malformed` too when the id is not a row id); `withdraw` and `recant` read no member: **a `reason` is dropped.** Answer `{attestation_id, community_id, op, supersedes \| withdraws \| recants: <the row id sent>}`. Refusals: 404 `chat.message_not_found`, 403 `chat.not_the_author`, 404 `chat.unknown_revision_op`, 404 `community.not_found`. There is no `chat.message_not_live`, `chat.not_author`, `chat.reason_invalid` or `chat.message_too_large` on this route. |
 | a message's history | `GET …/messages/{id}/history` | **retired on 0.6, not ported** (the server owner, 2026-12-04; REV6). No route; the path matches the revise route's, which takes POST only, so a GET is answered 405 (read from the router, not run). The row is `0.6: pending (CIRISServer)` only in the sense that nothing replaces it: the screen does not draw the History control on edition 2 |
-| a moderator's flag, clear, appeal, ruling, a viewer's reveal | `POST /v1/chat/{room}/items/{id}/{flag\|clear\|reconsider\|rule\|reveal}` | **0.6: pending (CIRISServer).** Not mounted, "not day one" (the server owner, 2026-12-04); whether it returns for 0.6.0 is not stated (open question 5). The screen does not draw the moderation items on edition 2: a control for a route that is not mounted is hidden, not shown greyed |
+| a moderator's flag, clear, appeal, ruling, a viewer's reveal | `POST /v1/chat/{room}/items/{id}/{flag\|clear\|reconsider\|rule\|reveal}` | **Reveal is 0.7.7: pending (CIRISServer)**, and is drawn where a row says so (§2.4). The rest: **0.6: pending (CIRISServer).** Not mounted, "not day one" (the server owner, 2026-12-04); whether it returns for 0.6.0 is not stated (open question 5). The screen does not draw the moderation items on edition 2: a control for a route that is not mounted is hidden, not shown greyed |
 | withdraw my invitation | `DELETE /v1/communities/{id}/invites/{proposal_id}` | **0.6: not in 0.6.0** (CIRISServer, 2026-12-05): no withdraw verb; a sent invitation lapses or is declined; the next wheel answers 501 `community.invite_withdraw_not_in_0_6`.
 | the room's row, for who is in it | `GET /v1/chat/{room}/messages` carries no roster | `GET /v1/communities/{id}` (`UserChatViewModel.loadRoster`, edition 2 only): the room row, the node's word for who is in a pair room; a failed read is `RoomRosterRead.Failed`, never a roster (open question 10 asks whether the messages read could carry it) |
 | a room's files: list, add, open | `GET /v1/drive?cohort=community&room_id=`, `POST /v1/files {cohort, room_id}`, `GET /v1/files/{id}` | **served, a different shape,** and CSD-007's: `GET /v1/chat/{id}/files` → `{community_id, files: [{attestation_id, author, name, format, size, sha256, digest, status, unopened_reason, asserted_at}]}`; `POST /v1/chat/{id}/files {name, format?, data_base64}` → 201 `{attestation_id, community_id, size, inline: false}`; `POST /v1/files {community_id?, …}` is the same write with the room in the body; `GET /v1/chat/{id}/files/{row}` and `GET /v1/files/{row}` answer `{attestation_id, community_id, name, format, size, sha256, data_base64}` (404 `files.not_found`, 409 `files.bytes_not_held`, 410 `files.withdrawn`). The client calls the first three through `ClientDrive` on edition 2; **it does not call `GET /v1/chat/{id}/files/{row}`**, it reads `GET /v1/files/{row}` |

@@ -107,7 +107,7 @@ private fun presentationOfMessage(entry: CegChatMessage): Presentation = when {
  */
 val UNOPENED_TOKENS: List<String> = listOf(
     "not_fetched", "not_granted", "awaiting_key", "evicted", "withdrawn", "seal_mismatch", "malformed_row", "not_text", "substrate",
-    "withheld_by_moderation",
+    WITHHELD_BY_MODERATION,
     // 0.6 (CIRISServer src/rooms.rs), only on a live row.
     "no_body", "malformed_body", "key_not_held", "open_failed",
 )
@@ -117,7 +117,10 @@ val UNOPENED_TOKENS: List<String> = listOf(
  * and the substrate's [detail] beneath it. A message that cannot be read is NOT
  * one that says nothing, so an empty bubble is never the rendering.
  */
-data class UnopenedText(val token: String, val key: String, val detail: String?)
+data class UnopenedText(val token: String, val key: String, val detail: String?, val held: HeldWords? = null) {
+    /** The sentence, through [tr]: a held row's own, else [key]'s. */
+    inline fun sentence(tr: (String, Map<String, String>) -> String): String = held?.sentence(tr) ?: tr(key, emptyMap())
+}
 
 /**
  * The unopened reading of [entry], or null when its body opened.
@@ -131,6 +134,11 @@ fun unopenedText(entry: CegChatMessage): UnopenedText? {
     val raw = entry.unopenedReason?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     val colon = raw.indexOf(':')
     val token = (if (colon > 0) raw.substring(0, colon) else raw).trim()
+    // Held by a moderator, not unreadable: its own sentence, and no substrate detail under one 0.7.7 gave a reason for.
+    heldWords(raw, entry.moderation, file = false)?.let { held ->
+        val named = entry.moderation?.heldReason != null || token == MODERATION_UNDECIDED
+        return UnopenedText(token, held.key, entry.unopenedDetail?.takeIf { it.isNotBlank() && !named }, held)
+    }
     val known = token in UNOPENED_TOKENS
     val detail = entry.unopenedDetail?.takeIf { it.isNotBlank() }
         ?: (if (colon > 0) raw.substring(colon + 1).trim().takeIf { it.isNotEmpty() } else null)
@@ -169,6 +177,9 @@ fun chatEntryText(entry: CegChatMessage, localize: (String) -> String?): String 
     if (entry.body.isNotBlank()) return entry.body
     val locked = unopenedText(entry) ?: return ""
     val sentence = localize(locked.key)
-    if (!sentence.isNullOrBlank() && sentence != locked.key) return sentence
+    if (!sentence.isNullOrBlank() && sentence != locked.key) {
+        val word = locked.held?.wordKey?.let(localize) ?: return sentence
+        return sentence.replace("{${locked.held.param}}", word)
+    }
     return locked.detail ?: ""
 }

@@ -493,6 +493,12 @@ class FilesViewModel(
                     in OpenState.WAITS -> OpenState.AwaitingKey(entry, e)
                     else -> OpenState.NotOpened(entry, e, e.detail ?: entry.detail)
                 }
+            } catch (e: ai.ciris.mobile.shared.models.drive.HeldFile) {
+                // Held since the list was read, or opened from a message: the row's own words say why.
+                OpenState.NotOpened(
+                    entry.copy(filename = null, mediaType = null, bytes = "unopened", nameUnread = true, moderation = e.moderation, unopenedReason = e.unopenedReason),
+                    null, "",
+                )
             } catch (e: Exception) {
                 OpenState.NotOpened(entry, null, e.message ?: "error")
             }

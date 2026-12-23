@@ -38,7 +38,10 @@ import ai.ciris.mobile.shared.ui.primitives.ReceiptAct
 import ai.ciris.mobile.shared.ui.primitives.ReceiptSheet
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.screens.ReadFailureBlock
+import ai.ciris.mobile.shared.models.chat.canReveal
+import ai.ciris.mobile.shared.models.chat.heldWords
 import ai.ciris.mobile.shared.ui.screens.RevealConfirm
+import ai.ciris.mobile.shared.ui.screens.fileOpens
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 import ai.ciris.mobile.shared.ui.theme.Tone
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
@@ -427,15 +430,15 @@ fun FilesScreen(
                             items(group.entries, key = { it.attestationId }) { entry ->
                                 val openLabel = localizedString("mobile.files_open")
                                 val whereLabel = localizedString("mobile.files_custody_where")
+                                val held = heldFileText(entry)
                                 ItemRow(
                                     glyph = fileGlyph(entry.mediaType),
                                     title = driveEntryTitle(entry),
                                     tag = FilesTags.row(entry.attestationId),
                                     meta = "${entry.assertedAt.take(10)} · ${shortKey(entry.authorKeyId)}",
-                                    secondary = byteStateText(entry.byteState),
-                                    flags = entry.moderation?.takeIf { it.withheld }
-                                        ?.let { listOf(RowFlag(localizedString("mobile.files_withheld"), tag = FilesTags.withheld(entry.attestationId))) }
-                                        .orEmpty() +
+                                    // A held file is not one that failed to open: it says why it is held, and nothing of where its bytes are.
+                                    secondary = if (held == null || entry.unopenedReason == null) byteStateText(entry.byteState) else null,
+                                    flags = held?.let { listOf(RowFlag(it, tag = FilesTags.withheld(entry.attestationId))) }.orEmpty() +
                                         // The node said the bytes do not travel with the row, and its policy still names a limit.
                                         if (mayNotOpenOnOtherDevices(entry.bytesInRow, policy.policy)) {
                                             listOf(RowFlag(localizedString("mobile.files_other_devices"), tag = FilesTags.otherDevices(entry.attestationId), tone = Tone.DIM))
@@ -443,7 +446,9 @@ fun FilesScreen(
                                     receipt = fileReceipt(
                                         entry,
                                         acts = listOfNotNull(
-                                            ReceiptAct(openLabel, "btn_receipt_act_open_${entry.attestationId}") {
+                                            // A held file opens by choice (Reveal, below) or not at all; a 0.5 row keeps its Open, which the node refuses.
+                                            if (held != null && (entry.unopenedReason != null || !fileOpens(entry))) null
+                                            else ReceiptAct(openLabel, "btn_receipt_act_open_${entry.attestationId}") {
                                                 receiptFor = null
                                                 viewModel.openFile(entry)
                                             },
@@ -465,13 +470,13 @@ fun FilesScreen(
                                             onReveal = { receiptFor = null; revealing = entry },
                                         ),
                                     ),
-                                    onClick = {
+                                    onClick = if (!fileOpens(entry)) null else ({
                                         when {
                                             entry.moderation?.withheld == true -> revealing = entry
                                             onPick != null -> onPick(entry)
                                             else -> viewModel.openFile(entry)
                                         }
-                                    },
+                                    }),
                                     onOpenReceipt = { receiptFor = it },
                                 )
                             }
@@ -795,9 +800,10 @@ private fun FileView(open: OpenState, policy: PolicySource, onClose: () -> Unit,
                 }
                 is OpenState.NotOpened -> {
                     Text(driveEntryTitle(open.entry), style = CirisTheme.type.title, color = t.ink)
-                    Text(byteStateText(open.entry.byteState), style = CirisTheme.type.body, color = t.dim)
+                    val held = heldFileText(open.entry).takeIf { open.refusal == null }
+                    if (held == null) Text(byteStateText(open.entry.byteState), style = CirisTheme.type.body, color = t.dim)
                     Text(
-                        open.refusal?.let { refusalText(it) } ?: open.message,
+                        held ?: open.refusal?.let { refusalText(it) } ?: open.message,
                         style = CirisTheme.type.body, color = t.dim,
                         modifier = Modifier.testable("file_not_opened"),
                     )
@@ -963,7 +969,7 @@ internal fun fileActs(
     onRule: (String) -> Unit = {},
 ): List<ReceiptAct> = buildList {
     val id = entry.attestationId
-    if (entry.moderation?.withheld == true) {
+    if (canReveal(entry.unopenedReason, entry.moderation)) {
         add(ReceiptAct(localizedString("mobile.moderation_reveal"), "btn_file_act_reveal_$id", onAct = onReveal))
     }
     // No Rename, Move or Replace: the node answers 501 `files.revision_awaits_persist` to all
@@ -972,9 +978,11 @@ internal fun fileActs(
     if (moderation != null) {
         val notModerator = if (moderation.isModerator) null else localizedString("mobile.files_act_only_moderator")
         add(ReceiptAct(localizedString("mobile.files_act_moderate_author"), "btn_file_act_moderate_$id", unavailable = notModerator, onAct = onModerate))
+        // On an edition-2 node the item acts stay off here as they do on a message (chatModerationOps; CIRISClient#512).
+        val itemActs = entry.rowDimension == null
         // Flag and clear are the moderator's alone and are drawn for nobody else, and
         // a class is offered only where flagging it changes what readers see.
-        if (moderation.isModerator && entry.cohort != FilesCohort.SELF.wire) {
+        if (itemActs && moderation.isModerator && entry.cohort != FilesCohort.SELF.wire) {
             val live = entry.moderation?.flag
             for (c in ai.ciris.mobile.shared.ui.screens.flagClassesOffered(live)) {
                 add(ReceiptAct(ai.ciris.mobile.shared.ui.screens.flagAsLabel(c), "btn_file_act_flag_${c}_$id") { onFlag(c) })
@@ -984,7 +992,7 @@ internal fun fileActs(
         // Appeals (0.5.246). This screen does not know whose file it is, so an appeal
         // is offered on any flagged file and the node names who has standing, as it
         // does for withdraw. A ruling is a reviewer's and drawn for no one else.
-        val flagged = entry.moderation?.flag != null
+        val flagged = itemActs && entry.moderation?.flag != null
         val filed = entry.moderation?.reconsideration == "filed"
         if (flagged && !filed) {
             for (g in ai.ciris.mobile.shared.ui.screens.APPEAL_GROUNDS) {
@@ -1055,6 +1063,11 @@ private fun FileActDialogs(
         )
     }
 }
+
+/** Why [entry] is held behind a moderator's notice, in words, or null when it is not. */
+@Composable
+internal fun heldFileText(entry: ai.ciris.mobile.shared.models.drive.DriveEntry): String? =
+    heldWords(entry.unopenedReason, entry.moderation, file = true)?.sentence { k, p -> localizedString(k, p) }
 
 /**
  * A file's title. A 0.6 row the node could not open has an UNREAD name, not

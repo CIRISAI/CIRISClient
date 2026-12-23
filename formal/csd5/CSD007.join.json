@@ -339,7 +339,7 @@
     "read": "drive"
    },
    "per": "file",
-   "present": "has_rows and drive.withheld and edition = ok and not edition.two",
+   "present": "has_rows and drive.withheld",
    "tags": {
     "root": "txt_files_withheld.<file>"
    }

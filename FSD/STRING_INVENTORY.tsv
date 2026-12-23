@@ -2044,7 +2044,7 @@ mobile.chat_unopened_other	client	client	literal	-	-	-	-
 mobile.chat_unopened_seal_mismatch	client	client	dynamic	-	-	-	-
 mobile.chat_unopened_substrate	client	client	dynamic	-	175	differs:18	-
 mobile.chat_unopened_withdrawn	client	client	dynamic	-	-	-	-
-mobile.chat_unopened_withheld_by_moderation	client	client	dynamic	-	-	-	-
+mobile.chat_unopened_withheld_by_moderation	client	client	literal	-	-	-	-
 mobile.chat_withdraw_as	client	client	literal	-	-	-	-
 mobile.chat_withdraw_effect_body_kept	client	client	literal	-	-	-	-
 mobile.chat_withdraw_effect_unknown	client	client	literal	-	-	-	-
@@ -3839,6 +3839,10 @@ mobile.moderation_flag_title	client	client	literal	-	-	-	-
 mobile.moderation_grounds_new_evidence	client	client	dynamic	-	-	-	-
 mobile.moderation_grounds_procedural_error	client	client	dynamic	-	-	-	-
 mobile.moderation_grounds_quorum_compromise	client	client	dynamic	-	-	-	-
+mobile.moderation_held_flag	client	client	literal	-	-	-	-
+mobile.moderation_held_gated	client	client	literal	-	-	-	-
+mobile.moderation_held_removed	client	client	literal	-	-	-	-
+mobile.moderation_held_undecided	client	client	literal	-	-	-	-
 mobile.moderation_intro	client	client	literal	-	-	-	-
 mobile.moderation_named_error	client	client	literal	-	-	-	-
 mobile.moderation_named_none	client	client	literal	-	-	-	-

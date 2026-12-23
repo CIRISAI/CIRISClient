@@ -2,20 +2,34 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.chat.RoomModeration
+import ai.ciris.mobile.shared.models.chat.contentClassWordKey
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
 import androidx.compose.runtime.Composable
 
 /** The words for a moderator's flag class; an unknown class falls to the general word. */
 @Composable
-private fun flagWord(flag: String?): String = localizedString(
-    if (flag == "infohazard") "mobile.moderation_flag_infohazard" else "mobile.moderation_flag_reported",
-)
+private fun flagWord(flag: String?): String = localizedString(contentClassWordKey(flag) ?: "mobile.moderation_flag_reported")
 
-/** One line on how a room's moderators stand on an item, or null when there is nothing to say. */
+/**
+ * The words for what a choice to see [m] consents to: every class it must cover (0.7.7), else the flag's. Null when
+ * there is no word for one of them: the sheet then leaves the line out and never names an id or half the list.
+ */
 @Composable
-internal fun moderationNote(m: RoomModeration): String? {
+private fun consentWords(m: RoomModeration): String? {
+    if (m.classes.isEmpty()) return if (m.heldReason != null && contentClassWordKey(m.flag) == null) null else flagWord(m.flag)
+    val keys = m.classes.distinct().map { contentClassWordKey(it) ?: return null }
+    return keys.map { localizedString(it) }.joinToString(", ")
+}
+
+/**
+ * One line on how a room's moderators stand on an item, or null when there is nothing to say. [saidAbove]: the row
+ * already says why it is held in its own words ([ai.ciris.mobile.shared.models.chat.heldWords] with a reason).
+ */
+@Composable
+internal fun moderationNote(m: RoomModeration, saidAbove: Boolean = false): String? {
     val stance = when {
+        saidAbove -> null
         m.flag == null -> localizedString("mobile.moderation_note_cleared")
         m.revealed -> localizedString("mobile.moderation_note_revealed", "flag", flagWord(m.flag))
         m.withheld -> localizedString("mobile.moderation_note_flagged", "flag", flagWord(m.flag))
@@ -111,8 +125,8 @@ internal fun flagAsLabel(contentClass: String): String =
 internal fun RevealConfirm(moderation: RoomModeration, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     ConfirmSheet(
         title = localizedString("mobile.moderation_reveal_title"),
-        facts = listOf(
-            ConfirmFact(localizedString("mobile.moderation_reveal_fact_flag"), flagWord(moderation.flag)),
+        facts = listOfNotNull(
+            consentWords(moderation)?.let { ConfirmFact(localizedString("mobile.moderation_reveal_fact_flag"), it) },
             ConfirmFact(localizedString("mobile.moderation_reveal_fact_effect"), localizedString("mobile.moderation_reveal_effect")),
             ConfirmFact(localizedString("mobile.moderation_reveal_fact_signer"), localizedString("mobile.moderation_reveal_signer")),
         ),
