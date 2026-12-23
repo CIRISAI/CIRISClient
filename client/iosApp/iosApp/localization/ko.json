@@ -5051,7 +5051,11 @@
     "data_left_assistant_signing_secret": "AI 어시스턴트가 로그인에 서명하는 데 사용하는 비밀이 아직 이 기기에 남아 있습니다.",
     "data_left_assistant_keys": "AI 어시스턴트가 저장된 비밀을 보호하는 데 사용하는 키가 아직 이 기기에 남아 있습니다.",
     "data_left_assistant_folder_not_checked": "이 기기는 AI 어시스턴트 자체의 폴더를 확인할 수 없어, 그곳에 무언가—어쩌면 키가—남아 있을 수 있습니다.",
-    "data_left_assistant_debug_recording": "AI 어시스턴트와의 대화에 대한 디버그 녹음이 아직 이 기기에 남아 있습니다."
+    "data_left_assistant_debug_recording": "AI 어시스턴트와의 대화에 대한 디버그 녹음이 아직 이 기기에 남아 있습니다.",
+    "contacts_remove_ends_value": "그들은 사용자의 모든 기기의 연락처에서 제거됩니다. 그들의 기기에는 사용자가 연락처 관계를 끝냈다는 사실이 전달됩니다.",
+    "contacts_remove_stays_value": "함께 있는 채팅과 그룹은 그대로 남으며, 두 사람 모두 계속 글을 쓸 수 있습니다.",
+    "contacts_removed_everywhere": "{who}님을 사용자의 모든 기기의 연락처에서 제거했습니다.",
+    "contacts_removed_here_only": "{who}님을 이 기기의 연락처에서 제거했습니다. 다른 기기에는 아직 표시될 수 있습니다."
   },
   "moderation": {
     "ladder": {

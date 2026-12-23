@@ -5051,7 +5051,11 @@
     "data_left_assistant_signing_secret": "AI 助手用来签署其登录的机密仍留存在本设备上。",
     "data_left_assistant_keys": "AI 助手用来保护其存储机密的密钥仍留存在本设备上。",
     "data_left_assistant_folder_not_checked": "本设备无法检查 AI 助手自身的文件夹，因此其中可能仍留有内容，可能是密钥。",
-    "data_left_assistant_debug_recording": "与 AI 助手对话的调试录音仍留存在本设备上。"
+    "data_left_assistant_debug_recording": "与 AI 助手对话的调试录音仍留存在本设备上。",
+    "contacts_remove_ends_value": "对方将从您所有设备的联系人中移除。对方的设备会被告知您已结束该联系人关系。",
+    "contacts_remove_stays_value": "你们共有的聊天和群组会保留，双方仍可在其中发送消息。",
+    "contacts_removed_everywhere": "已将 {who} 从您所有设备的联系人中移除。",
+    "contacts_removed_here_only": "已将 {who} 从本设备的联系人中移除。您的其他设备上可能仍会显示对方。"
   },
   "moderation": {
     "ladder": {

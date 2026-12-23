@@ -5054,7 +5054,8 @@
     "data_left_assistant_signing_secret": "Das Geheimnis, mit dem der KI-Assistent seine Anmeldungen signiert, befindet sich noch auf diesem Gerät.",
     "data_left_assistant_keys": "Der Schlüssel, mit dem der KI-Assistent seine gespeicherten Geheimnisse schützt, befindet sich noch auf diesem Gerät.",
     "data_left_assistant_folder_not_checked": "Dieses Gerät konnte den eigenen Ordner des KI-Assistenten nicht überprüfen, daher könnte sich dort noch etwas befinden, möglicherweise ein Schlüssel.",
-    "data_left_assistant_debug_recording": "Eine Debug-Aufzeichnung von Gesprächen mit dem KI-Assistenten befindet sich noch auf diesem Gerät."
+    "data_left_assistant_debug_recording": "Eine Debug-Aufzeichnung von Gesprächen mit dem KI-Assistenten befindet sich noch auf diesem Gerät.",
+    "contacts_remove_ends_value": "Sie werden auf allen Ihren Geräten aus Ihren Kontakten entfernt. Ihren Geräten wird mitgeteilt, dass Sie den Kontakt beendet haben."
   },
   "moderation": {
     "ladder": {

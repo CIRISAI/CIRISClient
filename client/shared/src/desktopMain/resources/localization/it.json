@@ -5054,7 +5054,8 @@
     "data_left_assistant_keys": "La chiave con cui l'assistente IA protegge i propri segreti memorizzati è ancora presente su questo dispositivo.",
     "data_left_assistant_folder_not_checked": "Questo dispositivo non è riuscito a verificare la cartella propria dell'assistente IA, quindi potrebbe essere rimasto qualcosa, forse una chiave.",
     "data_left_assistant_debug_recording": "Una registrazione di debug delle conversazioni con l'assistente IA è ancora presente su questo dispositivo.",
-    "delegations_never_can": "Mai delegabili: la delega ad altri, la cancellazione dei dati CIRIS di questo dispositivo, l'arresto dell'accord. A un delegato vengono sempre rifiutati."
+    "delegations_never_can": "Mai delegabili: la delega ad altri, la cancellazione dei dati CIRIS di questo dispositivo, l'arresto dell'accord. A un delegato vengono sempre rifiutati.",
+    "contacts_removed_here_only": "{who} non è più tra i contatti di questo dispositivo. Potrebbe comparire ancora sugli altri tuoi dispositivi."
   },
   "moderation": {
     "ladder": {

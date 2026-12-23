@@ -5051,7 +5051,11 @@
     "data_left_assistant_signing_secret": "Bí mật mà trợ lý AI dùng để ký các lượt đăng nhập của nó vẫn còn trên thiết bị này.",
     "data_left_assistant_keys": "Khóa mà trợ lý AI dùng để bảo vệ các bí mật đã lưu trữ của nó vẫn còn trên thiết bị này.",
     "data_left_assistant_folder_not_checked": "Thiết bị này không thể kiểm tra thư mục riêng của trợ lý AI, nên có thể vẫn còn thứ gì đó ở đó, có thể là một khóa.",
-    "data_left_assistant_debug_recording": "Một bản ghi gỡ lỗi các cuộc trò chuyện với trợ lý AI vẫn còn trên thiết bị này."
+    "data_left_assistant_debug_recording": "Một bản ghi gỡ lỗi các cuộc trò chuyện với trợ lý AI vẫn còn trên thiết bị này.",
+    "contacts_remove_ends_value": "Họ sẽ bị gỡ khỏi danh sách liên hệ của bạn trên tất cả thiết bị của bạn. Thiết bị của họ được thông báo rằng bạn đã chấm dứt liên hệ.",
+    "contacts_remove_stays_value": "Các cuộc trò chuyện và nhóm chung vẫn còn, và cả hai vẫn có thể viết ở đó.",
+    "contacts_removed_everywhere": "Đã gỡ {who} khỏi danh sách liên hệ của bạn trên tất cả thiết bị của bạn.",
+    "contacts_removed_here_only": "Đã gỡ {who} khỏi danh sách liên hệ của thiết bị này. Các thiết bị khác của bạn có thể vẫn hiển thị họ."
   },
   "moderation": {
     "ladder": {
