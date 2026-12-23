@@ -356,7 +356,8 @@ has passed it on) and `delivered` are "Waiting for {who} to accept"; `accepted` 
 the bundle's sentence for it, and nothing where the bundle has none. Only `direction: out` is read:
 an `in` entry is an invitation. Try again is then the node's own (`POST …/{request_id}/try`), also
 offered while it waits for its next try, and "Cancel this request" (`DELETE …/{request_id}`) is
-offered until something has left: what a mail node already has cannot be called back. A stage this
+offered while the node is at it and nothing has left: what a mail node already has cannot be called
+back, and a request that stopped (cancelled, or given up) has Try again alone. A stage this
 app does not know changes nothing. The log has each stage with its reason and what each node
 answered. Not in the model as a value of its own: it is one of the small
 lines a row can carry (`flagged`), and its Try again is the unconfirmed first open (gap
@@ -451,8 +452,21 @@ peers are not part of it.
   directory entry; CC's ruling), so it is one step. The code
   puts a sheet in front of it (§6: `remove-confirmed`). What the sheet and the result line
 say depends on the edition: on any edition other than 1 (0.6, or not yet read) they say the
-contact is removed from this node's list and that nothing was signed or sent; on edition 1
-(0.5) they say the consent is withdrawn and who signs.
+contact is removed from this node's list and that nothing was signed or sent, and the sheet's third
+fact is the way back ("How this is undone": their contact code, pasted or scanned). A node that names
+the feature `contacts:remove-ends-contact` (0.7.7: pending (CIRISServer)) signs the withdrawals of
+what was addressed to that contact (CC 2.6.8: withdrawing the binding ends the contact on every node
+of the signer), and there, and only there, the sheet says so before the act: *What changes*, "They are
+taken off your contacts on all your devices. Their devices are told that you ended it."; *What stays*,
+"Chats and groups you share stay, and you can both still write there." After the act the line says how
+far it reached, from the answer: `withdrawn_everywhere` true "Removed {who} from your contacts on all
+your devices.", false "Removed {who} from this device's contacts. Your other devices may still list
+them.", and today's sentence where the node sends none, or where nobody signed because the row named
+no person. They stay listed on the other person's side, no longer `mutual`; no request appears there,
+and asking again is a new request. On edition 1
+(0.5) they say the consent is withdrawn and who signs. Before 2026-12-23 that sheet had two facts
+on every edition but 1, and `ConfirmSheet` threw: the app closed on a phone and drew nothing on a
+desktop.
 * **Accepting an invitation to talk** attests a `membership:{stage}` row at stage
   `acceptance`, confirmed `always`, placed at `community`: every room the server founds,
   a two-person chat included, is a community, and households are not in 0.6 (CIRISServer
@@ -925,7 +939,7 @@ requests 503 (observed 2026-12-02). Anything the client does not do is a code ga
 | add by a bare fed-ID | **0.6: pending (CIRISServer).** Today the route answers 404 `contacts.unknown_fed_id` ("We can't find them yet. Ask them for their contact code and paste that instead") for every input that is not a V4 code, before any lookup: 0.6 takes no bare federation ID at all, known to this node or not. Resolving a fed-ID waits on persist 62.0.3 and the edge roll (#921, the introduction), the server owner's word, not in the source. A 404 with this body is a refusal, never "not served". Until then the screen offers the contact code and the node code |
 | every refusal the add can answer | 400 `contacts.malformed_body` (empty input, or a body that is not `{"key_id": …}`, with a different detail; the bundle shows the operator sentence "key_id must be a non-empty federation key id"), 400 `contacts.code_without_pqc_commitment` (a pre-V4 code), 404 `contacts.unknown_fed_id`, 400 `contacts.malformed_code`, 400 `contacts.self_contact` (also when the code names this node among its nodes), 400 `contacts.unresolvable` (a code of an agent, a family or a community), 400 `contacts.code_names_no_node`, 403 `contacts.delegation_denied`, 503 `contacts.store_unavailable` (nothing changed); and, before any of these, 401 `auth.owner_gate.missing_bearer` / `invalid_session`, 403 `auth.owner_gate.not_owner`, 503 `auth.owner_gate.store_unavailable`. All have English in the bundle |
 | the list, `GET /v1/contacts` | `{contacts: [{key_id, node, identity, kind, dial_hints, recorded_at, contact}], total}`, with no pubkeys, no `grant`, no `reach`, no `stale`, no `mutual`, and no `trust` (still none at v0.6.7, `list_contacts`: a row with no `trust` draws no trust chip, §2.1). **One row per node a code named**: `key_id` is the person's `identity` when the row has one, else the node, so a person added by a code that names two nodes is two rows with the same `key_id`. The client shows one row per person: records with one `key_id` are folded (`mergeContactsByKey`), keeping every node (`contacts_nodes`). A 0.6 row without keys is an ordinary row, never "can no longer resolve". The client folds the rows by `key_id` into one person row that keeps every node. It reads a row so: `Contact.projectionMissing` is true only for a row with no `kind` and no Ed25519 key, and every 0.6 row carries `kind` (`Contact.kt`). 503 `contacts.store_unavailable` when the directory cannot be read; 403 `contacts.delegation_denied`, and the four `auth.owner_gate.*` before them |
-| remove a contact, `DELETE /v1/contacts/{key_id}` | removes every dial-hint record whose node or identity is `key_id` (a person's identity removes each of their nodes). Answers 200 `{key_id, removed: [node, …]}`; there is no `withdrawn` and no `remaining_grants`. Signs nothing and withdraws no consent: a contact on 0.6 is a local directory entry. 404 `contacts.no_contact_record` ("They aren't one of your contacts on this node"), the four `auth.owner_gate.*`, 403 `contacts.delegation_denied`, 503 `contacts.store_unavailable`. One step, no confirm (CC's ruling) |
+| remove a contact, `DELETE /v1/contacts/{key_id}` | removes every dial-hint record whose node or identity is `key_id` (a person's identity removes each of their nodes). Answers 200 `{key_id, removed: [node, …]}`; there is no `withdrawn` and no `remaining_grants`. Signs nothing and withdraws no consent: a contact on 0.6 is a local directory entry. **0.7.7: pending (CIRISServer)**, feature `contacts:remove-ends-contact`: it also signs, as the person, the withdrawals of the bindings and occurrences addressed to that contact, and answers `rows_withdrawn`, `withdrawal_signed_by` (`person_key`, `persons_other_node`, `this_devices_seated_key`), `withdrawn_everywhere` and `withdrawal_not_signed_reason` (logged, never drawn). 404 `contacts.no_contact_record` ("They aren't one of your contacts on this node"), the four `auth.owner_gate.*`, 403 `contacts.delegation_denied`, 503 `contacts.store_unavailable`. One step, no confirm (CC's ruling) |
 | contact requests, `GET /v1/contacts/requests` (CSD-109's section) | answers 503 `contacts.store_unavailable` with an error that contains `contacts.awaits_persist`. Drawn as not on this node, never as an error. The client reads it so: a 503 whose reason or detail contains `awaits_persist` is `ContactRequestsRead.NotOnThisNode` (`ContactRequestsViewModel.load`) |
 | sharing my code, "add me" (CSD-092's card) | the person's code, `GET /v1/self/contact-code`: 200 after a claim, format `fedcode-e2`; it can embed only this node on 0.6. This is the only route that answers a person's code (CIRISServer, 2026-12-05). The `contact_code`, `contact_qr_payload` and `contact_code_unavailable` members of the node-code answer (`GET /v1/federation/node-code`; V4, CIRISServer 844c0a74) name a NODE, for adding a device and for claiming, never for "add me": pasted into People's add they answer `kind: node`. The candidate answered 404 on `GET /v1/self/node-code` (observed 2026-12-04) and 200 on `GET /v1/federation/node-code` (the 0.5 node code) |
 | declining any invitation, a community's or a pair room's | one step (CC 4.5.13). The row is a `membership:{stage}` attest at stage `decline`, `refs.answers` the proposal row, signed by the person the proposal names (CIRISServer 0.6). The pinned cell answers by stage, and at stage `decline` it is one step |

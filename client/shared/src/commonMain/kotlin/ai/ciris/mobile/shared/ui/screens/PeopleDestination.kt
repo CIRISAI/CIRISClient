@@ -25,6 +25,7 @@ import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.ui.theme.Tone
 import ai.ciris.mobile.shared.ui.theme.tone
 import ai.ciris.mobile.shared.viewmodels.AddContactOutcome
+import ai.ciris.mobile.shared.viewmodels.wordsKey
 import ai.ciris.mobile.shared.viewmodels.ContactRemoval
 import ai.ciris.mobile.shared.viewmodels.ContactsRead
 import ai.ciris.mobile.shared.viewmodels.ContactsViewModel
@@ -531,7 +532,7 @@ private fun outcomeWords(outcome: PeopleOutcome): OutcomeWords = when (outcome) 
                 (listOf(localizedString("mobile.contacts_remove_remaining_body", "count", r.withdrawn.toString())) + r.remainingGrants)
                     .joinToString("\n"),
             )
-            is ContactRemoval.RemovedFromList -> OutcomeWords(localizedString("mobile.contacts_removed_local", "who", who))
+            is ContactRemoval.RemovedFromList -> OutcomeWords(localizedString(r.wordsKey(), "who", who))
             else -> OutcomeWords(localizedString("mobile.contacts_removed", "who", who))
         }
     }

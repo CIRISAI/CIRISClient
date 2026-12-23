@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.ui.primitives
 
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.ui.theme.CirisShape
@@ -20,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -29,17 +31,18 @@ import androidx.compose.ui.unit.dp
  *
  * "Sharing outward always confirms; pulling inward never does. The confirm
  * names three facts about what changes — never a generic 'are you sure'."
- * Exactly three: [confirmFacts] refuses any other number, so a screen cannot
- * ship a vague confirm.
+ * Exactly three, and THE TESTS HOLD IT, NOT THE PERSON'S PRESS: `ConfirmFactsCountTest`
+ * reads every caller and fails on a list it cannot prove is three. This used to
+ * throw here; a confirm with two facts then closed the app on a phone and drew
+ * nothing on a desktop. At run time the sheet draws what it was given, logs the
+ * mistake, and still asks: a confirm is never skipped.
  */
 @Immutable
 data class ConfirmFact(val label: String, val value: String, val mono: Boolean = false)
 
-/** Pure validation, testable without Compose. */
-fun confirmFacts(facts: List<ConfirmFact>, allowTwo: Boolean = false): List<ConfirmFact> {
-    require(facts.size == 3 || (allowTwo && facts.size == 2)) { "a confirm names exactly three facts, got ${facts.size}" }
-    return facts
-}
+/** What is wrong with the number of [facts], for the log; null when nothing is. Never thrown. */
+fun confirmFactsFault(facts: List<ConfirmFact>, allowTwo: Boolean = false): String? =
+    if (facts.size == 3 || (allowTwo && facts.size == 2)) null else "a confirm names exactly three facts, got ${facts.size}"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,7 +62,7 @@ fun ConfirmSheet(
      * not known. Tagged `<tagPrefix>_note`.
      */
     note: String? = null,
-    /** The stop sheet has two facts to name; every other confirm keeps three. */
+    /** The stop sheet and the answer to a start over or an erase may have two facts to name; every confirm keeps three. */
     allowTwoFacts: Boolean = false,
     /**
      * Drawn in place of the confirm/cancel row when non-null: the answer to
@@ -67,7 +70,8 @@ fun ConfirmSheet(
      */
     outcome: (@Composable () -> Unit)? = null,
 ) {
-    val checked = confirmFacts(facts, allowTwoFacts)
+    val fault = confirmFactsFault(facts, allowTwoFacts)
+    LaunchedEffect(title, fault) { if (fault != null) PlatformLogger.e("ConfirmSheet", "$fault: $title") }
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     ModalBottomSheet(
@@ -95,8 +99,8 @@ fun ConfirmSheet(
                 modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
                     .testableVerticalScroll(name = "sheet_$tagPrefix"),
             ) {
-                checked.forEachIndexed { i, f ->
-                    FieldRow(label = f.label, value = f.value, mono = f.mono, tag = "${tagPrefix}_fact_${i + 1}", divider = i < checked.size - 1)
+                facts.forEachIndexed { i, f ->
+                    FieldRow(label = f.label, value = f.value, mono = f.mono, tag = "${tagPrefix}_fact_${i + 1}", divider = i < facts.size - 1)
                 }
                 if (note != null) {
                     Spacer(Modifier.height(10.dp))

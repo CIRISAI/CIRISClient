@@ -1599,7 +1599,8 @@ private fun CIRISAppSession(
     val contactsViewModel: ContactsViewModel = viewModel {
         // The node URL as a provider: the contact code, the add and the removal go
         // to the NODE; with an agent at the api base it does not serve them (CIRISAgent#1213).
-        ContactsViewModel(apiClient, nodeUrl = { contactsNodeUrl.value }, edition = { capsNow.value.edition }, opens = contactOpens)
+        ContactsViewModel(apiClient, nodeUrl = { contactsNodeUrl.value }, edition = { capsNow.value.edition }, opens = contactOpens,
+            removalEndsContact = { capsNow.value.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CONTACTS_REMOVE_ENDS_CONTACT) })
     }
     // The person's own federation ID by name (CIRISClient#405): one model for Share my ID and Devices & keys.
     val ownIdentityViewModel: ai.ciris.mobile.shared.viewmodels.OwnIdentityViewModel = viewModel {

@@ -12,6 +12,7 @@ import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.components.inviteRowText
 import ai.ciris.mobile.shared.ui.components.invitedGroupName
 import ai.ciris.mobile.shared.ui.components.unprovenInviter
+import ai.ciris.mobile.shared.ui.components.unprovenTitle
 import ai.ciris.mobile.shared.ui.components.unprovenWarning
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.primitives.ChipSpec
@@ -120,7 +121,7 @@ fun InvitationsInbox(
                         for (inv in mine) {
                             InboxRow(
                                 invite = inv,
-                                inviter = inv.proposerKeyId?.let(nameOf) ?: unprovenInviter(inv),
+                                inviter = inviterOf(inv, nameOf),
                                 busy = busy,
                                 onAccept = { viewModel.request(inv, accept = true) },
                                 onDecline = { viewModel.request(inv, accept = false) },
@@ -137,7 +138,7 @@ fun InvitationsInbox(
             AnswerConfirm(
                 invite = ask.invite,
                 accept = ask.accept,
-                inviter = ask.invite.proposerKeyId?.let(nameOf) ?: unprovenInviter(ask.invite),
+                inviter = inviterOf(ask.invite, nameOf),
                 onConfirm = viewModel::confirm,
                 onDismiss = viewModel::cancelConfirm,
             )
@@ -145,10 +146,15 @@ fun InvitationsInbox(
     }
 }
 
+/** Who invited, by the name this person has for them; null where the sender was not proven and claims nobody known here. */
+@Composable
+private fun inviterOf(invite: InboxInvite, nameOf: (String) -> String): String? =
+    if (invite.proven) invite.proposerKeyId?.let(nameOf) ?: ai.ciris.mobile.shared.ceg.unnamedPersonTitle() else unprovenInviter(invite)
+
 @Composable
 private fun InboxRow(
     invite: InboxInvite,
-    inviter: String,
+    inviter: String?,
     busy: Boolean,
     onAccept: () -> Unit,
     onDecline: () -> Unit,
@@ -157,7 +163,9 @@ private fun InboxRow(
     val localization = ai.ciris.mobile.shared.localization.LocalLocalization.current
     val text = inviteRowText(
         invite,
-        whoInvited = if (role != null) {
+        whoInvited = if (inviter == null) {
+            unprovenTitle(invite)
+        } else if (role != null) {
             localizedString("mobile.invites_row_from", mapOf("who" to inviter, "role" to role))
         } else {
             localizedString("mobile.invites_row_from_norole", "who", inviter)
@@ -201,7 +209,7 @@ private fun InboxRow(
 private fun AnswerConfirm(
     invite: InboxInvite,
     accept: Boolean,
-    inviter: String,
+    inviter: String?,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -224,7 +232,7 @@ private fun AnswerConfirm(
         facts = listOf(
             ConfirmFact(
                 localizedString("mobile.invites_confirm_who"),
-                if (invite.proven) inviter else "$inviter. ${unprovenWarning()}",
+                if (invite.proven) inviter.orEmpty() else "${unprovenTitle(invite)}. ${unprovenWarning()}",
             ),
             ConfirmFact(localizedString("mobile.invites_confirm_into"), into),
             ConfirmFact(

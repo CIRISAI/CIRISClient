@@ -98,7 +98,8 @@ rooms excepted (a pair has no invite).
 **An inviter nobody proved is not named as a contact** (CIRISClient#646; `inviter_proven` null or
 false, 0.7.7: pending (CIRISServer)). The row and the sheet say "Someone who says they are {who}",
 {who} from `claims_to_be` alone, with "This device can't tell whether it's really them." on both,
-and no key is looked up for it. **A decline is told to whoever invited**, and the decline sheet
+and no key is looked up for it. Where this device knows no name for the claim the row and the sheet
+say "Someone wants to connect", never "Someone you haven't named yet". **A decline is told to whoever invited**, and the decline sheet
 says so before it is sent: "They will be told that you declined."
 
 **What a group is called is the inviter's own words** (CIRISClient#646). `group_name` on an

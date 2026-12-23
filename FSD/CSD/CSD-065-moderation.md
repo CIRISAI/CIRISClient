@@ -897,7 +897,8 @@ loses its content for everyone, the author and the moderator included. Its `unop
 
 **Reveal (server 0.5.243).** Flags come only from holders of the room's
 `moderate` duty. A withheld message shows why and offers Reveal
-(`btn_moderation_reveal_{id}`); a confirm says it opens the item for this viewer,
+(`btn_moderation_reveal_{id}`); a confirm in three facts (what it is flagged as, or, where the client
+has no word for one of its classes, why it is held; never an id and never half the list) says it opens the item for this viewer,
 on their own devices, and nobody else, signed as their own consent to this one
 item, `POST /v1/chat/{room}/items/{item_attestation_id}/reveal`. The note beneath
 (`chat_moderation_note_{id}`) gives the flag, or that it was cleared, and any

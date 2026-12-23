@@ -1,7 +1,7 @@
 {
  "built": {
-  "commit": "80d742d73cde033703745a62bdcdd3193d5f2b42",
-  "date": "2026-12-22",
+  "commit": "52d4ec23263bf18ce78132932399e77c430db1cb",
+  "date": "2026-12-23",
   "client_version": "0.7.0"
  },
  "schema": "ciris-client-status/1",
@@ -112,7 +112,7 @@
   "model_draft": 18,
   "cases": 1886,
   "cases_tested": 331,
-  "gaps": 1002,
+  "gaps": 1003,
   "cards_with_gaps": 103,
   "flows_running": 11,
   "flows_agent": 3,
@@ -8244,6 +8244,11 @@
      "id": "chat-roster-from-chat-answer",
      "card": "a pair names the other person from the room row's chat_with; a room says member_count and names the members whose person it knows, from members[].person (section 2.3)",
      "code": "on edition 2 the top bar reads the room row (chat_with, member_count, members[].person); before the edition is known, or on a node that names none, it still falls to the chat answer's memberKeyIds"
+    },
+    {
+     "id": "unfinished-remove-confirmed",
+     "card": "removing an unfinished chat is a leave, a way out: one step with no confirm (CC 4.5.13; transitions.json confirm false at stage resignation)",
+     "code": "Remove opens the sheet a room's Leave has (which room, what changes, who signs), and only its confirm leaves"
     },
     {
      "id": "invite-decline-confirmed",

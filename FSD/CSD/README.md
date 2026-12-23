@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **103 cards, 1002 gaps** today.
+ahead of, or behind, its code: **103 cards, 1003 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -122,7 +122,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-107](CSD-107-file-custody.md) | Where is this file (file custody, one card from every file surface) | `building` | yes | 2,325 | 7 | 1 | — | `testing/flows/drafts/csd-107-file-custody.yaml` |
 | [CSD-108](CSD-108-steward-purge.md) | Steward purge (remove rows that never belonged, under the global trust root) | `sketched` | draft | — | — | — | **1** | none yet |
 | [CSD-109](CSD-109-contact-requests.md) | Contact requests (someone added you; you say yes, or ignore it) | `building` | yes | 1,253 | 37 | 15 | **7** | `testing/flows/drafts/csd-109-contact-requests.yaml` |
-| [CSD-110](CSD-110-community-chats.md) | Chats (every conversation the person is in, the first page of the app) | `building` | yes | 364,860 | 25 | 14 | **6** | none yet |
+| [CSD-110](CSD-110-community-chats.md) | Chats (every conversation the person is in, the first page of the app) | `building` | yes | 364,860 | 25 | 14 | **7** | none yet |
 | [CSD-120](CSD-120-affiliation.md) | Affiliation (an organization is a community gathered by necessity) | `envisioned` | draft | — | — | — | **1** | none yet |
 | [CSD-121](CSD-121-members-and-roles.md) | Members and roles (a role is a delegation, a member is a person who said yes) | `envisioned` | draft | — | — | — | **1** | none yet |
 | [CSD-122](CSD-122-licensure.md) | Licensure (any authority, under its own key, says who may practise) | `envisioned` | draft | — | — | — | **1** | none yet |

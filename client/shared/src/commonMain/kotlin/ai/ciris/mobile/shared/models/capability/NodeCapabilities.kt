@@ -148,6 +148,13 @@ object Capability {
      * `connect_request: true` on the add and on the open, and reads where each stands. Without it nothing changes.
      */
     const val CONTACTS_CONNECT_REQUEST = "contacts:connect-request"
+
+    /**
+     * Removing a contact ends it: the node signs the withdrawals as this person, so the contact goes on all their devices,
+     * and the other person's devices are told (0.7.7: pending, CIRISServer). A FEATURE, as [CHAT_CALL]. Without it a removal
+     * takes the contact off that device's own list, with nothing signed and nothing sent. The confirm reads this before the act.
+     */
+    const val CONTACTS_REMOVE_ENDS_CONTACT = "contacts:remove-ends-contact"
 }
 
 /**

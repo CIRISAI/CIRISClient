@@ -83,10 +83,14 @@ node says on each row of `GET /v1/self/invites` whether it proved who sent it (`
 (CSD-005). `null` and `false` are one answer, "not proven", and the node does not say why it is
 null, so the screen does not either. Such an invitation to talk is a row of its own in this
 section: "Someone who says they are {who}" ({who} from the row's `claims_to_be` and from nothing
-else; with none, "Someone you haven't named yet"), "Wants to talk with you", and "This device
+else; where this device knows no name for it, "Someone wants to connect", and never "Someone you haven't named yet",
+which is what a real contact with no name is called), "Wants to talk with you", and "This device
 can't tell whether it's really them." It has an invitation's glyph, no key, no trust chip and no
 receipt, and it is keyed by its proposal. Accept and Decline each open a sheet of their own that
-says the same before anything is signed, and are answered by
+says the same before anything is signed, in three facts: *From* (whom it says it is from, and that this
+device can't tell), what the answer does, and *Who signs*. What accepting does is said of the room and
+of this person's own key ("You say yes with your own key. You're in the room once it seats you. …"),
+and nothing on the sheet says it is the contact. They are answered by
 `POST /v1/self/invites/{proposal_id}/accept` and `/decline`: never by `POST /v1/chat`, which
 names the person. It stops nothing else: a request to the real person goes out while one waits in
 their name, and leaves it as it is, because a stranger must not be able to keep two people apart
@@ -151,7 +155,7 @@ fields:
     use: display-only
     type: string
     example: "Someone who says they are Anna"
-    renders: "one row per two-person invitation whose `inviter_proven` is null or false: 'Someone who says they are {who}' from `claims_to_be` ('Someone you haven't named yet' without one), 'Wants to talk with you', 'This device can't tell whether it's really them.', with Accept and Decline, each behind its own sheet. Never the contact's row, key, picture or name alone. 0.7.7: pending (CIRISServer)"
+    renders: "one row per two-person invitation whose `inviter_proven` is null or false: 'Someone who says they are {who}' from `claims_to_be` ('Someone wants to connect' where no name is known for it), 'Wants to talk with you', 'This device can't tell whether it's really them.', with Accept and Decline, each behind its own sheet. Never the contact's row, key, picture or name alone. 0.7.7: pending (CIRISServer)"
     tag: "row_contacts_unproven.*"
   - ceg: x_private:contact_request_accept
     use: emit

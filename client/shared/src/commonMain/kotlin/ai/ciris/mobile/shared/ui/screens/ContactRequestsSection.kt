@@ -6,7 +6,7 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.ContactRequest
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.models.federation.InboxInvite
-import ai.ciris.mobile.shared.ui.components.unprovenInviter
+import ai.ciris.mobile.shared.ui.components.unprovenTitle
 import ai.ciris.mobile.shared.ui.components.unprovenWarning
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.primitives.Chip
@@ -213,7 +213,7 @@ fun ContactRequestsSection(viewModel: ContactRequestsViewModel) {
 private fun UnprovenRow(inv: InboxInvite, busy: Boolean, viewModel: ContactRequestsViewModel) {
     ItemRow(
         glyph = GlyphName.INVITE,
-        title = unprovenInviter(inv),
+        title = unprovenTitle(inv),
         secondary = localizedString("mobile.contacts_chat_invited"),
         flags = listOf(RowFlag(unprovenWarning())),
         trailing = {
@@ -239,14 +239,18 @@ private fun UnprovenRow(inv: InboxInvite, busy: Boolean, viewModel: ContactReque
     )
 }
 
-/** The answer's own confirm: who it says it is, that this device can't tell, and who signs. */
+/**
+ * The answer's own confirm: who it says it is and that this device can't tell, what the answer does, and who signs. What
+ * accepting does is said of the room and of this person's own key, and never of whoever invited.
+ */
 @Composable
 private fun UnprovenConfirm(ask: InviteAnswerAsk, viewModel: ContactRequestsViewModel) {
-    val from = ConfirmFact(localizedString("mobile.contacts_chat_invite_fact_from"), "${unprovenInviter(ask.invite)}. ${unprovenWarning()}")
+    val from = ConfirmFact(localizedString("mobile.contacts_chat_invite_fact_from"), "${unprovenTitle(ask.invite)}. ${unprovenWarning()}")
     ConfirmSheet(
-        title = unprovenInviter(ask.invite),
+        title = unprovenTitle(ask.invite),
         facts = if (ask.accept) listOf(
             from,
+            ConfirmFact(localizedString("mobile.invites_confirm_means"), localizedString("mobile.invites_accept_means_community")),
             ConfirmFact(localizedString("mobile.contacts_chat_invite_fact_signs"), localizedString("mobile.contacts_chat_accept_signs_value")),
         ) else listOf(
             from,

@@ -74,9 +74,12 @@ data class ChatRequestState(
         get() = stage == RequestStage.NOT_SENT || stage == RequestStage.NOT_KNOWN ||
             (stage == RequestStage.SENDING && nodeRequestId != null && nextTryAt != null)
 
-    /** While nothing has left. An invitation a mail node already has cannot be called back, so none is offered then. */
+    /**
+     * While the node is at it and nothing has left. An invitation a mail node already has cannot be called back, and one
+     * that stopped (this person cancelled it, or the node gave up) has nothing to cancel: it has Try again alone.
+     */
     val canCancel: Boolean
-        get() = nodeRequestId != null && (stage == RequestStage.SENDING || stage == RequestStage.NOT_SENT)
+        get() = nodeRequestId != null && stage == RequestStage.SENDING
 
     companion object {
         /** The node's own stage as this app says it, or null for a word this app does not know: then nothing changes. */
