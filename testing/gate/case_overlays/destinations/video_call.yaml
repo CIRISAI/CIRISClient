@@ -33,7 +33,8 @@ cards:
     # The model's `open` is the same press seen from this card, so it is not pressed twice.
     auto: [open]
     # What the model draws on this path and the code does not, each by the `csd:code_gaps` entry that declares it.
-    not_drawn: {access: state-blocks-untagged, h264: state-blocks-untagged, join: state-blocks-untagged,
+    not_drawn: {devices: state-blocks-untagged, clock: status-line-and-time, layout: stage-not-built,
+                h264: state-blocks-untagged, join: state-blocks-untagged,
                 tile: tile-tag-joined-in-code, connecting: connecting-only-until-ready,
                 relay: relay-row-only-while-relaying}
 
@@ -53,7 +54,7 @@ node:
     # This device: test mode's supplied camera and silent microphone, so nothing is missing.
     access: {step: ready, device: full}
     # The other person's app answers, so the call has their tile and their picture.
-    call: {phase: in_call, refusal: none, left: none, rung: none, no_answer: none, tiles: true, line: picture}
+    call: {phase: in_call, refusal: none, left: none, rung: none, no_answer: none, tiles: true, crowd: false, line: picture}
 
 destinations:
   video_call_with_person:

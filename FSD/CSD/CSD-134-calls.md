@@ -563,12 +563,18 @@ local:
   # The opener's choice (CIRISServer `alert`, src/call_ring.rs:100-131). The node's
   # default is ring for a room of at most four, else notify; the model starts at ring.
   alert:    {type: enum, values: [ring, notify, open], lives_while: "screen = call or bar"}
-  licence:  {type: bool, lives_while: "screen = call"}
-  shared:   {type: enum, values: [none, live, refused, not_known, stop_unconfirmed], lives_while: video_ok}
-  # A leave the node did not answer: this device is out (its socket is closed); only the node's record is unknown.
-  choosing: {type: bool, lives_while: "video_ok and shared != live"}
-  # The room's chat shown with the call (§2.3). The model starts it closed; a wide window starts it open.
-  chat_open: {type: bool, lives_while: in_call}
+  licence:  {type: bool, lives_while: "in_call and panel = more"}
+  # The one panel beside or over the call (§2.8): the room's chat, People, More, or the list of what can be shared. One
+  # value, so never two.
+  panel:    {type: enum, values: [none, chat, people, more, share], lives_while: in_call}
+  # The three alert choices, folded under one row before a call until the person opens them.
+  alerts_open: {type: bool, lives_while: "screen = call and access = idle"}
+  # The person's own arrangement of the stage. auto: this device picks by how many are in the call (§2.8). pinned: a
+  # tile the person picked holds the large place until they let go; the model holds that one is picked, not whose.
+  layout:   {type: enum, values: [auto, everyone, focus, pinned], lives_while: "in_call and call.tiles"}
+  # What is typed in the People sheet's search, offered where the call is more than one page of tiles.
+  find:     {type: text, lives_while: "in_call and panel = people"}
+  shared:   {type: enum, values: [none, live, refused, not_known, stop_unconfirmed], lives_while: "video_ok or away"}
   # A leave the node did not answer or refused: this device is out (its socket is closed); only the node's record is unknown. Leave is local first (CallSession.leave closes the socket and sets Left before the node answers): `left_here` is that Left, and the call's own answers are dropped with it. `left_unconfirmed` is the node's missing answer to the DELETE, drawn under the Left line; a join clears both (a Rejoin).
   left_here: {type: bool, lives_while: ready_dev}
   # The call goes on while the person is elsewhere in the app: it is the call bar (§2.3).
@@ -590,6 +596,13 @@ reads:
   reach_recheck:
     of: []
     via: {verb: GET, path: "/v1/chat/{community_id}/call"}
+  # Not the node: whether this app leaves a call when it goes to the background (`ActiveCalls.backgroundLeavesCall`): a
+  # phone and a browser do, a computer does not, however narrow its window is (CIRISClient#584).
+  host:
+    of: []
+    via: local
+    carries:
+      leaves_away: {type: bool, facet: data}
   # Not the node: this device's answer to the permission prompt and what its
   # hardware can do (`callPermissionStep`, platform/CallMedia.kt). One limit at a time.
   access:
@@ -622,6 +635,8 @@ reads:
       no_answer: {type: enum, values: [none, declined, timeout, unreachable]}
       # Another person in the call: `in_call` (src/call_routes.rs:1657-1666), `attendee_joined` (563).
       tiles:     {type: bool}
+      # More people than one page of the stage holds, which this device works out from the list and its own window.
+      crowd:     {type: bool}
       # stranded = the node's `{type: stranded}`: it has had people to reach in the call and a link
       # to none of them for 5,000 ms (CIRISServer v0.7.6 `src/call_routes.rs`; edge v47.5.4
       # `src/call/core.rs`, `STRANDED_AFTER_MS`; read by the server's session, 2026-12-22), as this
@@ -645,10 +660,12 @@ reads:
       # `member_must_update`, in_other_call = `member_in_other_call` and member_waits = `member_waits`
       # naming a member, each until that person joins; members_wait = `member_waits {member: null}`.
       # A 0.7.1 node sends none of them.
+      # talking_muted: not the node's either. This device's microphone hears speech while Mute is on.
       line:      {type: enum, values: [none, stranded, video_limited, picture, departed, h264_needed,
                                        path_failed, path_restored, relaying_for, paused, reconnecting,
                                        waiting, new_call_wanted, own_withheld, must_update,
-                                       in_other_call, member_waits, members_wait]}
+                                       in_other_call, member_waits, members_wait,
+                                       talking_muted]}
     where:
       - "call.phase = refused or call.refusal = none"
       - "call.phase != refused or call.refusal != none"
@@ -661,14 +678,14 @@ reads:
       # `no_answer {why: unreachable}` only when the ring reached nobody (CIRISServer#1010).
       - "call.phase != in_call or call.no_answer != unreachable or call.rung = unreachable"
       - "call.line != paused or call.tiles"
+      - "call.tiles or not call.crowd"
       # A link is to someone in the call: no tile, nobody to reconnect to.
       - "call.line != reconnecting or call.tiles"
-      # THE MODEL'S BOUND, NOT THE NODE'S. A node may say any of the seven per-device lines (§2.7)
-      # while a ring's states are also on screen: someone busy is also "in another call". They are
-      # walked here with no ring beside them, because each is a line no act reads and no other
-      # instance's `present` names, and the whole product is past the checker's limit of 3,000,000
-      # states (it was 2,668,680 before them). The ring's rows are walked against every older line.
-      - "not (call.line in [waiting, new_call_wanted, own_withheld, must_update, in_other_call, member_waits, members_wait]) or (call.rung = none and call.no_answer = none)"
+      # THE MODEL'S BOUND, NOT THE NODE'S. A node may say any of the lines while a ring's states are also on screen:
+      # someone busy is also "in another call". They are walked here with no ring beside them, because a ring is said
+      # in the status line and these in the notice (§2.8), two places that do not depend on each other, and the
+      # product would take a part of the card past the checker's budget.
+      - "call.line in [none, picture, stranded, reconnecting] or (call.rung = none and call.no_answer = none)"
   # Cisco's OpenH264 download on a desktop (calls/media H264Download): not the node.
   h264:
     of: []
@@ -693,6 +710,13 @@ defs:
   video_ok:  "in_call and call.line != video_limited"
   # Elsewhere in the app while the call goes on: the call bar. The model's only other screen is the room.
   away:      "screen = room and bar"
+  before:    "screen = call and access = idle and call = idle"
+  over:      "left_here or (ready_dev and call = ok and call.phase = left)"
+  # THE NOTICE (§2.8): one line at a time over the picture. A device that did not start is said before every line but
+  # these two, which say the call does not work at all; the line it displaces is counted, and is in More.
+  first_line:   "call.line in [stranded, path_failed]"
+  device_fault: "access.device in [lacks_audio, lacks_video]"
+  line_shown:   "first_line or not device_fault or panel = more"
 ```
 
 `access` and `h264` are reads of the device and of Cisco's server, not of the node:
@@ -713,8 +737,8 @@ instances:
   - {id: bar_left_unconfirmed, primitive: FieldRow, present: "away and bar_unconfirmed"}
   # The room's own chat screen (CSD-091) for the call's room: beside the call on a wide window,
   # below it on a narrower or compact one (the tag's value says which). Its contents are CSD-091's.
-  - {id: chat, primitive: CardShell, present: "in_call and chat_open"}
-  - id: access
+  - {id: chat, primitive: CardShell, present: "in_call and panel = chat"}
+  - id: devices
     primitive: StateBlock
     of: access
     present: on_screen
@@ -727,15 +751,20 @@ instances:
       populated:        "access = ok and access.step = ready"
     was: {loading: call_asking, refused: call_microphone_denied, not_on_this_node: call_unavailable, populated: call_ready}
   - {id: audio_only, primitive: FieldRow, of: access, present: "ready_dev and access.device = audio_only", was: call_audio_only}
-  - {id: audio_unavailable, primitive: FieldRow, of: access, present: "in_call and access.device = lacks_audio"}
-  - {id: video_unavailable, primitive: FieldRow, of: access, present: "in_call and access.device = lacks_video"}
+  - {id: audio_unavailable, primitive: FieldRow, of: access, present: "in_call and access.device = lacks_audio and (not first_line or panel = more)"}
+  - {id: video_unavailable, primitive: FieldRow, of: access, present: "in_call and access.device = lacks_video and (not first_line or panel = more)"}
+  # "2 more": how many further notices there are. They are listed in More.
+  - {id: more_notices, primitive: FieldRow, of: call, present: "in_call and device_fault and call.line in [stranded, path_failed, new_call_wanted, h264_needed, video_limited, own_withheld, talking_muted, must_update, in_other_call, member_waits, members_wait, paused, path_restored, departed]"}
   - {id: reach, primitive: ItemRow, of: reach, per: person, present: "screen = call and access = idle and reach = ok and reach.members", was: "row_call_reach_${m.person}"}
   - id: alert
     primitive: Choice
     var: alert
-    present: "screen = call and access = idle and call = idle"
+    present: "before and alerts_open"
     was: [opt_call_alert, "btn_call_alert_${a.wire}"]
-  - {id: alert_says, primitive: FieldRow, present: "screen = call and access = idle and call = idle"}
+  - {id: alert_says, primitive: FieldRow, present: "before and alerts_open"}
+  # Said before joining, one short line each and only where true: a phone's call ends when the app leaves the screen;
+  # who may keep what is sent. The second waits for the node (code gap may-keep-not-said).
+  - {id: ends_away, primitive: FieldRow, of: host, present: "before and host = ok and host.leaves_away"}
 
   - id: join
     primitive: StateBlock
@@ -754,27 +783,34 @@ instances:
   # What a node with per-device calls says while the call goes on (§2.7). Lines only: none has a control.
   # "Waiting to be let into the call…" is why nothing is connected yet, so it is said in place of `connecting`.
   - {id: waiting, primitive: FieldRow, of: call, present: "in_call and call.line = waiting"}
-  - {id: new_call_wanted, primitive: FieldRow, of: call, present: "in_call and call.line = new_call_wanted"}
-  - {id: own_withheld, primitive: FieldRow, of: call, present: "in_call and call.line = own_withheld"}
-  - {id: must_update, primitive: FieldRow, of: call, per: member, present: "in_call and call.line = must_update", was: txt_call_must_update.$m}
-  - {id: in_other_call, primitive: FieldRow, of: call, per: member, present: "in_call and call.line = in_other_call", was: txt_call_in_other_call.$m}
-  - {id: member_waits, primitive: FieldRow, of: call, per: member, present: "in_call and call.line = member_waits", was: txt_call_member_waits.$m}
-  - {id: members_wait, primitive: FieldRow, of: call, present: "in_call and call.line = members_wait"}
+  - {id: new_call_wanted, primitive: FieldRow, of: call, present: "in_call and call.line = new_call_wanted and line_shown"}
+  - {id: talking_muted, primitive: FieldRow, of: call, present: "in_call and call.line = talking_muted and line_shown"}
+  - {id: own_withheld, primitive: FieldRow, of: call, present: "in_call and call.line = own_withheld and line_shown"}
+  - {id: must_update, primitive: FieldRow, of: call, per: member, present: "in_call and call.line = must_update and line_shown", was: txt_call_must_update.$m}
+  - {id: in_other_call, primitive: FieldRow, of: call, per: member, present: "in_call and call.line = in_other_call and line_shown", was: txt_call_in_other_call.$m}
+  - {id: member_waits, primitive: FieldRow, of: call, per: member, present: "in_call and call.line = member_waits and line_shown", was: txt_call_member_waits.$m}
+  - {id: members_wait, primitive: FieldRow, of: call, present: "in_call and call.line = members_wait and line_shown"}
   # "This device can't reach the others in this call." (§2.4). `call.line = stranded` is this
   # client's own value, computed from the socket ("What the model leaves out").
   - {id: stranded, primitive: FieldRow, of: call, present: "in_call and call.line = stranded"}
-  - {id: video_limited, primitive: FieldRow, of: call, present: "in_call and call.line = video_limited"}
-  - {id: h264_needed, primitive: FieldRow, of: call, present: "in_call and call.line = h264_needed"}
+  - {id: video_limited, primitive: FieldRow, of: call, present: "in_call and call.line = video_limited and line_shown"}
+  - {id: h264_needed, primitive: FieldRow, of: call, present: "in_call and call.line = h264_needed and line_shown"}
+  # The running time: the status line when there is nothing else to say there (§2.8).
+  - {id: clock, primitive: FieldRow, of: call, present: "in_call and call.tiles and call.rung != ringing and not (call.line in [waiting, reconnecting])"}
+  # THE STAGE (§2.8). What is large, what is small and in which order is `stage(...)`, a function with its own test.
   - {id: tiles, primitive: CardShell, of: call, present: in_call}
+  - {id: layout, primitive: Choice, var: layout, present: "in_call and call.tiles and (window = wide or panel = more)"}
+  - {id: pinned, primitive: Chip, present: "in_call and layout = pinned"}
+  - {id: pages, primitive: FieldRow, of: call, present: "in_call and call.crowd and not (layout in [focus, pinned])"}
   - {id: tile, primitive: ItemRow, of: call, per: member, present: "in_call and call.tiles", was: row_call_tile_}
-  - {id: tile_paused, primitive: FieldRow, of: call, per: member, present: "in_call and call.line = paused", was: txt_call_tile_paused_}
+  - {id: tile_paused, primitive: FieldRow, of: call, per: member, present: "in_call and call.line = paused and line_shown", was: txt_call_tile_paused_}
   # "Reconnecting…" under the tile of a person the link to whom dropped (§2.4). They stay in the call.
   - {id: tile_reconnecting, primitive: FieldRow, of: call, per: member, present: "in_call and call.line = reconnecting", was: txt_call_tile_reconnecting.$member}
   - {id: rung, primitive: ItemRow, of: call, per: person, present: "in_call and call.rung != none", was: row_call_rung_$person}
-  - {id: departed, primitive: ItemRow, of: call, per: member, present: "in_call and call.line = departed", was: row_call_departed_$member}
+  - {id: departed, primitive: ItemRow, of: call, per: member, present: "in_call and call.line = departed and line_shown", was: row_call_departed_$member}
   - {id: path, primitive: ItemRow, of: call, per: member, slots: [act], present: "in_call and call.line = path_failed", was: {root: row_call_path.$m, act: row_call_path__act.$m}}
-  - {id: path_restored, primitive: ItemRow, of: call, per: member, present: "in_call and call.line = path_restored", was: row_call_path_restored.$member}
-  - {id: relay, primitive: ItemRow, of: call, per: node, slots: [act], present: in_call, was: {root: row_call_relay.self, act: row_call_relay__act.self}}
+  - {id: path_restored, primitive: ItemRow, of: call, per: member, present: "in_call and call.line = path_restored and line_shown", was: row_call_path_restored.$member}
+  - {id: relay, primitive: ItemRow, of: call, per: node, slots: [act], present: "in_call and panel = more", was: {root: row_call_relay.self, act: row_call_relay__act.self}}
   - id: self
     primitive: Media
     per: stream
@@ -790,24 +826,36 @@ instances:
     alt: "the publisher's name from contacts, or mobile.call_someones_screen for a share"
     ai_disclosure: "a member's camera or screen, never generated (CC 3.4.14); the Kotlin draws none (code gap media-no-disclosure)"
     was: media_call_video_$stream
+  # Never displaced by a notice and never in a panel: on the top line, with Stop beside it, and on the call bar elsewhere.
   - {id: sharing, primitive: FieldRow, present: "video_ok and shared = live"}
+  - {id: bar_sharing, primitive: FieldRow, present: "away and shared = live"}
+  - {id: bar_share_unconfirmed, primitive: FieldRow, present: "away and shared = stop_unconfirmed"}
   - {id: share_not_known, primitive: FieldRow, present: "video_ok and shared = not_known", was: txt_call_share_not_known}
   - {id: share_stop_unconfirmed, primitive: FieldRow, present: "video_ok and shared = stop_unconfirmed", was: txt_call_share_stop_unconfirmed}
   - {id: left_unconfirmed, primitive: FieldRow, present: "left_here and left_unconfirmed", was: txt_call_left_unconfirmed}
   - {id: share_refused, primitive: FieldRow, present: "video_ok and shared = refused"}
   - {id: share_unavailable_here, primitive: FieldRow, present: "video_ok and shared != live and access.device = no_share"}
   - {id: controls, primitive: CardShell, present: in_call}
+  # The sheets. One at a time (`panel`), each with a close; the call stays in sight behind it.
+  - {id: more_sheet, primitive: CardShell, present: "in_call and panel = more"}
+  - {id: people_sheet, primitive: CardShell, present: "in_call and panel = people"}
+  - {id: share_sheet, primitive: CardShell, present: "video_ok and shared != live and panel = share"}
+  - {id: person, primitive: ItemRow, of: call, per: person, present: "in_call and call.tiles and panel = people"}
+  - {id: find, primitive: Field, var: find, present: "in_call and call.crowd and panel = people"}
+  # After a call: how long it was, beside why it ended where that is not simply that somebody left.
+  - {id: lasted, primitive: FieldRow, present: over}
 
-  - {id: save_state, primitive: FieldRow, present: on_screen}
+  # Always on screen in a call: silence never reads as either answer.
+  - {id: save_state, primitive: FieldRow, present: in_call}
   # Saving waits on CIRISPersist#1067. The Kotlin draws a Save button that is never
   # enabled (opt_call_save_mine); a control that can never act is L9's dead control,
-  # so the card draws only the line (code gap save-dead-control).
-  - {id: save_unavailable, primitive: FieldRow, present: on_screen, was: [txt_call_save_unavailable, opt_call_save_mine], was_why: "saving a call is not built: the code draws the save choice disabled beside the line saying it is unavailable, and the model keeps the one fact both say, that saving is not offered"}
+  # so the card draws only the line, in More (code gap save-dead-control).
+  - {id: save_unavailable, primitive: FieldRow, present: "in_call and panel = more", was: [txt_call_save_unavailable, opt_call_save_mine], was_why: "saving a call is not built: the code draws the save choice disabled beside the line saying it is unavailable, and the model keeps the one fact both say, that saving is not offered"}
 
   - id: h264
     primitive: StateBlock
     of: h264
-    present: on_screen
+    present: "in_call and panel = more"
     states:
       idle:      "h264 = idle"
       loading:   "h264 = pending"
@@ -815,49 +863,55 @@ instances:
       populated: "h264 = ok and h264.got = loaded"
       refused:   "h264 = ok and h264.got in [check_failed, load_failed]"
     was: card_call_h264
-  - {id: h264_state, primitive: FieldRow, present: on_screen}
-  - {id: h264_attribution, primitive: FieldRow, present: on_screen}
-  - {id: h264_licence, primitive: FieldRow, present: "screen = call and licence"}
+  - {id: h264_state, primitive: FieldRow, present: "in_call and panel = more"}
+  - {id: h264_attribution, primitive: FieldRow, present: "in_call and panel = more"}
+  - {id: h264_licence, primitive: FieldRow, present: licence}
 ```
 
 ```yaml csd:acts
 acts:
   # The room's Call action, drawn by CSD-091 as `btn_chat_call` (ChatScreen.kt).
   # During a call the room's Call goes back to that call, as the bar's room name does (bar_return).
-  - {id: open, present: "screen = room and not bar", effect: [{set: {screen: call}}, {ask: reach}]}
+  - {id: open, present: "screen = room and not bar", effect: [{set: {screen: call}}, {ask: reach}, {ask: host}]}
   - id: back
-    present: "screen = call and window = wide and not in_call and not left_here"
-    effect: [{drop: [access, call, reach, reach_recheck]}, {set: {screen: room}}]
+    present: "screen = call and window = wide and not in_call and not over"
+    effect: [{drop: [access, call, reach, host, reach_recheck]}, {set: {screen: room}}]
+  # After a call, and where there will be none: back to the room's chat, on every window.
+  - id: to_chat
+    present: "over or (screen = call and (access = failed or (access = ok and access.step = no_device))) or (ready_dev and (call = failed or (call = ok and call.phase = refused)))"
+    effect: [{drop: [access, call, reach, host, reach_recheck]}, {set: {screen: room}}]
   # In a call, back goes to the room and the call goes on, as the call bar (§2.3; CIRISClient#500).
   # The app holds the call (ActiveCalls), so the call screen leaving composition does not end it.
   # Away from its screen the model does not follow the call's events: leaving drops the call
   # read, and coming back reads it again (bar_return). The H.264 read and the re-read are the call
   # screen's, which the model opens with both absent, so leaving drops them too.
   - {id: back_in_call, present: "in_call and window = wide", effect: [{drop: [call, h264, reach_recheck]}, {set: {screen: room, bar: true}}]}
-  # Voice and Video say their kind themselves; the alert is the Choice beside them (L12).
+  # The quiet row under the two buttons: it names the alert that is picked, and opens the three choices.
+  - {id: alerts, present: "before and not alerts_open", shows: [alert], effect: [{set: {alerts_open: true}}]}
+  # Voice and Video say their kind themselves; the alert is on the row beside them, or in its open choices (L12).
   - id: voice
-    present: "screen = call and access = idle and call = idle"
-    shows: [kind]
+    present: before
+    shows: [kind, alert]
     effect:
       - set: {kind: voice}
-      - drop: [reach]
+      - drop: [reach, host]
       - ask: access
       - issue: open_call
         on_ok:      [{ask: call}]
         on_refused: [{ask: call}]
         on_fail:    [{ask: call}]
   - id: video
-    present: "screen = call and access = idle and call = idle"
-    shows: [kind]
+    present: before
+    shows: [kind, alert]
     effect:
       - set: {kind: video}
-      - drop: [reach]
+      - drop: [reach, host]
       - ask: access
       - issue: open_call
         on_ok:      [{ask: call}]
         on_refused: [{ask: call}]
         on_fail:    [{ask: call}]
-  - {id: try_again, present: "screen = call and access = ok and access.step = mic_denied", effect: [{drop: [access, call]}, {ask: reach}]}
+  - {id: try_again, present: "screen = call and access = ok and access.step = mic_denied", effect: [{drop: [access, call]}, {ask: reach}, {ask: host}]}
   # A Rejoin sends the same kind and alert again, and states both at the press (L12).
   - id: rejoin
     present: "ready_dev and ((call = ok and call.phase = left and call.left != final) or left_here)"
@@ -880,13 +934,14 @@ acts:
   # Local and immediate: nothing goes to the node (§2, the controls table).
   - {id: camera, present: "in_call and access.device != lacks_video", effect: []}
   - {id: mute, present: in_call, effect: []}
+  - {id: unmute, present: "in_call and call.line = talking_muted and line_shown", effect: []}
   # Try again under the line that says the camera, or the call's audio, did not start
   # (CIRISClient#633): the device is asked once more. Local: nothing goes to the node. Whether
   # it opens this time is the device's answer, which the model does not hold beyond `access`.
-  - {id: camera_retry, present: "in_call and access.device = lacks_video", effect: []}
-  - {id: microphone_retry, present: "in_call and access.device = lacks_audio", effect: []}
+  - {id: camera_retry, present: "in_call and access.device = lacks_video and (not first_line or panel = more)", effect: []}
+  - {id: microphone_retry, present: "in_call and access.device = lacks_audio and (not first_line or panel = more)", effect: []}
   # Chat, or Hide chat while the pane is open (mobile.call_chat / mobile.call_chat_hide). Local: nothing goes to the node.
-  - {id: chat, present: in_call, effect: [{toggle: chat_open}]}
+  - {id: chat, present: in_call, effect: [{set: {panel: chat}}, {drop: [h264]}]}
   - id: leave
     present: in_call
     effect:
@@ -895,12 +950,26 @@ acts:
         on_ok:      [{drop: [access, call, reach, reach_recheck]}, {set: {screen: room}}]
         on_refused: [{set: {left_unconfirmed: true}}, {ask: reach_recheck}]
         on_fail:    [{set: {left_unconfirmed: true}}, {ask: reach_recheck}]
-  - {id: share, present: "video_ok and shared != live and access.device != no_share", effect: [{set: {choosing: true}}]}
+  # The sheets' own acts. Opening one puts away the other, since there is one `panel`.
+  - {id: more, present: in_call, effect: [{set: {panel: more}}]}
+  - {id: people, present: in_call, effect: [{set: {panel: people}}, {drop: [h264]}]}
+  - {id: panel_close, present: "in_call and panel != none", effect: [{set: {panel: none}}, {drop: [h264]}]}
+  # The strip's last tile, "+30": the people it has no place for.
+  - {id: people_rest, present: "in_call and call.crowd and layout != everyone", effect: [{set: {panel: people}}, {drop: [h264]}]}
+  # A tap on a tile, or on a person in People, gives them the large place; the same tap again lets go.
+  - {id: pin, per: member, present: "in_call and call.tiles and layout != pinned", effect: [{set: {layout: pinned}}]}
+  - {id: unpin, present: "in_call and layout = pinned", effect: [{set: {layout: auto}}]}
+  - {id: pin_person, per: person, present: "in_call and call.tiles and panel = people", effect: [{set: {layout: pinned}}]}
+  # Pages go round, so neither button is ever dead.
+  - {id: page_next, present: "in_call and call.crowd and not (layout in [focus, pinned])", effect: []}
+  - {id: page_back, present: "in_call and call.crowd and not (layout in [focus, pinned])", effect: []}
+  # On a phone Share is in More; on a wide window it is a control.
+  - {id: share, present: "video_ok and shared != live and access.device != no_share and (window = wide or panel = more)", effect: [{set: {panel: share}}, {drop: [h264]}]}
   - id: share_pick
     per: source
-    present: "video_ok and shared != live and choosing"
+    present: "video_ok and shared != live and panel = share"
     effect:
-      - set: {choosing: false}
+      - set: {panel: none}
       - issue: share_start
         on_ok:      [{set: {shared: live}}]
         on_refused: [{set: {shared: refused}}]
@@ -908,6 +977,13 @@ acts:
     was: "btn_call_share_pick_${c.id}"
   - id: share_stop
     present: "video_ok and shared = live"
+    effect:
+      - issue: share_stop
+        on_ok:      [{set: {shared: none}}]
+        on_refused: [{set: {shared: stop_unconfirmed}}, {ask: reach_recheck}]
+        on_fail:    [{set: {shared: stop_unconfirmed}}, {ask: reach_recheck}]
+  - id: bar_share_stop
+    present: "away and shared = live"
     effect:
       - issue: share_stop
         on_ok:      [{set: {shared: none}}]
@@ -927,9 +1003,11 @@ acts:
         on_ok:      [{drop: [access, reach]}]
         on_refused: [{set: {bar_unconfirmed: true}}, {ask: reach_recheck}]
         on_fail:    [{set: {bar_unconfirmed: true}}, {ask: reach_recheck}]
-  - {id: h264_on, present: "screen = call and h264 != pending and not (h264 = ok and h264.got = loaded)", effect: [{ask: h264}]}
-  - {id: h264_off, present: "screen = call and h264 = ok and h264.got in [loaded, load_failed]", effect: [{drop: [h264]}]}
-  - {id: h264_licence, present: on_screen, effect: [{toggle: licence}]}
+  - {id: h264_on, present: "in_call and panel = more and h264 != pending and not (h264 = ok and h264.got = loaded)", effect: [{ask: h264}]}
+  - {id: h264_off, present: "in_call and panel = more and h264 = ok and h264.got in [loaded, load_failed]", effect: [{drop: [h264]}]}
+  - {id: h264_licence, present: "in_call and panel = more", effect: [{toggle: licence}]}
+  # "H.264 is needed to see Ada": the notice's action opens the switch, which is in More with Cisco's sentence beside it.
+  - {id: h264_show, present: "in_call and call.line = h264_needed and line_shown and panel = none", effect: [{set: {panel: more}}]}
 ```
 
 **What the model leaves out, and why.**
@@ -1001,11 +1079,24 @@ acts:
   panel's Try again (`row_call_path__act`) is the same case.
 * **Mute and camera** change only what this device sends, so they hold no state here
   and their label is not a tag.
-* **Inside the chat pane.** `card_call_chat` is modelled as one card that Chat opens and
-  closes. What is in it is CSD-091's screen and CSD-091's model, not this one. The model
-  starts the pane closed; a wide window starts it open, which only reaches the same states
-  one press sooner. Whether it is beside or below the call is the tag's value, a matter of
-  layout (`CSD5.md` §6).
+* **Inside the chat pane.** `card_call_chat` is modelled as one of the panels (`panel`).
+  What is in it is CSD-091's screen and CSD-091's model, not this one. Whether it is beside
+  or below the call is the tag's value, a matter of layout (`CSD5.md` §6).
+* **The stage's arithmetic** (§2.8). Who is large, the order, the columns and which page is
+  shown are `stage(...)`; the model holds only the person's own arrangement (`layout`) and
+  whether there is more than one page (`crowd`). Letting go of a picked tile goes back to
+  `auto` in the model and to the arrangement from before in the app.
+* **The full order of the notices** (§2.8). The model holds one of its rules, a device that
+  did not start against the call's own line, because those are two inputs that can both be
+  true. `call.line` has one value at a time here, and in the app several can hold at once.
+  Their order, and that of what a share did, is `rank(...)` and its test.
+* **How many messages came** while the chat was closed (§2.8): the value of `btn_call_chat`,
+  counted by `unread(...)` and its test. One more input here would double the states of every
+  call, past the gate's 3,000,000.
+* **A share on the call bar** is followed only as far as Stop. Back on the call's page the
+  model reads the call again and starts with no share; the app keeps it.
+* **The H.264 switch is followed only while More is open.** Closing it drops the read, as
+  leaving the page did; the library stays on the computer.
 
 
 ### 2.3 The call and the rest of the app: chat beside it, and moving between rooms
@@ -1586,6 +1677,155 @@ fixture claims each node for an owner of its own and has no step that adds a nod
 person, which is CSD-147's ceremony); and the ends `removed`, `start_a_new_call`,
 `not_started` and `backgrounded`.
 
+### 2.8 The stage: how a call looks
+
+**Status:** designed 2026-12-23 at the owner's word: "make it look like a proper app", and "we support large rooms, so
+it needs to be a proper stage capable of N participants with focus and screen sharing". Not built; `csd:code_gaps` lists
+what the code still lacks. Where an earlier paragraph says where something is drawn, this section replaces it; what each
+line says, and when, stays as those paragraphs have it.
+
+Sketches, with drawn figures in place of people: `docs/design/call-stage/many-people.html` and `two-people.html` (the
+second was drawn before People had its button). Where a sketch and this text differ, the text holds.
+
+**The picture is the screen.** A call fills the page with the people in it, on a dark ground in both themes. There is one
+stage for any number of people; two is its smallest case.
+
+| | |
+|---|---|
+| **Everyone** | A grid. Its columns follow the page's size: a tile is at least about 150 dp wide, wide in shape on a computer and nearly square on a phone. More people than fit are on further pages: swipe, the arrow keys, or the two page buttons, with "Page 2 of 3" |
+| **Focus** | One person large, the others in a strip: at the side on a wide window, at the bottom on a phone. The strip's last tile, "+30", opens People. The large place goes to whoever speaks, or to the person someone picked |
+| **A shared screen** | It takes the large place by itself, fitted whole and never cropped, and can be zoomed. The people are in the strip, whoever speaks first. With two shares the newest is large and the other is a tile. When it ends, the arrangement from before comes back |
+
+*To begin with:* one other person fills the stage, with one's own picture small in the lower corner; two to four others
+are a grid; five or more are Focus. The person's own choice, Everyone or Focus, wins and lasts for the call.
+
+*Picking.* A tap on a tile, or on a name in People, gives that person the large place and says "Pinned". The same tap
+again lets go. A pick beats whoever speaks, and stays beside a shared screen.
+
+*Whoever speaks* takes the large place after 1.5 s of speech and keeps it at least 3 s. It is never the person
+themselves. While nobody has spoken yet it is the first in the order, so the place is never empty. This device works it out from the sound it plays: it is not sent and not logged. It is drawn as a frame
+round the tile, and read out only for the person in the large place.
+
+*Tiles do not jump.* They stand in the order this device first saw the people, and those already there when it joined in
+the order of their keys. The node gives no time of joining, so two devices can differ. One's own tile has a fixed place.
+Someone who speaks on a further page changes places with whoever on this page has been silent longest, at most once in
+3 s. The node sends its list whole, again at most once a second when it changed; it is compared by key, and a tile that
+is still there is never drawn anew.
+
+*A camera is cropped to its tile, never stretched, with room kept over the head. Without a picture, a tile is a calm
+circle with the initials, and the name.* Every tile has the name on it, with "microphone off" where the person sends no
+sound.
+
+**`stage(...)` is a function, with no drawing in it:** `(people, streams, speaking, pinned, shares, layout, size,
+direction) -> (main, tiles, page, pages, more)`. Its test walks 1, 2, 3, 4, 5, 9, 12, 34 and 200 people on a phone and a
+window, both ways round and in both reading directions. No number of people is written in it. How many a call holds, and
+how many may be seen, is the node's to say (`max_people`, `video_max_people`).
+
+**The top line** has back, the room's or the person's name, and one line under it, which is the first of these that is
+true: waiting to be let in; connecting, or no one reached; reconnecting (with one other person; with more it is on that
+person's tile); ringing {who}, or what came of the ring; waiting for others; the running time, and with three or more
+how many are in the call. "Not saved" is always there while the call is: a small mark at the right, on a phone in the
+line itself. Stop everything keeps its place (CSD-149, CSD-145).
+
+**Whoever shares sees it all the time.** While a share lives, a mark on the top line says "You're sharing your whole
+screen" or "You're sharing one window", with Stop sharing beside it. On every other page the call bar says the same, with
+the same button. No notice takes its place and no panel covers it: a person who has forgotten that they share shows
+others what they did not mean to.
+
+**The controls** are round, at the bottom, each an icon with its word under it: Mute, Camera, Share, People, Chat, More,
+Leave. On a phone Share is in More. Leave is red, the only one that is, and always the last. A control says its state in
+the icon and in the word: Unmute, Camera on. They are at least 48 dp, and they do not hide by themselves. A word is never
+cut: at large text or in a long language the row wraps.
+
+**One panel at a time:** Chat, People, More, or what can be shared. On a wide window it stands beside the stage, on a
+phone it comes up from below over part of it, and the call stays in sight. Opening one puts the other away. No panel is
+open when a call starts, so a message could go unseen: the Chat control carries the number of messages that came since
+the call began or the chat was last open. It is the value of `btn_call_chat`, and is read out once when it goes from none
+to one, not for each message. `unread(...)` counts it, with its own test; one's own messages are not counted.
+
+**One notice at a time,** over the picture under the top line, in words, with its one act beside it. The others are
+counted ("2 more", which opens More, where they are listed). The order:
+
+1. *The call does not work, or something needs the person:* can't reach the others (Rejoin); can't connect to {who} (Try
+   again, where it helps); the microphone did not start (Try again); the camera did not start (Try again); start a new
+   call; you're muted, said when this device hears you speak while Mute is on (Unmute), once until you have been silent;
+   sharing was refused, or it is not known whether it started or stopped; H.264 is needed to see {who} (opens the
+   switch).
+2. *Good to know:* video is for so many people; what you send is paused; {who} must update, is in another call, or waits;
+   {who}'s video is paused.
+3. *Past:* connected to {who} again; {who} left the call.
+
+`rank(...)` is a function too, tested over every value of `call.line`, so a line with no place in the order fails the
+test. The person is always named. A contact who is not named yet makes the app read the contacts again, once per person;
+until then, and for someone who is no contact, the short key stands, as in the chat (§2). It never says "Someone left".
+
+**Before a call:** the name, and two large buttons, Voice and Video. Under them is one quiet row with how the others
+hear of it ("Ring them"), which opens the three choices. Then, only where it is true, one short line each: the call
+ends when the app leaves the screen (a phone or a browser, never a computer, whatever the width of its window); who may
+keep what is sent.
+
+**A ring** is the same banner in the same language: the name, "Video call", and two round buttons, Decline and Answer.
+
+**After a call** the page says "Call ended", how long it was, Call again, and Back to the chat. Why it ended is said only
+where it is more than that somebody left. The person who presses Leave is not shown this page: they are back in the chat
+at once, as today, because they know it ended.
+
+**Over any picture everything can be read.** A dark shade lies under the top line and the controls, and words over a
+picture stand on a dark ground, at 4.5 to 1 against white and black pictures alike. The page keeps clear of the notch and
+the system's bars, upright and on its side, and works at twice the text size, right to left, and with every row of a
+panel reached by scrolling.
+
+**"You're muted" and the microphone.** Muting stops what is sent, at once; it does not close the microphone (`CallAudio`:
+the sound is read and thrown away before it is encoded). That is what lets this device notice speech. Only the loudness
+is looked at, it stays in memory for a moment, and nothing of it is kept, sent or logged.
+
+**What a picture costs.** This device decodes only what it draws: a tile on another page, a stage behind another screen
+and a hidden window decode nothing. A picture that comes back into view waits for the next keyframe, at most 2 s, and
+shows the initials until then. Sound is never cut for it. Decoding less saves work on this device and nothing on the
+network. How many pictures one device can show at once is to be measured before a number is written here (to begin with,
+9 on a computer and 6 on a phone); the rest show initials.
+
+**What today's node carries, said as it is.** Four people with sound, and video and sharing for two. Over two, the stage
+shows initials and one line with the node's own number. There is no empty grid and no greyed-out button. The stage with
+34 people is looked at with a pretend call, which only test mode has. Every picture of one is marked "preview" where it
+is kept, and none is used to show what the network can do.
+
+**Where each thing on the old screen went:**
+
+| Was | Now |
+|---|---|
+| `call_ready` "Your microphone and camera are ready." | not drawn once in a call; the tag stays on the stage, so a run can read `voice` or `video` |
+| `txt_call_waiting`, `txt_call_connecting`, `txt_call_not_reached`, `state_call_alone`, `row_call_rung_*`, `txt_call_no_answer` | the line under the name, one at a time |
+| `txt_call_tile_reconnecting.*` | that line with one other person; that person's tile with more |
+| `media_call_self`, `media_call_video_*`, `row_call_tile_*`, `card_call_tiles` | the stage: a tile is the picture and the name in one |
+| `txt_call_stranded`, `row_call_path.*`, `txt_call_audio_unavailable`, `txt_call_video_unavailable`, `txt_call_new_call_wanted`, `txt_call_h264_needed`, `txt_call_share_refused`, `txt_call_share_not_known`, `txt_call_share_stop_unconfirmed` | the notice, first rank, each with its act |
+| `txt_call_video_limited`, `txt_call_own_withheld`, `txt_call_must_update.*`, `txt_call_in_other_call.*`, `txt_call_member_waits.*`, `txt_call_members_wait`, `txt_call_tile_paused_*`, `call_audio_only` | the notice, second rank |
+| `row_call_departed_*`, `row_call_path_restored.*` | the notice, third rank |
+| `btn_call_mute`, `btn_call_camera`, `btn_call_chat`, `btn_call_leave`, `btn_call_share`, `btn_call_share_stop` | the round controls; Share reads "Stop sharing" while it is on |
+| `txt_call_sharing` | the top line, with Stop beside it, for as long as the share lives; also on the call bar |
+| `btn_call_share_pick_*` | the share panel; a phone opens the system's own |
+| `card_call_chat` | the panel; not open to begin with |
+| `row_call_relay.self` and its switch, `card_call_h264` with its switch, Cisco's sentence and the licence, `txt_call_save_unavailable`, a path's details | More |
+| `txt_call_save_state` | the mark "Not saved" |
+| `opt_call_save_mine`, a button nothing could press | gone |
+| `opt_call_alert`, `txt_call_alert_says` | behind the row that names the choice |
+| `row_call_reach_*` | before a call, under the name |
+| `btn_call_rejoin` | "Call again" on the page after a call |
+
+**Asked, and not drawn until a node has it** (read in CIRISServer v0.7.7 and CIRISEdge v47.7.0; the server's session,
+2026-12-23):
+
+| What | As it is | Whose |
+|---|---|---|
+| More than four people, video for more than two | Two constants of the server, `CALL_MAX_PEOPLE` and `VIDEO_MAX_PEOPLE`, which nothing beyond has been measured for. Edge holds at most 16 attendees in a call, counted in devices and not people (`MAX_ATTENDEES`) | CIRISEdge measures, then CIRISServer raises |
+| A shared screen in a room of three or more | A share counts as video, so it is refused over two people. The first limit to be lifted | CIRISEdge, CIRISServer |
+| Join and only listen | Every join opens a stream of one's own and counts as a full person. No control says "Listen" until a node names it | CIRISServer |
+| Ask for a smaller picture of someone | `POST …/call/layers` passes a limit on to the sender's side. A frame marked as the base layer passes every limit, and this app's encoders mark their frames so, except that Android's H.264 can mark temporal layers. Asking would save next to nothing, so the app does not ask | CIRISClient: encoders with layers. Then CIRISEdge |
+| No picture from one person | Not possible: `audio_only` still lets the base picture through. So nothing here is called that | CIRISEdge |
+| Who may keep what is sent, said before joining | The node answers "not yet" (`call.room_may_keep.not_yet`), so the line is not drawn | CIRISServer |
+| When each person joined | Not in the node's list | CIRISServer, if the order should be the same for everyone |
+
+
 ## 3. Contracts (who)
 
 **Every route below goes to the node's read API, never to the AI assistant's port**
@@ -1888,6 +2128,71 @@ Kotlin does another.
   code: 'row_call_relay.self is drawn only while this device carries the call for somebody'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
   open_while: 'if \(on && s\.relayingFor > 0\)'
+- id: stage-not-built
+  card: '2.8: the people fill the page: everyone, focus or a shared screen; a picked tile; pages; tiles that keep their place'
+  code: 'pictures and names stand one under the other in a scrolling column, with no arrangement to choose and no pages'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
+  open_until: 'btn_call_pin'
+- id: panel-more-people-not-built
+  card: '2.8: one panel at a time, with People and More; relaying, the codec, saving and details are in More'
+  code: 'there is no People and no More: the relay switch, the H.264 card and the saving lines are in the call itself, and before it'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
+  open_until: 'card_call_more_sheet'
+- id: notice-not-ranked
+  card: '2.8: one notice at a time in a fixed order, the rest counted'
+  code: 'every line that is true is drawn, one under the other'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
+  open_until: 'txt_call_more_notices'
+- id: status-line-and-time
+  card: '2.8: one line under the name, ending in the running time'
+  code: 'the lines stand in the column, and no time is shown'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
+  open_until: 'txt_call_clock'
+- id: alert-choices-always-open
+  card: '2.8: before a call, one quiet row names the alert and opens the choices; what is true of a phone is said there'
+  code: 'the three choices are always open, the H.264 card and the saving lines are under them, and that the call ends with the app, on a phone, is not said'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
+  open_until: 'btn_call_alerts'
+- id: ended-page-not-built
+  card: '2.8: after a call the page says how long it was and offers the way back to the chat, on a phone too'
+  code: 'the page says why it ended and offers Rejoin; a phone has only the system''s back'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
+  open_until: 'btn_call_to_chat'
+- id: left-unnamed
+  card: '2.8: {who} left the call, with the name'
+  code: 'the line says Someone left the call for everybody'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
+  open_while: 'memberLeftKey\(reason\)\)'
+- id: contact-added-later-unnamed
+  card: '2.8: a contact who is not named yet makes the app read the contacts again'
+  code: 'the call names people from the contacts read when the app or People opened, so somebody added later is a piece of their key'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
+  open_while: 'contacts\.firstOrNull \{ it\.keyId == person \}\?\.aliasOverride'
+- id: decodes-what-is-hidden
+  card: '2.8: only what is drawn is decoded'
+  code: 'every stream is decoded whether or not its picture is on screen'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/calls/media/CallVideo.kt
+  open_until: 'fun setDrawn'
+- id: ring-banner-old-look
+  card: '2.8: a ring shows the name, the kind of call and two round buttons'
+  code: 'the banner has one sentence and two text buttons'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/IncomingCallBanner.kt
+  open_until: 'CallRound'
+- id: sharing-unseen-elsewhere
+  card: '2.8: while a share lives, the top line and the call bar say so, with Stop beside it'
+  code: 'only the call screen says it, under the call''s content, and the bar says nothing of a share'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallBar.kt
+  open_until: 'txt_call_bar_sharing'
+- id: unread-in-call
+  card: '2.8: the Chat control carries the number of new messages while the chat is closed'
+  code: 'it reads Chat or Hide chat and counts nothing'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
+  open_until: 'unread'
+- id: muted-speech-unsaid
+  card: '2.8: speaking while muted says so, with Unmute'
+  code: 'nothing listens while muted: the sound is dropped before anything looks at it'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
+  open_until: 'txt_call_talking_muted'
 ```
 
 **Measured (CIRISServer native harness, 2026-11-10, edge v44.1.1, three standalone nodes, no retries).** Per publisher, delay p50 7–14 ms, p95 18–24 ms; every phase-2 frame received bar about three, 0 forged, 0 unbound; a late joiner's first frame in 2.1 s. The frames socket adds a loopback hop, which the route's own test measures with audio.

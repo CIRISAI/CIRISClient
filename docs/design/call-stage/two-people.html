@@ -1,0 +1,20 @@
+<!doctype html><meta charset=utf8><style>
+*{box-sizing:border-box;margin:0;font-family:-apple-system,"Helvetica Neue",sans-serif}body{background:#e9e6ec;padding:28px;width:1720px;display:flex;gap:34px;align-items:flex-start}
+h2{font-size:17px;font-weight:600;color:#333;margin:0 0 10px}.stage{position:relative;background:#17151b;overflow:hidden;color:#fff}
+.desk{width:1200px;height:768px;border-radius:14px}.phone{width:390px;height:768px;border-radius:38px;border:8px solid #000}
+.big{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.shade{position:absolute;left:0;right:0;height:150px}.shade.t{top:0;background:linear-gradient(#000a,#0000)}.shade.b{bottom:0;height:200px;background:linear-gradient(#0000,#000c)}
+.top{position:absolute;top:20px;left:22px;right:22px;display:flex;align-items:center;gap:14px}.nm{font-size:19px;font-weight:600}.st{font-size:13.5px;opacity:.85;margin-top:2px}
+.chip{margin-left:auto;font-size:12.5px;background:#0007;padding:7px 12px;border-radius:20px}.stop{font-size:12.5px;background:#0007;border:1px solid #ff8f8f88;color:#ffb3b3;padding:6px 12px;border-radius:9px}
+.self{position:absolute;right:22px;border-radius:14px;overflow:hidden;border:2px solid #fff5;box-shadow:0 6px 24px #0008}.self img{width:100%;height:100%;object-fit:cover;display:block}.self span{position:absolute;left:9px;bottom:7px;font-size:12px;text-shadow:0 1px 3px #000}
+.ctl{position:absolute;bottom:22px;left:0;right:0;display:flex;justify-content:center;gap:18px}.c{width:66px;text-align:center;font-size:12px}.c b{display:flex;width:54px;height:54px;border-radius:50%;background:#ffffff2e;margin:0 auto 6px;align-items:center;justify-content:center}.c.l b{background:#d92d3f}
+svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.phone .ctl{gap:3px;bottom:26px}.phone .c{width:60px;font-size:11px}.phone .c b{width:48px;height:48px}
+</style><div><h2>Computer</h2><div class="stage desk"><img class=big src=person-1.svg><div class="shade t"></div><div class="shade b"></div>
+<div class=top><svg><path d="M15 5l-7 7 7 7"/></svg><div><div class=nm>Sam Rivera</div><div class=st>2:14</div></div><div class=chip>Not saved</div><div class=stop>Stop everything</div></div>
+<div class=self style="width:230px;height:148px;bottom:118px"><img src=person-2.svg><span>You</span></div>CTL</div></div>
+<div><h2>Phone</h2><div class="stage phone"><img class=big src=person-1.svg style="object-position:38% 50%"><div class="shade t"></div><div class="shade b"></div>
+<div class=top style="top:44px;left:16px;right:16px;gap:8px"><svg><path d="M15 5l-7 7 7 7"/></svg><div><div class=nm>Sam Rivera</div><div class=st>2:14 · Not saved</div></div><div class=stop style="margin-left:auto;padding:7px"><svg style="width:16px;height:16px;stroke:#ffb3b3;display:block" viewBox="0 0 24 24"><rect x=5 y=5 width=14 height=14 rx=1 /></svg></div></div>
+<div class=self style="width:104px;height:150px;bottom:124px;right:14px"><img src=person-2.svg style="object-position:46% 50%"><span>You</span></div>CTL2</div></div>
+<script>
+const I={Mute:'<rect x=9 y=3 width=6 height=11 rx=3 /><path d="M5 11a7 7 0 0014 0M12 18v3"/>',Camera:'<rect x=2 y=6 width=13 height=12 rx=2 /><path d="M15 10l6-3v10l-6-3"/>',Share:'<rect x=3 y=4 width=18 height=12 rx=2 /><path d="M8 20h8M12 13V8M9.5 10L12 7.500l2.500 2.500"/>',Chat:'<path d="M4 5h16v11H9l-5 4z"/>',More:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width=3 />',Leave:'<path d="M3 14c5-5 13-5 18 0l-3 3-3.500-2v-2.200c-2-.6-3-.6-5 0V15L6 17z"/>'};
+const h=Object.entries(I).map(([k,v])=>`<div class="c ${k=='Leave'?'l':''}"><b><svg viewBox="0 0 24 24">${v}</svg></b>${k}</div>`).join('');document.body.innerHTML=document.body.innerHTML.replace('CTL2',`<div class=ctl>${h}</div>`).replace('CTL',`<div class=ctl>${h}</div>`)</script>
