@@ -46,6 +46,7 @@ private class RevisionChat(
     val reviseCalls = mutableListOf<List<String?>>()
     val sendCalls = mutableListOf<String>()
 
+    override suspend fun find(nodeUrl: String, contactKeyId: String) = foundBy { open(nodeUrl, contactKeyId) }
     override suspend fun open(nodeUrl: String, contactKeyId: String) =
         ChatCommunity(communityId = "room-1", memberKeyIds = listOf("me", contactKeyId))
 

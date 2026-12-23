@@ -7,6 +7,8 @@ import ai.ciris.mobile.shared.ui.components.HistoryEntry
 import ai.ciris.mobile.shared.ui.components.HistoryStep
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.ChatApi
+import ai.ciris.mobile.shared.api.ChatWithPerson
+import ai.ciris.mobile.shared.api.FoundChat
 import ai.ciris.mobile.shared.api.ClientChatApi
 import ai.ciris.mobile.shared.api.ClientDrive
 import ai.ciris.mobile.shared.api.DriveApi
@@ -64,6 +66,9 @@ const val CHAT_NO_ANSWER: String = "mobile.chat_no_answer"
 /** The note after a leave that got no answer: not known whether it went through; the room was read again. */
 const val LEAVE_UNKNOWN: String = "mobile.chat_leave_unknown"
 
+/** How long a chat may wait on screen before the screen says that it takes long and offers Look again. */
+const val WAIT_SAYS_MS: Long = 120_000
+
 class UserChatViewModel(
     apiClient: CIRISApiClient,
     private val nodeUrl: () -> String = { CIRISApiClient.LOCAL_NODE_URL },
@@ -84,7 +89,7 @@ class UserChatViewModel(
     private val labelRoom: suspend (node: String, communityId: String, name: String?) -> Unit =
         { node, id, name -> apiClient.putRoomName(id, name, node) },
     /** The app's one open per contact. The app passes the one People and Chats use; the default is this model's own. */
-    private val opens: ContactOpens = ContactOpens { node, key, requestId -> chat.open(node, key, requestId) },
+    private val opens: ContactOpens = ContactOpens(find = { node, key -> chat.find(node, key) }) { node, key, requestId -> chat.open(node, key, requestId) },
 ) : BaseFederationViewModel(apiClient) {
 
     override val tag: String = "UserChatVM"
@@ -129,6 +134,7 @@ class UserChatViewModel(
                 emptyMap()
             }
             if (epoch != entryEpoch) return@launch
+            if (room != null) adopt(room.communityId)
             // The contacts' names win; a member the owner has not saved is named by the room's own entry (0.6.7).
             _roster.value = if (room == null) RoomRosterRead.Failed else RoomRosterRead.Known(room, room.memberNames() + aliases)
         }
@@ -223,7 +229,7 @@ class UserChatViewModel(
         unsentSeq += 1
         val id = "u$unsentSeq"
         _unsentAll.value = _unsentAll.value + UnsentMessage(
-            id = id, roomId = roomId, body = body, attached = attached,
+            id = id, roomId = theOneId(roomId), body = body, attached = attached,
             reasonId = e?.reasonId ?: CHAT_NO_ANSWER, detail = e?.takeIf { it.reasonId != null && !roomIsGone(it.reasonId) }?.detail, sending = sending,
         )
         return id
@@ -411,7 +417,7 @@ class UserChatViewModel(
         _left.value = null
         entryEpoch += 1
         // The last entry's own asks: their answers would be dropped, and this entry's must not wait for them. The
-        // recheck is let go of and not cancelled: it is a POST that sends an invitation.
+        // recheck is let go of and not cancelled: on a 0.5 node it is a POST.
         polling?.cancel()
         rechecking = null
         return entryEpoch
@@ -420,36 +426,29 @@ class UserChatViewModel(
     /**
      * Enter the room with [contactKeyId], then load the transcript.
      *
-     * # Why this ALWAYS calls `POST /v1/chat`
+     * # It looks, and never founds
      *
-     * The earlier shape skipped the call when the contact card said the room
-     * already existed, and loaded the transcript straight from the card's
-     * derived id. That left [_community] holding whatever room was viewed
-     * BEFORE — this ViewModel is a process singleton, created once in
-     * `CIRISApp` — and [send] / [refresh] both read the community id from
-     * there. On a fresh instance they silently no-opped; on a second
-     * conversation they addressed the FIRST one, which means a draft written
-     * to Bob could be committed, signed and replicated into the room with
-     * Alice. A message is an attestation: there is no unsend.
+     * The open used to be `POST /v1/chat`, which opens the chat that is there and FOUNDS one, with an invitation to the
+     * person, where there is none. A tap on a contact whose chat had not reached this device yet invited somebody. Now it
+     * asks whether there is a chat ([ContactOpens.look]) and enters that one by its id. Where there is none, or nobody
+     * can say, the screen says that ([looked]) and starting one is a press with its own sheet (CSD-110).
      *
-     * `start_chat` returns BEFORE any write when the community exists
-     * (`lookup_community` → `freshly_created: false`), so for an open room this
-     * is a read, and it is the only read that answers with the authoritative
-     * roster the header needs. The contact card's `chat_started` is therefore
-     * advisory, not load bearing — one fewer client-side guess that can be
-     * wrong.
+     * The answer names the chat; [communityId] is what the caller's list had and is only used where the look could not
+     * tell. The composer is live from the first frame and a message is an attestation, with no unsend, so nothing is
+     * addressed before the room is known.
      *
      * The reset below is SYNCHRONOUS and happens before the first suspension
      * point: between navigating and `startChat` returning there is a window in
      * which the composer is live, and a stale [_community] in that window is
      * the same wrong-room send by another route.
      */
-    fun enter(communityId: String, contactKeyId: String) {
+    fun enter(communityId: String, contactKeyId: String, accept: String? = null) {
         // Both of these are SYNCHRONOUS and happen before any suspension point.
         val epoch = nextEpoch()
         entryJob?.cancel()
-        resetIfAnotherRoom(communityId)
         val node = nodeUrl()
+        // The same person's chat is the same chat, whatever room the caller's list named.
+        if (roomContactKeyId != contactKeyId || roomNodeUrl != node || _community.value == null) resetIfAnotherRoom(communityId)
         roomNodeUrl = node
         roomContactKeyId = contactKeyId
         _pairKey.value = ContactOpens.Key(node, contactKeyId)
@@ -457,7 +456,8 @@ class UserChatViewModel(
         _memberCount.value = null
         entryJob = viewModelScope.launch {
             clearRefusal()
-            openPair(node, contactKeyId, epoch, OpenWhy.CHAT, communityId)
+            if (accept != null && answered.add(accept) && !sayYes(node, contactKeyId, epoch, accept, communityId)) return@launch
+            lookFor(node, contactKeyId, epoch, communityId)
         }
     }
 
@@ -472,6 +472,8 @@ class UserChatViewModel(
             roomContactKeyId = null
             _pairKey.value = null
             _following.value = false
+            _looked.value = null
+            endWait()
             _inviteNotSent.value = null
             if (_pairPhase.value != PairPhase.OPEN) {
                 _pairPhase.value = PairPhase.OPEN
@@ -489,36 +491,72 @@ class UserChatViewModel(
     private val endedRooms = mutableMapOf<String, String>()
 
     /**
-     * Ask the node again where a pair room's join stands — `POST /v1/chat`
-     * again, which is idempotent (the creator's re-open re-derives the same
-     * record; a held acceptance is widened by the opener's own pen; the
-     * joiner's call accepts the creator's invitation once it has arrived,
-     * which is the request the joiner already made). When the room is OPEN
-     * the transcript is read. A no-op for an open room or a room of more than
-     * two: there is nothing to re-check.
+     * Look again at a chat that waits, or that was not there: a no-op for an open one, whose [poll] reads it. Founds
+     * nothing. On a 0.5 node a waiting chat is finished by asking, and is asked ([OpenWhy.FINISH]).
      */
     fun recheck(): Job? {
-        // An open room whose invitation did not leave is asked again too: the
-        // open is what sends it, and the notice clears when it has gone.
-        if (_pairPhase.value == PairPhase.OPEN && _inviteNotSent.value == null && !_following.value) return null
+        if (!waits()) return null
         val contact = roomContactKeyId ?: return null
         val node = roomNodeUrl ?: return null
         val epoch = entryEpoch
         // One at a time: the ask that is out for this entry is the answer to this one (CIRISClient#647).
         rechecking?.takeIf { it.isActive }?.let { return it }
-        return viewModelScope.launch { openPair(node, contact, epoch, OpenWhy.RECHECK) }.also { rechecking = it }
+        return viewModelScope.launch {
+            if (opens.finishes(node, contact)) askFor(node, contact, epoch, OpenWhy.FINISH)
+            else lookFor(node, contact, epoch, _community.value?.communityId.orEmpty())
+        }.also { rechecking = it }
     }
 
-    /** "Try again" under a request that did not leave, or may not have. A no-op in a room of more than two. */
+    private fun waits(): Boolean = _pairPhase.value != PairPhase.OPEN || _following.value || _looked.value != null
+
+    /** "Look again": [recheck], pressed. The wait it answers begins anew. */
+    fun lookAgain() {
+        beginWait()
+        recheck()
+    }
+
+    /**
+     * "Try again" under a request that did not leave, or may not have. The person made that request, so this one sends it.
+     * Where they made none it looks. A no-op in a room of more than two.
+     */
     fun requestAgain() {
         val contact = roomContactKeyId ?: return
         val node = roomNodeUrl ?: return
         val epoch = entryEpoch
         if (openAwaited == epoch) return
+        val asked = request.value
         // One the node keeps is tried now; what it says next is the same line.
-        if (request.value?.nodeRequestId != null) { opens.tryAgain(node, contact, OpenWhy.CHAT); return }
+        if (asked?.nodeRequestId != null) { opens.tryAgain(node, contact, OpenWhy.RETRY); return }
         clearRefusal()
-        viewModelScope.launch { openPair(node, contact, epoch, OpenWhy.CHAT) }
+        viewModelScope.launch {
+            if (asked?.canRetry == true) askFor(node, contact, epoch, OpenWhy.RETRY) else lookFor(node, contact, epoch, "")
+        }
+    }
+
+    private val _looked = MutableStateFlow<FoundChat?>(null)
+
+    /** There is no chat to show with this person, and why: none, not known, or this device is still getting them. */
+    val looked: StateFlow<FoundChat?> = _looked.asStateFlow()
+
+    private val _waitedLong = MutableStateFlow(false)
+
+    /** What is on screen has waited [WAIT_SAYS_MS]: the screen says so, and offers Look again (CSD-091 section 2.3). */
+    val waitedLong: StateFlow<Boolean> = _waitedLong.asStateFlow()
+    private var waiting: Job? = null
+
+    private fun beginWait() {
+        waiting?.cancel()
+        _waitedLong.value = false
+        waiting = viewModelScope.launch {
+            kotlinx.coroutines.delay(WAIT_SAYS_MS)
+            _waitedLong.value = true
+        }
+    }
+
+    private fun endWait() {
+        waiting?.cancel()
+        waiting = null
+        _waitedLong.value = false
     }
 
     private val _following = MutableStateFlow(false)
@@ -543,53 +581,139 @@ class UserChatViewModel(
         refresh()
     }
 
-    /** The app is in front again and may be asking for this pair ([ContactOpens.onAppForeground]): wait for that answer too. */
-    fun onAppForeground() {
-        val contact = roomContactKeyId ?: return
-        val node = roomNodeUrl ?: return
-        if (opens.isRunning(node, contact)) requestAgain()
-    }
+    /** The app is in front again: a chat that waits is looked at now, not at the next tick. */
+    fun onAppForeground() { recheck() }
 
     /** The [recheck] that is out; another entry lets go of it ([nextEpoch]). */
     private var rechecking: Job? = null
 
-    /** `POST /v1/chat`, published only under [epoch]; reads the transcript once the room is OPEN. */
-    private suspend fun openPair(node: String, contactKeyId: String, epoch: Long, why: OpenWhy, roomId: String? = null) {
-        // This entry is already waiting for the open that is out.
-        if (openAwaited == epoch) return
-        val operation = why.word
-        openAwaited = epoch
-        _loading.value = true
-        val outcome = try {
-            opens.open(node, contactKeyId, why, roomId)
-        } finally {
-            if (openAwaited == epoch) openAwaited = null
-            // A newer entry owns the spinner.
-            if (epoch == entryEpoch) _loading.value = false
-        }
+    /** Whether the answer of an ask that began under [epoch] may still be drawn. */
+    private fun stands(contactKeyId: String, epoch: Long, operation: String): Boolean {
         if (epoch != entryEpoch) {
             // A newer room was entered while this one was opening. Publishing now, an answer or a refusal, is
             // the wrong-room send. The contact's own state has it (ContactOpens).
             PlatformLogger.i(tag, "[$operation] discarding a stale open (epoch $epoch != $entryEpoch)")
-            return
+            return false
         }
         // The contact ended while this was out ([contactEnded]): the room on screen is that chat, and stays.
-        if (roomContactKeyId != contactKeyId) return
+        return roomContactKeyId == contactKeyId
+    }
+
+    private suspend fun <T> awaited(epoch: Long, ask: suspend () -> T): T {
+        openAwaited = epoch
+        _loading.value = true
+        return try { ask() } finally {
+            if (openAwaited == epoch) openAwaited = null
+            // A newer entry owns the spinner.
+            if (epoch == entryEpoch) _loading.value = false
+        }
+    }
+
+    /** Invitations answered from here: the screen can enter the same chat again, and one yes is one act. */
+    private val answered = mutableSetOf<String>()
+
+    /**
+     * The person confirmed the sheet that accepts [proposalId], their invitation to [room] (CSD-005 `accept`). That one
+     * invitation is accepted and nothing else is asked: `POST /v1/chat` would accept whichever it found, or found a chat.
+     */
+    private suspend fun sayYes(node: String, contactKeyId: String, epoch: Long, proposalId: String, room: String): Boolean = try {
+        awaited(epoch) { chat.accept(node, proposalId) }
+        opens.accepted(node, contactKeyId, room)
+        true
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // It may have been taken: what there is, is looked at. A no is said.
+        val refused = (e as? NodeRefusal)?.takeIf { it.reasonId != null }
+        if (refused != null) answered -= proposalId
+        PlatformLogger.w(tag, "[accept] ${refused?.reasonId ?: "no answer"}")
+        if (refused != null && epoch == entryEpoch) { openFailed = true; recordRefusal("accept", refused) }
+        refused == null
+    }
+
+    /** Is there a chat with this person: enter it, or say what there is instead. Published only under [epoch]. */
+    private suspend fun lookFor(node: String, contactKeyId: String, epoch: Long, listed: String) {
+        // This entry is already waiting for an answer that is out.
+        if (openAwaited == epoch) return
+        val quiet = waits()
+        val (outcome, found) = awaited(epoch) {
+            // A request the person has just made is out: its answer names the chat.
+            opens.joinRunning(node, contactKeyId)?.let { it to null } ?: (null to opens.look(node, contactKeyId))
+        }
+        if (outcome != null) return publish(node, contactKeyId, epoch, OpenWhy.NEW_CHAT.word, outcome)
+        if (found == null || !stands(contactKeyId, epoch, "look")) return
+        val asked = opens.states.value[ContactOpens.Key(node, contactKeyId)]
+        val open = _community.value
+        // Said yes to, or waiting on the other side's start: a look sees only that somebody is missing.
+        val step = asked?.takeIf { it.stage == RequestStage.WAITING_FOR_THEM }?.phase ?: PairPhase.WAITING_FOR_THEM
+        if (step == PairPhase.JOINING) asked?.roomId?.let { acceptedHere += it }
+        fun room(id: String) = open?.takeIf { theOneId(id) == it.communityId } ?: ChatCommunity(communityId = id)
+        when {
+            found.state == ChatWithPerson.CHAT -> show(node, epoch, room(found.communityId!!), PairPhase.OPEN)
+            found.state == ChatWithPerson.WAITING_FOR_THEM -> {
+                _inviteNotSent.value = asked?.takeIf { it.stage == RequestStage.NOT_SENT }?.reasonId
+                show(node, epoch, room(found.communityId!!), step)
+            }
+            found.state == ChatWithPerson.ACCEPTED -> show(node, epoch, room(found.communityId!!), PairPhase.JOINING)
+            // They said yes to an invitation, and the room is not here yet.
+            step != PairPhase.WAITING_FOR_THEM && asked?.roomId != null -> show(node, epoch, room(asked.roomId), step)
+            // Their request is on its way, or did not go: that line, and what can be done about it.
+            asked != null && asked.stage != RequestStage.OPEN && asked.stage != RequestStage.WAITING_FOR_THEM -> { _looked.value = null; _following.value = true }
+            // A chat already on screen is not taken away by an answer that says nothing about it.
+            found.state == ChatWithPerson.NOT_KNOWN && open != null -> Unit
+            // A list named the room: reading it founds nothing, and the read says what it is.
+            found.state == ChatWithPerson.NOT_KNOWN && listed.isNotBlank() -> show(node, epoch, ChatCommunity(communityId = listed), PairPhase.OPEN)
+            else -> { _following.value = false; _looked.value = found }
+        }
+        if (waits()) { if (!quiet || waiting == null) beginWait() } else endWait()
+    }
+
+    /** Send the request ([ContactOpens.open]), and enter what it answers. Published only under [epoch]. */
+    private suspend fun askFor(node: String, contactKeyId: String, epoch: Long, why: OpenWhy) {
+        if (openAwaited == epoch) return
+        publish(node, contactKeyId, epoch, why.word, awaited(epoch) { opens.open(node, contactKeyId, why) })
+    }
+
+    private suspend fun show(node: String, epoch: Long, room: ChatCommunity, phase: PairPhase) {
+        _looked.value = null
+        _following.value = false
+        adopt(room.communityId)
+        _community.value = room
+        _pairPhase.value = phase
+        if (phase == PairPhase.OPEN) _inviteNotSent.value = null
+        if (openFailed) {
+            openFailed = false
+            clearRefusal()
+        }
+        loadRoster(node, room.communityId, epoch)
+        if (phase != PairPhase.OPEN) {
+            // Not an empty room and not a refused read: nothing to read yet.
+            _messages.value = emptyList()
+            _roomFiles.value = emptyList()
+            _transcriptLoaded.value = false
+        } else loadMessages(node, room.communityId, epoch)
+    }
+
+    /** What an answered request says, on screen. */
+    private suspend fun publish(node: String, contactKeyId: String, epoch: Long, operation: String, outcome: OpenOutcome) {
+        if (!stands(contactKeyId, epoch, operation)) return
         val opened = when (outcome) {
             is OpenOutcome.Answered -> outcome.community
             is OpenOutcome.Refused -> { openFailed = true; recordRefusal("startChat", outcome.refusal); return }
             is OpenOutcome.NoAnswer -> { openFailed = true; noAnswer(); return }
+            // Their own invitation waits, or the session ended: what there is, is looked at.
             OpenOutcome.Dropped -> return
         }
         if (openFailed) {
             openFailed = false
             clearRefusal()
         }
+        _looked.value = null
         _following.value = opened.communityId.isBlank()
-        if (_following.value) return
-        // The node can answer another room for the same person than the one on screen (a room proven to be theirs
-        // since, CIRISClient#646): nothing of the old room, its rows or its draft, is carried into it.
-        if (_community.value != null) resetIfAnotherRoom(opened.communityId)
+        if (_following.value) { if (waiting == null) beginWait(); return }
+        // The node can answer another room for the same person than the one on screen: it is their one chat, and what
+        // the person had there stays.
+        adopt(opened.communityId)
         if (opened.state == ChatCommunity.STATE_ACCEPTED) acceptedHere += opened.communityId
         val phase = opened.pairPhase(acceptedHere = opened.communityId in acceptedHere)
         _community.value = opened
@@ -602,8 +726,10 @@ class UserChatViewModel(
                 "state=${opened.state ?: "<none>"} phase=$phase",
         )
         if (phase == PairPhase.OPEN) {
+            endWait()
             loadMessages(node, opened.communityId, epoch)
         } else {
+            if (waiting == null) beginWait()
             // Not an empty room and not a refused read: nothing to read yet.
             _messages.value = emptyList()
             _roomFiles.value = emptyList()
@@ -624,7 +750,9 @@ class UserChatViewModel(
      * knew. The same epoch guard as [enter] applies — a late transcript for a
      * room the person has since left is discarded, never painted.
      */
-    fun enterRoom(communityId: String, name: String, memberCount: Int?) {
+    fun enterRoom(communityId: String, name: String, memberCount: Int?) = enterById(theOneId(communityId), name, memberCount)
+
+    private fun enterById(communityId: String, name: String, memberCount: Int?) {
         val epoch = nextEpoch()
         entryJob?.cancel()
         resetIfAnotherRoom(communityId)
@@ -645,12 +773,39 @@ class UserChatViewModel(
         }
     }
 
+    /** An id this chat had, to the id it goes by now ([adopt]): an act that began under the old one ends in the same chat. */
+    private val nowKnownAs = mutableMapOf<String, String>()
+
+    private fun theOneId(id: String): String = nowKnownAs[id] ?: id
+
+    /**
+     * **The chat on screen goes by another id** (CSD-091 section 2.3): a node that keeps one chat per person can answer an
+     * open, a read or a send with the id of the room the chat is in now. It is the same chat, so nothing on screen
+     * changes: the words, the draft, the attachment and the messages held as not sent stay, and what is asked next
+     * names the new id.
+     */
+    private fun adopt(id: String) {
+        val open = _community.value ?: return
+        val old = open.communityId
+        if (id.isBlank() || id == old) return
+        for ((from, to) in nowKnownAs.toMap()) if (to == old) nowKnownAs[from] = id
+        nowKnownAs[old] = id
+        nowKnownAs.remove(id)
+        _unsentAll.value = _unsentAll.value.map { if (it.roomId == old) it.copy(roomId = id) else it }
+        for ((contact, room) in endedRooms.toMap()) if (room == old) endedRooms[contact] = id
+        if (old in acceptedHere) acceptedHere += id
+        _community.value = open.copy(communityId = id)
+        PlatformLogger.i(tag, "[adopt] the open chat goes by another id now")
+    }
+
     /** SYNCHRONOUS, before any suspension point — see [enter]. */
     private fun resetIfAnotherRoom(communityId: String) {
-        if (_community.value?.communityId != communityId) {
+        if (_community.value?.communityId != theOneId(communityId)) {
             _community.value = null
             openFailed = false
             _following.value = false
+            _looked.value = null
+            endWait()
             _readFailed.value = false
             rosterJob?.cancel()
             _roster.value = RoomRosterRead.NotAsked
@@ -675,16 +830,23 @@ class UserChatViewModel(
      * room still joining, ask the node where the join stands ([recheck]).
      */
     fun refresh() {
-        if (_pairPhase.value != PairPhase.OPEN) {
+        if (waits()) {
             recheck()
             return
         }
-        // A pair whose open got no answer has no room to read: Refresh asks for it again.
-        val id = _community.value?.communityId ?: return requestAgain()
+        // A pair whose open got no answer has no room to read: Refresh looks for it. It sends no request.
+        val id = _community.value?.communityId ?: return lookOnce()
         val node = roomNodeUrl ?: return
         val epoch = entryEpoch
         loadRoster(node, id, epoch)
         viewModelScope.launch { loadMessages(node, id, epoch) }
+    }
+
+    private fun lookOnce() {
+        val contact = roomContactKeyId ?: return
+        val node = roomNodeUrl ?: return
+        val epoch = entryEpoch
+        viewModelScope.launch { lookFor(node, contact, epoch, "") }
     }
 
     fun setDraft(text: String) {
@@ -867,6 +1029,7 @@ class UserChatViewModel(
                     return@launch
                 }
                 heldId?.let { dropUnsent(it) }
+                if (epochAtSend == entryEpoch) adopt(result.communityId)
                 if (epochAtSend == entryEpoch && heldId == null) {
                     _draft.value = ""
                     _attached.value = null
@@ -1116,6 +1279,7 @@ class UserChatViewModel(
                 if (epoch != entryEpoch || _loading.value || _sending.value || revising > 0) return@launch
                 // Or one that started AND ended meanwhile (a message sent): what it read is newer than this.
                 if (request != transcriptRequest) return@launch
+                adopt(transcript.communityId)
                 val messagesChanged = transcript.messages != _messages.value
                 if (messagesChanged) _messages.value = transcript.messages
                 if (transcript.viewerDuties != _viewerDuties.value) _viewerDuties.value = transcript.viewerDuties
@@ -1125,7 +1289,7 @@ class UserChatViewModel(
                 // Part of this quiet read, so the next one waits for it too. A 0.6 transcript has no file rows, so a file
                 // added, held or shown again changes nothing in it: there the files are read every time, and a held
                 // file's name leaves the open screen with this read.
-                if (messagesChanged || onEdition2) loadRoomFiles(node, id, epoch)
+                if (messagesChanged || onEdition2) loadRoomFiles(node, theOneId(id), epoch)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: NodeRefusal) {
@@ -1206,7 +1370,8 @@ class UserChatViewModel(
      * still the current entry (see [entryEpoch]) — otherwise A's history paints
      * under B's header.
      */
-    private suspend fun loadMessages(node: String, communityId: String, epoch: Long) {
+    private suspend fun loadMessages(node: String, asked: String, epoch: Long) {
+        val communityId = theOneId(asked)
         _loading.value = true
         val request = ++transcriptRequest
         try {
@@ -1222,13 +1387,14 @@ class UserChatViewModel(
             // Asked again since (a message was sent, one was changed): the newer read's answer is the transcript.
             if (request != transcriptRequest) return
             _readFailed.value = false
+            adopt(transcript.communityId)
             // Server order, verbatim: oldest first, by the SIGNED asserted_at.
             _messages.value = transcript.messages
             _viewerDuties.value = transcript.viewerDuties
             _acceptsAttachments.value = transcript.acceptsAttachments
             _withdrawEffect.value = transcript.withdrawEffect
             // Its own job: the transcript is loaded now, whatever the drive read does.
-            viewModelScope.launch { loadRoomFiles(node, communityId, epoch) }
+            viewModelScope.launch { loadRoomFiles(node, theOneId(communityId), epoch) }
         } catch (e: NodeRefusal) {
             if (epoch == entryEpoch && request == transcriptRequest) { _readFailed.value = true; recordRefusal("listChatMessages", e) }
         } catch (e: Exception) {
@@ -1271,7 +1437,8 @@ class UserChatViewModel(
             var after: String? = null
             for (page in 1..ROOM_FILE_PAGES) {
                 val read = drive.readDrive(cohort = "community", roomId = communityId, limit = ROOM_FILE_PAGE, after = after)
-                entries += read.entries
+                // A file listed under an id this chat had is this chat's.
+                entries += read.entries.map { e -> theOneId(e.roomId).let { if (it == e.roomId) e else e.copy(roomId = it) } }
                 after = read.resume ?: break
                 if (page == ROOM_FILE_PAGES) PlatformLogger.w(tag, "[roomFiles] still had pages after $ROOM_FILE_PAGES; showing what was read")
             }

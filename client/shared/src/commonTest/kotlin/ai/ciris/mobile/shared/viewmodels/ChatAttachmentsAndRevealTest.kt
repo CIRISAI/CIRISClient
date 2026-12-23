@@ -41,6 +41,7 @@ private class AttachChat(private val accepts: Boolean, private val refuse: NodeR
     val sends = mutableListOf<String>()
     val reveals = mutableListOf<String>()
     var reads = 0
+    override suspend fun find(nodeUrl: String, contactKeyId: String) = foundBy { open(nodeUrl, contactKeyId) }
     override suspend fun open(nodeUrl: String, contactKeyId: String) = ChatCommunity(communityId = "room-1")
     override suspend fun transcript(nodeUrl: String, communityId: String): ChatTranscript {
         reads++

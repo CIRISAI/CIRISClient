@@ -46,6 +46,7 @@ class SlowNodeReadsTest {
             override suspend fun notes() = client.readNotes(url)
             override suspend fun agentHistory() = Unit
             override suspend fun contacts() = client.listContacts(url).contacts
+            override suspend fun find(keyId: String) = ai.ciris.mobile.shared.api.FoundChat(ai.ciris.mobile.shared.api.ChatWithPerson.NONE)
             override suspend fun startChat(keyId: String): ChatCommunity = client.startChat(keyId, url)
             override suspend fun leave(communityId: String) { client.leaveCommunity(communityId, url) }
         },
@@ -92,6 +93,7 @@ class SlowNodeReadsTest {
                     try { awaitCancellation() } finally { open-- }
                 }
                 override suspend fun contacts() = client.listContacts(url).contacts
+                override suspend fun find(keyId: String) = ai.ciris.mobile.shared.api.FoundChat(ai.ciris.mobile.shared.api.ChatWithPerson.NONE)
                 override suspend fun startChat(keyId: String): ChatCommunity = client.startChat(keyId, url)
             },
             hasAgent = { true },
@@ -125,7 +127,7 @@ class SlowNodeReadsTest {
     // ── The requests a node keeps, read beside the rows (CIRISClient#646) ──
 
     private fun opens(client: CIRISApiClient) = ContactOpens(
-        nodeKeeps = { true }, kept = ClientConnectRequestsApi(client),
+        nodeKeeps = { true }, kept = ClientConnectRequestsApi(client), find = ai.ciris.mobile.shared.api.ClientFindChat(client) { false },
     ) { n, c, id -> client.startChat(c, n, id, connectRequest = true) }
 
     @Test
@@ -141,7 +143,7 @@ class SlowNodeReadsTest {
         every(10_000) { vm.poll(sheetOpen = adding) }
         every(35_000) { vm.refresh() }
         every(47_000) { opens.tryAgain(slow.node.url, "k-ann", OpenWhy.RETRY) }
-        every(47_500) { opens.tryAgain(slow.node.url, "k-ann", OpenWhy.CHAT) }
+        every(47_500) { opens.tryAgain(slow.node.url, "k-ann", OpenWhy.RETRY) }
         advanceTimeBy(600_000)
         stop(vm, opens)
         assertEquals(1, slow.worst["GET ${SlowNode.KEPT}"], "asked at ${slow.gets(SlowNode.KEPT).map { it.atMs }}")
@@ -259,6 +261,7 @@ class SlowNodeReadsTest {
         val slow = slow()
         var open = 0; var worst = 0; var asks = 0
         val vm = UserChatViewModel(slow.client(), { slow.node.url }, chat = object : ai.ciris.mobile.shared.api.ChatApi {
+            override suspend fun find(nodeUrl: String, contactKeyId: String) = foundBy { open(nodeUrl, contactKeyId) }
             override suspend fun open(nodeUrl: String, contactKeyId: String): ChatCommunity {
                 asks++; open++; worst = maxOf(worst, open)
                 try { delay(40_000) } finally { open-- }
@@ -307,6 +310,7 @@ class SlowNodeReadsTest {
         val opens = ContactOpens(
             nodeKeeps = { true }, kept = ClientConnectRequestsApi(client),
             invitedBy = { n, c, r -> client.listMyInvites(n).waitsFrom(c, r) },
+            find = ai.ciris.mobile.shared.api.ClientFindChat(client) { false },
         ) { n, c, id -> client.startChat(c, n, id, connectRequest = true) }
         val chats = chats(client, url)
         val people = ContactsViewModel(client, { url }, opens = opens)

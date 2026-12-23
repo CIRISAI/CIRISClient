@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.api.mayStart
 import androidx.compose.foundation.layout.heightIn
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
@@ -164,6 +165,13 @@ fun ChatScreen(
     memberCount: Int? = null,
     /** The contact was removed and the chat stays ([UserChatViewModel.contactEnded]): from here on it is a room. */
     contactEnded: Boolean = false,
+    /**
+     * Asks whether to start a chat with this person, where the look found none ([ai.ciris.mobile.shared.api.mayStart]):
+     * the one start sheet (CSD-110), whose confirm alone invites. Null leaves the button out.
+     */
+    chats: ai.ciris.mobile.shared.viewmodels.ChatsViewModel? = null,
+    /** Their invitation whose accept was just confirmed ([UserChatViewModel.enter]). */
+    accept: String? = null,
     /** The one "Where is this file" card (CSD-107), offered on a row that is a file. */
     custody: FileCustodyViewModel? = null,
     /** This room's files panel (CSD-091, CSD-110): a view model for one room's drive. Null hides the panel. */
@@ -183,6 +191,7 @@ fun ChatScreen(
      */
     onLeft: (() -> Unit)? = null,
 ) {
+    chats?.let { StartChatSheet(it, onNot = viewModel::lookAgain) { _, _ -> viewModel.lookAgain() } }
     val community by viewModel.community.collectAsState()
     val viewerDuties by viewModel.viewerDuties.collectAsState()
     var filesOpen by remember { mutableStateOf(false) }
@@ -235,14 +244,14 @@ fun ChatScreen(
     val asked = ai.ciris.mobile.shared.ui.components.requestWords(requestState, pairWho.takeIf { it != ai.ciris.mobile.shared.ceg.unnamedPerson() })
     // A pair room still joining (ciris-server 0.5.218): not an empty room.
     val following by viewModel.following.collectAsState()
-    val joining = !isRoom && (pairPhase != PairPhase.OPEN || following)
-    // Every phase but OPEN clears when the OTHER side's row replicates, so
-    // there is no retry button; the screen asks again on its own, and the
-    // top bar's refresh asks now.
-    val reinviting = !isRoom && inviteNotSent != null
-    LaunchedEffect(joining, reinviting, communityId) {
+    val looked by viewModel.looked.collectAsState()
+    val waitedLong by viewModel.waitedLong.collectAsState()
+    val joining = !isRoom && (pairPhase != PairPhase.OPEN || following || looked != null)
+    // Every phase but OPEN clears when the OTHER side's row replicates: the screen looks again on its own, the top bar's
+    // refresh looks now, and after a while the wait says that it takes long and offers Look again. None of them sends.
+    LaunchedEffect(joining, communityId) {
         val pace = ai.ciris.mobile.shared.platform.PollPace()
-        while (joining || reinviting) {
+        while (joining) {
             pace.pause(PAIR_RECHECK_MS)
             viewModel.recheck()?.join()
         }
@@ -251,7 +260,7 @@ fun ChatScreen(
     LaunchedEffect(communityId, contactKeyId, contactEnded) {
         if (contactKeyId == null) viewModel.enterRoom(communityId, contactLabel, memberCount)
         else if (contactEnded) viewModel.contactEnded(communityId, contactKeyId, contactLabel, memberCount)
-        else viewModel.enter(communityId, contactKeyId)
+        else viewModel.enter(communityId, contactKeyId, accept)
     }
     // The open room re-reads itself while it is on screen (CSD-091). The view model
     // decides whether a tick reads anything; a failed quiet read draws nothing.
@@ -269,7 +278,9 @@ fun ChatScreen(
     // The keyboard coming up shrinks the transcript from below; bring the
     // newest message back above the composer when it does (CIRISClient#186).
     val keyboardUp = imeOpen()
-    LaunchedEffect(timeline.size, keyboardUp) {
+    // Only a row that is new at the BOTTOM moves the list. A late one that belongs further up (a message from an older
+    // room of the same chat) is put in its place, and the person goes on reading where they are.
+    LaunchedEffect(timeline.lastOrNull()?.key, keyboardUp) {
         if (timeline.isNotEmpty()) listState.scrollToItem(timeline.lastIndex)
     }
 
@@ -535,7 +546,10 @@ fun ChatScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         PairWaitingBlock(
-                            pairPhase, pairWho,
+                            pairPhase, pairWho, looked = looked, waitedLong = waitedLong, onLookAgain = viewModel::lookAgain,
+                            onStart = chats?.takeIf { contactKeyId != null && looked?.state?.mayStart == true }?.let { c ->
+                                { c.askToStart(ai.ciris.mobile.shared.models.federation.Contact(keyId = contactKeyId!!, aliasOverride = pairName?.takeIf { pairWho == it })) }
+                            },
                             // The node keeps the request and has no room yet: the line the person's row says, not a phase.
                             instead = if (!following) null
                             else listOfNotNull(asked?.line ?: localizedString("mobile.request_sending"), asked?.reason).joinToString("\n"),
@@ -913,6 +927,22 @@ private const val PAIR_RECHECK_MS = 15_000L
 /** How often an open room reads its transcript again by itself. */
 private const val CHAT_POLL_MS = 5_000L
 
+/** Said in place of a wait's own sentence once it has lasted [ai.ciris.mobile.shared.viewmodels.WAIT_SAYS_MS]. */
+const val WAITED_LONG = "mobile.chat_wait_long"
+
+/** Why there is no chat to open with a person, in one sentence: on the chat's screen, and on the row that was pressed. */
+@Composable
+internal fun lookWords(found: ai.ciris.mobile.shared.api.FoundChat): String = localizedString(lookKey(found.state, found.catchingUp?.reachable))
+
+fun lookKey(state: ai.ciris.mobile.shared.api.ChatWithPerson, reachable: Boolean? = null): String = when (state) {
+    ai.ciris.mobile.shared.api.ChatWithPerson.GETTING_CHATS ->
+        if (reachable == false) "mobile.chats_other_device_silent" else "mobile.chats_getting"
+    ai.ciris.mobile.shared.api.ChatWithPerson.NONE, ai.ciris.mobile.shared.api.ChatWithPerson.INVITATION_ENDED -> "mobile.chats_none_with_them"
+    ai.ciris.mobile.shared.api.ChatWithPerson.WAITING_FOR_DETAILS -> "connect.someone_unproven"
+    ai.ciris.mobile.shared.api.ChatWithPerson.INVITED_BY_THEM -> "mobile.contacts_chat_invited"
+    else -> "mobile.chats_not_known_with_them"
+}
+
 /** The bundle key for each waiting phase's headline and body. Pure, so a test pins every phase to its own words. */
 fun pairWaitingKeys(phase: PairPhase): Pair<String, String>? = when (phase) {
     PairPhase.OPEN -> null
@@ -954,19 +984,34 @@ private fun TryAgain(onRetry: () -> Unit, colour: androidx.compose.ui.graphics.C
 private fun PairWaitingBlock(
     phase: PairPhase,
     who: String,
+    looked: ai.ciris.mobile.shared.api.FoundChat?,
+    waitedLong: Boolean,
+    onLookAgain: () -> Unit,
+    onStart: (() -> Unit)? = null,
     instead: String? = null,
     onRetry: (() -> Unit)? = null,
     onCancel: (() -> Unit)? = null,
 ) {
-    val said = instead ?: pairWaitingKeys(phase)?.let { (titleKey, bodyKey) ->
-        "${localizedString(titleKey, "who", who)}\n${localizedString(bodyKey, "who", who)}"
+    val said = instead ?: looked?.let { lookWords(it) } ?: pairWaitingKeys(phase)?.let { (titleKey, bodyKey) ->
+        "${localizedString(titleKey, "who", who)}\n${localizedString(if (waitedLong) WAITED_LONG else bodyKey, "who", who)}"
     } ?: return
+    val lookAgain = onLookAgain.takeIf { looked != null || waitedLong }
     StateBlock(
         ListState.Empty(message = said, glyph = if (phase == PairPhase.JOINING) GlyphName.SYNC else GlyphName.HOLD),
         tag = "chat_pair_waiting",
-        action = if (onRetry == null && onCancel == null) null else ({
+        action = if (onRetry == null && onCancel == null && lookAgain == null && onStart == null) null else ({
             Row {
                 onRetry?.let { TryAgain(it, MaterialTheme.colorScheme.primary) }
+                onStart?.let {
+                    TextButton(onClick = it, modifier = Modifier.testableClickable("btn_chat_start") { it() }) {
+                        Text(localizedString("mobile.chats_start_confirm"))
+                    }
+                }
+                lookAgain?.let {
+                    TextButton(onClick = it, modifier = Modifier.testableClickable("btn_chat_look_again") { it() }) {
+                        Text(localizedString("mobile.common_look_again"))
+                    }
+                }
                 onCancel?.let {
                     TextButton(onClick = it, modifier = Modifier.testableClickable("btn_chat_request_cancel") { it() }) {
                         Text(localizedString("mobile.add_device_cancel"))
