@@ -3599,7 +3599,7 @@
     "setup_step_anchor_hide_digest": "Hide full digest",
     "setup_step_anchor_done": "This AI assistant's identity is anchored to its signed template: {template}.",
     "setup_step_anchor_done_plain": "This AI assistant's identity is anchored to its signed template.",
-    "setup_alias_held_not_active": "This home already holds a key with that name, but it is not the key this home signs with. Nothing was claimed. Choose another label.",
+    "setup_alias_held_not_active": "This name was used on this device before, with a CIRIS ID it can't go back to. Choose another name.",
     "setup_alias_held_wrong_kind": "This home already holds a key with that name, but it is a different kind of key than the one you chose. Nothing was claimed. Choose another label.",
     "setup_alias_held_unverified": "This home already holds a key with that name, and no answer said which key it is, so this app cannot confirm it is the one you chose. Nothing was claimed. Choose another label.",
     "setup_step_anchor_refused": "This AI assistant's identity is not anchored to its signed template. The AI assistant refused the approval.",
