@@ -1,0 +1,8 @@
+import java.util.*; import java.util.prefs.*; import java.security.*; import javax.crypto.*; import javax.crypto.spec.*; import java.nio.charset.StandardCharsets; import java.io.File;
+/** Writes the app's own language setting for ONE scratch home, as SecureStorage.desktop.kt does. */
+public class SetLang { public static void main(String[] a) throws Exception {
+ String home = new File(a[0]).getCanonicalPath(); if (System.getenv("REALNODE_ROOT") == null || !home.startsWith(new File(System.getenv("REALNODE_ROOT")).getCanonicalPath() + "/")) throw new RuntimeException("scratch homes only");
+ byte[] d = MessageDigest.getInstance("SHA-256").digest(home.getBytes(StandardCharsets.UTF_8)); StringBuilder n = new StringBuilder("home-"); for (int i = 0; i < 8; i++) n.append(String.format("%02x", d[i]));
+ byte[] key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(new PBEKeySpec((System.getProperty("user.name") + System.getProperty("os.name")).toCharArray(), "CIRISDesktopSalt".getBytes(), 65536, 256)).getEncoded();
+ byte[] iv = new byte[16]; new SecureRandom().nextBytes(iv); Cipher c = Cipher.getInstance("AES/CBC/PKCS5Padding"); c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"), new IvParameterSpec(iv)); byte[] e = c.doFinal(a[1].getBytes(StandardCharsets.UTF_8)); byte[] z = Arrays.copyOf(iv, 16 + e.length); System.arraycopy(e, 0, z, 16, e.length);
+ Preferences p = Preferences.userRoot().node("/ai/ciris/mobile/shared/platform").node(n.toString()); p.put("ciris_language", Base64.getEncoder().encodeToString(z)); p.flush(); System.out.println("set " + a[1]); } }
