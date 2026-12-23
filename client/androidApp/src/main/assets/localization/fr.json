@@ -1974,7 +1974,7 @@
     "direct_connect_asking": "Interrogation de votre routeur…",
     "direct_connect_no_answer": "Votre routeur n'a pas répondu. Certains routeurs ne proposent pas cette fonction, ou l'ont désactivée.",
     "direct_connect_router_refused": "Votre routeur a refusé.",
-    "direct_connect_shared_address": "Votre fournisseur d'accès internet partage une seule adresse entre plusieurs foyers, cela ne peut donc pas fonctionner ici.",
+    "direct_connect_shared_address": "Votre routeur n'est pas relié directement à internet : un autre routeur ou votre fournisseur d'accès se trouve entre les deux, cela ne peut donc pas fonctionner ici.",
     "direct_connect_still_open": "Votre routeur n'a pas fermé le port, il peut donc rester ouvert jusqu'à deux heures, ou jusqu'au redémarrage du routeur.",
     "call_path_port_open": "Un port est ouvert sur votre routeur (UPnP/NAT-PMP/PCP).",
     "call_path_action_local": "Votre réseau bloque les appels directs. Essayez un autre réseau, par exemple le Wi-Fi plutôt que les données mobiles.",

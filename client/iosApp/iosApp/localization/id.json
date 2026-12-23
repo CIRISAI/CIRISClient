@@ -4816,7 +4816,7 @@
     "direct_connect_asking": "Menanyakan router Anda…",
     "direct_connect_no_answer": "Router Anda tidak merespons. Beberapa router tidak menyediakan fitur ini, atau fitur ini dimatikan.",
     "direct_connect_router_refused": "Router Anda menolak.",
-    "direct_connect_shared_address": "Penyedia internet Anda membagikan satu alamat untuk beberapa rumah, sehingga ini tidak dapat berfungsi di sini.",
+    "direct_connect_shared_address": "Router Anda tidak terhubung langsung ke internet: ada router lain atau penyedia internet Anda di antaranya, sehingga ini tidak dapat berfungsi di sini.",
     "direct_connect_still_open": "Router Anda tidak menutup port tersebut, sehingga port dapat tetap terbuka hingga dua jam, atau sampai router dimulai ulang.",
     "call_path_port_open": "Sebuah port terbuka pada router Anda (UPnP/NAT-PMP/PCP).",
     "call_path_action_local": "Jaringan Anda memblokir panggilan langsung. Coba jaringan lain, misalnya Wi-Fi, bukan data seluler.",

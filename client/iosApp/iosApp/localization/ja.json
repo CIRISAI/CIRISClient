@@ -4757,7 +4757,7 @@
     "direct_connect_asking": "ルーターに問い合わせています…",
     "direct_connect_no_answer": "ルーターから応答がありませんでした。一部のルーターはこの機能を提供していないか、オフになっています。",
     "direct_connect_router_refused": "ルーターが拒否しました。",
-    "direct_connect_shared_address": "インターネットプロバイダーが複数の家庭で1つのアドレスを共有しているため、ここではこれを利用できません。",
+    "direct_connect_shared_address": "お使いのルーターはインターネットに直接つながっていません。間に別のルーターまたはインターネットプロバイダーがあるため、ここではこれを利用できません。",
     "direct_connect_still_open": "ルーターがポートを閉じなかったため、最大2時間、またはルーターが再起動するまで開いたままになる可能性があります。",
     "call_path_port_open": "お使いのルーターでポートが開いています（UPnP/NAT-PMP/PCP）。",
     "call_path_action_local": "お使いのネットワークは直接通話をブロックしています。別のネットワークをお試しください。例えば、モバイルデータの代わりにWi-Fiを使用してください。",

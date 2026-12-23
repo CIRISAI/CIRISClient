@@ -4775,7 +4775,7 @@
     "direct_connect_asking": "Richiesta al tuo router in corso…",
     "direct_connect_no_answer": "Il tuo router non ha risposto. Alcuni router non offrono questa funzione, oppure l'hanno disattivata.",
     "direct_connect_router_refused": "Il tuo router ha rifiutato.",
-    "direct_connect_shared_address": "Il tuo provider internet condivide un unico indirizzo tra più abitazioni, quindi qui questo non può funzionare.",
+    "direct_connect_shared_address": "Il tuo router non è collegato direttamente a internet: in mezzo c'è un altro router o il tuo provider internet, quindi qui questo non può funzionare.",
     "direct_connect_still_open": "Il tuo router non ha chiuso la porta, quindi potrebbe restare aperta fino a due ore, oppure finché il router non si riavvia.",
     "call_path_port_open": "Una porta è aperta sul tuo router (UPnP/NAT-PMP/PCP).",
     "call_path_action_local": "La tua rete blocca le chiamate dirette. Prova una rete diversa, ad esempio il Wi-Fi invece dei dati mobili.",

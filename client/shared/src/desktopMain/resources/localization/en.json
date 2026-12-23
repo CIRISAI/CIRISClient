@@ -4474,7 +4474,7 @@
     "direct_connect_asking": "Asking your router…",
     "direct_connect_no_answer": "Your router didn't answer. Some routers don't offer this, or have it switched off.",
     "direct_connect_router_refused": "Your router refused.",
-    "direct_connect_shared_address": "Your internet provider shares one address among several homes, so this can't work here.",
+    "direct_connect_shared_address": "Your router isn't connected to the internet directly: another router or your internet provider sits in between, so this can't work here.",
     "direct_connect_still_open": "Your router didn't close the port, so it may stay open for up to two hours, or until the router restarts.",
     "call_path_port_open": "A port is open on your router (UPnP/NAT-PMP/PCP).",
     "call_path_action_local": "Your network blocks direct calls. Try a different network, for example Wi-Fi instead of mobile data.",

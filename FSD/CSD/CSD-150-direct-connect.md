@@ -88,7 +88,7 @@ never put.
 | `pending`, `renewing` | Asking your router… |
 | `no_gateway` | Your router didn't answer. Some routers don't offer this, or have it switched off. |
 | `failed` | Your router refused. |
-| `cgnat` | Your internet provider shares one address among several homes, so this can't work here. |
+| `cgnat` | Your router isn't connected to the internet directly: another router or your internet provider sits in between, so this can't work here. |
 | `remove_failed` | Your router didn't close the port, so it may stay open for up to two hours, or until the router restarts. |
 | `off`, `removed`, a word not listed here, or no running mesh | nothing |
 

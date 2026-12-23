@@ -4528,7 +4528,7 @@
     "direct_connect_asking": "Preguntando a tu router…",
     "direct_connect_no_answer": "Tu router no respondió. Algunos routers no ofrecen esto, o lo tienen desactivado.",
     "direct_connect_router_refused": "Tu router rechazó la solicitud.",
-    "direct_connect_shared_address": "Tu proveedor de internet comparte una dirección entre varios hogares, así que esto no puede funcionar aquí.",
+    "direct_connect_shared_address": "Tu router no está conectado directamente a internet: hay otro router o tu proveedor de internet de por medio, así que esto no puede funcionar aquí.",
     "direct_connect_still_open": "Tu router no cerró el puerto, así que podría permanecer abierto hasta por dos horas, o hasta que el router se reinicie.",
     "call_path_port_open": "Hay un puerto abierto en tu router (UPnP/NAT-PMP/PCP).",
     "call_path_action_local": "Tu red bloquea las llamadas directas. Prueba con otra red, por ejemplo Wi-Fi en lugar de datos móviles.",

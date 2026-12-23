@@ -3281,7 +3281,7 @@
     "direct_connect_asking": "Ń béèrè lọ́wọ́ router rẹ…",
     "direct_connect_no_answer": "Router rẹ kò dáhùn. Àwọn router kan kò fún ní èyí, tàbí wọ́n ti pa á.",
     "direct_connect_router_refused": "Router rẹ kọ̀.",
-    "direct_connect_shared_address": "Olùpèsè ayélujára rẹ ń pín àdírẹ́sì kan láàrin ọ̀pọ̀lọpọ̀ ilé, nítorí náà èyí kò lè ṣiṣẹ́ níhìín.",
+    "direct_connect_shared_address": "Router rẹ kò so mọ́ ayélujára tààrà: router mìíràn tàbí olùpèsè ayélujára rẹ wà láàrin, nítorí náà èyí kò lè ṣiṣẹ́ níhìín.",
     "direct_connect_still_open": "Router rẹ kò ti ibodè náà pa, nítorí náà ó lè wà ní ṣíṣí fún wákàtí méjì, tàbí títí tí router náà yóò fi tún bẹ̀rẹ̀.",
     "call_path_port_open": "Pọ́tù kan ṣí sílẹ̀ lórí rútà rẹ (UPnP/NAT-PMP/PCP).",
     "call_path_action_local": "Nẹ́tiwọ́kì rẹ ń dí àwọn ìpè tààrà lọ́nà. Gbìyànjú nẹ́tiwọ́kì mìíràn, bí àpẹẹrẹ Wi-Fi dípò dátà alágbèéká.",

@@ -4439,7 +4439,7 @@
     "direct_connect_asking": "Đang hỏi router của bạn…",
     "direct_connect_no_answer": "Router của bạn không phản hồi. Một số router không hỗ trợ tính năng này, hoặc đã tắt nó.",
     "direct_connect_router_refused": "Router của bạn đã từ chối.",
-    "direct_connect_shared_address": "Nhà cung cấp internet của bạn chia sẻ một địa chỉ cho nhiều hộ gia đình, nên tính năng này không thể hoạt động ở đây.",
+    "direct_connect_shared_address": "Router của bạn không kết nối trực tiếp với internet: ở giữa có một router khác hoặc nhà cung cấp internet của bạn, nên tính năng này không thể hoạt động ở đây.",
     "direct_connect_still_open": "Router của bạn không đóng cổng, nên cổng có thể vẫn mở trong tối đa hai giờ, hoặc cho đến khi router khởi động lại.",
     "call_path_port_open": "Một cổng đang mở trên router của bạn (UPnP/NAT-PMP/PCP).",
     "call_path_action_local": "Mạng của bạn chặn cuộc gọi trực tiếp. Hãy thử một mạng khác, ví dụ Wi-Fi thay vì dữ liệu di động.",
