@@ -690,6 +690,11 @@ private fun ContactsScreenBody(
                         localizedString("mobile.contacts_remove_fact_local_label"),
                         localizedString("mobile.contacts_remove_fact_local_value"),
                     ),
+                    // The way back: adding them again by their code (CC 4.5.13, CSD-005).
+                    ConfirmFact(
+                        localizedString("moderation.ladder.undone_title"),
+                        localizedString("mobile.contacts_add_hint_person"),
+                    ),
                 )
             } else listOf(
                 ConfirmFact(localizedString("mobile.consent_withdraw_fact_who"), ai.ciris.mobile.shared.ceg.personFact(c.knownName(), c.keyId)),

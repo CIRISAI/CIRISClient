@@ -41,14 +41,17 @@ internal fun ActOutcomeSheet(left: ai.ciris.mobile.shared.viewmodels.ActOutcome,
     val places = placesSaid(left.places)
     val attention = places.filter { it.attention }.map { placeWords(it) }.distinct()
     val others = places.filterNot { it.attention }.map { placeWords(it) }.distinct() + left.paths
+    // A key, a secret or a conversation may remain: first, and marked.
+    val urgent = ConfirmFact(localizedString("mobile.data_over_attention_label"), attention.joinToString("\n"))
+    val stayed = ConfirmFact(localizedString(pathsLabel), others.joinToString("\n").ifBlank { "—" })
+    val detail = ConfirmFact(localizedString("mobile.data_leftover_detail_label"), left.detail.ifBlank { "—" })
     ConfirmSheet(
         title = localizedString(title),
-        facts = listOfNotNull(
-            // A key, a secret or a conversation may remain: first, and marked.
-            if (attention.isEmpty()) null else ConfirmFact(localizedString("mobile.data_over_attention_label"), attention.joinToString("\n")),
-            if (others.isEmpty() && attention.isNotEmpty()) null else ConfirmFact(localizedString(pathsLabel), others.joinToString("\n").ifBlank { "—" }),
-            ConfirmFact(localizedString("mobile.data_leftover_detail_label"), left.detail.ifBlank { "—" }),
-        ),
+        facts = when {
+            attention.isEmpty() -> listOf(stayed, detail)
+            others.isEmpty() -> listOf(urgent, detail)
+            else -> listOf(urgent, stayed, detail)
+        },
         allowTwoFacts = true,
         note = if (left.ownershipKept) localizedString(ai.ciris.mobile.shared.viewmodels.OWNERSHIP_NOT_ENDED) else null,
         confirmLabel = localizedString(button),
