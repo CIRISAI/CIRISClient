@@ -436,8 +436,16 @@ data class AgentTemplateInfo(
 data class VerifyStatusResponse(
     /** Whether CIRISVerify library is loaded */
     val loaded: Boolean,
-    /** CIRISVerify version if loaded */
+    /** The device's own release. Not CIRISVerify's: that is [verifyVersion]. */
     val version: String? = null,
+    /** The CIRISVerify release the answer was computed with (0.7.7: pending, CIRISServer). */
+    @SerialName("verify_version")
+    val verifyVersion: String? = null,
+    /** This device's own software check (0.7.7: pending, CIRISServer). Null when the answer has none. */
+    val manifest: SoftwareManifest? = null,
+    /** The AI assistant's own software check, the same shape (pending, CIRISAgent). */
+    @SerialName("agent_manifest")
+    val agentManifest: SoftwareManifest? = null,
     /** CIRIS Agent version */
     @SerialName("agent_version")
     val agentVersion: String? = null,
@@ -462,36 +470,37 @@ data class VerifyStatusResponse(
     val disclaimer: String = "CIRISVerify provides cryptographic attestation of agent identity.",
 
     // === Attestation Level Checks ===
+    // Null is "the answer does not say", which is never drawn as failed and never counted (CSD-052 section 2.3).
     /** CIRIS DNS connectivity (US) */
     @SerialName("dns_us_ok")
-    val dnsUsOk: Boolean = false,
+    val dnsUsOk: Boolean? = null,
     /** CIRIS DNS connectivity (EU) */
     @SerialName("dns_eu_ok")
-    val dnsEuOk: Boolean = false,
+    val dnsEuOk: Boolean? = null,
     /** CIRIS HTTPS connectivity (US) */
     @SerialName("https_us_ok")
-    val httpsUsOk: Boolean = false,
+    val httpsUsOk: Boolean? = null,
     /** CIRIS HTTPS connectivity (EU) */
     @SerialName("https_eu_ok")
-    val httpsEuOk: Boolean = false,
+    val httpsEuOk: Boolean? = null,
     /** CIRISVerify binary loaded and functional */
     @SerialName("binary_ok")
-    val binaryOk: Boolean = false,
+    val binaryOk: Boolean? = null,
     /** File integrity verified */
     @SerialName("file_integrity_ok")
-    val fileIntegrityOk: Boolean = false,
+    val fileIntegrityOk: Boolean? = null,
     /** Signing key registered with Portal/Registry */
     @SerialName("registry_ok")
-    val registryOk: Boolean = false,
+    val registryOk: Boolean? = null,
     /** Audit trail intact */
     @SerialName("audit_ok")
-    val auditOk: Boolean = false,
+    val auditOk: Boolean? = null,
     /** Environment (.env) properly configured */
     @SerialName("env_ok")
-    val envOk: Boolean = false,
+    val envOk: Boolean? = null,
     /** Google Play Integrity verification passed */
     @SerialName("play_integrity_ok")
-    val playIntegrityOk: Boolean = false,
+    val playIntegrityOk: Boolean? = null,
     /** Play Integrity verdict (MEETS_STRONG_INTEGRITY, etc.) */
     @SerialName("play_integrity_verdict")
     val playIntegrityVerdict: String? = null,
@@ -582,6 +591,12 @@ data class VerifyStatusResponse(
     /** Number of Python modules that passed */
     @SerialName("python_modules_passed")
     val pythonModulesPassed: Int? = null,
+    /** Number of Python modules that failed; files that are only missing are not among them */
+    @SerialName("python_modules_failed")
+    val pythonModulesFailed: Int? = null,
+    /** Paths of the Python modules that failed */
+    @SerialName("python_failed_modules")
+    val pythonFailedModules: List<String>? = null,
     /** Total hash of all Python modules */
     @SerialName("python_total_hash")
     val pythonTotalHash: String? = null,
@@ -649,7 +664,7 @@ data class VerifyStatusResponse(
     // v0.9.7: Unified module integrity (cross-validation of disk/agent/registry)
     /** Whether unified module integrity check passed */
     @SerialName("module_integrity_ok")
-    val moduleIntegrityOk: Boolean = false,
+    val moduleIntegrityOk: Boolean? = null,
     /** Summary counts: total_manifest, verified, failed, missing, excluded, cross_validated */
     @SerialName("module_integrity_summary")
     val moduleIntegritySummary: Map<String, Int>? = null,
@@ -711,39 +726,8 @@ data class VerifyStatusResponse(
     @SerialName("security_advisories")
     val securityAdvisories: List<SecurityAdvisoryData>? = null
 ) {
-    /**
-     * Calculate actual achieved attestation level (0-5).
-     * This is the highest level where ALL required checks pass.
-     * Use this instead of maxLevel which is the maximum *achievable* level.
-     *
-     * @param deviceAttestationPassed Optional override for Play Integrity from UI check
-     */
-    fun calculateActualLevel(deviceAttestationPassed: Boolean? = null): Int {
-        // L1: Binary loaded and verified
-        val l1Passed = binaryOk && binarySelfCheck == "verified"
-        // L2: Environment AND device attestation (HW + Play Integrity)
-        // Use UI's device attestation result if provided, otherwise fall back to API field
-        val playOk = deviceAttestationPassed ?: playIntegrityOk
-        val l2Passed = l1Passed && envOk && playOk
-        // L3: Registry cross-validation. Verify 21+ needs one verified host and
-        // no two disagreeing; an older agent needs 2 of 3 sources.
-        val sourcesOk = VerifySources.of(this).rootAgreed
-        val l3Passed = l2Passed && sourcesOk
-        // L4: Module integrity check (excludes server-only files correctly)
-        val l4Passed = l3Passed && moduleIntegrityOk
-        // L5: Portal key active AND audit trail intact
-        val portalKeyOk = registryKeyStatus?.contains("active", ignoreCase = true) == true
-        val l5Passed = l4Passed && portalKeyOk && auditOk
-
-        return when {
-            l5Passed -> 5
-            l4Passed -> 4
-            l3Passed -> 3
-            l2Passed -> 2
-            l1Passed -> 1
-            else -> 0
-        }
-    }
+    /** The first attestation has not finished: every check is sent as false, and none of them says anything yet. */
+    val attestationNotRunYet: Boolean get() = attestationStatus == "pending"
 }
 
 /**
@@ -863,7 +847,7 @@ data class VerifySources(
                     unreachable = 0,
                     disagree = false,
                     rootAgreed = agreeing >= 2,
-                    anyReachable = status.dnsUsOk || status.dnsEuOk || status.httpsUsOk || status.httpsEuOk,
+                    anyReachable = listOf(status.dnsUsOk, status.dnsEuOk, status.httpsUsOk, status.httpsEuOk).any { it == true },
                 )
             }
             val verified = list.filter { it.verified }

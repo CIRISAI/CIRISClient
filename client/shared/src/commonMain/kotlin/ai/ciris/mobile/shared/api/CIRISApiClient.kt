@@ -305,6 +305,9 @@ class CIRISApiClient internal constructor(
 
     override fun isNodeMode(): Boolean = clientMode?.isNode == true
 
+    /** False until the mode is probed: whether there is an AI assistant here is then not known, and not "yes". */
+    fun isModeKnown(): Boolean = clientMode != null
+
     /**
      * Short-circuit guard for AGENT-only cognitive endpoints. Returns true (and
      * logs a single quiet debug line) when the client is running against a bare
@@ -10433,6 +10436,9 @@ class CIRISApiClient internal constructor(
             val verifyStatus = VerifyStatusResponse(
                 loaded = loaded,
                 version = (data["version"] as? JsonPrimitive)?.content,
+                verifyVersion = (data["verify_version"] as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotBlank() }?.content,
+                manifest = ai.ciris.mobile.shared.viewmodels.SoftwareManifest.parse(data["manifest"]),
+                agentManifest = ai.ciris.mobile.shared.viewmodels.SoftwareManifest.parse(data["agent_manifest"]),
                 agentVersion = (data["agent_version"] as? JsonPrimitive)?.content,
                 hardwareType = (data["hardware_type"] as? JsonPrimitive)?.content,
                 keyStatus = (data["key_status"] as? JsonPrimitive)?.content ?: "none",
@@ -10442,17 +10448,17 @@ class CIRISApiClient internal constructor(
                 diagnosticInfo = (data["diagnostic_info"] as? JsonPrimitive)?.content,
                 disclaimer = (data["disclaimer"] as? JsonPrimitive)?.content
                     ?: "CIRISVerify provides cryptographic attestation of agent identity.",
-                // Attestation level checks
-                dnsUsOk = (data["dns_us_ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
-                dnsEuOk = (data["dns_eu_ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
-                httpsUsOk = (data["https_us_ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
-                httpsEuOk = (data["https_eu_ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
-                binaryOk = (data["binary_ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
-                fileIntegrityOk = (data["file_integrity_ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
-                registryOk = (data["registry_ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
-                auditOk = (data["audit_ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
-                envOk = (data["env_ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
-                playIntegrityOk = (data["play_integrity_ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
+                // Attestation level checks: a check the answer does not carry stays null (not reported, never failed)
+                dnsUsOk = (data["dns_us_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
+                dnsEuOk = (data["dns_eu_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
+                httpsUsOk = (data["https_us_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
+                httpsEuOk = (data["https_eu_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
+                binaryOk = (data["binary_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
+                fileIntegrityOk = (data["file_integrity_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
+                registryOk = (data["registry_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
+                auditOk = (data["audit_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
+                envOk = (data["env_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
+                playIntegrityOk = (data["play_integrity_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
                 playIntegrityVerdict = (data["play_integrity_verdict"] as? JsonPrimitive)?.content,
                 maxLevel = (data["max_level"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 0,
                 levelPending = (data["level_pending"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
@@ -10485,6 +10491,8 @@ class CIRISApiClient internal constructor(
                 pythonIntegrityOk = (data["python_integrity_ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
                 pythonModulesChecked = (data["python_modules_checked"] as? JsonPrimitive)?.content?.toIntOrNull(),
                 pythonModulesPassed = (data["python_modules_passed"] as? JsonPrimitive)?.content?.toIntOrNull(),
+                pythonModulesFailed = (data["python_modules_failed"] as? JsonPrimitive)?.content?.toIntOrNull(),
+                pythonFailedModules = (data["python_failed_modules"] as? JsonObject)?.keys?.toList(),
                 pythonTotalHash = (data["python_total_hash"] as? JsonPrimitive)?.content,
                 pythonHashValid = (data["python_hash_valid"] as? JsonPrimitive)?.content?.toBoolean() ?: false,
                 // v0.8.4: Detail lists for UI
@@ -10521,7 +10529,7 @@ class CIRISApiClient internal constructor(
                 // v0.9.7: Cache timestamp
                 cachedAt = (data["cached_at"] as? JsonPrimitive)?.content,
                 // v0.9.7: Unified module integrity (cross-validation)
-                moduleIntegrityOk = (data["module_integrity_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull() ?: false,
+                moduleIntegrityOk = (data["module_integrity_ok"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
                 moduleIntegritySummary = (data["module_integrity_summary"] as? JsonObject)?.let { obj ->
                     obj.entries.associate { (k, v) -> k to ((v as? JsonPrimitive)?.content?.toIntOrNull() ?: 0) }
                 },
