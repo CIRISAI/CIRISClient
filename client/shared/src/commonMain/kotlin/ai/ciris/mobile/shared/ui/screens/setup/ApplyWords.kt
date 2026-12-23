@@ -47,7 +47,7 @@ internal fun applyStatus(item: ApplyItem, o: ItemOutcome, s: SetupUiState): Appl
     is ItemOutcome.Done -> ApplyStatus.Done
     is ItemOutcome.Skipped -> ApplyStatus.Skipped(localizedString("mobile.setup_apply_skipped_no_agent"))
     is ItemOutcome.NotServed -> ApplyStatus.Skipped(localizedString("mobile.setup_apply_not_served"))
-    is ItemOutcome.Refused -> ApplyStatus.Failed(agentReason(item, s) ?: linkReason(item, o.reasonId) ?: claimReason(item, o.reasonId) ?: known(o.reasonId) ?: localizedString("mobile.setup_apply_refused"))
+    is ItemOutcome.Refused -> ApplyStatus.Failed(agentReason(item, s) ?: linkReason(item, o.reasonId) ?: claimReason(item, o.reasonId) ?: heldReason(item, o) ?: known(o.reasonId) ?: localizedString("mobile.setup_apply_refused"))
     is ItemOutcome.Failed -> ApplyStatus.Failed(
         agentReason(item, s) ?: claimReason(item, o.reasonId) ?: known(o.reasonId)
             // A reason is an answer: with no sentence for it, the line does not say that none came back.
@@ -82,6 +82,11 @@ private fun agentReason(item: ApplyItem, s: SetupUiState): String? {
     }
     return localizedString(key)
 }
+
+/** A name whose key this device holds and cannot claim with: which fact decided it, and what to do (`heldKeyVerdict`). */
+@Composable
+private fun heldReason(item: ApplyItem, o: ItemOutcome.Refused): String? =
+    if (item == ApplyItem.IDENTITY && o.reasonId == SetupViewModel.ALIAS_HELD) known(o.detailId) else null
 
 /** A claim refusal in this device's own words (CIRISClient#642): the shared `claim.*` sentences speak of another device. */
 @Composable

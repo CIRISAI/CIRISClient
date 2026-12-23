@@ -180,6 +180,13 @@ data class ApplyState(
 ) {
     fun outcome(item: ApplyItem): ItemOutcome = outcomes[item] ?: ItemOutcome.Waiting
 
+    /**
+     * The name chosen is the name of a key this device holds and a claim would not sign with (`aliasHeld`): trying again
+     * gives the same answer, another name does not. The node has made and claimed nothing, so the way back is open.
+     */
+    val nameTaken: Boolean
+        get() = phase == ApplyPhase.STOPPED && (outcome(ApplyItem.IDENTITY) as? ItemOutcome.Refused)?.reasonId == SetupViewModel.ALIAS_HELD
+
     /** The claim (or the join) landed: the node is the person's. */
     val claimed: Boolean
         get() = outcome(ApplyItem.CLAIM) is ItemOutcome.Done || outcome(ApplyItem.JOIN) is ItemOutcome.Done

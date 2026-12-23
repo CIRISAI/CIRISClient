@@ -145,7 +145,10 @@ private fun assistantValue(s: SetupUiState): String {
     }
 }
 
-/** Apply in flight, stopped, or done. The bar keeps no Back while the node is being written to. */
+/**
+ * Apply in flight, stopped, or done. The bar keeps no Back while the node is being written to, nor after, but for a
+ * name that is taken ([ai.ciris.mobile.shared.viewmodels.ApplyState.nameTaken]): there it leads to the name.
+ */
 @Composable
 private fun Applying(s: SetupUiState, env: SetupEnv) {
     val a = s.apply
@@ -171,13 +174,14 @@ private fun Applying(s: SetupUiState, env: SetupEnv) {
                 else -> "mobile.setup_apply_title"
             }
         ),
-        lead = localizedString(lead),
+        // "Try it again" is not the advice for a name that is taken; its line says what is.
+        lead = if (a.nameTaken) null else localizedString(lead),
         missing = null,
         hero = true,
         nextLabel = localizedString("mobile.setup_apply_open"),
         showNext = finished,
         onNext = { env.onFinished(env.vm.takeOwnerSession()) },
-        backEnabled = false,
+        backEnabled = a.nameTaken,
     ) {
         Column {
             a.items.forEach { item ->

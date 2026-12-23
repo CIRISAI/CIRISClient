@@ -15795,7 +15795,8 @@
    "outcome": "refused",
    "confirm_before": "step",
    "view_tags": [
-    "btn_setup_retry_identity"
+    "btn_setup_retry_identity",
+    "btn_setup_review_back"
    ],
    "for_card": "CSD-083",
    "context": {
@@ -15810,7 +15811,8 @@
    "outcome": "refused",
    "confirm_before": "step",
    "view_tags": [
-    "btn_setup_retry_identity"
+    "btn_setup_retry_identity",
+    "btn_setup_review_back"
    ],
    "for_card": "CSD-083",
    "context": {

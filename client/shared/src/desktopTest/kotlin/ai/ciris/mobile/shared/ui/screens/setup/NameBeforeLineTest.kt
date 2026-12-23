@@ -48,4 +48,56 @@ class NameBeforeLineTest {
         assertNull(lineFor(null))
         assertNull(lineFor(null, "Ada"))
     }
+
+    /** Apply over a node that refuses the CIRIS ID with [reasonId] and [held]. */
+    private fun <T> stopped(reasonId: String, held: String, check: (SetupRig, FirstRunKit.Scene) -> T): T =
+        SetupRig(hasAgent = false, nativeProvider = false).use { r ->
+            r.node.signin = { ai.ciris.mobile.shared.models.SigninState(claimed = false, providers = emptyList()) }
+            r.node.mint = { _, _, _ ->
+                throw ai.ciris.mobile.shared.viewmodels.RecordingSetupNode.refusal(409, reasonId, """{"reason_id":"$reasonId"$held}""")
+            }
+            r.scene().use { s ->
+                s.frames(30)
+                r.vm.setAge(ai.ciris.mobile.shared.viewmodels.AgeAnswer.ADULT)
+                r.vm.setName("Anna")
+                r.vm.edit { it.copy(signIn = ai.ciris.mobile.shared.viewmodels.SignInChoice.Local("anna", "correct-horse", "correct-horse")) }
+                while (!r.vm.state.value.isReview) check(r.vm.next()) { "${r.vm.state.value.missing}" }
+                check(r.vm.apply(claimPin = { "PIN-1234" }))
+                s.frames(60)
+                check(r, s)
+            }
+        }
+
+    private val back = "step_setup_review__back.review"
+
+    /** The sentence the line of the CIRIS ID draws for how it stands: the line gives its reason no tag. */
+    private fun reason(r: SetupRig): String? {
+        var said: String? = null
+        FirstRunKit.Scene(390, 200, 1f) {
+            FirstRunKit.Themed {
+                val s = r.vm.state.value
+                val item = ai.ciris.mobile.shared.viewmodels.ApplyItem.IDENTITY
+                said = (applyStatus(item, s.apply.outcome(item), s) as? ai.ciris.mobile.shared.ui.primitives.ApplyStatus.Failed)?.reason
+            }
+        }.use { it.frames(10) }
+        return said
+    }
+
+    @Test
+    fun aTakenNameSaysWhatToDoAndBackLeadsToTheName() =
+        stopped("self_identity.alias_held", ""","held":{"alias":"anna","backend":"software","key_id":"k","active":false}""") { r, s ->
+            assertEquals("This name was used on this device before, with a CIRIS ID it can't go back to. Choose another name.", reason(r))
+            assertNotNull(seen[back], "no way back: ${seen.keys}")
+            kotlin.test.assertTrue(ai.ciris.mobile.shared.platform.TestAutomation.triggerClick(back))
+            s.frames(40)
+            assertEquals("Anna", seen[SetupTags.NAME]?.text)
+            assertEquals("claim" in r.node.calls, false)
+        }
+
+    @Test
+    fun anotherRefusalKeepsItsSentenceAndNoBack() =
+        stopped("self_identity.owner_unreadable", "") { _, _ ->
+            assertNotNull(seen[SetupTags.FINISH_UNCLAIMED])
+            assertNull(seen[back])
+        }
 }

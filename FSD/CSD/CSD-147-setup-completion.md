@@ -319,7 +319,7 @@ kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/HardwareControls.kt
 flow: setup
 instances:
-  # The bar: Back and Apply before the press; no Back while it runs; Open once every item has settled.
+  # The bar: Back and Apply before the press; no Back while it runs; Back to the name after a refused CIRIS ID; Open once every item has settled.
   - {id: review, primitive: StepFlow, per: step, slots: [next, back], was: step_setup_review}
   # One line per answer, with Change (`row_setup_review_answer.<answer>`, `row_setup_review_answer__act.<answer>`).
   - {id: review_answer, primitive: ItemRow, per: answer, slots: [act], present: "not started", was: row_setup_review_answer}
@@ -343,7 +343,8 @@ acts:
   # Under 18 on the new-ID path: Apply does not start. The press returns to step 1, where the refusal is drawn (CSD-083 `you_refused`);
   # nothing is made, claimed, signed or sent.
   - {id: review_refused, present: "not started and refused", effect: [{leave: true}]}
-  - {id: review_back, present: "not started", effect: [{leave: true}]}
+  # After a refused CIRIS ID it leads to the name (CSD-083, "The name after a Start over"); the wizard keeps every other answer.
+  - {id: review_back, present: "not started or (stopped and has_identity and identity_result = refused)", effect: [{leave: true}]}
   - {id: review_change, per: answer, present: "not started", effect: [{leave: true}]}
   - id: review_inspect
     present: "not started and hardware = yes and import_dir != blank"
@@ -470,6 +471,11 @@ acts:
 ```
 
 ```yaml csd:code_gaps
+- id: back-only-for-a-taken-name
+  card: 'after a refused CIRIS ID the bar draws Back; the model keeps no reason with a refusal, so it draws it for every one (section 2.1: `review_back`)'
+  code: 'Back is drawn only where another name is the answer: the refusal `self_identity.alias_held` (`ApplyState.nameTaken`). Any other refusal of the CIRIS ID keeps Try again and "Finish without claiming" alone'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/ReviewStep.kt
+  open_while: 'backEnabled = a\.nameTaken'
 - id: held-signin-refusal-no-retry
   card: 'a refused owner session offers Try again (`retry_session`)'
   code: 'a held browser sign-in the node refused at Apply (`auth.oauth.hold_expired`, `hold_unknown`, `hold_wrong_provider`) offers none: the same one-use hold cannot be redeemed again, and the line says to sign in again'
