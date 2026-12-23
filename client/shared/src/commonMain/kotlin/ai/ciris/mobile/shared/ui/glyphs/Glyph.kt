@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * A glyph from the 71-glyph set, drawn from the generated path table.
+ * A glyph from the set, drawn from the generated path table.
  *
  * Drawn on a Canvas rather than through an ImageVector because four of the
  * glyphs are dashed (file-gone, share-out, pull-in, blurred) and a vector

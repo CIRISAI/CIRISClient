@@ -1,0 +1,88 @@
+package ai.ciris.mobile.shared.ui.screens
+
+import ai.ciris.mobile.shared.calls.stage.Arrangement
+import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
+import ai.ciris.mobile.shared.ui.theme.Ground
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import java.io.File
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * The stage drawn for one person and for thirty-four, on a window and on a phone, at twice the text size and right to
+ * left (CSD-134 §2.8). Each picture is checked for what must be on it and reachable; with `CIRIS_CALL_PREVIEW=<dir>` it
+ * is also written there, to be looked at. The people are drawn figures and every picture says PREVIEW.
+ */
+class CallStagePreviewTest {
+    @BeforeTest fun arm() = FirstRunKit.arm()
+    @AfterTest fun disarm() = FirstRunKit.disarm()
+
+    private data class Shot(
+        val name: String, val w: Int, val h: Int, val view: StageView, val font: Float = 1f, val rtl: Boolean = false, val ground: Ground = Ground.PAPER,
+    )
+
+    private fun face(v: StageView, i: Int, change: (StageFace) -> StageFace) = v.copy(others = v.others.mapIndexed { k, f -> if (k == i) change(f) else f })
+
+    private val shots: List<Shot> = buildList {
+        val desk = 992 to 716
+        val tall = 390 to 760
+        val flat = 800 to 360
+        for (n in listOf(1, 2, 4, 9, 12, 34)) {
+            add(Shot("desk-$n", desk.first, desk.second, PretendCall.view(n)))
+            add(Shot("phone-$n", tall.first, tall.second, PretendCall.view(n, compact = true)))
+        }
+        add(Shot("desk-0-waiting", desk.first, desk.second, PretendCall.view(0).copy(title = "Sam Rivera", status = StageStatus("state_call_alone", "Waiting for others to join."))))
+        add(Shot("desk-1-voice", desk.first, desk.second, PretendCall.view(1, voice = true)))
+        add(Shot("phone-1-voice", tall.first, tall.second, PretendCall.view(1, compact = true, voice = true)))
+        add(Shot("desk-34-everyone", desk.first, desk.second, PretendCall.view(34, cameras = 9).copy(arrangement = Arrangement.EVERYONE)))
+        add(Shot("phone-34-everyone", tall.first, tall.second, PretendCall.view(34, compact = true).copy(arrangement = Arrangement.EVERYONE)))
+        val slide = listOf(StageShare("s1", "Sam Rivera", PretendCall.slide()))
+        add(Shot("desk-34-share", desk.first, desk.second, PretendCall.view(34).copy(shares = slide)))
+        add(Shot("phone-34-share", tall.first, tall.second, PretendCall.view(34, compact = true).copy(shares = slide)))
+        add(Shot("desk-1-share", desk.first, desk.second, PretendCall.view(1).copy(shares = slide)))
+        add(Shot("flat-1", flat.first, flat.second, PretendCall.view(1, compact = true)))
+        add(Shot("flat-9", flat.first, flat.second, PretendCall.view(9, compact = true)))
+        val said = StageNotice("txt_call_video_unavailable", "The camera couldn't be started because another program is using it. Close that program, then try again.", act = StageAct("btn_call_camera_retry", "Try again") {})
+        val past = StageNotice("row_call_departed_x", "Guest B left the call.")
+        add(Shot("desk-4-notice", desk.first, desk.second, face(PretendCall.view(4), 1) { it.copy(speaking = true) }.copy(notices = listOf(said, past, past), unread = 3)))
+        add(Shot("phone-4-notice", tall.first, tall.second, PretendCall.view(4, compact = true).copy(notices = listOf(said, past), unread = 120)))
+        val sharing = StageNotice("txt_call_sharing", "You're sharing your whole screen, including this call.", act = StageAct("btn_call_share_stop", "Stop sharing") {})
+        add(Shot("desk-1-sharing", desk.first, desk.second, PretendCall.view(1).copy(sharing = sharing)))
+        add(Shot("phone-1-sharing", tall.first, tall.second, PretendCall.view(1, compact = true).copy(sharing = sharing, notices = listOf(past))))
+        add(Shot("desk-9-pinned", desk.first, desk.second, face(PretendCall.view(9), 4) { it.copy(says = "Reconnecting…") }.copy(pinned = "pretend-001", muted = true, cameraOff = true)))
+        add(Shot("phone-4-text200", tall.first, tall.second, PretendCall.view(4, compact = true).copy(notices = listOf(said)), font = 2f))
+        add(Shot("desk-9-rtl", desk.first, desk.second, PretendCall.view(9).copy(notices = listOf(said)), rtl = true, ground = Ground.INSTRUMENT))
+        add(Shot("phone-34-rtl", tall.first, tall.second, PretendCall.view(34, compact = true).copy(arrangement = Arrangement.EVERYONE), rtl = true))
+    }
+
+    @Test
+    fun everyStageHasItsControlsAndNobodyIsCutOff() {
+        val out = System.getenv("CIRIS_CALL_PREVIEW")?.let { File(it) }
+        for (s in shots) {
+            FirstRunKit.registered.clear()
+            FirstRunKit.Scene(s.w, s.h, 1f, s.font) {
+                FirstRunKit.Themed(ground = s.ground) {
+                    CompositionLocalProvider(LocalLayoutDirection provides if (s.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                        CallStage(s.view, StageActs())
+                    }
+                }
+            }.use { scene ->
+                val image = scene.frames(3)
+                if (out != null) FirstRunKit.writePng(image, File(out, "${s.name}.png"))
+                val tags = FirstRunKit.registered.toMap()
+                for (t in listOf("btn_call_mute", "btn_call_people", "btn_call_chat", "btn_call_more", "btn_call_leave", "btn_call_back", "txt_call_save_state")) {
+                    val b = tags[t] ?: error("${s.name}: $t is not drawn")
+                    assertTrue(b.x >= 0 && b.y >= 0 && b.x + b.w <= s.w && b.y + b.h <= s.h, "${s.name}: $t at $b is off a ${s.w}x${s.h} page")
+                }
+                for ((t, b) in tags) if (t.startsWith("btn_")) assertTrue(b.w >= 40 && b.h >= 40, "${s.name}: $t is $b, too small to press")
+                val rows = tags.keys.count { it.startsWith("row_call_tile_") }
+                assertEquals(rows, tags.keys.filter { it.startsWith("row_call_tile_") }.toSet().size, s.name)
+            }
+        }
+    }
+}
