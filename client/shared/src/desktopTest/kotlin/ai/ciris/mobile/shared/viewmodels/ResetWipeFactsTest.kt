@@ -324,12 +324,27 @@ class ResetWipeFactsTest {
         val r = assertNotNull(c.check(isFirstRun = false, remote = true))
         assertEquals(ResetCheckOutcome.OLD_SESSION_WORKS, r.outcome)
         assertTrue(r.notDone, "the danger verdict: it came back and still takes the old session")
-        assertEquals("Wipe complete.", r.detail)
         FirstRunKit.arm()
         FirstRunKit.Scene(600, 800, 1f) { FirstRunKit.Themed { ResetCheckSheet(r) {} } }.use { s ->
             s.frames(8)
             assertTrue("sheet_reset_check_not_done" in FirstRunKit.registered)
-            assertEquals("Wipe complete.", FirstRunKit.registered["txt_reset_check_detail"]?.text)
+            assertNull(FirstRunKit.registered["txt_reset_check_detail"], "what it said before the restart is not said of a CIRIS that answers")
+        }
+    }
+
+    /** Real 0.7.7: "ready to set up", and under it "CIRIS has stopped. Start it again …", of a CIRIS that was running. */
+    @Test
+    fun aDoneCheckDoesNotRepeatThatCirisHasStopped() = runBlocking<Unit> {
+        val stopped = "CIRIS has stopped. Start it again to set it up."
+        val c = ResetCheck(MemoryStore()) { false }
+        c.arm(UnknownActKind.RESET_ACCOUNT, "sess:before", stopped)
+        assertEquals(stopped, c.due()?.second, "kept while nothing answers: there it is true")
+        val r = assertNotNull(c.check(isFirstRun = true))
+        FirstRunKit.arm()
+        FirstRunKit.Scene(600, 800, 1f) { FirstRunKit.Themed { ResetCheckSheet(r) {} } }.use { s ->
+            s.frames(8)
+            assertEquals("Starting over is done. This device is ready to set up.", FirstRunKit.registered["txt_reset_check_verdict"]?.text)
+            assertFalse(FirstRunKit.registered.values.any { "has stopped" in it.text.orEmpty() }, FirstRunKit.registered.toString())
         }
     }
 

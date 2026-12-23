@@ -622,8 +622,9 @@ fun AccordScreen(
             SectionHeader(localizedString("mobile.accord_section_history"), false)
             val hasHistory = canonicalWithdrawals.isNotEmpty() ||
                 drills.isNotEmpty() || announcements.isNotEmpty()
-            if (nodeEdition != NodeEdition.EDITION_1) {
-                SectionNote("mobile.accord_section_not_on_node", Modifier.testable("txt_accord_history_not_here"))
+            val historyNote = AccordReadDraw.historyNoteKey(nodeEdition)
+            if (historyNote != null) {
+                SectionNote(historyNote, Modifier.testable("txt_accord_history_not_here"))
             } else if (!hasHistory) {
                 Text(
                     localizedString("mobile.accord_history_empty"),

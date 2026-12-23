@@ -858,6 +858,7 @@ fun ChatScreen(
         val closePanel = { filesOpen = false; attaching = false; openingAttachment = null; viewModel.refreshRoomFiles() }
         val listingDuties by filesVm.viewerDuties.collectAsState()
         LaunchedEffect(openingAttachment) { openingAttachment?.let(filesVm::openAttachment) }
+        LaunchedEffect(timeline) { filesVm.follow(timeline.mapNotNull { (it as? ai.ciris.mobile.shared.viewmodels.RoomRow.FileAdded)?.entry }) }
         // NOT a ModalBottomSheet: the Files screen inside opens its own sheets (the file
         // view, its receipt, custody), and a sheet inside a sheet froze the desktop
         // window (Eric, 2026-11-27). RoomPanel keeps every one of those the only sheet.
@@ -1025,15 +1026,18 @@ private fun FileAddedRow(
 ) {
     val author = senderText(names.resolve(row.entry.authorKeyId, null, row.mine))
     val name = ai.ciris.mobile.shared.ui.screens.files.driveEntryTitle(row.entry)
+    // Held behind a moderator's notice: said on the row, as the files panel says it.
+    val held = heldWords(row.entry.unopenedReason, row.entry.moderation, file = true)?.sentence { k, p -> localizedString(k, p) }
     val added = if (row.entry.nameUnread && !row.mine) {
         localizedString("mobile.chat_file_added_unread", "who", author)
+    } else if (row.mine && row.entry.nameUnread) {
+        // No sentence says "you added a file" without its name: who, and then why there is none.
+        if (held == null) localizedString("mobile.chat_you") + " · " + name else localizedString("mobile.chat_you")
     } else if (row.mine) {
         localizedString("mobile.chat_file_added_you", "name", name)
     } else {
         localizedString("mobile.chat_file_added", mapOf("who" to author, "name" to name))
     }
-    // Held behind a moderator's notice: said on the row, as the files panel says it.
-    val held = heldWords(row.entry.unopenedReason, row.entry.moderation, file = true)?.sentence { k, p -> localizedString(k, p) }
     val text = listOfNotNull(added, held).joinToString(" · ")
     Row(
         modifier = Modifier.fillMaxWidth()

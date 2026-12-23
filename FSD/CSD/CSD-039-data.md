@@ -1103,8 +1103,9 @@ never a version.
     done (`ResetCheck.check(remote = true)`, `CIRISApiClient.signinClaimed`).
     `managed` on the same answer is not read.
 * The act's answer's `data.message` (a neutral sentence in 0.7.6) is kept with
-  the due check and drawn as a detail line (`txt_reset_check_detail`, and under
-  "stopped" / "did not come back").
+  the due check and drawn only while nothing answers, under "stopped" / "did not come
+  back". It was said before the restart ("CIRIS has stopped. Start it again …"), so the
+  sheet about a CIRIS that answers does not repeat it.
 * On a wipe the node also clears `audit_keys/`, `.secrets/` and
   `.ciris_keys/`.
 

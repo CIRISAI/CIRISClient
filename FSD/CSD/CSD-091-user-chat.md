@@ -301,8 +301,10 @@ are what the gate reads, and §5 has its lines):
    draft once held here too, are one step in the screen and gated below.
 3. **The open room reads itself again (Eric, 2026-12-06: it is "supposed to refresh
    itself").** While an open room is on screen, 5 s after the last answer the transcript is read again
-   (`GET /v1/chat/{community_id}/messages`), and, when its messages changed, the room's
-   files. Nothing is drawn for the read: no spinner, and the transcript stays. The
+   (`GET /v1/chat/{community_id}/messages`), and the room's files: on 0.6 every time, because
+   its transcript has no file rows, so a file added or held changes nothing in it; on 0.5
+   when the messages changed. A held file's name so leaves the chat, a copied conversation
+   and the open files panel (`FilesViewModel.follow`) with that read. Nothing is drawn for the read: no spinner, and the transcript stays. The
    answer is shown only if the same room is still open and it differs from what is
    shown. A quiet read that fails or is refused draws nothing and keeps the transcript;
    it is logged. It stands back while the room's own read, a send, an edit or a
@@ -859,7 +861,7 @@ below.
     clear, appeal and rule items are not drawn on edition 2 and nothing of them is called (§3.1).
     **Reveal is** (server 0.7.7: pending, CIRISServer), on a held message and on a held file's line, only
     where `moderation.may_reveal` is not false. What a held row says is CSD-065 §2.4's; a held file's line
-    names no file, and a held message's own file or attachment opens only where the message does.
+    names no file (the person's own reads "You" and why it is held), and a held message's own file or attachment opens only where the message does.
   * **History is not drawn on edition 2:** the route is retired, so the control is
     hidden rather than answering with a one-row record.
   * **A withdraw or recant takes no reason.** The node reads `{body}` for a supersede

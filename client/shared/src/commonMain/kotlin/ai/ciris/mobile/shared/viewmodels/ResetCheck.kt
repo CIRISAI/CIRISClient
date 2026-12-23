@@ -31,8 +31,6 @@ enum class ResetCheckOutcome {
 data class ResetCheckResult(
     val kind: UnknownActKind,
     val outcome: ResetCheckOutcome,
-    /** The act's answer's `data.message` (0.7.6: a neutral sentence), drawn as a detail line; null when it sent none. */
-    val detail: String? = null,
     /** What the act's answer said stayed (`data.not_removed_places` ids), said again with the verdict. */
     val places: List<String> = emptyList(),
 ) {
@@ -169,9 +167,11 @@ class ResetCheck(
                 null -> ResetCheckOutcome.NOT_KNOWN
             }
         }
+        // The act's answer's own message is not carried on: it was said before the restart ("CIRIS has stopped. Start it
+        // again …"), and this node has just answered. It is drawn only where nothing answers ([notBack]).
         // Asked once: a later start may find a new owner set up, which is not this act's answer.
         store.save(null)
-        return ResetCheckResult(kind, outcome, due.message, due.places)
+        return ResetCheckResult(kind, outcome, due.places)
     }
 
     private suspend fun remoteOutcome(session: String?): ResetCheckOutcome {

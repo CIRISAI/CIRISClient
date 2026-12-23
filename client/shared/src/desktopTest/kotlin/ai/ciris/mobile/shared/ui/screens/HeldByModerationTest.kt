@@ -10,6 +10,8 @@ import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.chat.CegChatMessage
 import ai.ciris.mobile.shared.models.chat.ChatTranscript
+import ai.ciris.mobile.shared.models.chat.RoomNames
+import ai.ciris.mobile.shared.models.chat.RoomRosterRead
 import ai.ciris.mobile.shared.models.chat.ChatCommunity
 import ai.ciris.mobile.shared.models.chat.SendChatMessageResult
 import ai.ciris.mobile.shared.models.drive.DriveEntry
@@ -25,6 +27,7 @@ import ai.ciris.mobile.shared.viewmodels.FilesCohort
 import ai.ciris.mobile.shared.viewmodels.FilesState
 import ai.ciris.mobile.shared.viewmodels.FilesViewModel
 import ai.ciris.mobile.shared.viewmodels.OpenState
+import ai.ciris.mobile.shared.viewmodels.RoomRow
 import ai.ciris.mobile.shared.viewmodels.UserChatViewModel
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
 import androidx.lifecycle.ViewModel
@@ -248,6 +251,8 @@ class HeldByModerationTest {
         }
     }
 
+    private fun names() = RoomNames(RoomRosterRead.NotAsked, emptyMap(), pairName = null, isPair = false)
+
     private data class Held(val token: String, val moderation: String, val words: String, val opens: Boolean)
 
     @Test
@@ -263,6 +268,51 @@ class HeldByModerationTest {
             assertTrue(" · " in line && "secret.png" !in line, line)
             assertEquals(opens, "btn_chat_file_added_open.f1" in last, line)
         }
+    }
+
+    /** A 0.6 transcript has no file rows, so a hold changes nothing in it: the quiet read reads the files all the same. */
+    @Test
+    fun aFileHeldWhileTheChatIsOpenLosesItsNameWithTheNextRead() {
+        val named = fileRow(null, null).replace("\"name\":null", "\"name\":\"held-note.txt\"")
+        fun listing(row: String) = 200 to """{"community_id":"room-1","files":[$row]}"""
+        val node = java.util.concurrent.ConcurrentHashMap(mapOf("GET /v1/chat/room-1/files" to listing(named)))
+        val url = serve(node)
+        val drive = ClientDrive(CIRISApiClient(url, "tok"), { NodeEdition.EDITION_2 }) { url }
+        val none = "http://127.0.0.1:1"
+        val vm = UserChatViewModel(CIRISApiClient(none), { none }, OneRoom(null), edition = { NodeEdition.EDITION_2 }, driveAt = { drive }).also { made += it }
+        fun file() = vm.timeline.value.filterIsInstance<RoomRow.FileAdded>().singleOrNull()?.entry
+        vm.enterRoom("room-1", "Room", 3)
+        until { file() != null && !vm.loading.value }
+        assertEquals("held-note.txt", file()?.filename)
+        // The files panel over the chat, with the file open in it.
+        val panel = filesVm(named)
+        panel.follow(listOfNotNull(file()))
+        assertEquals("held-note.txt", entryOf(panel).filename, "nothing is held: the panel's list is left alone")
+
+        node["GET /v1/chat/room-1/files"] = listing(fileRow("withheld_by_moderation", view("flag", true, "reported")))
+        runBlocking { assertNotNull(vm.poll()).join() }
+        until { file()?.nameUnread == true }
+        assertNull(file()?.filename, "the hold takes the name off the open chat")
+        panel.follow(listOfNotNull(file()))
+        assertNull(entryOf(panel).filename, "and off the open panel")
+
+        // What a copied conversation says of it.
+        val tr = { k: String, p: Map<String, String> -> FirstRunKit.english.getString(k, p) }
+        val copied = transcriptCopyLines(vm.timeline.value, names(), tr) { it.entry.filename ?: tr("mobile.files_name_unread", emptyMap()) }.single().text
+        assertFalse("held-note" in copied, copied)
+        assertTrue("A moderator of this room flagged this as reported." in copied, copied)
+    }
+
+    /** The uploader's own line, with no name to say: never "You added Name can't be read here to the room". */
+    @Test
+    fun anOwnFileWithNoNameIsNotNamedByTheReasonItHasNone() {
+                val tr = { k: String, p: Map<String, String> -> FirstRunKit.english.getString(k, p) }
+        fun said(token: String, moderation: String?): String {
+            val row = entryOf(filesVm(fileRow(token, moderation)))
+            return transcriptCopyLines(listOf(RoomRow.FileAdded(row, mine = true)), names(), tr) { tr("mobile.files_name_unread", emptyMap()) }.single().text
+        }
+        assertEquals("You · A moderator of this room flagged this as reported. You can choose to see it.", said("withheld_by_moderation", view("flag", true, "reported")))
+        assertEquals("You · Name can't be read here", said("key_not_held", null))
     }
 
     @Test

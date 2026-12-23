@@ -1093,8 +1093,10 @@ class UserChatViewModel(
                 if (transcript.acceptsAttachments != _acceptsAttachments.value) _acceptsAttachments.value = transcript.acceptsAttachments
                 if (transcript.withdrawEffect != _withdrawEffect.value) _withdrawEffect.value = transcript.withdrawEffect
                 // As loadMessages does: a changed transcript may carry a file row the list does not have yet.
-                // Part of this quiet read, so the next one waits for it too.
-                if (messagesChanged) loadRoomFiles(node, id, epoch)
+                // Part of this quiet read, so the next one waits for it too. A 0.6 transcript has no file rows, so a file
+                // added, held or shown again changes nothing in it: there the files are read every time, and a held
+                // file's name leaves the open screen with this read.
+                if (messagesChanged || onEdition2) loadRoomFiles(node, id, epoch)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: NodeRefusal) {
