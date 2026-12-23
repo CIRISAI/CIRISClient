@@ -29,6 +29,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -86,6 +89,8 @@ class ContactsViewModel(
         { api.listRooms(nodeUrl()) },
     /** The rooms the notes answer names (`GET /v1/notes` `self_rooms`), asked only for People's Groups section. */
     private val readNotesRooms: suspend () -> List<String> = { api.notesRooms(nodeUrl()) },
+    /** The app's one open per contact: a person just added is asked through it, and every row draws from it. */
+    private val opens: ContactOpens? = null,
 ) : BaseFederationViewModel(apiClient) {
 
     /** The node's edition now. Edition 2 is a 0.6 node, where a contact is a local entry. */
@@ -115,6 +120,33 @@ class ContactsViewModel(
      * mismatch is a re-read, never a DELETE at the new node.
      */
     private var listNodeUrl: String? = null
+
+    /**
+     * Where the request to each contact of this node stands ([ContactOpens]), by the contact's key: what a row and
+     * the add's line draw. Empty where nothing was asked since the app opened.
+     */
+    val requests: StateFlow<Map<String, ChatRequestState>> = (opens?.states ?: MutableStateFlow(emptyMap()))
+        .map { all -> all.filterKeys { it.node == nodeUrl() }.mapKeys { it.key.contactKeyId } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    /** "Try again" on a contact's row, for a request that did not leave or may not have. */
+    fun requestAgain(contact: Contact) {
+        opens?.tryAgain(nodeUrl(), contact.keyId, OpenWhy.RETRY, contact.chatCommunityId)
+    }
+
+    fun cancelRequest(contact: Contact) {
+        opens?.cancel(nodeUrl(), contact.keyId)
+    }
+
+    /** The add itself asks for the request where the node keeps them; the answer's `request` is then the one to follow. */
+    private suspend fun add(url: String, code: String, requestId: String?): AddContactResponse = when {
+        opens?.nodeKeeps?.invoke() == true -> api.addAndConnect(url, code, requestId ?: newRequestId())
+        requestId != null -> api.addContact(url, code, requestId)
+        else -> api.addContact(url, code)
+    }
+
+    /** The id each add's attempt carries in both sides' logs, by the code that was added: a held code keeps its own. */
+    private val requestIds = mutableMapOf<String, String>()
 
     /** The node the most recent list READ was issued to — de-duplicates [nodeChanged]. */
     private var requestedNodeUrl: String? = null
@@ -472,6 +504,8 @@ class ContactsViewModel(
                 // exist, because an invitation is shown ON a contact's row.
                 refreshPairInvites(epoch, url)
                 fillChatsFromRooms(epoch, url)
+                // Where each request the node keeps stands: read with the rows it is drawn on.
+                opens?.readKept(url)
                 // Wake every pending loop (see [waitOrListRead]): a refresh is
                 // the person's own "ask now". A signal, not a call into the add
                 // path — the list read must not be where a POST starts.
@@ -531,13 +565,15 @@ class ContactsViewModel(
      *
      * Acts only on a list that has been answered, with no read, add, decline or remove in
      * flight and no other poll out. [sheetOpen] is the screen's: while a confirm or the
-     * add card is open nothing is read, so a row is not replaced under an open sheet.
+     * add card is open the rows are not read, so none is replaced under an open sheet; the
+     * requests the node keeps are ([ContactOpens.readKept]).
      *
      * Returns the quiet read that is out, for the screen's loop to wait for, or null when nothing was read.
      */
     fun poll(sheetOpen: Boolean = false): Job? {
         polling?.takeIf { it.isActive }?.let { return it }
-        if (sheetOpen) return null
+        // The add card holds the rows still, and its own line says where the request it just sent stands.
+        if (sheetOpen) return opens?.let { o -> viewModelScope.launch { o.readKept(nodeUrl()) }.also { polling = it } }
         if (_listRead.value != ContactsRead.Answered) return null
         if (_contactsLoading.value || _addBusy.value || _declining.value != null || _removing.value != null) return null
         val epoch = sessionEpoch
@@ -572,6 +608,7 @@ class ContactsViewModel(
                     applySearch()
                 }
                 if (invites != _pairInvites.value) _pairInvites.value = invites
+                opens?.readKept(url)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: NodeRefusal) {
@@ -745,6 +782,7 @@ class ContactsViewModel(
     private fun dropPending() {
         pendingJobs.values.forEach { it.cancel() }
         pendingJobs.clear()
+        requestIds.clear()
         _allPending.value = emptyList()
         _pendingContacts.value = emptyList()
     }
@@ -793,7 +831,7 @@ class ContactsViewModel(
         // second, pending row that never resolves (Windows, 2026-12-11). Matched on the person key.
         if (trimmed.startsWith("urn:")) {
             contactForPerson(_allContacts.value, trimmed, null)?.let { existing ->
-                PlatformLogger.i(tag, "[addContact] ${trimmed.take(16)}… is already a contact; no request, no pending row")
+                PlatformLogger.i(tag, "[addContact] already a contact; no request, no pending row")
                 _addRefusalReasonId.value = null
                 _addError.value = null
                 _addNotKnown.value = false
@@ -803,6 +841,9 @@ class ContactsViewModel(
                 return
             }
         }
+        val requestId = newRequestId()
+        requestIds[trimmed] = requestId
+        logRequest(requestId, "add pressed")
         viewModelScope.launch {
             _addBusy.value = true
             _addRefusalReasonId.value = null
@@ -810,11 +851,12 @@ class ContactsViewModel(
             _addNotKnown.value = false
             _addOutcome.value = null
             try {
-                val added = api.addContact(url, trimmed)
+                val added = add(url, trimmed, requestId)
                 if (epoch != sessionEpoch) return@launch
                 // A not-yet that names a person this list already holds is that contact (#406).
                 val existing = if (added.pending) contactForPerson(_allContacts.value, added.keyId, added.fedId) else null
                 if (existing != null) {
+                    requestIds.remove(trimmed)
                     PlatformLogger.i(tag, "[addContact] the node's not-yet names a listed contact; shown as that contact")
                     _justAdded.value = existing
                     _addOutcome.value = AddContactOutcome.ALREADY
@@ -833,7 +875,9 @@ class ContactsViewModel(
                 }
             } catch (e: NodeRefusal) {
                 if (epoch != sessionEpoch) return@launch
+                requestIds.remove(trimmed)
                 if (e.isNoAnswer()) {
+                    logRequest(requestId, "the add got no answer (status=${e.statusCode})")
                     _addNotKnown.value = true
                     publishOutcome(PeopleOutcome.AddFailed)
                     refreshContacts()
@@ -848,14 +892,15 @@ class ContactsViewModel(
                 publishOutcome(PeopleOutcome.AddRefused(_addRefusalReasonId.value, e.detail))
                 PlatformLogger.w(
                     tag,
-                    "[addContact] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}",
+                    "[addContact] request=$requestId refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}",
                 )
             } catch (e: Exception) {
                 if (epoch != sessionEpoch) return@launch
+                requestIds.remove(trimmed)
+                logRequest(requestId, "the add got no answer (${e::class.simpleName})")
                 _addNotKnown.value = true
                 publishOutcome(PeopleOutcome.AddFailed)
                 refreshContacts()
-                PlatformLogger.e(tag, "[addContact] ${e.message}", e)
             } finally {
                 if (epoch == sessionEpoch) _addBusy.value = false
             }
@@ -868,9 +913,10 @@ class ContactsViewModel(
      * and for a pending code's re-POST alike.
      */
     private fun publishAdded(code: String, added: AddContactResponse) {
+        val requestId = requestIds.remove(code) ?: newRequestId()
         PlatformLogger.i(
             tag,
-            "[addContact] ${code.take(16)}… wrote_row=${added.freshlyEmitted} " +
+            "[addContact] request=$requestId wrote_row=${added.freshlyEmitted} " +
                 "superseded=${added.supersededAttestationId?.take(16) ?: "none"} " +
                 "prefixes=${added.consentPrefixes.joinToString(",")}",
         )
@@ -904,7 +950,18 @@ class ContactsViewModel(
             chatCommunityId = added.chatCommunityId,
             occurrenceKeyIds = added.occurrenceKeyIds,
         )
+        logRequest(requestId, if (added.readsAsAdded) "contact saved" else "already a contact")
+        // THE ADD SENDS THE REQUEST (CIRISClient#646). A contact on this device is known to nobody else: what reaches
+        // the other person is the open of the two-person room, which used to wait for the chat to be opened.
+        // A node that keeps requests was asked in the add: it answers with the request, or with none where there is
+        // nothing to send (a device's code, or both already in the chat).
+        if (opens?.nodeKeeps?.invoke() == true) added.request?.let { opens.follow(nodeUrl(), it) }
+        else if (added.readsAsAdded) sendRequest(added.keyId, added.chatCommunityId, requestId)
         _addOutcome.value = if (added.readsAsAdded) AddContactOutcome.ADDED else AddContactOutcome.ALREADY
+    }
+
+    private fun sendRequest(keyId: String, roomId: String?, requestId: String) {
+        if (keyId.isNotBlank()) opens?.start(nodeUrl(), keyId, OpenWhy.ADD, roomId, requestId)
     }
 
     /**
@@ -991,7 +1048,7 @@ class ContactsViewModel(
         val reason = answer.reasonId ?: return
         PlatformLogger.i(
             tag,
-            "[addContact] ${code.take(16)}… PENDING reason_id=$reason status=${answer.httpStatus} " +
+            "[addContact] request=${requestIds[code] ?: "none"} PENDING reason_id=$reason status=${answer.httpStatus} " +
                 "converges_on_its_own=${answer.convergesOnItsOwn} key_id=${answer.keyId.take(16)}… wrote_row=false",
         )
         val existing = _allPending.value.firstOrNull { it.code == code }
@@ -1024,8 +1081,11 @@ class ContactsViewModel(
     private fun settlePendingAgainst(listed: List<Contact>) {
         val done = _allPending.value.filter { p -> contactForPerson(listed, p.keyId, p.fedId) != null }
         done.forEach {
-            PlatformLogger.i(tag, "[pending] ${it.code.take(16)}… is in the list now — completed by the node; row dropped")
+            val requestId = requestIds.remove(it.code) ?: newRequestId()
+            logRequest(requestId, "contact saved: the node completed a held code")
             removePending(it.code)
+            contactForPerson(listed, it.keyId, it.fedId)?.takeIf { c -> !c.deviceOnly && !c.conversationKnownOpen() }
+                ?.let { c -> sendRequest(c.keyId, c.chatCommunityId, requestId) }
         }
     }
 
@@ -1059,7 +1119,7 @@ class ContactsViewModel(
                 val gen = listGeneration.value
                 if (entry.attempts >= PENDING_MAX_ATTEMPTS) {
                     if (!entry.exhausted) {
-                        PlatformLogger.w(tag, "[pending] ${code.take(16)}… still pending after ${entry.attempts} asks; stopping until a refresh")
+                        PlatformLogger.w(tag, "[pending] request=${requestIds[code] ?: "none"} still pending after ${entry.attempts} asks; stopping until a refresh")
                         updatePending(code) { it.copy(exhausted = true) }
                     }
                     // Stopped. Only the person's own refresh starts it over.
@@ -1074,7 +1134,7 @@ class ContactsViewModel(
                 if (!current(epoch, url)) return@launch
                 if (_allPending.value.none { it.code == code }) return@launch
                 try {
-                    val answer = api.addContact(url, code)
+                    val answer = add(url, code, requestIds[code])
                     if (!current(epoch, url)) return@launch
                     if (answer.pending) {
                         recordPending(code, answer)
@@ -1086,14 +1146,14 @@ class ContactsViewModel(
                     throw e
                 } catch (e: NodeRefusal) {
                     if (!current(epoch, url)) return@launch
-                    PlatformLogger.w(tag, "[pending] ${code.take(16)}… refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}; not asking again")
+                    PlatformLogger.w(tag, "[pending] request=${requestIds[code] ?: "none"} refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}; not asking again")
                     updatePending(code) {
                         it.copy(attempts = it.attempts + 1, refusal = NodeRefusalFact(e.reasonId, e.detail, e.statusCode))
                     }
                     return@launch
                 } catch (e: Exception) {
                     if (!current(epoch, url)) return@launch
-                    PlatformLogger.w(tag, "[pending] ${code.take(16)}… ask failed: ${e.message}; will ask again")
+                    PlatformLogger.w(tag, "[pending] request=${requestIds[code] ?: "none"} ask failed: ${e.message}; will ask again")
                     updatePending(code) { it.copy(attempts = it.attempts + 1) }
                     if (rereadOnce) { rereadOnce = false; refreshContacts() }
                 }
@@ -1122,6 +1182,7 @@ class ContactsViewModel(
 
     /** Forget a pending code. Nothing on the node changes: it never wrote a row. */
     fun forgetPending(code: String) {
+        requestIds.remove(code)
         removePending(code)
         if (_addOutcome.value == AddContactOutcome.PENDING && _allPending.value.isEmpty()) _addOutcome.value = null
     }
@@ -1166,6 +1227,7 @@ class ContactsViewModel(
             try {
                 val resp = withdraw.removeContact(url, trimmed)
                 if (epoch != sessionEpoch) return@launch
+                opens?.forget(url, trimmed)
                 _removal.value = contactRemovalOf(resp, edition())
                 _removal.value?.let { publishOutcome(PeopleOutcome.Removed(it)) }
                 PlatformLogger.i(
@@ -1647,7 +1709,7 @@ sealed interface NotesRoomsRead {
 fun peopleGroups(
     rooms: List<ai.ciris.mobile.shared.models.federation.CommunityRoom>,
 ): List<ai.ciris.mobile.shared.models.federation.CommunityRoom> =
-    rooms.filter { !it.isPair }.sortedWith(compareBy({ groupName(it).lowercase() }, { it.communityId }))
+    rooms.filter { !it.isPair && !it.unfinishedChat }.sortedWith(compareBy({ groupName(it).lowercase() }, { it.communityId }))
 
 /** A group's name as the node serves it: its `display_name` where the row has one, else its `name`. */
 fun groupName(room: ai.ciris.mobile.shared.models.federation.CommunityRoom): String =

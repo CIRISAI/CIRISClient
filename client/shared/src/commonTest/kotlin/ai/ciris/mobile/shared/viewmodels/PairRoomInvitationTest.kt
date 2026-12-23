@@ -65,7 +65,7 @@ private class FakeInboxNode(
 
 private fun pairInvite(id: String, room: String) = InboxInvite(
     proposalId = id, groupKind = "community", groupId = room, isPairRoom = true,
-    role = "founder", proposerKeyId = "the-other-persons-NODE",
+    role = "founder", claimedProposerKeyId = "the-other-persons-NODE",
 )
 
 /**

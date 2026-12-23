@@ -23,6 +23,8 @@ object PeopleTags {
     const val ADD_CARD = "card_contacts_add"
     const val ADD_KEY = "input_contacts_add_key"
     const val ADD_SUBMIT = "btn_contacts_add_submit"
+    /** Beside Add, before it is pressed: the add also sends the person a request (CIRISClient#646). */
+    const val ADD_SENDS_REQUEST = "txt_contacts_add_sends_request"
     const val ADD_SUBMIT_REASON = "txt_contacts_add_submit_reason"
     const val ADD_OPEN = "btn_contacts_add_open"
     const val ADD_REFUSAL = "contacts_add_refusal"
@@ -87,6 +89,11 @@ object PeopleTags {
     /** The trust chip on the row — Trusted / Untrusted / Blocked / Unknown (CSD-005 `x_private:trust_state`). */
     fun rowTrust(keyId: String) = "contacts_row_trust_$keyId"
     fun chat(keyId: String) = "btn_contacts_chat_$keyId"
+    /** Where the request to this person stands, and its Try again (CIRISClient#646). */
+    fun request(keyId: String) = "txt_contacts_request.$keyId"
+    fun requestRetry(keyId: String) = "btn_contacts_request_retry.$keyId"
+    /** Cancel a request the node keeps, while nothing of it has left. */
+    fun requestCancel(keyId: String) = "btn_contacts_request_cancel.$keyId"
     fun pick(keyId: String) = "btn_contacts_pick_$keyId"
     fun ineligible(keyId: String) = "contacts_chat_ineligible_$keyId"
     /** The hamburger; `ItemRow` derives it from the receipt id, which is the key id. */

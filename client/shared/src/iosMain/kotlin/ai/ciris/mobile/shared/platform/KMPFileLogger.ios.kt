@@ -24,7 +24,8 @@ import platform.posix.stat
  */
 
 actual fun appendToFile(path: String, text: String) {
-    val file = fopen(path, "a") ?: return
+    // Thrown, so the logger can say once that there is no log.
+    val file = fopen(path, "a") ?: throw IllegalStateException("the log file could not be opened")
     val bytes = text.encodeToByteArray()
     bytes.usePinned { pinned ->
         fwrite(pinned.addressOf(0), 1u, bytes.size.toULong(), file)
@@ -69,4 +70,8 @@ actual fun getCurrentTimestamp(): String {
 actual fun getKMPLogDir(): String {
     val homeDir = NSHomeDirectory()
     return "$homeDir/Documents/ciris/logs"
+}
+
+actual fun reportLogFileFailure(message: String) {
+    println("[KMPFileLogger] $message")
 }

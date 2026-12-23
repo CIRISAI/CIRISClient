@@ -2083,6 +2083,7 @@ mobile.chats_read_failed	client	client	literal	-	-	-	-
 mobile.chats_start_confirm	client	client	literal	-	-	-	-
 mobile.chats_start_effect	client	client	literal	-	-	-	-
 mobile.chats_start_signs	client	client	literal	-	-	-	-
+mobile.chats_unfinished	client	client	literal	-	-	-	-
 mobile.child_safety_audit_missing	client	client	literal	-	-	-	-
 mobile.child_safety_class_csam	client	client	literal	-	-	-	-
 mobile.child_safety_class_label	client	client	literal	-	-	-	-
@@ -2475,12 +2476,11 @@ mobile.contacts_add_not_known	client	client	literal	-	-	-	-
 mobile.contacts_add_open	client	client	literal	-	209	differs:6	-
 mobile.contacts_add_pending	client	client	literal	-	-	-	-
 mobile.contacts_add_pending_unnamed	client	client	literal	-	-	-	-
+mobile.contacts_add_sends_request	client	client	literal	-	-	-	-
 mobile.contacts_add_submit	client	client	literal	-	209	differs:6	-
 mobile.contacts_add_submit_busy	client	client	literal	-	-	-	-
 mobile.contacts_add_submit_reason	client	client	literal	-	-	-	-
 mobile.contacts_add_title	client	client	literal	-	-	-	-
-mobile.contacts_added	client	client	literal	-	-	-	-
-mobile.contacts_added_unnamed	client	client	literal	-	-	-	-
 mobile.contacts_badge_canonical	client	client	literal	-	113	differs:22	-
 mobile.contacts_chat_accept	client	client	literal	-	208	differs:4	-
 mobile.contacts_chat_accept_signs_value	client	client	literal	-	-	-	-
@@ -2540,6 +2540,8 @@ mobile.contacts_remove_remaining_title	client	client	literal	-	-	-	-
 mobile.contacts_removed	client	client	literal	-	-	-	-
 mobile.contacts_removed_local	client	client	literal	-	-	-	-
 mobile.contacts_row_device	client	client	literal	-	-	-	-
+mobile.contacts_saved	client	client	literal	-	-	-	-
+mobile.contacts_saved_unnamed	client	client	literal	-	-	-	-
 mobile.contacts_search_hint	client	client	literal	-	-	-	-
 mobile.contacts_search_peers_hint	client	client	literal	-	-	-	-
 mobile.contacts_stale_since	client	client	literal	-	-	-	-
@@ -3531,6 +3533,9 @@ mobile.interact_viz_title	client	client	dynamic	-	-	-	-
 mobile.interact_welcome_hint	client	client	literal	-	-	-	-
 mobile.interact_welcome_subtitle	client	client	literal	-	178	differs:3	-
 mobile.interact_welcome_title	client	client	literal	-	-	-	-
+mobile.invite_decline_told	client	client	literal	-	-	-	-
+mobile.invite_unproven_cannot_tell	client	client	literal	-	-	-	-
+mobile.invite_unproven_who	client	client	literal	-	-	-	-
 mobile.invites_accept	client	client	literal	-	208	differs:4	-
 mobile.invites_accept_go	client	client	literal	-	208	differs:4	-
 mobile.invites_accept_means_community	client	client	literal	-	-	-	-
@@ -3557,6 +3562,7 @@ mobile.invites_decline_title	client	client	literal	-	-	-	-
 mobile.invites_expires	client	client	literal	-	-	-	-
 mobile.invites_found_alone_community	client	client	dynamic	-	-	-	-
 mobile.invites_found_alone_household	client	client	literal	-	-	-	-
+mobile.invites_group_called	client	client	literal	-	-	-	-
 mobile.invites_household_invite_title	client	client	literal	-	-	-	-
 mobile.invites_household_invite_what	client	client	literal	-	-	-	-
 mobile.invites_inbox_title	client	client	literal	-	-	-	-
@@ -4114,6 +4120,12 @@ mobile.remote_node_timeout	client	client	literal	-	-	-	-
 mobile.remote_node_title	client	client	literal	-	229	differs:3	-
 mobile.remote_node_unreachable	client	client	literal	-	-	-	-
 mobile.remote_node_view	client	client	dynamic	-	-	-	-
+mobile.request_declined	client	client	literal	-	-	-	-
+mobile.request_declined_unnamed	client	client	literal	-	-	-	-
+mobile.request_not_known	client	client	literal	-	-	-	-
+mobile.request_not_known_unnamed	client	client	literal	-	-	-	-
+mobile.request_not_sent	client	client	literal	-	-	-	-
+mobile.request_sending	client	client	literal	-	-	-	-
 mobile.roster_already_answered	client	client	literal	-	-	-	-
 mobile.roster_answer_refused	client	client	literal	-	-	-	-
 mobile.roster_answer_unknown	client	client	literal	-	-	-	-

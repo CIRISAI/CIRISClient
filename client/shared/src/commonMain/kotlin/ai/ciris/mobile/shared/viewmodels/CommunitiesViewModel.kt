@@ -774,7 +774,7 @@ class CommunitiesViewModel(
 
         /** The contact a pair room is with: the contact whose derived pair id IS the room's id. */
         fun pairContact(room: CommunityRoom, contacts: List<Contact>): Contact? =
-            if (!room.isPair) null
+            if (!room.isPair || room.inviterProven != true) null
             else contacts.firstOrNull { room.chatWith != null && it.keyId == room.chatWith }
                 ?: contacts.firstOrNull { it.chatCommunityId == room.communityId }
 
@@ -785,7 +785,8 @@ class CommunitiesViewModel(
          * `is_pair_room: false` and the founding name "chat", which nobody chose.
          */
         fun chatContact(room: CommunityRoom, contacts: List<Contact>): Contact? =
-            pairContact(room, contacts)
+            if (room.inviterProven != true) null
+            else pairContact(room, contacts)
                 ?: contacts.firstOrNull { it.chatStarted != false && it.chatCommunityId.isNotBlank() && it.chatCommunityId == room.communityId }
 
         /**

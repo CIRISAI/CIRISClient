@@ -1525,6 +1525,15 @@ class CIRISApiClient internal constructor(
     /** A streamed upload fails only when nothing moves for this long. */
     private val UPLOAD_STALL_MS = 120_000L
 
+    /**
+     * How long `POST /v1/chat` waits. The node may itself wait 30 s inside it for the other person's keys, so at the
+     * general 30 s the app always gave up first and the reason never arrived (CIRISClient#646).
+     */
+    private val START_CHAT_TIMEOUT_MS = 90_000L
+
+    /** One attempt to reach a person, named in both sides' logs. The node reads it for tracing and nothing else. */
+    private val REQUEST_ID_HEADER = "x-ciris-request-id"
+
     /** How long add-device calls wait: past the node's own 30 s wait for an owner route. */
     private val ADD_DEVICE_TIMEOUT_MS = 45_000L
 
@@ -2986,19 +2995,25 @@ class CIRISApiClient internal constructor(
      * agent, which does not serve the 0.5.218 contact surface (CIRISAgent#1213)
      * — see [ai.ciris.mobile.shared.viewmodels.contactsNodeUrl].
      */
-    suspend fun addContact(keyId: String, nodeUrl: String = baseUrl): AddContactResponse {
+    suspend fun addContact(keyId: String, nodeUrl: String = baseUrl, requestId: String? = null, connectRequest: Boolean = false): AddContactResponse {
         val method = "addContact"
-        logInfo(method, "POST $nodeUrl/v1/contacts key_id=${keyId.take(16)}…")
+        // [keyId] can be a contact code: no part of it goes into a log.
+        logInfo(method, "POST $nodeUrl/v1/contacts request=${requestId ?: "none"}")
         val client = federationHttpClient()
         return try {
-            val body = buildJsonObject { put("key_id", keyId) }
+            val body = buildJsonObject {
+                put("key_id", keyId)
+                // Only where the node names the feature (Capability.CONTACTS_CONNECT_REQUEST): the caller asks.
+                if (connectRequest) put("connect_request", true)
+            }
             val response = client.post("$nodeUrl/v1/contacts") {
                 authHeader()?.let { header("Authorization", it) }
+                requestId?.let { header(REQUEST_ID_HEADER, it) }
                 contentType(ContentType.Application.Json)
                 setBody(body.toString())
             }
             val raw = response.bodyAsText()
-            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
+            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw, logBody = false)
             val decoded = jsonConfig.decodeFromString(AddContactResponse.serializer(), raw)
                 .copy(httpStatus = response.status.value)
             if (decoded.pending) {
@@ -3180,28 +3195,40 @@ class CIRISApiClient internal constructor(
      * whose messages cannot replicate to the other member is one nothing ever
      * leaves, so [addContact] is the prerequisite, not a nicety.
      */
-    suspend fun startChat(keyId: String, nodeUrl: String = LOCAL_NODE_URL): ChatCommunity {
+    suspend fun startChat(keyId: String, nodeUrl: String = LOCAL_NODE_URL, requestId: String? = null, connectRequest: Boolean = false): ChatCommunity {
         // The chat routes are the NODE's (`src/contacts_chat.rs`, CSD-091):
         // the caller names the node, never `baseUrl` (CIRISAgent#1213).
         val method = "startChat"
-        logInfo(method, "POST $nodeUrl/v1/chat key_id=${keyId.take(16)}…")
-        val client = federationHttpClient()
+        logInfo(method, "POST $nodeUrl/v1/chat request=${requestId ?: "none"}")
+        val client = federationHttpClient(START_CHAT_TIMEOUT_MS)
         return try {
-            val body = buildJsonObject { put("key_id", keyId) }
+            val body = buildJsonObject {
+                put("key_id", keyId)
+                // Only where the node names the feature (Capability.CONTACTS_CONNECT_REQUEST): the caller asks.
+                if (connectRequest) put("connect_request", true)
+            }
             val response = client.post("$nodeUrl/v1/chat") {
                 authHeader()?.let { header("Authorization", it) }
+                requestId?.let { header(REQUEST_ID_HEADER, it) }
                 contentType(ContentType.Application.Json)
                 setBody(body.toString())
             }
             val raw = response.bodyAsText()
-            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
+            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw, logBody = false)
             val decoded = jsonConfig.decodeFromString(ChatCommunity.serializer(), raw)
+            if (decoded.communityId.isBlank() && decoded.request == null) {
+                throw kotlinx.serialization.SerializationException("neither a room nor a request")
+            }
             logInfo(
                 method,
                 "community=${decoded.communityId.take(24)}… members=${decoded.memberKeyIds.size} " +
                     "fresh=${decoded.freshlyCreated} state=${decoded.state ?: "<none: pre-0.5.218>"}",
             )
             decoded
+        } catch (e: kotlinx.serialization.SerializationException) {
+            // The decoder's own message quotes the answer, which names both people's keys.
+            logError(method, "the answer could not be read request=${requestId ?: "none"}")
+            throw e
         } catch (e: Exception) {
             logException(method, e, "url=$nodeUrl")
             throw e
@@ -17385,6 +17412,22 @@ class CIRISApiClient internal constructor(
             "/v1/self/invites/${proposalId.encodeURLPathPart()}/accept", buildJsonObject { },
         )
         return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.InviteAnswer.serializer(), raw)
+    }
+
+    /** `GET /v1/contacts/connect-requests`: the requests this node keeps, both directions. */
+    suspend fun listConnectRequests(nodeUrl: String = LOCAL_NODE_URL): List<ai.ciris.mobile.shared.models.federation.ConnectRequest> {
+        val raw = familyCall("listConnectRequests", HttpMethod.Get, nodeUrl, "/v1/contacts/connect-requests")
+        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.ConnectRequestList.serializer(), raw).requests
+    }
+
+    /** `POST /v1/contacts/connect-requests/{request_id}/try`: try now, before the node's own next try. */
+    suspend fun tryConnectRequest(requestId: String, nodeUrl: String = LOCAL_NODE_URL) {
+        familyCall("tryConnectRequest", HttpMethod.Post, nodeUrl, "/v1/contacts/connect-requests/${requestId.encodeURLPathPart()}/try", buildJsonObject { })
+    }
+
+    /** `DELETE /v1/contacts/connect-requests/{request_id}`: the node stops trying. What a mail node already has is not called back. */
+    suspend fun cancelConnectRequest(requestId: String, nodeUrl: String = LOCAL_NODE_URL) {
+        familyCall("cancelConnectRequest", HttpMethod.Delete, nodeUrl, "/v1/contacts/connect-requests/${requestId.encodeURLPathPart()}")
     }
 
     /** `POST /v1/self/invites/{proposal_id}/decline` — final: joining later takes a new invitation. */

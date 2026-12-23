@@ -42,3 +42,7 @@ internal fun kmpLogDir(cirisHome: String?, userHome: String?): String {
     val home = cirisHome?.takeIf { it.isNotBlank() } ?: "${userHome ?: "/tmp"}/ciris"
     return "${home.trimEnd('/')}/logs"
 }
+
+actual fun reportLogFileFailure(message: String) {
+    System.err.println("[KMPFileLogger] $message")
+}

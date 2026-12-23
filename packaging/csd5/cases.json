@@ -5,7 +5,7 @@
   "CSD-002": 14,
   "CSD-003": 14,
   "CSD-004": 2,
-  "CSD-005": 35,
+  "CSD-005": 38,
   "CSD-006": 2,
   "CSD-007": 20,
   "CSD-008": 41,
@@ -62,7 +62,7 @@
   "CSD-086": 17,
   "CSD-087": 6,
   "CSD-088": 0,
-  "CSD-091": 20,
+  "CSD-091": 23,
   "CSD-092": 34,
   "CSD-093": 25,
   "CSD-094": 38,
@@ -75,8 +75,8 @@
   "CSD-105": 18,
   "CSD-106": 30,
   "CSD-107": 7,
-  "CSD-109": 25,
-  "CSD-110": 20,
+  "CSD-109": 37,
+  "CSD-110": 25,
   "CSD-132": 14,
   "CSD-133": 4,
   "CSD-134": 25,
@@ -685,6 +685,33 @@
    "kind": "write",
    "outcome": "failed",
    "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-005 cancel_request=done",
+   "card": "CSD-005",
+   "member": "cancel_request",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-005 cancel_request=refused",
+   "card": "CSD-005",
+   "member": "cancel_request",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-005 cancel_request=failed",
+   "card": "CSD-005",
+   "member": "cancel_request",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
    "view_tags": []
   },
   {
@@ -10532,6 +10559,7 @@
     "btn_chat_files",
     "btn_chat_leave",
     "btn_chat_pick_file",
+    "btn_chat_request_retry",
     "card_chat_room_files",
     "state_chat_invite_not_sent",
     "state_chat_invite_not_sent__refused"
@@ -10542,6 +10570,35 @@
    "card": "CSD-091",
    "member": "room",
    "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_chat_request_retry"
+   ]
+  },
+  {
+   "id": "CSD-091 cancel_request=done",
+   "card": "CSD-091",
+   "member": "cancel_request",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-091 cancel_request=refused",
+   "card": "CSD-091",
+   "member": "cancel_request",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-091 cancel_request=failed",
+   "card": "CSD-091",
+   "member": "cancel_request",
+   "kind": "write",
    "outcome": "failed",
    "confirm_before": false,
    "view_tags": []
@@ -14091,6 +14148,50 @@
    ]
   },
   {
+   "id": "CSD-109 result=unproven_accepted",
+   "card": "CSD-109",
+   "member": "result",
+   "kind": "write",
+   "outcome": "unproven_accepted",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_contacts_request_notice"
+   ]
+  },
+  {
+   "id": "CSD-109 result=unproven_declined",
+   "card": "CSD-109",
+   "member": "result",
+   "kind": "write",
+   "outcome": "unproven_declined",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_contacts_request_notice"
+   ]
+  },
+  {
+   "id": "CSD-109 result=unproven_refused",
+   "card": "CSD-109",
+   "member": "result",
+   "kind": "write",
+   "outcome": "unproven_refused",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_contacts_request_refusal"
+   ]
+  },
+  {
+   "id": "CSD-109 result=unproven_failed",
+   "card": "CSD-109",
+   "member": "result",
+   "kind": "write",
+   "outcome": "unproven_failed",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_contacts_request_not_known"
+   ]
+  },
+  {
    "id": "CSD-109 result=accept_refused",
    "card": "CSD-109",
    "member": "result",
@@ -14179,6 +14280,24 @@
    ]
   },
   {
+   "id": "CSD-109 unproven=ok",
+   "card": "CSD-109",
+   "member": "unproven",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-109 unproven=failed",
+   "card": "CSD-109",
+   "member": "unproven",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
    "id": "CSD-109 requests.kind=listed",
    "card": "CSD-109",
    "member": "requests.kind",
@@ -14202,6 +14321,60 @@
    "member": "requests.kind",
    "kind": "read",
    "outcome": "not_served",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-109 accept_unproven=done",
+   "card": "CSD-109",
+   "member": "accept_unproven",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-109 accept_unproven=refused",
+   "card": "CSD-109",
+   "member": "accept_unproven",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-109 accept_unproven=failed",
+   "card": "CSD-109",
+   "member": "accept_unproven",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-109 decline_unproven=done",
+   "card": "CSD-109",
+   "member": "decline_unproven",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-109 decline_unproven=refused",
+   "card": "CSD-109",
+   "member": "decline_unproven",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-109 decline_unproven=failed",
+   "card": "CSD-109",
+   "member": "decline_unproven",
+   "kind": "write",
+   "outcome": "failed",
    "confirm_before": false,
    "view_tags": []
   },
@@ -14316,6 +14489,24 @@
    "view_tags": [
     "txt_community_chats_start_unknown"
    ]
+  },
+  {
+   "id": "CSD-110 remove_result=refused",
+   "card": "CSD-110",
+   "member": "remove_result",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": null,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-110 remove_result=failed",
+   "card": "CSD-110",
+   "member": "remove_result",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": null,
+   "view_tags": []
   },
   {
    "id": "CSD-110 rooms=ok",
@@ -14494,6 +14685,33 @@
    "kind": "write",
    "outcome": "failed",
    "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-110 leave_unfinished=done",
+   "card": "CSD-110",
+   "member": "leave_unfinished",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-110 leave_unfinished=refused",
+   "card": "CSD-110",
+   "member": "leave_unfinished",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-110 leave_unfinished=failed",
+   "card": "CSD-110",
+   "member": "leave_unfinished",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
    "view_tags": []
   },
   {

@@ -15,6 +15,10 @@ class SlowNode(scope: TestScope, var answersAfterMs: Long) {
     val people = mutableListOf("k-sam", "k-ann")
     val messages = mutableListOf("m-1")
     var failsWith: Int? = null
+    /** The requests to a person this node keeps: who, and the stage it is at. A try starts it over, a cancel ends it. */
+    val kept = mutableMapOf<String, String>()
+    /** A chat that never came to anything; the node lists it until it is left. */
+    var unfinished: String? = null
 
     val asked = mutableListOf<Asked>()
     /** Requests the client let go of before they were answered. */
@@ -47,11 +51,16 @@ class SlowNode(scope: TestScope, var answersAfterMs: Long) {
     }
 
     private fun answer(hit: FakeSessionNode.Hit): FakeSessionNode.Reply = FakeSessionNode.Reply(200, when {
+        hit.path == KEPT -> kept.entries.joinToString(",", "{\"requests\":[", "],\"total\":${kept.size}}") { (who, stage) ->
+            """{"request_id":"req-$who","key_id":"$who","direction":"out","stage":"$stage"}"""
+        }
+        hit.path.startsWith("$KEPT/") -> hit.path.removePrefix("$KEPT/req-").removeSuffix("/try").let { if (hit.method == "DELETE") kept.remove(it) else kept[it] = "preparing"; "{}" }
+        hit.path.endsWith("/leave") -> { unfinished = null; "{}" }
         hit.method == "DELETE" -> hit.path.substringAfterLast('/').let { people.remove(it); """{"key_id":"$it","contact":false,"withdrawn":[]}""" }
         hit.method == "POST" && hit.path.endsWith("/messages") -> { messages += "m-${messages.size + 1}"; """{"attestation_id":"${messages.last()}"}""" }
         hit.method == "PUT" -> "{}"
         hit.path == "/v1/contacts" -> """{"contacts":[${people.joinToString { """{"key_id":"$it"}""" }}],"total":${people.size}}"""
-        hit.path == "/v1/communities" -> """{"communities":[$ROOM_JSON],"total":1}"""
+        hit.path == "/v1/communities" -> """{"communities":[${listOfNotNull(ROOM_JSON, unfinished?.let { """{"community_id":"$it","unfinished_chat":true}""" }).joinToString()}],"total":1}"""
         hit.path == "/v1/communities/$ROOM" -> ROOM_JSON
         hit.path.endsWith("/messages") -> """{"messages":[${messages.joinToString { """{"attestation_id":"$it","body":"hello"}""" }}],"total":${messages.size}}"""
         hit.path == "/v1/notes" -> """{"room":"chat:room:v1:self","notes":[]}"""
@@ -62,6 +71,7 @@ class SlowNode(scope: TestScope, var answersAfterMs: Long) {
 
     companion object {
         const val ROOM = "room-1"
+        const val KEPT = "/v1/contacts/connect-requests"
         private const val ROOM_JSON = """{"community_id":"$ROOM","name":"Allotment","member_count":3}"""
     }
 }

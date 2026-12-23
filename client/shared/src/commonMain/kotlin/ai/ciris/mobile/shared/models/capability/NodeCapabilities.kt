@@ -141,6 +141,13 @@ object Capability {
      * fact says so; without it nothing is signed, and the fact says that (CSD-039 section 1.1).
      */
     const val NODE_RESET_ENDS_OWNERSHIP = "node:reset-ends-ownership"
+
+    /**
+     * The node keeps a request to reach a person and carries on after the screen, the app or the device closes
+     * (0.7.7: pending, CIRISServer; CIRISClient#646). A FEATURE, as [CHAT_CALL]. With it the app says
+     * `connect_request: true` on the add and on the open, and reads where each stands. Without it nothing changes.
+     */
+    const val CONTACTS_CONNECT_REQUEST = "contacts:connect-request"
 }
 
 /**

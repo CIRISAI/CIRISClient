@@ -43,3 +43,7 @@ actual fun getCurrentTimestamp(): String {
 }
 
 actual fun getKMPLogDir(): String = "/logs"
+
+actual fun reportLogFileFailure(message: String) {
+    println("[KMPFileLogger] $message")
+}

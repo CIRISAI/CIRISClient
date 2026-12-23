@@ -35,8 +35,14 @@ interface ChatsApi {
     /** `GET /v1/contacts`. */
     suspend fun contacts(): List<Contact>
 
-    /** `POST /v1/chat {key_id}`: founds the two-person chat with that person and invites them. */
+    /**
+     * `POST /v1/chat {key_id}`: founds the two-person chat with that person and invites them. The app answers it
+     * through [ContactOpens], so a request already out for that person is joined and never sent twice.
+     */
     suspend fun startChat(keyId: String): ChatCommunity
+
+    /** `POST /v1/communities/{id}/leave`: how a room left over from a lost attempt is removed. */
+    suspend fun leave(communityId: String): Unit = throw UnsupportedOperationException("leave")
 }
 
 /**
@@ -66,7 +72,15 @@ sealed interface ChatStart {
     data class Refused(val reasonId: String?, val detail: String?) : ChatStart
 
     /** No answer: it is not known whether the chat was founded, so the rooms were read again. */
-    data object NotKnown : ChatStart
+    data class NotKnown(val contact: Contact) : ChatStart
+}
+
+/** What the last removal of an unfinished chat left on the list (CSD-110 `remove_result`). An answered one leaves its row gone. */
+sealed interface ChatRemove {
+    data object None : ChatRemove
+    data class Refused(val reasonId: String?, val detail: String?) : ChatRemove
+    /** No answer: the rooms were read again, and say. */
+    data object NotKnown : ChatRemove
 }
 
 /** A row of the Chats list. [circle] is where the conversation is, drawn as its pill on every row. */
@@ -95,7 +109,7 @@ sealed interface ChatsRow {
         val people: ChatPeople get() = CommunitiesViewModel.chatPeople(room)
 
         /** A pair whose contact is gone does not open (CSD-110 `open_pair`, disabled with its sentence). */
-        val opens: Boolean get() = !room.isPair || contact != null
+        val opens: Boolean get() = !room.unfinishedChat && (!room.isPair || contact != null)
     }
 }
 
@@ -189,7 +203,7 @@ object ChatsList {
      * there is none. Only an answered rooms read can say either, so the caller asks this of [ChatsRead.Ok] alone.
      */
     fun chatWith(contact: Contact, rooms: List<CommunityRoom>, contacts: List<Contact>): CommunityRoom? =
-        rooms.firstOrNull { it.isTwoPersonChat && CommunitiesViewModel.chatContact(it, contacts)?.keyId == contact.keyId }
+        rooms.firstOrNull { it.isTwoPersonChat && !it.unfinishedChat && CommunitiesViewModel.chatContact(it, contacts)?.keyId == contact.keyId }
 
     /** Why a read gave no answer. Only the rooms read tells a route that is not mounted from a failure. */
     fun <T> failure(e: Throwable, mountable: Boolean = false): ChatsRead<T> = when {
@@ -257,6 +271,36 @@ class ChatsViewModel(
     private val _confirming = MutableStateFlow<Contact?>(null)
     /** The person whose new chat the sheet is asking about, or null. */
     val confirming: StateFlow<Contact?> = _confirming.asStateFlow()
+
+    private val _removing = MutableStateFlow<String?>(null)
+    /** The unfinished chat being removed right now, or null. */
+    val removing: StateFlow<String?> = _removing.asStateFlow()
+
+    private val _removeResult = MutableStateFlow<ChatRemove>(ChatRemove.None)
+    val removeResult: StateFlow<ChatRemove> = _removeResult.asStateFlow()
+
+    /** The person pressed Remove on a room the node calls unfinished. Never called for them, and never for another room. */
+    fun removeUnfinished(communityId: String) {
+        val listed = (_rooms.value as? ChatsRead.Ok)?.value.orEmpty()
+        if (_removing.value != null || listed.none { it.communityId == communityId && it.unfinishedChat }) return
+        val at = epoch
+        _removing.value = communityId
+        _removeResult.value = ChatRemove.None
+        viewModelScope.launch {
+            val result = try {
+                api.leave(communityId)
+                ChatRemove.None
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                PlatformLogger.w(log, "[removeUnfinished] ${(e as? NodeRefusal)?.reasonId ?: e::class.simpleName}")
+                if (e is NodeRefusal && e.reasonId != null) ChatRemove.Refused(e.reasonId, e.detail) else ChatRemove.NotKnown
+            }
+            if (at != epoch) return@launch
+            _removing.value = null
+            _removeResult.value = result
+            askRooms()
+        }
+    }
 
     private val _starting = MutableStateFlow(false)
     val starting: StateFlow<Boolean> = _starting.asStateFlow()
@@ -407,7 +451,7 @@ class ChatsViewModel(
                     _startResult.value = ChatStart.Refused(e.reasonId, e.detail)
                 } else {
                     PlatformLogger.w(log, "[startChat] no answer: ${e.message}")
-                    _startResult.value = ChatStart.NotKnown
+                    _startResult.value = ChatStart.NotKnown(contact)
                     askRooms()
                 }
             } finally {
@@ -432,6 +476,8 @@ class ChatsViewModel(
         _names.value = emptyList()
         _filter.value = null
         _starting.value = false
+        _removing.value = null
+        _removeResult.value = ChatRemove.None
         closeNewChat()
     }
 }

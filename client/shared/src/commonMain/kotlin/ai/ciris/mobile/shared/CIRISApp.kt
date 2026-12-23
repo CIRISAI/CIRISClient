@@ -30,6 +30,8 @@ import ai.ciris.mobile.shared.platform.ActiveBackend
 import ai.ciris.mobile.shared.platform.LOOPBACK_HOST
 import ai.ciris.mobile.shared.platform.NODE_ONLY_ENDPOINT
 import ai.ciris.mobile.shared.platform.syncBackendFromEnv
+import ai.ciris.mobile.shared.viewmodels.conversationKnownOpen
+import ai.ciris.mobile.shared.viewmodels.waitsFrom
 import ai.ciris.mobile.shared.viewmodels.shouldHoldForReconfigure
 import ai.ciris.mobile.shared.platform.createPythonRuntime
 import ai.ciris.mobile.shared.platform.createSecureStorage
@@ -1531,10 +1533,29 @@ fun CIRISApp(
             selfRosterViewModel.markEvictionProposedHere(it.occurrenceKeyId)
         }
     }
+    // ONE OPEN PER CONTACT, held by the app and not by a screen (CIRISClient#646): People's add, the Chats list's New
+    // chat and the chat itself ask through it, so leaving or reopening a chat never ends a request that is out.
+    val contactOpens: ai.ciris.mobile.shared.viewmodels.ContactOpens = viewModel {
+        ai.ciris.mobile.shared.viewmodels.ContactOpens(
+            nodeKeeps = { capsNow.value.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CONTACTS_CONNECT_REQUEST) },
+            kept = ai.ciris.mobile.shared.api.ClientConnectRequestsApi(apiClient),
+            invitedBy = { node, contact, room -> apiClient.listMyInvites(node).waitsFrom(contact, room) },
+        ) { node, contact, requestId ->
+            apiClient.startChat(
+                contact, nodeUrl = node, requestId = requestId,
+                connectRequest = capsNow.value.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CONTACTS_CONNECT_REQUEST),
+            )
+        }
+    }
+    // Sign-out and another node end what is out and forget it.
+    LaunchedEffect(currentAccessToken, isHAAddonMode) {
+        if (!consentSessionAuthenticated(currentAccessToken, isHAAddonMode)) contactOpens.clear()
+    }
+    LaunchedEffect(effectiveNodeUrl) { contactOpens.nodeIs(effectiveNodeUrl) }
     val contactsViewModel: ContactsViewModel = viewModel {
         // The node URL as a provider: the contact code, the add and the removal go
         // to the NODE; with an agent at the api base it does not serve them (CIRISAgent#1213).
-        ContactsViewModel(apiClient, nodeUrl = { contactsNodeUrl.value }, edition = { capsNow.value.edition })
+        ContactsViewModel(apiClient, nodeUrl = { contactsNodeUrl.value }, edition = { capsNow.value.edition }, opens = contactOpens)
     }
     // The person's own federation ID by name (CIRISClient#405): one model for Share my ID and Devices & keys.
     val ownIdentityViewModel: ai.ciris.mobile.shared.viewmodels.OwnIdentityViewModel = viewModel {
@@ -1563,6 +1584,7 @@ fun CIRISApp(
             api = ai.ciris.mobile.shared.api.ClientContactRequestsApi(apiClient),
             nodeUrl = { contactsNodeUrl.value },
             onAccepted = { contactsViewModel.refreshContacts() },
+            opens = contactOpens,
         )
     }
     // B3: one Files view model per cohort — a self, a family and a community
@@ -1638,7 +1660,10 @@ fun CIRISApp(
                 override suspend fun notes() = drive.readNotes()
                 override suspend fun agentHistory() { apiClient.getMessages(1) }
                 override suspend fun contacts() = apiClient.listContacts(nodeRoutes.value).contacts
-                override suspend fun startChat(keyId: String) = apiClient.startChat(keyId, nodeRoutes.value)
+                override suspend fun startChat(keyId: String) =
+                    // At the node the chat screen will enter it on, so the two are one request.
+                    contactOpens.openOrThrow(contactsNodeUrl.value, keyId, ai.ciris.mobile.shared.viewmodels.OpenWhy.NEW_CHAT)
+                override suspend fun leave(communityId: String) { apiClient.leaveCommunity(communityId, nodeRoutes.value) }
             },
             hasAgent = { clientMode?.isAgent ?: false },
         )
@@ -1689,7 +1714,19 @@ fun CIRISApp(
     val userChatViewModel: ai.ciris.mobile.shared.viewmodels.UserChatViewModel = viewModel {
         // The chat routes are the NODE's (CSD-091), so the model follows the
         // same active-node provider as People (CIRISAgent#1213).
-        ai.ciris.mobile.shared.viewmodels.UserChatViewModel(apiClient, nodeUrl = { contactsNodeUrl.value }, edition = { capsNow.value.edition })
+        ai.ciris.mobile.shared.viewmodels.UserChatViewModel(apiClient, nodeUrl = { contactsNodeUrl.value }, edition = { capsNow.value.edition }, opens = contactOpens)
+    }
+    // Back in front: a request that did not leave, or may not have, is asked once more. After the lock's own observer
+    // above, so where the way back is Login nothing is asked.
+    DisposableEffect(appLifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_START && currentScreen != Screen.Login) {
+                contactOpens.onAppForeground()
+                userChatViewModel.onAppForeground()
+            }
+        }
+        appLifecycle.addObserver(observer)
+        onDispose { appLifecycle.removeObserver(observer) }
     }
     // Delegate moderation duty — the co-scrubbed conferral of slash/moderate/review
     // onto another self, with the sub-delegation depth stated up front.
@@ -3413,6 +3450,7 @@ fun CIRISApp(
                     hasAgent = clientMode?.isAgent ?: false,
                     invitations = invitationsViewModel,
                     onOpenPairChat = { room, contact ->
+                        if (room.memberCount >= 2) contactOpens.knownOpen(contactsNodeUrl.value, contact.keyId)
                         currentScreen = Screen.UserChat(
                             contactKeyId = contact.keyId,
                             communityId = contact.chatCommunityId,
@@ -3488,6 +3526,7 @@ fun CIRISApp(
                         currentScreen = src ?: homeTarget()
                     },
                     onOpenChat = { contact ->
+                        if (contact.conversationKnownOpen()) contactOpens.knownOpen(contactsNodeUrl.value, contact.keyId)
                         currentScreen = Screen.UserChat(
                             contactKeyId = contact.keyId,
                             communityId = contact.chatCommunityId,

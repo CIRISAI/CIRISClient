@@ -5,6 +5,9 @@ import ai.ciris.mobile.shared.ceg.shortKey
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.ContactRequest
 import ai.ciris.mobile.shared.platform.testable
+import ai.ciris.mobile.shared.models.federation.InboxInvite
+import ai.ciris.mobile.shared.ui.components.unprovenInviter
+import ai.ciris.mobile.shared.ui.components.unprovenWarning
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.primitives.Chip
 import ai.ciris.mobile.shared.ui.primitives.ChipKind
@@ -13,12 +16,14 @@ import ai.ciris.mobile.shared.ui.primitives.CirisTextButton
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
 import ai.ciris.mobile.shared.ui.primitives.ItemRow
+import ai.ciris.mobile.shared.ui.primitives.RowFlag
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.ui.theme.Tone
 import ai.ciris.mobile.shared.ui.theme.tone
 import ai.ciris.mobile.shared.viewmodels.ContactRequestNotice
 import ai.ciris.mobile.shared.viewmodels.ContactRequestsRead
 import ai.ciris.mobile.shared.viewmodels.ContactRequestsViewModel
+import ai.ciris.mobile.shared.viewmodels.InviteAnswerAsk
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +55,12 @@ object ContactRequestTags {
     const val IGNORED_TOGGLE = "contact_requests_ignored_toggle"
     const val IGNORED_LIST = "contact_requests_ignored_list"
     const val ACCEPT_CONFIRM_PREFIX = "contact_request_accept"
+    const val UNPROVEN_ACCEPT_PREFIX = "contacts_unproven_accept"
+    const val UNPROVEN_DECLINE_PREFIX = "contacts_unproven_decline"
+    /** An invitation whose sender was not proven: keyed by its proposal, never by the person it names. */
+    fun unprovenRow(id: String) = "row_contacts_unproven.$id"
+    fun unprovenAccept(id: String) = "btn_contacts_unproven_accept_open.$id"
+    fun unprovenDecline(id: String) = "btn_contacts_unproven_decline_open.$id"
     fun row(id: String) = "row_contact_request_$id"
     fun accept(id: String) = "btn_contact_request_accept_$id"
     fun ignore(id: String) = "btn_contact_request_ignore_$id"
@@ -93,6 +104,8 @@ fun ContactRequestsSection(viewModel: ContactRequestsViewModel) {
     val busy by viewModel.busy.collectAsState()
     val notice by viewModel.notice.collectAsState()
     val refusal by viewModel.refusal.collectAsState()
+    val unproven by viewModel.unproven.collectAsState()
+    val askingUnproven by viewModel.askingUnproven.collectAsState()
     var showIgnored by remember { mutableStateOf(false) }
 
     Column(
@@ -105,6 +118,8 @@ fun ContactRequestsSection(viewModel: ContactRequestsViewModel) {
                 ContactRequestNotice.ACCEPT_PENDING -> localizedString("mobile.contact_requests_accept_pending")
                 ContactRequestNotice.IGNORED -> localizedString("mobile.contact_requests_ignored_notice")
                 ContactRequestNotice.UNIGNORED -> localizedString("mobile.contact_requests_unignored_notice")
+                ContactRequestNotice.UNPROVEN_ACCEPTED -> localizedString("mobile.invites_notice_accepted")
+                ContactRequestNotice.UNPROVEN_DECLINED -> localizedString("mobile.invites_notice_declined")
             }
             Text(text, style = type.body, color = t.tone(Tone.DIM), modifier = Modifier.testable(ContactRequestTags.NOTICE, text))
         }
@@ -112,6 +127,8 @@ fun ContactRequestsSection(viewModel: ContactRequestsViewModel) {
             val text = refusalText(r.reasonId, r.detail)
             Text(text, style = type.body, color = t.danger, modifier = Modifier.testable(ContactRequestTags.REFUSAL, text))
         }
+
+        unproven.forEach { inv -> UnprovenRow(inv, busy, viewModel) }
 
         when (val r = read) {
             ContactRequestsRead.NotAsked, ContactRequestsRead.Loading ->
@@ -155,6 +172,8 @@ fun ContactRequestsSection(viewModel: ContactRequestsViewModel) {
         }
     }
 
+    askingUnproven?.let { ask -> UnprovenConfirm(ask, viewModel) }
+
     confirming?.let { req ->
         val who = requestTitle(req)
         ConfirmSheet(
@@ -163,7 +182,8 @@ fun ContactRequestsSection(viewModel: ContactRequestsViewModel) {
                 ConfirmFact(localizedString("mobile.contact_requests_fact_who"), ai.ciris.mobile.shared.ceg.personFact(who, req.requesterKeyId)),
                 ConfirmFact(
                     localizedString("mobile.contact_requests_fact_what"),
-                    localizedString("mobile.contact_requests_fact_what_value"),
+                    // The accept also sends them a request to chat: said before it is confirmed, in the add's words.
+                    localizedString("mobile.contact_requests_fact_what_value") + " " + localizedString("mobile.contacts_add_sends_request"),
                 ),
                 ConfirmFact(
                     localizedString("mobile.contact_requests_fact_means"),
@@ -176,6 +196,62 @@ fun ContactRequestsSection(viewModel: ContactRequestsViewModel) {
             tagPrefix = ContactRequestTags.ACCEPT_CONFIRM_PREFIX,
         )
     }
+}
+
+/**
+ * An invitation to talk from someone this node could not prove. Its glyph is an invitation's, not a person's; it draws
+ * no key and no trust chip, so nothing on it reads as the contact it names.
+ */
+@Composable
+private fun UnprovenRow(inv: InboxInvite, busy: Boolean, viewModel: ContactRequestsViewModel) {
+    ItemRow(
+        glyph = GlyphName.INVITE,
+        title = unprovenInviter(inv),
+        secondary = localizedString("mobile.contacts_chat_invited"),
+        flags = listOf(RowFlag(unprovenWarning())),
+        trailing = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Chip(ChipSpec(
+                    label = localizedString("mobile.contacts_chat_accept"),
+                    tag = ContactRequestTags.unprovenAccept(inv.proposalId),
+                    kind = ChipKind.CHOICE,
+                    tone = Tone.DIM,
+                    onClick = { if (!busy) viewModel.requestUnproven(inv, accept = true) },
+                ))
+                Chip(ChipSpec(
+                    label = localizedString("mobile.contacts_chat_decline"),
+                    tag = ContactRequestTags.unprovenDecline(inv.proposalId),
+                    kind = ChipKind.CHOICE,
+                    tone = Tone.DIM,
+                    onClick = { if (!busy) viewModel.requestUnproven(inv, accept = false) },
+                ))
+            }
+        },
+        tag = ContactRequestTags.unprovenRow(inv.proposalId),
+        onClick = null,
+    )
+}
+
+/** The answer's own confirm: who it says it is, that this device can't tell, and who signs. */
+@Composable
+private fun UnprovenConfirm(ask: InviteAnswerAsk, viewModel: ContactRequestsViewModel) {
+    val from = ConfirmFact(localizedString("mobile.contacts_chat_invite_fact_from"), "${unprovenInviter(ask.invite)}. ${unprovenWarning()}")
+    ConfirmSheet(
+        title = unprovenInviter(ask.invite),
+        facts = if (ask.accept) listOf(
+            from,
+            ConfirmFact(localizedString("mobile.contacts_chat_invite_fact_signs"), localizedString("mobile.contacts_chat_accept_signs_value")),
+        ) else listOf(
+            from,
+            ConfirmFact(localizedString("mobile.contacts_chat_invite_fact_effect"), localizedString("mobile.invite_decline_told")),
+            ConfirmFact(localizedString("mobile.contacts_chat_invite_fact_signs"), localizedString("mobile.contacts_chat_decline_signs_value")),
+        ),
+        confirmLabel = localizedString(if (ask.accept) "mobile.contacts_chat_accept" else "mobile.contacts_chat_decline"),
+        onConfirm = { viewModel.confirmUnproven() },
+        onDismiss = { viewModel.cancelUnproven() },
+        destructive = !ask.accept,
+        tagPrefix = if (ask.accept) ContactRequestTags.UNPROVEN_ACCEPT_PREFIX else ContactRequestTags.UNPROVEN_DECLINE_PREFIX,
+    )
 }
 
 @Composable

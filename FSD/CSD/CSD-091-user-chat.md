@@ -193,6 +193,12 @@ fields:
     example: "invited"
     renders: "ciris-server 0.5.218 (CIRISServer#706): a pair room opens BY INVITATION, and POST /v1/chat answers where the join stands. Anything but `open` replaces the transcript with a StateBlock that names who the room waits on — 'Waiting for {who} to accept' (`invited`, this side opened it), 'Joining the conversation with {who}' (`accepted`, or `awaiting_invitation` right after this person accepted), 'Waiting for {who} to start this conversation' (`awaiting_invitation`, the other side founds it) — with no composer and no transcript read, and the header says 'Not started yet' instead of '1 members'. Both people on the active roster is OPEN whatever `state` says (the 0.5.218 joiner's POST /v1/chat answers `awaiting_invitation` even once seated). No `state` (a 0.5.217 node) is OPEN, exactly as before. The phase is `ChatCommunity.pairPhase`, pure and pinned in `UserChatViewModelTest`"
     tag: chat_pair_waiting
+  - ceg: x_private:contact_request
+    use: display-only
+    type: "enum[sending,not_sent,not_known,waiting_for_them,open]"
+    example: "not_known"
+    renders: "a pair whose first open is out, did not leave or may not have, in the words the person's row on People says it in (CSD-005 `contact_request`, one value and one drawing; CIRISClient#646). Under the progress mark: 'Your request is being sent.'. In place of the refusal's own words: 'Your request hasn't been sent yet.' with the node's reason by its id, or 'Your request may not have reached {who} yet.' after no answer or an answer that could not be read, each with Try again. A refused invitation (`invitation_refused`) is the same line above the room. A pair the lists already say is open keeps the plain no-answer sentence"
+    tag: chat_refusal
   - ceg: x_private:unopened_detail
     use: display-only
     type: string
@@ -315,6 +321,29 @@ are what the gate reads, and §5 has its lines):
 | a message (`chat:*` attest, `scope: community`, `entered_at: community`) | **false** | a message typed in a room's composer, at that room's scope, does not widen. It widens when the row is placed at another scope than the surface it was entered on: sharing from Just me into a room, forwarding to another room | `confirm: if_widens`, `widens: by_scope`, and `by_scope` is read from where the row is entered (the table's `widens_when`): false here. The card and the pin agree | one step. Not a code gap |
 | Withdraw, Recant (`chat:*` withdraw / recant) | **false** | a way out takes one step unless the same press destroys the person's only copy (CC 4.5.13). It does not: the author's node KEEPS the body, on 0.5 and 0.6 (CIRISServer, 2026-12-02). The `withdraws` / `recants` composer row targets the original; only file rows are byte-cut | `confirm: false` | one step, from the message's menu, then a note that says what it did. Not a code gap |
 | Replace (`chat:*` supersede) | **true in the model**, until the arm exists | the body is kept (a `supersedes` composer row targets the original), and the same room at the same scope does not widen, so the reading could be one step. `by_scope_change` as a decidable arm comes after the cut (CIRISConstitution, 2026-12-02); until then the boolean stands | `confirm: true`, `widens: by_scope_change`, read by the boolean | one step: the gap `replace-unconfirmed`. Over-confirmed in the model for a replacement at the same scope until the arm exists |
+
+**An open belongs to the app, not to this screen (CIRISClient#646).** Leaving the chat,
+opening it again or opening another one used to cancel the `POST /v1/chat` that was out, and
+the node's work ended with the connection. Now the screen joins the one request the app holds
+for that person (`ContactOpens`; CSD-005 §2.1 has its rules and its log lines) and stops only
+its own waiting. A late answer updates what is known of that person and is never drawn in
+another room: the entry that asked is checked before anything is published
+(`UserChatViewModel.entryEpoch`). `request_retry` is Try again: under a pair's
+open that did not go it asks for the open again, and under a room's read that failed or was
+refused it reads the room again. It is not offered once the node said the person is out of
+the room. **Where the node keeps the request** (`contacts:connect-request`,
+0.7.7: pending (CIRISServer); CSD-005 §2.1) the open says `connect_request: true` and can answer
+202 with `community_id: null` and the `request`: there is no room yet. The waiting block then says
+the request's own line, with Try again and "Cancel this request" where the node still can, no
+composer, and the 15 s ask that a waiting room already has. An answer that can't be read, or one
+with neither a room nor a request, is "may not have reached".
+
+**A room can become a contact's chat while it is open.** A room from an invitation that was not
+proven (CSD-109) is an ordinary room with no name of theirs, until the node proves who invited;
+then the same room is the chat with that contact. A room entered by its id has its own row read
+again every sixth poll (30 s), and only its title follows. The other way round, where
+`POST /v1/chat` answers another room for the same person than the one on screen, the old room's
+messages and draft are let go before the new one is drawn.
 
 ### 2.3.1 The first open is the confirmed step (CC 4.5.13)
 
@@ -509,6 +538,8 @@ reads:
       # it never says invited or awaiting_invitation. Its transcript has no `accepts_attachments`.
       - "not room.v62 or (room.phase in [open, joining] and not room.attach)"
 writes:
+  # DELETE /v1/contacts/connect-requests/{request_id} (CSD-005 `cancel_request`): the node stops trying. No row.
+  cancel_request: {via: {verb: DELETE, path: "/v1/contacts/connect-requests/{request_id}"}, sends: [], row: null, confirm: false, observed_by: room}
   # A message typed in this room's composer, at this room's scope, does not widen, so it takes one
   # step (L6; the pinned table's `widens_when`): placed at the scope of the surface it is entered on.
   send: {via: {verb: POST, path: "/v1/chat/{community_id}/messages"}, sends: [draft, attached], row: {family: "chat:*", verb: attest, scope: community}, entered_at: community, confirm: false}
@@ -605,6 +636,16 @@ acts:
   # overlays list it under `auto:`.
   - {id: load, present: "room = idle", effect: [{ask: room}]}
   - {id: refresh, enabled: "room != pending", reason: mobile.chat_refresh_reason_loading, effect: [{ask: room}]}
+  # Try again, in the line that says the request did not leave or may not have, or that the room's read failed (CIRISClient#646).
+  - {id: request_retry, present: "room = failed or (room = ok and not room_gone and (room.refused or room.invite_refused or room.phase != open))", effect: [{ask: room}]}
+  # Cancel a request the node keeps, in the waiting block, while nothing of it has left. The model does not say that last part.
+  - id: request_cancel
+    present: joining
+    effect:
+      - issue: cancel_request
+        on_ok: [{ask: room}]
+        on_refused: [{ask: room}]
+        on_fail: [{ask: room}]
   # The open room reads itself again 5 s after its last answer while it is on screen (Eric, 2026-12-06). It is not a
   # control and no tag is drawn for it. NOTE: the model's `ask` drops the old answer, so as modelled a
   # read empties the transcript. The code keeps it across the quiet read, and a quiet read that fails
@@ -948,7 +989,7 @@ formal model (pinned in `packaging/model/`) and held to it by
   open_while: 'if \(draftBytes > MAX_MESSAGE_BYTES / 2\)'
 - id: pair-open-unconfirmed
   card: 'the first open of a pair room founds it and invites the contact (membership:{stage} attest, confirm true, CC 4.5.13): it is sent from a four-fact ConfirmSheet (what moves, where it goes, that it widens, the way back)'
-  code: 'People opens the chat, and so POST /v1/chat, on one tap when no invitation waits; no sheet'
+  code: 'People opens the chat, and so POST /v1/chat, on one tap when no invitation waits; an answered add and Try again send it too (CSD-005 add-sends-request); no sheet'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
   open_while: 'ContactPress\.OPEN_CHAT -> onOpenChat\(c\)'
 - id: pair-decline-confirmed
