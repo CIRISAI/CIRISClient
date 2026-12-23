@@ -152,6 +152,7 @@ RULES: tuple = (
     Rule("checkers and scripts of the checks job, the release and the harness", NONE, (
         "packaging/check_*.py", "packaging/gen_*.py", "packaging/vendor_*.py", "packaging/cards_bundle.py",
         "packaging/localization_bundle.py", "packaging/xcframework_key.py", "packaging/gates.sh",
+        "packaging/release_tools.py",
         "packaging/build_*_local.sh", "packaging/gradle_retry.sh", "packaging/run_with_watchdog.sh",
         "packaging/*_baseline.json", "packaging/server_routes_not_client.tsv", "packaging/person_words_*.tsv",
         "packaging/issue_refs_*.tsv",

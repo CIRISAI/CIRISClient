@@ -230,14 +230,14 @@ jobs:
           python3 -m pytest testing/test_driver_rules.py testing/test_gate_vendoring.py \
             testing/test_bringup.py testing/test_session_fixture.py \
             testing/test_flows.py testing/test_csd_state_tags.py \
-            testing/test_publish_ios_leg.py testing/test_harness_layering.py \
+            testing/test_publish_ios_leg.py testing/test_release_tools.py testing/test_harness_layering.py \
             testing/test_platform_host.py testing/test_harness_caller.py \
             testing/test_csd093_scan_variant.py testing/test_model_pin.py \
             testing/test_capture_parts.py testing/test_display_name_hook.py testing/test_harness_stills.py \
             testing/test_ux_variants_hook.py testing/test_flow_stills.py testing/test_cards_bundle.py \
             testing/test_ci_scope.py testing/test_test_mode_gate.py testing/test_call_wire.py \
             testing/test_journeys.py testing/test_gate_state_assertions.py \
-            testing/test_check_csd5_drafts.py -q
+            testing/test_check_csd5_drafts.py testing/test_marketing_media.py -q
           # The planted defects of the destination check (CIRISClient#641): the whole file is too slow for a runner,
           # and these are the ones that show the check can go red.
           python3 -m pytest testing/test_card_runner.py -k "PlantedDestinations or RouterQuestionAfterSetup" -q

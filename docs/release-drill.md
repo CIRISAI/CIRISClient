@@ -4,6 +4,9 @@ The steps of a client release in order, with the clock times of the last release
 (the desk is UTC−6). They are read from the tag, the publish run's jobs, the prebuilt release's asset, PyPI and
 the GitHub release. No judgements: the numbers are what happened.
 
+`packaging/release_tools.py` does steps 2, 6, 7 and 9 and the checks between them. How 0.7.1 went, step by step, is in
+`docs/handoff/2026-12-23.md`, section 7.
+
 ## The drill
 
 | # | Step | Where | Done when |
