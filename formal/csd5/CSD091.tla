@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 12292 distinct states with this model; TLC
+   The Python explorer reaches 29956 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -27,6 +27,8 @@ Set_send_result_none(s) == [s EXCEPT !.l_send_result = "none"]
 Set_send_result_refused(s) == [s EXCEPT !.l_send_result = "refused"]
 Set_unsent_false(s) == [s EXCEPT !.l_unsent = "false"]
 Set_unsent_true(s) == [s EXCEPT !.l_unsent = "true"]
+Set_waited_false(s) == [s EXCEPT !.l_waited = "false"]
+Set_waited_true(s) == [s EXCEPT !.l_waited = "true"]
 Set_write_refused_false(s) == [s EXCEPT !.l_write_refused = "false"]
 Set_write_refused_true(s) == [s EXCEPT !.l_write_refused = "true"]
 Drop_draft(s) == [s EXCEPT !.l_draft = "blank"]
@@ -46,6 +48,7 @@ Init == st \in {
          l_send_result |-> "none",
          l_revise_note |-> "false",
          l_revealing |-> "false",
+         l_waited |-> "false",
          r_room |-> "idle",
          c_room_refused |-> "-",
          c_room_phase |-> "-",
@@ -59,7 +62,7 @@ Init == st \in {
          sheet |-> "none"] :
         window0 \in {"compact", "wide"}}
 
-Answers_room == {a \in [refused : {"false", "true"}, phase : {"open", "invited", "joining", "awaiting"}, invite_refused : {"false", "true"}, any : {"false", "true"}, extras : {"false", "true"}, ops : {"false", "true"}, attach : {"false", "true"}, v62 : {"false", "true"}, gone : {"here", "left", "removed"}] : ((a.gone = "here") \/ (a.refused = "true")) /\ ((~(a.refused = "true")) \/ (((((a.phase = "open") /\ (~(a.invite_refused = "true"))) /\ (~(a.any = "true"))) /\ (~(a.ops = "true"))) /\ (~(a.attach = "true")))) /\ ((a.phase = "open") \/ (((~(a.any = "true")) /\ (~(a.ops = "true"))) /\ (~(a.attach = "true")))) /\ ((a.any = "true") \/ (~(a.ops = "true"))) /\ ((a.any = "true") \/ (~(a.extras = "true"))) /\ ((~(a.invite_refused = "true")) \/ ((a.v62 = "true") /\ (a.phase = "open"))) /\ ((~(a.v62 = "true")) \/ ((a.phase \in {"open", "joining"}) /\ (~(a.attach = "true"))))}
+Answers_room == {a \in [refused : {"false", "true"}, phase : {"open", "invited", "joining", "awaiting", "none", "getting", "not_known"}, invite_refused : {"false", "true"}, any : {"false", "true"}, extras : {"false", "true"}, ops : {"false", "true"}, attach : {"false", "true"}, v62 : {"false", "true"}, gone : {"here", "left", "removed"}] : ((a.gone = "here") \/ (a.refused = "true")) /\ ((~(a.refused = "true")) \/ (((((a.phase = "open") /\ (~(a.invite_refused = "true"))) /\ (~(a.any = "true"))) /\ (~(a.ops = "true"))) /\ (~(a.attach = "true")))) /\ ((a.phase = "open") \/ (((~(a.any = "true")) /\ (~(a.ops = "true"))) /\ (~(a.attach = "true")))) /\ ((a.any = "true") \/ (~(a.ops = "true"))) /\ ((a.any = "true") \/ (~(a.extras = "true"))) /\ ((~(a.invite_refused = "true")) \/ ((a.v62 = "true") /\ (a.phase = "open"))) /\ ((~(a.v62 = "true")) \/ ((a.phase # "awaiting") /\ (~(a.attach = "true"))))}
 
 Answer_room ==
     /\ st.r_room = "pending"
@@ -115,6 +118,24 @@ Press_request_retry ==
     /\ ((st.r_room = "failed") \/ (((st.r_room = "ok") /\ (~((st.r_room = "ok") /\ (st.c_room_gone # "here")))) /\ (((st.c_room_refused = "true") \/ (st.c_room_invite_refused = "true")) \/ (st.c_room_phase # "open"))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_room(st)}}
+
+Press_wait_passes ==
+    /\ st.sheet = "none"
+    /\ ((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase # "open")) /\ (~(st.l_waited = "true")))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_waited_true(st)}}
+
+Press_look_again ==
+    /\ st.sheet = "none"
+    /\ ((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase # "open")) /\ ((st.l_waited = "true") \/ (st.c_room_phase \in {"none", "getting", "not_known"})))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_room(Set_waited_false(st))}}
+
+Press_start ==
+    /\ st.sheet = "none"
+    /\ (((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "none"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
 
 Press_request_cancel ==
     /\ st.sheet = "none"
@@ -222,6 +243,9 @@ Next ==
     \/ Press_load
     \/ Press_refresh
     \/ Press_request_retry
+    \/ Press_wait_passes
+    \/ Press_look_again
+    \/ Press_start
     \/ Press_request_cancel
     \/ Press_room_poll
     \/ Press_send
