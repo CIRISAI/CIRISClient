@@ -204,9 +204,11 @@ A screen is decided by three kinds of input and nothing else (L8).
          only when it promotes the row's scope, and a card cannot say that yet,
          so the boolean stands (known over-confirmation; `CSD5.md` §4).
      A write that can be placed both where it widens and where it does not needs
-     a confirm that depends on the pick. The gate does not hold that yet: say so
-     in the card and raise it before adopting. The gate compares your `confirm:`
-     with the pinned cell and names the cell when they differ.
+     a confirm that depends on the pick. One boolean cannot say both, and the
+     gate refuses it (registry draft 6): declare two writes, one per placement,
+     each with its own `confirm:` (CSD-122's `issue_wide` and `issue_own` are the
+     worked example). The gate compares your `confirm:` with the pinned cell and
+     names the cell when they differ.
    - `in_flight: true` for a write that runs past its press (an upload, a join).
      It is then `pending`, and `done` or `failed`, and a guard may name it. Draw
      its progress with an instance `of:` the write, present only while it is
