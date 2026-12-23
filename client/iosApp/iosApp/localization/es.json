@@ -5001,7 +5001,7 @@
     "data_over_section": "Empezar de nuevo o borrar",
     "data_over_helper": "¿Usas este dispositivo tú mismo? Empieza de nuevo. ¿Se lo vas a dar a otra persona? Borra todo.",
     "data_start_over": "Empezar de nuevo",
-    "data_start_over_desc": "Borra tus datos de CIRIS en este dispositivo y ejecuta de nuevo la configuración inicial. Tu clave se conserva. Tus chats, grupos y contactos también desaparecen de este dispositivo. No se avisa a las personas que están en ellos, y lo que escriban ya no te llegará aquí. Para volver a hablar, agréguense de nuevo.",
+    "data_start_over_desc": "Borra tus datos de CIRIS en este dispositivo y ejecuta de nuevo la configuración inicial. Tu clave se conserva. Tus chats, grupos y contactos también desaparecen de este dispositivo. No se avisa a las personas que están en ellos, y lo que escriban ya no te llegará aquí. Para volver a hablar, pídeles que primero salgan del chat antiguo y luego agréguense de nuevo.",
     "data_start_over_confirm": "¿Empezar de nuevo en este dispositivo?",
     "data_start_over_fact_who": "Tus datos de CIRIS en este dispositivo.",
     "data_starting_over": "Empezando de nuevo…",

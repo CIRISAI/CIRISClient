@@ -5151,7 +5151,7 @@
     "data_over_section": "Start over or erase",
     "data_over_helper": "Using this device yourself? Start over. Giving it to someone else? Erase everything.",
     "data_start_over": "Start over",
-    "data_start_over_desc": "Erases your CIRIS data on this device and runs first-time setup again. Your key is kept. Your chats, groups and contacts are gone from this device too. The people in them aren't told, and what they write no longer reaches you here. To talk again, add each other again.",
+    "data_start_over_desc": "Erases your CIRIS data on this device and runs first-time setup again. Your key is kept. Your chats, groups and contacts are gone from this device too. The people in them aren't told, and what they write no longer reaches you here. To talk again, ask them to leave the old chat first, then add each other again.",
     "data_start_over_confirm": "Start over on this device?",
     "data_start_over_fact_who": "Your CIRIS data on this device.",
     "data_starting_over": "Starting over…",

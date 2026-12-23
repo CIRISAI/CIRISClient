@@ -5000,7 +5000,7 @@
     "data_over_section": "Baştan başla veya sil",
     "data_over_helper": "Bu cihazı kendiniz mi kullanıyorsunuz? Baştan başlayın. Başka birine mi veriyorsunuz? Her şeyi silin.",
     "data_start_over": "Baştan başla",
-    "data_start_over_desc": "Bu cihazdaki CIRIS verilerinizi siler ve ilk kurulumu yeniden çalıştırır. Anahtarınız korunur. Sohbetleriniz, gruplarınız ve kişileriniz de bu cihazdan silinir. İçlerindeki kişilere haber verilmez ve yazdıkları artık burada size ulaşmaz. Yeniden konuşmak için birbirinizi yeniden ekleyin.",
+    "data_start_over_desc": "Bu cihazdaki CIRIS verilerinizi siler ve ilk kurulumu yeniden çalıştırır. Anahtarınız korunur. Sohbetleriniz, gruplarınız ve kişileriniz de bu cihazdan silinir. İçlerindeki kişilere haber verilmez ve yazdıkları artık burada size ulaşmaz. Yeniden konuşmak için önce onlardan eski sohbetten ayrılmalarını isteyin, sonra birbirinizi yeniden ekleyin.",
     "data_start_over_confirm": "Bu cihazda baştan başlansın mı?",
     "data_start_over_fact_who": "Bu cihazdaki CIRIS verileriniz.",
     "data_starting_over": "Baştan başlanıyor…",

@@ -5001,7 +5001,7 @@
     "data_over_section": "Recommencer ou effacer",
     "data_over_helper": "Vous utilisez cet appareil vous-même ? Recommencez. Vous le donnez à quelqu'un d'autre ? Effacez tout.",
     "data_start_over": "Recommencer",
-    "data_start_over_desc": "Efface vos données CIRIS sur cet appareil et relance la configuration initiale. Votre clé est conservée. Vos chats, groupes et contacts disparaissent aussi de cet appareil. Les personnes qui s'y trouvent ne sont pas prévenues, et ce qu'elles écrivent ne vous parvient plus ici. Pour vous parler à nouveau, ajoutez-vous l'un l'autre une nouvelle fois.",
+    "data_start_over_desc": "Efface vos données CIRIS sur cet appareil et relance la configuration initiale. Votre clé est conservée. Vos chats, groupes et contacts disparaissent aussi de cet appareil. Les personnes qui s'y trouvent ne sont pas prévenues, et ce qu'elles écrivent ne vous parvient plus ici. Pour vous parler à nouveau, demandez-leur d'abord de quitter l'ancien chat, puis ajoutez-vous l'un l'autre une nouvelle fois.",
     "data_start_over_confirm": "Recommencer à zéro sur cet appareil ?",
     "data_start_over_fact_who": "Vos données CIRIS sur cet appareil.",
     "data_starting_over": "Recommencement…",

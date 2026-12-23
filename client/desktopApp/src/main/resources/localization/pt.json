@@ -4997,7 +4997,7 @@
     "data_over_section": "Começar de novo ou apagar",
     "data_over_helper": "Vai usar este dispositivo você mesmo? Comece de novo. Vai dar a outra pessoa? Apague tudo.",
     "data_start_over": "Começar de novo",
-    "data_start_over_desc": "Apaga seus dados do CIRIS neste dispositivo e executa a configuração inicial novamente. Sua chave é mantida. Suas conversas, grupos e contatos também somem deste dispositivo. As pessoas que estão neles não são avisadas, e o que elas escreverem não chega mais a você aqui. Para voltar a conversar, adicionem um ao outro novamente.",
+    "data_start_over_desc": "Apaga seus dados do CIRIS neste dispositivo e executa a configuração inicial novamente. Sua chave é mantida. Suas conversas, grupos e contatos também somem deste dispositivo. As pessoas que estão neles não são avisadas, e o que elas escreverem não chega mais a você aqui. Para voltar a conversar, peça que elas saiam primeiro da conversa antiga e depois adicionem um ao outro novamente.",
     "data_start_over_confirm": "Recomeçar neste dispositivo?",
     "data_start_over_fact_who": "Seus dados do CIRIS neste dispositivo.",
     "data_starting_over": "Recomeçando…",
