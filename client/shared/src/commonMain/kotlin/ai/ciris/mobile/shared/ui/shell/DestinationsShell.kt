@@ -505,11 +505,13 @@ internal fun DestinationPage(
     entry: ShellEntry?,
     hasAgent: Boolean,
     onOpen: (Screen) -> Unit,
+    /** This device's own setting, under its rows on More › this device: the router switch (CSD-150). */
+    deviceSetting: @Composable () -> Unit = {},
 ) {
     if (entry != null) {
         SurfaceList(
             entry.cards(hasAgent), tag = "screen_${destination.id}_${entry.id}", onOpen = { onOpen(surfaceToScreen(it)) },
-            footer = if (entry == ShellEntry.MORE_DEVICE) ({ AppVersionLine() }) else null,
+            footer = if (entry == ShellEntry.MORE_DEVICE) ({ deviceSetting(); AppVersionLine() }) else null,
         )
         return
     }

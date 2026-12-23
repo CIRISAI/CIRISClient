@@ -11,6 +11,12 @@
 # changes a card. An answer sequence (`claim: [failed, done]`) is the node's answers to that member in order; an item
 # that is a mapping is an answer that carries those values (`{kind: resting}`); every listed answer must happen.
 
+# AFTER THE LAST STEP. Where this device's node says to ask (a desktop, ciris-server 0.7.7 and later), setup puts one
+# question once Apply has ended, before the app opens (CSD-150). It is on no plan here: the node decides whether it is
+# drawn, and a run ends at Apply's Open (`auto_open`), which the engine takes as the app having left the page. What
+# waits for the shell after that answers it "Not now": `run_flows.sign_in` and the host's `shell.place`
+# (`session_fixture.answer_router_question`). No run ever presses "Allow".
+
 journey: first_run
 
 # The members CSD/5 has no word for yet, per card.

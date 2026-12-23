@@ -25,6 +25,9 @@ internal class SetupRig(
     signInAlwaysRequired: Boolean = false,
     itemTimeoutMs: Long = 5_000,
     val node: RecordingSetupNode = RecordingSetupNode(),
+    /** The router question's read and write (CSD-150); null is a build that cannot make them. */
+    readRouter: (suspend () -> ai.ciris.mobile.shared.models.PortMapping)? = null,
+    writeRouter: (suspend (Boolean) -> ai.ciris.mobile.shared.models.PortMapping)? = null,
 ) : AutoCloseable {
     val options = RecordingOptions(SetupOptions.fromBody(Json.parseToJsonElement(OPTIONS)))
     val join = RecordingAddDevice()
@@ -64,6 +67,8 @@ internal class SetupRig(
                 CommunicationAdapter("home_assistant", "Home Assistant", "Your home", enabled_by_default = true),
             )
         },
+        portMapping = readRouter,
+        putPortMapping = writeRouter,
     )
 
     init {

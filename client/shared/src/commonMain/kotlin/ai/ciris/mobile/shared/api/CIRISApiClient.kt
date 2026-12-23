@@ -17630,6 +17630,28 @@ class CIRISApiClient internal constructor(
     }
     // ===== end: Data (CSD-039) erasure and receipts =====
 
+    // ─── The router switch (CSD-150) ─────────────────────────────────────────
+
+    /** `GET {nodeUrl}/v1/self/network/port-mapping`, the owner's: see [ai.ciris.mobile.shared.models.PortMapping]. */
+    suspend fun getPortMapping(nodeUrl: String): ai.ciris.mobile.shared.models.PortMapping {
+        val url = "$nodeUrl/v1/self/network/port-mapping"
+        val raw = communityCall("getPortMapping", url) { it.get(url) { authHeader()?.let { h -> header("Authorization", h) } } }
+        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.PortMapping.serializer(), raw)
+    }
+
+    /** `PUT {nodeUrl}/v1/self/network/port-mapping {"enabled"}`: stores the owner's answer, and answers as the read does. */
+    suspend fun putPortMapping(enabled: Boolean, nodeUrl: String): ai.ciris.mobile.shared.models.PortMapping {
+        val url = "$nodeUrl/v1/self/network/port-mapping"
+        val raw = communityCall("putPortMapping", url) {
+            it.put(url) {
+                authHeader()?.let { h -> header("Authorization", h) }
+                contentType(ContentType.Application.Json)
+                setBody("{\"enabled\":$enabled}")
+            }
+        }
+        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.PortMapping.serializer(), raw)
+    }
+
     // ─── Communities and affiliations (CSD-102, CSD-103) ─────────────────────
     //
     // CIRISServer `src/communities.rs` (0.5.216): N-member rooms at the

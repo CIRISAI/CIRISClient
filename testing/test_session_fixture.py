@@ -78,3 +78,51 @@ def test_a_refused_sign_in_says_which_side_was_wrong(monkeypatch):
     with pytest.raises(sf.SessionUnavailable) as e:
         sf.log_in(w, "qaadmin", "QaAdmin!2345", timeout=10)
     assert "has an owner, and these are not its credentials" in str(e.value)
+
+
+class _AskingApp:
+    """An app whose setup has ended and which asks about the router before it opens (CSD-150), or does not ask."""
+
+    def __init__(self, asks: bool):
+        self.asks, self.clicks = asks, []
+
+    def screen(self):
+        return "Setup" if self.asks else "CommunityChats"
+
+    def state(self):
+        return {"screen": self.screen(), "destination": "" if self.asks else "chats"}
+
+    def tags(self):
+        return {"btn_direct_connect_not_now", "btn_direct_connect_allow"} if self.asks else {"screen_community_chats"}
+
+    def click(self, tag):
+        self.clicks.append(tag)
+        self.asks = False
+
+
+def test_the_router_question_is_answered_not_now_and_nothing_else_is_pressed():
+    app = _AskingApp(asks=True)
+    assert sf.answer_router_question(app)
+    assert app.clicks == ["btn_direct_connect_not_now"]
+    assert not sf.answer_router_question(app), "once it is answered there is nothing to press"
+    assert app.clicks == ["btn_direct_connect_not_now"]
+
+
+def test_a_journey_waiting_for_the_shell_answers_it():
+    from testing.gate.host_adapters import _Shell
+
+    app = _AskingApp(asks=True)
+    assert _Shell.place("desktop", app)["screen"] == "Setup"
+    assert app.clicks == ["btn_direct_connect_not_now"]
+    assert _Shell.place("desktop", app)["destination"] == "chats"
+
+
+def test_signing_in_goes_past_it(monkeypatch):
+    from ciris_harness import first_run
+    from testing.gate import run_flows
+
+    monkeypatch.setattr(first_run, "establish", lambda *a, **k: None)
+    monkeypatch.setattr(run_flows.time, "sleep", lambda s: None)
+    app = _AskingApp(asks=True)
+    assert run_flows.sign_in(app, "u", "p") == "CommunityChats"
+    assert app.clicks == ["btn_direct_connect_not_now"]

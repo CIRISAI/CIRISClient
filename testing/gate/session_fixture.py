@@ -63,6 +63,23 @@ def log_in(drv: TestAutomationServer, username: str, password: str,
     raise SessionUnavailable(f"still on Login after {timeout:.0f}s{_why_login_failed(drv)}")
 
 
+#: Setup's last question (CSD-150), put after Apply where this device's node says to ask (a desktop, ciris-server 0.7.7
+#: and later). It is on no plan, because the node decides whether it is drawn: a run answers it when it sees it.
+ROUTER_NOT_NOW = "btn_direct_connect_not_now"
+
+
+def answer_router_question(drv) -> bool:
+    """Press "Not now" if setup is asking about the router. True when it was pressed. Never "Allow": a run must not ask
+    anybody's router for a port."""
+    try:
+        if ROUTER_NOT_NOW not in drv.tags():
+            return False
+        drv.click(ROUTER_NOT_NOW)
+    except Exception:  # noqa: BLE001 — the app may leave between the look and the press; the caller looks again
+        return False
+    return True
+
+
 def _node_setup_required(node_url: str) -> bool | None:
     """The NODE's own first-run predicate (`GET /v1/setup/status`), or None
     when it cannot be read. Best effort: this is a diagnosis, never a gate."""

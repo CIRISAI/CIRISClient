@@ -432,9 +432,9 @@ this client does not know reads as the generic one ("Couldn't connect to {person
   no network advice.
 - **Advice is about the side that blocks.** This network is symmetric or port-restricted:
   "Try a different network, for example Wi-Fi instead of mobile data." Only theirs: "The
-  network of {person} blocks direct calls", with nothing to press. The open-a-port
-  wizard is 0.6 work (`/v1/self/network/port-mapping` is refactor-cut), so the LTS
-  never offers it. A held router mapping is said only when `router_mapping` is
+  network of {person} blocks direct calls", with nothing to press. The router
+  switch is a setting on This device (CSD-150, `/v1/self/network/port-mapping`), and a
+  call never offers it. A held router mapping is said only when `router_mapping` is
   `held_*`, which is always `not_tried` on the LTS.
 - `nat_undetermined` says plainly that this network's type couldn't be fully
   determined; `both_nats_random` says at once that a direct call isn't possible
