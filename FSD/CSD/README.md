@@ -32,7 +32,7 @@ reads is not stored (`FSD/CSD5.md` §7.4), and `check_csd5.py` prints both count
 **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**82 of 106 cards are modelled**, with **1802 cases, 285 covered**.
+**82 of 106 cards are modelled**, with **1808 cases, 291 covered**.
 
 `draft` in the CSD/5 column is a whole-card draft: the card's screen is not built, so the gate
 cannot read it (the gate's tie to the code is the tags the Kotlin draws), and its three blocks
@@ -45,7 +45,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-002](CSD-002-environment-card.md) | Environment graph (what this circle has, wants and can lend) | `building` | yes | 2,508 | 14 | 0 | **24** | none yet |
 | [CSD-003](CSD-003-constitutional-card.md) | Constitutional card — is the halt authority armed, and who holds it | `building` | yes | 2,802 | 14 | 0 | **2** | none yet |
 | [CSD-004](CSD-004-capacity-attestations.md) | Federation capacity attestations (Health & Reputation) | `building` | yes | 8 | 2 | 0 | **11** | none yet |
-| [CSD-005](CSD-005-people.md) | People (the Contacts surface, rebuilt on the primitives) | `testable` | yes | 858,688 | 35 | 24 | **8** | `testing/flows/csd-005-people.yaml` |
+| [CSD-005](CSD-005-people.md) | People (the Contacts surface, rebuilt on the primitives) | `testable` | yes | 858,688 | 38 | 27 | **8** | `testing/flows/csd-005-people.yaml` |
 | [CSD-006](CSD-006-receipt.md) | The receipt (the template every CEG item asserts) | `testable` | yes | 5 | 2 | 0 | **3** | `testing/flows/csd-006-receipt.yaml` |
 | [CSD-007](CSD-007-files.md) | Files (the drive plane) | `building` | yes | 978,653 | 20 | 6 | **8** | `testing/flows/drafts/csd-007-files.yaml` |
 | [CSD-008](CSD-008-notes-to-self.md) | Notes to self (the chat of one, in Just me › Chats) | `testable` | yes | 1,636 | 41 | 41 | — | `testing/flows/csd-008-notes-to-self.yaml` |
@@ -107,7 +107,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-087](CSD-087-verify-agent.md) | Verify an agent build (the surface shipped ahead of its API) | `building` | yes | 12 | 6 | 0 | **10** | `testing/flows/drafts/csd-087-verify-agent.yaml` |
 | [CSD-088](CSD-088-first-run.md) | First run (the wizard's order, and what every choice gives and costs) | `sketched` | yes | 1 | 0 | 0 | **1** | none yet |
 | [CSD-090](CSD-090-duty-conferral.md) | Duty Conferral (two holders hand someone the authority to moderate) | `building` | — | — | — | — | **1** | `testing/flows/drafts/csd-090-duty-conferral.yaml` |
-| [CSD-091](CSD-091-user-chat.md) | User chat (one room, two people, every message an attestation) | `building` | yes | 12,292 | 20 | 10 | **13** | `testing/flows/drafts/csd-091-user-chat.yaml` |
+| [CSD-091](CSD-091-user-chat.md) | User chat (one room, two people, every message an attestation) | `building` | yes | 12,292 | 23 | 13 | **13** | `testing/flows/drafts/csd-091-user-chat.yaml` |
 | [CSD-092](CSD-092-share-contact-code.md) | Share my contact code (a card on People) | `testable` | yes | 160,216 | 34 | 0 | **11** | `testing/flows/csd-092-share-contact-code.yaml` |
 | [CSD-093](CSD-093-show-approval-code.md) | Add this device to an existing CIRIS ID (the new device, first run) | `building` | yes | 26,392 | 25 | 10 | **2** | `testing/flows/drafts/csd-093-add-this-device.yaml` |
 | [CSD-094](CSD-094-approve-new-device.md) | Approve a new device (the device you already have) | `building` | yes | 263 | 38 | 38 | **1** | `testing/flows/drafts/csd-094-approve-new-device.yaml` |

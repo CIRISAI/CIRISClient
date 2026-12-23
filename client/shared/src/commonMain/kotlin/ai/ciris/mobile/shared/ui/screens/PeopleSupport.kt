@@ -92,6 +92,8 @@ object PeopleTags {
     /** Where the request to this person stands, and its Try again (CIRISClient#646). */
     fun request(keyId: String) = "txt_contacts_request.$keyId"
     fun requestRetry(keyId: String) = "btn_contacts_request_retry.$keyId"
+    /** Cancel a request the node keeps, while nothing of it has left. */
+    fun requestCancel(keyId: String) = "btn_contacts_request_cancel.$keyId"
     fun pick(keyId: String) = "btn_contacts_pick_$keyId"
     fun ineligible(keyId: String) = "contacts_chat_ineligible_$keyId"
     /** The hamburger; `ItemRow` derives it from the receipt id, which is the key id. */

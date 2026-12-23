@@ -4088,6 +4088,8 @@ mobile.remote_node_timeout	client	client	literal	-	-	-	-
 mobile.remote_node_title	client	client	literal	-	229	differs:3	-
 mobile.remote_node_unreachable	client	client	literal	-	-	-	-
 mobile.remote_node_view	client	client	dynamic	-	-	-	-
+mobile.request_declined	client	client	literal	-	-	-	-
+mobile.request_declined_unnamed	client	client	literal	-	-	-	-
 mobile.request_not_known	client	client	literal	-	-	-	-
 mobile.request_not_known_unnamed	client	client	literal	-	-	-	-
 mobile.request_not_sent	client	client	literal	-	-	-	-

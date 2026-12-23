@@ -331,8 +331,9 @@ data class StartChatRequest(
  */
 @Serializable
 data class ChatCommunity(
+    /** Blank only on a 202 from a node that keeps requests: no room yet, and [request] is what to follow. */
     @SerialName("community_id")
-    val communityId: String,
+    val communityId: String = "",
     @SerialName("community_name")
     val communityName: String = "",
     @SerialName("member_key_ids")
@@ -363,6 +364,8 @@ data class ChatCommunity(
      */
     @SerialName("invitation_refused")
     val invitationRefused: InvitationRefused? = null,
+    /** The request the node keeps for this person (`contacts:connect-request`); null where both are already in the chat. */
+    val request: ai.ciris.mobile.shared.models.federation.ConnectRequest? = null,
 ) {
     companion object {
         const val STATE_OPEN = "open"

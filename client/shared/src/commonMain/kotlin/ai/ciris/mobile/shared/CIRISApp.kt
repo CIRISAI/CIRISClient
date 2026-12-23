@@ -1537,8 +1537,15 @@ fun CIRISApp(
     // chat and the chat itself ask through it, so leaving or reopening a chat never ends a request that is out.
     val contactOpens: ai.ciris.mobile.shared.viewmodels.ContactOpens = viewModel {
         ai.ciris.mobile.shared.viewmodels.ContactOpens(
+            nodeKeeps = { capsNow.value.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CONTACTS_CONNECT_REQUEST) },
+            kept = ai.ciris.mobile.shared.api.ClientConnectRequestsApi(apiClient),
             invitedBy = { node, contact, room -> apiClient.listMyInvites(node).waitsFrom(contact, room) },
-        ) { node, contact, requestId -> apiClient.startChat(contact, nodeUrl = node, requestId = requestId) }
+        ) { node, contact, requestId ->
+            apiClient.startChat(
+                contact, nodeUrl = node, requestId = requestId,
+                connectRequest = capsNow.value.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CONTACTS_CONNECT_REQUEST),
+            )
+        }
     }
     // Sign-out and another node end what is out and forget it.
     LaunchedEffect(currentAccessToken, isHAAddonMode) {

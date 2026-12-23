@@ -1,11 +1,13 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.api.ConnectRequestsApi
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.chat.ChatCommunity
 import ai.ciris.mobile.shared.models.chat.PairPhase
 import ai.ciris.mobile.shared.models.chat.pairPhase
 import ai.ciris.mobile.shared.models.chat.pairRooms
 import ai.ciris.mobile.shared.models.chat.unprovenPairRooms
+import ai.ciris.mobile.shared.models.federation.ConnectRequest
 import ai.ciris.mobile.shared.models.federation.Contact
 import ai.ciris.mobile.shared.models.federation.InviteInbox
 import ai.ciris.mobile.shared.platform.PlatformLogger
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import kotlin.random.Random
 import kotlin.time.TimeSource
@@ -39,14 +42,17 @@ enum class RequestStage {
     /** The node took it; the room waits on someone ([ChatRequestState.phase] says whom). */
     WAITING_FOR_THEM,
 
+    /** They said no. Only a node that keeps requests says so. */
+    DECLINED,
+
     /** The conversation is there. Nothing is drawn. */
     OPEN,
 }
 
 /**
  * The one value the contact's row, the add's line and the chat draw a request from (CSD-005, CSD-091; drawn by
- * `ui/components/ContactRequestLine.kt`). It is held in memory only. A node that reports stages of its own
- * (0.7.7: pending (CIRISServer)) is to feed this type, not a second one.
+ * `ui/components/ContactRequestLine.kt`). It is held in memory only. A node that keeps requests (0.7.7: pending
+ * (CIRISServer)) feeds the same type from its own stages ([ofNode]), and then [nodeRequestId] is set.
  */
 data class ChatRequestState(
     val stage: RequestStage,
@@ -56,7 +62,41 @@ data class ChatRequestState(
     val phase: PairPhase = PairPhase.OPEN,
     /** The derived id of the pair's room where it is known: a 0.5 invitation names only that. */
     val roomId: String? = null,
-)
+    /** The node keeps this request and goes on by itself: Try now and Cancel name it by this. */
+    val nodeRequestId: String? = null,
+    /** The node's own word for where it is: several of them are one [stage] here, and the log names each. */
+    val nodeStage: String? = null,
+    /** The node is waiting before it tries again. */
+    val nextTryAt: String? = null,
+) {
+    /** Can asking again now help? */
+    val canRetry: Boolean
+        get() = stage == RequestStage.NOT_SENT || stage == RequestStage.NOT_KNOWN ||
+            (stage == RequestStage.SENDING && nodeRequestId != null && nextTryAt != null)
+
+    /** While nothing has left. An invitation a mail node already has cannot be called back, so none is offered then. */
+    val canCancel: Boolean
+        get() = nodeRequestId != null && (stage == RequestStage.SENDING || stage == RequestStage.NOT_SENT)
+
+    companion object {
+        /** The node's own stage as this app says it, or null for a word this app does not know: then nothing changes. */
+        fun ofNode(r: ConnectRequest): ChatRequestState? {
+            val stage = when (r.stage) {
+                "preparing", "finding_keys", "sending" -> RequestStage.SENDING
+                "held_for_them", "delivered" -> RequestStage.WAITING_FOR_THEM
+                "accepted" -> RequestStage.OPEN
+                "declined" -> RequestStage.DECLINED
+                "stopped" -> RequestStage.NOT_SENT
+                else -> return null
+            }
+            return ChatRequestState(
+                stage, r.requestId, r.reasonId,
+                phase = if (stage == RequestStage.WAITING_FOR_THEM) PairPhase.WAITING_FOR_THEM else PairPhase.OPEN,
+                roomId = r.communityId, nodeRequestId = r.requestId, nodeStage = r.stage, nextTryAt = r.nextTryAt,
+            )
+        }
+    }
+}
 
 /** Why a request is asked. */
 enum class OpenWhy(
@@ -131,8 +171,13 @@ fun Contact.conversationKnownOpen(): Boolean = chatStarted == true && mutual != 
  * open room is the caller's own check (`UserChatViewModel.entryEpoch`). [clear] (sign-out, another node) ends all.
  */
 class ContactOpens(
-    /** The node keeps requests and proves who sent an invitation: then no open goes out while the invitations are unread. */
-    private val failClosed: () -> Boolean = { false },
+    /**
+     * The node names `contacts:connect-request`: it keeps requests, and it proves who sent an invitation, so no open goes
+     * out while the invitations are unread. Asked each time; never a version.
+     */
+    val nodeKeeps: () -> Boolean = { false },
+    /** The requests the node keeps; read only where [nodeKeeps]. */
+    private val kept: ConnectRequestsApi? = null,
     private val invitedBy: suspend (node: String, contactKeyId: String, roomId: String?) -> WaitingInvite = { _, _, _ -> WaitingInvite.NONE },
     private val post: suspend (node: String, contactKeyId: String, requestId: String) -> ChatCommunity,
 ) : ViewModel() {
@@ -206,8 +251,8 @@ class ContactOpens(
 
     private suspend fun ask(key: Key, id: String, why: OpenWhy, roomId: String?, asked: Long): OpenOutcome {
         val before = _states.value[key]
-        // Once the node said the request went, a later call that fails does not unsay it.
-        val went = before?.stage == RequestStage.WAITING_FOR_THEM || before?.stage == RequestStage.OPEN
+        // Once the node said the request went, or that it keeps it, a later call that fails does not unsay it.
+        val went = before?.stage == RequestStage.WAITING_FOR_THEM || before?.stage == RequestStage.OPEN || before?.nodeRequestId != null
         val room = roomId?.takeIf { it.isNotBlank() } ?: before?.roomId
         fun put(state: ChatRequestState?) {
             if (asked != session) return
@@ -224,7 +269,7 @@ class ContactOpens(
                 // A node with no inbox route (a bare 404) holds no invitations.
                 e is NodeRefusal && e.statusCode == 404 && e.reasonId == null -> WaitingInvite.NONE
                 // The person pressed "open this chat" on a node that proves nobody: as it always was.
-                !why.unopened && !failClosed() -> WaitingInvite.NONE
+                !why.unopened && !nodeKeeps() -> WaitingInvite.NONE
                 else -> {
                     logRequest(id, "not asked why=${why.word}: the invitations could not be read (${e::class.simpleName})")
                     put(before ?: ChatRequestState(RequestStage.NOT_SENT, id, roomId = room))
@@ -281,11 +326,82 @@ class ContactOpens(
      */
     fun onAppForeground() {
         _states.value.filter { (key, s) ->
-            (s.stage == RequestStage.NOT_SENT || s.stage == RequestStage.NOT_KNOWN) && key !in running
+            // One the node keeps goes on by itself.
+            s.nodeRequestId == null && (s.stage == RequestStage.NOT_SENT || s.stage == RequestStage.NOT_KNOWN) && key !in running
         }.forEach { (key, s) ->
             val id = newRequestId()
             logRequest(id, "asked again on return after=${s.requestId}")
             start(key.node, key.contactKeyId, OpenWhy.RETURN, s.roomId, id)
+        }
+    }
+
+    /**
+     * Take what the node says of a request it keeps. A request of this app that is out is newer than any list, and an
+     * open conversation stays open.
+     */
+    private fun take(node: String, r: ConnectRequest) {
+        if (r.direction == IN || r.keyId.isBlank()) return
+        val key = Key(node, r.keyId)
+        val now = ChatRequestState.ofNode(r) ?: return
+        val before = _states.value[key]
+        if (key in running || before?.stage == RequestStage.OPEN) return
+        if (before?.nodeRequestId != r.requestId || before.nodeStage != r.stage || before.reasonId != now.reasonId) {
+            logRequest(
+                r.requestId,
+                "the node says stage=${r.stage} reason_id=${r.reasonId ?: "none"} tries=${r.tries} " +
+                    "waits_on=${r.waitsOn.joinToString(",") { "${it.who}:${it.answer}" }.ifEmpty { "none" }}",
+            )
+        }
+        _states.update { it + (key to now) }
+    }
+
+    /** An add answered with the request it started. */
+    fun follow(node: String, request: ConnectRequest) = take(node, request)
+
+    /**
+     * Read the requests the node keeps, beside the contact rows and on their schedule: it has no poll of its own. A read
+     * that fails changes nothing. One that is gone from the list has ended.
+     */
+    suspend fun readKept(node: String) {
+        val api = kept ?: return
+        if (!nodeKeeps()) return
+        val asked = session
+        val list = try { api.list(node) } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            PlatformLogger.w("ContactRequest", "the kept requests were not read: ${(e as? NodeRefusal)?.reasonId ?: e::class.simpleName}")
+            return
+        }
+        if (asked != session) return
+        val out = list.filter { it.direction != IN && it.keyId.isNotBlank() }
+            .groupBy { it.keyId }.mapNotNull { (_, all) -> all.maxByOrNull { it.startedAt ?: it.since.orEmpty() } }
+        val listed = out.mapTo(mutableSetOf()) { it.keyId }
+        _states.update { all -> all.filterNot { (k, s) -> k.node == node && s.nodeRequestId != null && k !in running && k.contactKeyId !in listed } }
+        out.forEach { take(node, it) }
+    }
+
+    /** "Try again": the node's own request is tried now; one it does not keep is asked again. */
+    fun tryAgain(node: String, contactKeyId: String, why: OpenWhy, roomId: String? = null) {
+        val id = _states.value[Key(node, contactKeyId)]?.nodeRequestId
+        val api = kept
+        if (id == null || api == null) { start(node, contactKeyId, why, roomId); return }
+        act(node, id, "try now") { api.tryNow(node, id) }
+    }
+
+    /** Cancel a request the node keeps ([ChatRequestState.canCancel]). The node's list says what became of it. */
+    fun cancel(node: String, contactKeyId: String) {
+        val id = _states.value[Key(node, contactKeyId)]?.nodeRequestId ?: return
+        val api = kept ?: return
+        act(node, id, "cancel") { api.cancel(node, id) }
+    }
+
+    private fun act(node: String, id: String, what: String, block: suspend () -> Unit) {
+        logRequest(id, "$what pressed")
+        viewModelScope.launch {
+            try { block() } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                logRequest(id, "$what failed: ${(e as? NodeRefusal)?.reasonId ?: e::class.simpleName}")
+            }
+            readKept(node)
         }
     }
 
@@ -322,6 +438,9 @@ class ContactOpens(
         /** The node's `invitation_refused` with no reason id is read as this one (CSD-091 section 2.4). */
         const val NO_BINDING_KEY = "membership.invitee_has_no_binding_key"
 
+        /** The other direction: an invitation, which is read as one and never as a request of this person's. */
+        private const val IN = "in"
+
         /** What the node's answer says about the request. */
         fun stateOf(made: ChatCommunity, requestId: String, roomId: String? = null): ChatRequestState {
             val phase = made.pairPhase()
@@ -329,6 +448,9 @@ class ContactOpens(
             made.invitationRefused?.let {
                 return ChatRequestState(RequestStage.NOT_SENT, requestId, it.reasonId ?: NO_BINDING_KEY, roomId = room)
             }
+            // A node that keeps the request says where it stands.
+            made.request?.let { ChatRequestState.ofNode(it) }?.let { return it.copy(roomId = room) }
+            if (made.communityId.isBlank()) return ChatRequestState(RequestStage.SENDING, requestId, nodeRequestId = made.request?.requestId)
             // A 0.6 opener's answer has no `state` and names only this person. In the answer that FOUNDED the room the
             // invitation has just left, so it waits on them; in any later one the node does not say who joined.
             val justInvited = made.state == null && made.freshlyCreated && made.memberKeyIds.distinct().size == 1

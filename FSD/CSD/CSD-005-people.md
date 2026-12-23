@@ -177,9 +177,9 @@ fields:
     tag: "contacts_reach_*"
   - ceg: x_private:contact_request
     use: display-only
-    type: "enum[sending,not_sent,not_known,waiting_for_them,open]"
+    type: "enum[sending,not_sent,not_known,waiting_for_them,declined,open]"
     example: "not_known"
-    renders: "under a contact's name, where the request to them stands as far as this device was told since the app opened (CIRISClient#646; `ContactOpens`, in memory, the same value and the same words the chat draws, `ContactRequestLine.kt`): 'Your request is being sent.'; 'Your request hasn't been sent yet.' and the node's reason by its id, when it gave one; 'Your request may not have reached {who} yet.' after no answer, or an answer that could not be read; 'Waiting for {who} to accept', 'Opening the conversation with {who}' or 'Waiting for {who} to start it' while the room waits; nothing once it is open. It never says delivered. `not_sent` and `not_known` have Try again. Not drawn on a row whose own invitation waits, nor 'waiting' on a row that says they added this person back (`mutual`). While it is drawn, `reach` is not"
+    renders: "under a contact's name, where the request to them stands as far as this device was told since the app opened (CIRISClient#646; `ContactOpens`, in memory, the same value and the same words the chat draws, `ContactRequestLine.kt`): 'Your request is being sent.'; 'Your request hasn't been sent yet.' and the node's reason by its id, when it gave one; 'Your request may not have reached {who} yet.' after no answer, or an answer that could not be read; 'Waiting for {who} to accept', 'Opening the conversation with {who}' or 'Waiting for {who} to start it' while the room waits; '{who} declined your request.' where a node that keeps requests says so; nothing once it is open. It never says delivered. `not_sent` and `not_known` have Try again. Not drawn on a row whose own invitation waits, nor 'waiting' on a row that says they added this person back (`mutual`). While it is drawn, `reach` is not"
     tag: "txt_contacts_request.*"
   - ceg: x_private:contact_stale
     use: display-only
@@ -341,9 +341,23 @@ nothing. It waits 90 s, longer than the 30 s a node may itself wait inside that 
 back to the app asks once more for each request that did not leave or may not have, never in a
 loop and never while one is out. Sign-out and another node end and forget all of them. Each
 attempt has one request id, eight characters, in this app's log lines and in the header
-`x-ciris-request-id` on `POST /v1/contacts` and `POST /v1/chat`. **0.7.7: pending
-(CIRISServer):** the node keeps the request itself, answers at once and reports its stage; those
-stages are to feed the same line. Not in the model as a value of its own: it is one of the small
+`x-ciris-request-id` on `POST /v1/contacts` and `POST /v1/chat`. **Where the
+node keeps the request itself** (the feature `contacts:connect-request`; 0.7.7: pending
+(CIRISServer)), and only there, the add and the open say `connect_request: true`, and the node
+carries on after the screen, the app or this device closes. The add then asks by itself: its answer
+carries the `request`, no second call goes out, and an invitation from that person that was proven
+is accepted by the add (the node's rule for both routes, with or without the member). Where each
+request stands is `GET /v1/contacts/connect-requests` `{requests, total}`, read with the contact
+rows (on opening, on Refresh and on the 10 s read; no poll of its own), and it feeds the same line:
+`preparing`, `finding_keys` and `sending` are "being sent"; `held_for_them` (a mail node has it or
+has passed it on) and `delivered` are "Waiting for {who} to accept"; `accepted` draws nothing;
+`declined` and `stopped` ("hasn't been sent yet") have their own. A `reason_id` (`connect.*`) adds
+the bundle's sentence for it, and nothing where the bundle has none. Only `direction: out` is read:
+an `in` entry is an invitation. Try again is then the node's own (`POST …/{request_id}/try`), also
+offered while it waits for its next try, and "Cancel this request" (`DELETE …/{request_id}`) is
+offered until something has left: what a mail node already has cannot be called back. A stage this
+app does not know changes nothing. The log has each stage with its reason and what each node
+answered. Not in the model as a value of its own: it is one of the small
 lines a row can carry (`flagged`), and its Try again is the unconfirmed first open (gap
 `add-sends-request`), so it is drafted and not gated.
 
@@ -558,6 +572,9 @@ writes:
   # At the room's scope, a community: src/rooms.rs:4697-4698 `pr::decline_invitation(.., GroupKind::Community, ..)`,
   # and src/membership_invites.rs:151 answers `group_kind: "community"` (CIRISServer 775fd259).
   # Shows afterwards as no invitation waiting in the inbox the press reads again.
+  # DELETE /v1/contacts/connect-requests/{request_id}: the node stops trying. A record of this node's own, no row; offered
+  # only while nothing has left. 0.7.7: pending (CIRISServer), behind the feature `contacts:connect-request`.
+  cancel_request: {via: {verb: DELETE, path: "/v1/contacts/connect-requests/{request_id}"}, sends: [], row: null, confirm: false, observed_by: contacts.flagged}
   decline: {via: {verb: POST, path: "/v1/self/invites/{proposal_id}/decline"}, sends: [], row: {family: "membership:{stage}", verb: attest, scope: community}, stage: decline, confirm: false, observed_by: invites.waiting}
 defs:
   listed:   "contacts = ok and not contacts.refused"
@@ -741,6 +758,16 @@ acts:
   - {id: pending_forget, per: pending, present: has_held, effect: [{set: {forgot: true}}], was: "btn_contacts_pending_forget_$id"}
   - {id: chat, per: contact, present: "has_rows and not invited", effect: [{leave: true}], was: "btn_contacts_chat_$keyId"}
   - {id: chat_accept, per: contact, present: invited, effect: [{open: accept}], was: "btn_contacts_chat_accept_$keyId"}
+  # Cancel a request the node keeps, while nothing has left. The list and its lines are read again.
+  - id: request_cancel
+    per: contact
+    present: "has_rows and contacts.flagged"
+    effect:
+      - issue: cancel_request
+        on_ok: [{ask: contacts}]
+        on_refused: [{ask: contacts}]
+        on_fail: [{ask: contacts}]
+    was: "btn_contacts_request_cancel.$keyId"
   - id: chat_decline
     per: contact
     present: invited

@@ -221,8 +221,9 @@ what is typed there is entered on that conversation (CSD-091).
   chat opened elsewhere) and is never sent twice; closing the list ends nothing
   (`ContactOpens`, CSD-005 §2.1; CIRISClient#646). After no answer the list says "Your
   request may not have reached {who} yet.", reads the rooms again, and the person's row on
-  People has Try again. A row here does not draw where a request stands. **0.7.7: pending
-  (CIRISServer):** the stage the node keeps;
+  People has Try again. A row here does not draw where a request stands. A node that keeps
+  requests (0.7.7: pending (CIRISServer); CSD-005 §2.1) can answer before there is a room: the
+  chat opens all the same and says where the request is;
 * whether a conversation exists is known only from the rooms read, answered:
   until then the person's row says so and offers neither.
 

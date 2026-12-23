@@ -386,6 +386,8 @@ data class AddContactResponse(
     val occurrenceKeyIds: List<String> = emptyList(),
     @SerialName("chat_community_id")
     val chatCommunityId: String = "",
+    /** The request the node keeps for this person, where the add asked for one (`contacts:connect-request`); else null. */
+    val request: ConnectRequest? = null,
 ) {
     /**
      * Does the standing grant cover chat?

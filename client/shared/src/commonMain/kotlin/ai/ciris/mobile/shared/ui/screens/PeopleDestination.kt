@@ -258,6 +258,7 @@ internal fun PeopleDestinationBody(
                 declining = declining == contact.keyId,
                 request = requestStates[contact.keyId],
                 onRequestAgain = { viewModel.requestAgain(contact) },
+                onRequestCancel = { viewModel.cancelRequest(contact) },
                 onAccept = { host.onOpenChat(contact) },
                 onDecline = { host.onDecline(contact) },
             )

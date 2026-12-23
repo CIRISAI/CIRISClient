@@ -131,7 +131,18 @@ class ContactsViewModel(
 
     /** "Try again" on a contact's row, for a request that did not leave or may not have. */
     fun requestAgain(contact: Contact) {
-        opens?.start(nodeUrl(), contact.keyId, OpenWhy.RETRY, contact.chatCommunityId)
+        opens?.tryAgain(nodeUrl(), contact.keyId, OpenWhy.RETRY, contact.chatCommunityId)
+    }
+
+    fun cancelRequest(contact: Contact) {
+        opens?.cancel(nodeUrl(), contact.keyId)
+    }
+
+    /** The add itself asks for the request where the node keeps them; the answer's `request` is then the one to follow. */
+    private suspend fun add(url: String, code: String, requestId: String?): AddContactResponse = when {
+        opens?.nodeKeeps?.invoke() == true -> api.addAndConnect(url, code, requestId ?: newRequestId())
+        requestId != null -> api.addContact(url, code, requestId)
+        else -> api.addContact(url, code)
     }
 
     /** The id each add's attempt carries in both sides' logs, by the code that was added: a held code keeps its own. */
@@ -489,6 +500,8 @@ class ContactsViewModel(
                 // exist, because an invitation is shown ON a contact's row.
                 refreshPairInvites(epoch, url)
                 fillChatsFromRooms(epoch, url)
+                // Where each request the node keeps stands: read with the rows it is drawn on.
+                opens?.readKept(url)
                 // Wake every pending loop (see [waitOrListRead]): a refresh is
                 // the person's own "ask now". A signal, not a call into the add
                 // path — the list read must not be where a POST starts.
@@ -542,6 +555,8 @@ class ContactsViewModel(
      * add card is open nothing is read, so a row is not replaced under an open sheet.
      */
     fun poll(sheetOpen: Boolean = false) {
+        // The add card holds the rows still, and its own line says where the request it just sent stands.
+        if (sheetOpen) nodeUrl().let { url -> viewModelScope.launch { opens?.readKept(url) } }
         if (polling || sheetOpen) return
         if (_listRead.value != ContactsRead.Answered) return
         if (_contactsLoading.value || _addBusy.value || _declining.value != null || _removing.value != null) return
@@ -574,6 +589,7 @@ class ContactsViewModel(
                     applySearch()
                 }
                 if (invites != _pairInvites.value) _pairInvites.value = invites
+                opens?.readKept(url)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: NodeRefusal) {
@@ -816,7 +832,7 @@ class ContactsViewModel(
             _addNotKnown.value = false
             _addOutcome.value = null
             try {
-                val added = api.addContact(url, trimmed, requestId)
+                val added = add(url, trimmed, requestId)
                 if (epoch != sessionEpoch) return@launch
                 // A not-yet that names a person this list already holds is that contact (#406).
                 val existing = if (added.pending) contactForPerson(_allContacts.value, added.keyId, added.fedId) else null
@@ -918,7 +934,10 @@ class ContactsViewModel(
         logRequest(requestId, if (added.readsAsAdded) "contact saved" else "already a contact")
         // THE ADD SENDS THE REQUEST (CIRISClient#646). A contact on this device is known to nobody else: what reaches
         // the other person is the open of the two-person room, which used to wait for the chat to be opened.
-        if (added.readsAsAdded) sendRequest(added.keyId, added.chatCommunityId, requestId)
+        // A node that keeps requests was asked in the add: it answers with the request, or with none where there is
+        // nothing to send (a device's code, or both already in the chat).
+        if (opens?.nodeKeeps?.invoke() == true) added.request?.let { opens.follow(nodeUrl(), it) }
+        else if (added.readsAsAdded) sendRequest(added.keyId, added.chatCommunityId, requestId)
         _addOutcome.value = if (added.readsAsAdded) AddContactOutcome.ADDED else AddContactOutcome.ALREADY
     }
 
@@ -1096,7 +1115,7 @@ class ContactsViewModel(
                 if (!current(epoch, url)) return@launch
                 if (_allPending.value.none { it.code == code }) return@launch
                 try {
-                    val answer = requestIds[code]?.let { api.addContact(url, code, it) } ?: api.addContact(url, code)
+                    val answer = add(url, code, requestIds[code])
                     if (!current(epoch, url)) return@launch
                     if (answer.pending) {
                         recordPending(code, answer)

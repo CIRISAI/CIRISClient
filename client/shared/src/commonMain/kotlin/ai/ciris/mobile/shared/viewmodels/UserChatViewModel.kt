@@ -469,7 +469,7 @@ class UserChatViewModel(
     fun recheck() {
         // An open room whose invitation did not leave is asked again too: the
         // open is what sends it, and the notice clears when it has gone.
-        if (_pairPhase.value == PairPhase.OPEN && _inviteNotSent.value == null) return
+        if (_pairPhase.value == PairPhase.OPEN && _inviteNotSent.value == null && !_following.value) return
         val contact = roomContactKeyId ?: return
         val node = roomNodeUrl ?: return
         val epoch = entryEpoch
@@ -482,8 +482,22 @@ class UserChatViewModel(
         val node = roomNodeUrl ?: return
         val epoch = entryEpoch
         if (openAwaited == epoch) return
+        // One the node keeps is tried now; what it says next is the same line.
+        if (request.value?.nodeRequestId != null) { opens.tryAgain(node, contact, OpenWhy.CHAT); return }
         clearRefusal()
         viewModelScope.launch { openPair(node, contact, epoch, OpenWhy.CHAT) }
+    }
+
+    private val _following = MutableStateFlow(false)
+
+    /**
+     * The node keeps this pair's request and has no room yet (202, `community_id: null`): [request] says where it stands,
+     * and the screen asks again as it does for a room that waits ([recheck]).
+     */
+    val following: StateFlow<Boolean> = _following.asStateFlow()
+
+    fun cancelRequest() {
+        opens.cancel(roomNodeUrl ?: return, roomContactKeyId ?: return)
     }
 
     private val _readFailed = MutableStateFlow(false)
@@ -548,6 +562,8 @@ class UserChatViewModel(
             openFailed = false
             clearRefusal()
         }
+        _following.value = opened.communityId.isBlank()
+        if (_following.value) return
         // The node can answer another room for the same person than the one on screen (a room proven to be theirs
         // since, CIRISClient#646): nothing of the old room, its rows or its draft, is carried into it.
         if (_community.value != null) resetIfAnotherRoom(opened.communityId)
@@ -611,6 +627,7 @@ class UserChatViewModel(
         if (_community.value?.communityId != communityId) {
             _community.value = null
             openFailed = false
+            _following.value = false
             _readFailed.value = false
             rosterJob?.cancel()
             _roster.value = RoomRosterRead.NotAsked

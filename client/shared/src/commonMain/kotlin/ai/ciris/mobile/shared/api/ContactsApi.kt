@@ -47,6 +47,9 @@ interface ContactsApi {
     /** [addContact], carrying the attempt's [requestId] so both sides' logs can be read together. */
     suspend fun addContact(nodeUrl: String, keyId: String, requestId: String): AddContactResponse = addContact(nodeUrl, keyId)
 
+    /** [addContact] with `connect_request: true`: the node also sends the request and keeps it. */
+    suspend fun addAndConnect(nodeUrl: String, keyId: String, requestId: String): AddContactResponse = addContact(nodeUrl, keyId, requestId)
+
     /** `GET {nodeUrl}/v1/self/contact-code?nodes=` — null = every announced device. */
     suspend fun contactCode(nodeUrl: String, nodes: String?): ContactCodeResponse
 
@@ -82,6 +85,8 @@ class ClientContactsApi(private val client: CIRISApiClient) : ContactsApi {
         client.addContact(keyId, nodeUrl = nodeUrl)
     override suspend fun addContact(nodeUrl: String, keyId: String, requestId: String): AddContactResponse =
         client.addContact(keyId, nodeUrl = nodeUrl, requestId = requestId)
+    override suspend fun addAndConnect(nodeUrl: String, keyId: String, requestId: String): AddContactResponse =
+        client.addContact(keyId, nodeUrl = nodeUrl, requestId = requestId, connectRequest = true)
     override suspend fun contactCode(nodeUrl: String, nodes: String?): ContactCodeResponse =
         client.getContactCode(nodes, nodeUrl = nodeUrl)
     override suspend fun announceThisDevice(nodeUrl: String): AnnounceOwnershipResponse =

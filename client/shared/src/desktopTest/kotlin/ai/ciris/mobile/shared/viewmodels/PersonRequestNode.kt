@@ -22,6 +22,16 @@ internal class PersonRequestNode {
     /** The answer to the n-th ask for a contact. Runs on the request's own thread, so it may wait. */
     @Volatile var answer: (contact: String, n: Int) -> Pair<Int, String> = { contact, _ -> 200 to room(contact) }
     @Volatile var invites: Pair<Int, String> = 200 to """{"invites":[]}"""
+    /** The requests this node keeps, as its list sends them; and every act on one, "POST …/try" or "DELETE …". */
+    @Volatile var kept: String = """{"requests":[],"total":0}"""
+    val keptActs: MutableList<String> = CopyOnWriteArrayList()
+    @Volatile var keptAnswer: Pair<Int, String> = 200 to "{}"
+    val keptReads = java.util.concurrent.atomic.AtomicInteger()
+    /** The bodies of the adds and the opens. */
+    val bodies: MutableList<String> = CopyOnWriteArrayList()
+    /** What an add answers after its own members, e.g. `,"request":{…}`. */
+    @Volatile var addExtra: String = ""
+
     /** The paths of the invitations answered, in order. */
     val answers: MutableList<String> = CopyOnWriteArrayList()
     @Volatile var rooms: String = """{"communities":[],"total":0}"""
@@ -37,7 +47,9 @@ internal class PersonRequestNode {
 
     private fun serve(x: HttpExchange) {
         val path = x.requestURI.path
-        val key = Regex(""""key_id":"([^"]*)"""").find(x.requestBody.readBytes().decodeToString())?.groupValues?.get(1).orEmpty()
+        val sent = x.requestBody.readBytes().decodeToString()
+        val key = Regex(""""key_id":"([^"]*)"""").find(sent)?.groupValues?.get(1).orEmpty()
+        if (x.requestMethod == "POST" && path in setOf("/v1/chat", "/v1/contacts")) bodies += sent
         val id = x.requestHeaders.getFirst("x-ciris-request-id")
         val (status, body) = when {
             path == "/v1/chat" && x.requestMethod == "POST" -> {
@@ -46,9 +58,11 @@ internal class PersonRequestNode {
             }
             path == "/v1/contacts" && x.requestMethod == "POST" -> {
                 adds += Ask(key, id)
-                200 to """{"key_id":"person-of-code","kind":"user","freshly_added":true}"""
+                200 to """{"key_id":"person-of-code","kind":"user","freshly_added":true$addExtra}"""
             }
             path == "/v1/contacts" -> 200 to contacts
+            path == "/v1/contacts/connect-requests" -> { keptReads.incrementAndGet(); 200 to kept }
+            path.startsWith("/v1/contacts/connect-requests/") -> { keptActs += "${x.requestMethod} $path"; keptAnswer }
             path == "/v1/self/invites" -> invites
             path.startsWith("/v1/self/invites/") -> { answers += path; 200 to """{"state":"accepted","proposal_id":"p"}""" }
             path == "/v1/communities" -> 200 to rooms
@@ -67,6 +81,8 @@ internal class PersonRequestNode {
     }
 
     companion object {
+        fun request(contact: String, stage: String, more: String = "") =
+            """{"request_id":"req-$contact","key_id":"$contact","direction":"out","stage":"$stage","reason_id":null,"since":"2026-12-22T10:00:00Z","started_at":"2026-12-22T10:00:00Z","next_try_at":null,"tries":1,"community_id":null,"waits_on":[{"who":"serve_node","id":"a1b2c3","answer":"no_route"}]$more}"""
         fun room(contact: String) =
             """{"community_id":"room-$contact","member_key_ids":["me","$contact"],"state":"open","freshly_created":false}"""
         fun CountDownLatch.hold() { await(60, TimeUnit.SECONDS) }

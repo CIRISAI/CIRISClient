@@ -329,7 +329,12 @@ another room: the entry that asked is checked before anything is published
 (`UserChatViewModel.entryEpoch`). `request_retry` is Try again: under a pair's
 open that did not go it asks for the open again, and under a room's read that failed or was
 refused it reads the room again. It is not offered once the node said the person is out of
-the room. **0.7.7: pending (CIRISServer):** the request kept by the node, with its stage.
+the room. **Where the node keeps the request** (`contacts:connect-request`,
+0.7.7: pending (CIRISServer); CSD-005 §2.1) the open says `connect_request: true` and can answer
+202 with `community_id: null` and the `request`: there is no room yet. The waiting block then says
+the request's own line, with Try again and "Cancel this request" where the node still can, no
+composer, and the 15 s ask that a waiting room already has. An answer that can't be read, or one
+with neither a room nor a request, is "may not have reached".
 
 **A room can become a contact's chat while it is open.** A room from an invitation that was not
 proven (CSD-109) is an ordinary room with no name of theirs, until the node proves who invited;
@@ -531,6 +536,8 @@ reads:
       # it never says invited or awaiting_invitation. Its transcript has no `accepts_attachments`.
       - "not room.v62 or (room.phase in [open, joining] and not room.attach)"
 writes:
+  # DELETE /v1/contacts/connect-requests/{request_id} (CSD-005 `cancel_request`): the node stops trying. No row.
+  cancel_request: {via: {verb: DELETE, path: "/v1/contacts/connect-requests/{request_id}"}, sends: [], row: null, confirm: false, observed_by: room}
   # A message typed in this room's composer, at this room's scope, does not widen, so it takes one
   # step (L6; the pinned table's `widens_when`): placed at the scope of the surface it is entered on.
   send: {via: {verb: POST, path: "/v1/chat/{community_id}/messages"}, sends: [draft, attached], row: {family: "chat:*", verb: attest, scope: community}, entered_at: community, confirm: false}
@@ -628,7 +635,15 @@ acts:
   - {id: load, present: "room = idle", effect: [{ask: room}]}
   - {id: refresh, enabled: "room != pending", reason: mobile.chat_refresh_reason_loading, effect: [{ask: room}]}
   # Try again, in the line that says the request did not leave or may not have, or that the room's read failed (CIRISClient#646).
-  - {id: request_retry, present: "room = failed or (room = ok and not room_gone and (room.refused or room.invite_refused))", effect: [{ask: room}]}
+  - {id: request_retry, present: "room = failed or (room = ok and not room_gone and (room.refused or room.invite_refused or room.phase != open))", effect: [{ask: room}]}
+  # Cancel a request the node keeps, in the waiting block, while nothing of it has left. The model does not say that last part.
+  - id: request_cancel
+    present: joining
+    effect:
+      - issue: cancel_request
+        on_ok: [{ask: room}]
+        on_refused: [{ask: room}]
+        on_fail: [{ask: room}]
   # The open room reads itself again every 5 s while it is on screen (Eric, 2026-12-06). It is not a
   # control and no tag is drawn for it. NOTE: the model's `ask` drops the old answer, so as modelled a
   # read empties the transcript. The code keeps it across the quiet read, and a quiet read that fails

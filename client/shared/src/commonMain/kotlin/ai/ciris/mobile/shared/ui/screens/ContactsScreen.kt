@@ -604,6 +604,7 @@ private fun ContactsScreenBody(
                             declining = declining == contact.keyId,
                             request = requestStates[contact.keyId],
                             onRequestAgain = { viewModel.requestAgain(contact) },
+                            onRequestCancel = { viewModel.cancelRequest(contact) },
                             onAccept = { openOrAccept(contact) },
                             onDecline = { confirmDecline = contact },
                         )
@@ -1085,6 +1086,7 @@ internal fun ContactRow(
     /** Where the request to this person stands; null when nothing was asked since the app opened. */
     request: ai.ciris.mobile.shared.viewmodels.ChatRequestState? = null,
     onRequestAgain: () -> Unit = {},
+    onRequestCancel: () -> Unit = {},
 ) {
     val t = CirisTheme.tokens
     val (glyph, tone) = (contact.trust ?: PeerTrustState.UNKNOWN).reading()
@@ -1164,7 +1166,8 @@ internal fun ContactRow(
                     ))
                 }
             } else if (!contact.deviceOnly) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                // One under another: three chips do not fit beside a name on a phone.
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (asked?.canRetry == true) {
                         Chip(ChipSpec(
                             label = localizedString("mobile.common_try_again"),
@@ -1172,6 +1175,15 @@ internal fun ContactRow(
                             kind = ChipKind.CHOICE,
                             tone = Tone.BRAND,
                             onClick = onRequestAgain,
+                        ))
+                    }
+                    if (asked?.canCancel == true) {
+                        Chip(ChipSpec(
+                            label = localizedString("mobile.add_device_cancel"),
+                            tag = PeopleTags.requestCancel(contact.keyId),
+                            kind = ChipKind.CHOICE,
+                            tone = Tone.DIM,
+                            onClick = onRequestCancel,
                         ))
                     }
                     Chip(ChipSpec(

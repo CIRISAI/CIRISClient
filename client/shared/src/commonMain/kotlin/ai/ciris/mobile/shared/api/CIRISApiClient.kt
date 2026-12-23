@@ -2981,13 +2981,17 @@ class CIRISApiClient internal constructor(
      * agent, which does not serve the 0.5.218 contact surface (CIRISAgent#1213)
      * — see [ai.ciris.mobile.shared.viewmodels.contactsNodeUrl].
      */
-    suspend fun addContact(keyId: String, nodeUrl: String = baseUrl, requestId: String? = null): AddContactResponse {
+    suspend fun addContact(keyId: String, nodeUrl: String = baseUrl, requestId: String? = null, connectRequest: Boolean = false): AddContactResponse {
         val method = "addContact"
         // [keyId] can be a contact code: no part of it goes into a log.
         logInfo(method, "POST $nodeUrl/v1/contacts request=${requestId ?: "none"}")
         val client = federationHttpClient()
         return try {
-            val body = buildJsonObject { put("key_id", keyId) }
+            val body = buildJsonObject {
+                put("key_id", keyId)
+                // Only where the node names the feature (Capability.CONTACTS_CONNECT_REQUEST): the caller asks.
+                if (connectRequest) put("connect_request", true)
+            }
             val response = client.post("$nodeUrl/v1/contacts") {
                 authHeader()?.let { header("Authorization", it) }
                 requestId?.let { header(REQUEST_ID_HEADER, it) }
@@ -3177,14 +3181,18 @@ class CIRISApiClient internal constructor(
      * whose messages cannot replicate to the other member is one nothing ever
      * leaves, so [addContact] is the prerequisite, not a nicety.
      */
-    suspend fun startChat(keyId: String, nodeUrl: String = LOCAL_NODE_URL, requestId: String? = null): ChatCommunity {
+    suspend fun startChat(keyId: String, nodeUrl: String = LOCAL_NODE_URL, requestId: String? = null, connectRequest: Boolean = false): ChatCommunity {
         // The chat routes are the NODE's (`src/contacts_chat.rs`, CSD-091):
         // the caller names the node, never `baseUrl` (CIRISAgent#1213).
         val method = "startChat"
         logInfo(method, "POST $nodeUrl/v1/chat request=${requestId ?: "none"}")
         val client = federationHttpClient(START_CHAT_TIMEOUT_MS)
         return try {
-            val body = buildJsonObject { put("key_id", keyId) }
+            val body = buildJsonObject {
+                put("key_id", keyId)
+                // Only where the node names the feature (Capability.CONTACTS_CONNECT_REQUEST): the caller asks.
+                if (connectRequest) put("connect_request", true)
+            }
             val response = client.post("$nodeUrl/v1/chat") {
                 authHeader()?.let { header("Authorization", it) }
                 requestId?.let { header(REQUEST_ID_HEADER, it) }
@@ -3194,6 +3202,9 @@ class CIRISApiClient internal constructor(
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw, logBody = false)
             val decoded = jsonConfig.decodeFromString(ChatCommunity.serializer(), raw)
+            if (decoded.communityId.isBlank() && decoded.request == null) {
+                throw kotlinx.serialization.SerializationException("neither a room nor a request")
+            }
             logInfo(
                 method,
                 "community=${decoded.communityId.take(24)}… members=${decoded.memberKeyIds.size} " +
@@ -17383,6 +17394,22 @@ class CIRISApiClient internal constructor(
             "/v1/self/invites/${proposalId.encodeURLPathPart()}/accept", buildJsonObject { },
         )
         return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.InviteAnswer.serializer(), raw)
+    }
+
+    /** `GET /v1/contacts/connect-requests`: the requests this node keeps, both directions. */
+    suspend fun listConnectRequests(nodeUrl: String = LOCAL_NODE_URL): List<ai.ciris.mobile.shared.models.federation.ConnectRequest> {
+        val raw = familyCall("listConnectRequests", HttpMethod.Get, nodeUrl, "/v1/contacts/connect-requests")
+        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.ConnectRequestList.serializer(), raw).requests
+    }
+
+    /** `POST /v1/contacts/connect-requests/{request_id}/try`: try now, before the node's own next try. */
+    suspend fun tryConnectRequest(requestId: String, nodeUrl: String = LOCAL_NODE_URL) {
+        familyCall("tryConnectRequest", HttpMethod.Post, nodeUrl, "/v1/contacts/connect-requests/${requestId.encodeURLPathPart()}/try", buildJsonObject { })
+    }
+
+    /** `DELETE /v1/contacts/connect-requests/{request_id}`: the node stops trying. What a mail node already has is not called back. */
+    suspend fun cancelConnectRequest(requestId: String, nodeUrl: String = LOCAL_NODE_URL) {
+        familyCall("cancelConnectRequest", HttpMethod.Delete, nodeUrl, "/v1/contacts/connect-requests/${requestId.encodeURLPathPart()}")
     }
 
     /** `POST /v1/self/invites/{proposal_id}/decline` — final: joining later takes a new invitation. */

@@ -112,9 +112,15 @@ Press_refresh ==
 
 Press_request_retry ==
     /\ st.sheet = "none"
-    /\ ((st.r_room = "failed") \/ (((st.r_room = "ok") /\ (~((st.r_room = "ok") /\ (st.c_room_gone # "here")))) /\ ((st.c_room_refused = "true") \/ (st.c_room_invite_refused = "true"))))
+    /\ ((st.r_room = "failed") \/ (((st.r_room = "ok") /\ (~((st.r_room = "ok") /\ (st.c_room_gone # "here")))) /\ (((st.c_room_refused = "true") \/ (st.c_room_invite_refused = "true")) \/ (st.c_room_phase # "open"))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_room(st)}}
+
+Press_request_cancel ==
+    /\ st.sheet = "none"
+    /\ (((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase # "open"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in ({Ask_room(st)} \cup {Ask_room(st)} \cup {Ask_room(st)})}
 
 Press_room_poll ==
     /\ st.sheet = "none"
@@ -216,6 +222,7 @@ Next ==
     \/ Press_load
     \/ Press_refresh
     \/ Press_request_retry
+    \/ Press_request_cancel
     \/ Press_room_poll
     \/ Press_send
     \/ Press_unsent_retry

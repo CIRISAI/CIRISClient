@@ -229,7 +229,8 @@ fun ChatScreen(
     // Where the request to the other person stands, in the words their row says it in (CIRISClient#646).
     val asked = ai.ciris.mobile.shared.ui.components.requestWords(requestState, pairWho.takeIf { it != ai.ciris.mobile.shared.ceg.unnamedPerson() })
     // A pair room still joining (ciris-server 0.5.218): not an empty room.
-    val joining = !isRoom && pairPhase != PairPhase.OPEN
+    val following by viewModel.following.collectAsState()
+    val joining = !isRoom && (pairPhase != PairPhase.OPEN || following)
     // Every phase but OPEN clears when the OTHER side's row replicates, so
     // there is no retry button; the screen asks again on its own, and the
     // top bar's refresh asks now.
@@ -525,7 +526,14 @@ fun ChatScreen(
                         modifier = Modifier.fillMaxSize().padding(16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        PairWaitingBlock(pairPhase, pairWho)
+                        PairWaitingBlock(
+                            pairPhase, pairWho,
+                            // The node keeps the request and has no room yet: the line the person's row says, not a phase.
+                            instead = if (!following) null
+                            else listOfNotNull(asked?.line ?: localizedString("mobile.request_sending"), asked?.reason).joinToString("\n"),
+                            onRetry = (viewModel::requestAgain).takeIf { following && asked?.canRetry == true },
+                            onCancel = (viewModel::cancelRequest).takeIf { following && asked?.canCancel == true },
+                        )
                     }
 
                     loading && timeline.isEmpty() -> Box(
@@ -926,21 +934,37 @@ private fun RequestNotice(line: String?, reason: String?, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun TryAgain(onRetry: () -> Unit) {
+private fun TryAgain(onRetry: () -> Unit, colour: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onErrorContainer) {
     TextButton(
         onClick = onRetry,
         modifier = Modifier.testableClickable("btn_chat_request_retry") { onRetry() },
-    ) { Text(localizedString("mobile.common_try_again"), color = MaterialTheme.colorScheme.onErrorContainer) }
+    ) { Text(localizedString("mobile.common_try_again"), color = colour) }
 }
 
 @Composable
-private fun PairWaitingBlock(phase: PairPhase, who: String) {
-    val (titleKey, bodyKey) = pairWaitingKeys(phase) ?: return
-    val title = localizedString(titleKey, "who", who)
-    val body = localizedString(bodyKey, "who", who)
+private fun PairWaitingBlock(
+    phase: PairPhase,
+    who: String,
+    instead: String? = null,
+    onRetry: (() -> Unit)? = null,
+    onCancel: (() -> Unit)? = null,
+) {
+    val said = instead ?: pairWaitingKeys(phase)?.let { (titleKey, bodyKey) ->
+        "${localizedString(titleKey, "who", who)}\n${localizedString(bodyKey, "who", who)}"
+    } ?: return
     StateBlock(
-        ListState.Empty(message = "$title\n$body", glyph = if (phase == PairPhase.JOINING) GlyphName.SYNC else GlyphName.HOLD),
+        ListState.Empty(message = said, glyph = if (phase == PairPhase.JOINING) GlyphName.SYNC else GlyphName.HOLD),
         tag = "chat_pair_waiting",
+        action = if (onRetry == null && onCancel == null) null else ({
+            Row {
+                onRetry?.let { TryAgain(it, MaterialTheme.colorScheme.primary) }
+                onCancel?.let {
+                    TextButton(onClick = it, modifier = Modifier.testableClickable("btn_chat_request_cancel") { it() }) {
+                        Text(localizedString("mobile.add_device_cancel"))
+                    }
+                }
+            }
+        }),
     )
 }
 

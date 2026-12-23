@@ -294,6 +294,36 @@
     "path": "/v1/chat"
    }
   },
+  "cancel_request": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "request_cancel",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_contacts_request_cancel.<contact>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "has_rows and contacts.flagged",
+     "enabled": null,
+     "per": "contact"
+    }
+   ],
+   "observed_by": "contacts.flagged",
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/contacts/connect-requests/{}"
+   }
+  },
   "decline": {
    "family": "membership:{stage}",
    "verb": "attest",
