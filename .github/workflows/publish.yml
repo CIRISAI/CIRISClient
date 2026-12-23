@@ -62,6 +62,10 @@ on:
         default: none
         type: choice
         options: [none, testpypi, pypi]
+      from_run:
+        description: "a tag's own publish run: upload the wheels it has finished, build nothing"
+        default: ""
+        type: string
 
 # NO WORKFLOW-LEVEL CONCURRENCY. "Never interrupt an upload" is a rule about the
 # UPLOAD, and putting it on the whole run made it a rule about the slowest job
@@ -72,6 +76,7 @@ on:
 
 jobs:
   build:
+    if: ${{ !inputs.from_run }}
     name: wheel (${{ matrix.name }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
@@ -313,6 +318,7 @@ jobs:
 
   # ── The wheel every NON-DESKTOP consumer resolves ───────────────────────────
   universal:
+    if: ${{ !inputs.from_run }}
     name: wheel (universal)
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -400,6 +406,7 @@ jobs:
           retention-days: 14
 
   wasm:
+    if: ${{ !inputs.from_run }}
     name: wheel (wasm)
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -468,6 +475,7 @@ jobs:
           retention-days: 14
 
   mobile:
+    if: ${{ !inputs.from_run }}
     name: ${{ matrix.name }}
     # Android and iOS are NOT wheels: their consumers are Gradle and Xcode, not
     # pip. They are attached to the GitHub release instead.
@@ -893,6 +901,69 @@ jobs:
           gh release upload "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           echo "attached: ${assets[*]}"
 
+  # THE FINISHED PLATFORMS FIRST. The upload below waits for every leg, and a Mac
+  # can take hours to be given; a consumer pinned to this version waits with it.
+  # Dispatched with `from_run` = the tag's own publish run, this uploads the wheels
+  # that run has finished. It never builds: the bytes are the tag run's, and that
+  # run adds the rest with `skip-existing`.
+  #
+  # The py3-none-any wheel is held back until both Mac wheels are finished: before
+  # that, pip on a Mac would resolve to it and install a client without the app.
+  publish-finished:
+    name: publish what the tag's run has finished
+    if: github.event_name == 'workflow_dispatch' && inputs.from_run != '' && inputs.target == 'pypi'
+    concurrency:
+      group: publish-upload-pypi
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: pypi
+      url: https://pypi.org/project/ciris-client/
+    permissions:
+      id-token: write
+      actions: read
+      contents: read
+    steps:
+      - name: The run is this repository's publish run of a release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM_RUN: ${{ inputs.from_run }}
+        run: |
+          set -euo pipefail
+          [[ "$FROM_RUN" =~ ^[0-9]+$ ]] || { echo "::error::from_run is not a run id"; exit 1; }
+          api="repos/$GITHUB_REPOSITORY"
+          read -r path event tag sha < <(gh api "$api/actions/runs/$FROM_RUN" \
+            --jq '[.path, .event, .head_branch, .head_sha] | join(" ")')
+          [[ "$path" == ".github/workflows/publish.yml" && "$event" == "push" && "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+            || { echo "::error::run $FROM_RUN is not a tag's publish run ($path $event $tag)"; exit 1; }
+          at=$(gh api "$api/commits/$tag" --jq .sha)
+          [[ "$at" == "$sha" ]] || { echo "::error::$tag is $at, the run built $sha"; exit 1; }
+          echo "VERSION=${tag#v}" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+          run-id: ${{ inputs.from_run }}
+          github-token: ${{ github.token }}
+      - name: Only this version's wheels, and none that a Mac would take by mistake
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for f in dist/*; do
+            [[ "$f" == dist/ciris_client-"$VERSION"-*.whl ]] || { echo "::error::unexpected file $f"; exit 1; }
+          done
+          arm=(dist/*macosx*arm64.whl); intel=(dist/*macosx*x86_64.whl)
+          if (( ${#arm[@]} == 0 || ${#intel[@]} == 0 )); then rm -fv dist/*-none-any.whl; fi
+          left=(dist/*.whl)
+          (( ${#left[@]} )) || { echo "::error::the run has finished no wheel that can go up yet"; exit 1; }
+          sha256sum "${left[@]}"
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
+          print-hash: true
+
   publish:
     name: publish to ${{ github.event.inputs.target || 'pypi' }}
     concurrency:
@@ -902,7 +973,7 @@ jobs:
     needs: [build, wasm, universal]
     # A dispatch with target `none` is a rehearsal: every wheel is built and
     # verified above, and nothing is uploaded.
-    if: github.event_name == 'push' || github.event.inputs.target != 'none'
+    if: github.event_name == 'push' || (github.event.inputs.target != 'none' && !inputs.from_run)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # The environment PyPI's trusted publisher is scoped to. Add required
