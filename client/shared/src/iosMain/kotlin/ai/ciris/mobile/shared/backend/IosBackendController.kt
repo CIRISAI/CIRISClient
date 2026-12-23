@@ -7,6 +7,7 @@ import ai.ciris.mobile.shared.platform.ActiveBackend
 import ai.ciris.mobile.shared.platform.BackendEndpoint
 import ai.ciris.mobile.shared.platform.LOOPBACK_HOST
 import kotlinx.cinterop.*
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import platform.Foundation.*
 import kotlin.coroutines.resume
@@ -193,6 +194,31 @@ object IosBackendBridge {
         finished -> HostLiveness.DEAD
         executing -> HostLiveness.ALIVE
         else -> HostLiveness.UNKNOWN
+    }
+
+    /** How long the host waits for a start's first answer, in seconds awake ([FirstStart]). */
+    val firstStartSeconds: Int get() = FirstStart.LIMIT_SECONDS
+
+    private var strings: ai.ciris.mobile.shared.localization.LocalizationManager? = null
+
+    /**
+     * The startup screen's own waiting line, for the view Swift draws before that screen exists (CSD-080). Empty until
+     * the words are read, which this starts: the app's language is in its storage and its bundle, no node is asked.
+     */
+    fun waitingLine(seconds: Int): String {
+        val words = strings ?: run {
+            val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main + kotlinx.coroutines.SupervisorJob())
+            ai.ciris.mobile.shared.localization.LocalizationManager(
+                scope,
+                ai.ciris.mobile.shared.platform.createSecureStorage(),
+                ai.ciris.mobile.shared.localization.createLocalizationResourceLoader(),
+            ).also { m ->
+                strings = m
+                scope.launch { m.initialize() }
+            }
+        }
+        if (words.isLoading.value) return ""
+        return words.getString("mobile.startup_waiting_node", mapOf("seconds" to seconds.toString()))
     }
 
     private var job: kotlinx.coroutines.Job? = null

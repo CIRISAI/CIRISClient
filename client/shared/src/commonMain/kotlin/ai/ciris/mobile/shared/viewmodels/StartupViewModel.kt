@@ -132,6 +132,9 @@ class StartupViewModel(
         /** `[FATAL]` / `[FATAL_EXIT]` — not `[FATAL_CODE]`, which [FatalCode.parse] reads. */
         private val FATAL_LINE = Regex("""\[FATAL(?:_EXIT)?\]\s*(.+)""")
         private const val TAG = "StartupViewModel"
+        /** A start is said to be waited for from here on, and once the line has stood still this long. */
+        private const val WAITING_LINE_AFTER_S = 5
+        private const val WAITING_LINE_UNCHANGED_S = 3
         const val TOTAL_PREP_STEPS = 8  // pydantic/native lib setup (1-6) + code integrity (7-8)
         const val TOTAL_VERIFY_STEPS = 11  // CIRISVerify attestation: Phase 1 (5) + Phase 2 (6)
 
@@ -249,17 +252,21 @@ class StartupViewModel(
      * @param nodeUrl the address being asked, for the log and the error's body.
      * @param answers one read of the node: true when it answered, false when it
      *   refused or was unreachable. A throw counts as a refusal.
-     * @param deadlineSeconds how long a cold boot may take ([NodeBindWait.deadlineSeconds]).
+     * @param deadlineSeconds how long it may take ([nodeDeadlineSeconds]).
+     * @param ended why the node's host has ended, or null: the wait stops there, with the error.
      * @param nowMs a monotonic clock in ms, injected so a test runs on virtual time.
      * @return true once the node answered, false when the deadline passed.
      */
     suspend fun awaitNodeBound(
         nodeUrl: String,
         answers: suspend () -> Boolean,
-        deadlineSeconds: Int = NodeBindWait.deadlineSeconds(),
+        deadlineSeconds: Int = nodeDeadlineSeconds(nodeUrl),
+        ended: () -> String? = { pythonRuntime.hostEnded() },
         nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     ): Boolean {
-        val start = nowMs()
+        // Time awake, not the clock's: a phone suspends the app and its node together (FirstStart).
+        var elapsed = 0L
+        var last = nowMs()
         val deadlineMs = deadlineSeconds * 1000L
         var refused = 0
         while (true) {
@@ -270,7 +277,9 @@ class StartupViewModel(
             } catch (e: Exception) {
                 false
             }
-            val elapsed = nowMs() - start
+            val t = nowMs()
+            elapsed += ai.ciris.mobile.shared.backend.FirstStart.counted(t - last)
+            last = t
             if (answered) {
                 if (refused > 0) {
                     PlatformLogger.i(TAG, "[NODE] $nodeUrl answered after $refused refused read(s), ${elapsed}ms")
@@ -279,9 +288,11 @@ class StartupViewModel(
                 return true
             }
             refused++
-            if (elapsed >= deadlineMs) {
-                PlatformLogger.e(TAG, "[NODE] $nodeUrl did not answer in ${deadlineSeconds}s ($refused reads refused) — error with Retry")
-                _nodeWait.value = NodeWait.TimedOut(nodeUrl, deadlineSeconds)
+            val why = ended()
+            if (elapsed >= deadlineMs || why != null) {
+                val seconds = (elapsed / 1000).toInt()
+                PlatformLogger.e(TAG, "[NODE] $nodeUrl did not answer in ${seconds}s ($refused reads refused)${why?.let { ": $it" } ?: ""} — error with Retry")
+                _nodeWait.value = NodeWait.TimedOut(nodeUrl, seconds, detail = why)
                 setKeepTimerAlive(false)
                 return false
             }
@@ -294,6 +305,13 @@ class StartupViewModel(
             setStatus(LocalizationHelper.getString("mobile.startup_waiting_node", mapOf("seconds" to seconds.toString())))
             delay(NodeBindWait.delayFor(refused - 1).coerceAtMost(deadlineMs - elapsed).coerceAtLeast(1L))
         }
+    }
+
+    /** A node this start has already heard has the short wait; one nobody has heard yet has a first start's. */
+    private fun nodeDeadlineSeconds(nodeUrl: String): Int {
+        fun port(url: String) = url.trimEnd('/').substringAfterLast(':')
+        val heard = pythonRuntime.isServerStarted() && port(pythonRuntime.serverUrl) == port(nodeUrl)
+        return if (heard) NodeBindWait.deadlineSeconds() else NodeBindWait.firstStartSeconds()
     }
 
     /**
@@ -552,9 +570,12 @@ class StartupViewModel(
 
         // Poll for server to become healthy (Python may still be starting)
         PlatformLogger.i(TAG, "[STARTUP] Step 2: calling pythonRuntime.startServer()...")
+        // Not up yet is said with its seconds, on every platform, from the start that is waited for (CSD-080).
+        val saying = viewModelScope.launch { sayWaitingForNode() }
         val result = try {
             pythonRuntime.startServer()
         } finally {
+            saying.cancel()
             // The start a restart was waiting for has ended, well or badly: the supervisor may judge again.
             ai.ciris.mobile.shared.backend.BackendHold.release()
         }
@@ -604,6 +625,28 @@ class StartupViewModel(
         PlatformLogger.i(TAG, "[STARTUP][SERVER][${ts2}ms] Final state - verify=${_verifyStepsCompleted.value}, prep=${_prepStepsCompleted.value}, services=${_servicesOnline.value}")
         say("Connected to CIRIS")
         return skipLights
+    }
+
+    /**
+     * "Waiting for CIRIS to start on this device… 12s", once a second, while the start is waited for: a node changing
+     * its store after an update answers nothing for as long as it takes. A step the backend names itself is the line
+     * for a moment first. The seconds are the waits counted, so a phone's sleep is not in them.
+     */
+    private suspend fun sayWaitingForNode() {
+        var seconds = 0
+        var unchanged = 0
+        var last = _line.value.text
+        while (true) {
+            delay(1_000)
+            seconds++
+            val shown = _line.value.text
+            unchanged = if (shown == last) unchanged + 1 else 0
+            last = shown
+            if (seconds < WAITING_LINE_AFTER_S || unchanged < WAITING_LINE_UNCHANGED_S) continue
+            if (seconds % 10 == 0) PlatformLogger.i(TAG, "[NODE] no answer since the start began, ${seconds}s — waiting")
+            last = LocalizationHelper.getString("mobile.startup_waiting_node", mapOf("seconds" to seconds.toString()))
+            say(last)
+        }
     }
 
     /**
@@ -1067,6 +1110,8 @@ class StartupViewModel(
         _nodeWait.value = NodeWait.Idle
         _brainWait.value = NodeWait.Idle
         _lightsSkipped.value = false
+        // Where the host ended, it is the supervisor that starts it again (Android's service): a person asked, so it may.
+        ai.ciris.mobile.shared.backend.BackendStatus.retry()
         startCIRIS()
     }
 

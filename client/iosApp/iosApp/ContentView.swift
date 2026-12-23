@@ -6,6 +6,8 @@ struct ContentView: View {
     @State private var pythonReady = false
     @State private var initError: String? = nil
     @State private var failedSteps: [StartupStep] = []
+    /// Seconds waited for the node's first answer, for the line under the steps.
+    @State private var waitedSeconds = 0
     @State private var isReconnecting = false
     @State private var reconnectFailed = false
     @State private var reconnectAttempts = 0
@@ -53,7 +55,7 @@ struct ContentView: View {
                 }
             } else {
                 // Show loading while initializing Python
-                InitializingView(onInitialize: {
+                InitializingView(waitedSeconds: waitedSeconds, onInitialize: {
                     await initializePython()
                 })
             }
@@ -63,11 +65,23 @@ struct ContentView: View {
         // apart — the failure mode the login screen already had, telling people
         // to check a connection when the app had stopped its own backend.
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
+            // Whether the runtime's thread still runs is asked all along, not only on a resume: a start is waited for
+            // as long as it does, and one that ended is acted on at once.
+            if pythonReady { PythonBridge.reportRuntimeThreadState(quietly: true) }
             isReconnecting = IosBackendBridge.shared.isRecovering
             reconnectFailed = IosBackendBridge.shared.hasGivenUp
             reconnectAttempts = Int(IosBackendBridge.shared.attemptCount)
         }
         .onChange(of: scenePhase) { newPhase in
+            if newPhase == .background && !pythonReady {
+                // The node may be changing its store after an update. iOS gives an app in the background some seconds,
+                // then stops it whole, node included; it goes on from there when the app is opened again.
+                beginBackgroundKeepAlive()
+            }
+            if newPhase == .active && !pythonReady {
+                cancelBackgroundTimeout()
+                endBackgroundKeepAlive()
+            }
             if newPhase == .background && pythonReady {
                 // Keep the server alive for up to 3 minutes so OAuth/purchase callbacks can arrive
                 NSLog("[ContentView] App entering background — requesting background time for server (timeout: \(Int(backgroundTimeoutSeconds))s)")
@@ -201,17 +215,14 @@ struct ContentView: View {
         // A fixed deadline cannot tell a slow boot from a dead one, and picking
         // a bigger number only moves the cliff.
         //
-        // So: fail when the engine STOPS MAKING PROGRESS, not when a clock runs
-        // out. Every advertised step advances `current_step`; while that keeps
-        // moving we keep waiting, up to a ceiling that exists only so a wedged
-        // process cannot hang the app forever. The message names the last step
-        // we saw, because "did not become healthy" told the person nothing they
-        // could act on and nothing we could debug from a photograph.
+        // Progress was then the measure: a minute without a new step was a wedged engine. Server 0.7.7 ended that one
+        // too: at its first start after an update the node changes its store, says nothing and answers nothing, for
+        // seconds on a computer and a minute or more on a phone. So what counts is whether the runtime's THREAD lives:
+        // while it does it is waited for, up to ten minutes awake, with the seconds on screen, and one that has ended is
+        // said to have ended at once. An attempt is a second the app was awake, so a suspended app loses none.
         var attempts = 0
         let launchedAt = Date().timeIntervalSince1970
-        let maxAttempts = 300          // ceiling: a wedged engine still surfaces
-        let idleLimit = 60             // no progress for this long = wedged
-        var lastProgressAt = 0
+        let maxAttempts = Int(IosBackendBridge.shared.firstStartSeconds)
         var lastSeen = -1
         var lastPhase = ""
         var lastStepName = "starting"
@@ -238,11 +249,10 @@ struct ContentView: View {
 
             // What the engine has done lately: this keeps moving after the
             // advertised steps are done, and it is what separates a slow boot
-            // from a dead one.
+            // from a dead one in the log, and names the last step in the error.
             let signature = engineProgressSignature()
             if !signature.isEmpty && signature != lastPhase {
                 lastPhase = signature
-                lastProgressAt = attempts
                 if let phaseName = signature.split(separator: "/").first, !phaseName.hasPrefix("logs:") {
                     lastStepName = String(phaseName)
                 }
@@ -252,7 +262,6 @@ struct ContentView: View {
             if let status = loadStartupStatus() {
                 if status.current_step != lastSeen {
                     lastSeen = status.current_step
-                    lastProgressAt = attempts
                     lastStepName = status.steps.last(where: { $0.status != "pending" })?.name ?? "step \(status.current_step)"
                 }
                 if let allPassed = status.all_passed {
@@ -293,9 +302,10 @@ struct ContentView: View {
                 return
             }
 
-            if attempts - lastProgressAt >= idleLimit {
-                NSLog("[ContentView] No startup progress for \(idleLimit)s; last step: \(lastStepName)")
-                initError = "The engine stopped during startup, at: \(lastStepName)"
+            waitedSeconds = attempts
+            if PythonBridge.runtimeHasEnded() {
+                NSLog("[ContentView] The runtime ended; last step: \(lastStepName)")
+                initError = loadRuntimeStatus()?.error ?? "The engine stopped during startup, at: \(lastStepName)"
                 return
             }
 
@@ -441,6 +451,7 @@ struct RuntimeStatus: Codable {
 // MARK: - Initializing View
 
 struct InitializingView: View {
+    var waitedSeconds: Int = 0
     let onInitialize: () async -> Void
 
     @State private var startupStatus: StartupStatus? = nil
@@ -536,6 +547,16 @@ struct InitializingView: View {
                     } else {
                         ProgressView()
                             .progressViewStyle(CircularProgressViewStyle(tint: cirisColor))
+                    }
+
+                    // The startup screen's own waiting line, which is drawn here while that screen does not exist yet.
+                    if waitedSeconds >= 5 {
+                        Text(IosBackendBridge.shared.waitingLine(seconds: Int32(waitedSeconds)))
+                            .font(.system(size: 14))
+                            .foregroundColor(.white)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 24)
+                            .accessibilityIdentifier("startup_waiting_node")
                     }
 
                     // Runtime status from Python (debug info)

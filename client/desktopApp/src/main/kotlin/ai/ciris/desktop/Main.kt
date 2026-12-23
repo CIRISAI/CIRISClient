@@ -204,7 +204,7 @@ fun main() {
             // short watchdog so the app ALWAYS dies when the user
             // clicks the red close button. System.exit itself waits on the
             // hooks, so a hard deadline sits behind it.
-            armExitDeadline()
+            armExitDeadline(deadlineMs = pythonRuntime.exitDeadlineMs)
             Thread {
                 runCatching { testServer?.stop() }
             }.also { it.isDaemon = true }.start()

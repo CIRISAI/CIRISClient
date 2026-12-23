@@ -36,6 +36,9 @@ interface PythonRuntimeProtocol {
      */
     val answeredFirstHealthCheck: Boolean get() = false
 
+    /** Null while the node's host is alive or cannot say; else why it ended. Asked while waiting for its first answer. */
+    fun hostEnded(): String? = null
+
     /**
      * Start Python server with full lifecycle management
      *

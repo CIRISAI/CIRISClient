@@ -81,6 +81,19 @@ class BackendSupervisor(
 
     private var wasHeld: Boolean = false
 
+    /** Has it answered since it was last started? Until then silence is "not yet" ([FirstStart]). */
+    private var answered: Boolean = false
+
+    /** Time awake since that start, and when it was last counted. */
+    private var startAwakeMs: Long = 0
+    private var countedAt: Long? = null
+
+    /** A start begins: nothing has answered it yet. */
+    private fun startBegins() {
+        answered = false
+        startAwakeMs = 0
+    }
+
     // ------------------------------------------------------------------
     // Lifecycle input
     // ------------------------------------------------------------------
@@ -129,6 +142,8 @@ class BackendSupervisor(
      */
     suspend fun tick() {
         val t = now()
+        countedAt?.let { startAwakeMs += FirstStart.counted(t - it) }
+        countedAt = t
 
         if (heldBack()) {
             if (!wasHeld) log("a restart was asked for — holding back until it ends")
@@ -140,6 +155,7 @@ class BackendSupervisor(
         if (wasHeld) {
             // What was started may still be booting: a fresh wait, and no attempt counted against it.
             wasHeld = false
+            startBegins()
             openThawWindow("the restart ended", policy.bootBudgetMs)
         }
 
@@ -168,6 +184,7 @@ class BackendSupervisor(
     }
 
     private fun markLive(t: Long) {
+        answered = true
         if (liveSince == null) liveSince = t
         thawStartedAt = null
 
@@ -186,6 +203,21 @@ class BackendSupervisor(
         liveSince = null
 
         val host = controller.hostLiveness()
+
+        // NOT ONE ANSWER SINCE IT WAS STARTED, AND NOBODY SAYS IT HAS ENDED (server 0.7.7): it may be changing its
+        // store, with no API and nothing listening, so a refused connection is "not up yet" too. Restarting it there is
+        // what must never happen. Past the limit a host that is still ALIVE is reported and left to a person: this
+        // class does not end a living node that may be in the middle of its store.
+        if (!answered && host != HostLiveness.DEAD && controller.waitsForFirstAnswer) {
+            if (startAwakeMs < policy.firstStartMs) {
+                _state.value = BackendState.Thawing(startAwakeMs, policy.firstStartMs, firstStart = true)
+                return
+            }
+            if (host == HostLiveness.ALIVE) {
+                _state.value = BackendState.Down(DeathEvidence.BudgetExpired(policy.firstStartMs))
+                return
+            }
+        }
 
         // POSITIVE EVIDENCE SHORT-CIRCUITS PATIENCE.
         //
@@ -264,6 +296,7 @@ class BackendSupervisor(
             // just started has to come up cold — 22 services, up to ~45s on
             // arm32 — and judging that by a resume-sized window would restart
             // a node that was booting normally.
+            startBegins()
             openThawWindow("revive requested", policy.bootBudgetMs)
         }
     }
@@ -273,6 +306,8 @@ class BackendSupervisor(
         attempts = 0
         nextReviveAt = 0
         lastError = ""
+        // A person waits again. A start that has not answered gets its whole time again; it is not started anew.
+        if (!answered) startAwakeMs = 0
         openThawWindow("manual retry")
     }
 

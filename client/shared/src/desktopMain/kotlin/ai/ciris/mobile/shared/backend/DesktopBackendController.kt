@@ -27,7 +27,12 @@ class DesktopBackendController(
     private val runtime: PythonRuntime,
 ) : LocalBackendController {
 
-    override val canRevive: Boolean = true
+    /**
+     * Not when the launcher started the backend and looks after it: one that died is reported, with a Retry that looks
+     * again, and nothing says it is being restarted when nobody here is doing that.
+     */
+    override val canRevive: Boolean get() = !runtime.backendByLauncher
+    override val waitsForFirstAnswer: Boolean = true
 
     /**
      * `isServerStarted` is a flag we set; the process handle is the ground
@@ -41,10 +46,7 @@ class DesktopBackendController(
      * and a refused connection still supplies the evidence to act.
      */
     override suspend fun hostLiveness(): HostLiveness =
-        when (runtime.isServerStarted()) {
-            true -> HostLiveness.ALIVE
-            false -> HostLiveness.UNKNOWN
-        }
+        runtime.hostLiveness()
 
     /** Stop the node this app started, if it did, and start it again: [PythonRuntime.reviveServer]. */
     override suspend fun revive(): Result<Unit> = withContext(Dispatchers.IO) {

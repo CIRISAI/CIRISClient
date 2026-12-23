@@ -90,14 +90,17 @@ class EmbeddedBackendDecisionTest {
         var t = 0L
         val host = Host(HostLiveness.ALIVE)
         var endpoint = AGENT_ENDPOINT
+        var outcome = ProbeOutcome.ANSWERED
         val sup = BackendSupervisor(
-            probe = { ProbeOutcome.REFUSED },
+            probe = { outcome },
             controller = host,
             ownership = { Ownership.OURS },
             now = { t },
             mayRevive = { mayReviveEmbeddedBackend(endpoint) },
         )
         sup.onResumed()
+        sup.tick() // the wizard ran against it
+        outcome = ProbeOutcome.REFUSED
 
         // The person chooses Run without AI; :8080 stops on purpose.
         endpoint = NODE_ONLY_ENDPOINT

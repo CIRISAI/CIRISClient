@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "344383cf5c8beb7111587781258f9f7d7e567b19",
+  "commit": "80d742d73cde033703745a62bdcdd3193d5f2b42",
   "date": "2026-12-22",
   "client_version": "0.7.0"
  },
@@ -6228,7 +6228,7 @@
     {
      "id": "error-reason-english",
      "card": "the reason under the error's title is in the person's language: the node's or the AI assistant's own where one was given, what did not answer where nothing did",
-     "code": "a cause with no stable code (`StartupError.Raw`) has no localized text, so its English detail is drawn as it came: the runtime's exception (desktop: 'Cannot connect to CIRIS server at <url>. Please ensure the server is running.'; iOS: 'Server not responding at <url> after 60s'), a `[FATAL]` line, or a literal of the launch"
+     "code": "a cause with no stable code (`StartupError.Raw`) has no localized text, so its English detail is drawn as it came: the runtime's exception (desktop: 'Cannot connect to CIRIS server at <url>. Please ensure the server is running.'; iOS: 'Server not responding at <url> after 600s'), a `[FATAL]` line, or a literal of the launch"
     },
     {
      "id": "retry-keeps-gate",
