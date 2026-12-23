@@ -35,6 +35,7 @@ class UnfinishedChatTest {
         override suspend fun notes() = NoteListing(room = "")
         override suspend fun agentHistory() = Unit
         override suspend fun contacts() = emptyList<Contact>()
+        override suspend fun find(keyId: String) = ai.ciris.mobile.shared.api.FoundChat(ai.ciris.mobile.shared.api.ChatWithPerson.NONE)
         override suspend fun startChat(keyId: String) = ChatCommunity(communityId = "x")
         override suspend fun leave(communityId: String) { left += communityId; throws?.let { throw it }; rooms = rooms.filter { it.communityId != communityId } }
     }

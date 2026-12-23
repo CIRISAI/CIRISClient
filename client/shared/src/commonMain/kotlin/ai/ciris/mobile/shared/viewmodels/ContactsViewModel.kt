@@ -136,6 +136,13 @@ class ContactsViewModel(
         opens?.tryAgain(nodeUrl(), contact.keyId, OpenWhy.RETRY, contact.chatCommunityId)
     }
 
+    private val _catchingUp = MutableStateFlow<ai.ciris.mobile.shared.api.CatchingUp?>(null)
+
+    /** The last answered list said that this device is still getting contacts from the person's other device. */
+    val catchingUp: StateFlow<ai.ciris.mobile.shared.api.CatchingUp?> = _catchingUp.asStateFlow()
+
+    private suspend fun readList(): ContactListResponse = readContacts().also { _catchingUp.value = it.catchingUp }
+
     fun cancelRequest(contact: Contact) {
         opens?.cancel(nodeUrl(), contact.keyId)
     }
@@ -234,6 +241,19 @@ class ContactsViewModel(
      */
     private val _pairInvites = MutableStateFlow<Map<String, InboxInvite>>(emptyMap())
     val pairInvites: StateFlow<Map<String, InboxInvite>> = _pairInvites.asStateFlow()
+
+    /**
+     * Their proven invitations the node marks `superseded`, by contact. No row offers one. A node before 0.7.8 also marked
+     * one from a person who had started over, so where a look at such a node finds no chat but this
+     * ([ai.ciris.mobile.shared.api.findInLists]), the accept sheet is about it.
+     */
+    private var startedOver: Map<String, InboxInvite> = emptyMap()
+
+    private fun ai.ciris.mobile.shared.models.federation.InviteInbox.startedOver() =
+        invites.filter { it.superseded && it.isPairRoom }.mapNotNull { i -> i.chatWith?.let { it to i } }.toMap()
+
+    /** The invitation the accept sheet for [contactKeyId] is about. */
+    fun invitationOf(contactKeyId: String): InboxInvite? = _pairInvites.value[contactKeyId] ?: startedOver[contactKeyId]
 
     /** The contact whose invitation is being declined right now, or null. */
     private val _declining = MutableStateFlow<String?>(null)
@@ -492,7 +512,7 @@ class ContactsViewModel(
             _loading.value = true
             _contactsLoading.value = true
             try {
-                val resp = readContacts()
+                val resp = readList()
                 // THE gate that matters: the await above is where a logout
                 // interleaves. The clear emptied the flows once; publishing A's
                 // response now would repopulate them for the signed-out screen
@@ -604,13 +624,13 @@ class ContactsViewModel(
         val inbox = invitesRequest
         return viewModelScope.launch {
             try {
-                val list = sortedContacts(mergeContactsByKey(readContacts().contacts))
+                val list = sortedContacts(mergeContactsByKey(readList().contacts))
                 val byRoom = list.filter { it.chatCommunityId.isNotBlank() }.associateBy { it.chatCommunityId }
                 val byKey = list.associateBy { it.keyId }
                 // The inbox is part of the same quiet read: if it does not answer, neither half is published,
                 // so a row is never drawn without the invitation the node holds for it.
                 val invites = try {
-                    api.pairRoomInvites(url).pairRooms.mapNotNull { invite ->
+                    api.pairRoomInvites(url).also { startedOver = it.startedOver() }.pairRooms.mapNotNull { invite ->
                         (byRoom[invite.groupId] ?: invite.chatWith?.let { byKey[it] })?.let { contact -> contact.keyId to invite }
                     }.toMap()
                 } catch (e: NodeRefusal) {
@@ -650,7 +670,9 @@ class ContactsViewModel(
         val byRoom = _allContacts.value.filter { it.chatCommunityId.isNotBlank() }.associateBy { it.chatCommunityId }
         val found = try {
             val byKey = _allContacts.value.associateBy { it.keyId }
-            api.pairRoomInvites(url).pairRooms.mapNotNull { invite ->
+            val inbox = api.pairRoomInvites(url)
+            startedOver = inbox.startedOver()
+            inbox.pairRooms.mapNotNull { invite ->
                 // 0.5: the derived room id. 0.6: `chat_with`, the opener's person key.
                 (byRoom[invite.groupId] ?: invite.chatWith?.let { byKey[it] })?.let { contact -> contact.keyId to invite }
             }.toMap()

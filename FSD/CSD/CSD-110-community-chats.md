@@ -108,6 +108,16 @@ beside `inviter_proven` null or false loses it when it is read, with every name 
 It is an ordinary room here, New chat does not take it for the chat with that person, and from the
 read that proves it on it is their row.
 
+**One row per person, whatever the node lists.** Two people can have had several rooms: both
+started one, or an old one was left behind. The list draws one row for the person
+(`oneChatOf`), and New chat and People take the same room: a chat that came to something before
+one that never did, one both are in before one that waits, the room the contact's own row names,
+then the lowest id, which is how a node before 0.7.8 settles two. The order the node lists them in
+never decides. A node with `chat:one-per-person` (0.7.8: pending (CIRISServer)) lists one; its rule
+is the room founded last among those both sit in now, and its answer is taken. Both people are in
+one room once both have updated; until then only this side is sure to show one (CSD-091 §2.3).
+A chat whose contact was removed is one person's too, by `chat_with`.
+
 **A chat that never came to anything is offered for removal, and never removed by itself**
 (CIRISClient#646). A node marks the rooms left over from lost attempts to start a chat
 `unfinished_chat: true` (0.7.7: pending (CIRISServer)). Such a row says "This chat was never
@@ -218,7 +228,25 @@ what is typed there is entered on that conversation (CSD-091).
 (`GET /v1/contacts`). Picking a person:
 
 * where a conversation with them exists, opens it (navigation, one press);
-* where none exists, opens a sheet, in the words the bundle already has for
+* where none is listed, the node is asked whether there is one, and **nothing is founded and
+  nobody invited by asking**. With the feature `chat:find` (0.7.8: pending (CIRISServer)) that is
+  `POST /v1/chat {key_id, create: false}`, which signs, sends and stores nothing; without it
+  the answer is put together from the rooms, the contacts and the invitations
+  (`findInLists`), and "none" then needs all three answered and the contact's own row to say
+  `chat_started: false`. Each answer has one outcome (`ChatsViewModel.pick`):
+
+  | answer | what happens |
+  |---|---|
+  | there is a chat, this person's own invitation waits, or they said yes and the seat is on its way (`accepted`) | it opens |
+  | there is none, or this person's own invitation ran out or never went (`invitation_stands: false`) | the sheet below opens |
+  | they invited this person | "Wants to talk with you" on the row; it is answered on People, where the same press opens the accept sheet. An invitation whose sender was not proven is nobody's (CSD-109) and reads as none |
+  | this device is still getting the chats from the person's other device | the row says so; nothing opens |
+  | the same, and the other device does not answer | the sheet opens, with one more sentence: "Your other device isn't answering. It may already have a chat with this person." (the client lead's ruling, 2026-12-23) |
+  | the node is still checking who is in the room they share (`waiting_for_details`) | the row says so (`connect.someone_unproven`); nothing opens |
+  | nobody can say (a list not read, a refusal, no answer) | the row says it isn't known yet; nothing opens |
+
+  The same press on a contact on People does the same (CSD-005);
+* where there is none, opens a sheet, in the words the bundle already has for
   an invitation to a chat: "Start a conversation with {who}?", then three
   facts. Who can read it: "You and {who}, and nobody else". What changes:
   "{who} gets an invitation to this chat and can accept or decline it." Who
@@ -233,8 +261,27 @@ what is typed there is entered on that conversation (CSD-091).
   People has Try again. A row here does not draw where a request stands. A node that keeps
   requests (0.7.7: pending (CIRISServer); CSD-005 §2.1) can answer before there is a room: the
   chat opens all the same and says where the request is;
-* whether a conversation exists is known only from the rooms read, answered:
-  until then the person's row says so and offers neither.
+* whether a conversation exists is known only from an answer: until the rooms read
+  answered the person's row says so and offers neither.
+
+**While this device is still getting the chats** (`catching_up` beside the list, 0.7.8: pending (CIRISServer))
+the list says so under its rows, and an empty one never says "No chats yet.": "This device is
+still getting your chats and contacts from your other device.", or that the other device isn't
+answering. No time is given, because the node has no forecast. The model leaves it out, as it would
+double every state for one line; it is drafted here.
+
+```yaml csd5-draft
+view:
+  - {id: catching_up, primitive: FieldRow}
+```
+
+**A contact with no name** reads "No name yet" on its line, and where it came from when the node
+says so (`source`, the feature `contacts:source`, 0.7.8: pending (CIRISServer)): "Added with their contact
+code". A key is never the name; two people with no name are told apart by the title's own
+key head, as before.
+
+**The log counts what the lists answered**, one line when it changes: how many rooms, contacts
+and contacts with no name, and whether the device is still catching up. No name, key or id.
 
 A pick is never the confirm, and the sheet is where "who will see it" is said
 (CSD-149 §2.4, 3).
@@ -531,6 +578,15 @@ reads:
     of: []
     carries:
       rows: {type: bool, facet: data}
+  # Is there a chat with the person pressed: POST /v1/chat {key_id, create: false} on a node with `chat:find`, which signs,
+  # sends and stores nothing; else the lists' own answer.
+  look:
+    via: {verb: POST, path: /v1/chat}
+    of: []
+    carries:
+      # `none` also stands for a silent other device: the same sheet, with one more sentence. `not_told` for every answer
+      # that opens nothing and is one line on the row: they invited this person, still getting the chats, not known.
+      found: {type: enum, values: [chat, none, not_told]}
 writes:
   # POST /v1/chat {key_id}: founds the two-person chat with the picked person and invites them (CIRISServer
   # src/communities.rs `start_chat`; on 0.6 the pair room is a community, CSD-005 `accept`). The founding signs a
@@ -555,6 +611,7 @@ defs:
   known:     "rooms = ok and rooms.kind = listed"
   has_chat:  "known and rooms.two and rooms.contact and not rooms.unfinished"
   people:    "picking and contacts = ok and contacts.rows"
+  asks:      "people and look = ok and look.found = none"
 ```
 
 ```yaml csd:view
@@ -658,6 +715,8 @@ instances:
   - {id: person, primitive: ItemRow, of: contacts, per: contact, present: people, was: "row_community_chats_person.$key"}
   # Whether a conversation with them exists is not known until the rooms read answered: the row says so.
   - {id: person_unknown, primitive: FieldRow, of: contacts, per: contact, present: "people and not known", was: "txt_community_chats_person_unknown.$key"}
+  # What came of pressing a person whose chat did not open.
+  - {id: person_look, primitive: FieldRow, per: contact, present: "people and (look = pending or look = failed or (look = ok and look.found = not_told))", was: "txt_community_chats_person_look.$key"}
   - {id: start_refused, primitive: FieldRow, present: "picking and start_result = refused"}
   - {id: start_unknown, primitive: FieldRow, present: "picking and start_result = failed"}
   # Who will see it, before the chat is founded (CSD-149 §2.4, 3): fact_1 says it.
@@ -707,11 +766,15 @@ acts:
   - {id: open_device, per: request, present: "devices = ok and devices.waiting", effect: [{leave: true}]}
   # New chat: the people the person has as contacts.
   - {id: new_chat, present: "not picking and not founding", effect: [{set: {picking: true}}, {ask: contacts}]}
-  - {id: new_chat_close, present: picking, effect: [{set: {picking: false}}, {drop: [contacts]}]}
+  - {id: new_chat_close, present: picking, effect: [{set: {picking: false}}, {drop: [contacts, look]}]}
   - {id: people_retry, present: "picking and contacts = failed", effect: [{ask: contacts}]}
   # Picking a person: the conversation that exists opens (navigation); where none exists, the sheet (who will see it).
   - {id: pick_open, per: contact, present: "people and has_chat", effect: [{leave: true}], was: "btn_community_chats_pick_open.$key"}
-  - {id: pick_new, per: contact, present: "people and known and not has_chat", effect: [{open: start}], was: "btn_community_chats_pick_new.$key"}
+  # None is listed: the node is asked, and founds nothing. A look that is out is let go of by the next press.
+  - {id: pick_new, per: contact, present: "people and known and not has_chat", effect: [{ask: look}], was: "btn_community_chats_pick_new.$key"}
+  # What the answer does, by itself: the chat it found opens, and only "none" (or a silent other device) opens the sheet. Not controls.
+  - {id: look_opens, present: "people and look = ok and look.found = chat", effect: [{leave: true}]}
+  - {id: look_asks, present: asks, effect: [{open: start}, {drop: [look]}]}
 ```
 
 **CC's L6 readings change nothing for the rows.** Opening is navigation. The
@@ -864,7 +927,7 @@ agent's.
 | the invitee's inbox drawn on today's list (0.6: each invitation also carries `group_kind: community`, `is_pair_room`, `chat_with`, `superseded`) | `GET /v1/self/invites` · `POST /v1/self/invites/{id}/accept` · `POST /v1/self/invites/{id}/decline` | CIRISServer (CSD-106) | today drawn on Communities and Affiliations, not on Local rooms (an invitation carries no `cohort_subkind` yet), with Accept and Decline on the row. Under Waiting for you a row opens CSD-106, where the answer is that card's write (§2.1) |
 | what waits: a device asking to join | `GET /v1/self/add-device` | CIRISServer `src/add_device.rs:1378` (CSD-094) | a row in phase `held` waits for the owner's answer |
 | the people New chat picks from | `GET /v1/contacts` | `list_contacts`, `src/contacts_chat.rs` (CSD-005) | whether a conversation with them exists comes from the rooms read (`chat_with`), never from this one on 0.6 |
-| found a chat with a new person | `POST /v1/chat` `{key_id}` | `start_chat` (`src/communities.rs` on 0.6; `contacts_chat.rs` on 0.5) | founds the pair room and invites the other person: a `group:roster` attest and a `membership:{stage}` attest at stage proposal, both confirmed always (CC's cell). Today CSD-091's `UserChatViewModel.enter` calls it when the chat screen opens, with no sheet (gap `chats-start-without-sheet`) |
+| found a chat with a new person | `POST /v1/chat` `{key_id}` | `start_chat` (`src/communities.rs` on 0.6; `contacts_chat.rs` on 0.5) | founds the pair room and invites the other person: a `group:roster` attest and a `membership:{stage}` attest at stage proposal, both confirmed always (CC's cell). Sent by the presses CSD-091 §2.3.1 lists and by nothing else |
 | remove a chat that never came to anything | `POST /v1/communities/{id}/leave` | `src/communities.rs`; the row's `unfinished_chat` is **0.7.7: pending (CIRISServer)** | `ChatsViewModel.removeUnfinished`, on the press of Remove and only for a row so marked (§2.0) |
 | the node's edition | `GET /v1/federation/conformance` | CIRISServer (CSD-102 §3) | `CommunitiesViewModel.refresh` reads `edition` (`2` is 0.6, no member is 0.5.x) once, for the founding card; the list itself is drawn the same on both and reads no edition, so it is context, not an input |
 | found a room | `POST /v1/communities` | `create_community` | CSD-102's write; sends `tier` and nothing else of place; `cohort_subkind` is **0.6: pending (CIRISServer#852)** |
@@ -873,6 +936,8 @@ agent's.
 | a room's last message time | none | — | **0.6: pending (CIRISServer#1028, item 1)**: no room row of `GET /v1/communities` or `GET /v1/communities/{id}` carries one (§2.2; `founded_at` is when the room began). `GET /v1/chat/{id}/messages` lists a room's messages with their times, one read per room; the list does not ask it, because that is as many reads as rooms on every opening and a time the room row is asked to carry. So the rows are in order of name (§2.0) |
 | whether a conversation has something unread | none | — | **0.6: pending (CIRISServer#1028)**: no read says how far a person has read, so the list draws no unread marker and no Unread filter (§2.0; CIRISConstitution#281) |
 | a room's files | the files panel of CSD-091 (`btn_chat_files`), this room's drive | CIRISServer | **live** (0.5.242) — CSD-091 §3 has the routes |
+
+| is there a chat with this person | `POST /v1/chat {key_id, create: false}` | CIRISServer | 0.7.8: pending (CIRISServer), asked only where the node names `chat:find`: a node without it does not read `create` and would found the chat. 200 with `state` `chat`, `waiting_for_them` (with `invitation_stands`), `accepted`, `invited_by_them` (with `proven`), `waiting_for_details`, `none` or `getting_chats` (with `catching_up {from, since, still_receiving, reachable}`); 503 with a reason when the store did not answer, which is not known, as is a word this app does not know. A chat this person left is `none`; one whose contact was removed is `chat` |
 
 ## 4. Flow (how)
 
@@ -902,6 +967,15 @@ the merged list, the filter, Waiting for you and New chat (§6).
    contacts are not read and one person is in it, is never titled by a key, does not
    open without the feature, and is one row again when they are added
    (`ChatAfterRemovalTest`). Not driven on a node by this card.
+2b. A person has one row for every order the node can list their rooms in: two rooms, one
+   nobody joined, one left unfinished, the same room twice; New chat and People take the
+   same one, and a group is never folded (`OneChatPerPersonTest`).
+2c. A press on a contact invites nobody, whatever the lists say: `NobodyIsInvitedUnaskedTest`
+   drives a second device whose rows are still coming (a tap in the first minute, taps on
+   others, Refresh, the quiet read, the return to the front) and counts what was sent: nothing.
+   Only the sheet's confirm sends, once; and a scan holds every source that can reach the
+   founding route, by name. `FindChatTest` holds what each kind of node's answer means. Not
+   driven on a pair of nodes yet.
 3. A room of more than two opens by its id, never through `POST /v1/chat`
    (`UserChatViewModelTest` pins the chat side).
 
@@ -912,9 +986,9 @@ room is never a second row; the AI assistant's row only where one is attached
 and its read answered; every row has a circle and a filter keeps only its
 circle; a read that failed gives no row and leaves the others; `nothing` only
 when every read answered with nothing; a refusal, a route that is not mounted
-and a failure are three states; picking a person with a chat returns it and
-sends nothing, one without opens the sheet, and neither happens before the
-rooms read answered; the confirm sends `POST /v1/chat` once, a refusal stays on
+and a failure are three states; picking a person with a chat opens it and
+sends nothing, one without opens the sheet, and neither happens before an
+answer says which; the confirm sends `POST /v1/chat` once, a refusal stays on
 the list, and no answer reads the rooms again; the quiet 10 s read brings a
 new chat and a failed one changes nothing. A quiet read waits for the last one's
 answers: the rooms with the contacts, and, apart from them, the notes with the AI
@@ -984,12 +1058,6 @@ the circle alone, because the row's title is the group's name. Both are proposed
   code: 'each is drawn only on its own card'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatsScreen.kt
   open_until: 'waiting_for_you'
-  blocked_on: 'CIRISClient#385'
-- id: chats-start-without-sheet
-  card: 'starting a chat with a new person meets a sheet that says who will see it, before POST /v1/chat founds it (the ruling on CIRISConstitution#278)'
-  code: 'New chat on the list founds it from the sheet''s confirm. Every other way in still founds it with no sheet: the chat screen sends POST /v1/chat when it opens (People''s Open chat, and again after the sheet, where the node answers with the room that exists), and an answered add on People sends it at once (CSD-005 add-sends-request)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/UserChatViewModel.kt
-  open_while: 'openPair\(node, contactKeyId, epoch, OpenWhy\.CHAT, communityId\)'
   blocked_on: 'CIRISClient#385'
 ```
 

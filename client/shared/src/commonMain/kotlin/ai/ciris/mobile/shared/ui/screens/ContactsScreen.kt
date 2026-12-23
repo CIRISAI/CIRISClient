@@ -108,8 +108,11 @@ import ai.ciris.mobile.shared.models.capability.NodeEdition
 fun ContactsScreen(
     viewModel: ContactsViewModel,
     onBack: () -> Unit,
-    /** Open the two-person chat with this contact. Browse mode only. */
-    onOpenChat: (Contact) -> Unit = {},
+    /**
+     * Open the two-person chat with this contact, by its room's id. Browse mode only. The last is their invitation whose
+     * accept was just confirmed, or null.
+     */
+    onOpenChat: (Contact, String, String?) -> Unit = { _, _, _ -> },
     /** When non-null the screen is in picker mode — each row shows a "Choose" button. */
     onPeerPicked: ((LocalPeerState) -> Unit)? = null,
     /** Contact requests (CSD-109), drawn above the list in browse mode. Null draws none. */
@@ -121,9 +124,11 @@ fun ContactsScreen(
      * camera as context and the one outcome line. Null is the contacts picker Delegations opens.
      */
     destination: PeopleDestination? = null,
+    /** Looks for a contact's chat before anything opens, and holds the sheet that starts one. Null in the picker. */
+    chats: ai.ciris.mobile.shared.viewmodels.ChatsViewModel? = null,
 ) {
     if (destination == null) {
-        ContactsScreenBody(viewModel, onBack, onOpenChat, onPeerPicked, requests, ownIdentity, null, {})
+        ContactsScreenBody(viewModel, chats, onBack, onOpenChat, onPeerPicked, requests, ownIdentity, null, {})
         return
     }
     // `camera` is context (CIRISConstitution#282, ruling 1): settled before the screen opened. A permission the
@@ -131,7 +136,7 @@ fun ContactsScreen(
     // the new value, its locals at their start (the add card as it opens, the field empty, no outcome line).
     var access by remember { mutableStateOf(destination.camera) }
     androidx.compose.runtime.key(cameraContextOf(access)) {
-        ContactsScreenBody(viewModel, onBack, onOpenChat, onPeerPicked, requests, ownIdentity, destination.copy(camera = access)) { access = it }
+        ContactsScreenBody(viewModel, chats, onBack, onOpenChat, onPeerPicked, requests, ownIdentity, destination.copy(camera = access)) { access = it }
     }
 }
 
@@ -139,8 +144,9 @@ fun ContactsScreen(
 @Composable
 private fun ContactsScreenBody(
     viewModel: ContactsViewModel,
+    chats: ai.ciris.mobile.shared.viewmodels.ChatsViewModel?,
     onBack: () -> Unit,
-    onOpenChat: (Contact) -> Unit,
+    openRoom: (Contact, String, String?) -> Unit,
     onPeerPicked: ((LocalPeerState) -> Unit)?,
     requests: ai.ciris.mobile.shared.viewmodels.ContactRequestsViewModel?,
     ownIdentity: (@Composable () -> Unit)?,
@@ -261,9 +267,16 @@ private fun ContactsScreenBody(
             viewModel.poll(sheetOpen = sheetOpen)?.join()
         }
     }
-    // Opening a chat with someone whose invitation is waiting IS accepting it
-    // (`POST /v1/chat` accepts a held invitation from that contact — the
-    // server's step 1), so it goes through the accept confirm, never straight in.
+    // A press opens their chat, or says why it does not: it never starts one (CSD-110 section 2.0).
+    val onOpenChat: (Contact) -> Unit = { c -> chats?.pick(c) { who, room -> openRoom(who, room, null) } }
+    val lookedAt = chats?.lookedAt?.collectAsState()?.value
+    // The look found that they asked: that is answered with the accept sheet, not with a line.
+    LaunchedEffect(lookedAt) {
+        val asks = lookedAt?.takeIf { it.found == ai.ciris.mobile.shared.api.ChatWithPerson.INVITED_BY_THEM } ?: return@LaunchedEffect
+        if (viewModel.invitationOf(asks.contactKeyId) != null) contacts.firstOrNull { it.keyId == asks.contactKeyId }?.let { confirmAccept = it }
+    }
+    chats?.let { StartChatSheet(it) { c, made -> openRoom(c, made.communityId, null) } }
+    // Someone whose invitation is waiting is answered with the accept confirm, never straight in.
     val openOrAccept: (Contact) -> Unit = { c ->
         when (contactPress(invited = pairInvites.containsKey(c.keyId), deviceOnly = c.deviceOnly)) {
             ContactPress.ACCEPT_INVITATION -> confirmAccept = c
@@ -387,6 +400,7 @@ private fun ContactsScreenBody(
                     requests = requests,
                     host = PeopleBodyHost(
                         visitAnswered = visitReadBack,
+                        lookedAt = lookedAt,
                         groupsAsked = groupsAsked,
                         addExpanded = addExpanded,
                         addKey = addKeyId,
@@ -605,6 +619,7 @@ private fun ContactsScreenBody(
                             invited = contact.keyId in pairInvites,
                             declining = declining == contact.keyId,
                             request = requestStates[contact.keyId],
+                            lookedAt = lookedAt,
                             onRequestAgain = { viewModel.requestAgain(contact) },
                             onRequestCancel = { viewModel.cancelRequest(contact) },
                             onAccept = { openOrAccept(contact) },
@@ -648,9 +663,11 @@ private fun ContactsScreenBody(
                 ),
             ),
             confirmLabel = localizedString("mobile.contacts_chat_accept"),
-            // Accepting IS opening the chat from this side: POST /v1/chat
-            // accepts the held invitation from this contact (CSD-091).
-            onConfirm = { confirmAccept = null; onOpenChat(c) },
+            // The chat opens and says the yes to this one invitation (CSD-091).
+            onConfirm = {
+                confirmAccept = null
+                viewModel.invitationOf(c.keyId)?.let { openRoom(c, it.groupId, it.proposalId) } ?: onOpenChat(c)
+            },
             onDismiss = { confirmAccept = null },
             tagPrefix = PeopleTags.ACCEPT_CONFIRM_PREFIX,
         )
@@ -1099,6 +1116,8 @@ internal fun ContactRow(
     chatOpenKey: String = "mobile.contacts_chat_started",
     /** Where the request to this person stands; null when nothing was asked since the app opened. */
     request: ai.ciris.mobile.shared.viewmodels.ChatRequestState? = null,
+    /** The person pressed last, and what came of it. */
+    lookedAt: ai.ciris.mobile.shared.viewmodels.LookedAt? = null,
     onRequestAgain: () -> Unit = {},
     onRequestCancel: () -> Unit = {},
 ) {
@@ -1131,13 +1150,16 @@ internal fun ContactRow(
             ContactReach.WAITING_TO_REACH -> add(RowFlag(localizedString("mobile.contacts_reach_waiting"), tag = PeopleTags.reach(contact.keyId), tone = Tone.DIM))
             ContactReach.CONNECTED, null -> Unit
         }
+        lookFlag(lookedAt, contact.keyId, PeopleTags.look(contact.keyId))?.let { add(it) }
         // A label only. Away and reinstalled-as-someone-new look the same from
         // here, so it says neither, and the row stays.
         contact.staleSince?.let {
             add(RowFlag(localizedString("mobile.contacts_stale_since", "date", formatDate(it)), tag = PeopleTags.stale(contact.keyId), tone = Tone.DIM))
         }
     }
+    val sourceSaid = contact.sourceLine()
     val secondary = buildList {
+        sourceSaid?.let { add(it) }
         // What the node said about the conversation this row opens; nothing where it did not say (#372).
         when (contact.chatLine()) {
             ai.ciris.mobile.shared.models.federation.ContactChatLine.OPEN -> add(localizedString(chatOpenKey))

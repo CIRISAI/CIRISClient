@@ -79,7 +79,7 @@
   "CSD-106": 30,
   "CSD-107": 7,
   "CSD-109": 37,
-  "CSD-110": 25,
+  "CSD-110": 27,
   "CSD-132": 14,
   "CSD-133": 4,
   "CSD-134": 25,
@@ -15129,6 +15129,29 @@
    "confirm_before": false,
    "view_tags": [
     "btn_community_chats_people_retry"
+   ]
+  },
+  {
+   "id": "CSD-110 look=ok",
+   "card": "CSD-110",
+   "member": "look",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_community_chats_look_opens",
+    "txt_community_chats_person_look.<contact>"
+   ]
+  },
+  {
+   "id": "CSD-110 look=failed",
+   "card": "CSD-110",
+   "member": "look",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_community_chats_person_look.<contact>"
    ]
   },
   {

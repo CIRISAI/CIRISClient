@@ -7,7 +7,7 @@
  "card": "CSD-110",
  "surface": "community_chats",
  "registry_draft": 7,
- "distinct_states": 389820,
+ "distinct_states": 913980,
  "context": [
   "mode"
  ],
@@ -164,6 +164,24 @@
     "verb": "GET",
     "path": "/v1/contacts"
    }
+  },
+  "look": {
+   "of": [],
+   "carries": {
+    "found": {
+     "type": "enum",
+     "values": [
+      "chat",
+      "none",
+      "not_told"
+     ]
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/chat"
+   }
   }
  },
  "previews": {},
@@ -176,7 +194,8 @@
   "waits": "(inbox = ok and inbox.waiting) or (devices = ok and devices.waiting)",
   "known": "rooms = ok and rooms.kind = listed",
   "has_chat": "known and rooms.two and rooms.contact and not rooms.unfinished",
-  "people": "picking and contacts = ok and contacts.rows"
+  "people": "picking and contacts = ok and contacts.rows",
+  "asks": "people and look = ok and look.found = none"
  },
  "writes": {
   "start": {
@@ -207,12 +226,12 @@
      "while": "people",
      "opened_by": [
       {
-       "id": "pick_new",
-       "present": "people and known and not has_chat",
+       "id": "look_asks",
+       "present": "asks",
        "enabled": null,
-       "per": "contact",
+       "per": null,
        "tags": {
-        "root": "btn_community_chats_pick_new.<contact>"
+        "root": "btn_community_chats_look_asks"
        }
       }
      ]
@@ -703,6 +722,16 @@
    "present": "people and not known",
    "tags": {
     "root": "txt_community_chats_person_unknown.<contact>"
+   }
+  },
+  {
+   "id": "person_look",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": "contact",
+   "present": "people and (look = pending or look = failed or (look = ok and look.found = not_told))",
+   "tags": {
+    "root": "txt_community_chats_person_look.<contact>"
    }
   },
   {

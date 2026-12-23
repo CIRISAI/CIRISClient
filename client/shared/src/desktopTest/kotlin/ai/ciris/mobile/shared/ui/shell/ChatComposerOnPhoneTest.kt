@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.shell
 
+import ai.ciris.mobile.shared.viewmodels.foundBy
 import ai.ciris.mobile.shared.Screen
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.ChatApi
@@ -89,6 +90,7 @@ class ChatComposerOnPhoneTest {
 
     /** A node that holds one room with one message, and records nothing. */
     private object OneRoom : ChatApi {
+        override suspend fun find(nodeUrl: String, contactKeyId: String) = foundBy { open(nodeUrl, contactKeyId) }
         override suspend fun open(nodeUrl: String, contactKeyId: String) =
             ChatCommunity(communityId = "room-1", memberKeyIds = listOf("me", contactKeyId))
         override suspend fun transcript(nodeUrl: String, communityId: String) = ChatTranscript(

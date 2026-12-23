@@ -2116,6 +2116,7 @@ mobile.chat_unopened_seal_mismatch	client	client	dynamic	-	-	-	-
 mobile.chat_unopened_substrate	client	client	dynamic	-	177	differs:18	-
 mobile.chat_unopened_withdrawn	client	client	dynamic	-	-	-	-
 mobile.chat_unopened_withheld_by_moderation	client	client	literal	-	-	-	-
+mobile.chat_wait_long	client	client	literal	-	-	-	-
 mobile.chat_withdraw_as	client	client	literal	-	-	-	-
 mobile.chat_withdraw_effect_body_kept	client	client	literal	-	-	-	-
 mobile.chat_withdraw_effect_unknown	client	client	literal	-	-	-	-
@@ -2125,8 +2126,13 @@ mobile.chat_your_agent	client	client	literal	-	178	differs:3	-
 mobile.chats_agent_read_failed	client	client	literal	-	-	-	-
 mobile.chats_empty	client	client	literal	-	-	-	-
 mobile.chats_filter_empty	client	client	literal	-	-	-	-
+mobile.chats_getting	client	client	literal	-	-	-	-
+mobile.chats_getting_silent	client	client	dynamic	-	-	-	-
 mobile.chats_new_chat	client	client	literal	-	-	-	-
+mobile.chats_none_with_them	client	client	literal	-	-	-	-
+mobile.chats_not_known_with_them	client	client	literal	-	-	-	-
 mobile.chats_order_by_name	client	client	literal	-	179	differs:13	-
+mobile.chats_other_device_silent	client	client	literal	-	-	-	-
 mobile.chats_person_unknown	client	client	literal	-	-	-	-
 mobile.chats_read_failed	client	client	literal	-	-	-	-
 mobile.chats_start_confirm	client	client	literal	-	-	-	-
@@ -2254,6 +2260,7 @@ mobile.common_edit	client	client	literal	-	192	differs:5	-
 mobile.common_enabled	client	client	literal	-	-	-	-
 mobile.common_expand	client	client	literal	-	193	differs:12	-
 mobile.common_loading	client	client	literal	-	-	-	-
+mobile.common_look_again	client	client	literal	-	-	-	-
 mobile.common_next	client	client	literal	-	194	differs:3	-
 mobile.common_no	client	client	literal	-	-	-	-
 mobile.common_none	client	client	literal	-	195	differs:9	-
@@ -2516,6 +2523,12 @@ mobile.contact_requests_title_named	client	client	literal	-	-	-	-
 mobile.contact_requests_title_someone	client	client	literal	-	-	-	-
 mobile.contact_requests_unignore	client	client	literal	-	-	-	-
 mobile.contact_requests_unignored_notice	client	client	literal	-	-	-	-
+mobile.contact_source_code	client	client	literal	-	-	-	-
+mobile.contact_source_device	client	client	literal	-	-	-	-
+mobile.contact_source_group	client	client	literal	-	-	-	-
+mobile.contact_source_id	client	client	literal	-	-	-	-
+mobile.contact_source_other_device	client	client	literal	-	-	-	-
+mobile.contact_source_request	client	client	literal	-	-	-	-
 mobile.contacts_add_already	client	client	literal	-	-	-	-
 mobile.contacts_add_device_code	client	client	literal	-	65	same	-
 mobile.contacts_add_field_label	client	client	literal	-	-	-	-

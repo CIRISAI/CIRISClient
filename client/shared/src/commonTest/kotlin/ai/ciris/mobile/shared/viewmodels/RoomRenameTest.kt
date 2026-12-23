@@ -33,6 +33,7 @@ class RoomRenameTest {
     @AfterTest fun tearDown() { stopViewModels(made); Dispatchers.resetMain() }
 
     private class Chat : ChatApi {
+        override suspend fun find(nodeUrl: String, contactKeyId: String) = foundBy { open(nodeUrl, contactKeyId) }
         override suspend fun open(nodeUrl: String, contactKeyId: String) = ChatCommunity(communityId = "pair", memberKeyIds = listOf("me", contactKeyId))
         override suspend fun transcript(nodeUrl: String, communityId: String) = ChatTranscript(communityId = communityId, messages = emptyList(), total = 0, ready = true)
         override suspend fun send(nodeUrl: String, communityId: String, body: String) = SendChatMessageResult(attestationId = "a", communityId = communityId)

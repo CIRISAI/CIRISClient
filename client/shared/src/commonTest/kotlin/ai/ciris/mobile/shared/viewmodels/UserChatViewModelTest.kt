@@ -48,6 +48,7 @@ private class FakeChat(
     /** Holds a transcript read open until completed. */
     var transcriptGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
+    override suspend fun find(nodeUrl: String, contactKeyId: String) = foundBy { open(nodeUrl, contactKeyId) }
     override suspend fun open(nodeUrl: String, contactKeyId: String): ChatCommunity {
         openCalls += nodeUrl to contactKeyId
         onOpen()
@@ -101,8 +102,13 @@ class UserChatViewModelTest {
     /** The real client with the AGENT at its api base, as on a with-AI install; the fake answers every call. */
     private fun vm(chat: FakeChat) = UserChatViewModel(CIRISApiClient(baseUrl = AGENT_URL), { NODE_URL }, chat).also { made += it }
 
+    /** The app's opens on a 0.5 node, where asking again is what finishes a chat that waits ([OpenWhy.FINISH]). */
+    private fun opens05(chat: FakeChat) = ContactOpens(find = { n, k -> chat.find(n, k) }, asksToFinish = { true }) { n, k, id -> chat.open(n, k, id) }.also { made += it }
+    private fun vm05(chat: FakeChat, opens: ContactOpens) =
+        UserChatViewModel(CIRISApiClient(baseUrl = AGENT_URL), { NODE_URL }, chat, opens = opens).also { made += it }
+
     @Test
-    fun aPairRoomIsOpenedThroughPostChatAtTheNodeAndReadFromTheSameNode() {
+    fun aPairRoomIsLookedForAtTheNodeAndReadFromTheSameNode() {
         val chat = FakeChat()
         val vm = vm(chat)
         vm.enter(PAIR, "peer-1")
@@ -459,7 +465,7 @@ class UserChatViewModelTest {
         val vm = vm(chat)
         vm.enter(PAIR, "peer-1")
         assertEquals(PairPhase.WAITING_FOR_THEM, vm.pairPhase.value)
-        assertEquals("prop-1", vm.community.value?.proposalId)
+        assertEquals(PAIR, vm.community.value?.communityId)
         assertTrue(chat.transcriptCalls.isEmpty(), "a room nobody else is seated in has no conversation to read")
         assertFalse(vm.transcriptLoaded.value, "waiting is not 'loaded and empty'")
         assertNull(vm.refusalReasonId.value, "waiting is not a refusal")
@@ -512,10 +518,13 @@ class UserChatViewModelTest {
             openAnswers = listOf(
                 answer("accepted", emptyList(), "prop-9"),
                 answer("awaiting_invitation", listOf("peer-1")),
+                answer("awaiting_invitation", listOf("peer-1")),
                 answer("awaiting_invitation", listOf("me", "peer-1")),
             ),
         )
-        val vm = vm(chat)
+        val opens = opens05(chat)
+        opens.start(NODE_URL, "peer-1", OpenWhy.NEW_CHAT)
+        val vm = vm05(chat, opens)
         vm.enter(PAIR, "peer-1")
         assertEquals(PairPhase.JOINING, vm.pairPhase.value)
         vm.recheck()
@@ -528,7 +537,9 @@ class UserChatViewModelTest {
     @Test
     fun aJoinerWithNoInvitationYetWaitsForTheirSide() {
         val chat = FakeChat(openAnswers = listOf(answer("awaiting_invitation", emptyList())))
-        val vm = vm(chat)
+        val opens = opens05(chat)
+        opens.start(NODE_URL, "peer-1", OpenWhy.NEW_CHAT)
+        val vm = vm05(chat, opens)
         vm.enter(PAIR, "peer-1")
         assertEquals(PairPhase.WAITING_FOR_THEIR_SIDE, vm.pairPhase.value)
         assertTrue(chat.transcriptCalls.isEmpty())

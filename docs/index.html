@@ -157,7 +157,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
 </div></footer>
 <script id="status-data" type="application/json">{
  "built": {
-  "commit": "4411f4caf04fae76c9ce0a57ab579a0b024e8c45",
+  "commit": "f938091fd7fc5e9a4b51a3cb64ae838c88702c8a",
   "date": "2026-12-23",
   "client_version": "0.7.1"
  },
@@ -267,9 +267,9 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
   },
   "model_checked": 86,
   "model_draft": 18,
-  "cases": 1886,
-  "cases_tested": 331,
-  "gaps": 1019,
+  "cases": 1888,
+  "cases_tested": 333,
+  "gaps": 1021,
   "cards_with_gaps": 103,
   "flows_running": 11,
   "flows_agent": 3,
@@ -7207,7 +7207,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 12292,
+    "states": 29956,
     "parts": 0
    },
    "cases": {
@@ -7221,9 +7221,9 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "code": "the counter is drawn only when the draft is past half the ceiling (8,192 of 16,384 bytes), which is what csd:shows says of it; a short message draws none"
     },
     {
-     "id": "pair-open-unconfirmed",
-     "card": "the first open of a pair room founds it and invites the contact (membership:{stage} attest, confirm true, CC 4.5.13): it is sent from a four-fact ConfirmSheet (what moves, where it goes, that it widens, the way back)",
-     "code": "People opens the chat, and so POST /v1/chat, on one tap when no invitation waits; an answered add and Try again send it too (CSD-005 add-sends-request); no sheet"
+     "id": "start-sheet-no-way-back",
+     "card": "the sheet before the first open shows four facts, the last of them the way back: leaving the room, or withdrawing the invitation",
+     "code": "the start sheet shows who can read it, what changes and who signs, and no way back"
     },
     {
      "id": "pair-decline-confirmed",
@@ -8394,12 +8394,12 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 389820,
+    "states": 913980,
     "parts": 0
    },
    "cases": {
-    "total": 25,
-    "tested": 14
+    "total": 27,
+    "tested": 16
    },
    "gaps": [
     {
@@ -8431,11 +8431,6 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "id": "chats-other-waiting",
      "card": "a ballot, a request from one of your devices, a deferral, an accord invocation and a held change to your devices also wait here (CSD-149 section 2.5); not in this model",
      "code": "each is drawn only on its own card"
-    },
-    {
-     "id": "chats-start-without-sheet",
-     "card": "starting a chat with a new person meets a sheet that says who will see it, before POST /v1/chat founds it (the ruling on CIRISConstitution#278)",
-     "code": "New chat on the list founds it from the sheet's confirm. Every other way in still founds it with no sheet: the chat screen sends POST /v1/chat when it opens (People's Open chat, and again after the sheet, where the node answers with the room that exists), and an answered add on People sends it at once (CSD-005 add-sends-request)"
     }
    ],
    "flows": [
@@ -9069,7 +9064,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
     {
      "id": "alert-choices-always-open",
      "card": "2.8: before a call, one quiet row names the alert and opens the choices; what is true of a phone is said there",
-     "code": "the three choices are always open, the H.264 card and the saving lines are under them, and that a phone's call ends with the app is not said"
+     "code": "the three choices are always open, the H.264 card and the saving lines are under them, and that the call ends with the app, on a phone, is not said"
     },
     {
      "id": "ended-page-not-built",
@@ -9095,6 +9090,21 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "id": "ring-banner-old-look",
      "card": "2.8: a ring shows the name, the kind of call and two round buttons",
      "code": "the banner has one sentence and two text buttons"
+    },
+    {
+     "id": "sharing-unseen-elsewhere",
+     "card": "2.8: while a share lives, the top line and the call bar say so, with Stop beside it",
+     "code": "only the call screen says it, under the call's content, and the bar says nothing of a share"
+    },
+    {
+     "id": "unread-in-call",
+     "card": "2.8: the Chat control carries the number of new messages while the chat is closed",
+     "code": "it reads Chat or Hide chat and counts nothing"
+    },
+    {
+     "id": "muted-speech-unsaid",
+     "card": "2.8: speaking while muted says so, with Unmute",
+     "code": "nothing listens while muted: the sound is dropped before anything looks at it"
     }
    ],
    "flows": [],

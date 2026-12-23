@@ -37,6 +37,7 @@ class KeptRequestsWireTest {
     private val opens = ContactOpens(
         nodeKeeps = { feature }, kept = ClientConnectRequestsApi(client),
         invitedBy = { n, c, r -> client.listMyInvites(n).waitsFrom(c, r) },
+        find = ai.ciris.mobile.shared.api.ClientFindChat(client) { false },
     ) { n, c, id -> client.startChat(c, n, id, connectRequest = feature) }
 
     @BeforeTest fun setUp() { Dispatchers.setMain(Dispatchers.Unconfined); DebugLogBuffer.clear() }
@@ -155,7 +156,7 @@ class KeptRequestsWireTest {
         vm.load().join()
         val ann = vm.contacts.value.first { it.keyId == "ann" }
         val chat = UserChatViewModel(client, { node.url }, opens = opens).also { made += it }
-        chat.enter("", "ann")
+        opens.start(node.url, "ann", OpenWhy.NEW_CHAT); chat.enter("", "ann")
         awaitThat("the chat follows it") { chat.following.value }
         for (cancel in listOf({ vm.cancelRequest(ann) }, { chat.cancelRequest() })) {
             for (answer in listOf(409 to """{"error":"it has left","reason_id":"connect.already_left"}""", 502 to "")) {
@@ -177,12 +178,13 @@ class KeptRequestsWireTest {
     fun aChatWithNoRoomYetIsFollowedUntilTheRoomIsThere() = runBlocking {
         node.answer = { c, n -> if (n == 1) 202 to """{"community_id":null,"request":${request(c, "finding_keys")}}""" else 200 to room(c).dropLast(1) + ""","already_member":true,"request":null}""" }
         val chat = UserChatViewModel(client, { node.url }, opens = opens).also { made += it }
-        chat.enter("", "ann")
+        opens.start(node.url, "ann", OpenWhy.NEW_CHAT); chat.enter("", "ann")
         awaitThat("followed") { chat.following.value }
         assertNull(chat.community.value)
         assertNull(chat.refusalReasonId.value, "a 202 is not a failure")
         assertEquals("req-ann", chat.request.value?.nodeRequestId)
         assertTrue(""""connect_request":true""" in node.bodies.single())
+        node.rooms = """{"communities":[{"community_id":"room-ann","is_pair_room":true,"chat_with":"ann","member_count":2,"inviter_proven":true}],"total":1}"""
         chat.recheck()
         awaitThat("the room") { chat.community.value?.communityId == "room-ann" }
         assertFalse(chat.following.value)

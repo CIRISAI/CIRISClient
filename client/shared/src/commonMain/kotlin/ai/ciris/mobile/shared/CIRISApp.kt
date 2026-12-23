@@ -32,6 +32,7 @@ import ai.ciris.mobile.shared.platform.LOOPBACK_HOST
 import ai.ciris.mobile.shared.platform.NODE_ONLY_ENDPOINT
 import ai.ciris.mobile.shared.platform.syncBackendFromEnv
 import ai.ciris.mobile.shared.viewmodels.conversationKnownOpen
+import ai.ciris.mobile.shared.viewmodels.isUnfinished
 import ai.ciris.mobile.shared.viewmodels.waitsFrom
 import ai.ciris.mobile.shared.viewmodels.shouldHoldForReconfigure
 import ai.ciris.mobile.shared.platform.createPythonRuntime
@@ -1588,6 +1589,8 @@ private fun CIRISAppSession(
             nodeKeeps = { capsNow.value.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CONTACTS_CONNECT_REQUEST) },
             kept = ai.ciris.mobile.shared.api.ClientConnectRequestsApi(apiClient),
             invitedBy = { node, contact, room -> apiClient.listMyInvites(node).waitsFrom(contact, room) },
+            find = ai.ciris.mobile.shared.api.ClientFindChat(apiClient) { capsNow.value.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_FIND) },
+            asksToFinish = { capsNow.value.edition == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 },
         ) { node, contact, requestId ->
             apiClient.startChat(
                 contact, nodeUrl = node, requestId = requestId,
@@ -1711,7 +1714,11 @@ private fun CIRISAppSession(
     val chatsViewModel: ai.ciris.mobile.shared.viewmodels.ChatsViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.ChatsViewModel(
             object : ai.ciris.mobile.shared.viewmodels.ChatsApi {
-                override suspend fun rooms() = apiClient.listCommunities(nodeRoutes.value).communities
+                override var catchingUp: ai.ciris.mobile.shared.api.CatchingUp? = null
+                override suspend fun rooms() = apiClient.listCommunities(nodeRoutes.value).also { catchingUp = it.catchingUp }.communities
+                override suspend fun find(keyId: String) = contactOpens.look(contactsNodeUrl.value, keyId)
+                override fun asked(keyId: String) =
+                    contactOpens.states.value[ai.ciris.mobile.shared.viewmodels.ContactOpens.Key(contactsNodeUrl.value, keyId)].isUnfinished()
                 override suspend fun notes() = drive.readNotes()
                 override suspend fun agentHistory() { apiClient.getMessages(1) }
                 override suspend fun contacts() = apiClient.listContacts(nodeRoutes.value).contacts
@@ -3481,6 +3488,8 @@ private fun CIRISAppSession(
                     contactLabel = route.contactLabel,
                     memberCount = route.memberCount,
                     contactEnded = chatGoesOnWithout(route.contactKeyId),
+                    accept = route.accept,
+                    chats = chatsViewModel,
                     // Back to where the room was opened from (CSD-091).
                     onBack = { currentScreen = route.from ?: Screen.Contacts },
                     // Leave (CSD-091): once the node answered, back to where the room was opened from, which re-reads its list.
@@ -3521,7 +3530,7 @@ private fun CIRISAppSession(
                         if (room.memberCount >= 2) contactOpens.knownOpen(contactsNodeUrl.value, contact.keyId)
                         currentScreen = Screen.UserChat(
                             contactKeyId = contact.keyId,
-                            communityId = contact.chatCommunityId,
+                            communityId = room.communityId,
                             // The name the row showed (CSD-091: the node's served name, then a saved one), so a chat the
                             // list had just named never opens on "Someone you haven't named yet" while its room is read.
                             contactLabel = ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel.chatRowTitle(room, contact)
@@ -3593,13 +3602,15 @@ private fun CIRISAppSession(
                         contactsPickerSourceScreen = null
                         currentScreen = src ?: homeTarget()
                     },
-                    onOpenChat = { contact ->
+                    chats = chatsViewModel,
+                    onOpenChat = { contact, roomId, accept ->
                         if (contact.conversationKnownOpen()) contactOpens.knownOpen(contactsNodeUrl.value, contact.keyId)
                         currentScreen = Screen.UserChat(
                             contactKeyId = contact.keyId,
-                            communityId = contact.chatCommunityId,
+                            communityId = roomId,
                             contactLabel = contact.displayName(),
                             from = Screen.Contacts,
+                            accept = accept,
                         )
                     },
                     onPeerPicked = if (contactsPickerSourceScreen != null) { peer ->
@@ -7549,9 +7560,8 @@ internal sealed class Screen {
      * One two-member chat. Parameterised because the room is identified by the
      * DERIVED pair community id the contact card carries.
      *
-     * The card's `chat_started` is deliberately NOT carried here: `POST /v1/chat`
-     * is idempotent and returns before any write for a room that exists, so the
-     * ViewModel always asks the node rather than acting on the client's guess.
+     * The card's `chat_started` is deliberately NOT carried here: the ViewModel asks the node whether
+     * there is a chat rather than acting on the client's guess, and founds none.
      */
     data class UserChat(
         /** The other member of a PAIR room; null for a room of more than two, entered by id (CSD-091). */
@@ -7567,6 +7577,8 @@ internal sealed class Screen {
          * room is open: a chat is a leaf of the surface it was opened from.
          */
         val from: Screen? = null,
+        /** The invitation of theirs whose accept was just confirmed: this chat's opening says the yes to it, once. */
+        val accept: String? = null,
     ) : Screen()
 
     /** A call in one room (CSD-134). Back returns to that room. */
