@@ -44,7 +44,7 @@ sealed interface GroupInvitesRead {
         fun of(e: Throwable): GroupInvitesRead = when {
             isInviteRouteMissing(e) -> NotOnThisNode
             e is NodeRefusal -> Failed(e, e.detail)
-            else -> Failed(null, e.message ?: e::class.simpleName)
+            else -> Failed(null, null)
         }
     }
 }
@@ -123,7 +123,7 @@ class InvitationsViewModel(private val api: MembershipInvitesApi) : ViewModel() 
             when {
                 isInviteRouteMissing(e) -> InboxRead.NotOnThisNode
                 e is NodeRefusal -> InboxRead.Failed(e, e.detail)
-                else -> InboxRead.Failed(null, e.message ?: e::class.simpleName)
+                else -> InboxRead.Failed(null, null)
             }
         }
         if (epoch != sessionEpoch) return
@@ -173,7 +173,7 @@ class InvitationsViewModel(private val api: MembershipInvitesApi) : ViewModel() 
             } catch (e: Exception) {
                 if (epoch != sessionEpoch) return@launch
                 PlatformLogger.w(TAG, "[answer] failed: ${e.message}")
-                _refusal.value = NodeRefusal(null, e.message, 0)
+                _refusal.value = NodeRefusal(null, null, 0)
                 // No answer: the answer may have gone out, so the inbox is read again and the row
                 // stops offering Accept if it did.
                 reload(epoch)

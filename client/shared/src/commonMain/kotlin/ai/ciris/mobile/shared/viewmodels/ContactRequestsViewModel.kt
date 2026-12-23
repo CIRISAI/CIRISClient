@@ -60,6 +60,9 @@ class ContactRequestsViewModel(
     companion object {
         private const val TAG = "ContactRequestsVM"
         const val POLL_MS = 15_000L
+
+        /** "That change was not made.": what is said where the node gave no reason of its own. */
+        const val NOT_MADE = "mobile.community_act_failed"
     }
 
     /** Advanced by [clearSessionState] and [nodeChanged]; a publish after an await re-checks it. */
@@ -120,6 +123,14 @@ class ContactRequestsViewModel(
     private val _refusal = MutableStateFlow<NodeRefusal?>(null)
     val refusal: StateFlow<NodeRefusal?> = _refusal.asStateFlow()
 
+    private val _notKnown = MutableStateFlow(false)
+
+    /**
+     * The last answer got no usable reply (none, a dropped connection, a 5xx with no reason): it is not known whether it
+     * was done, so the list is read again and the row stays unless that says otherwise. Never drawn as a refusal.
+     */
+    val notKnown: StateFlow<Boolean> = _notKnown.asStateFlow()
+
     private val _notice = MutableStateFlow<ContactRequestNotice?>(null)
     val notice: StateFlow<ContactRequestNotice?> = _notice.asStateFlow()
 
@@ -172,7 +183,7 @@ class ContactRequestsViewModel(
                 // A failed poll keeps the rows it has; the error state is for a first read.
                 before is ContactRequestsRead.Loaded -> before
                 x is NodeRefusal -> ContactRequestsRead.Failed(x, x.detail)
-                else -> ContactRequestsRead.Failed(null, x.message ?: x::class.simpleName)
+                else -> ContactRequestsRead.Failed(null, null)
             }
         }
         if (e != epoch) return
@@ -194,6 +205,8 @@ class ContactRequestsViewModel(
         val request = _confirming.value ?: return
         _confirming.value = null
         answer("accept") {
+            // An entry whose accept names another route is not sent at all: that is known, and is said as that.
+            if (ai.ciris.mobile.shared.api.acceptKeyOf(request) == null) throw NodeRefusal(NOT_MADE, null, 400)
             val url = nodeUrl()
             val requestId = newRequestId()
             logRequest(requestId, "accept pressed")
@@ -242,7 +255,7 @@ class ContactRequestsViewModel(
             } catch (x: NodeRefusal) {
                 if (e != epoch) return@launch
                 PlatformLogger.w(TAG, "[$what] refused reason_id=${x.reasonId ?: "<none>"} status=${x.statusCode}")
-                _refusal.value = x
+                if (x.isNoAnswer()) _notKnown.value = true else _refusal.value = x
                 // Answered elsewhere, withdrawn, or not ignored after all: the
                 // re-read stops the row offering what the node just refused.
                 reload(e)
@@ -250,7 +263,8 @@ class ContactRequestsViewModel(
                 if (x is kotlinx.coroutines.CancellationException) throw x
                 if (e != epoch) return@launch
                 PlatformLogger.w(TAG, "[$what] failed: ${x.message}")
-                _refusal.value = NodeRefusal(null, x.message, 0)
+                _notKnown.value = true
+                reload(e)
             } finally {
                 if (e == epoch) _busy.value = false
             }
@@ -259,6 +273,7 @@ class ContactRequestsViewModel(
 
     fun clearMessages() {
         _refusal.value = null
+        _notKnown.value = false
         _notice.value = null
     }
 

@@ -157,7 +157,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
 </div></footer>
 <script id="status-data" type="application/json">{
  "built": {
-  "commit": "825bd41fc092f835e2f96ae71139d27100c2e8d1",
+  "commit": "b5942e6cf481507a10c6be524b7fc60800b8deab",
   "date": "2026-12-22",
   "client_version": "0.7.0"
  },
@@ -268,8 +268,8 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
   "model_checked": 86,
   "model_draft": 18,
   "cases": 1886,
-  "cases_tested": 328,
-  "gaps": 1004,
+  "cases_tested": 331,
+  "gaps": 1002,
   "cards_with_gaps": 103,
   "flows_running": 11,
   "flows_agent": 3,
@@ -7321,7 +7321,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
     {
      "id": "reach-outcome-not-told-apart",
      "card": "an announce the node refused is said by its reason id, and one that got no answer says it is not known whether this device was made reachable: two lines, never one under the other's tag and never in an exception's words",
-     "code": "every failure, a refusal or no answer, draws \"Could not make this device reachable.\" followed by the exception's own English, under text_contact_code_reachable_status. The bundle has no English for the node's two ids, federation.announce_refused and federation.announce_failed (the rest of the route's refusals carry none, CIRISServer#1058)"
+     "code": "every failure, a refusal or no answer, draws \"Could not make this device reachable.\", a refusal followed by the node's own English, under text_contact_code_reachable_status. The bundle has no English for the node's two ids, federation.announce_refused and federation.announce_failed (the rest of the route's refusals carry none, CIRISServer#1058)"
     },
     {
      "id": "announce-no-reread",
@@ -7329,9 +7329,9 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "code": "no answer, like a refusal, sets the status to failed and reads nothing again; the client has no call to /v1/federation/people/{fed_id}/nodes"
     },
     {
-     "id": "code-failure-shows-exception",
-     "card": "a code read that got no answer draws \"No answer came back for your contact code. Close this and try again.\" and nothing else; a refused read is its own state, with the node's reason by its id",
-     "code": "after a read with no answer the block's detail is the exception's own English (loadContactCode, and recoverFromStalePicker when its re-read gets no answer); a refusal draws the node's own English (its `error` or `detail`: key ids, an encoder token) under its id; a refusal and no answer are both drawn under contact_code_error"
+     "id": "code-refusal-not-its-own-state",
+     "card": "a code read the node refused is its own state, with the node's reason by its id and nothing else; one that got no answer draws \"No answer came back for your contact code. Close this and try again.\"",
+     "code": "a refusal and no answer are both drawn under contact_code_error, and a refusal draws the node's own English (its `error` or `detail`: key ids, an encoder token) under its id"
     },
     {
      "id": "own-name-not-by-outcome",
@@ -8326,7 +8326,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    },
    "cases": {
     "total": 37,
-    "tested": 12
+    "tested": 15
    },
    "gaps": [
     {
@@ -8338,11 +8338,6 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "id": "ignore-drawn-without-offer",
      "card": "Ignore is drawn on a request only when its entry carries the node's own `ignore` member (`requests.ignorable`); a 0.6 entry carries none, and its row has Accept alone",
      "code": "the Ignore chip is drawn on every waiting row and the entry's `ignore` member is read by nothing. On a CIRISServer v0.7.5 node the route answers 503 contacts.store_unavailable every time, so each press draws \"This device could not read its contact records. Nothing was changed. Try again shortly.\""
-    },
-    {
-     "id": "answer-not-known",
-     "card": "an accept, an ignore or an un-ignore that gets no answer says so in its own line (`request_not_known`), never under a refusal's tag and never in an exception's words, and the list is read again",
-     "code": "ContactRequestsViewModel.answer puts the exception's message in `_refusal` (a NodeRefusal with no id and status 0), which the section draws under contact_requests_refusal, and does not read the list again. An accept the client did not send at all (an entry whose `accept` is not POST /v1/contacts, `acceptKeyOf`) goes the same way, its English drawn as a refusal"
     },
     {
      "id": "outcome-line-close",
@@ -8358,11 +8353,6 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "id": "accept-sheet-outlives-request",
      "card": "the accept sheet is open only over a list that holds its request: a read that no longer lists it closes the sheet",
      "code": "`confirming` is cleared only by Cancel and by Confirm. A read that drops the request leaves the sheet open, and Confirm then sends the add for a person who is no longer asking"
-    },
-    {
-     "id": "read-failure-shows-exception",
-     "card": "a first read that got no answer draws \"Couldn't read your requests.\" and nothing else: no answer came, so there is no reason to give. A refused read is its own state, with the node's reason by its id",
-     "code": "both are drawn under contact_requests_error, and after a read with no answer the sentence ends in the exception's own message, in English"
     },
     {
      "id": "requests-poll-keeps-answer",

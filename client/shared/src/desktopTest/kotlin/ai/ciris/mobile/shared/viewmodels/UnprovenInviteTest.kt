@@ -163,7 +163,7 @@ class UnprovenInviteTest {
             assertEquals("membership.expired", vm.refusal.value?.reasonId)
             throws = RuntimeException("timeout")
             vm.requestUnproven(inv, accept); vm.confirmUnproven()
-            assertNull(vm.refusal.value!!.reasonId, "no answer is not one of the node's reasons")
+            assertTrue(vm.notKnown.value && vm.refusal.value == null, "no answer is not one of the node's reasons")
             assertNull(vm.notice.value)
         }
         // A read that fails keeps the row: it is never taken for "nothing waits".

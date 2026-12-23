@@ -276,6 +276,44 @@ class SlowNodeReadsTest {
         assertEquals(null, slow.worst["GET /v1/communities"]?.takeIf { it > 1 })
     }
 
+    /**
+     * EVERY list these screens share, not two of them: the invitations were open two and three times at once on a slow
+     * node, asked by People's rows, its requests, the groups' inbox on Chats and a request to a person.
+     */
+    @Test
+    fun everyListTheScreensShareIsOpenOnceWhoeverAsks() = runTest {
+        val slow = slow()
+        val client = slow.client()
+        val url = slow.node.url
+        val opens = ContactOpens(
+            nodeKeeps = { true }, kept = ClientConnectRequestsApi(client),
+            invitedBy = { n, c, r -> client.listMyInvites(n).waitsFrom(c, r) },
+        ) { n, c, id -> client.startChat(c, n, id, connectRequest = true) }
+        val chats = chats(client, url)
+        val people = ContactsViewModel(client, { url }, opens = opens)
+        val requests = ContactRequestsViewModel(ai.ciris.mobile.shared.api.ClientContactRequestsApi(client), { url }, opens = opens)
+        val inbox = InvitationsViewModel(ai.ciris.mobile.shared.api.ClientMembershipInvites(client) { url })
+        val groups = CommunitiesViewModel(client, "community") { url }
+        val chat = chat(client, url)
+        fun open() {
+            chats.refresh(); people.load(); people.loadGroups(); requests.load(); inbox.load(); groups.refresh()
+            groups.select(SlowNode.ROOM); chat.enterRoom(SlowNode.ROOM, "Allotment", 3)
+        }
+        open()
+        requests.startPolling()
+        every(10_000) { chats.poll(); chats.pollBeside(); people.poll() }
+        every(5_000) { chat.poll() }
+        // Going from one screen to the other and back, faster than the node answers.
+        every(12_000) { open() }
+        advanceTimeBy(300_000)
+        val shared = slow.worst.filterKeys { it.startsWith("GET ") && !it.endsWith("/messages") }
+        stop(chats, people, requests, inbox, groups, chat, opens)
+        for (path in listOf("/v1/self/invites", "/v1/notes", "/v1/contacts/requests", SlowNode.KEPT, "/v1/communities/${SlowNode.ROOM}", "/v1/federation/peers")) {
+            assertTrue("GET $path" in shared, "$path was never asked: ${shared.keys}")
+        }
+        assertEquals(emptyMap(), shared.filterValues { it > 1 }, "open more than once at the same time")
+    }
+
     // ── a change the person made is never undone by an answer from before it ─────────────────────────────────
 
     @Test

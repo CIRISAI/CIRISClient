@@ -113,7 +113,7 @@ fun AttestationHistoryDialog(title: String, history: AttHistory, onDismiss: () -
                         CircularProgressIndicator(modifier = Modifier.testable("att_history_loading"))
                     }
                     is AttHistory.Failed -> Text(
-                        localizedString("mobile.att_history_failed", mapOf("why" to history.reason)),
+                        localizedString("mobile.att_history_failed", mapOf("why" to localizedString(history.reason))),
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.testable("att_history_error"),
                     )

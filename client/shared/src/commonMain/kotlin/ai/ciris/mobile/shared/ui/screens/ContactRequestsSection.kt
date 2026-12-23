@@ -52,6 +52,8 @@ object ContactRequestTags {
     const val UNSUPPORTED = "contact_requests_unsupported"
     const val NOTICE = "contact_requests_notice"
     const val REFUSAL = "contact_requests_refusal"
+    /** An answer that got no usable reply. Never the refusal's tag: no answer is not a no. */
+    const val NOT_KNOWN = "txt_contacts_request_not_known"
     const val IGNORED_TOGGLE = "contact_requests_ignored_toggle"
     const val IGNORED_LIST = "contact_requests_ignored_list"
     const val ACCEPT_CONFIRM_PREFIX = "contact_request_accept"
@@ -84,7 +86,7 @@ private fun dateOf(iso: String?): String? = iso?.let { runCatching { formatDate(
 /** The node's sentence for a refusal, by id; its English when the bundle has none. */
 @Composable
 private fun refusalText(reasonId: String?, detail: String?): String =
-    reasonId?.let { rid -> localizedString(rid).takeIf { it != rid } } ?: detail ?: reasonId ?: ""
+    reasonId?.let { rid -> localizedString(rid).takeIf { it != rid } } ?: detail ?: reasonId.orEmpty()
 
 /**
  * The requests above People's contact list (CSD-109). Polls while composed,
@@ -104,6 +106,7 @@ fun ContactRequestsSection(viewModel: ContactRequestsViewModel) {
     val busy by viewModel.busy.collectAsState()
     val notice by viewModel.notice.collectAsState()
     val refusal by viewModel.refusal.collectAsState()
+    val notKnown by viewModel.notKnown.collectAsState()
     val unproven by viewModel.unproven.collectAsState()
     val askingUnproven by viewModel.askingUnproven.collectAsState()
     var showIgnored by remember { mutableStateOf(false) }
@@ -123,8 +126,12 @@ fun ContactRequestsSection(viewModel: ContactRequestsViewModel) {
             }
             Text(text, style = type.body, color = t.tone(Tone.DIM), modifier = Modifier.testable(ContactRequestTags.NOTICE, text))
         }
+        if (notKnown) {
+            val text = localizedString("mobile.invites_no_answer")
+            Text(text, style = type.body, color = t.danger, modifier = Modifier.testable(ContactRequestTags.NOT_KNOWN, text))
+        }
         refusal?.let { r ->
-            val text = refusalText(r.reasonId, r.detail)
+            val text = refusalText(r.reasonId, r.detail).ifBlank { localizedString(ContactRequestsViewModel.NOT_MADE) }
             Text(text, style = type.body, color = t.danger, modifier = Modifier.testable(ContactRequestTags.REFUSAL, text))
         }
 
@@ -136,7 +143,7 @@ fun ContactRequestsSection(viewModel: ContactRequestsViewModel) {
             ContactRequestsRead.NotOnThisNode ->
                 Box(Modifier.height(0.dp).testable(ContactRequestTags.UNSUPPORTED))
             is ContactRequestsRead.Failed -> {
-                val text = localizedString("mobile.contact_requests_error", "why", refusalText(r.refusal?.reasonId, r.detail))
+                val text = localizedString("mobile.contact_requests_error", "why", refusalText(r.refusal?.reasonId, r.detail)).trim()
                 Text(text, style = type.body, color = t.danger, modifier = Modifier.testable(ContactRequestTags.ERROR, text))
             }
             is ContactRequestsRead.Loaded -> {

@@ -423,7 +423,7 @@ private fun ContactsScreenBody(
             val refusal = (listRead as? ContactsRead.Refused)?.refusal
             val refusalWords = refusal?.reasonId?.let { id -> localizedString(id).takeIf { it != id } }
             val listError: ListState.Error? = when {
-                pickerMode -> error?.let { ListState.Error(title = it) }
+                pickerMode -> error?.let { ListState.Error(title = localizedString(it)) }
                 listState == PeopleListState.ERROR -> ListState.Error(
                     title = localizedString("mobile.contacts_read_failed_title"),
                     body = localizedString("mobile.contacts_read_failed_body"),

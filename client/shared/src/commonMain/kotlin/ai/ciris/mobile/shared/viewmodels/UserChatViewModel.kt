@@ -955,9 +955,11 @@ class UserChatViewModel(
                     ?.let { h -> AttHistory.Loaded(h.chain.map { it.toHistoryEntry() }, complete = true) }
                     ?: messageRowHistory(message)
             } catch (e: NodeRefusal) {
-                AttHistory.Failed(e.reasonId ?: e.detail ?: "HTTP ${e.statusCode}")
+                PlatformLogger.w(tag, "[history] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
+                AttHistory.Failed(e.reasonId ?: e.detail ?: CHAT_NO_ANSWER)
             } catch (e: Exception) {
-                AttHistory.Failed(e.message ?: e::class.simpleName ?: "error")
+                PlatformLogger.w(tag, "[history] no answer: ${e.message}")
+                AttHistory.Failed(CHAT_NO_ANSWER)
             }
         }
     }

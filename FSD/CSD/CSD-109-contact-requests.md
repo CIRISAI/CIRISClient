@@ -226,13 +226,19 @@ and three writes.
   `contacts.request_not_ignored`, since nothing can be ignored. A v0.7.5 entry
   carries no `ignore` member, which is how the client can know.
 
-**What the model says that the code does not do** is the eight entries of
+**What the model says that the code does not do** is the entries of
 `csd:code_gaps` below. In short: Ignore is drawn where the node does not offer
-it; a write that gets no answer is drawn as a refusal, with the exception's
-words, and the list is not read again; the outcome line has no Close and is
-still there on the next visit, and so are the last visit's rows; the accept
-sheet stays open over a request that has left the list; and a first read that
-failed shows the exception's words.
+it; the outcome line has no Close and is still there on the next visit, and so
+are the last visit's rows; and the accept sheet stays open over a request that
+has left the list.
+
+**No answer is said in the bundle's words**. An accept, an ignore or an
+un-ignore with no usable reply (none, a dropped connection, a 5xx with no reason) says "No
+answer: it isn't known whether this was done. The list was read again.", in a line of its own
+(`txt_contacts_request_not_known`), and the row stays unless the list read again has dropped it.
+An exception's text goes to the log and to no line of People, Chats or an open chat
+(`NoExceptionTextTest`). The section's reads share one open request with every other screen that
+asks for the same list (CIRISClient#647, `SlowNodeReadsTest`).
 
 **What the model leaves out.**
 
@@ -471,11 +477,6 @@ in the commit that closes it.
   code: 'the Ignore chip is drawn on every waiting row and the entry''s `ignore` member is read by nothing. On a CIRISServer v0.7.5 node the route answers 503 contacts.store_unavailable every time, so each press draws "This device could not read its contact records. Nothing was changed. Try again shortly."'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactRequestsSection.kt
   open_until: 'req\.ignore\b'
-- id: answer-not-known
-  card: 'an accept, an ignore or an un-ignore that gets no answer says so in its own line (`request_not_known`), never under a refusal''s tag and never in an exception''s words, and the list is read again'
-  code: 'ContactRequestsViewModel.answer puts the exception''s message in `_refusal` (a NodeRefusal with no id and status 0), which the section draws under contact_requests_refusal, and does not read the list again. An accept the client did not send at all (an entry whose `accept` is not POST /v1/contacts, `acceptKeyOf`) goes the same way, its English drawn as a refusal'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactRequestsViewModel.kt
-  open_while: '_refusal\.value = NodeRefusal\(null, x\.message, 0\)'
 - id: outcome-line-close
   card: 'the outcome line has one Close (`request_result_close`) that puts it away and changes nothing else'
   code: 'the notice and the refusal line have no Close; each stays until the next Accept, Ignore or Un-ignore is pressed'
@@ -491,11 +492,6 @@ in the commit that closes it.
   code: '`confirming` is cleared only by Cancel and by Confirm. A read that drops the request leaves the sheet open, and Confirm then sends the add for a person who is no longer asking'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactRequestsViewModel.kt
   open_until: 'private suspend fun reload[\s\S]*?_confirming[\s\S]*?fun requestAccept'
-- id: read-failure-shows-exception
-  card: 'a first read that got no answer draws "Couldn''t read your requests." and nothing else: no answer came, so there is no reason to give. A refused read is its own state, with the node''s reason by its id'
-  code: 'both are drawn under contact_requests_error, and after a read with no answer the sentence ends in the exception''s own message, in English'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactRequestsViewModel.kt
-  open_while: 'ContactRequestsRead\.Failed\(null, x\.message \?: x::class\.simpleName\)'
 - id: requests-poll-keeps-answer
   card: 'the 15 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the rows go on every quiet read, a failed one draws the error state, a refused one the refusal, and an open accept sheet closes'
   code: 'ContactRequestsViewModel.reload keeps the rows across a quiet read and after one that failed or was refused (a refusal with an id is then drawn nowhere), and sets loading only over a list it has not read yet; only a bare 404, or a 503 naming `awaits_persist`, replaces them. The code is right for a timed read that failed; the model cannot say so (CSD5 section 6, as CSD-005 `poll-keeps-answer`)'
