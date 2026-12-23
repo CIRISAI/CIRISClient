@@ -58,7 +58,7 @@ def journey_of(spec_name: str) -> tuple[Path, str, str]:
 
 def lock(path: Path = APP_LOCK):
     """The machine's one-pair-of-test-apps lock, held until the process ends (a no-op where there is no fcntl)."""
-    fh = path.open("a")
+    fh = path.open("a", encoding="utf-8")
     try:
         import fcntl  # noqa: PLC0415
         fcntl.flock(fh, fcntl.LOCK_EX)

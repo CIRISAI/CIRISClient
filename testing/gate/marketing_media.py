@@ -256,7 +256,7 @@ def jpeg_metadata(data: bytes) -> list[str]:
 
 
 def silence(path: Path, seconds: float) -> None:
-    with wave.open(str(path), "wb") as w:
+    with wave.Wave_write(str(path)) as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(48000)
