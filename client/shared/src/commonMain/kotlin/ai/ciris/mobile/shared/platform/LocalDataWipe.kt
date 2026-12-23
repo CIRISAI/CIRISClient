@@ -40,3 +40,38 @@ package ai.ciris.mobile.shared.platform
  *   Null when there is nobody to ask; the resolver then falls back to the guess.
  */
 expect fun wipeLocalData(declaredNodeHome: String? = null): Boolean
+
+/**
+ * The halt's two records, at the root of the CIRIS home (CIRISServer v0.7.6 `src/accord_halt.rs`: `HALT_LATCH_FILE` and
+ * `RELEASE_JOURNAL_FILE`; it writes no other). An erase from the sign-in screen keeps them, as the node's own does: it
+ * must not be a way out of a halt for someone who has not signed in. The owner's ruling, 2026-12-22 (CSD-039 section 1.1).
+ */
+internal val HALT_RECORDS = setOf("HUMANITY_ACCORD_HALT", "HUMANITY_ACCORD_RELEASES.jsonl")
+
+/** What [eraseHome] needs of a platform. No call follows a link. */
+internal interface HomeEntries {
+    /** The names in the home, links that lead nowhere included. Null when it cannot be listed. */
+    fun names(): List<String>?
+    fun homeExists(): Boolean
+    /** [name] itself is an ordinary file: not a link, not a folder. */
+    fun isPlainFile(name: String): Boolean
+    /** Delete [name] and what is in it, never what a link leads to. What stays is seen by [names]. */
+    fun delete(name: String)
+    fun deleteEmptyHome()
+}
+
+/**
+ * Erase a phone's CIRIS home around the [HALT_RECORDS], which are never touched, so a crash halfway cannot lose them.
+ * A folder or a link with one of their names is not a record and goes. A home with no record is removed whole.
+ * True when nothing else is left.
+ */
+internal fun eraseHome(home: HomeEntries): Boolean {
+    if (!home.homeExists()) return true
+    fun others(): List<String>? = home.names()?.filterNot { it in HALT_RECORDS && home.isPlainFile(it) }
+    others()?.forEach { runCatching { home.delete(it) } }
+    if (home.names()?.isEmpty() == true) {
+        home.deleteEmptyHome()
+        return !home.homeExists()
+    }
+    return others()?.isEmpty() == true
+}

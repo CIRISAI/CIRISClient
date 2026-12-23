@@ -134,6 +134,8 @@ fun LoginScreen(
     // What an account this node has never seen would get if it signed in now,
     // from GET /v1/auth/signin-state (CSD-081). Null = the node did not say.
     newIdentityOutcome: ai.ciris.mobile.shared.models.NewIdentityOutcome? = null,
+    // Asked when the confirm of Erase everything opens (CSD-081): this device's own node, no session.
+    readHalted: suspend () -> Boolean = { false },
     modifier: Modifier = Modifier
 ) {
     var marketingOptIn by remember { mutableStateOf(false) }
@@ -688,6 +690,7 @@ fun LoginScreen(
                         onResetSetup()
                     },
                     onDismiss = { showResetConfirm = false },
+                    readHalted = readHalted,
                 )
             }
         }
@@ -696,7 +699,14 @@ fun LoginScreen(
 
 /** Erase everything, from the sign-in screen: what goes (the key too), what stays, and that it can't be undone. */
 @Composable
-internal fun EraseEverythingDialog(skillsStay: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun EraseEverythingDialog(
+    skillsStay: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    /** Is a halt in force on this device? An erase keeps its records, so it is said, and only then. */
+    readHalted: suspend () -> Boolean = { false },
+) {
+    val halted by androidx.compose.runtime.produceState(false) { value = readHalted() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -707,7 +717,7 @@ internal fun EraseEverythingDialog(skillsStay: Boolean, onConfirm: () -> Unit, o
             val said = listOfNotNull(
                 if (skillsStay) localizedString("mobile.data_imported_skills_stay") else null,
                 localizedString("mobile.login_erase_all_body"),
-            ).joinToString(" ")
+            ).joinToString(" ") + if (halted) "\n\n" + localizedString("mobile.constitutional_halt_active") else ""
             Column(Modifier.testableVerticalScroll(name = "erase_dialog")) {
                 Text(said, modifier = Modifier.testable("txt_erase_dialog_body", said))
             }

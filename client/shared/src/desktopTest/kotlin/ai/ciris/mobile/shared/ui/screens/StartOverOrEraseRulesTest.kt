@@ -320,6 +320,15 @@ class StartOverOrEraseRulesTest {
     // ── A phone's sign-in erase takes the skills too ─────────────────────────
 
     @Test
+    fun aHaltInForceIsSaidInTheSignInConfirmAndNothingIsSaidWithoutOne() {
+        fun said(halted: Boolean): String = FirstRunKit.Scene(411, 900, 1f) {
+            FirstRunKit.Themed { EraseEverythingDialog(skillsStay = false, onConfirm = {}, onDismiss = {}, readHalted = { halted }) }
+        }.use { s -> s.frames(60); text("txt_erase_dialog_body") }
+        assertTrue(said(true).endsWith(FirstRunKit.english.getString("mobile.constitutional_halt_active")))
+        assertFalse(said(false).contains("halt", ignoreCase = true))
+    }
+
+    @Test
     fun onlyAComputerSaysImportedSkillsStay() {
         fun said(skillsStay: Boolean): String = FirstRunKit.Scene(411, 800, 1f) {
             FirstRunKit.Themed { EraseEverythingDialog(skillsStay = skillsStay, onConfirm = {}, onDismiss = {}) }

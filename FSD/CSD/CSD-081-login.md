@@ -191,7 +191,9 @@ link and the card's button, open one confirmation. It says that all CIRIS data
 on this device goes, the key included, that first-time setup runs again, that
 other devices, other apps and other files are not affected, and that it can't be
 undone. On a computer it says first that imported skills stay on this device; on
-a phone they go with the rest, so nothing is said of them. Its confirm erases
+a phone they go with the rest, so nothing is said of them. The halt records stay on
+every platform (CSD-039 section 1.1); with a halt in force on this device, read
+when the confirm opens, it also says that the AI assistants on it are paused. Its confirm erases
 (`wipeLocalData`, what it leaves on each platform is CSD-039 section 1.1; the
 app's own log is in the home, so it is paused for the delete and starts again after;
 on a computer a backend this app did not start is first asked to stop, and the
@@ -439,6 +441,8 @@ acts:
   (`VersionMismatchBanner`, `CIRISApp.kt:6038-6044`, untagged). After an erase of this device
   while an attached node kept running, the next visit says so
   (`mobile.login_erase_all_still_running`); that is another visit of this screen.
+* *The halt line in the confirm.* It is the words of one fact of the sheet, from
+  a read asked when the sheet opens; the model carries neither (§3).
 * *The product-updates checkbox.* Drawn under the buttons and kept nowhere
   (§2.2, `marketing-checkbox-unsent`); the model has no local for a choice that
   nothing reads.
@@ -599,6 +603,7 @@ The two at the end are §4's.
 | **stay signed in** | `POST /v1/auth/remember` (Bearer), `POST /v1/auth/remember/session {remember_token}`, `POST /v1/auth/remember/forget`; gated on `GET /v1/auth/signin-state` `owner_signin.remember` | CIRISServer 0.7.5 `src/auth/remember.rs:278-280` (CIRISServer#992) — loopback only (403 `auth.loopback_only` over the network, `:84-85`) | live, not called by this screen's code — the launch, the session gate and sign-out call them (§4.2, CSD-080). Client built (CIRISClient#436), proven against fakes only |
 | a native sign-in before the node has an owner | `POST /v1/auth/native/{provider}` answers 200 HELD (`held: true, hold, …`, no `access_token`); a hold applied, or a sign-in over the network, before an owner exists is 409 `auth.oauth.owner_pending` | CIRISServer 0.7.5 `src/auth/oauth.rs:2645` (`owner_pending_held`, `:2653`; 409 at `:3503`) | live; not met here, since a device with no owner opens the wizard (CIRISClient#384). The client reads a held native answer as `mobile.signin_held_until_owner` (`heldInsteadOfSession`, `auth/OwnerLink.kt:113`), and a computer's held browser sign-in as an invalid link (§2.2 `browser-held-as-invalid-link`) |
 | keep a session alive | `POST /v1/auth/refresh` | CIRISServer 0.7.5 `src/auth/session.rs:1163` (route `:1327`), node only (the agent proxies it) — needs an authentic, unrevoked `sess:` bearer; mints a new one | live, not called by this screen's code — `refreshSession` (`CIRISApiClient.kt:7774`) through `SessionRenewal` (`CIRISApp.kt:733`); CSD-080 §3 owns the renewal |
+| is a halt in force on this device, for the confirm of Erase everything | `GET /v1/accord/halt-status` (no session) | CIRISServer | called when the confirm opens (`getAccordHaltStatus`, this device's own node). `halted: true` adds `mobile.constitutional_halt_active` to the confirm; no answer, `false` or `null` adds nothing, and the records are kept whatever it says |
 | Erase everything (CSD-039 section 1.1) | `wipeLocalData`, on this device, no route | CIRISClient | live (CIRISClient#55/#56/#61 closed); both doors ask first |
 
 **What Login does NOT own: the two hand-offs.** Signing in ends by handing the

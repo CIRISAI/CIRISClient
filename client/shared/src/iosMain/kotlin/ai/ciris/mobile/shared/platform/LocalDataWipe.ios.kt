@@ -6,6 +6,8 @@ import platform.CoreFoundation.CFDictionarySetValue
 import platform.CoreFoundation.kCFAllocatorDefault
 import platform.Foundation.CFBridgingRetain
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSFileType
+import platform.Foundation.NSFileTypeRegular
 import platform.Foundation.NSHomeDirectory
 import platform.Foundation.NSUserDefaults
 import platform.Security.SecItemDelete
@@ -14,6 +16,18 @@ import platform.Security.errSecSuccess
 import platform.Security.kSecAttrService
 import platform.Security.kSecClass
 import platform.Security.kSecClassGenericPassword
+
+@OptIn(ExperimentalForeignApi::class)
+private class IosHome(private val path: String) : HomeEntries {
+    private val fm = NSFileManager.defaultManager
+    override fun names(): List<String>? = fm.contentsOfDirectoryAtPath(path, null)?.map { it.toString() }
+    override fun homeExists(): Boolean = fm.fileExistsAtPath(path)
+    // The item's own attributes: neither this nor removeItemAtPath follows a link.
+    override fun isPlainFile(name: String): Boolean =
+        fm.attributesOfItemAtPath("$path/$name", null)?.get(NSFileType) == NSFileTypeRegular
+    override fun delete(name: String) { fm.removeItemAtPath("$path/$name", null) }
+    override fun deleteEmptyHome() { fm.removeItemAtPath(path, null) }
+}
 
 /**
  * iOS wipe: the state directory AND the Keychain.
@@ -35,14 +49,9 @@ actual fun wipeLocalData(declaredNodeHome: String?): Boolean {
 
     // 1. The node's state directory.
     val path = "${NSHomeDirectory()}/Documents/ciris"
-    val fm = NSFileManager.defaultManager
-    if (fm.fileExistsAtPath(path)) {
-        // The app's log is in this folder: no line may put it back between the delete and the look at what is left.
-        KMPFileLogger.pausedWhile {
-            runCatching { fm.removeItemAtPath(path, null) }
-            if (fm.fileExistsAtPath(path)) ok = false
-        }
-    }
+    // The app's log is in this folder: no line may put it back between the delete and the look at what is left.
+    // The halt's records stay ([eraseHome]); anything else left is a failed erase.
+    if (!KMPFileLogger.pausedWhile { runCatching { eraseHome(IosHome(path)) }.getOrDefault(false) }) ok = false
 
     // 2. The Keychain service. Mirrors SecureStorage.clear()'s query; that
     //    function is `suspend` and this is not, but SecItemDelete is a

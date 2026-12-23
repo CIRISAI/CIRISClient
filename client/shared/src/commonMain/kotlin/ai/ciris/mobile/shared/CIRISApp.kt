@@ -6020,6 +6020,8 @@ fun CIRISApp(
                     ownerHint = ownerHint,
                     observerBlocked = observerBlocked,
                     newIdentityOutcome = signinState?.newIdentity,
+                    // No answer, or a latch it cannot read, says nothing: the records are kept either way.
+                    readHalted = { runCatching { apiClient.getAccordHaltStatus() }.getOrNull()?.halted == true },
                     // Start the local form EXPANDED only where there is no sign-in
                     // alternative. A null callback used to mean exactly that — but desktop
                     // now has the node's browser flow (#1028), and forcing the form there

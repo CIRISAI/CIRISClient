@@ -35,13 +35,9 @@ actual fun wipeLocalData(declaredNodeHome: String?): Boolean {
         Log.w(TAG, "CIRIS_HOME not resolvable — nothing to delete there")
     } else {
         // The app's log may be in the home: no line may put it back between the delete and the look at what is left.
-        val (deleted, gone) = KMPFileLogger.pausedWhile {
-            val all = runCatching { deleteWithoutFollowing(home) }.getOrDefault(false)
-            all to !home.exists()
-        }
-        Log.i(TAG, "CIRIS_HOME wipe: path=${home.absolutePath} deleted=$deleted gone=$gone")
-        // It reports false if ANY child survived, so trust the
-        // directory's own existence rather than the return value.
+        // The halt's records stay ([eraseHome]); anything else left is a failed erase.
+        val gone = KMPFileLogger.pausedWhile { runCatching { eraseHome(AndroidHome(home)) }.getOrDefault(false) }
+        Log.i(TAG, "CIRIS_HOME wipe: path=${home.absolutePath} gone=$gone")
         if (!gone) ok = false
     }
 
@@ -91,6 +87,15 @@ private fun deleteWithoutFollowing(f: File): Boolean {
     val plainFolder = runCatching { OsConstants.S_ISDIR(Os.lstat(f.path).st_mode) }.getOrDefault(false)
     if (plainFolder) f.listFiles()?.forEach { deleteWithoutFollowing(it) }
     return f.delete()
+}
+
+private class AndroidHome(private val home: File) : HomeEntries {
+    override fun names(): List<String>? = home.list()?.toList()
+    override fun homeExists(): Boolean = home.exists()
+    override fun isPlainFile(name: String): Boolean =
+        runCatching { OsConstants.S_ISREG(Os.lstat(File(home, name).path).st_mode) }.getOrDefault(false)
+    override fun delete(name: String) { deleteWithoutFollowing(File(home, name)) }
+    override fun deleteEmptyHome() { home.delete() }
 }
 
 private var wipeContext: Context? = null
