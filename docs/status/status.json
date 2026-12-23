@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "578993b5e1326c460eb61b4dd0dd326f2ca0f928",
+  "commit": "942a34fe2b1fcf86f5b95c17290fd01669e62eba",
   "date": "2026-12-23",
   "client_version": "0.7.1"
  },
@@ -99,21 +99,21 @@
   }
  ],
  "totals": {
-  "cards": 107,
+  "cards": 108,
   "stages": {
    "envisioned": 9,
-   "sketched": 18,
+   "sketched": 19,
    "building": 73,
    "testable": 7,
    "verified": 0,
    "shipped": 0
   },
   "model_checked": 86,
-  "model_draft": 18,
+  "model_draft": 19,
   "cases": 1886,
   "cases_tested": 331,
-  "gaps": 1009,
-  "cards_with_gaps": 103,
+  "gaps": 1010,
+  "cards_with_gaps": 104,
   "flows_running": 11,
   "flows_agent": 3,
   "flows_draft": 37,
@@ -9607,6 +9607,33 @@
      "id": "this-device-second-door",
      "card": "the row for this device under Me, My devices, opens the same page (CSD-149 section 2.2)",
      "code": "This device is reached from More only, so the switch has one door"
+    }
+   ],
+   "flows": [],
+   "proof": {
+    "linux": null,
+    "windows": null,
+    "macos": null,
+    "android": null,
+    "ios": null
+   }
+  },
+  {
+   "id": "CSD-151",
+   "title": "Modules (what this device runs beyond being a device, and the switch for each)",
+   "file": "FSD/CSD/CSD-151-modules.md",
+   "group": "unplaced",
+   "where": "no screen of its own yet",
+   "stage": "sketched",
+   "model": {
+    "kind": "draft"
+   },
+   "cases": null,
+   "gaps": [
+    {
+     "id": "modules-list-not-built",
+     "card": "the list of the modules this device's build carries, each with its manifest, its switch and its state (the draft's read `modules`), and a switch for each (the draft's writes `turn_on` and `turn_off`)",
+     "code": "no screen draws this card and the client makes no call for it (nothing under client/ names a /v1/modules path). No node serves one: CIRISServer next/0.7.8 (7d7fee6) has no module set and no /v1/modules in routes.tsv, and a node runs at most one adapter, chosen by which program was installed (src/compose.rs:152). A node with no AI assistant answers the path with a 404 and no body; one with an AI assistant hands it on (src/compose.rs:1694-1701), the AI assistant hands it back (it is none of its prefixes, CIRISAgent ciris_engine/logic/runtime/brain_adapter.py:75-90), and the node answers the plain-text 404 of src/proxy.rs:127-128. So the read `modules` is `via: none` and carries `kind = not_served`, and the two writes name no route"
     }
    ],
    "flows": [],
