@@ -419,7 +419,7 @@ entry in the same commit.
   card: 'the screen asks for the state when it opens (entry): the block is loading until the first answer of the visit lands'
   code: 'nothing is read when the screen opens: startPolling waits POLL_INTERVAL_MS (3 s) before its first read, and until then the screen draws whatever the view model holds (gap last-visit-drawn)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SessionsViewModel.kt
-  open_while: 'while \(isActive\) \{\s+delay\(POLL_INTERVAL_MS\)'
+  open_while: 'while \(isActive\) \{\s+pace\.pause\(POLL_INTERVAL_MS\)'
 - id: last-visit-drawn
   card: 'an answer belongs to the visit that asked for it: a visit starts with nothing read (CSD/5 L11)'
   code: 'the view model is made once for the app (CIRISApp.kt, viewModel { SessionsViewModel(apiClient) }) and stopPolling keeps the last reading, so a later visit draws the earlier visit''s state, or its failure, as current until its own first read lands 3 s in'
@@ -429,7 +429,7 @@ entry in the same commit.
   card: 'the 3 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the banner goes and the block is loading on every timed read'
   code: 'the timed read keeps the last state drawn while it is out and replaces it when the answer lands. The code is right for a timed read; the model cannot say so (CSD5 section 6, item 1, as CSD-048 and CSD-084 carry it). Build the code''s behaviour, not the flicker'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SessionsViewModel.kt
-  open_while: 'delay\(POLL_INTERVAL_MS\)'
+  open_while: 'pace\.pause\(POLL_INTERVAL_MS\)'
 - id: refresh-keeps-answer
   card: 'the person''s refresh is a read like the first: while it is out the block is loading, and the last state is not drawn as the answer (CSD/5 L3)'
   code: 'refresh() keeps the last state, its banner and its ACTIVE label drawn until the answer lands; only the refresh glyph says a read is out, by being disabled'

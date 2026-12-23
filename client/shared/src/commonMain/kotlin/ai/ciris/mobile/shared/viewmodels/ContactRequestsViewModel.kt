@@ -88,9 +88,10 @@ class ContactRequestsViewModel(
         if (polling?.isActive == true) return
         val e = epoch
         polling = viewModelScope.launch {
+            val pace = ai.ciris.mobile.shared.platform.PollPace()
             while (e == epoch) {
                 reload(e)
-                wait(pollMs)
+                pace.pause(pollMs, wait)
             }
         }
     }

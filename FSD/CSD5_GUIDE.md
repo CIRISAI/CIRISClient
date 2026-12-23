@@ -446,3 +446,9 @@ cannot.
 once, text content beyond blank or filled, layout, wording, translation, and
 whether the Kotlin behaves as the card says beyond the tags they share. Those
 are covered by view-model unit tests and the five-platform flows, or not at all.
+
+**What "every N s" means in a card.** A timed read waits for its own last answer,
+and N is counted from that answer; when the answer took longer than N the wait is
+as long as it took, up to 30 s (`PollPace`, CIRISClient#647). So a card names the
+interval and need not repeat this. `client/tools/check_poll_overlap.py` holds
+every loop in the app to it.

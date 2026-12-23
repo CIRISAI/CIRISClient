@@ -8,13 +8,13 @@ import ai.ciris.mobile.shared.models.ExportDestinationCreate
 import ai.ciris.mobile.shared.models.ExportDestinationUpdate
 import ai.ciris.mobile.shared.models.TestResult
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.ServiceHealthItem
 import ai.ciris.mobile.shared.ui.screens.TelemetryData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -128,6 +128,7 @@ class TelemetryViewModel(
 
         pollingJob = viewModelScope.launch {
             var pollCount = 0
+            val pace = PollPace()
             while (isActive) {
                 pollCount++
                 logDebug(method, "Poll cycle #$pollCount starting")
@@ -152,7 +153,7 @@ class TelemetryViewModel(
                     }
                 }
 
-                delay(POLL_INTERVAL_MS)
+                pace.pause(POLL_INTERVAL_MS)
             }
         }
     }

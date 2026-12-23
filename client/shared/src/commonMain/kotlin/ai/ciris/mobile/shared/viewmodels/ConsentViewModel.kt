@@ -8,6 +8,7 @@ import ai.ciris.mobile.shared.models.PartnershipOptionsDto
 import ai.ciris.mobile.shared.models.PartnershipQueue
 import ai.ciris.mobile.shared.models.partnershipQueueOf
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.ui.screens.ConsentAuditEntryData
 import ai.ciris.mobile.shared.ui.screens.ConsentImpactData
 import ai.ciris.mobile.shared.ui.screens.ConsentScreenData
@@ -16,7 +17,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -407,8 +407,9 @@ class ConsentViewModel(
         logInfo(method, "Starting partnership status polling")
         val epoch = sessionEpoch
         partnershipPollJob = viewModelScope.launch {
+            val pace = PollPace()
             while (isActive) {
-                delay(PARTNERSHIP_POLL_INTERVAL_MS)
+                pace.pause(PARTNERSHIP_POLL_INTERVAL_MS)
 
                 try {
                     val status = apiClient.getPartnershipStatus()

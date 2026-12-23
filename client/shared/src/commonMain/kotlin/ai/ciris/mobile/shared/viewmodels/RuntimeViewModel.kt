@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.RuntimeData
 import ai.ciris.mobile.shared.ui.screens.StepResult
@@ -9,7 +10,6 @@ import ai.ciris.mobile.shared.ui.screens.TrackedTask
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -129,6 +129,7 @@ class RuntimeViewModel(
 
         pollingJob = viewModelScope.launch {
             var pollCount = 0
+            val pace = PollPace()
             while (isActive) {
                 pollCount++
                 logDebug(method, "Poll cycle #$pollCount starting")
@@ -151,7 +152,7 @@ class RuntimeViewModel(
                     }
                 }
 
-                delay(POLL_INTERVAL_MS)
+                pace.pause(POLL_INTERVAL_MS)
             }
         }
     }

@@ -426,6 +426,7 @@ class ContactsViewModel(
     fun refreshContacts(): kotlinx.coroutines.Job {
         val epoch = sessionEpoch
         val url = nodeUrl()
+        val request = ++contactsRequest
         requestedNodeUrl = url
         if (listNodeUrl != null && listNodeUrl != url) {
             // The list on screen is another node's. Drop it now rather than
@@ -433,7 +434,8 @@ class ContactsViewModel(
             PlatformLogger.i(tag, "[refreshContacts] node changed $listNodeUrl → $url; dropping the old list")
             dropList()
         }
-        return viewModelScope.launch {
+        return viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            fun mine() = current(epoch, url) && request == contactsRequest
             if (epoch != sessionEpoch) return@launch
             _loading.value = true
             _contactsLoading.value = true
@@ -449,6 +451,8 @@ class ContactsViewModel(
                     PlatformLogger.i(tag, "[refreshContacts] node changed during the read; not publishing $url's list")
                     return@launch
                 }
+                // Asked again since (a change was made): this answer is from before it, and the newer read's is the list.
+                if (!mine()) return@launch
                 _listRead.value = ContactsRead.Answered
                 _error.value = null
                 _allContacts.value = sortedContacts(mergeContactsByKey(resp.contacts))
@@ -475,7 +479,7 @@ class ContactsViewModel(
             } catch (e: NodeRefusal) {
                 // A late refusal from the node switched away from is not a fact
                 // about the node on screen (Codex, PR #116).
-                if (!current(epoch, url)) return@launch
+                if (!mine()) return@launch
                 // A reason id makes it a refusal, the node's answer. Without one
                 // (a bare 404, a 5xx, a proxy's page) nothing readable arrived:
                 // the read failed, and the screen says so with a retry.
@@ -486,15 +490,15 @@ class ContactsViewModel(
                     "[listContacts] ${if (e.reasonId != null) "refused" else "failed"} reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}",
                 )
             } catch (e: Exception) {
-                if (!current(epoch, url)) return@launch
+                if (!mine()) return@launch
                 _listRead.value = ContactsRead.Failed(e.message ?: e::class.simpleName)
                 _error.value = e.message ?: e::class.simpleName
                 PlatformLogger.e(tag, "[listContacts] ${e.message}", e)
             } finally {
                 // The new node's own read (nodeChanged → refresh) owns these
                 // flags once the node has moved; this read's completion says
-                // nothing about it.
-                if (current(epoch, url)) {
+                // nothing about it. Nor does a read another was asked after.
+                if (mine()) {
                     _loading.value = false
                     _contactsLoading.value = false
                     // Loaded means "the question was asked", success or not — an
@@ -503,11 +507,20 @@ class ContactsViewModel(
                     _contactsLoaded.value = true
                 }
             }
-        }
+            // Whoever waits for this read waits for a published answer: the newest read's, where there is one.
+            if (!mine() && current(epoch, url)) newestRead?.join()
+        }.also { newestRead = it; it.start() }
     }
 
-    /** A quiet re-read is out. One at a time. */
-    private var polling: Boolean = false
+    /** Bumped per list read, so an answer to an older ask is dropped (CIRISClient#647). */
+    private var contactsRequest = 0L
+    private var newestRead: Job? = null
+
+    /** Bumped per inbox read, for the same reason. */
+    private var invitesRequest = 0L
+
+    /** The quiet re-read that is out. One at a time. */
+    private var polling: Job? = null
 
     /**
      * The list re-reads itself (CSD-005): the contacts and the invitations to talk, read
@@ -519,17 +532,21 @@ class ContactsViewModel(
      * Acts only on a list that has been answered, with no read, add, decline or remove in
      * flight and no other poll out. [sheetOpen] is the screen's: while a confirm or the
      * add card is open nothing is read, so a row is not replaced under an open sheet.
+     *
+     * Returns the quiet read that is out, for the screen's loop to wait for, or null when nothing was read.
      */
-    fun poll(sheetOpen: Boolean = false) {
-        if (polling || sheetOpen) return
-        if (_listRead.value != ContactsRead.Answered) return
-        if (_contactsLoading.value || _addBusy.value || _declining.value != null || _removing.value != null) return
+    fun poll(sheetOpen: Boolean = false): Job? {
+        polling?.takeIf { it.isActive }?.let { return it }
+        if (sheetOpen) return null
+        if (_listRead.value != ContactsRead.Answered) return null
+        if (_contactsLoading.value || _addBusy.value || _declining.value != null || _removing.value != null) return null
         val epoch = sessionEpoch
         val url = nodeUrl()
         // A list from another node is the full refresh's to replace (nodeChanged), never a quiet read's.
-        if (listNodeUrl != url) return
-        polling = true
-        viewModelScope.launch {
+        if (listNodeUrl != url) return null
+        val request = contactsRequest
+        val inbox = invitesRequest
+        return viewModelScope.launch {
             try {
                 val list = sortedContacts(mergeContactsByKey(readContacts().contacts))
                 val byRoom = list.filter { it.chatCommunityId.isNotBlank() }.associateBy { it.chatCommunityId }
@@ -547,6 +564,8 @@ class ContactsViewModel(
                 // The session, the node, or a read or act that started meanwhile owns the screen now.
                 if (!current(epoch, url) || _listRead.value != ContactsRead.Answered) return@launch
                 if (_contactsLoading.value || _addBusy.value || _declining.value != null || _removing.value != null) return@launch
+                // Or one that started AND ended meanwhile: what it read is newer than this.
+                if (request != contactsRequest || inbox != invitesRequest) return@launch
                 if (list != _allContacts.value) {
                     _allContacts.value = list
                     settlePendingAgainst(list)
@@ -559,10 +578,8 @@ class ContactsViewModel(
                 PlatformLogger.w(tag, "[poll] quiet read refused: status=${e.statusCode} reason_id=${e.reasonId ?: "<none>"}")
             } catch (e: Exception) {
                 PlatformLogger.w(tag, "[poll] quiet read failed: ${e::class.simpleName}")
-            } finally {
-                polling = false
             }
-        }
+        }.also { polling = it }
     }
 
     /**
@@ -572,6 +589,7 @@ class ContactsViewModel(
      * map is dropped rather than left standing for a node that no longer says it.
      */
     private suspend fun refreshPairInvites(epoch: Long, url: String) {
+        val request = ++invitesRequest
         val byRoom = _allContacts.value.filter { it.chatCommunityId.isNotBlank() }.associateBy { it.chatCommunityId }
         val found = try {
             val byKey = _allContacts.value.associateBy { it.keyId }
@@ -588,7 +606,7 @@ class ContactsViewModel(
             PlatformLogger.w(tag, "[pairRoomInvites] ${e.message}")
             emptyMap()
         }
-        if (!current(epoch, url)) return
+        if (!current(epoch, url) || request != invitesRequest) return
         _pairInvites.value = found
     }
 
@@ -708,6 +726,7 @@ class ContactsViewModel(
     /** Forget the displayed contact list and everything derived from it. */
     private fun dropList() {
         listNodeUrl = null
+        polling?.cancel()
         _allContacts.value = emptyList()
         _contacts.value = emptyList()
         _contactsLoaded.value = false
@@ -1478,6 +1497,7 @@ class ContactsViewModel(
      */
     fun clearSessionState() {
         sessionEpoch += 1
+        polling?.cancel()
         _rename.value = null
         ai.ciris.mobile.shared.ceg.PersonNames.forgetRoomMembers()
         listNodeUrl = null

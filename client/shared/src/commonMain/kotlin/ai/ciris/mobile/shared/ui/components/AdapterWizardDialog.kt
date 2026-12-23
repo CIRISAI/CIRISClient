@@ -61,7 +61,7 @@ fun AdapterWizardDialog(
     onSubmitManualUrl: (String) -> Unit = {},
     onRetryDiscovery: () -> Unit = {},
     onInitiateOAuth: () -> Unit = {},
-    onCheckOAuthStatus: () -> Unit = {},
+    onCheckOAuthStatus: () -> kotlinx.coroutines.Job? = { null },
     onBack: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -375,7 +375,7 @@ private fun WizardStepContent(
     onSubmitManualUrl: (String) -> Unit,
     onRetryDiscovery: () -> Unit,
     onInitiateOAuth: () -> Unit = {},
-    onCheckOAuthStatus: () -> Unit = {}
+    onCheckOAuthStatus: () -> kotlinx.coroutines.Job? = { null }
 ) {
     val step = session.currentStep
     val fieldValues = remember(session.currentStepIndex) { mutableStateMapOf<String, String>() }
@@ -867,15 +867,16 @@ private fun OAuthStepContent(
     awaitingCallback: Boolean,
     isLoading: Boolean,
     onInitiateOAuth: () -> Unit,
-    onCheckOAuthStatus: () -> Unit = {}
+    onCheckOAuthStatus: () -> kotlinx.coroutines.Job? = { null }
 ) {
     // When awaiting callback, periodically re-check status.
     // This handles iOS app suspension (no debugger = coroutines frozen in background).
     if (awaitingCallback) {
         LaunchedEffect(Unit) {
+            val pace = ai.ciris.mobile.shared.platform.PollPace()
             while (true) {
-                kotlinx.coroutines.delay(2000)
-                onCheckOAuthStatus()
+                pace.pause(2000)
+                onCheckOAuthStatus()?.join()
             }
         }
     }

@@ -9,6 +9,7 @@ import ai.ciris.mobile.shared.api.logsAsks
 import ai.ciris.mobile.shared.api.mergeLogLines
 import ai.ciris.mobile.shared.platform.AppVisibility
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.ui.screens.LogEntryData
 import ai.ciris.mobile.shared.ui.screens.LogsFilter
 import ai.ciris.mobile.shared.ui.screens.LogsScreenState
@@ -16,7 +17,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -298,8 +298,9 @@ class LogsViewModel(
         reader.forget()
         pollingJob = viewModelScope.launch {
             load(isAutoRefresh = false)
+            val pace = PollPace()
             while (isActive) {
-                delay(POLL_INTERVAL_MS)
+                pace.pause(POLL_INTERVAL_MS)
                 if (!AppVisibility.isQuietForeground()) {
                     _state.update { it.copy(pausedForCall = AppVisibility.isHeld()) }
                     AppVisibility.awaitQuietForeground()

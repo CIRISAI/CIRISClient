@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.viewmodels
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.NodeStateReadout
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.ui.screens.SystemChannelInfo
 import ai.ciris.mobile.shared.ui.screens.SystemScreenData
 import ai.ciris.mobile.shared.ui.screens.SystemServiceInfo
@@ -11,7 +12,6 @@ import ai.ciris.mobile.shared.ui.screens.knownCognitiveState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -127,11 +127,11 @@ class SystemViewModel(
      * `POST /v1/system/runtime/{action}`, with Runtime (CSD-024) the first.
      * One runtime control, in This agent › Runtime; this screen links to it.
      */
-    fun loadSystemData() {
+    fun loadSystemData(): Job {
         val method = "loadSystemData"
         logInfo(method, "Loading system data (agentAttached=$agentAttached)")
 
-        viewModelScope.launch {
+        return viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
 
@@ -232,9 +232,9 @@ class SystemViewModel(
      * Routing it through the error banner would once again turn "we could not
      * ask" into a transient nothing.
      */
-    fun loadNodeState() {
+    fun loadNodeState(): Job {
         val method = "loadNodeState"
-        viewModelScope.launch {
+        return viewModelScope.launch {
             val readout = apiClient.getNodeOperatorState()
             _nodeState.value = readout
             when (readout) {
@@ -274,21 +274,26 @@ class SystemViewModel(
         logInfo(method, "Starting auto-refresh polling (interval=${REFRESH_INTERVAL_MS}ms)")
 
         // Fetch initial data
-        loadSystemData()
+        val firstData = loadSystemData()
         // The operator surface on the FIRST tick, not on the third: an operator
         // opening this screen must not wait 15 s to learn the plane is dark.
         pollTick = 0
-        loadNodeState()
+        val firstState = loadNodeState()
 
         refreshJob = viewModelScope.launch {
+            firstData.join()
+            firstState.join()
+            val pace = PollPace()
             while (isActive) {
-                delay(REFRESH_INTERVAL_MS)
+                pace.pause(REFRESH_INTERVAL_MS)
                 try {
-                    loadSystemData()
+                    loadSystemData().join()
                     pollTick += 1
                     if (pollTick % NODE_STATE_EVERY_N_POLLS == 0) {
-                        loadNodeState()
+                        loadNodeState().join()
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     logError(method, "Error during auto-refresh: ${e.message}")
                 }

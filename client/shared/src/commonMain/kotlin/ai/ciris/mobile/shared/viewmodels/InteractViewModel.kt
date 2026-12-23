@@ -21,6 +21,7 @@ import ai.ciris.mobile.shared.models.ActionType
 import ai.ciris.mobile.shared.models.ChatMessage
 import ai.ciris.mobile.shared.models.MessageType
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.platform.PickedFile
 import ai.ciris.mobile.shared.models.AttachmentPolicy
 import ai.ciris.mobile.shared.models.AttachmentPolicySource
@@ -1421,6 +1422,7 @@ class InteractViewModel(
             var agentReady = false  // True once the agent has answered the poll at all
             val FAST_POLL_MS = 200L
 
+            val pace = PollPace()
             while (isActive) {
                 pollCount++
                 try {
@@ -1471,7 +1473,7 @@ class InteractViewModel(
                 }
 
                 // Fast poll until agent ready, then normal interval
-                delay(if (agentReady) STATUS_POLL_INTERVAL_MS else FAST_POLL_MS)
+                pace.pause(if (agentReady) STATUS_POLL_INTERVAL_MS else FAST_POLL_MS)
             }
         }
     }
@@ -1489,6 +1491,7 @@ class InteractViewModel(
             var llmReady = false  // True once LLM health is loaded successfully
             var fastTicks = 0
 
+            val pace = PollPace()
             asAgentBackground { fetchHealthData() }
             while (isActive) {
                 // Check if LLM health was loaded (provider is not "unknown" anymore)
@@ -1499,10 +1502,10 @@ class InteractViewModel(
                 if (!llmReady && fastTicks < HEALTH_FAST_MAX_TICKS) {
                     // Only the read that decides readiness, and bounded.
                     fastTicks++
-                    delay(HEALTH_FAST_POLL_MS)
+                    pace.pause(HEALTH_FAST_POLL_MS)
                     asAgentBackground { fetchHealthData(llmOnly = true) }
                 } else {
-                    delay(HEALTH_POLL_INTERVAL_MS)
+                    pace.pause(HEALTH_POLL_INTERVAL_MS)
                     asAgentBackground { fetchHealthData() }
                 }
             }
@@ -1689,6 +1692,7 @@ class InteractViewModel(
             // own waits (a wall clock here would not follow virtual time in
             // AgentRateBudgetTest, and nothing else needs it).
             var sinceAuditMs = AUDIT_POLL_INTERVAL_MS
+            val pace = PollPace()
             while (isActive) {
                 try {
                     fetchHistory()
@@ -1715,8 +1719,7 @@ class InteractViewModel(
                 } catch (e: Exception) {
                     logError(method, "Audit backstop failed: ${e::class.simpleName}: ${e.message}")
                 }
-                val interval = if (replyWaitLeftMs > 0) REPLY_POLL_INTERVAL_MS else POLL_INTERVAL_MS
-                delay(interval)
+                val interval = pace.pause(if (replyWaitLeftMs > 0) REPLY_POLL_INTERVAL_MS else POLL_INTERVAL_MS)
                 sinceAuditMs += interval
                 replyWaitLeftMs = (replyWaitLeftMs - interval).coerceAtLeast(0L)
             }
@@ -2738,6 +2741,7 @@ class InteractViewModel(
 
         _selectionDetail.value = SelectionDetail.Loading()
         selectionPollJob = viewModelScope.launch {
+            val pace = PollPace()
             while (isActive) {
                 try {
                     // A refresh of what is on screen, repeating: background.
@@ -2776,7 +2780,7 @@ class InteractViewModel(
                 // refresh. For HTTP-backed kinds this is the rate cap.
                 // Local (SSE ring buffer) kinds stay fast because they cost
                 // nothing; HTTP-backed kinds back off. See the constants above.
-                kotlinx.coroutines.delay(
+                pace.pause(
                     if (isLocallyBackedSelection(kind)) SELECTION_POLL_INTERVAL_MS
                     else SELECTION_HTTP_POLL_INTERVAL_MS
                 )
