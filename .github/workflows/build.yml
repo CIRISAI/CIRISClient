@@ -237,7 +237,7 @@ jobs:
             testing/test_ux_variants_hook.py testing/test_flow_stills.py testing/test_cards_bundle.py \
             testing/test_ci_scope.py testing/test_test_mode_gate.py testing/test_call_wire.py \
             testing/test_journeys.py testing/test_gate_state_assertions.py \
-            testing/test_check_csd5_drafts.py -q
+            testing/test_check_csd5_drafts.py testing/test_realnode_tools.py -q
           # The planted defects of the destination check (CIRISClient#641): the whole file is too slow for a runner,
           # and these are the ones that show the check can go red.
           python3 -m pytest testing/test_card_runner.py -k "PlantedDestinations or RouterQuestionAfterSetup" -q
