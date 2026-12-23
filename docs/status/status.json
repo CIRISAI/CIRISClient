@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "ef6f6589a5711f50e02c0676340b4665f0aa79f9",
+  "commit": "3796c124d01b6d7a95f5555be3539be825b8e13a",
   "date": "2026-12-22",
   "client_version": "0.7.0"
  },
@@ -108,12 +108,12 @@
    "verified": 0,
    "shipped": 0
   },
-  "model_checked": 85,
-  "model_draft": 18,
-  "cases": 1843,
+  "model_checked": 82,
+  "model_draft": 2,
+  "cases": 1790,
   "cases_tested": 273,
-  "gaps": 1010,
-  "cards_with_gaps": 102,
+  "gaps": 937,
+  "cards_with_gaps": 84,
   "flows_running": 11,
   "flows_agent": 3,
   "flows_draft": 37,
@@ -3015,121 +3015,10 @@
    "where": "More › the AI assistant",
    "stage": "envisioned",
    "model": {
-    "kind": "checked",
-    "states": 378736,
-    "parts": 0
+    "kind": "none"
    },
-   "cases": {
-    "total": 34,
-    "tested": 0
-   },
-   "gaps": [
-    {
-     "id": "loading-not-drawn",
-     "card": "the overview block is idle before the first ask and loading while a read is out, and nothing of an earlier answer or failure is drawn as the answer while one is (CSD/5 L3)",
-     "code": "the spinner (telemetry_loading) is drawn while nothing was read and nothing failed, which is idle and the first read alike; after a reading or a failure, a re-read keeps it drawn until it lands, with a greyed Refresh the only sign"
-    },
-    {
-     "id": "poll-keeps-answer",
-     "card": "the 5 s read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the overview goes and the block is loading on every timed read",
-     "code": "startPolling asks every POLL_INTERVAL_MS (5 s) and keeps the last overview, or the last failure, drawn while the read is out; Refresh stays enabled while a timed read is out. Right for a timed read; the model cannot say so (CSD5 section 6, as CSD-016 has it)"
-    },
-    {
-     "id": "answer-outlives-visit",
-     "card": "each time the screen opens it has asked nothing yet, and draws no overview, no destination and no failure until the reads of this visit answer (`overview = idle`, `destinations = idle`)",
-     "code": "the view model is the app's (CIRISApp.kt, `viewModel { TelemetryViewModel(apiClient) }`) and leaving the screen only stops the poll, so the screen opening again draws the last visit's overview and destinations, or their failures, until this visit's reads land; the last test's line (_testResult) and a form left open (_showDestinationDialog, its fields typed afresh) come back too"
-    },
-    {
-     "id": "refusals-drawn-as-failed",
-     "card": "the AI assistant's no is each block's refused state, with its own sentence: the owner's stop (423, detail.kind stopped_by_owner) with notice.stop.text; a 401 with auth.not_signed_in or auth.session_expired; a 403 on the destinations (a role below ADMIN) with a sentence the bundle does not hold; the rate limiter's 429 (error: rate_limit_exceeded)",
-     "code": "getTelemetry and getExportDestinations throw on every status but 2xx with the status alone in the message and never read the body, so each is drawn as a read that failed (\"Couldn't read this\", with \"API error: HTTP 403\" or the like under it)"
-    },
-    {
-     "id": "destinations-loading-not-drawn",
-     "card": "the destinations block is idle before its read and loading while it is out; \"No export destinations configured\" is drawn only when the AI assistant answered with none (CSD/5 L3)",
-     "code": "TelemetryScreen is not given destinationsLoading, so before the first answer, and while any re-read is out, the empty line is drawn from the view model's starting empty list: the screen says nothing is configured before it has asked"
-    },
-    {
-     "id": "add-drawn-without-a-list",
-     "card": "the + beside Export Destinations is drawn once the destinations read answered with a list, so a role below ADMIN, a stopped AI assistant or a device with none is not offered a form whose Save cannot land (CSD/5 L5)",
-     "code": "the + is drawn whatever the destinations read said, before it answered and after it failed or was refused"
-    },
-    {
-     "id": "save-sent-without-confirm",
-     "card": "Save opens a sheet that states where the destination sends, which signals (traces among them), how often, the credential's kind, and that what it has pushed cannot be called back; the create or the update is sent from its confirm (CSD/5 L6, way_back none)",
-     "code": "Save in ExportDestinationDialog sends the create or the update at the press, with no sheet"
-    },
-    {
-     "id": "enable-sent-without-confirm",
-     "card": "turning a destination on opens a sheet that states where it sends and what; the enable is sent from its confirm (CSD/5 L6, way_back none). Turning it off stays one step",
-     "code": "the row's Switch sends the PUT at a tap, on and off alike"
-    },
-    {
-     "id": "delete-sent-without-confirm",
-     "card": "Delete opens a sheet that says the export stops and the stored credential goes with it; the delete is sent from its confirm (CSD/5 L6, way_back none: the AI assistant never gives the credential back). The way out of the flow stays one step, the switch",
-     "code": "the row's delete IconButton sends the DELETE at the press"
-    },
-    {
-     "id": "test-sent-without-confirm",
-     "card": "Test opens a sheet that says a request reaches the endpoint now, with the stored credential when there is one, whether the destination is on or off; the test is sent from its confirm (CSD/5 L6, way_back none). Whether a test deserves the sheet is open, for the owner (the project owner) to rule",
-     "code": "the row's test IconButton sends the POST at the press"
-    },
-    {
-     "id": "none-on-edit-keeps-credential",
-     "card": "saving an edit with the credential type None leaves the destination with no credential: the update sends auth_value as null, which the partial PUT applies (telemetry_export.py:327 keeps a member sent null), so what the form shows as no credential is no credential",
-     "code": "under None exportAuthFor gives the credential as null, and ExportDestinationUpdate's authValue defaults to null, which the client's JSON leaves out of the body (encodeDefaults off), so the PUT never names auth_value and the destination keeps the credential it had; only delete discards it. A later edit back to Bearer, Basic or Header with the field left blank (as the edit form opens) sends no credential either, and the kept one is used again"
-    },
-    {
-     "id": "save-off-without-reason",
-     "card": "Save is off while the name, the endpoint or the interval is blank or no signal is ticked, and draws why (mobile.common_required; a sentence naming what is missing is wanted)",
-     "code": "Save is disabled with no words, and isValid does not ask for the interval: a blank interval is sent as 60, which is not drawn"
-    },
-    {
-     "id": "refresh-reason",
-     "card": "Refresh, off while the overview's read is out, says why (mobile.state_loading), and cannot be pressed while off",
-     "code": "the refresh glyph is disabled while a press of Refresh is out, with no words; testableClickable(\"btn_telemetry_refresh\") is not passed enabled, so a driven press refreshes while it is off (TestAutomation.kt testableClickable)"
-    },
-    {
-     "id": "write-outcomes-not-drawn",
-     "card": "a write that is declined draws a line (in the form for a save, which stays open; on the page otherwise), and one with no answer draws that it is not known whether it landed, closes the form and reads the list again",
-     "code": "every failed save, switch and delete sets TelemetryViewModel._destinationError, which TelemetryScreen does not take: nothing is drawn, the form stays open on any failure, the switch springs back, and nothing is read again after no answer"
-    },
-    {
-     "id": "delete-outcome-indistinct",
-     "card": "a declined delete and a delete with no answer are told apart (declined, unknown)",
-     "code": "deleteExportDestination returns false for a non-2xx and for a thrown call alike"
-    },
-    {
-     "id": "test-refusal-drawn-as-result",
-     "card": "the AI assistant's no to a test (403 below ADMIN, 404 for a destination gone, the owner's stop) is drawn as a refusal, apart from the test's own answer about the endpoint",
-     "code": "testExportDestination turns a non-2xx into a TestResult with success false and \"API error: HTTP 403\", drawn on the row as the endpoint failing; a test with no answer is drawn the same way (\"Error: ...\"), and nothing is read again after it"
-    },
-    {
-     "id": "controls-untagged",
-     "card": "every control and line the blocks name carries its derived tag: btn_telemetry_add, btn_telemetry_edit.<destination>, btn_telemetry_delete.<destination>, btn_telemetry_test.<destination>, btn_telemetry_enable.<destination>, btn_telemetry_disable.<destination>, btn_telemetry_clear_test.<destination>, btn_telemetry_save, btn_telemetry_save_changes, btn_telemetry_cancel, the form's input_telemetry_* and opt_telemetry_*, row_telemetry_destination.<destination> with its txt_ and chip_ lines, row_telemetry_health.<health_item>, and the stat_telemetry_* numbers",
-     "code": "only btn_telemetry_back and btn_telemetry_refresh are tagged controls; the +, a row's switch, edit, delete and test, the test line's tap, every field of the form and its Save and Cancel are bare, so a flow can neither add, change, test nor remove a destination"
-    },
-    {
-     "id": "words-built-in-code",
-     "card": "every word the screen draws or speaks is in the person's language, from the bundle",
-     "code": "the activity labels (Messages Processed, Tasks Completed, Errors), the resource labels (CPU, Memory), the Service Health rows (Healthy Services, Degraded Services, Messages (24h), Tasks (24h), Errors (24h)), the test glyph's spoken label (Test) and the cognitive state, format, signal and credential-type names (WORK, OTLP, TRACES, BEARER) are English written in code"
-    },
-    {
-     "id": "traces-not-warned",
-     "card": "ticking traces says that the AI assistant's reasoning, and through subject_key_ids what it reasoned about people, leaves the device to the endpoint (section 6, item 5); the sheet before a save says it again",
-     "code": "the three signals are equal checkboxes labelled with the enum names, and nothing is said about traces"
-    },
-    {
-     "id": "export-consent-not-recorded",
-     "card": "an export destination created or enabled is a consent:scope row naming the endpoint and the signals, drawn on the row as a receipt: who asked, what leaves, to whom, since when (telemetry_dest_consent_d1, section 6, item 4)",
-     "code": "no row is written and none is drawn; the routes rewrite the AI assistant's stored list of destinations and the row draws name, endpoint, signals and format only"
-    },
-    {
-     "id": "cost-not-drawn",
-     "card": "the overview draws what the AI assistant consumed: tokens in 24 hours (mobile.telemetry_tokens_24h), from the overview's tokens_24h, and the disk it uses (mobile.system_disk), from disk_used_mb",
-     "code": "getTelemetry maps no token, cost, energy or disk member of the overview (all carried, routes/telemetry_models.py:50-62), and the screen draws none, though the bundle holds the labels; TelemetryViewModel sets diskUsedMb null with a comment saying the route does not carry it, which is wrong"
-    }
-   ],
+   "cases": null,
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
@@ -4216,56 +4105,10 @@
    "where": "More › help",
    "stage": "sketched",
    "model": {
-    "kind": "checked",
-    "states": 2,
-    "parts": 0
+    "kind": "none"
    },
-   "cases": {
-    "total": 0,
-    "tested": 0
-   },
-   "gaps": [
-    {
-     "id": "help-only-inside-shell",
-     "card": "Help is reachable from any screen, whether or not anything is reachable, including on a client with no device set up at all (section 1, section 4)",
-     "code": "Help is drawn only inside the shell, at More > help (Screen.Help, CIRISApp.kt:4026-4033). The five pre-shell screens (Startup, Login, MeshUpgraded, Setup, ServerConnection; showSidebar, CIRISApp.kt:2601-2605) offer no way to it, so a person who cannot sign in or has not set up a device cannot open it; only the documentation link on the under-18 refusal reaches out (YouStep.kt:163)"
-    },
-    {
-     "id": "device-version-not-drawn",
-     "card": "Help shows this device's version beside the app's, resolved by the shell and passed in as a string (never fetched on this screen), and says plainly when this device cannot be reached rather than leaving the row out (section 2 x_private:node_version, section 6)",
-     "code": "HelpScreen takes onNavigateBack and a Modifier only, and the about card draws the app's version and build from the platform (getAppVersion, getAppBuildNumber) and nothing of the device's"
-    },
-    {
-     "id": "limits-section-missing",
-     "card": "a sixth section, limits, says what this build does not do, each with its CC reference (CC 1.15.4): machine-translated strings with no native-reviewer pipeline; capacity scores are an operator-facing render; revoking a device does not re-encrypt what was already shared; a deletion request has no completion receipt (section 2 x_private:limits_statement, section 6)",
-     "code": "getHelpSections lists five sections (getting_started, features, settings, privacy, troubleshooting) and no limits section"
-    },
-    {
-     "id": "answers-untrue",
-     "card": "what Help says is true: the app ships 29 languages (29 bundles beside en.json, manifest.json languages_count 29); what a person sends to people is held on their devices too, not only on this one (CIRISServer v0.7.5 contacts_chat.rs:12, a chat message is promoted to its room); a deletion request has no completion receipt (CSD-039 section 2: the node does not issue one, and the AI assistant issues none yet), so no answer claims GDPR Art. 17 is met (section 6)",
-     "code": "mobile.help_a_language says \"16 supported languages\"; mobile.help_a_data_stored says conversation history, memories and preferences are stored \"locally on your device\" and names nothing that leaves it; mobile.help_a_delete_data says it \"follows GDPR Article 17 guidelines\""
-    },
-    {
-     "id": "faq-assumes-assistant",
-     "card": "Help tells a person what this thing is on any build and whether or not an AI assistant is attached (section 1); whether one is attached is the probed ClientMode, not a build",
-     "code": "getHelpSections takes no mode and every device gets the same fifteen answers, most of them about the AI assistant (what CIRIS is, \"an ethical AI assistant that runs on your device\", chatting, credits, cognitive states, tools, BYOK, why CIRIS is not responding), pointing at screens the shell draws only where an AI assistant is attached (CSD-149 section 2.11, rule 3)"
-    },
-    {
-     "id": "report-goes-to-agent-tracker",
-     "card": "\"Report an issue\" is about the app a person is holding, a client screen (section 6)",
-     "code": "HelpLinks.REPORT, the only target of btn_help_github, is CIRISAgent's issue tracker (HelpScreen.kt:35, :163); which tracker a person's report belongs in is the client lead's call"
-    },
-    {
-     "id": "words-built-in-code",
-     "card": "every word the screen draws or speaks is in the person's language, from the bundle",
-     "code": "the section chevron's spoken label is English (\"Collapse\", \"Expand\") though mobile.common_collapse and mobile.common_expand exist"
-    },
-    {
-     "id": "parts-untagged",
-     "card": "the welcome card is card_help_welcome; a section is row_help_section.<section>, and what an opened section draws is txt_help_answer.<section>; the support card is card_help_support; the about card is card_help_about, with the version line txt_help_version (section 2.1). Section 4 asserts the version is visible and an opened answer is drawn",
-     "code": "the welcome, support and about cards, a section's card, its questions and answers and the version line register no tag, so a flow can see a section only by its press (item_help_<id>) and can assert neither the version nor an opened answer"
-    }
-   ],
+   "cases": null,
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
@@ -7006,64 +6849,14 @@
    "where": "opens from Accord, More › rules",
    "stage": "building",
    "model": {
-    "kind": "checked",
-    "states": 19618,
-    "parts": 5
+    "kind": "none"
    },
-   "cases": {
-    "total": 19,
-    "tested": 0
-   },
+   "cases": null,
    "gaps": [
     {
      "id": "duty-from-accord",
      "card": "duties come from the trust root (trust:confers:v1), not the accord",
      "code": "the client confers duties through accord duty/propose and duty/cosign on edition-1 nodes; on v62 and unknown nodes the card is not offered and the screen shows the edition note (AccordEditionGate), and no trust-root conferral is built"
-    },
-    {
-     "id": "checks-at-press",
-     "card": "Propose is offered once a subject, at least one duty, a holder and a USB folder are given and no call is out; Cosign once a partial is held and not yet adopted, a holder and a USB folder are given and no call is out; a disabled one says why beside it (section 2.1)",
-     "code": "Propose is enabled whenever no call is out and Cosign whenever a partial is held and no call is out; each checks the form at the press and writes an English sentence into the duty_error line (\"Enter the fed-ID (key_id) of the self ...\", \"Pick at least one duty ...\", \"Enter the accord holder's key_id and the ML-DSA USB folder ...\"); neither draws a reason, and the keys section 2.1 names are the closest ones the bundle has"
-    },
-    {
-     "id": "cosign-after-adopted",
-     "card": "once the grant is adopted there is nothing left to co-sign: Cosign is disabled",
-     "code": "applyResult keeps the partial the adopting answer returns (the 0.5.x node always sends one, src/accord_duty.rs:582-591), so Cosign stays enabled after adoption and a further holder's press sends the adopted partial again"
-    },
-    {
-     "id": "cosign-no-confirm",
-     "card": "the co-signature that can adopt the grant puts the duty edge down at the federation, which CC's cell confirms (trust:{job}:{version} authorize, provisional), so Cosign opens a confirm sheet that states the grant (subject, duties, depth), the holder and the USB folder, and the sheet's confirm sends (section 2.1)",
-     "code": "btn_duty_cosign calls viewModel.cosign() at the press; no sheet stands in front of it"
-    },
-    {
-     "id": "partial-outlives-form",
-     "card": "the held partial was signed over the subject, duties and depth of its propose; editing any of them lets go of it, so a co-signature never signs values the form no longer shows (CSD5.md L12)",
-     "code": "setSubjectKeyId, toggleDuty and setDelegationDepth change the form and keep the partial; Cosign then signs the partial's subject, duties and depth while the form shows the new ones"
-    },
-    {
-     "id": "duty-outcome-by-text",
-     "card": "a refusal is drawn by its reason id (the 0.5.x node answers `{error, reason_id}`, src/accord_duty.rs:160-166); a call that got no answer (a timeout, no connection, a 5xx) is drawn apart from a refusal as not known, and the token is asked again",
-     "code": "propose and cosign throw on any non-2xx with the status and up to 200 characters of the raw body; friendly() picks an English sentence by matching \"401\", \"403\", \"404\" or \"timed out\" in that text and otherwise draws \"<prefix>: <message>\", raw body included, in the one duty_error line; two of its sentences say \"node\" to the person, and the 403 one tells them to sign in as the owner, where the 0.5.x route's 403 is its loopback guard (src/compose.rs:1959-1961); nothing is read again"
-    },
-    {
-     "id": "roster-failure-as-none",
-     "card": "a holder roster not answered yet is said to be read, and one that could not be read is said as such, each apart from a roster the node answered empty",
-     "code": "the screen provides no LocalAccordRosterRead, so HolderSignInputs reads ANSWERED and draws \"No accord holders on this device yet.\" while the roster is still being read and for a failed read too; the view model logs the failure and leaves the list empty"
-    },
-    {
-     "id": "menu-source-unsaid-while-asking",
-     "card": "the duty menu says it is this app's own copy whenever it is not the node's set, which includes before the node has answered",
-     "code": "DutySourceLine draws nothing for CatalogueSource.NotLoaded, so until GET /v1/vocabulary answers the compiled list is drawn as if it were the node's"
-    },
-    {
-     "id": "ladder-source-unsaid",
-     "card": "the \"what this unlocks\" read-out says when it is this app's compiled ladder (GET /v1/operations not answered, or failed)",
-     "code": "the read-out is drawn from LadderRung.fallback() until the node answers and after a failed read, under duty.ladder_note, which says the rungs are this device's own; the view model's ladderSource is read by no screen"
-    },
-    {
-     "id": "source-stale-on-return",
-     "card": "each visit asks who is conferring afresh and draws the loading line until it is answered",
-     "code": "the view model lives as long as the app (CIRISApp.kt:1694); load() asks the family again without clearing the last answer, so on a later visit the family (or the last error) is drawn while the new read is out"
     }
    ],
    "flows": [
@@ -8181,16 +7974,10 @@
    "where": "no screen of its own yet",
    "stage": "sketched",
    "model": {
-    "kind": "draft"
+    "kind": "none"
    },
    "cases": null,
-   "gaps": [
-    {
-     "id": "steward-purge-not-built",
-     "card": "a steward purge screen (Screen.StewardPurge): it reads this canonical's purge ledger and the purge in flight, runs a dry-run, signs the takedown_notice:steward_purge voice, executes and finalizes, each refusal drawn by its id (the draft's reads `ledger` and `purge`, section 2.1)",
-     "code": "no screen draws this card and no client call makes any of its reads or writes: CIRISApp.kt declares no StewardPurge screen, CIRISApiClient.kt has no purge call, and CIRISServer v0.7.5 serves no purge route (python/ciris_server/routes.tsv). So each of the two reads is `via: none` and carries `kind = not_served`, what every node answers today"
-    }
-   ],
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
@@ -8303,7 +8090,7 @@
     {
      "id": "poll-keeps-answer",
      "card": "a re-read is pending until the node answers, and each read is drawn in its own state while it is (CSD/5 L3)",
-     "code": "the list reads itself again every 10 s with the rows kept while the read is out, and a quiet read that fails changes nothing: a list that went stale says so only at the next read the person asks for"
+     "code": "the list reads itself again 10 s after its last answer with the rows kept while the read is out, and a quiet read that fails changes nothing: a list that went stale says so only at the next read the person asks for"
     },
     {
      "id": "chats-waiting-above",
@@ -8439,16 +8226,10 @@
    "where": "no screen of its own yet",
    "stage": "envisioned",
    "model": {
-    "kind": "draft"
+    "kind": "none"
    },
    "cases": null,
-   "gaps": [
-    {
-     "id": "charter-screen-not-built",
-     "card": "a page of one affiliation's charter: it reads the community record's declared config and draws its declarations, its succession, its public face, its version and who accepted it",
-     "code": "no screen draws this card and no client call reads the charter, so the draft's read `charter` is `via: none` and carries `kind = not_served` for every node there is today: CIRISApp.kt declares LayerAffiliations and AffiliationsRoster (CSD-102's hub and CSD-103's roster) and no AffiliationCharter"
-    }
-   ],
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
@@ -8493,16 +8274,10 @@
    "where": "no screen of its own yet",
    "stage": "envisioned",
    "model": {
-    "kind": "draft"
+    "kind": "none"
    },
    "cases": null,
-   "gaps": [
-    {
-     "id": "licensure-screen-not-built",
-     "card": "one page, two scopes: the licences held about the reader, each with its status set, the reader's own verdict and Contest; and one authority's licences, with Issue, the status changes, Reinstate, duties and re-emission",
-     "code": "no screen draws this card and no client call reads or writes a licence, so the draft's reads `mine` and `issued` are `via: none` and each carries `kind = not_served` for every node there is today: CIRISApp.kt declares no Licensure screen"
-    }
-   ],
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
@@ -8520,16 +8295,10 @@
    "where": "no screen of its own yet",
    "stage": "envisioned",
    "model": {
-    "kind": "draft"
+    "kind": "none"
    },
    "cases": null,
-   "gaps": [
-    {
-     "id": "partners-screen-not-built",
-     "card": "a page of one affiliation's partners: every partner it recognises and every organization that recognises it, each with its role, its forums and its licence line, with Recognise (after a lookup of the partner's public face), a forum, and End",
-     "code": "no screen draws this card and no client call reads or writes a partner_role, multilateral_participation or revocation row, so the draft's reads `partners` and `lookup` are `via: none` and each carries `kind = not_served` for every node there is today: CIRISApp.kt declares no Partners screen"
-    }
-   ],
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
@@ -8547,16 +8316,10 @@
    "where": "no screen of its own yet",
    "stage": "envisioned",
    "model": {
-    "kind": "draft"
+    "kind": "none"
    },
    "cases": null,
-   "gaps": [
-    {
-     "id": "authority-delegations-screen-not-built",
-     "card": "a page of one principal's issuance delegations (an affiliation's, or the reader's own): each edge with who it is from and to, its own and its effective scope, its depth, its term, the chain above it and what ending it ends; with Delegate (to, a scope the delegator holds, whether it may be handed on, until, confirm) and End (the cascade drawn beside it)",
-     "code": "no screen draws this card and no client call writes or reads a license- or grant-scoped delegation, so the draft's read `edges` is `via: none` and carries `kind = not_served` for every node there is today: CIRISApp.kt declares no AuthorityDelegations screen (Screen.Delegations is CSD-055's device-code flow)"
-    }
-   ],
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
@@ -8574,16 +8337,10 @@
    "where": "no screen of its own yet",
    "stage": "envisioned",
    "model": {
-    "kind": "draft"
+    "kind": "none"
    },
    "cases": null,
-   "gaps": [
-    {
-     "id": "grants-screen-not-built",
-     "card": "a page of the grants over one owner's things, issued and received, each a key wrap or a consent grant with what it opens, to or from whom, the delegation it was issued under and its wrap, with Grant (pick the thing and the recipient, confirm) and End access (a rotation, confirm) on a key grant this owner issued",
-     "code": "no screen draws this card and no client call reads or writes a key_grant row or reads a consent:scope row as a grant, so the draft's read `grants` is `via: none` and carries `kind = not_served` for every node there is today: CIRISApp.kt declares no Grants screen. Files (CSD-007) draws not_granted and the excluded count of a write, and no grant control"
-    }
-   ],
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
@@ -8601,16 +8358,10 @@
    "where": "no screen of its own yet",
    "stage": "envisioned",
    "model": {
-    "kind": "draft"
+    "kind": "none"
    },
    "cases": null,
-   "gaps": [
-    {
-     "id": "affiliation-keys-screen-not-built",
-     "card": "a page of the keys that speak for one affiliation: each with its holder, since when, its binding, its successor, its revocation (struck through and still listed), its escrow and recovery and its responsible party; with Register (a key, confirm), Rotate (to the committed successor) and Revoke (with or without a bound, confirm)",
-     "code": "no screen draws this card and no client call lists, binds, rotates, revokes or escrows an affiliation's key, so the draft's read `keys` is `via: none` and carries `kind = not_served` for every node there is today: CIRISApp.kt declares no AffiliationKeys screen (Screen.MyDevices is CSD-133's, a person's own devices)"
-    }
-   ],
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
@@ -8628,16 +8379,10 @@
    "where": "More › this device",
    "stage": "sketched",
    "model": {
-    "kind": "draft"
+    "kind": "none"
    },
    "cases": null,
-   "gaps": [
-    {
-     "id": "owner-requests-not-built",
-     "card": "a \"Requests from your nodes\" section above the node list on Nodes: it reads what an owned node needs its owner to sign (GET /v1/self/owner-requests), draws one row per request, signs one on this device (POST /v1/self/owner-requests/sign) and gives it to the node (POST /v1/self/owner-requests/apply) from a three-fact ConfirmSheet, and keeps a declined row marked",
-     "code": "no client call names /v1/self/owner-requests and no composable draws the section: ManageNodesScreen.kt draws the node list only (CSD-035). So the draft's read `requests` is `via: none` and carries `kind = not_served` for a node without the route, and its two writes name no call"
-    }
-   ],
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
@@ -8959,36 +8704,10 @@
    "where": "no screen of its own yet",
    "stage": "sketched",
    "model": {
-    "kind": "draft"
+    "kind": "none"
    },
    "cases": null,
-   "gaps": [
-    {
-     "id": "library-article-not-built",
-     "card": "a page that draws one encyclopedia article: its heading, its provenance, its AI marking, its citations and its linked articles, from the article record (the draft's read `article`)",
-     "code": "no screen draws this card and no client call reads an article record: CIRISApp.kt declares no screen for it, the route map has no article route, and no server serves one (CIRISServer v0.7.5 does not link NodeCore, Cargo.toml:123; build_encyclopedia_payload is not exported to Python). So the read `article` is `via: none` and carries `kind = not_served`"
-    },
-    {
-     "id": "article-body-not-fetched",
-     "card": "the article body, fetched by its digest and hashed before it is drawn (the draft's read `body`)",
-     "code": "no screen fetches an article body. The client's one content fetch, fetchFederationContent (POST /v1/federation/content/{content_id}, CSD-047), is called by no screen of this card, and no node on 0.6 or later serves it: CIRISServer v0.7.5 routes.tsv lacks it and capabilities() drops fetch_content (src/federation_surface.rs:36-52). So the read `body` is `via: none` and carries `kind = not_served`"
-    },
-    {
-     "id": "article-quality-not-read",
-     "card": "the article's quality, one average per axis with its count of ratings (the draft's read `quality`)",
-     "code": "no client call reads it and no route serves it: NodeCore composes it (compose_article_quality, src/compose.rs:1358 at 93b94e0; Python article_quality, src/python.rs:323), and CIRISServer v0.7.5 does not link NodeCore. So the read `quality` is `via: none` and carries `kind = not_served`"
-    },
-    {
-     "id": "article-revisions-not-composed",
-     "card": "the revisions of an article, its supersedes chain newest first (the draft's read `revisions`)",
-     "code": "no client call reads it, no route serves it and no NodeCore compose walks the chain (SCHEMA.md:1254 names the structural supersedes; compose.rs at 93b94e0 has no such compose). So the read `revisions` is `via: none` and carries `kind = not_served`"
-    },
-    {
-     "id": "article-claims-not-composed",
-     "card": "the claims made about an article, each paired with its recant where one stands (the draft's read `claims`)",
-     "code": "no client call reads it, no route serves it and no NodeCore compose pairs a claim with its recant (SCHEMA.md:1256 names the per-claim recants; compose.rs at 93b94e0 has no such compose). So the read `claims` is `via: none` and carries `kind = not_served`"
-    }
-   ],
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
@@ -9006,41 +8725,10 @@
    "where": "no screen of its own yet",
    "stage": "sketched",
    "model": {
-    "kind": "draft"
+    "kind": "none"
    },
    "cases": null,
-   "gaps": [
-    {
-     "id": "news-article-not-built",
-     "card": "a page that draws one news article: its headline, publisher, byline, section, dates, AI marking, citations, links and the article it corrects, from the article record (the draft's read `article`)",
-     "code": "no screen draws this card and no client call reads a news record: CIRISApp.kt declares no screen for it, the route map has no article route, and no server serves one (CIRISServer v0.7.5 does not link NodeCore, Cargo.toml:123; build_news_payload, src/ingest.rs:337 at 93b94e0, is not exported to Python). So the read `article` is `via: none` and carries `kind = not_served`"
-    },
-    {
-     "id": "news-body-not-fetched",
-     "card": "the news article body, fetched by its digest and hashed before it is drawn (the draft's read `body`)",
-     "code": "no screen fetches an article body. The client's one content fetch, fetchFederationContent (POST /v1/federation/content/{content_id}, CSD-047), is called by no screen of this card, and no node on 0.6 or later serves it: CIRISServer v0.7.5 routes.tsv lacks it and capabilities() drops fetch_content (src/federation_surface.rs:36-52). So the read `body` is `via: none` and carries `kind = not_served`"
-    },
-    {
-     "id": "news-quality-not-read",
-     "card": "the news article's quality, one average per axis with its count of ratings (the draft's read `quality`)",
-     "code": "no client call reads it and no route serves it: NodeCore composes it (compose_article_quality with sub_kind news_article, src/compose.rs:1358 and :1383 at 93b94e0; Python article_quality, src/python.rs:323), and CIRISServer v0.7.5 does not link NodeCore. So the read `quality` is `via: none` and carries `kind = not_served`"
-    },
-    {
-     "id": "news-claims-not-composed",
-     "card": "the claims made about a news article, each paired with its recant where one stands (the draft's read `claims`)",
-     "code": "no client call reads it, no route serves it and no NodeCore compose pairs a claim with its recant (SCHEMA.md:1256 names the per-claim recants; compose.rs at 93b94e0 has no such compose). So the read `claims` is `via: none` and carries `kind = not_served`"
-    },
-    {
-     "id": "news-corrections-not-composed",
-     "card": "the articles that correct this one, each a row opening it (the draft's read `corrected_by`)",
-     "code": "no client call reads it, no route serves it and no NodeCore compose finds the articles whose corrects relation names a given article: the relation lives only in each correcting article's payload (topical_relations[], src/ingest.rs:385-390 at 93b94e0), and compose.rs has no reverse lookup. So the read `corrected_by` is `via: none` and carries `kind = not_served`"
-    },
-    {
-     "id": "publisher-standing-not-composed",
-     "card": "the publisher's standing, one average of the ratings of the publisher with its count, apart from the article's quality (the draft's read `standing`)",
-     "code": "no client call reads it, no route serves it and no NodeCore function composes it: compose_article_quality reads only rows that target the article (src/compose.rs:1338-1343 at 93b94e0), and publisher-weighted news quality is \"not yet done\" (FSD/CEWP.md:683). So the read `standing` is `via: none` and carries `kind = not_served`"
-    }
-   ],
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
@@ -9052,7 +8740,7 @@
   },
   {
    "id": "CSD-138",
-   "title": "Dictionary (no content kind of its own; what must be decided first)",
+   "title": "Dictionary (no content kind exists; what must be decided first)",
    "file": "FSD/CSD/CSD-138-dictionary.md",
    "group": "unplaced",
    "where": "no screen of its own yet",
@@ -9079,31 +8767,10 @@
    "where": "no screen of its own yet",
    "stage": "sketched",
    "model": {
-    "kind": "draft"
+    "kind": "none"
    },
    "cases": null,
-   "gaps": [
-    {
-     "id": "post-screen-not-built",
-     "card": "a page that draws one blog post: its title, where it was first published, its URL, whether it is from a known key, its tags and its AI marking, from the post record; or, where the node holds no such post, \"On a post not on this device\" above its comments (the draft's read `post`)",
-     "code": "no screen draws this card and no client call reads a post: CIRISApp.kt declares no screen for it, the route map has no post route, and no server serves one (CIRISServer v0.7.5 does not link NodeCore, Cargo.toml:123; NodeCore has only build_blog_payload and ingest_blog_post, src/ingest.rs:1756 and :3401, and exports neither to Python). So the read `post` is `via: none` and carries `kind = not_served`"
-    },
-    {
-     "id": "post-body-not-fetched",
-     "card": "the post body, fetched by its digest and hashed before it is drawn (the draft's read `body`)",
-     "code": "no screen fetches a post body. The client's one content fetch, fetchFederationContent (POST /v1/federation/content/{content_id}, CSD-047), is called by no screen of this card, and no node on 0.6 or later serves it: CIRISServer v0.7.5 routes.tsv lacks it and capabilities() drops fetch_content (src/federation_surface.rs:36-52). So the read `body` is `via: none` and carries `kind = not_served`"
-    },
-    {
-     "id": "post-thread-not-composed",
-     "card": "the comments on a post and the replies to them, each with its handle, platform, time, body, AI marking and, for a reply, the comment it answers or that it answers one this node does not hold (the draft's read `thread`)",
-     "code": "no client call reads it, no route serves it and no NodeCore function composes it: nothing in NodeCore main 6d6a4ac src/compose.rs collects the Contributions whose topical_relations name a post (comments_on) or a comment (replies_to); CC 3.3.11 calls thread traversal \"consumer-side composition over the existing edge set\". So the read `thread` is `via: none` and carries `kind = not_served`"
-    },
-    {
-     "id": "post-quality-not-read",
-     "card": "the post's quality, one average per axis with its count of ratings (the draft's read `quality`)",
-     "code": "no client call reads it and no route serves it: NodeCore composes it (compose_article_quality with sub_kind blog_post, src/compose.rs:1358 and :1384; Python article_quality, src/python.rs:323), and CIRISServer v0.7.5 does not link NodeCore. So the read `quality` is `via: none` and carries `kind = not_served`"
-    }
-   ],
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
@@ -9121,16 +8788,10 @@
    "where": "no screen of its own yet",
    "stage": "sketched",
    "model": {
-    "kind": "draft"
+    "kind": "none"
    },
    "cases": null,
-   "gaps": [
-    {
-     "id": "gallery-items-not-served",
-     "card": "a grid of the media shared at one circle, filtered by kind: each item drawn with its description and its AI disclosure, or closed with \"Not shown: no description\", with its class, ratings, content warnings, creator, size and date (the draft's read `items` and everything drawn from it)",
-     "code": "no screen draws this card and no client call lists media items: CIRISApp.kt declares no screen for it, ui/primitives has no Media primitive, the route map has no media-list route, and no server serves one (CIRISServer v0.7.5 does not link NodeCore, Cargo.toml:123; NodeCore has the builders and ingest functions only, src/ingest.rs:1323-1660 and :3452-3548, and no compose in src/compose.rs lists media items with their payload). So the read `items` is `via: none` and carries `kind = not_served`"
-    }
-   ],
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
@@ -9148,31 +8809,10 @@
    "where": "no screen of its own yet",
    "stage": "sketched",
    "model": {
-    "kind": "draft"
+    "kind": "none"
    },
    "cases": null,
-   "gaps": [
-    {
-     "id": "event-screen-not-built",
-     "card": "a page that draws one event listing: its title, time, place, ticket policy, capacity and the circle it is in (the draft's read `listing`)",
-     "code": "no screen draws this card and no client call reads an event: CIRISApp.kt declares no screen for it, the route map has no event route, and no server serves one (CIRISServer v0.7.5 does not link NodeCore, Cargo.toml:123; NodeCore has only build_event_listing_payload and ingest_event_listing, src/ingest.rs:1834 and :3427). So the read `listing` is `via: none` and carries `kind = not_served`"
-    },
-    {
-     "id": "event-lifecycle-not-composed",
-     "card": "whether the event is still on: open, open with no update, cancelled, moved (with the new time and place), over, or a state this app does not know (the draft's read `lifecycle`)",
-     "code": "no client call reads it, no route serves it, and no NodeCore function composes it: nothing reads event:lifecycle:*, withdraws and supersedes together for a listing (NodeCore main 6d6a4ac src/compose.rs names no event listing; its only `event` is the wise-authority WaEvent). So the read `lifecycle` is `via: none` and carries `kind = not_served`"
-    },
-    {
-     "id": "event-counts-not-read",
-     "card": "the organiser's stated count and whether the organiser records that the reader attended (the draft's read `counts`)",
-     "code": "no client call reads them and no route serves them: they are scores rows on event:rsvp_count and event:attendance (CC 3.3.8), and nothing in CIRISServer v0.7.5 or NodeCore's compose.rs reads either. So the read `counts` is `via: none` and carries `kind = not_served`"
-    },
-    {
-     "id": "event-rsvps-not-read",
-     "card": "the RSVPs this node holds for the event, from people the person knows, and the person's own (the draft's read `rsvps`); and saying \"I'm going\" and taking it back, a topical_relation:rsvps row attested and withdrawn (the draft's writes `going` and `not_going`)",
-     "code": "no client call reads or writes an RSVP and no route serves either: CIRISServer v0.7.5 routes.tsv has none, and NodeCore has no RSVP function (src/ingest.rs:879-880 and SCHEMA.md:1174, :1343 describe the row only). So the read `rsvps` is `via: none` and carries `kind = not_served`, and the two writes have no `via:`"
-    }
-   ],
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
@@ -9190,21 +8830,10 @@
    "where": "no screen of its own yet",
    "stage": "sketched",
    "model": {
-    "kind": "draft"
+    "kind": "none"
    },
    "cases": null,
-   "gaps": [
-    {
-     "id": "observations-not-listed",
-     "card": "a page that lists the observations at a circle, each with its title, category, sender, AI marking, expiry and stance counts (the draft's read `list`); and posting one (the drafted write `post`)",
-     "code": "no screen draws this card and no client call reads or writes an observation: CIRISApp.kt declares no screen for it, the route map has no observation route, and no server serves one (CIRISServer v0.7.5 does not link NodeCore, Cargo.toml:123; routes.tsv has none of its 242 routes for it). NodeCore defines the payloads (src/payloads/notification.rs:43, notification_response.rs:29) and no function builds, ingests or lists either; its Python surface has only the generic build_contribution_envelope (src/python.rs:117-129). So the read `list` is `via: none` and carries `kind = not_served`"
-    },
-    {
-     "id": "observation-responses-not-composed",
-     "card": "one observation with its text, subject, evidence, stance counts and responses (the draft's read `responses`); and responding to it with support, rebut or ask to clarify, with a reason (the drafted write `respond`)",
-     "code": "no client call reads or writes a response, no route serves one, and no NodeCore function composes one: nothing in NodeCore main 6d6a4ac src/ names notification outside src/payloads/ and a doc comment (src/ingest.rs:579). So the read `responses` is `via: none` and carries `kind = not_served`, and the write `respond` has no `via:`"
-    }
-   ],
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
@@ -9222,16 +8851,10 @@
    "where": "no screen of its own yet",
    "stage": "sketched",
    "model": {
-    "kind": "draft"
+    "kind": "none"
    },
    "cases": null,
-   "gaps": [
-    {
-     "id": "drafts-screen-not-built",
-     "card": "a list of the owner's own drafts, bookmarks and observations, each with its kind, title, when it was written, its tags, a Ready to share mark and a Shared with mark (the draft's read `items`), and Share, which widens one item to a circle the person picks, from a ConfirmSheet (the draft's write `share`)",
-     "code": "no screen draws this card, no client call lists local items and none shares one: CIRISApp.kt declares no screen for it, the route map has no such route, and no server serves one (CIRISServer v0.7.5 does not link NodeCore, Cargo.toml:123; NodeCore exports local_feed to Python, src/python.rs:340, and neither build_local_payload nor promote_payload). So the read `items` is `via: none` and carries `kind = not_served`, and the write `share` has no `via:`"
-    }
-   ],
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
@@ -9249,31 +8872,10 @@
    "where": "no screen of its own yet",
    "stage": "sketched",
    "model": {
-    "kind": "draft"
+    "kind": "none"
    },
    "cases": null,
-   "gaps": [
-    {
-     "id": "registry-build-lookup-not-built",
-     "card": "a lookup of a build by version, with an optional project and target, drawing the build record, no build, the registry's could-not-read, its rate limit, or this device not serving it (the draft's read `build`)",
-     "code": "no screen draws this card and the client makes no call for it (CIRISApiClient.kt has no /v1/builds path). CIRISServer v0.7.5 carries GET /v1/builds/{version} only where CIRIS_REGISTRY_BUILDS=1 (src/registry_builds.rs:864-873, :897; src/compose.rs:1149-1155), and it is not in routes.tsv, so a released node answers it with a 404 and no reason id. So the read `build` is `via: none` and carries `answer = not_served`"
-    },
-    {
-     "id": "registry-partner-lookup-not-served",
-     "card": "a lookup of a key's partner standing: its role, its licences, its bond and whether a revocation is active (the draft's read `partner`)",
-     "code": "no screen draws this card, the client makes no call for it, and no host the client reaches serves GET /v1/partner/{key_id}: CIRISServer v0.7.5 mounts no such route (none in routes.tsv or src/*.rs) and CIRISAgent 3.0.13 has none, so a bare node answers a 404 with no body and a node with an AI assistant hands it on and answers the plain-text 404 of src/proxy.rs:127-128. Only CIRISRegistry's own service serves it (http.rs:2884, handler :444). So the read `partner` is `via: none` and carries `answer = not_served`"
-    },
-    {
-     "id": "registry-revocation-lookup-not-built",
-     "card": "a lookup of whether a target is revoked, \"not revoked\" drawn only as the registry's report (the draft's read `revocation`)",
-     "code": "no screen draws this card and the client makes no call for it. CIRISServer v0.7.5 carries GET /v1/revocation/{id} only where CIRIS_REGISTRY_BUILDS=1 (src/registry_builds.rs:903) and it is not in routes.tsv, so a released node answers it with a 404 and no reason id. So the read `revocation` is `via: none` and carries `answer = not_served`"
-    },
-    {
-     "id": "registry-witnesses-not-served",
-     "card": "the list of the transparency log's witnesses, each with its key id, fingerprint, hardware class and since when (the draft's read `witnesses`)",
-     "code": "no screen draws this card, the client makes no call for it, and no host the client reaches serves GET /v1/transparency/witnesses: CIRISServer v0.7.5 mounts none, and CIRISAgent 3.0.13's /v1/transparency router has only /feed, /policy, /status, /traces and /traces/latest (routes/transparency.py:153-479). A bare node answers a 404 with no body; a node with an AI assistant hands it on, and the AI assistant's catch-all does not send a /v1/transparency path back (it is one of its own prefixes, runtime/brain_adapter.py:83) but answers its own JSON 404 {\"detail\": \"Not Found\"} (routes/node_proxy.py:225-236), with no reason id. Only CIRISRegistry's own service serves it (http.rs:2890, handler :832). So the read `witnesses` is `via: none` and carries `answer = not_served`"
-    }
-   ],
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,

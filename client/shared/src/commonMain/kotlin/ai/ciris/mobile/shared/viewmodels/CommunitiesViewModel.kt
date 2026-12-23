@@ -169,10 +169,16 @@ class CommunitiesViewModel(
 
     // ── Reads ────────────────────────────────────────────────────────────────
 
+    /** Bumped per read, so an answer to an older ask is dropped (CIRISClient#647). */
+    private var roomsRequest = 0L
+    private var contactsRequest = 0L
+    private var newestRooms: kotlinx.coroutines.Job? = null
+
     /** Read the rooms (and the edition and contacts) again. Returns the rooms read, so a page can wait for its own answer. */
     fun refresh(): kotlinx.coroutines.Job {
         val epoch = sessionEpoch
-        val roomsRead = viewModelScope.launch {
+        val request = ++roomsRequest
+        val roomsRead = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             if (_rooms.value !is CommunityListRead.Loaded) _rooms.value = CommunityListRead.Loading
             val next = try {
                 CommunityListRead.Loaded(apiClient.listCommunities(nodeUrl()).communities)
@@ -181,8 +187,12 @@ class CommunitiesViewModel(
                 CommunityListRead.Failed(classify(e))
             }
             if (epoch != sessionEpoch) return@launch
+            // Asked again since: the newer read's answer is the list, and whoever waits for this one waits for that.
+            if (request != roomsRequest) { newestRooms?.join(); return@launch }
             _rooms.value = next
         }
+        newestRooms = roomsRead
+        roomsRead.start()
         if (_edition.value == ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN) viewModelScope.launch {
             val e = try { apiClient.getNodeCapabilities(nodeUrl()).edition } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -198,6 +208,7 @@ class CommunitiesViewModel(
     fun retryContacts() = loadContacts(sessionEpoch)
 
     private fun loadContacts(epoch: Long) {
+        val request = ++contactsRequest
         viewModelScope.launch {
             _contactsRead.value = InviteContactsRead.LOADING
             val list = try { apiClient.listContacts(nodeUrl()).contacts } catch (e: Exception) {
@@ -205,7 +216,7 @@ class CommunitiesViewModel(
                 PlatformLogger.i(tag, "[listContacts] names unavailable: ${e.message}")
                 null
             }
-            if (epoch != sessionEpoch) return@launch
+            if (epoch != sessionEpoch || request != contactsRequest) return@launch
             if (list == null) { _contactsRead.value = InviteContactsRead.FAILED; return@launch }
             _contacts.value = list
             _contactsRead.value = InviteContactsRead.LOADED

@@ -370,7 +370,7 @@ lists `load` as the app's own act, so the person is never planned to press Refre
 to see their list.
 
 **The list reads itself again (Eric, 2026-12-06: it is "supposed to refresh itself").**
-While the list is on screen and has been answered, every 10 s the contacts
+While the list is on screen and has been answered, 10 s after the last answer the contacts
 (`GET /v1/contacts`) and the invitations to talk (`GET /v1/self/invites`) are read
 again. Nothing is drawn for the read: no spinner, and the rows stay. The answer is
 shown only if the session and the node are still the ones on screen and it differs from
@@ -378,7 +378,9 @@ what is shown, and only when both reads answered. A quiet read that fails or is 
 draws nothing and keeps the list and its invitations; it is logged. It stands back
 while the list's own read, an add, a decline or a remove is out, and while the add card,
 a receipt or a confirm sheet is open, so a row is not replaced under an open sheet. One
-runs at a time. Refresh remains, and is still where a failed read is reported. The
+runs at a time, and a slow answer lengthens the wait to as long as it took, up to 30 s
+(CIRISClient#647). An answer to a read asked before a change the person made (an add, a
+remove, a rename, a decline) is dropped for the read asked after it. Refresh remains, and is still where a failed read is reported. The
 peers are not part of it.
 
 **Every write here is checked against CC's table, read as CC reads L6 (CC 4.5.13).**
@@ -666,7 +668,7 @@ acts:
   # "New group", at the section's header whatever the groups read said: founding asks nothing of that read.
   - {id: group_new, present: "not founding", effect: [{set: {founding: true}}]}
   - {id: found_cancel, present: founding, effect: [{set: {founding: false}}]}
-  # The list reads itself again every 10 s while it is on screen. It is not a control and no tag is
+  # The list reads itself again 10 s after its last answer while it is on screen. It is not a control and no tag is
   # drawn for it. NOTE: the model's `ask` drops the old answer, so as modelled a read empties the list.
   # The code keeps the rows across the quiet read, and one that fails draws nothing (gap
   # `poll-keeps-answer`; a model limit, CSD5 §6, as CSD-094 has it).

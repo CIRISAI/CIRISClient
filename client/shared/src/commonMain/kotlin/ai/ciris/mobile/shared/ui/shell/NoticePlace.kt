@@ -105,11 +105,12 @@ internal fun NoticePlace(
     var reread by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(reread) {
+        val pace = ai.ciris.mobile.shared.platform.PollPace()
         while (true) {
             // A failed read forgets the last answer: an old "stopped" is not drawn as if it still held, and no failure is
             // drawn as "nothing holds" (L3, L11).
             answer = runCatching { read() }.getOrNull()
-            delay(Notice.READ_EVERY_MS)
+            pace.pause(Notice.READ_EVERY_MS)
         }
     }
     val notice = stopNoticeOf(answer) ?: return

@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.viewmodels
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.models.AdapterDetailsData
 import ai.ciris.mobile.shared.models.ConfigSessionData
 import ai.ciris.mobile.shared.models.ConfigStepResultData
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Shared ViewModel for Adapters management
@@ -131,6 +133,10 @@ class AdaptersViewModel(
 
     private var oauthPollJob: Job? = null
 
+    /** One status read at a time: this poll's, or the wizard's own check ([checkOAuthOnResume]) beside it (CIRISClient#647). */
+    private val oauthStatusRead = kotlinx.coroutines.sync.Mutex()
+    private var oauthCheck: Job? = null
+
     // Polling job
     private var pollingJob: Job? = null
     private var isFirstLoad = true
@@ -153,9 +159,10 @@ class AdaptersViewModel(
         logInfo(method, "Starting adapter polling (interval=${POLL_INTERVAL_MS}ms)")
         pollingJob = viewModelScope.launch {
             var pollCount = 0
+            val pace = PollPace()
             while (isActive) {
                 pollCount++
-                delay(POLL_INTERVAL_MS)
+                pace.pause(POLL_INTERVAL_MS)
                 try {
                     fetchAdaptersInternal()
                     if (pollCount % 6 == 0) {
@@ -791,7 +798,7 @@ class AdaptersViewModel(
                 delay(1000)
                 attempts++
                 try {
-                    val updated = apiClient.getConfigurationSessionStatus(sessionId)
+                    val updated = oauthStatusRead.withLock { apiClient.getConfigurationSessionStatus(sessionId) }
                     val currentSession = _wizardSession.value
                     if (attempts <= 3 || attempts % 10 == 0) {
                         logInfo(method, "Poll #$attempts: session status=${updated.status}, stepIndex=${updated.currentStepIndex} (was ${currentSession?.currentStepIndex}), stepType=${updated.currentStep?.stepType}")
@@ -868,14 +875,17 @@ class AdaptersViewModel(
      * iOS suspends the polling coroutine when the browser opens (no debugger attached),
      * so we need to re-check when the user returns.
      */
-    fun checkOAuthOnResume() {
-        if (!_awaitingOAuthCallback.value) return
-        val session = _wizardSession.value ?: return
+    fun checkOAuthOnResume(): Job? {
+        if (!_awaitingOAuthCallback.value) return null
+        val session = _wizardSession.value ?: return null
+        oauthCheck?.takeIf { it.isActive }?.let { return it }
         val method = "checkOAuthOnResume"
         logInfo(method, "App resumed while awaiting OAuth, checking status...")
-        viewModelScope.launch {
+        return viewModelScope.launch {
             try {
-                val updated = apiClient.getConfigurationSessionStatus(session.sessionId)
+                val updated = oauthStatusRead.withLock { apiClient.getConfigurationSessionStatus(session.sessionId) }
+                // The poll may have moved the wizard on while this waited its turn.
+                if (!_awaitingOAuthCallback.value) return@launch
                 logInfo(method, "Session status: step=${updated.currentStepIndex} (was ${session.currentStepIndex}), type=${updated.currentStep?.stepType}")
                 if (updated.currentStepIndex > session.currentStepIndex) {
                     logInfo(method, "OAuth completed while app was suspended!")
@@ -887,7 +897,7 @@ class AdaptersViewModel(
             } catch (e: Exception) {
                 logError(method, "Resume check failed: ${e.message}")
             }
-        }
+        }.also { oauthCheck = it }
     }
 
     /**

@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.platform.PollPace
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -145,8 +146,9 @@ class SessionsViewModel(
 
         pollingJob = viewModelScope.launch {
             var pollCount = 0
+            val pace = PollPace()
             while (isActive) {
-                delay(POLL_INTERVAL_MS)
+                pace.pause(POLL_INTERVAL_MS)
                 pollCount++
                 try {
                     val status = apiClient.getSystemStatus()

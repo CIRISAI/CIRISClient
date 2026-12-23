@@ -121,8 +121,9 @@ internal fun FinalGenesisSheet(
     // other holders' signatures appear here without anyone pressing anything.
     val polling = if (amend) amendPhase is AmendPhase.Planned else phase is FinalGenesisPhase.Planned
     LaunchedEffect(polling, amend) {
+        val pace = ai.ciris.mobile.shared.platform.PollPace()
         while (polling) {
-            delay(5_000)
+            pace.pause(5_000)
             // Awaited: the next poll starts only after this one has landed.
             if (amend) vm.refreshAmend().join() else vm.refresh().join()
         }

@@ -253,9 +253,10 @@ private fun ContactsScreenBody(
         confirmAccept != null || confirmDecline != null || confirmRemove != null || addExpanded || receiptFor != null,
     )
     LaunchedEffect(Unit) {
+        val pace = ai.ciris.mobile.shared.platform.PollPace()
         while (true) {
-            kotlinx.coroutines.delay(CONTACTS_POLL_MS)
-            viewModel.poll(sheetOpen = sheetOpen)
+            pace.pause(CONTACTS_POLL_MS)
+            viewModel.poll(sheetOpen = sheetOpen)?.join()
         }
     }
     // Opening a chat with someone whose invitation is waiting IS accepting it

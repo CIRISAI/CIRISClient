@@ -477,9 +477,10 @@ fun ApproveDeviceCard(
     var now by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
     // Poll while visible: awaited, never overlapping (refreshNow holds a lock).
     LaunchedEffect(viewModel) {
+        val pace = ai.ciris.mobile.shared.platform.PollPace()
         while (true) {
             viewModel.refreshNow()
-            delay(3_000)
+            pace.pause(3_000)
         }
     }
     // The window's countdown and each row's age tick locally between polls.
