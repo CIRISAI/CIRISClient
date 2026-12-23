@@ -100,7 +100,7 @@ object OwnedNodeClaim {
      */
     const val OWNER_UPGRADE = "claim.node_owner_upgrade"
 
-    /** `owned-nodes` is a bare 404: the node cannot say who owns it (`mobile.setup_claim_node_too_old`). */
+    /** `owned-nodes` is a bare 404: the node cannot say who owns it (the bundle's sentence is under the id itself). */
     const val NODE_TOO_OLD = "claim.node_too_old"
 
     /**
@@ -121,7 +121,7 @@ object OwnedNodeClaim {
     fun messageKey(outcomeId: String?): String? = when (outcomeId) {
         ALREADY_CLAIMED -> "mobile.setup_claim_already_claimed"
         OWNER_UPGRADE -> "mobile.setup_claim_owner_upgrade"
-        NODE_TOO_OLD -> "mobile.setup_claim_node_too_old"
+        NODE_TOO_OLD -> NODE_TOO_OLD
         else -> null
     }
 

@@ -3388,7 +3388,6 @@
     "setup_claim_pin_file_absent": "File PIN klaim perangkat ini tidak pernah muncul. Jika perangkat ini sudah diklaim, masuklah sebagai pemiliknya; jika belum, Anda dapat mengklaimnya nanti dengan PIN dari file claim_pin di folder home CIRIS.",
     "setup_claim_not_known_still": "Tidak ada jawaban yang kembali, sehingga tidak diketahui apakah perangkat ini telah diklaim. Periksa apakah CIRIS berjalan di perangkat tersebut sebelum mencoba lagi.",
     "setup_claim_already_claimed": "Perangkat ini sudah diklaim, sehingga tidak ada PIN klaim untuk dibaca. Masuklah sebagai pemiliknya untuk melanjutkan.",
-    "setup_claim_node_too_old": "File PIN klaim perangkat ini tidak pernah muncul, dan CIRIS di perangkat ini terlalu usang untuk mengetahui apakah sudah memiliki pemilik. Perbarui CIRIS di perangkat ini, lalu coba lagi.",
     "setup_claim_owned_title": "Perangkat ini sudah memiliki pemilik",
     "setup_claim_owner_upgrade": "Perangkat ini sudah memiliki pemilik tetapi belum memiliki ID federasi. Masuklah sebagai pemiliknya; Anda kemudian akan diminta untuk menambahkan ID federasi.",
     "setup_owner_sign_in": "Masuk sebagai pemilik",

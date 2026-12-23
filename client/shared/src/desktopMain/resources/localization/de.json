@@ -3738,7 +3738,6 @@
     "setup_claim_pin_file_absent": "Die Claim-PIN-Datei dieses Geräts ist nie erschienen. Wenn dieses Gerät bereits beansprucht wurde, melden Sie sich als Eigentümer an; andernfalls können Sie es später mit der PIN aus der Datei claim_pin im CIRIS-Startordner beanspruchen.",
     "setup_claim_not_known_still": "Es kam keine Antwort zurück, daher ist nicht bekannt, ob dieses Gerät beansprucht wurde. Prüfen Sie, ob CIRIS darauf läuft, bevor Sie es erneut versuchen.",
     "setup_claim_already_claimed": "Dieses Gerät wurde bereits beansprucht, daher gibt es keine Claim-PIN zu lesen. Melden Sie sich als Eigentümer an, um fortzufahren.",
-    "setup_claim_node_too_old": "Die Claim-PIN-Datei dieses Geräts ist nie erschienen, und CIRIS auf diesem Gerät ist zu alt, um anzugeben, ob es bereits einen Eigentümer hat. Aktualisieren Sie CIRIS auf diesem Gerät und versuchen Sie es erneut.",
     "setup_claim_owned_title": "Dieses Gerät hat bereits einen Eigentümer",
     "setup_claim_owner_upgrade": "Dieses Gerät hat bereits einen Eigentümer, aber noch keine Föderations-ID. Melden Sie sich als Eigentümer an; Sie werden dann aufgefordert, eine Föderations-ID hinzuzufügen.",
     "setup_owner_sign_in": "Als Eigentümer anmelden",

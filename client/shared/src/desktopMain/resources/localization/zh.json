@@ -2996,7 +2996,6 @@
     "setup_claim_pin_file_absent": "此设备的认领 PIN 文件始终未出现。如果此设备已被认领，请以其所有者身份登录；否则，您可以稍后使用 CIRIS 主目录中 claim_pin 文件内的 PIN 码来认领它。",
     "setup_claim_not_known_still": "没有收到回应，因此不确定本设备是否已被认领。在重试之前，请检查 CIRIS 是否正在其上运行。",
     "setup_claim_already_claimed": "此设备已被认领，因此没有可读取的认领 PIN 码。请以其所有者身份登录以继续。",
-    "setup_claim_node_too_old": "此设备的认领 PIN 文件始终未出现，而此设备上的 CIRIS 版本过旧，无法确定它是否已有所有者。请更新此设备上的 CIRIS，然后重试。",
     "setup_claim_owned_title": "此设备已有所有者",
     "setup_claim_owner_upgrade": "此设备已有所有者，但尚无联邦 ID。请以其所有者身份登录；随后系统会要求您添加联邦 ID。",
     "setup_owner_sign_in": "以所有者身份登录",

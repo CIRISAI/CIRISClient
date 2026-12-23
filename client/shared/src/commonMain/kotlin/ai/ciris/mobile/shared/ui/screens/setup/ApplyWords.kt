@@ -1,10 +1,16 @@
 package ai.ciris.mobile.shared.ui.screens.setup
 
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.models.OwnClaimRefusal
+import ai.ciris.mobile.shared.models.OwnedNodeClaim
 import ai.ciris.mobile.shared.platform.ClaimPinFile
 import ai.ciris.mobile.shared.ui.primitives.ApplyStatus
+import ai.ciris.mobile.shared.viewmodels.ANALYSIS_EDITION_UNKNOWN
+import ai.ciris.mobile.shared.viewmodels.ANALYSIS_NOT_GRANTED
+import ai.ciris.mobile.shared.viewmodels.ANCHOR_STILL_PENDING
 import ai.ciris.mobile.shared.viewmodels.ApplyItem
 import ai.ciris.mobile.shared.viewmodels.ItemOutcome
+import ai.ciris.mobile.shared.viewmodels.SetupApplyRunner
 import ai.ciris.mobile.shared.viewmodels.SetupCompletePhase
 import ai.ciris.mobile.shared.viewmodels.SetupUiState
 import ai.ciris.mobile.shared.viewmodels.SetupViewModel
@@ -41,8 +47,12 @@ internal fun applyStatus(item: ApplyItem, o: ItemOutcome, s: SetupUiState): Appl
     is ItemOutcome.Done -> ApplyStatus.Done
     is ItemOutcome.Skipped -> ApplyStatus.Skipped(localizedString("mobile.setup_apply_skipped_no_agent"))
     is ItemOutcome.NotServed -> ApplyStatus.Skipped(localizedString("mobile.setup_apply_not_served"))
-    is ItemOutcome.Refused -> ApplyStatus.Failed(agentReason(item, s) ?: linkReason(item, o.reasonId) ?: known(o.reasonId) ?: localizedString("mobile.setup_apply_refused"))
-    is ItemOutcome.Failed -> ApplyStatus.Failed(agentReason(item, s) ?: failedReason(o.reasonId))
+    is ItemOutcome.Refused -> ApplyStatus.Failed(agentReason(item, s) ?: linkReason(item, o.reasonId) ?: claimReason(item, o.reasonId) ?: known(o.reasonId) ?: localizedString("mobile.setup_apply_refused"))
+    is ItemOutcome.Failed -> ApplyStatus.Failed(
+        agentReason(item, s) ?: claimReason(item, o.reasonId) ?: known(o.reasonId)
+            // A reason is an answer: with no sentence for it, the line does not say that none came back.
+            ?: localizedString(if (o.reasonId == null) "mobile.setup_apply_no_answer" else "mobile.setup_apply_refused")
+    )
 }
 
 /**
@@ -73,20 +83,35 @@ private fun agentReason(item: ApplyItem, s: SetupUiState): String? {
     return localizedString(key)
 }
 
+/** A claim refusal in this device's own words (CIRISClient#642): the shared `claim.*` sentences speak of another device. */
 @Composable
-private fun failedReason(id: String?): String = when (id) {
-    SetupViewModel.NO_OWNER_SESSION -> localizedString("mobile.setup_step_reason_no_session")
-    SetupViewModel.STEP_TIMED_OUT -> localizedString("mobile.setup_step_reason_timed_out")
-    SetupViewModel.CLAIM_SETTLE_TIMEOUT -> localizedString("mobile.setup_claim_timed_out")
-    SetupViewModel.CLAIM_NOT_KNOWN -> localizedString("mobile.setup_claim_not_known_still")
-    ClaimPinFile.PIN_FILE_ABSENT -> localizedString("mobile.setup_claim_pin_file_absent")
-    else -> known(id) ?: localizedString("mobile.setup_apply_no_answer")
+private fun claimReason(item: ApplyItem, id: String?): String? =
+    if (item == ApplyItem.CLAIM) OwnClaimRefusal.key(id)?.let { localizedString(it) } else null
+
+/**
+ * The key for an id the APP made, for an outcome it determined itself. The bundle has no server text to fall back on
+ * for these, so each one is here or in the bundle under its id: ApplyOwnReasonsTest fails on one that is in neither.
+ */
+internal fun ownReasonKey(id: String?): String? = when (id) {
+    SetupViewModel.NO_OWNER_SESSION -> "mobile.setup_step_reason_no_session"
+    SetupViewModel.STEP_TIMED_OUT -> "mobile.setup_step_reason_timed_out"
+    SetupViewModel.CLAIM_SETTLE_TIMEOUT -> "mobile.setup_claim_timed_out"
+    SetupViewModel.CLAIM_NOT_KNOWN -> "mobile.setup_claim_not_known_still"
+    ClaimPinFile.PIN_FILE_ABSENT -> "mobile.setup_claim_pin_file_absent"
+    // The device answered the claim and named no owner's role.
+    SetupApplyRunner.CLAIM_NOT_CONFIRMED -> "mobile.setup_apply_refused"
+    SetupApplyRunner.JOIN_NO_CONTACT -> "mobile.setup_missing_contact"
+    ANCHOR_STILL_PENDING -> "mobile.setup_step_anchor_still_pending"
+    // The edition read, or the grant itself, got no answer.
+    ANALYSIS_EDITION_UNKNOWN, ANALYSIS_NOT_GRANTED -> "mobile.setup_apply_no_answer"
+    else -> OwnedNodeClaim.messageKey(id)
 }
 
-/** A reason id the bundle has a sentence for, else null (an unknown id is never drawn raw). */
+/** The sentence for a reason id, the app's own or the bundle's, else null (an unknown id is never drawn raw). */
 @Composable
 private fun known(id: String?): String? {
     if (id.isNullOrBlank()) return null
+    ownReasonKey(id)?.let { return localizedString(it) }
     for (k in listOf(id, "mobile.$id", "mobile.${id.replace('.', '_')}")) {
         val v = localizedString(k)
         if (v != k && v.isNotBlank()) return v

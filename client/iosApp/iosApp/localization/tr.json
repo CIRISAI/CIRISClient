@@ -3458,7 +3458,6 @@
     "setup_claim_pin_file_absent": "Bu cihazın sahiplenme PIN dosyası hiç görünmedi. Bu cihaz zaten sahiplenilmişse, sahibi olarak oturum açın; aksi halde CIRIS ana klasöründeki claim_pin dosyasından aldığınız PIN ile daha sonra sahiplenebilirsiniz.",
     "setup_claim_not_known_still": "Bir yanıt gelmedi, bu yüzden bu cihazın sahiplenilip sahiplenilmediği bilinmiyor. Tekrar denemeden önce CIRIS'in bu cihazda çalıştığını kontrol edin.",
     "setup_claim_already_claimed": "Bu cihaz zaten sahiplenilmiş, bu nedenle okunacak bir sahiplenme PIN'i yok. Devam etmek için sahibi olarak oturum açın.",
-    "setup_claim_node_too_old": "Bu cihazın sahiplenme PIN dosyası hiç görünmedi ve bu cihazdaki CIRIS, zaten bir sahibi olup olmadığını söyleyemeyecek kadar eski. Bu cihazdaki CIRIS'i güncelleyin, ardından tekrar deneyin.",
     "setup_claim_owned_title": "Bu cihazın zaten bir sahibi var",
     "setup_claim_owner_upgrade": "Bu cihazın zaten bir sahibi var ama henüz bir federasyon kimliği yok. Sahibi olarak oturum açın; ardından bir federasyon kimliği eklemeniz istenecek.",
     "setup_owner_sign_in": "Sahip olarak oturum aç",

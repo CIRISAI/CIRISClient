@@ -91,7 +91,8 @@ sealed interface ItemOutcome {
 
     /**
      * No answer, or not sent ([SetupViewModel.NO_OWNER_SESSION]). Whether it landed is not known unless
-     * [reasonId] says it was never sent. [retryable] is false where re-sending is unsafe (CIRISAgent#1193).
+     * [reasonId] says it was never sent, or, for the claim, how it ended ([SetupApplyRunner.CLAIM_DID_NOT_LAND], or
+     * the reason a 5xx carried, CIRISClient#642). [retryable] is false where re-sending is unsafe (CIRISAgent#1193).
      */
     data class Failed(val reasonId: String? = null, override val retryable: Boolean = true) : ItemOutcome
 
@@ -559,35 +560,58 @@ class SetupApplyRunner(
             set(ApplyItem.CLAIM, ItemOutcome.Done())
         } catch (e: CancellationException) {
             throw e
+        } catch (e: NodeRefusal) {
+            // A 5xx with no reason is not a refusal: the claim may have landed (CIRISClient#642).
+            if (e.statusCode >= 500 && e.reasonId == null) claimNotKnown(e.statusCode) else claimRefused(e)
         } catch (e: Exception) {
-            val refusal = e as? NodeRefusal
-            if (refusal == null || refusal.statusCode >= 500) return claimNotKnown(refusal)
-            // A refusal is kept by the node's id. A spent or wrong PIN, an owned node, or another node's code is
-            // refused again every time, so it offers no Try again (CSD-147 claim-retry-by-message, now by id).
-            val id = refusal.reasonId ?: "http.${refusal.statusCode}"
-            PlatformLogger.w(TAG, "[ORDER] claim_settled claimed=false (refused reason=$id status=${refusal.statusCode})")
-            set(ApplyItem.CLAIM, ItemOutcome.Refused(id, refusal.statusCode, retryable = id !in CLAIM_FINAL_REFUSALS))
+            claimNotKnown(null)
         }
     }
 
     /**
-     * The claim got no answer (or a 5xx): it may have landed. Ask who owns the node: an owner is the owned-node
-     * outcome (no Retry); no owner means it did not land (Retry); no answer stays "not known" (no Retry).
+     * The node answered the claim with a refusal: a 4xx, or a 5xx that gave its reason (CIRISClient#642). Who owns the
+     * node is asked before anything is said, as after no answer: a node that has an owner (this claim landed all the same, or somebody claimed it
+     * before) ends on the owner's sign-in. With no owner found, and when that question gets no answer, the refusal
+     * is what is known, so the line says it: never "no answer", never "not known".
      */
-    private suspend fun claimNotKnown(cause: NodeRefusal?) {
-        set(ApplyItem.CLAIM, ItemOutcome.Working(SetupViewModel.CLAIM_NOT_KNOWN))
+    private suspend fun claimRefused(refusal: NodeRefusal) {
+        val id = refusal.reasonId
         val probe = probe()
-        PlatformLogger.i(TAG, "[ORDER] claim no answer: owner re-read = $probe")
+        PlatformLogger.w(TAG, "[ORDER] claim_settled claimed=false (refused reason=${id ?: "<none>"} status=${refusal.statusCode}; owner re-read = $probe)")
         val owned = OwnedNodeClaim.outcomeFor(probe)
         when {
-            owned != null -> {
-                set(ApplyItem.CLAIM, ItemOutcome.Refused(owned, retryable = false))
-                if (OwnedNodeClaim.needsOwnerSignIn(owned)) host.updateApply { it.copy(ownerSignIn = owned) }
-            }
-            probe is NodeOwnershipProbe.Known ->
-                set(ApplyItem.CLAIM, ItemOutcome.Failed(cause?.reasonId ?: CLAIM_DID_NOT_LAND, retryable = true))
+            OwnedNodeClaim.needsOwnerSignIn(owned) -> claimOwned(owned)
+            // A 5xx: the node tried and failed, and another try may pass.
+            refusal.statusCode >= 500 && id != null -> set(ApplyItem.CLAIM, ItemOutcome.Failed(id, retryable = true))
+            // Kept by the node's id. A spent or wrong PIN, an owned node, or another node's code is refused again
+            // every time, so it offers no Try again (CSD-147 claim-retry-by-message, now by id).
+            else -> set(
+                ApplyItem.CLAIM,
+                ItemOutcome.Refused(id ?: "http.${refusal.statusCode}", refusal.statusCode, retryable = id !in CLAIM_FINAL_REFUSALS),
+            )
+        }
+    }
+
+    /**
+     * The claim got no answer, or a 5xx with no reason ([status]): it may have landed. Ask who
+     * owns the node: an owner is the owned-node outcome (no Retry); no owner means it did not land (Retry); no answer stays "not known" (no Retry).
+     */
+    private suspend fun claimNotKnown(status: Int?) {
+        set(ApplyItem.CLAIM, ItemOutcome.Working(SetupViewModel.CLAIM_NOT_KNOWN))
+        val probe = probe()
+        PlatformLogger.i(TAG, "[ORDER] claim ${status?.let { "answered $it with no reason" } ?: "no answer"}: owner re-read = $probe")
+        val owned = OwnedNodeClaim.outcomeFor(probe)
+        when {
+            owned != null -> claimOwned(owned)
+            probe is NodeOwnershipProbe.Known -> set(ApplyItem.CLAIM, ItemOutcome.Failed(CLAIM_DID_NOT_LAND, retryable = true))
             else -> set(ApplyItem.CLAIM, ItemOutcome.Failed(SetupViewModel.CLAIM_NOT_KNOWN, retryable = false))
         }
+    }
+
+    /** The owner read settled the claim: the owned-node outcome, and the owner's sign-in where there is an owner. */
+    private fun claimOwned(owned: String?) {
+        set(ApplyItem.CLAIM, ItemOutcome.Refused(owned, retryable = false))
+        if (OwnedNodeClaim.needsOwnerSignIn(owned)) host.updateApply { it.copy(ownerSignIn = owned) }
     }
 
     // ── Owner session ──────────────────────────────────────────────────────────────────────────
@@ -1097,6 +1121,7 @@ class SetupApplyRunner(
         const val IDENTITY_LOADED = "identity.loaded_from_storage"
         const val IDENTITY_LINKED = "identity.linked_existing_key"
         const val CLAIM_NOT_CONFIRMED = "claim.not_confirmed"
+        /** The claim did not happen: it got no answer, or an error with no reason, and the owner read found nobody. */
         const val CLAIM_DID_NOT_LAND = "claim.did_not_land"
         const val AGE_NOT_STATED = "age.not_stated"
         const val PRIVACY_DEVICE_ONLY = "privacy.device_only"
