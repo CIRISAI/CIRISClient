@@ -13,10 +13,10 @@ Agent usage recorded at CIRISAgent `dd42d3a43`. CI carries it forward.
 
 | Owner | Keys |
 |---|---|
-| client | 5397 |
-| server | 398 |
+| client | 5395 |
+| server | 511 |
 | agent | 28 |
-| unclaimed | 816 |
+| unclaimed | 705 |
 
 ## Held in the app
 
@@ -82,42 +82,35 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `commons_surface` | 58 |
 | `setup` | 57 |
 | `admin` | 56 |
-| `accord` | 44 |
 | `adapters` | 43 |
 | `drive` | 37 |
 | `mesh_config` | 34 |
 | `network` | 34 |
 | `commons` | 28 |
-| `moderation` | 28 |
-| `connect` | 27 |
-| `chat` | 25 |
-| `self_manifest` | 23 |
+| `chat` | 24 |
 | `final_genesis` | 22 |
 | `call` | 21 |
 | `duty` | 21 |
 | `errors` | 20 |
+| `accord` | 18 |
+| `moderation` | 18 |
 | `family` | 17 |
 | `membership` | 14 |
 | `add_device` | 12 |
-| `community` | 10 |
 | `contacts` | 10 |
 | `nav` | 10 |
 | `notes` | 9 |
-| `trust_root` | 9 |
+| `community` | 8 |
 | `custody` | 7 |
 | `mesh` | 7 |
 | `self` | 6 |
 | `startup` | 6 |
 | `consent` | 5 |
-| `auth` | 4 |
-| `peer` | 4 |
-| `block` | 3 |
-| `ceremony` | 3 |
+| `trust_root` | 4 |
 | `system` | 3 |
 | `decisions` | 2 |
-| `proxy` | 2 |
+| `auth` | 1 |
 | `call_room_has_no_key` | 1 |
-| `claim` | 1 |
 | `config` | 1 |
 | `families` | 1 |
 | `files_chunked_not_served` | 1 |
@@ -127,7 +120,6 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `onion_tier_unavailable_floor` | 1 |
 | `onion_tier_unavailable_liveness` | 1 |
 | `owner_requests` | 1 |
-| `self_identity` | 1 |
 | `setup_anonymous_requires_unannounced` | 1 |
 | `setup_options_bad_request` | 1 |
 | `setup_options_store_unavailable` | 1 |
