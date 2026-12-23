@@ -16,7 +16,8 @@ owner: CIRISClient
 who wrote it, who can see it, and whether it still stands.** Serves
 **Contextual Integrity**: the room is a two-member community, its messages are
 `cohort_scope: community`, and the same `consent:replication:v1` grant that makes
-someone a contact (CSD-005) is the edge the message travels on. Take the grant
+someone a contact (CSD-005) is the edge the message travels on. (Not on a node that names
+`contacts:remove-ends-contact`, 0.7.7: there the chat outlives the contact, §2.3, 5.) Take the grant
 away and the room still renders and nothing can leave it — which is why
 `POST /v1/contacts` and `POST /v1/chat` are one story and a 0.5 node refuses a chat
 with a non-contact by name (`chat.not_a_contact`; a 0.6 node has no contact test, §2.4).
@@ -319,6 +320,17 @@ are what the gate reads, and §5 has its lines):
    `txt_chat_refresh_reason`, from `mobile.chat_send_reason_empty` and
    `mobile.chat_refresh_reason_loading`). The edit's Send reason
    (`txt_chat_save_replace_reason`) sits with Replace under the fence.
+5. **The contact is removed and the chat stays.** On a node that names
+   `contacts:remove-ends-contact` (0.7.7), a chat of two whose contact ended is a room
+   from then on (`UserChatViewModel.contactEnded`): reading, writing, files and leaving
+   work by the room's id. Open at that moment, it stays as it is, with its words, its
+   draft and a message on its way. `POST /v1/chat` is not asked again for that person,
+   by the 15 s recheck, Refresh, Try again or coming back to the app, because it founds
+   and invites, and would ask them back. Call stays, as the room's call: it names the
+   room and never the contact. A contact has ended when a contacts list that named them
+   no longer does (`ContactsViewModel.endedContacts`), here or by a removal on another
+   device; a list that was not read says nothing. Added again, the chat is opened
+   through the contact again, in the same room.
 
 | write | confirm | why | the pinned table | the screen |
 |---|---|---|---|---|
@@ -915,7 +927,10 @@ below.
   is in the bundle.
 * **There is no contact test on 0.6.** `POST /v1/chat` does not refuse
   `chat.not_a_contact`; the room is founded and the invitation sent. §1's "the node
-  refuses a chat with a non-contact by name" is a 0.5 sentence.
+  refuses a chat with a non-contact by name" is a 0.5 sentence. So a chat opened after a
+  removal must not ask it (§2.3, 5). One case is left: Android can make the app's window
+  again on such a chat, and until a contacts list has been read there the chat is opened
+  through the contact once.
 
 **Open questions, with who decides.**
 

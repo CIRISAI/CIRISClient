@@ -105,11 +105,16 @@ sealed interface ChatsRow {
         /** The title as drawn: a name or the stated fallback, with the key's head where two rows read alike. */
         val title: String,
         override val circle: CohortScope,
+        /** A chat of two with no contact behind it opens by its room's id, as any room does ([ChatsList.roomRows]). */
+        val opensByRoom: Boolean = false,
     ) : ChatsRow {
         val people: ChatPeople get() = CommunitiesViewModel.chatPeople(room)
 
-        /** A pair whose contact is gone does not open (CSD-110 `open_pair`, disabled with its sentence). */
-        val opens: Boolean get() = !room.unfinishedChat && (!room.isPair || contact != null)
+        /**
+         * A pair whose contact is gone opens where the node says a removal leaves the chat ([opensByRoom]), and does not
+         * on an older one (CSD-110 `open_pair`, disabled with its sentence).
+         */
+        val opens: Boolean get() = !room.unfinishedChat && (!room.isPair || contact != null || opensByRoom)
     }
 }
 
@@ -138,6 +143,10 @@ object ChatsList {
      *
      * [selfRoom] is the room the notes answer named; null while that read has not answered. That room is the notes
      * row and is never also a room row.
+     *
+     * [removalKeepsChat]: this node ends a contact and leaves the chat of two, which both still write in
+     * (`Capability.CONTACTS_REMOVE_ENDS_CONTACT`). Such a chat opens as a room. While the contacts are not read
+     * ([contactsKnown]) one that nobody but this person is in yet may still be a contact's, asked and waiting, so it waits.
      */
     fun roomRows(
         rooms: List<CommunityRoom>,
@@ -145,19 +154,25 @@ object ChatsList {
         selfRoom: String?,
         unnamedPerson: String,
         unnamedRoom: String,
+        removalKeepsChat: Boolean = false,
+        contactsKnown: Boolean = true,
     ): List<ChatsRow.Room> {
+        fun byRoom(room: CommunityRoom, contact: Contact?) = removalKeepsChat && room.isPair && contact == null &&
+            (contactsKnown || room.peopleCount >= CommunityRoom.TWO_PEOPLE)
         val shown = rooms.filter { selfRoom.isNullOrEmpty() || it.communityId != selfRoom }
         val found = shown.map { room -> room to CommunitiesViewModel.chatContact(room, contacts) }
         val titles = CommunitiesViewModel.tellApart(
             found.map { (room, contact) ->
                 // A name or the stated fallback, never a key (CIRISClient#414). The key only tells two rows apart.
                 val shown = CommunitiesViewModel.chatRowTitle(room, contact)
+                    // The name this app still holds for a person who is no contact any more.
+                    ?: room.chatWith?.takeIf { byRoom(room, contact) }?.let { ai.ciris.mobile.shared.ceg.PersonNames.known(it) }
                     ?: if (room.isPair || contact != null) unnamedPerson else unnamedRoom
                 val behind = contact?.keyId ?: room.chatWith ?: room.communityId
                 Pair(shown, behind)
             },
         )
-        return found.mapIndexed { i, (room, contact) -> ChatsRow.Room(room, contact, titles[i], circleOf(room)) }
+        return found.mapIndexed { i, (room, contact) -> ChatsRow.Room(room, contact, titles[i], circleOf(room), byRoom(room, contact)) }
             .sortedWith(compareBy<ChatsRow.Room> { it.title.lowercase() }.thenBy { it.room.communityId })
     }
 
@@ -175,11 +190,13 @@ object ChatsList {
         filter: CohortScope?,
         unnamedPerson: String,
         unnamedRoom: String,
+        removalKeepsChat: Boolean = false,
+        contactsKnown: Boolean = true,
     ): List<ChatsRow> = buildList {
         if (hasAgent && agent is ChatsRead.Ok) add(ChatsRow.Agent)
         val listing = (notes as? ChatsRead.Ok)?.value
         if (listing != null) add(ChatsRow.Notes(listing.room, listing.notes.isNotEmpty()))
-        if (rooms is ChatsRead.Ok) addAll(roomRows(rooms.value, contacts, listing?.room, unnamedPerson, unnamedRoom))
+        if (rooms is ChatsRead.Ok) addAll(roomRows(rooms.value, contacts, listing?.room, unnamedPerson, unnamedRoom, removalKeepsChat, contactsKnown))
     }.filter { filter == null || it.circle == filter }
 
     /**
@@ -257,6 +274,10 @@ class ChatsViewModel(
     /** The contacts, for a chat's title. Best effort: a failure here is no name, and hides no row. */
     val names: StateFlow<List<Contact>> = _names.asStateFlow()
 
+    private val _namesRead = MutableStateFlow(false)
+    /** The contacts were answered at least once: a chat of two with no contact in [names] really has none. */
+    val namesRead: StateFlow<Boolean> = _namesRead.asStateFlow()
+
     private val _filter = MutableStateFlow<CohortScope?>(null)
     /** The circle picked, or null for All. Local: picking asks nothing and sends nothing. */
     val filter: StateFlow<CohortScope?> = _filter.asStateFlow()
@@ -322,7 +343,7 @@ class ChatsViewModel(
                 PlatformLogger.i(log, "[contacts] names unavailable: ${e.message}")
                 return@launch
             }
-            if (at == epoch && turn == asked(_names)) _names.value = list
+            if (at == epoch && turn == asked(_names)) { _names.value = list; _namesRead.value = true }
         }
     }
 
@@ -351,7 +372,7 @@ class ChatsViewModel(
                         if (e is CancellationException) throw e
                         return@launch
                     }
-                    if (at == epoch && turn == asked(_names)) _names.value = list
+                    if (at == epoch && turn == asked(_names)) { _names.value = list; _namesRead.value = true }
                 },
             )
         }.also { polling = it }
@@ -475,6 +496,7 @@ class ChatsViewModel(
         _notes.value = ChatsRead.NotAsked
         _agent.value = ChatsRead.NotAsked
         _names.value = emptyList()
+        _namesRead.value = false
         _filter.value = null
         _starting.value = false
         _removing.value = null

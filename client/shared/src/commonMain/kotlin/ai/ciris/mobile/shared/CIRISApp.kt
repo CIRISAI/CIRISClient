@@ -1602,6 +1602,12 @@ private fun CIRISAppSession(
         ContactsViewModel(apiClient, nodeUrl = { contactsNodeUrl.value }, edition = { capsNow.value.edition }, opens = contactOpens,
             removalEndsContact = { capsNow.value.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CONTACTS_REMOVE_ENDS_CONTACT) })
     }
+    // A contact that ended leaves its chat a room, where the node says a removal does that (CSD-091).
+    val endedContacts by contactsViewModel.endedContacts.collectAsState()
+    val chatGoesOnWithout: (String?) -> Boolean = { key ->
+        key != null && key in endedContacts &&
+            capsNow.value.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CONTACTS_REMOVE_ENDS_CONTACT)
+    }
     // The person's own federation ID by name (CIRISClient#405): one model for Share my ID and Devices & keys.
     val ownIdentityViewModel: ai.ciris.mobile.shared.viewmodels.OwnIdentityViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.OwnIdentityViewModel(
@@ -3219,6 +3225,7 @@ private fun CIRISAppSession(
                             communityId = call.room.communityId,
                             contactLabel = call.room.contactLabel,
                             memberCount = call.room.memberCount,
+                            contactEnded = chatGoesOnWithout(call.room.contactKeyId),
                             onBack = onClose,
                             custody = fileCustodyViewModel,
                             roomFiles = { room ->
@@ -3469,6 +3476,7 @@ private fun CIRISAppSession(
                     communityId = route.communityId,
                     contactLabel = route.contactLabel,
                     memberCount = route.memberCount,
+                    contactEnded = chatGoesOnWithout(route.contactKeyId),
                     // Back to where the room was opened from (CSD-091).
                     onBack = { currentScreen = route.from ?: Screen.Contacts },
                     // Leave (CSD-091): once the node answered, back to where the room was opened from, which re-reads its list.
@@ -3502,7 +3510,10 @@ private fun CIRISAppSession(
                     founding = communityViewModel,
                     hasAgent = clientMode?.isAgent ?: false,
                     invitations = invitationsViewModel,
+                    removalKeepsChat = nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CONTACTS_REMOVE_ENDS_CONTACT),
                     onOpenPairChat = { room, contact ->
+                        // The list this row came from names the contact: they are one again.
+                        contactsViewModel.contactAgain(contact.keyId)
                         if (room.memberCount >= 2) contactOpens.knownOpen(contactsNodeUrl.value, contact.keyId)
                         currentScreen = Screen.UserChat(
                             contactKeyId = contact.keyId,

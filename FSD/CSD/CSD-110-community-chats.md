@@ -125,7 +125,8 @@ the contact the pair's `chat_with` names, or the contact whose
 the contact's name and never a key (`chatRowTitle`). Its line says "Two people"
 only where the node counts two (an opener's room before the other accepts says
 one). A pair opens through its contact; any other room of two opens by its id,
-under the title its row shows. Its pill is the room's circle, as for every room.
+under the title its row shows. So does a pair whose contact was removed, on a node
+that names `contacts:remove-ends-contact` (below). Its pill is the room's circle, as for every room.
 
 **A room's pill is its circle, without the group slot.** The pill draws the
 circle the room's own row serves (`cohort_scope`; a 0.5 row sends none, and its
@@ -257,7 +258,7 @@ fields:
     use: display-only
     type: string
     example: "wa-ann-7c31…"
-    renders: "resolved, never printed: the contact the pair room is with (0.6 `chat_with`; 0.5 the contact whose derived `chat_community_id` IS the room's id). Tapping the row opens CSD-091's chat with that contact. A pair room with no such contact carries 'Not a contact any more. The room is still there and nothing can leave it.' and does not open"
+    renders: "resolved, never printed: the contact the pair room is with (0.6 `chat_with`; 0.5 the contact whose derived `chat_community_id` IS the room's id). Tapping the row opens CSD-091's chat with that contact. A pair room with no such contact opens by its room's id, with no line of its own, on a node that names `contacts:remove-ends-contact` (0.7.7); on an older node it carries 'Not a contact any more. The room is still there and nothing can leave it.' and does not open"
     tag: "txt_community_chats_not_a_contact.*"
   - ceg: x_private:unfinished_chat
     use: display-only
@@ -336,8 +337,18 @@ not mounted ("This node doesn't serve communities yet. It needs CIRISServer
 a room by community id and reads `GET /v1/chat/{id}/messages` directly
 (N-member rooms, CIRISServer#594), never through `POST /v1/chat {key_id}`, the
 pair-room door; the tap hands the room to it (`onOpenRoom`), and back returns
-to this list. A pair room opens through its contact, and one whose contact is
-gone says "Not a contact any more" and does not open.
+to this list. A pair room opens through its contact.
+
+**A pair room whose contact was removed.** A node that names the feature
+`contacts:remove-ends-contact` ends the contact and leaves the chat, and both
+people can still write there (CSD-005). So the row carries no line about it and
+opens like any room, by its id (CSD-091 §2.3, 5): nothing asks the person back.
+It is titled by the name the node serves for it, else the name this app still
+holds for the person, else "Someone you haven't named yet", and never by a key.
+Before the contacts have been read, a pair the node counts one person in waits:
+it may be a contact's who has not joined yet. Added again, the person is its
+contact again, and it is the same one row. On a node without the feature the row
+says "Not a contact any more" and does not open, as before.
 
 **Inside a room.** A room opened from here is CSD-091's chat: its top bar
 carries `btn_chat_files`, the room's own files (CSD-007 in room mode), and each
@@ -472,7 +483,11 @@ reads:
       # the chat of two is with one of the person's contacts (`chatContact`: a pair's 0.6 `chat_with`, or the contact
       # whose `chat_community_id` is the room's id). Best effort: a failed contacts read is no contact (CSD-110 §3).
       contact: {type: bool}
+      # the node names `contacts:remove-ends-contact` (`Capability.CONTACTS_REMOVE_ENDS_CONTACT`), and the room is a pair
+      # with no contact behind it: its contact was removed and the chat stays (`ChatsRow.Room.opensByRoom`).
+      stays:   {type: bool, facet: data}
     where:
+      - "not rooms.stays or (rooms.pair and not rooms.contact and not rooms.unfinished)"
       # Only a list names rooms.
       - "rooms.kind = listed or (not rooms.any and not rooms.pair and not rooms.contact and not rooms.two and not rooms.self)"
       # A room's kind and contact are a room's: no room, none of them.
@@ -573,7 +588,7 @@ instances:
   - {id: room_people, primitive: FieldRow, of: rooms, per: room, present: "room_row and not rooms.two"}
   - {id: unfinished, primitive: FieldRow, of: rooms, per: room, present: "room_row and rooms.unfinished", was: "txt_community_chats_unfinished.$key"}
   - {id: remove_result, primitive: FieldRow, present: "remove_result != none"}
-  - {id: not_a_contact, primitive: FieldRow, of: rooms, per: room, present: "room_row and rooms.pair and not rooms.contact and not rooms.unfinished", was: "txt_community_chats_not_a_contact.$key"}
+  - {id: not_a_contact, primitive: FieldRow, of: rooms, per: room, present: "room_row and rooms.pair and not rooms.contact and not rooms.stays and not rooms.unfinished", was: "txt_community_chats_not_a_contact.$key"}
   - id: notes
     primitive: StateBlock
     of: notes
@@ -683,7 +698,7 @@ acts:
         on_refused: [{set: {remove_result: refused}}, {ask: rooms}]
         on_fail: [{set: {remove_result: failed}}, {ask: rooms}]
     was: "btn_community_chats_unfinished_remove.$key"
-  - {id: open_pair, per: room, present: "room_row and rooms.pair and not rooms.unfinished", enabled: "rooms.contact",
+  - {id: open_pair, per: room, present: "room_row and rooms.pair and not rooms.unfinished", enabled: "rooms.contact or rooms.stays",
      reason: mobile.community_chat_not_a_contact, effect: [{leave: true}], was: "btn_community_chats_open_pair.$key"}
   - {id: open_note, per: note, present: "notes = ok", effect: [{leave: true}], was: "btn_community_chats_open_note.$key"}
   - {id: open_agent, present: has_agent, effect: [{leave: true}]}
@@ -722,8 +737,8 @@ sheets:
   - {id: community_chats_leave_unfinished_fact_3, tag: community_chats_leave_unfinished_fact_3}
 ```
 
-A pair room whose contact is gone is drawn with its sentence and does not open:
-the model's disabled `open_pair` with that sentence as its reason is the same
+On a node without `contacts:remove-ends-contact`, a pair room whose contact is gone is
+drawn with its sentence and does not open: the model's disabled `open_pair` with that sentence as its reason is the same
 thing, since the row has no press and the flag beside it is the reason.
 
 ### 2.2 On a 0.6 node (edition 2)
@@ -883,6 +898,10 @@ the merged list, the filter, Waiting for you and New chat (§6).
 1a. A room the node counts two people in is a chat whatever it is named, lists after the communities, and a room of three named "chat" is a community (`CommunitiesLogicTest.aRoomTheNodeCountsTwoPeopleInIsAChatAndIsNotListedWithTheCommunities`, `aNameNeverMakesARoomAChatAndACountOfTwoAlwaysDoes`, `aChatOfTwoIsWhatTheNodeMarkedOrCountedAndAnUncountedRoomIsNeither`). The first two fail on the code before the rule ("expected [r-three, r-new, r-self] but was [r-three, r-new, r-two, r-self]"). On a node: `testing/flows/csd-110-two-person-chat.yaml` (the fixture's chat is a row of Chats); added 2026-12-17 and not run on any leg yet.
 2. A pair room resolves to the contact whose `chat_community_id` is its id, and
    to nobody otherwise (`CommunitiesLogicTest.aPairRoomIsWithTheContactWhosePairIdItIs`).
+2a. A pair whose contact was removed opens by its id with the feature, waits while the
+   contacts are not read and one person is in it, is never titled by a key, does not
+   open without the feature, and is one row again when they are added
+   (`ChatAfterRemovalTest`). Not driven on a node by this card.
 3. A room of more than two opens by its id, never through `POST /v1/chat`
    (`UserChatViewModelTest` pins the chat side).
 

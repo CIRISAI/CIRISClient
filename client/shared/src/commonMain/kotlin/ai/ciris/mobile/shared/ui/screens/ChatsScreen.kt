@@ -112,6 +112,8 @@ fun ChatsScreen(
     onStarted: (contact: Contact, chat: ChatCommunity) -> Unit,
     /** The invitee's inbox (CSD-106), drawn above the list until Waiting for you is built. */
     invitations: InvitationsViewModel? = null,
+    /** `Capability.CONTACTS_REMOVE_ENDS_CONTACT`: the chat of two outlives the contact, and opens as a room. */
+    removalKeepsChat: Boolean = false,
 ) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
@@ -119,6 +121,7 @@ fun ChatsScreen(
     val notes by viewModel.notes.collectAsState()
     val agent by viewModel.agent.collectAsState()
     val names by viewModel.names.collectAsState()
+    val namesRead by viewModel.namesRead.collectAsState()
     val filter by viewModel.filter.collectAsState()
     val picking by viewModel.picking.collectAsState()
     val people by viewModel.people.collectAsState()
@@ -158,7 +161,7 @@ fun ChatsScreen(
 
     val unnamedPerson = ai.ciris.mobile.shared.ceg.unnamedPersonTitle()
     val unnamedRoom = localizedString("mobile.chat_title_fallback")
-    val rows = ChatsList.rows(hasAgent, agent, notes, rooms, names, filter, unnamedPerson, unnamedRoom)
+    val rows = ChatsList.rows(hasAgent, agent, notes, rooms, names, filter, unnamedPerson, unnamedRoom, removalKeepsChat, namesRead)
 
     Column(
         modifier = Modifier.fillMaxSize().testable("screen_community_chats")
@@ -449,6 +452,8 @@ private fun RoomRow(
                 // A room the node does not call a pair is entered by its id, under the title its row shows.
                 !room.isPair -> ({ onOpenRoom(if (contact != null) room.copy(name = row.title) else room) })
                 contact != null -> ({ onOpenPairChat(room, contact) })
+                // Its contact was removed and the chat stays: entered by its id, under the title its row shows.
+                row.opensByRoom -> ({ onOpenRoom(room.copy(name = row.title)) })
                 else -> null
             },
         )

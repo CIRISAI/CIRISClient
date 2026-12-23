@@ -155,6 +155,24 @@ class ContactsViewModel(
 
     private val _allContacts = MutableStateFlow<List<Contact>>(emptyList())
 
+    private val _endedContacts = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
+     * People this node listed as contacts and lists no more: removed here or on another of the person's devices. Their
+     * chat goes on without them being a contact (`Capability.CONTACTS_REMOVE_ENDS_CONTACT`), so an open one is a room now
+     * and nothing asks for them again. Only a list that no longer names them says so, never one that is not read yet.
+     */
+    val endedContacts: StateFlow<Set<String>> = _endedContacts.asStateFlow()
+
+    private fun listed(list: List<Contact>) {
+        val now = list.mapTo(mutableSetOf()) { it.keyId }
+        _endedContacts.value = _endedContacts.value + _allContacts.value.map { it.keyId } - now
+        _allContacts.value = list
+    }
+
+    /** The person is a contact again, before this model's own list says so (added here, or listed by the Chats list). */
+    fun contactAgain(keyId: String) { _endedContacts.value -= keyId }
+
     private val _contacts = MutableStateFlow<List<Contact>>(emptyList())
     val contacts: StateFlow<List<Contact>> = _contacts.asStateFlow()
 
@@ -489,7 +507,7 @@ class ContactsViewModel(
                 if (!mine()) return@launch
                 _listRead.value = ContactsRead.Answered
                 _error.value = null
-                _allContacts.value = sortedContacts(mergeContactsByKey(resp.contacts))
+                listed(sortedContacts(mergeContactsByKey(resp.contacts)))
                 // The one source of what people are called (CIRISClient#373).
                 ai.ciris.mobile.shared.ceg.PersonNames.learn(
                     _allContacts.value.mapNotNull { c -> c.knownName()?.let { c.keyId to it } }.toMap()
@@ -605,7 +623,7 @@ class ContactsViewModel(
                 // Or one that started AND ended meanwhile: what it read is newer than this.
                 if (request != contactsRequest || inbox != invitesRequest) return@launch
                 if (list != _allContacts.value) {
-                    _allContacts.value = list
+                    listed(list)
                     settlePendingAgainst(list)
                     applySearch()
                 }
@@ -767,6 +785,7 @@ class ContactsViewModel(
         listNodeUrl = null
         polling?.cancel()
         _allContacts.value = emptyList()
+        _endedContacts.value = emptySet()
         _contacts.value = emptyList()
         _contactsLoaded.value = false
         _listRead.value = ContactsRead.NotAsked
@@ -936,6 +955,7 @@ class ContactsViewModel(
             _chatIneligible.value + added.keyId
         }
         removePending(code)
+        contactAgain(added.keyId)
         refreshContacts()
         // A device's code: recorded by the node, and no person. No contact is
         // published, so the card offers no chat (CSD-005 §3.1).
@@ -1570,6 +1590,7 @@ class ContactsViewModel(
         listNodeUrl = null
         requestedNodeUrl = null
         _allContacts.value = emptyList()
+        _endedContacts.value = emptySet()
         _contacts.value = emptyList()
         _contactsLoaded.value = false
         _listRead.value = ContactsRead.NotAsked

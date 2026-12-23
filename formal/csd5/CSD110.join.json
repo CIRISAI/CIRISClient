@@ -7,7 +7,7 @@
  "card": "CSD-110",
  "surface": "community_chats",
  "registry_draft": 7,
- "distinct_states": 364860,
+ "distinct_states": 389820,
  "context": [
   "mode"
  ],
@@ -79,9 +79,14 @@
     },
     "contact": {
      "type": "bool"
+    },
+    "stays": {
+     "type": "bool",
+     "facet": "data"
     }
    },
    "where": [
+    "not rooms.stays or (rooms.pair and not rooms.contact and not rooms.unfinished)",
     "rooms.kind = listed or (not rooms.any and not rooms.pair and not rooms.contact and not rooms.two and not rooms.self)",
     "rooms.any or (not rooms.pair and not rooms.contact and not rooms.two and not rooms.self)",
     "not rooms.pair or rooms.two",
@@ -394,7 +399,7 @@
     "read": "rooms"
    },
    "per": "room",
-   "present": "room_row and rooms.pair and not rooms.contact and not rooms.unfinished",
+   "present": "room_row and rooms.pair and not rooms.contact and not rooms.stays and not rooms.unfinished",
    "tags": {
     "root": "txt_community_chats_not_a_contact.<room>"
    }
