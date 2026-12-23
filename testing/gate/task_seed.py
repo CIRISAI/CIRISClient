@@ -10,6 +10,10 @@ the node serves, as the owner of the node that calls them. Nothing is written in
                    leg's node. Then the peer states its name (`PUT /v1/self/name`, CIRISServer src/names.rs: a
                    `chat:name:v1` row into each room the person is in), and the leg's node is read until it
                    lists the contact under that name (`GET /v1/contacts` `display_name`).
+                   With `app:`, that person also has an app: a second desktop app signed in on the peer's node, which
+                   answers a call and shows a screen as the scene says (two_apps.py). `app.leg` is what the app the
+                   engine drives is given: its camera and microphone, and the owner's name as the other person's
+                   app reads it (stated on the leg's node only where that node dials nobody).
     community      a room the leg's owner founds alone (`POST /v1/communities {name}`, CIRISServer
                    src/communities.rs `create_community`: 201 with `community_id`; nobody else is in it).
 
@@ -54,12 +58,71 @@ def _refusal(status: int, body: Any) -> str:
     return f"{status}: {str(body)[:300]}"
 
 
+def _state_name(by, name: str, listed_on, key_id: str, who: str, wait: float, log: Callable) -> None:
+    """`by`'s owner states `name` (`PUT /v1/self/name`), and `listed_on`'s contacts are read until they say it."""
+    from testing.gate import two_node as tn  # noqa: PLC0415
+    status, body = tn.http("PUT", f"{by.url}/v1/self/name", by.token, {"display_name": name})
+    if not 200 <= status < 300:
+        raise SeedFailed(f"peer_contact: PUT /v1/self/name on {who} answered {_refusal(status, body)}")
+    started, got = time.monotonic(), None
+    while True:
+        status, body = tn.http("GET", f"{listed_on.url}/v1/contacts", listed_on.token)
+        rows = body.get("contacts") if isinstance(body, dict) else None
+        row = next((r for r in rows or [] if isinstance(r, dict) and r.get("key_id") == key_id), None)
+        got = (row or {}).get("display_name")
+        if got == name:
+            break
+        if time.monotonic() - started >= wait:
+            raise SeedFailed(f"peer_contact: {who} stated its name {name!r} and the other node's "
+                             f"GET /v1/contacts still lists the contact as {got!r} after {wait:.0f}s "
+                             f"(last answer {status})")
+        time.sleep(2.0)
+    log(f"  [seed] the other node lists {who}'s owner as {name!r} after {time.monotonic() - started:.0f}s")
+
+
+#: The other person's sign-in on their own node, which this run makes and deletes.
+PEER_OWNER = ("sam", "QaPeer!2345")
+
+
+def _on_stage(s: Seeded, name: str, app: dict, run: dict, fx, peer_work: Path, wait: float, log: Callable) -> None:
+    """The other person's app, up and in the chat, its part begun, and the leg's app given its camera and microphone."""
+    from testing.driver import DriverError, TestAutomationServer  # noqa: PLC0415
+    from testing.gate import capture_parts, marketing_media, two_apps  # noqa: PLC0415
+    v, leg = fx.values, app.get("leg") or {}
+    try:
+        legs_app = TestAutomationServer(base_url=run.get("test_url") or "http://127.0.0.1:9091", timeout=20.0)
+        two_apps.give_media(legs_app, leg)
+        if leg.get("owner_name"):
+            if run.get("node_reach") == "none":
+                _state_name(fx.local, str(leg["owner_name"]), fx.peer, v.local_owner_key_id, "the leg's node", wait, log)
+            else:
+                s.notes.append(f"the leg's owner is not named {leg['owner_name']!r} on its node, which can reach the "
+                               "public network: the other person's app shows the test label")
+        jar = run.get("app_jar") or ""
+        if not Path(jar).is_file():
+            raise SeedFailed(f"peer_contact: `app:` needs a desktop app for the other person and this leg names none "
+                             f"(its values' app_jar is {jar!r})")
+        person = two_apps.OtherPerson(two_apps.DesktopApp(Path(jar), fx.peer.url, Path(peer_work) / "app"), name,
+                                      list(app.get("does") or []), app.get("hold"), leg=legs_app, log=log)
+        s._down.append(person.down)
+        person.seen_in_people(v.peer_key_id)
+        person.sign_in(*PEER_OWNER, v.room_id, app.get("media") or {})
+        if app.get("film") and run.get("capture_dir") and capture_parts.find_tool("ffmpeg"):
+            person.film(Path(run["capture_dir"]) / "other_side" / f"{name.split()[0].lower()}.mp4")
+        person.notes = s.notes = [*s.notes, *person.notes]
+    except (two_apps.PartFailed, marketing_media.MediaError, DriverError) as e:
+        raise SeedFailed(f"peer_contact: `app:`: {e}") from None
+    two_apps.ON_STAGE.append(person)
+    person.play()
+
+
 def peer_contact(s: Seeded, args: dict, *, node_url: str, node_binary: Path, peer_work: Path, username: str,
-                 password: str, log: Callable = print, wait: float = 90.0) -> None:
+                 password: str, log: Callable = print, wait: float = 90.0, run: Optional[dict] = None) -> None:
     from testing.gate import two_node as tn  # noqa: PLC0415
     name = str(args.get("name") or "").strip()
     fx = tn.TwoNodeFixture(Path(node_binary), Path(peer_work), node_url=node_url, username=username,
-                           password=password, message=str(args.get("message") or ""))
+                           password=password, message=str(args.get("message") or ""),
+                           owner=PEER_OWNER if args.get("app") else ("", ""))
     s._down.append(fx.down)
     try:
         fx.up()
@@ -71,25 +134,11 @@ def peer_contact(s: Seeded, args: dict, *, node_url: str, node_binary: Path, pee
                     peer_message=v.message_text, owner_key_id=v.local_owner_key_id)
     s.notes += list(v.notes)
     if name:
-        status, body = tn.http("PUT", f"{peer.url}/v1/self/name", peer.token, {"display_name": name})
-        if not 200 <= status < 300:
-            raise SeedFailed(f"peer_contact: PUT /v1/self/name on the peer answered {_refusal(status, body)}")
-        started, got = time.monotonic(), None
-        while True:
-            status, body = tn.http("GET", f"{local.url}/v1/contacts", local.token)
-            rows = body.get("contacts") if isinstance(body, dict) else None
-            row = next((r for r in rows or [] if isinstance(r, dict) and r.get("key_id") == v.peer_key_id), None)
-            got = (row or {}).get("display_name")
-            if got == name:
-                break
-            if time.monotonic() - started >= wait:
-                raise SeedFailed(f"peer_contact: the peer stated its name {name!r} and the leg's node's "
-                                 f"GET /v1/contacts still lists the contact as {got!r} after {wait:.0f}s "
-                                 f"(last answer {status})")
-            time.sleep(2.0)
+        _state_name(peer, name, local, v.peer_key_id, "the peer", wait, log)
         s.values["peer_name"] = name
-        log(f"  [seed] the leg's node lists the contact as {name!r} after {time.monotonic() - started:.0f}s")
     s.shown_by.append(("Contacts", f"contacts_row_{v.peer_key_id}", name))
+    if args.get("app"):
+        _on_stage(s, name or "the other person", dict(args["app"]), dict(run or {}), fx, Path(peer_work), wait, log)
 
 
 def community(s: Seeded, args: dict, *, node_url: str, username: str, password: str, log: Callable = print,
@@ -139,4 +188,7 @@ def check(seeds: Optional[list]) -> list[str]:
             continue
         if name not in SEEDS:
             out.append(f"`seed:` names {name!r}, which is none of {sorted(SEEDS)}")
+        elif name == "peer_contact" and isinstance(item, dict) and "app" in (item[name] or {}):
+            from testing.gate import two_apps  # noqa: PLC0415
+            out += [f"peer_contact: {p}" for p in two_apps.check(item[name]["app"])]
     return out

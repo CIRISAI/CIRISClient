@@ -1,0 +1,140 @@
+# TWO SCENES FOR A VIEWER: a video call with a person, and the same call with photographs shown in it. Filmed by
+# harness_runs/marketing_call.yaml and marketing_photos.yaml (docs/filming.md). Members and grammar: this directory's
+# README and chat_with_person.yaml.
+#
+# THE OTHER PERSON HAS AN APP. A call needs somebody to answer it, and the engine drives one app in a journey
+# (CIRISHarness docs/reference.md, "Journeys"). So the seed's `app:` starts a second desktop app on the peer's node,
+# signed in as the peer, and plays that person: it answers, shows a screen, writes (testing/gate/two_apps.py).
+# Everything it does is a press in that app. `film: true` films it beside the leg's own clip.
+#
+# THE PICTURES come from testing/gate/marketing_media.json, by id. In test mode the app plays them where its camera
+# and its screen would be (calls/media/SuppliedMedia.kt); the microphones are silent, so nobody is given words.
+#
+# WHY THE PHOTOGRAPHS ARE IN A CALL AND NOT IN THE CHAT. The app draws no picture that was sent: a photo in a chat is a
+# line with its file name, on every platform (CSD-007, CIRISClient#475). A screen shared in a call is drawn.
+
+needs: owned
+owned_by: {node: new_id, agent: new_id_with_agent}
+
+texts:
+  draft: "Ha! He can keep the slipper."
+
+cards:
+  CSD-110:
+    # As chat_with_person.yaml has it: the list's own reads, and Waiting for you, which the list does not draw yet.
+    poll: [refresh, load_agent]
+    not_drawn: {inbox: chats-waiting-above, devices: chats-waiting-above}
+  CSD-091:
+    auto: [load]
+    poll: [room_poll]
+    not_drawn: {length_counter: counter-past-half-ceiling}
+  CSD-134:
+    # The press that opens the call's screen is the chat's Call (CSD-091 `call`, btn_chat_call), taken on that card.
+    # The model's `open` is the same press seen from this card, so it is not pressed twice.
+    auto: [open]
+    # What the model draws on this path and the code does not, each by the `csd:code_gaps` entry that declares it.
+    not_drawn: {access: state-blocks-untagged, h264: state-blocks-untagged, join: state-blocks-untagged,
+                tile: tile-tag-joined-in-code, connecting: connecting-only-until-ready,
+                relay: relay-row-only-while-relaying}
+
+# What a 0.7.7 node and the seed answer when the run says nothing else.
+node:
+  CSD-110:
+    rooms: {kind: listed, any: true, pair: true, two: true, self: false, contact: true}
+    notes: {any: false}
+    inbox: {waiting: false}
+    devices: {waiting: false}
+    contacts: {rows: true}
+  CSD-091:
+    room: {refused: false, phase: open, invite_refused: false, any: true, extras: false, ops: false, attach: false,
+           v62: true, gone: here}
+  CSD-134:
+    reach: {members: true}
+    # This device: test mode's supplied camera and silent microphone, so nothing is missing.
+    access: {step: ready, device: full}
+    # The other person's app answers, so the call has their tile and their picture.
+    call: {phase: in_call, refusal: none, left: none, rung: none, no_answer: none, tiles: true, line: picture}
+
+destinations:
+  video_call_with_person:
+    says: "from the chat with a person, a video call: it rings on their device, they answer, both see each other, and
+           the person hangs up"
+    ends: "screen = room"
+    path: &call
+      - reach: CommunityChats
+      - card: CSD-110
+        to:
+          - until: "listed and notes = ok and (mode = node or agent = ok)"
+          - through: open_pair
+      - card: CSD-091
+        to:
+          - until: populated
+          - through: call
+      - card: CSD-134
+        to:
+          - through: video
+          - until: "in_call and call.line = picture"      # the other person's picture is drawn
+          - through: leave
+          - until: "screen = room"
+    seed:
+      - peer_contact:
+          name: "Sam Rivera"
+          message: "Hi! Got a minute?"
+          app: &app
+            leg: {owner_name: "Maya Chen", camera: call_woman, microphone: silence}
+            media: {camera: call_man, microphone: silence}
+            does:
+              - {answer: {after_s: 2.5}}
+            # The leg hangs up when Sam's app has done all of the above and both pictures have been up this long.
+            hold: {press: btn_call_leave, after_s: 10}
+            film: true
+    holds: &holds
+      - {read: "GET /v1/chat/{room_id}/messages", auth: owner, pick: "messages[dimension=chat:call:v1].mine", is: true,
+         says: "the chat's record says this person opened a call"}
+    unreadable: &unreadable
+      - "that either person saw the other's picture: a node carries a call's pictures and keeps none"
+
+  photos_shown_in_call:
+    says: "in a video call the other person shows photographs from their screen, and after it the person writes back
+           in the chat"
+    ends: "populated and draft = blank and not unsent and send_result = none"
+    path:
+      - reach: CommunityChats
+      - card: CSD-110
+        to:
+          - until: "listed and notes = ok and (mode = node or agent = ok)"
+          - through: open_pair
+      - card: CSD-091
+        to:
+          - until: populated
+          - through: call
+      - card: CSD-134
+        to:
+          - through: video
+          - until: "in_call and call.line = picture"
+          - through: leave
+          - until: "screen = room"
+      - card: CSD-091
+        to:
+          - until: "populated and draft != blank"
+            # The transcript now has the call's own line. The model's `extras` says "a row of any other kind" and
+            # asks for every kind at once, so it is left at no and the line is not asked for.
+          - through: send
+          - until: "populated and draft = blank"
+            answers: {room: [{ops: true}]}
+    ends_on: {tag: "chat_msg_*", text: "{draft}", says: "the message, in the chat"}
+    seed:
+      - peer_contact:
+          name: "Sam Rivera"
+          message: "Someone found my slipper."
+          app:
+            <<: *app
+            media: {camera: call_man, microphone: silence, screen: cat_slideshow}
+            does:
+              - {answer: {after_s: 2.5}}
+              - {show_screen: {after_s: 4, for_s: 14}}
+            hold: {press: btn_call_leave, after_s: 3}
+    holds:
+      - {read: "GET /v1/chat/{room_id}/messages", auth: owner, pick: "messages[body={draft}].status", is: live,
+         says: "the node lists the person's message in the chat"}
+    unreadable: *unreadable

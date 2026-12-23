@@ -35,3 +35,7 @@ docs/reference.md, "Journeys"): `needs:`, `owned_by:`, `seed:` (made by the host
 manifest's `destinations` is this directory, so `ciris-harness plan <name> --mode node` prints a plan and its counts
 (steps, the person's, navigation). The destinations check reads every file here and checks each file's one-card
 destinations with that file's `cards:`; a journey is checked by planning it (`testing/test_journeys.py`).
+
+`video_call.yaml` holds the two filmed scenes with a second person in them (`video_call_with_person`,
+`photos_shown_in_call`). Their seed's `app:` starts that person's own app and says what it does and with which media
+(`testing/gate/two_apps.py`); `docs/filming.md` is the page for people.

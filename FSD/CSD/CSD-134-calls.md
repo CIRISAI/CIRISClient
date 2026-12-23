@@ -1868,6 +1868,26 @@ Kotlin does another.
   code: 'ChatScreen shows btn_chat_call for every room on a node that declares chat:call'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
   open_while: 'if \(onCall != null && community != null\)'
+- id: state-blocks-untagged
+  card: 'the state blocks `access`, `h264` and `join` each say which state they are in by a state tag (state_call_access__idle, state_call_h264__idle, state_call_join__populated)'
+  code: 'the choice of voice or video is drawn with no tag for `access` idle, the H.264 card says its state as a value of card_call_h264, and a call with people in it has no tag for `join` populated'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
+  open_until: 'state_call_(access|h264|join)__'
+- id: tile-tag-joined-in-code
+  card: 'a tile is tagged per member (row_call_tile.<member>)'
+  code: 'the tag is put together in the code from row_call_tile_ and the member key, so a run that reads the card''s tag for it finds none'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
+  open_while: '"row_call_tile_" \+ a\.member'
+- id: connecting-only-until-ready
+  card: '`connecting` is present for the whole of a call (the model holds no ready event, and says so)'
+  code: 'txt_call_connecting and txt_call_not_reached are drawn until the node says ready, and not after'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
+  open_while: 'else if \(!s\.ready &&'
+- id: relay-row-only-while-relaying
+  card: '`relay` is present for the whole of a call'
+  code: 'row_call_relay.self is drawn only while this device carries the call for somebody'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
+  open_while: 'if \(on && s\.relayingFor > 0\)'
 ```
 
 **Measured (CIRISServer native harness, 2026-11-10, edge v44.1.1, three standalone nodes, no retries).** Per publisher, delay p50 7–14 ms, p95 18–24 ms; every phase-2 frame received bar about three, 0 forged, 0 unbound; a late joiner's first frame in 2.1 s. The frames socket adds a loopback hop, which the route's own test measures with audio.

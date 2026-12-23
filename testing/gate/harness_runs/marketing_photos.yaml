@@ -1,0 +1,21 @@
+# Footage of cat photographs shown between two people, for people who have not seen the app: Sam Rivera wrote "Someone
+# found my slipper."; Maya Chen calls him, he shows four photographs from his screen, and after the call she writes
+# back in the chat. It is photos_shown_in_call's journey (case_overlays/destinations/video_call.yaml).
+#
+# IN A CALL, NOT IN THE CHAT. The app draws no picture that was sent: a photo in a chat is a line with its file name on
+# every platform (CSD-007, CIRISClient#475). When a chat draws photographs, this scene should be filmed there.
+#
+#     python3 -m testing.gate.film_local marketing_photos --node-binary <ciris-server> --jar <the desktop jar>
+#
+# The photographs are CC0 and the two people are stock footage: testing/gate/marketing_media.json, docs/filming.md.
+harness_run: 1
+run: marketing_photos
+says: "cat photographs shown on a shared screen in a call, and a line about them in the chat afterwards"
+components: {server: pin, client: pin, agent: none}
+duration_minutes: 30
+pace: {step_s: 1.5, end_s: 4.0}
+devices:
+  app: {destination: photos_shown_in_call, display_name: "Maya Chen"}
+stills:
+  - {name: chat, device: app, after: CSD-091.room, caption: "the chat, with the line the photographs answer"}
+  - {name: sent, device: app, caption: "the reply sent, in the chat, after the call"}
