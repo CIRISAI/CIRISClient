@@ -4863,6 +4863,8 @@
     "setup_you_use_provider": "Sign in with {provider} instead",
     "setup_you_other_device": "Already use CIRIS on another device?",
     "setup_you_name": "Your name",
+    "setup_you_name_before": "This is the name you used before. Keep it to keep your CIRIS ID.",
+    "setup_you_name_before_changed": "With another name you get a new CIRIS ID, and the people you know won't recognize you.",
     "setup_you_name_hint": "People you connect with see this name.",
     "setup_you_name_prefilled": "From your {provider} account. You can change it.",
     "setup_you_username": "Username",
