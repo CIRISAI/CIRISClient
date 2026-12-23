@@ -1984,6 +1984,7 @@
     "request_sending": "Your request is being sent.",
     "request_not_sent": "Your request hasn't been sent yet.",
     "request_not_known": "Your request may not have reached {who} yet.",
+    "chats_unfinished": "This chat was never finished. You can remove it.",
     "request_declined": "{who} declined your request.",
     "request_declined_unnamed": "This person declined your request.",
     "invite_unproven_who": "Someone who says they are {who}",

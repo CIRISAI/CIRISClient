@@ -474,8 +474,10 @@ fun Contact.chatLine(): ContactChatLine? = when (chatStarted) {
  */
 fun List<Contact>.withChatsFrom(rooms: List<CommunityRoom>): List<Contact> = map { c ->
     if (c.chatStarted != null) return@map c
-    val room = rooms.firstOrNull { r -> r.isPair && !r.chatWith.isNullOrBlank() && (r.chatWith == c.keyId || r.chatWith == c.fedId || r.chatWith == c.identity) }
-        ?: rooms.firstOrNull { r -> c.chatCommunityId.isNotBlank() && r.inviterProven == true && r.communityId == c.chatCommunityId }
+    // A room left over from a lost attempt is no open conversation.
+    val real = rooms.filterNot { it.unfinishedChat }
+    val room = real.firstOrNull { r -> r.isPair && !r.chatWith.isNullOrBlank() && (r.chatWith == c.keyId || r.chatWith == c.fedId || r.chatWith == c.identity) }
+        ?: real.firstOrNull { r -> c.chatCommunityId.isNotBlank() && r.inviterProven == true && r.communityId == c.chatCommunityId }
         ?: return@map c
     c.copy(chatStarted = true, chatCommunityId = c.chatCommunityId.ifBlank { room.communityId })
 }

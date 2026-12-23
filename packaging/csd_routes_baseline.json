@@ -17,7 +17,7 @@
     "POST /v1/communities :: AffiliationsChats, CommunityChats, Contacts, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity",
     "POST /v1/communities/{}/changes/assemble :: AffiliationsRoster, CommunityRoster, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity",
     "POST /v1/communities/{}/changes/cosign :: AffiliationsRoster, CommunityRoster, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity",
-    "POST /v1/communities/{}/leave :: AffiliationsRoster, Call, CommunityRoster, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity, UserChat",
+    "POST /v1/communities/{}/leave :: AffiliationsChats, AffiliationsRoster, Call, CommunityChats, CommunityRoster, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity, UserChat",
     "POST /v1/communities/{}/members/{}/role :: AffiliationsRoster, CommunityRoster, LayerAffiliations, LayerAgent, LayerFamily, LayerGlobalCommunities, LayerLocalCommunity",
     "POST /v1/families/{}/changes/envelope :: HouseholdMembers, LayerFamily",
     "POST /v1/federation/announce :: AddFederationId, Contacts",

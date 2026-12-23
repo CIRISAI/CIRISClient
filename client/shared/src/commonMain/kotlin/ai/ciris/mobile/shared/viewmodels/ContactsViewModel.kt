@@ -1689,7 +1689,7 @@ sealed interface NotesRoomsRead {
 fun peopleGroups(
     rooms: List<ai.ciris.mobile.shared.models.federation.CommunityRoom>,
 ): List<ai.ciris.mobile.shared.models.federation.CommunityRoom> =
-    rooms.filter { !it.isPair }.sortedWith(compareBy({ groupName(it).lowercase() }, { it.communityId }))
+    rooms.filter { !it.isPair && !it.unfinishedChat }.sortedWith(compareBy({ groupName(it).lowercase() }, { it.communityId }))
 
 /** A group's name as the node serves it: its `display_name` where the row has one, else its `name`. */
 fun groupName(room: ai.ciris.mobile.shared.models.federation.CommunityRoom): String =

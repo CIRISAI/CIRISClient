@@ -7,7 +7,7 @@
  "card": "CSD-110",
  "surface": "community_chats",
  "registry_draft": 7,
- "distinct_states": 80060,
+ "distinct_states": 364860,
  "context": [
   "mode"
  ],
@@ -36,6 +36,15 @@
     "failed"
    ],
    "lives_while": "picking"
+  },
+  "remove_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
   }
  },
  "reads": {
@@ -60,6 +69,10 @@
      "type": "bool",
      "facet": "data"
     },
+    "unfinished": {
+     "type": "bool",
+     "facet": "data"
+    },
     "self": {
      "type": "bool",
      "facet": "data"
@@ -73,6 +86,8 @@
     "rooms.any or (not rooms.pair and not rooms.contact and not rooms.two and not rooms.self)",
     "not rooms.pair or rooms.two",
     "rooms.two or not rooms.contact",
+    "rooms.any or not rooms.unfinished",
+    "not rooms.unfinished or not rooms.self",
     "not rooms.self or not rooms.two"
    ],
    "via": {
@@ -155,7 +170,7 @@
   "nothing": "mode = node and rooms = ok and rooms.kind = listed and not rooms.any and notes = ok and not notes.any",
   "waits": "(inbox = ok and inbox.waiting) or (devices = ok and devices.waiting)",
   "known": "rooms = ok and rooms.kind = listed",
-  "has_chat": "known and rooms.two and rooms.contact",
+  "has_chat": "known and rooms.two and rooms.contact and not rooms.unfinished",
   "people": "picking and contacts = ok and contacts.rows"
  },
  "writes": {
@@ -204,6 +219,38 @@
    "via": {
     "verb": "POST",
     "path": "/v1/chat"
+   }
+  },
+  "leave_unfinished": {
+   "family": "membership:{stage}",
+   "verb": "attest",
+   "scope": "community",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "unfinished_remove",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_community_chats_unfinished_remove.<room>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "room_row and rooms.unfinished",
+     "enabled": null,
+     "per": "room"
+    }
+   ],
+   "entered_at": "community",
+   "stage": "resignation",
+   "observed_by": "rooms.unfinished",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/communities/{}/leave"
    }
   }
  },
@@ -319,13 +366,35 @@
    }
   },
   {
+   "id": "unfinished",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "rooms"
+   },
+   "per": "room",
+   "present": "room_row and rooms.unfinished",
+   "tags": {
+    "root": "txt_community_chats_unfinished.<room>"
+   }
+  },
+  {
+   "id": "remove_result",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "remove_result != none",
+   "tags": {
+    "root": "txt_community_chats_remove_result"
+   }
+  },
+  {
    "id": "not_a_contact",
    "primitive": "FieldRow",
    "bound_to": {
     "read": "rooms"
    },
    "per": "room",
-   "present": "room_row and rooms.pair and not rooms.contact",
+   "present": "room_row and rooms.pair and not rooms.contact and not rooms.unfinished",
    "tags": {
     "root": "txt_community_chats_not_a_contact.<room>"
    }

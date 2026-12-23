@@ -1662,6 +1662,7 @@ fun CIRISApp(
                 override suspend fun startChat(keyId: String) =
                     // At the node the chat screen will enter it on, so the two are one request.
                     contactOpens.openOrThrow(contactsNodeUrl.value, keyId, ai.ciris.mobile.shared.viewmodels.OpenWhy.NEW_CHAT)
+                override suspend fun leave(communityId: String) { apiClient.leaveCommunity(communityId, nodeRoutes.value) }
             },
             hasAgent = { clientMode?.isAgent ?: false },
         )

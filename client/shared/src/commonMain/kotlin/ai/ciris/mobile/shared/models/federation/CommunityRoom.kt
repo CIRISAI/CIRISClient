@@ -101,6 +101,12 @@ data class CommunityRoom(
      */
     @SerialName("inviter_proven")
     val inviterProven: Boolean? = true,
+    /**
+     * Left over from an attempt to start a chat that never came to anything (0.7.7: pending, CIRISServer;
+     * CIRISClient#646). The app offers to remove it, and never does so by itself. It is nobody's chat and no group.
+     */
+    @SerialName("unfinished_chat")
+    val unfinishedChat: Boolean = false,
     /** 0.6: what a removal needs here, as the node counted it. Null on a node that sends none. */
     val removal: CommunityRemoval? = null,
     @SerialName("moderators_readable")

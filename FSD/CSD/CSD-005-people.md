@@ -67,7 +67,7 @@ call a pair (`is_pair_room`, 0.5 `kind: pair`): a pair's roster is fixed and
 it is a conversation, on Chats. A room of two that the node does not call a
 pair is a group here, though Chats lists it as a chat (CSD-110 §2.0): it is
 how a person reaches the page, the rule and Leave of a community of exactly
-two (CIRISClient#523). This is the rule CSD-103's roster already reads
+two (CIRISClient#523). A room the node marks `unfinished_chat` is no group either (CSD-110). This is the rule CSD-103's roster already reads
 (`CommunitiesViewModel.rosterRoomsFor`). The room a 0.6 node keeps for notes to
 self is never a group row while the notes read is answered: the row does not say
 what a room is (CIRISServer#1027), so People reads `GET /v1/notes` once the groups

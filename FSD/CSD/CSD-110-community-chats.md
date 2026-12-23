@@ -108,6 +108,14 @@ beside `inviter_proven` null or false loses it when it is read, with every name 
 It is an ordinary room here, New chat does not take it for the chat with that person, and from the
 read that proves it on it is their row.
 
+**A chat that never came to anything is offered for removal, and never removed by itself**
+(CIRISClient#646). A node marks the rooms left over from lost attempts to start a chat
+`unfinished_chat: true` (0.7.7: pending (CIRISServer)). Such a row says "This chat was never
+finished. You can remove it." and has Remove, one step: `POST /v1/communities/{id}/leave`, as every
+way out. It does not open, because its contact's chat is another room; New chat does not take it for
+that chat, and it is no group on People. A refusal is said by its id above the rows, no answer says
+it isn't known, and the rooms are read again either way.
+
 **On this list a chat between two people is a row like any other** (the rule
 since client 0.6.15, #515). It sits in the one order, newest first, with no
 heading of its own (the old grid's two headings, "Your communities" and
@@ -251,6 +259,12 @@ fields:
     example: "wa-ann-7c31…"
     renders: "resolved, never printed: the contact the pair room is with (0.6 `chat_with`; 0.5 the contact whose derived `chat_community_id` IS the room's id). Tapping the row opens CSD-091's chat with that contact. A pair room with no such contact carries 'Not a contact any more. The room is still there and nothing can leave it.' and does not open"
     tag: "txt_community_chats_not_a_contact.*"
+  - ceg: x_private:unfinished_chat
+    use: display-only
+    type: bool
+    example: true
+    renders: "on a room the node marks `unfinished_chat: true`: 'This chat was never finished. You can remove it.', with Remove. The row does not open. 0.7.7: pending (CIRISServer)"
+    tag: "txt_community_chats_unfinished.*"
   - ceg: x_private:room_open_by_id
     use: display-only
     type: string
@@ -430,6 +444,8 @@ local:
   picking:      {type: bool}
   # What the last start left on the list: the node's refusal with its id, or no answer at all.
   start_result: {type: enum, values: [none, refused, failed], keyed_on: reason_id, lives_while: picking}
+  # What the last Remove on an unfinished chat left, when it did not go: the node's refusal with its id, or no answer.
+  remove_result: {type: enum, values: [none, refused, failed], keyed_on: reason_id}
 reads:
   # GET /v1/communities: every room the caller is ACTIVE in, two-person chats included (0.6 `is_pair_room`,
   # `chat_with`; §2.2). On 0.6 every row's `cohort_scope` is `community`: the pill's circle.
@@ -448,6 +464,8 @@ reads:
       # the room is a chat between two people (`CommunityRoom.isTwoPersonChat`, client 0.6.15, #515): the node calls it
       # a pair, or counts exactly two people in it (`member_count`, or `members` when longer). Never the room's name.
       two:     {type: bool, facet: data}
+      # `unfinished_chat: true`: left over from a lost attempt to start a chat (0.7.7: pending (CIRISServer)).
+      unfinished: {type: bool, facet: data}
       # the room is this person's notes-to-self room: its id is one the notes answer names in `self_rooms` (CSD-008 §3).
       # The client can tell it only while the notes read is answered (`room_row`); a room of one otherwise.
       self:    {type: bool, facet: data}
@@ -463,6 +481,9 @@ reads:
       - "not rooms.pair or rooms.two"
       # Only a chat of two is a contact's chat (chatContact).
       - "rooms.two or not rooms.contact"
+      - "rooms.any or not rooms.unfinished"
+      # What is left over from starting a chat is a chat of two or a room of one, never the notes room.
+      - "not rooms.unfinished or not rooms.self"
       # The notes room has a roster of one: it is neither a pair nor a room of two.
       - "not rooms.self or not rooms.two"
   # GET /v1/notes (CSD-008): the person's notes to self, one row in this list. `{self_rooms, notes: [...], total}`.
@@ -502,6 +523,9 @@ writes:
   # covers both (the model holds one row per write, the proposal). Entered on the list, at `self` (registry draft 6),
   # placed at the room's scope. Shows afterwards as the pair room in the rooms read, which the unknown branch asks again.
   start: {via: {verb: POST, path: /v1/chat}, sends: [], row: {family: "membership:{stage}", verb: attest, scope: community}, entered_at: self, stage: proposal, confirm: true, observed_by: rooms.pair}
+  # POST /v1/communities/{id}/leave: how an unfinished chat is removed. CSD-091's `leave`: membership:{stage} attest at stage
+  # resignation, one step. Shows afterwards as the row gone from the rooms read.
+  leave_unfinished: {via: {verb: POST, path: "/v1/communities/{community_id}/leave"}, sends: [], row: {family: "membership:{stage}", verb: attest, scope: community}, entered_at: community, stage: resignation, confirm: false, observed_by: rooms.unfinished}
 defs:
   listed:    "rooms = ok and rooms.kind = listed and rooms.any"
   # A room drawn as a room: not the notes room once the notes answer has named it (§2.0).
@@ -514,7 +538,7 @@ defs:
   waits:     "(inbox = ok and inbox.waiting) or (devices = ok and devices.waiting)"
   # Whether a conversation with the picked person exists is known only from an answered list (L3, L8).
   known:     "rooms = ok and rooms.kind = listed"
-  has_chat:  "known and rooms.two and rooms.contact"
+  has_chat:  "known and rooms.two and rooms.contact and not rooms.unfinished"
   people:    "picking and contacts = ok and contacts.rows"
 ```
 
@@ -547,7 +571,9 @@ instances:
   # The row's line: "Two people" under a chat of two (titled by the other person), the count under any other room.
   - {id: two_people, primitive: FieldRow, of: rooms, per: room, present: "room_row and rooms.two"}
   - {id: room_people, primitive: FieldRow, of: rooms, per: room, present: "room_row and not rooms.two"}
-  - {id: not_a_contact, primitive: FieldRow, of: rooms, per: room, present: "room_row and rooms.pair and not rooms.contact", was: "txt_community_chats_not_a_contact.$key"}
+  - {id: unfinished, primitive: FieldRow, of: rooms, per: room, present: "room_row and rooms.unfinished", was: "txt_community_chats_unfinished.$key"}
+  - {id: remove_result, primitive: FieldRow, present: "remove_result != none"}
+  - {id: not_a_contact, primitive: FieldRow, of: rooms, per: room, present: "room_row and rooms.pair and not rooms.contact and not rooms.unfinished", was: "txt_community_chats_not_a_contact.$key"}
   - id: notes
     primitive: StateBlock
     of: notes
@@ -646,8 +672,18 @@ acts:
   - {id: found_cancel, present: founding, effect: [{set: {founding: false}}]}
   # Opening a row is navigation and signs nothing.
   # Any room the node does not call a pair, a room of two included, opens by its id (CSD-091).
-  - {id: open_room, per: room, present: "room_row and not rooms.pair", effect: [{leave: true}], was: "btn_community_chats_open_room.$key"}
-  - {id: open_pair, per: room, present: "room_row and rooms.pair", enabled: "rooms.contact",
+  - {id: open_room, per: room, present: "room_row and not rooms.pair and not rooms.unfinished", effect: [{leave: true}], was: "btn_community_chats_open_room.$key"}
+  # Remove a chat that never came to anything: one step, only when pressed.
+  - id: unfinished_remove
+    per: room
+    present: "room_row and rooms.unfinished"
+    effect:
+      - issue: leave_unfinished
+        on_ok: [{set: {remove_result: none}}, {ask: rooms}]
+        on_refused: [{set: {remove_result: refused}}, {ask: rooms}]
+        on_fail: [{set: {remove_result: failed}}, {ask: rooms}]
+    was: "btn_community_chats_unfinished_remove.$key"
+  - {id: open_pair, per: room, present: "room_row and rooms.pair and not rooms.unfinished", enabled: "rooms.contact",
      reason: mobile.community_chat_not_a_contact, effect: [{leave: true}], was: "btn_community_chats_open_pair.$key"}
   - {id: open_note, per: note, present: "notes = ok", effect: [{leave: true}], was: "btn_community_chats_open_note.$key"}
   - {id: open_agent, present: has_agent, effect: [{leave: true}]}
@@ -800,6 +836,7 @@ agent's.
 | what waits: a device asking to join | `GET /v1/self/add-device` | CIRISServer `src/add_device.rs:1378` (CSD-094) | a row in phase `held` waits for the owner's answer |
 | the people New chat picks from | `GET /v1/contacts` | `list_contacts`, `src/contacts_chat.rs` (CSD-005) | whether a conversation with them exists comes from the rooms read (`chat_with`), never from this one on 0.6 |
 | found a chat with a new person | `POST /v1/chat` `{key_id}` | `start_chat` (`src/communities.rs` on 0.6; `contacts_chat.rs` on 0.5) | founds the pair room and invites the other person: a `group:roster` attest and a `membership:{stage}` attest at stage proposal, both confirmed always (CC's cell). Today CSD-091's `UserChatViewModel.enter` calls it when the chat screen opens, with no sheet (gap `chats-start-without-sheet`) |
+| remove a chat that never came to anything | `POST /v1/communities/{id}/leave` | `src/communities.rs`; the row's `unfinished_chat` is **0.7.7: pending (CIRISServer)** | `ChatsViewModel.removeUnfinished`, on the press of Remove and only for a row so marked (§2.0) |
 | the node's edition | `GET /v1/federation/conformance` | CIRISServer (CSD-102 §3) | `CommunitiesViewModel.refresh` reads `edition` (`2` is 0.6, no member is 0.5.x) once, for the founding card; the list itself is drawn the same on both and reads no edition, so it is context, not an input |
 | found a room | `POST /v1/communities` | `create_community` | CSD-102's write; sends `tier` and nothing else of place; `cohort_subkind` is **0.6: pending (CIRISServer#852)** |
 | the room just selected | `GET /v1/communities/{id}` | `CommunitiesViewModel.select` | after founding, the list opens the new room |

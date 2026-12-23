@@ -2061,6 +2061,7 @@ mobile.chats_read_failed	client	client	literal	-	-	-	-
 mobile.chats_start_confirm	client	client	literal	-	-	-	-
 mobile.chats_start_effect	client	client	literal	-	-	-	-
 mobile.chats_start_signs	client	client	literal	-	-	-	-
+mobile.chats_unfinished	client	client	literal	-	-	-	-
 mobile.child_safety_audit_missing	client	client	literal	-	-	-	-
 mobile.child_safety_class_csam	client	client	literal	-	-	-	-
 mobile.child_safety_class_label	client	client	literal	-	-	-	-

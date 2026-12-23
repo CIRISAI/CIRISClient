@@ -76,7 +76,7 @@
   "CSD-106": 30,
   "CSD-107": 7,
   "CSD-109": 37,
-  "CSD-110": 20,
+  "CSD-110": 25,
   "CSD-132": 14,
   "CSD-133": 4,
   "CSD-134": 25,
@@ -14491,6 +14491,24 @@
    ]
   },
   {
+   "id": "CSD-110 remove_result=refused",
+   "card": "CSD-110",
+   "member": "remove_result",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": null,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-110 remove_result=failed",
+   "card": "CSD-110",
+   "member": "remove_result",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": null,
+   "view_tags": []
+  },
+  {
    "id": "CSD-110 rooms=ok",
    "card": "CSD-110",
    "member": "rooms",
@@ -14667,6 +14685,33 @@
    "kind": "write",
    "outcome": "failed",
    "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-110 leave_unfinished=done",
+   "card": "CSD-110",
+   "member": "leave_unfinished",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-110 leave_unfinished=refused",
+   "card": "CSD-110",
+   "member": "leave_unfinished",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-110 leave_unfinished=failed",
+   "card": "CSD-110",
+   "member": "leave_unfinished",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
    "view_tags": []
   },
   {
