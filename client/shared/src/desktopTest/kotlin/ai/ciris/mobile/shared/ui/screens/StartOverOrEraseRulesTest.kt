@@ -329,6 +329,25 @@ class StartOverOrEraseRulesTest {
     }
 
     @Test
+    fun aHaltInForceIsSaidInBothConfirmsOfTheDataPageAndOnlyThen() {
+        val halt = FirstRunKit.english.getString("mobile.constitutional_halt_active")
+        fun notes(halted: Boolean, hasAgent: Boolean): List<String?> = listOf("reset", "wipe_key").map { tag ->
+            FirstRunKit.registered.clear()
+            FirstRunKit.Scene(1280, 900, 1f) {
+                FirstRunKit.Themed {
+                    val said = resetSaid(hasAgent = hasAgent, clears = true, windows = false, wipe = tag == "wipe_key")
+                    if (tag == "reset") StartOverConfirm(said, false, {}, {}, readHalted = { halted })
+                    else EraseEverythingConfirm(said, false, {}, {}, readHalted = { halted })
+                }
+            }.use { s -> s.frames(120); FirstRunKit.registered["${tag}_note"]?.text }
+        }
+        assertEquals(listOf<String?>(halt, halt), notes(halted = true, hasAgent = false))
+        assertEquals(listOf<String?>(null, null), notes(halted = false, hasAgent = false))
+        notes(halted = true, hasAgent = true).forEach { assertTrue(it!!.contains("Skills you imported stay") && it.endsWith(halt), it) }
+        notes(halted = false, hasAgent = true).forEach { assertFalse(it!!.contains("halt", ignoreCase = true), it) }
+    }
+
+    @Test
     fun onlyAComputerSaysImportedSkillsStay() {
         fun said(skillsStay: Boolean): String = FirstRunKit.Scene(411, 800, 1f) {
             FirstRunKit.Themed { EraseEverythingDialog(skillsStay = skillsStay, onConfirm = {}, onDismiss = {}) }

@@ -3959,6 +3959,7 @@ fun CIRISApp(
                     resetEndsOwnership = nodeCapabilities.hasFeature(
                         ai.ciris.mobile.shared.models.capability.Capability.NODE_RESET_ENDS_OWNERSHIP,
                     ),
+                    readHalted = { runCatching { apiClient.getAccordHaltStatus(nodeRoutes.value) }.getOrNull()?.halted == true },
                     onNavigateBack = {
                         PlatformLogger.i(TAG, "[Screen.DataManagement] Navigating back to Interact")
                         currentScreen = Screen.Interact

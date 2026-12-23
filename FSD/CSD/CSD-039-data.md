@@ -186,8 +186,10 @@ but still". A phone deletes around them and never copies them out and back; only
 an ordinary file with one of the names is a record, so a folder or a link with
 that name goes; one the phone cannot read is kept as a record. They are not a failed erase, and anything else left is
 (`eraseHome`, `EraseHomeKeepsHaltRecordsTest`). Nobody is told that they stay,
-except on a device with a halt in force, where the sign-in screen's confirm says
-that the AI assistants on it are paused (CSD-081).
+except on a device with a halt in force: there the confirms of both acts on this
+page (`reset_note`, `wipe_key_note`), and the sign-in screen's (CSD-081), say
+that the AI assistants on it are paused. It is read when the confirm opens; no
+answer adds nothing.
 
 **The end of the ownership: 0.7.7, pending (CIRISServer).** A node that lists
 the feature `node:reset-ends-ownership` in `GET /v1/federation/conformance`
@@ -1132,6 +1134,7 @@ After the peer gap closes, these strings lose their reader on edition 2: `mobile
 | Start over (reset, section 1.1) | `POST /v1/system/data/reset-account` | CIRISServer | live — `src/system_data.rs:379`, owner + `CapabilityVerb::Wipe`, non-delegable. Mounted on 0.6, same gate |
 | Erase everything (wipe, section 1.1) | `POST /v1/system/data/wipe-signing-key` | CIRISServer | live — `src/system_data.rs:383`, same gate; mounted on 0.6. Both of these go to `baseUrl`, which is the node on every install since 0.6.16, and the node answers them itself. What the confirms say follows the node's feature `node:reset-clears-assistant-files` (`Capability.NODE_RESET_CLEARS_ASSISTANT_FILES`, CIRISServer 0.7.6). From 0.7.6 both answers carry `data.not_removed` (paths still on disk when the node answered) and `data.finishes_on_restart`; the answer's `data.message` is drawn as detail, never parsed. Whatever the answer said, the app checks after the restart that the node is in first run and the old session is refused (section 2.2, "Start over and Erase everything, what the client says"). The third fact of both confirms follows `node:reset-ends-ownership` (0.7.7: pending (CIRISServer), section 1.1). The route checker attributes them to the agent because the agent serves the same paths |
 | after a reset or a wipe on a CIRIS this app did not start: does it have an owner | `GET /v1/auth/signin-state` → `claimed` (no session; every node since 0.6.11) | CIRISServer | called by `ResetCheck` (`CIRISApiClient.signinClaimed`, which reads the member as sent: absent is not false): `false` done, `true` asked again then not known |
+| is a halt in force on this device, for the two confirms of section 1.1 | `GET /v1/accord/halt-status` | CIRISServer | called when either confirm opens (`getAccordHaltStatus`, the node this page acts on). `halted: true` adds `mobile.constitutional_halt_active` to the note; no answer, `false` or `null` adds nothing |
 | after a reset or a wipe: is the session from before refused | `GET /v1/auth/me` with that session | CIRISServer | called once after the restart by `ResetCheck` (`CIRISApiClient.sessionLiveness`): 401/403 refused, 200 still accepted (the data was not removed), anything else not known |
 | which node is about to be wiped | `GET /v1/federation/node-code` → `key_id` (public, unauthenticated) | CIRISServer (`src/federation_nodecode.rs:92`) | live, mounted on 0.6; **called BEFORE** reset-account / wipe-signing-key (`wipeTarget`) — after a key wipe the key_id is gone. A failed read leaves the identity unknown and nothing is matched by key |
 | after a reset or a wipe: forget that node on this device | — (client-local: `auth/WipedNode.kt` `forgetWipedNode`) | CIRISClient | live. The server clears the node's home, never the app's secure storage; on success the VM deletes the stored + live session token and drops the switcher profile(s) pinned to the wiped key_id (a reset keeps them, token cleared — the key survived). By identity, not URL: another node at the same address stays. Touches no user-chosen file (a USB node-list or fed-ID backup) |

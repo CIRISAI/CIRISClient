@@ -26,6 +26,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -175,7 +177,14 @@ private fun OverCard(
 
 /** Start over: whose data, what goes, what stays and what comes next, and the owner's part in it. */
 @Composable
-internal fun StartOverConfirm(said: ResetSaid, endsOwnership: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun StartOverConfirm(
+    said: ResetSaid,
+    endsOwnership: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    readHalted: suspend () -> Boolean = { false },
+) {
+    val halted by produceState(false) { value = readHalted() }
     ConfirmSheet(
         title = localizedString("mobile.data_start_over_confirm"),
         facts = overFacts(
@@ -183,7 +192,7 @@ internal fun StartOverConfirm(said: ResetSaid, endsOwnership: Boolean, onConfirm
             changes = listOfNotNull("mobile.data_start_over_desc", said.removed, "mobile.data_other_apps_kept"),
             owner = ownerFact(wipe = false, endsOwnership = endsOwnership),
         ),
-        note = joined(said.note).ifEmpty { null },
+        note = noteWithHalt(said.note, halted),
         confirmLabel = localizedString("mobile.data_start_over"),
         onConfirm = onConfirm,
         onDismiss = onDismiss,
@@ -194,7 +203,14 @@ internal fun StartOverConfirm(said: ResetSaid, endsOwnership: Boolean, onConfirm
 
 /** Erase everything: the same, with the key among what goes. */
 @Composable
-internal fun EraseEverythingConfirm(said: ResetSaid, endsOwnership: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun EraseEverythingConfirm(
+    said: ResetSaid,
+    endsOwnership: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    readHalted: suspend () -> Boolean = { false },
+) {
+    val halted by produceState(false) { value = readHalted() }
     ConfirmSheet(
         title = localizedString("mobile.data_erase_all_confirm"),
         facts = overFacts(
@@ -202,7 +218,7 @@ internal fun EraseEverythingConfirm(said: ResetSaid, endsOwnership: Boolean, onC
             changes = listOfNotNull("mobile.data_erase_all_desc", said.removed, "mobile.data_erase_all_next", "mobile.data_other_apps_kept"),
             owner = ownerFact(wipe = true, endsOwnership = endsOwnership),
         ),
-        note = joined(said.note).ifEmpty { null },
+        note = noteWithHalt(said.note, halted),
         confirmLabel = localizedString("mobile.data_erase_all"),
         onConfirm = onConfirm,
         onDismiss = onDismiss,
@@ -210,6 +226,12 @@ internal fun EraseEverythingConfirm(said: ResetSaid, endsOwnership: Boolean, onC
         tagPrefix = "wipe_key",
     )
 }
+
+/** What stays, and with a halt in force on this device that sentence too: its records are kept through both acts. */
+@Composable
+private fun noteWithHalt(stays: List<String>, halted: Boolean): String? =
+    listOfNotNull(joined(stays).ifEmpty { null }, if (halted) localizedString("mobile.constitutional_halt_active") else null)
+        .joinToString("\n\n").ifEmpty { null }
 
 @Composable
 private fun joined(keys: List<String>): String = keys.map { localizedString(it) }.joinToString(" ")

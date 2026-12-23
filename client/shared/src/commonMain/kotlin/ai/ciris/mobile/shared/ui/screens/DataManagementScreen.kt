@@ -72,6 +72,8 @@ fun DataManagementScreen(
     hostedElsewhere: Boolean = false,
     /** The node lists `node:reset-ends-ownership`: both acts also sign the end of the ownership (CSD-039 section 1.1). */
     resetEndsOwnership: Boolean = false,
+    /** Is a halt in force on this device? Asked when either confirm opens (CSD-039 section 1.1). */
+    readHalted: suspend () -> Boolean = { false },
 ) {
     val windows = ai.ciris.mobile.shared.platform.isWindowsDesktop()
     val resetSaid = resetSaid(hasAgent, resetClearsAssistantFiles, windows, wipe = false, remote = hostedElsewhere)
@@ -134,6 +136,7 @@ fun DataManagementScreen(
                 viewModel.factoryReset()
             },
             onDismiss = { showResetDialog = false },
+            readHalted = readHalted,
         )
     }
     if (showWipeSigningKeyDialog) {
@@ -145,6 +148,7 @@ fun DataManagementScreen(
                 viewModel.wipeSigningKey()
             },
             onDismiss = { showWipeSigningKeyDialog = false },
+            readHalted = readHalted,
         )
     }
 
