@@ -285,6 +285,16 @@ private fun NameField(s: SetupUiState, env: SetupEnv, prefilledFrom: String?) {
             localizedString("mobile.setup_you_name_prefilled", mapOf("provider" to prefilledFrom))
         } else localizedString("mobile.setup_you_name_hint"),
     )
+    s.previousNameLine?.let { key ->
+        val line = localizedString(key)
+        val changed = key == ai.ciris.mobile.shared.auth.NAME_MAKES_NEW_ID
+        Text(
+            line,
+            style = CirisTheme.type.body,
+            color = if (changed) CirisTheme.tokens.ink else CirisTheme.tokens.dim,
+            modifier = Modifier.testable(SetupTags.NAME_BEFORE, line),
+        )
+    }
 }
 
 @Composable

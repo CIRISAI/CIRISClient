@@ -126,8 +126,14 @@ fields:
     use: emit
     type: string
     example: "Ada Lovelace"
-    renders: "the person's name; it names the CIRIS ID. Prefilled from the provider's display name after a provider sign-in, and editable"
+    renders: "the person's name; it names the CIRIS ID. Prefilled from the provider's display name after a provider sign-in, and editable. After a Start over on this device it holds the name of the setup before"
     tag: input_setup_you_name
+  - ceg: x_private:federation_label
+    use: display-only
+    type: "enum[kept,changed]"
+    example: "kept"
+    renders: "after a Start over on this device only, one line under the name: it is the one used before and keeps the CIRIS ID, or, once another is typed, that another name makes a new CIRIS ID and the people the person knows won't recognize them. Not drawn for a blank name, nor where the app does not know which CIRIS ID the name leads to"
+    tag: txt_setup_you_name_before
   - ceg: "consent:{kind}"
     bind: {kind: replication}
     use: display-only
@@ -150,6 +156,40 @@ loading:   {tag: "proposed:txt_setup_you_checking", renders: "'Checking how you 
 error:     {tag: txt_setup_you_signin_error, renders: "the provider sign-in did not finish: one sentence, and the button again"}
 ```
 
+**The name after a Start over (CSD-039 section 1.1).** The node files the person's
+key under an alias made from the name typed at setup: ASCII letters in lower
+case and digits, one dash for anything else (CIRISServer `src/identity.rs`
+`slug_alias`). Start over keeps the key, so the same name finds it again (409
+`self_identity.alias_held`, `active: true`) and the claim signs with it: the
+same CIRIS ID. Another name makes a new one. So:
+
+* the field holds the name typed at that setup, not a name changed since; a
+  provider's display name does not replace it, and what the person types does;
+* the line compares aliases, so "ada" for "Ada" keeps the CIRIS ID and says so;
+* it stays through a restart of the app and is gone once setup has ended, or
+  once the field was cleared by hand. Erase everything, the sign-in screen's
+  erase and a CIRIS on another device leave none;
+* where the app knows only the name shown today, or the key came from a folder or
+  a token, the name is filled in and no line is drawn;
+* **a name with no ASCII letter or digit** has no alias of its own: the node files
+  it under one it makes, the same for every such name. The name is filled in and
+  no line is drawn, because the app cannot tell which CIRIS ID comes of it. An
+  alias per name for these: pending (CIRISServer);
+* a held key that is not the one the home signs with (`active: false`, another
+  person set up in between) ends the identity step with its sentence, and no claim
+  is sent, on a retry either (`heldKeyVerdict`).
+
+The line is held in a draft fence, not gated: whether a Start over came before is an
+input the model of first run does not have, and one more two-way input would double
+its states (gap `name-from-before-start-over`).
+
+```yaml csd5-draft
+view:
+  - {id: you_name_before, primitive: FieldRow, tag: txt_setup_you_name_before, present: "step = you and path = new and age != minor and signin in [provider, local] and name != blank and started_over"}
+```
+
+Tests: `SetupPreviousNameTest`, `NameBeforeLineTest`.
+
 **Code gaps.** Where this card and the client code disagree today, each proven against the tree by
 `packaging/check_csd_code_gaps.py`. Closing one means deleting its entry in the same commit.
 
@@ -169,6 +209,11 @@ error:     {tag: txt_setup_you_signin_error, renders: "the provider sign-in did 
   code: 'holdProviderSignIn prefills the name from the display name when the person has not edited it'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
   open_while: 'fun holdProviderSignIn'
+- id: name-from-before-start-over
+  card: 'after a Start over the name is filled in and a line under it says what the name means for the CIRIS ID; the model has no setup before this one, so its name starts blank and it asks the person to type it'
+  code: 'loadPreviousName fills the name and YouStep draws previousNameLine under it'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/YouStep.kt
+  open_while: 's\.previousNameLine'
 - id: named-provider-rows-not-modelled
   card: 'a provider with a key is "Another provider" (`other_provider`, the agent''s `other`): its key, then its address, then its model; the named rows are not answers the model follows. Measured (CIRISClient#615): 2,688,240 states with `openai` as the provider with a key; 6,558,600 with `openai` kept beside a modelled "Another provider"; 3,498,000 with "Another provider" alone and its three fields drawn at once; 2,598,000 as modelled here; over the bound of 3,000,000'
   code: 'the provider question draws four named rows beside "Another provider" (OpenAI, Anthropic, Google AI, OpenRouter, `topProviders`), each its own provider id with a key and a model and no address, and their check goes to the provider''s own address'

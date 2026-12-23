@@ -59,6 +59,7 @@ fun SetupWizard(
         SetupEnv(viewModel, sources, providerSignIn, claimPin, nodeCode, finish, onOwnerSignIn, openBrowser)
     }
     LaunchedEffect(viewModel) {
+        viewModel.loadPreviousName()
         viewModel.probeAddDevice()
         // Read where a provider could be offered: the native control, or (no native control) a held browser sign-in.
         if (!s.build.nativeProviderSignIn || providerSignIn != null) viewModel.loadSigninState()

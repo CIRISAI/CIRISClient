@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared
 
 import ai.ciris.mobile.shared.auth.AppStore
+import ai.ciris.mobile.shared.auth.PreviousName
 import ai.ciris.mobile.shared.auth.KEPT_THROUGH_START_OVER
 import ai.ciris.mobile.shared.auth.REMEMBER_TOKEN_KEY
 import ai.ciris.mobile.shared.auth.forgetEndedSession
@@ -180,7 +181,9 @@ class AppStartsAgainTest {
         val s = stored()
         PersonNames.learnOwn("k", "Me")
         forgetEndedSession(s, everything = false)
-        assertEquals(KEPT_THROUGH_START_OVER.toSet(), s.m.keys)
+        // One thing goes along to the next setup: the name that leads back to the same CIRIS ID.
+        assertEquals(KEPT_THROUGH_START_OVER.toSet() + PreviousName.NEXT_KEY, s.m.keys)
+        assertEquals(PreviousName("Me", leads = true), PreviousName.of(s.m[PreviousName.NEXT_KEY]))
         assertNull(PersonNames.known("k"))
     }
 

@@ -137,7 +137,8 @@ the code, and no sentence about this device's data uses them.
 |---|---|---|
 | in the code | reset | wipe |
 | what it is for | the same person sets this device up again | the device goes to someone else, or its key must go |
-| what goes | the person's CIRIS data on this device: chats, memories, settings, logs and older data; with an AI assistant, its settings and its AI provider key too | all of that, and this device's key |
+| what goes | the person's CIRIS data on this device: chats, groups, contacts, memories, settings, logs and older data; with an AI assistant, its settings and its AI provider key too | all of that, and this device's key |
+| who is told | nobody: the people in those chats and groups aren't told, and what they write no longer reaches this device. The way back is below | nobody, the same |
 | what stays | the key; imported skills; everything outside CIRIS | imported skills, where the act does not remove them (below); everything outside CIRIS |
 | what comes next | first-time setup. The rule: the device has no owner until somebody claims it in that setup | first-time setup, with a new key. The rule: no owner until somebody claims it |
 | who may do it | the owner, signed in | the owner, signed in, here; and whoever holds the device, on the sign-in screen (CSD-081) |
@@ -152,7 +153,8 @@ the code, and no sentence about this device's data uses them.
    everything."
 2. Each is named by what it does, and the name is the same on the button, the
    confirm, the progress line, the failure and the line after the restart.
-3. Each confirm says what goes, what stays and what comes next, that nothing
+3. Each confirm says what goes (the chats, groups and contacts by name, and that
+   the people in them aren't told), what stays and what comes next, that nothing
    outside CIRIS is touched ("Your other apps and files are not affected."),
    and that it can't be undone. Nobody reads "erase this device": on a phone
    that is the phone.
@@ -166,6 +168,14 @@ the code, and no sentence about this device's data uses them.
 6. Start over is offered only to the signed-in owner. It keeps the key, so
    offered on the sign-in screen it would leave the owner's key to someone who
    has not proved who they are, and setup could then claim with it.
+
+**The way back after Start over, in this order** (server 0.7.7): the other person
+leaves the old chat first, then the two add each other again. Adding each other
+first leaves a dead chat behind. A group of two can't be repaired and has to be
+made new. A person who also uses CIRIS on another device does none of this: the
+chats go on there, and leaving would end them. The confirm says the order and
+that exception. Doing without it: pending
+(CIRISServer#1100), for a later release.
 
 **What each door erases** (read from source, not run; the client's
 `LocalDataWipe.*`, CIRISServer v0.7.6 `src/system_data.rs`):
@@ -190,7 +200,9 @@ holds ends in one step at every door (`AppSession.kt`, `forgetEndedSession`):
   person signed in, whether sign-in is asked every time, their name, the AI
   provider's key and choices, the approvals already announced, the servers
   connected to. After Start over only how the app looks stays (language, colours,
-  brightness, the live background's settings); after Erase everything, nothing.
+  brightness, the live background's settings), and one thing goes along to the next
+  setup and no further: the name typed at the last one, because it is what leads
+  back to the same CIRIS ID (CSD-083); after Erase everything, nothing.
   An act on a CIRIS on another machine ends the session with it and leaves the
   rest of what this device keeps.
 
