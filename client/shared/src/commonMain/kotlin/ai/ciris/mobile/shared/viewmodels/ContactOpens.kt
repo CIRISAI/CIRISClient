@@ -6,7 +6,6 @@ import ai.ciris.mobile.shared.models.chat.ChatCommunity
 import ai.ciris.mobile.shared.models.chat.PairPhase
 import ai.ciris.mobile.shared.models.chat.pairPhase
 import ai.ciris.mobile.shared.models.chat.pairRooms
-import ai.ciris.mobile.shared.models.chat.unprovenPairRooms
 import ai.ciris.mobile.shared.models.federation.ConnectRequest
 import ai.ciris.mobile.shared.models.federation.Contact
 import ai.ciris.mobile.shared.models.federation.InviteInbox
@@ -122,9 +121,6 @@ sealed interface OpenOutcome {
     /** Nothing readable came back. [unreadable]: the node did answer, and this app could not read it. */
     data class NoAnswer(val cause: Throwable?, val unreadable: Boolean = false) : OpenOutcome
 
-    /** Nothing was sent: an unproven invitation in this person's name waits for its own answer first. */
-    data object Held : OpenOutcome
-
     /** Signed out, another node, or their own invitation is waiting: there is nothing to publish. */
     data object Dropped : OpenOutcome
 }
@@ -136,25 +132,13 @@ fun newRequestId(random: Random = Random.Default): String =
 /** One line of a request's history. Never a name, a code, a whole key or any text of a message. */
 internal fun logRequest(requestId: String, step: String) = PlatformLogger.i("ContactRequest", "request=$requestId $step")
 
-/** An invitation in this person's name that waits for an answer. */
-enum class WaitingInvite { NONE, PROVEN, UNPROVEN }
-
 /**
- * Is an invitation from [contactKeyId], or one that only SAYS it is, waiting for this person's answer? Matched by
- * `chat_with`, or the pair's room id. An unproven one answers first: `POST /v1/chat` can accept what waits in that
- * person's name, and an unproven one is accepted only behind its own confirm (CSD-109).
+ * Is an invitation PROVEN to be from [contactKeyId] waiting for this person's answer? Matched by `chat_with`, or the pair's
+ * room id. One that only says it is from them is not theirs and stops nothing: a node that tells the two apart accepts only a
+ * proven one by itself, and a stranger must not be able to keep this person from reaching the real one.
  */
-fun InviteInbox.waitsFrom(contactKeyId: String, roomId: String?): WaitingInvite {
-    fun ai.ciris.mobile.shared.models.federation.InboxInvite.isThatRoom() = !roomId.isNullOrBlank() && groupId == roomId
-    return when {
-        unprovenPairRooms.any { it.claimsToBe == contactKeyId || it.claimedChatWith == contactKeyId || it.isThatRoom() } -> WaitingInvite.UNPROVEN
-        pairRooms.any { it.chatWith == contactKeyId || it.isThatRoom() } -> WaitingInvite.PROVEN
-        else -> WaitingInvite.NONE
-    }
-}
-
-/** What stops a request while an unproven invitation waits in that person's name (a bundle key, not a node's id). */
-const val UNPROVEN_WAITING = "mobile.request_unproven_waiting"
+fun InviteInbox.waitsFrom(contactKeyId: String, roomId: String?): Boolean =
+    pairRooms.any { it.chatWith == contactKeyId || (!roomId.isNullOrBlank() && it.groupId == roomId) }
 
 /** The list says this conversation exists and they added this person back: a slow answer says nothing about a request. */
 fun Contact.conversationKnownOpen(): Boolean = chatStarted == true && mutual != false
@@ -171,14 +155,11 @@ fun Contact.conversationKnownOpen(): Boolean = chatStarted == true && mutual != 
  * open room is the caller's own check (`UserChatViewModel.entryEpoch`). [clear] (sign-out, another node) ends all.
  */
 class ContactOpens(
-    /**
-     * The node names `contacts:connect-request`: it keeps requests, and it proves who sent an invitation, so no open goes
-     * out while the invitations are unread. Asked each time; never a version.
-     */
+    /** The node names `contacts:connect-request`: it keeps requests. Asked each time; never a version. */
     val nodeKeeps: () -> Boolean = { false },
     /** The requests the node keeps; read only where [nodeKeeps]. */
     private val kept: ConnectRequestsApi? = null,
-    private val invitedBy: suspend (node: String, contactKeyId: String, roomId: String?) -> WaitingInvite = { _, _, _ -> WaitingInvite.NONE },
+    private val invitedBy: suspend (node: String, contactKeyId: String, roomId: String?) -> Boolean = { _, _, _ -> false },
     private val post: suspend (node: String, contactKeyId: String, requestId: String) -> ChatCommunity,
 ) : ViewModel() {
 
@@ -218,7 +199,6 @@ class ContactOpens(
             is OpenOutcome.Answered -> outcome.community
             is OpenOutcome.Refused -> throw outcome.refusal
             is OpenOutcome.NoAnswer -> throw outcome.cause ?: NodeRefusal(null, null, 0)
-            OpenOutcome.Held -> throw NodeRefusal(UNPROVEN_WAITING, null, 0)
             OpenOutcome.Dropped -> throw CancellationException("the request ended with the session")
         }
 
@@ -261,32 +241,24 @@ class ContactOpens(
         fun failed(state: ChatRequestState) = put(if (went) before else state)
 
         if (!went) put(ChatRequestState(RequestStage.SENDING, id, roomId = room))
-        val waiting = try {
-            invitedBy(key.node, key.contactKeyId, room)
-        } catch (e: Exception) {
-            currentCoroutineContext().ensureActive()
-            when {
+        if (why.unopened) {
+            val waiting = try {
+                invitedBy(key.node, key.contactKeyId, room)
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
                 // A node with no inbox route (a bare 404) holds no invitations.
-                e is NodeRefusal && e.statusCode == 404 && e.reasonId == null -> WaitingInvite.NONE
-                // The person pressed "open this chat" on a node that proves nobody: as it always was.
-                !why.unopened && !nodeKeeps() -> WaitingInvite.NONE
-                else -> {
+                if (e is NodeRefusal && e.statusCode == 404 && e.reasonId == null) false else {
                     logRequest(id, "not asked why=${why.word}: the invitations could not be read (${e::class.simpleName})")
                     put(before ?: ChatRequestState(RequestStage.NOT_SENT, id, roomId = room))
                     return OpenOutcome.NoAnswer(e)
                 }
             }
-        }
-        if (waiting == WaitingInvite.UNPROVEN) {
-            logRequest(id, "not asked why=${why.word}: an unproven invitation in their name is waiting for an answer")
-            failed(ChatRequestState(RequestStage.NOT_SENT, id, UNPROVEN_WAITING, roomId = room))
-            return OpenOutcome.Held
-        }
-        if (waiting == WaitingInvite.PROVEN && why.unopened) {
-            // Asking now would ACCEPT it, and accepting has its own sheet (CSD-005).
-            logRequest(id, "not asked why=${why.word}: their own invitation is waiting for an answer")
-            put(if (went) before else null)
-            return OpenOutcome.Dropped
+            if (waiting) {
+                // Asking now would ACCEPT it, and accepting has its own sheet (CSD-005).
+                logRequest(id, "not asked why=${why.word}: their own invitation is waiting for an answer")
+                put(if (went) before else null)
+                return OpenOutcome.Dropped
+            }
         }
         val began = TimeSource.Monotonic.markNow()
         fun ms() = began.elapsedNow().inWholeMilliseconds

@@ -541,21 +541,6 @@ class UserChatViewModel(
             is OpenOutcome.Answered -> outcome.community
             is OpenOutcome.Refused -> { openFailed = true; recordRefusal("startChat", outcome.refusal); return }
             is OpenOutcome.NoAnswer -> { openFailed = true; noAnswer(); return }
-            OpenOutcome.Held -> {
-                // The conversation the lists already hold is read by its id, which accepts nothing.
-                val known = _pairKey.value?.let { opens.states.value[it] }
-                if (known?.stage == RequestStage.OPEN && !roomId.isNullOrBlank()) {
-                    _community.value = ChatCommunity(communityId = roomId)
-                    _pairPhase.value = PairPhase.OPEN
-                    loadRoster(node, roomId, epoch)
-                    loadMessages(node, roomId, epoch)
-                } else {
-                    openFailed = true
-                    _refusalReasonId.value = UNPROVEN_WAITING
-                    _refusalDetail.value = null
-                }
-                return
-            }
             OpenOutcome.Dropped -> return
         }
         if (openFailed) {

@@ -4095,7 +4095,6 @@ mobile.request_not_known	client	client	literal	-	-	-	-
 mobile.request_not_known_unnamed	client	client	literal	-	-	-	-
 mobile.request_not_sent	client	client	literal	-	-	-	-
 mobile.request_sending	client	client	literal	-	-	-	-
-mobile.request_unproven_waiting	client	client	literal	-	-	-	-
 mobile.reset_still_running	client	client	literal	-	-	-	-
 mobile.roster_already_answered	client	client	literal	-	-	-	-
 mobile.roster_answer_refused	client	client	literal	-	-	-	-

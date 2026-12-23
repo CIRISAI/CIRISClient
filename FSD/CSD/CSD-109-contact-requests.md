@@ -88,8 +88,11 @@ can't tell whether it's really them." It has an invitation's glyph, no key, no t
 receipt, and it is keyed by its proposal. Accept and Decline each open a sheet of their own that
 says the same before anything is signed, and are answered by
 `POST /v1/self/invites/{proposal_id}/accept` and `/decline`: never by `POST /v1/chat`, which
-names the person. While one waits, no request goes out in that person's name either
-(`ContactOpens`, CSD-005 §2.1), and a conversation that is already there is read by its id. Once
+names the person. It stops nothing else: a request to the real person goes out while one waits in
+their name, and leaves it as it is, because a stranger must not be able to keep two people apart
+and a node that says `inviter_proven` accepts only a proven invitation by itself. A claim that is a
+key is looked up by the key alone; any other is a stranger's words, matched to nobody and shown as
+plain text on one line, at most 60 characters, without control or direction characters. Once
 the node proves it, it leaves this section and is on the contact's row. A group's invitation is
 CSD-106's inbox, in the same words. `UnprovenInviteTest` holds every reader of an invitation to
 this and fails when a new file starts to read one.

@@ -1989,7 +1989,6 @@
     "request_declined_unnamed": "This person declined your request.",
     "invite_unproven_who": "Someone who says they are {who}",
     "invite_unproven_cannot_tell": "This device can't tell whether it's really them.",
-    "request_unproven_waiting": "Someone who says they are this person has invited you. Answer that invitation first, on People.",
     "invite_decline_told": "They will be told that you declined.",
     "request_not_known_unnamed": "Your request may not have reached this person yet.",
     "contacts_badge_canonical": "canonical",

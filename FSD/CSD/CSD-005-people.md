@@ -328,10 +328,8 @@ reaches the other person is not the add, which writes this device alone, but the
 `POST /v1/chat`, which founds the room and invites them. It used to wait until the chat was
 opened, and ended when that chat was left, reopened or slow; the row said "is now a contact"
 all the same. Now an answered add asks it at once, except where an invitation from that person
-is already waiting: asking would accept it, and accepting has its own sheet. Where one that was
-not proven waits in their name (CSD-109), nothing goes out at all, whoever asked, and the row says
-"Your request hasn't been sent yet. Someone who says they are this person has invited you. Answer
-that invitation first, on People." The card says so
+is already waiting: asking would accept it, and accepting has its own sheet. One that was
+not proven (CSD-109) is not from them and stops nothing. The card says so
 beside its button, before the press: "Adding someone also sends them a request to chat."
 (`add_sends_request`). That adding someone by their code delivers the request is the owner's
 ruling (2026-12-22). One request per

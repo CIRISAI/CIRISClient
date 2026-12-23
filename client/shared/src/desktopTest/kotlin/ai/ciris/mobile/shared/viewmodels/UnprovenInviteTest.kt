@@ -201,20 +201,53 @@ class UnprovenInviteTest {
     }
 
     @Test
-    fun noRequestGoesOutInHerNameWhileItWaitsAndAnOpenChatIsStillRead() = runBlocking {
-        node.invites = inbox(pair(""","inviter_proven":false"""))
+    fun aStrangersInvitationInHerNameDoesNotStopARequestToHer() = runBlocking {
+        node.invites = inbox(pair(""","inviter_proven":null"""), pair(""","inviter_proven":false""", """"chat_with":"anna-key""""))
         val opens = ContactOpens(invitedBy = { n, c, r -> client.listMyInvites(n).waitsFrom(c, r) }) { n, c, id -> client.startChat(c, n, id) }.also { made += it }
+        // From her row's Try again or an add (nobody pressed Open chat), and from the chat itself.
+        opens.open(node.url, "anna-key", OpenWhy.ADD)
+        assertEquals(listOf("anna-key"), node.chats.map { it.contact })
         val chat = UserChatViewModel(client, { node.url }, opens = opens).also { made += it }
         chat.enter("", "anna-key")
-        awaitThat("held") { chat.refusalReasonId.value == UNPROVEN_WAITING }
-        assertTrue(node.chats.isEmpty())
-        assertNull(chat.community.value)
-        // A conversation the lists already hold is read by its id.
-        opens.clear()
-        opens.knownOpen(node.url, "anna-key")
-        chat.enter("room-anna", "anna-key")
-        awaitThat("the known room") { chat.community.value?.communityId == "room-anna" && chat.transcriptLoaded.value }
-        assertTrue(node.chats.isEmpty(), "and still nothing was accepted")
+        awaitThat("her chat") { chat.community.value?.communityId == "room-anna-key" }
+        assertEquals(2, node.chats.size)
+        assertTrue(node.answers.isEmpty(), "the stranger's invitation is neither accepted nor declined")
+        assertEquals(2, client.listMyInvites(node.url).unprovenPairRooms.size, "and still waits, apart")
+        // Her own, proven, still waits for its sheet when nobody pressed Open chat.
+        node.invites = inbox(pair(""","inviter_proven":true""", """"chat_with":"anna-key""""))
+        assertEquals(OpenOutcome.Dropped, opens.open(node.url, "anna-key", OpenWhy.ADD))
+        assertEquals(2, node.chats.size)
+    }
+
+    @Test
+    fun aClaimInAStrangersWordsIsShownPlainAndMatchesNobody() = runBlocking {
+        fun said(claim: String) = claimedName(InboxInvite(proposalId = "p", isPairRoom = true, inviterProven = false, claimsToBe = claim))
+        // One line, no control or direction characters, no hidden ones, sixty at most.
+        assertEquals("Anna Lee", said("  Anna\r\n\tLee\u0000\u0007 "))
+        assertEquals("Annagnp.exe", said("Anna\u202Egnp.exe\u2066\u2069\u200F\u061C"))
+        assertEquals("Anna", said("An\u200Bna\uFEFF\uDB40\uDC41"))
+        assertEquals("One Two", said("One\u2028Two"))
+        assertEquals("\u0646\u0645\u06CC\u200C\u062F\u0627\u0646\u0645", said("\u0646\u0645\u06CC\u200C\u062F\u0627\u0646\u0645"), "a joiner a script needs stays")
+        val long = said("word ".repeat(40))!!
+        assertTrue(long.length <= 60 && long.startsWith("word word"))
+        val emoji = said("a " + "\uD83D\uDE00".repeat(20) + " " + "\uD83D\uDE00".repeat(20))!!
+        assertTrue(emoji.length <= 60 && !emoji.last().isHighSurrogate(), "never half a character")
+        assertNull(said("\u202E\u200B \n"))
+        assertNull(said("x".repeat(43)), "a key with no name here is not a name")
+
+        // A name chosen to read like a contact's is words: it finds no contact on any path.
+        node.invites = inbox(pair(""","inviter_proven":false""", """"claims_to_be":"Anna""""))
+        val invites = client.listMyInvites(node.url)
+        assertEquals("Anna", claimedName(invites.invites.single()))
+        assertFalse(invites.waitsFrom("anna-key", null) || invites.waitsFrom("Anna", null))
+        val vm = people()
+        vm.load().join()
+        assertTrue(vm.pairInvites.value.isEmpty())
+        assertEquals(1, invites.unprovenPairRooms.size)
+        // The key is looked up as a key, and only so.
+        PersonNames.learn(mapOf("anna-key" to "Anna", "bo-key" to "anna-key-2"))
+        assertEquals("Anna", said("anna-key"))
+        assertEquals("anna-key-2", said("anna-key-2"), "a contact's NAME is never looked up as a key")
     }
 
     @Test
@@ -231,7 +264,7 @@ class UnprovenInviteTest {
 
     /**
      * THE SOURCES THAT READ AN INVITATION, by name. A notification, a deep link or a new screen that starts to read one
-     * fails here until it is held to the rule above; and only the four files below may read what an unproven one claims.
+     * fails here until it is held to the rule above; and only the model and the one that words it may read what an unproven one claims.
      */
     @Test
     fun nothingElseReadsAnInvitationOrItsClaim() {
@@ -240,7 +273,7 @@ class UnprovenInviteTest {
         assertTrue(files.size > 300, "the scan read only ${files.size} files")
         fun naming(rx: String) = files.filter { Regex(rx).containsMatchIn(it.readText()) }.map { it.name }.toSet()
         assertEquals(
-            setOf("MembershipInvite.kt", "UnprovenInviter.kt", "ContactOpens.kt"), naming("claimedChatWith|claimedProposerKeyId|claimsToBe"),
+            setOf("MembershipInvite.kt", "UnprovenInviter.kt"), naming("claimedChatWith|claimedProposerKeyId|claimsToBe"),
         )
         assertEquals(
             setOf(
