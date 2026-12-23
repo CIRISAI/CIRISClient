@@ -5051,7 +5051,11 @@
     "data_left_assistant_signing_secret": "O segredo com o qual o assistente de IA assina seus logins ainda está neste dispositivo.",
     "data_left_assistant_keys": "A chave com a qual o assistente de IA protege seus segredos armazenados ainda está neste dispositivo.",
     "data_left_assistant_folder_not_checked": "Este dispositivo não conseguiu verificar a própria pasta do assistente de IA, portanto algo ainda pode estar lá, possivelmente uma chave.",
-    "data_left_assistant_debug_recording": "Uma gravação de depuração das conversas com o assistente de IA ainda está neste dispositivo."
+    "data_left_assistant_debug_recording": "Uma gravação de depuração das conversas com o assistente de IA ainda está neste dispositivo.",
+    "contacts_remove_ends_value": "Eles são removidos dos seus contatos em todos os seus dispositivos. Os dispositivos deles são informados de que você encerrou o contato.",
+    "contacts_remove_stays_value": "As conversas e os grupos que vocês compartilham continuam, e ambos ainda podem escrever neles.",
+    "contacts_removed_everywhere": "{who} foi removido dos seus contatos em todos os seus dispositivos.",
+    "contacts_removed_here_only": "{who} foi removido dos contatos deste dispositivo. Seus outros dispositivos ainda podem mostrar essa pessoa."
   },
   "moderation": {
     "ladder": {

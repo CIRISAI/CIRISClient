@@ -5051,7 +5051,11 @@
     "data_left_assistant_signing_secret": "Yapay zeka asistanının oturum açmalarını imzalamak için kullandığı sır hâlâ bu cihazda.",
     "data_left_assistant_keys": "Yapay zeka asistanının sakladığı sırları korumak için kullandığı anahtar hâlâ bu cihazda.",
     "data_left_assistant_folder_not_checked": "Bu cihaz, yapay zeka asistanının kendi klasörünü kontrol edemedi, bu nedenle orada hâlâ bir şey, muhtemelen bir anahtar, kalmış olabilir.",
-    "data_left_assistant_debug_recording": "Yapay zeka asistanıyla yapılan konuşmaların bir hata ayıklama kaydı hâlâ bu cihazda."
+    "data_left_assistant_debug_recording": "Yapay zeka asistanıyla yapılan konuşmaların bir hata ayıklama kaydı hâlâ bu cihazda.",
+    "contacts_remove_ends_value": "Tüm cihazlarınızda kişilerinizden çıkarılırlar. Bağlantıyı sonlandırdığınız onların cihazlarına bildirilir.",
+    "contacts_remove_stays_value": "Paylaştığınız sohbetler ve gruplar kalır; ikiniz de orada yazmaya devam edebilirsiniz.",
+    "contacts_removed_everywhere": "{who} tüm cihazlarınızda kişilerinizden kaldırıldı.",
+    "contacts_removed_here_only": "{who} bu cihazın kişilerinden kaldırıldı. Diğer cihazlarınızda hâlâ görünebilir."
   },
   "moderation": {
     "ladder": {

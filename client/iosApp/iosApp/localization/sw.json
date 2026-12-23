@@ -5051,7 +5051,11 @@
     "data_left_assistant_signing_secret": "Siri ambayo msaidizi wa AI hutumia kutia saini kuingia kwake bado ipo kwenye kifaa hiki.",
     "data_left_assistant_keys": "Ufunguo ambao msaidizi wa AI hutumia kulinda siri zake zilizohifadhiwa bado upo kwenye kifaa hiki.",
     "data_left_assistant_folder_not_checked": "Kifaa hiki hakikuweza kuangalia folda ya msaidizi wa AI yenyewe, kwa hivyo huenda bado kuna kitu humo, labda ufunguo.",
-    "data_left_assistant_debug_recording": "Rekodi ya utatuzi ya mazungumzo na msaidizi wa AI bado ipo kwenye kifaa hiki."
+    "data_left_assistant_debug_recording": "Rekodi ya utatuzi ya mazungumzo na msaidizi wa AI bado ipo kwenye kifaa hiki.",
+    "contacts_remove_ends_value": "Wanaondolewa kwenye anwani zako kwenye vifaa vyako vyote. Vifaa vyao vinaarifiwa kuwa umesitisha uhusiano huo.",
+    "contacts_remove_stays_value": "Mazungumzo na vikundi mnavyoshiriki vinabaki, na nyote wawili bado mnaweza kuandika humo.",
+    "contacts_removed_everywhere": "{who} ameondolewa kwenye anwani zako kwenye vifaa vyako vyote.",
+    "contacts_removed_here_only": "{who} ameondolewa kwenye anwani za kifaa hiki. Vifaa vyako vingine bado vinaweza kumwonyesha."
   },
   "moderation": {
     "ladder": {

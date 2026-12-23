@@ -5051,7 +5051,11 @@
     "data_left_assistant_keys": "AIアシスタントが保存された秘密情報を保護するために使用する鍵が、まだこのデバイスに残っています。",
     "data_left_assistant_folder_not_checked": "このデバイスはAIアシスタント専用のフォルダを確認できなかったため、鍵などが残っている可能性があります。",
     "data_left_assistant_debug_recording": "AIアシスタントとの会話のデバッグ用録音が、まだこのデバイスに残っています。",
-    "delegations_never_can": "委任できない操作：ほかの人への委任、このデバイスのCIRISデータの消去、アコードの停止。委任先によるこれらの操作は常に拒否されます。"
+    "delegations_never_can": "委任できない操作：ほかの人への委任、このデバイスのCIRISデータの消去、アコードの停止。委任先によるこれらの操作は常に拒否されます。",
+    "contacts_remove_ends_value": "相手はあなたのすべてのデバイスの連絡先から削除されます。相手のデバイスには、あなたが連絡先を解除したことが伝えられます。",
+    "contacts_remove_stays_value": "共有しているチャットとグループは残り、お互いに引き続き書き込めます。",
+    "contacts_removed_everywhere": "{who} をあなたのすべてのデバイスの連絡先から削除しました。",
+    "contacts_removed_here_only": "{who} をこのデバイスの連絡先から削除しました。ほかのデバイスにはまだ表示されている場合があります。"
   },
   "moderation": {
     "ladder": {

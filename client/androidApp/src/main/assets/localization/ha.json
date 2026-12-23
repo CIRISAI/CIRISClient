@@ -1111,6 +1111,9 @@
     "contact_requests_ignored_hide": "Ɓoye waɗanda aka yi watsi da su",
     "contact_requests_ignored_secondary": "An yi watsi da shi. Ku kaɗai ne za ku iya ganin wannan.",
     "contact_requests_error": "An kasa karanta buƙatunku. {why}",
+    "contacts_remove_stays_value": "Hirarraki da ƙungiyoyin da kuke raba tare suna wanzuwa, kuma har yanzu dukkanku biyu za ku iya rubutu a can.",
+    "contacts_removed_everywhere": "An cire {who} daga lambobin sadarwarku a kan duk na'urorinku.",
+    "contacts_removed_here_only": "An cire {who} daga lambobin sadarwar wannan na'ura. Har yanzu sauran na'urorinku na iya jera su.",
     "data_over_erased_title": "An share bayanan CIRIS ɗinku",
     "data_over_attention_label": "Yana buƙatar kulawar ku",
     "data_over_place_other": "Wani abu daban har yanzu yana kan wannan na'ura.",
@@ -5051,7 +5054,8 @@
     "data_left_assistant_keys": "Maɓallin da mataimakin AI ke kare ɓoyayyun bayanansa da shi har yanzu yana kan wannan na'ura.",
     "data_left_assistant_folder_not_checked": "Wannan na'ura ta kasa duba fayil ɗin mataimakin AI da kansa, don haka wataƙila akwai wani abu a can, wataƙila maɓalli.",
     "data_left_assistant_debug_recording": "Rikodin gyaran kuskure na tattaunawa da mataimakin AI har yanzu yana kan wannan na'ura.",
-    "delegations_never_can": "Abubuwan da ba a taɓa wakiltawa: naɗa wani wakili, shafe bayanan CIRIS na wannan na'ura, dakatarwar accord. Ana ƙin waɗannan koyaushe ga wakili."
+    "delegations_never_can": "Abubuwan da ba a taɓa wakiltawa: naɗa wani wakili, shafe bayanan CIRIS na wannan na'ura, dakatarwar accord. Ana ƙin waɗannan koyaushe ga wakili.",
+    "contacts_remove_ends_value": "Ana cire su daga lambobin sadarwarku a kan duk na'urorinku. Ana sanar da na'urorinsu cewa kun cire su daga lambobin sadarwarku."
   },
   "moderation": {
     "ladder": {

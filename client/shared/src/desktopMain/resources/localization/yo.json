@@ -5051,7 +5051,11 @@
     "data_left_assistant_keys": "Kọ́kọ́rọ́ tí olùrànlọ́wọ́ AI fi ń dáàbò bo àwọn àṣírí tí a kó pamọ́ ṣì wà lórí ẹ̀rọ yìí.",
     "data_left_assistant_folder_not_checked": "Ẹ̀rọ yìí kò lè yẹ̀wò fódà tirẹ̀ ti olùrànlọ́wọ́ AI, nítorí náà ohun kan lè ṣì wà níbẹ̀, ó ṣeé ṣe kí ó jẹ́ kọ́kọ́rọ́.",
     "data_left_assistant_debug_recording": "Àkọsílẹ̀ àyẹ̀wò-àṣìṣe (debug) ti àwọn ìfọ̀rọ̀wérọ̀ pẹ̀lú olùrànlọ́wọ́ AI ṣì wà lórí ẹ̀rọ yìí.",
-    "delegations_never_can": "Àwọn ohun tí a kì í fi lé aṣojú lọ́wọ́: yíyan aṣojú mìíràn, pípa dátà CIRIS ẹ̀rọ yìí rẹ́, ìdádúró ìfaramọ́. A máa ń kọ ìwọ̀nyí fún aṣojú nígbà gbogbo."
+    "delegations_never_can": "Àwọn ohun tí a kì í fi lé aṣojú lọ́wọ́: yíyan aṣojú mìíràn, pípa dátà CIRIS ẹ̀rọ yìí rẹ́, ìdádúró ìfaramọ́. A máa ń kọ ìwọ̀nyí fún aṣojú nígbà gbogbo.",
+    "contacts_remove_ends_value": "A ó mú wọn kúrò nínú àkójọ olùbánisọ̀rọ̀ rẹ lórí gbogbo ẹ̀rọ rẹ. A óò sọ fún àwọn ẹ̀rọ wọn pé o ti fòpin sí ìbánisọ̀rọ̀ náà.",
+    "contacts_remove_stays_value": "Àwọn ìjíròrò àti ẹgbẹ́ tí ẹ jọ wà nínú rẹ̀ yóò wà síbẹ̀, ẹ̀yin méjèèjì sì tún lè kọ̀wé níbẹ̀.",
+    "contacts_removed_everywhere": "A mú {who} kúrò nínú àkójọ olùbánisọ̀rọ̀ rẹ lórí gbogbo ẹ̀rọ rẹ.",
+    "contacts_removed_here_only": "A mú {who} kúrò nínú àkójọ olùbánisọ̀rọ̀ ẹ̀rọ yìí. Ó ṣeé ṣe kí àwọn ẹ̀rọ rẹ mìíràn ṣì máa fi wọ́n hàn."
   },
   "moderation": {
     "ladder": {

@@ -1087,6 +1087,9 @@
     "call_h264_needed": "Jemand in diesem Anruf sendet H.264-Video. Schalten Sie H.264-Video ein, um es zu sehen.",
     "call_h264_licence": "Lizenz anzeigen",
     "call_h264_licence_hide": "Lizenz ausblenden",
+    "contacts_remove_stays_value": "Chats und Gruppen, die Sie gemeinsam nutzen, bleiben bestehen, und Sie können beide dort weiterhin schreiben.",
+    "contacts_removed_everywhere": "{who} wurde auf allen Ihren Geräten aus Ihren Kontakten entfernt.",
+    "contacts_removed_here_only": "{who} wurde aus den Kontakten dieses Geräts entfernt. Ihre anderen Geräte listen sie möglicherweise noch auf.",
     "help_a_delete_my_data": "Gehen Sie zu Daten. Zurücksetzen löscht Ihre CIRIS-Daten auf diesem Gerät und behält Ihren Schlüssel. Alles löschen löscht auch Ihren Schlüssel. Dort können Sie außerdem Telemetriespuren entfernen oder einen Datenexport anfordern. Dies folgt den Richtlinien von Artikel 17 der DSGVO.",
     "sign_out_fact_back_how": "Melden Sie sich auf dem Anmeldebildschirm erneut an, so wie Sie sich zuvor angemeldet haben. Alles löschen finden Sie ebenfalls auf diesem Bildschirm.",
     "delegations_never_can": "Nie delegierbar: das Weiterdelegieren, das Löschen der CIRIS-Daten dieses Geräts, das Anhalten des Accords. Diese werden einem Delegierten immer verweigert.",
@@ -5051,7 +5054,8 @@
     "data_left_assistant_signing_secret": "Das Geheimnis, mit dem der KI-Assistent seine Anmeldungen signiert, befindet sich noch auf diesem Gerät.",
     "data_left_assistant_keys": "Der Schlüssel, mit dem der KI-Assistent seine gespeicherten Geheimnisse schützt, befindet sich noch auf diesem Gerät.",
     "data_left_assistant_folder_not_checked": "Dieses Gerät konnte den eigenen Ordner des KI-Assistenten nicht überprüfen, daher könnte sich dort noch etwas befinden, möglicherweise ein Schlüssel.",
-    "data_left_assistant_debug_recording": "Eine Debug-Aufzeichnung von Gesprächen mit dem KI-Assistenten befindet sich noch auf diesem Gerät."
+    "data_left_assistant_debug_recording": "Eine Debug-Aufzeichnung von Gesprächen mit dem KI-Assistenten befindet sich noch auf diesem Gerät.",
+    "contacts_remove_ends_value": "Sie werden auf allen Ihren Geräten aus Ihren Kontakten entfernt. Ihren Geräten wird mitgeteilt, dass Sie den Kontakt beendet haben."
   },
   "moderation": {
     "ladder": {

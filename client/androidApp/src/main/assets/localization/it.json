@@ -1426,6 +1426,9 @@
     "chats_start_signs": "Tu. Questo dispositivo firma l'invito come te.",
     "chats_start_confirm": "Avvia chat",
     "community_list_store_unavailable": "Questo dispositivo non è riuscito a leggere il suo archivio della chat in questo momento. Riprova tra poco.",
+    "contacts_remove_ends_value": "Vengono rimossi dai tuoi contatti su tutti i tuoi dispositivi. I loro dispositivi vengono informati che hai interrotto il rapporto.",
+    "contacts_remove_stays_value": "Le chat e i gruppi che condividete restano, e potete entrambi continuare a scrivere lì.",
+    "contacts_removed_everywhere": "{who} è stato rimosso dai tuoi contatti su tutti i tuoi dispositivi.",
     "contacts_removed_local": "{who} è stato rimosso dai contatti di questo dispositivo. Nulla è stato firmato e nulla è stato inviato loro.",
     "contacts_remove_fact_local_label": "Cosa cambia",
     "contacts_remove_fact_local_value": "Vengono rimossi dall'elenco dei contatti di questo dispositivo. Nulla viene firmato e nulla viene inviato loro.",
@@ -5051,7 +5054,8 @@
     "data_left_assistant_keys": "La chiave con cui l'assistente IA protegge i propri segreti memorizzati è ancora presente su questo dispositivo.",
     "data_left_assistant_folder_not_checked": "Questo dispositivo non è riuscito a verificare la cartella propria dell'assistente IA, quindi potrebbe essere rimasto qualcosa, forse una chiave.",
     "data_left_assistant_debug_recording": "Una registrazione di debug delle conversazioni con l'assistente IA è ancora presente su questo dispositivo.",
-    "delegations_never_can": "Mai delegabili: la delega ad altri, la cancellazione dei dati CIRIS di questo dispositivo, l'arresto dell'accord. A un delegato vengono sempre rifiutati."
+    "delegations_never_can": "Mai delegabili: la delega ad altri, la cancellazione dei dati CIRIS di questo dispositivo, l'arresto dell'accord. A un delegato vengono sempre rifiutati.",
+    "contacts_removed_here_only": "{who} non è più tra i contatti di questo dispositivo. Potrebbe comparire ancora sugli altri tuoi dispositivi."
   },
   "moderation": {
     "ladder": {
