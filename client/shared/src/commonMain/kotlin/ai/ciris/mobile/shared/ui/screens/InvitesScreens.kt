@@ -9,6 +9,8 @@ import ai.ciris.mobile.shared.models.federation.InboxInvite
 import ai.ciris.mobile.shared.models.federation.InviteState
 import ai.ciris.mobile.shared.models.federation.NodeDecision
 import ai.ciris.mobile.shared.platform.testable
+import ai.ciris.mobile.shared.ui.components.inviteRowText
+import ai.ciris.mobile.shared.ui.components.invitedGroupName
 import ai.ciris.mobile.shared.ui.components.unprovenInviter
 import ai.ciris.mobile.shared.ui.components.unprovenWarning
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
@@ -151,18 +153,23 @@ private fun InboxRow(
     onAccept: () -> Unit,
     onDecline: () -> Unit,
 ) {
-    val group = groupLabel(invite)
     val role = invite.role?.let { roleWord(it) }
-    ItemRow(
-        glyph = GlyphName.INVITE,
-        glyphTint = CirisTheme.tokens.brand,
-        title = group,
-        meta = shortKey(invite.groupId, head = 16, tail = 4),
-        secondary = if (role != null) {
+    val localization = ai.ciris.mobile.shared.localization.LocalLocalization.current
+    val text = inviteRowText(
+        invite,
+        whoInvited = if (role != null) {
             localizedString("mobile.invites_row_from", mapOf("who" to inviter, "role" to role))
         } else {
             localizedString("mobile.invites_row_from_norole", "who", inviter)
         },
+        called = { localization?.getString("mobile.invites_group_called", mapOf("group" to it)) ?: it },
+    )
+    ItemRow(
+        glyph = GlyphName.INVITE,
+        glyphTint = CirisTheme.tokens.brand,
+        title = text.title,
+        meta = shortKey(invite.groupId, head = 16, tail = 4),
+        secondary = text.secondary,
         flags = listOfNotNull(
             if (invite.proven) null else RowFlag(unprovenWarning()),
             readableDate(invite.expiresAt)?.let {
@@ -498,7 +505,7 @@ fun SeatApproveConfirm(
 
 @Composable
 private fun groupLabel(invite: InboxInvite): String =
-    invite.groupName?.takeIf { it.isNotBlank() } ?: shortKey(invite.groupId, head = 16, tail = 4)
+    invitedGroupName(invite) ?: shortKey(invite.groupId, head = 16, tail = 4)
 
 @Composable
 private fun roleWord(role: String): String = when (role) {

@@ -3532,6 +3532,7 @@ mobile.invites_decline_title	client	client	literal	-	-	-	-
 mobile.invites_expires	client	client	literal	-	-	-	-
 mobile.invites_found_alone_community	client	client	dynamic	-	-	-	-
 mobile.invites_found_alone_household	client	client	literal	-	-	-	-
+mobile.invites_group_called	client	client	literal	-	-	-	-
 mobile.invites_household_invite_title	client	client	literal	-	-	-	-
 mobile.invites_household_invite_what	client	client	literal	-	-	-	-
 mobile.invites_inbox_title	client	client	literal	-	-	-	-

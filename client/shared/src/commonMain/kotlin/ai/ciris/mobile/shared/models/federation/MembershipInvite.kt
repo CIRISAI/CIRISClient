@@ -112,7 +112,10 @@ data class InboxInvite(
     /** `family`, `community`, or (0.5.222+) `affiliations`. */
     @SerialName("group_kind") val groupKind: String = "",
     @SerialName("group_id") val groupId: String = "",
-    /** Null when this node does not hold the group's record (the invitee is not in it yet). */
+    /**
+     * Null when this node does not hold the group's record (the invitee is not in it yet). FREE TEXT whoever invited chose:
+     * drawn only through `invitedGroupName`.
+     */
     @SerialName("group_name") val groupName: String? = null,
     /** A two-person chat's invitation; answered by opening the chat (CSD-091), not here. */
     @SerialName("is_pair_room") val isPairRoom: Boolean = false,

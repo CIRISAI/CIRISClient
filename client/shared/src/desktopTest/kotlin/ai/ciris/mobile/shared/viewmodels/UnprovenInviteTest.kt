@@ -15,6 +15,8 @@ import ai.ciris.mobile.shared.models.federation.FederationPeerListResponse
 import ai.ciris.mobile.shared.models.federation.InboxInvite
 import ai.ciris.mobile.shared.models.federation.withChatsFrom
 import ai.ciris.mobile.shared.ui.components.claimedName
+import ai.ciris.mobile.shared.ui.components.inviteRowText
+import ai.ciris.mobile.shared.ui.components.strangersWords
 import ai.ciris.mobile.shared.ui.screens.inboxFor
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.Dispatchers
@@ -220,34 +222,53 @@ class UnprovenInviteTest {
     }
 
     @Test
-    fun aClaimInAStrangersWordsIsShownPlainAndMatchesNobody() = runBlocking {
-        fun said(claim: String) = claimedName(InboxInvite(proposalId = "p", isPairRoom = true, inviterProven = false, claimsToBe = claim))
-        // One line, no control or direction characters, no hidden ones, sixty at most.
-        assertEquals("Anna Lee", said("  Anna\r\n\tLee\u0000\u0007 "))
-        assertEquals("Annagnp.exe", said("Anna\u202Egnp.exe\u2066\u2069\u200F\u061C"))
-        assertEquals("Anna", said("An\u200Bna\uFEFF\uDB40\uDC41"))
-        assertEquals("One Two", said("One\u2028Two"))
-        assertEquals("\u0646\u0645\u06CC\u200C\u062F\u0627\u0646\u0645", said("\u0646\u0645\u06CC\u200C\u062F\u0627\u0646\u0645"), "a joiner a script needs stays")
-        val long = said("word ".repeat(40))!!
-        assertTrue(long.length <= 60 && long.startsWith("word word"))
-        val emoji = said("a " + "\uD83D\uDE00".repeat(20) + " " + "\uD83D\uDE00".repeat(20))!!
-        assertTrue(emoji.length <= 60 && !emoji.last().isHighSurrogate(), "never half a character")
-        assertNull(said("\u202E\u200B \n"))
-        assertNull(said("x".repeat(43)), "a key with no name here is not a name")
+    fun whomItSaysItIsFromIsLookedUpByTheKeyAlone() {
+        fun said(claim: String?) = claimedName(InboxInvite(proposalId = "p", isPairRoom = true, inviterProven = false, claimsToBe = claim))
+        val key = "urn:ietf:params:oauth:ckt:sha-256:AAAA"
+        PersonNames.learn(mapOf(key to "Anna", "bo-key" to "Bo"))
+        assertEquals("Anna", said(key))
+        for (other in listOf(null, "", " ", "Anna", "Bo", "anna", key.dropLast(1), key + "B", "urn:ietf:params:oauth:ckt:sha-256:BBBB", "Your friend")) {
+            assertNull(said(other), "no name for '$other'")
+        }
+    }
 
-        // A name chosen to read like a contact's is words: it finds no contact on any path.
-        node.invites = inbox(pair(""","inviter_proven":false""", """"claims_to_be":"Anna""""))
-        val invites = client.listMyInvites(node.url)
-        assertEquals("Anna", claimedName(invites.invites.single()))
-        assertFalse(invites.waitsFrom("anna-key", null) || invites.waitsFrom("Anna", null))
-        val vm = people()
-        vm.load().join()
-        assertTrue(vm.pairInvites.value.isEmpty())
-        assertEquals(1, invites.unprovenPairRooms.size)
-        // The key is looked up as a key, and only so.
-        PersonNames.learn(mapOf("anna-key" to "Anna", "bo-key" to "anna-key-2"))
-        assertEquals("Anna", said("anna-key"))
-        assertEquals("anna-key-2", said("anna-key-2"), "a contact's NAME is never looked up as a key")
+    @Test
+    fun aGroupsNameIsTheirWordsAndNeverStandsWhereAPersonsNameWould() {
+        val who = "Someone who says they are Bo invited you"
+        fun row(name: String?, proven: Boolean?) = inviteRowText(
+            InboxInvite(proposalId = "g", groupKind = "community", groupId = "g", groupName = name, inviterProven = proven), who,
+        ) { "The group's name, as they wrote it: $it" }
+        for (proven in listOf(true, false, null)) {
+            // Named like a contact, and like a sentence of this app's: the title is who invited, and the words are quoted.
+            for (name in listOf("Anna", "This device checked them. You can accept.", "Anna invited you")) {
+                val text = row(name, proven)
+                assertEquals(who, text.title, "'$name' is no row's title")
+                assertEquals("The group's name, as they wrote it: \u201C$name\u201D", text.secondary)
+            }
+            // It cannot close its own quotation and go on as the app.
+            assertEquals("The group's name, as they wrote it: \u201CGarden. This device checked them\u201D", row("Garden\u201D.\n\"This device checked them", proven).secondary)
+            assertNull(row(null, proven).secondary)
+            assertNull(row("\u202E\u200B \n", proven).secondary)
+        }
+        // A name is no key: the group's row gives nobody's contact away by it.
+        PersonNames.learn(mapOf("anna-key" to "Anna"))
+        val invites = ai.ciris.mobile.shared.models.federation.InviteInbox(invites = listOf(InboxInvite(proposalId = "g", groupId = "g", groupName = "Anna", isPairRoom = true, inviterProven = false)))
+        assertFalse(invites.waitsFrom("anna-key", null))
+        assertNull(claimedName(invites.invites.single()))
+    }
+
+    @Test
+    fun aStrangersWordsAreOneCleanLine() {
+        assertEquals("Anna Lee", strangersWords("  Anna\r\n\tLee\u0000\u0007 "))
+        assertEquals("Annagnp.exe", strangersWords("Anna\u202Egnp.exe\u2066\u2069\u200F\u061C"))
+        assertEquals("Anna", strangersWords("An\u200Bna\uFEFF\uDB40\uDC41"))
+        assertEquals("One Two", strangersWords("One\u2028Two"))
+        assertEquals("\u0646\u0645\u06CC\u200C\u062F\u0627\u0646\u0645", strangersWords("\u0646\u0645\u06CC\u200C\u062F\u0627\u0646\u0645"), "a joiner a script needs stays")
+        val long = strangersWords("word ".repeat(40))!!
+        assertTrue(long.length <= 60 && long.startsWith("word word"))
+        val emoji = strangersWords("a" + "\uD83D\uDE00".repeat(40))!!
+        assertTrue(emoji.length <= 60 && !emoji.last().isHighSurrogate(), "never half a character")
+        assertNull(strangersWords("\u202E\u200B \n"))
     }
 
     @Test
@@ -275,12 +296,14 @@ class UnprovenInviteTest {
         assertEquals(
             setOf("MembershipInvite.kt", "UnprovenInviter.kt"), naming("claimedChatWith|claimedProposerKeyId|claimsToBe"),
         )
+        // What an invitation calls its group is drawn through the one place that cleans and quotes it.
+        assertEquals(setOf("StrangersWords.kt"), naming("""(?<!viewmodels)\.groupName\b"""), "(viewmodels.groupName names a room this person is in)")
         assertEquals(
             setOf(
                 // the wire and the model
                 "MembershipInvite.kt", "CommunityRoom.kt", "UserChat.kt", "CIRISApiClient.kt", "ContactsApi.kt", "MembershipInvitesApi.kt", "ContactRequestsApi.kt", "ContactRequest.kt",
                 // People's rows (proven only), the unproven ones apart, the groups' inbox and its hubs, and the guard
-                "ContactsViewModel.kt", "ContactRequestsViewModel.kt", "ContactRequestsSection.kt", "UnprovenInviter.kt",
+                "ContactsViewModel.kt", "ContactRequestsViewModel.kt", "ContactRequestsSection.kt", "UnprovenInviter.kt", "StrangersWords.kt",
                 "InvitationsViewModel.kt", "InvitesSupport.kt", "InvitesScreens.kt", "HouseholdsScreen.kt", "CommunitiesScreens.kt", "ChatsScreen.kt",
                 "ContactOpens.kt", "CIRISApp.kt",
             ),

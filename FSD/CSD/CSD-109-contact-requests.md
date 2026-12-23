@@ -90,9 +90,9 @@ says the same before anything is signed, and are answered by
 `POST /v1/self/invites/{proposal_id}/accept` and `/decline`: never by `POST /v1/chat`, which
 names the person. It stops nothing else: a request to the real person goes out while one waits in
 their name, and leaves it as it is, because a stranger must not be able to keep two people apart
-and a node that says `inviter_proven` accepts only a proven invitation by itself. A claim that is a
-key is looked up by the key alone; any other is a stranger's words, matched to nobody and shown as
-plain text on one line, at most 60 characters, without control or direction characters. Once
+and a node that says `inviter_proven` accepts only a proven invitation by itself. `claims_to_be` is
+always a key, looked up by the key alone: this person's own name for whoever has it, and no name
+for any other value. Once
 the node proves it, it leaves this section and is on the contact's row. A group's invitation is
 CSD-106's inbox, in the same words. `UnprovenInviteTest` holds every reader of an invitation to
 this and fails when a new file starts to read one.

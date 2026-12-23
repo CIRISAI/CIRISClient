@@ -1321,6 +1321,7 @@
     "final_genesis_usb_label": "USB key folder (holds {file})",
     "final_genesis_waiting_node": "Waiting for CIRIS on this device to start ({seconds} s)…",
     "invites_inbox_title": "Invitations",
+    "invites_group_called": "The group's name, as they wrote it: {group}",
     "invites_row_from": "{who} invited you as {role}",
     "invites_row_from_norole": "{who} invited you",
     "invites_until": "Until {date}",
