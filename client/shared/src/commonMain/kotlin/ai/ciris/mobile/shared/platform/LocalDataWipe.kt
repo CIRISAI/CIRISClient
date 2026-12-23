@@ -53,8 +53,8 @@ internal interface HomeEntries {
     /** The names in the home, links that lead nowhere included. Null when it cannot be listed. */
     fun names(): List<String>?
     fun homeExists(): Boolean
-    /** [name] itself is an ordinary file: not a link, not a folder. */
-    fun isPlainFile(name: String): Boolean
+    /** Is [name] itself an ordinary file? False only for a link or a folder; null when the platform cannot say. */
+    fun isPlainFile(name: String): Boolean?
     /** Delete [name] and what is in it, never what a link leads to. What stays is seen by [names]. */
     fun delete(name: String)
     fun deleteEmptyHome()
@@ -62,12 +62,13 @@ internal interface HomeEntries {
 
 /**
  * Erase a phone's CIRIS home around the [HALT_RECORDS], which are never touched, so a crash halfway cannot lose them.
- * A folder or a link with one of their names is not a record and goes. A home with no record is removed whole.
+ * A folder or a link with one of their names is not a record and goes; one that cannot be read is kept as a record,
+ * because losing a halt cannot be undone. A home with no record is removed whole.
  * True when nothing else is left.
  */
 internal fun eraseHome(home: HomeEntries): Boolean {
     if (!home.homeExists()) return true
-    fun others(): List<String>? = home.names()?.filterNot { it in HALT_RECORDS && home.isPlainFile(it) }
+    fun others(): List<String>? = home.names()?.filterNot { it in HALT_RECORDS && home.isPlainFile(it) != false }
     others()?.forEach { runCatching { home.delete(it) } }
     if (home.names()?.isEmpty() == true) {
         home.deleteEmptyHome()

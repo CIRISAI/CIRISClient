@@ -27,7 +27,7 @@ class EraseHomeKeepsHaltRecordsTest {
         val deleted = mutableListOf<String>()
         override fun names() = home.list()?.toList()
         override fun homeExists() = home.exists()
-        override fun isPlainFile(name: String) = Files.isRegularFile(File(home, name).toPath(), NOFOLLOW_LINKS)
+        override fun isPlainFile(name: String): Boolean? = Files.isRegularFile(File(home, name).toPath(), NOFOLLOW_LINKS)
         override fun delete(name: String) { deleted += name; deleteWithoutFollowing(File(home, name)) }
         override fun deleteEmptyHome() { home.delete() }
     }
@@ -93,6 +93,17 @@ class EraseHomeKeepsHaltRecordsTest {
             assertFalse(File(home, "identity").exists(), "one entry that will not go does not stop the rest")
             assertEquals(halted, halt.exists())
         }
+    }
+
+    @Test
+    fun aRecordThePlatformCannotReadIsKeptAndIsNotAFailedErase() {
+        populate(); halt.writeText("{}")
+        val asked = mutableListOf<String>()
+        val h = object : Jvm() { override fun isPlainFile(name: String): Boolean? { asked += name; return null } }
+        assertTrue(eraseHome(h))
+        assertEquals(listOf(halt.name), home.list()!!.toList(), "in doubt it stays, and the rest still goes")
+        assertFalse(halt.name in h.deleted)
+        assertEquals(setOf(halt.name), asked.toSet(), "doubt keeps nothing that is not named as a record")
     }
 
     @Test

@@ -92,8 +92,14 @@ private fun deleteWithoutFollowing(f: File): Boolean {
 private class AndroidHome(private val home: File) : HomeEntries {
     override fun names(): List<String>? = home.list()?.toList()
     override fun homeExists(): Boolean = home.exists()
-    override fun isPlainFile(name: String): Boolean =
-        runCatching { OsConstants.S_ISREG(Os.lstat(File(home, name).path).st_mode) }.getOrDefault(false)
+    override fun isPlainFile(name: String): Boolean? =
+        runCatching { Os.lstat(File(home, name).path).st_mode }.getOrNull()?.let { mode ->
+            when {
+                OsConstants.S_ISREG(mode) -> true
+                OsConstants.S_ISLNK(mode) || OsConstants.S_ISDIR(mode) -> false
+                else -> null
+            }
+        }
     override fun delete(name: String) { deleteWithoutFollowing(File(home, name)) }
     override fun deleteEmptyHome() { home.delete() }
 }

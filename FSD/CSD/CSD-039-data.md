@@ -184,7 +184,7 @@ CIRIS home, `HUMANITY_ACCORD_HALT` and `HUMANITY_ACCORD_RELEASES.jsonl`
 from the sign-in screen: "Yes keep it, it should re-populate anyway from the mesh
 but still". A phone deletes around them and never copies them out and back; only
 an ordinary file with one of the names is a record, so a folder or a link with
-that name goes. They are not a failed erase, and anything else left is
+that name goes; one the phone cannot read is kept as a record. They are not a failed erase, and anything else left is
 (`eraseHome`, `EraseHomeKeepsHaltRecordsTest`). Nobody is told that they stay,
 except on a device with a halt in force, where the sign-in screen's confirm says
 that the AI assistants on it are paused (CSD-081).

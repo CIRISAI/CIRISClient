@@ -7,7 +7,9 @@ import platform.CoreFoundation.kCFAllocatorDefault
 import platform.Foundation.CFBridgingRetain
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileType
+import platform.Foundation.NSFileTypeDirectory
 import platform.Foundation.NSFileTypeRegular
+import platform.Foundation.NSFileTypeSymbolicLink
 import platform.Foundation.NSHomeDirectory
 import platform.Foundation.NSUserDefaults
 import platform.Security.SecItemDelete
@@ -23,8 +25,12 @@ private class IosHome(private val path: String) : HomeEntries {
     override fun names(): List<String>? = fm.contentsOfDirectoryAtPath(path, null)?.map { it.toString() }
     override fun homeExists(): Boolean = fm.fileExistsAtPath(path)
     // The item's own attributes: neither this nor removeItemAtPath follows a link.
-    override fun isPlainFile(name: String): Boolean =
-        fm.attributesOfItemAtPath("$path/$name", null)?.get(NSFileType) == NSFileTypeRegular
+    override fun isPlainFile(name: String): Boolean? =
+        when (fm.attributesOfItemAtPath("$path/$name", null)?.get(NSFileType)) {
+            NSFileTypeRegular -> true
+            NSFileTypeSymbolicLink, NSFileTypeDirectory -> false
+            else -> null
+        }
     override fun delete(name: String) { fm.removeItemAtPath("$path/$name", null) }
     override fun deleteEmptyHome() { fm.removeItemAtPath(path, null) }
 }
