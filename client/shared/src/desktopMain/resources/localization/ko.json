@@ -4268,7 +4268,7 @@
     "setup_step_anchor_hide_digest": "전체 다이제스트 숨기기",
     "setup_step_anchor_done": "이 AI 어시스턴트의 신원은 서명된 템플릿 {template}에 고정되어 있습니다.",
     "setup_step_anchor_done_plain": "이 AI 어시스턴트의 신원은 서명된 템플릿에 고정되어 있습니다.",
-    "setup_alias_held_not_active": "이 기기는 이미 그 이름의 키를 보유하고 있지만, 이 기기가 서명에 사용하는 키는 아닙니다. 아무것도 확정되지 않았습니다. 다른 이름을 선택하세요.",
+    "setup_alias_held_not_active": "이 이름은 이전에 이 기기에서 사용되었으며, 그때의 CIRIS ID로는 돌아갈 수 없습니다. 다른 이름을 선택하세요.",
     "setup_alias_held_wrong_kind": "이 기기는 이미 그 이름의 키를 보유하고 있지만, 사용자가 선택한 것과 다른 종류의 키입니다. 아무것도 확정되지 않았습니다. 다른 이름을 선택하세요.",
     "setup_alias_held_unverified": "이 기기는 이미 그 이름의 키를 보유하고 있으며, 어떤 키인지에 대한 응답이 없어 이 앱은 사용자가 선택한 키인지 확인할 수 없습니다. 아무것도 확정되지 않았습니다. 다른 이름을 선택하세요.",
     "setup_step_anchor_refused": "이 AI 어시스턴트의 신원은 서명된 템플릿에 고정되어 있지 않습니다. AI 어시스턴트가 승인을 거부했습니다.",

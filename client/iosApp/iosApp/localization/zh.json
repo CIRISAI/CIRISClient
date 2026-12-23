@@ -1859,7 +1859,7 @@
     "setup_step_anchor_hide_digest": "隐藏完整摘要",
     "setup_step_anchor_done": "此 AI 助手的身份已锚定于其签名模板：{template}。",
     "setup_step_anchor_done_plain": "此 AI 助手的身份已锚定于其签名模板。",
-    "setup_alias_held_not_active": "本机已持有同名密钥，但并非本机用于签名的密钥。未认领任何内容。请选择其他标签。",
+    "setup_alias_held_not_active": "此名称曾在本设备上使用过，本设备无法恢复到当时的 CIRIS ID。请选择其他名称。",
     "setup_alias_held_wrong_kind": "本机已持有同名密钥，但其类型与您所选择的密钥不同。未认领任何内容。请选择其他标签。",
     "setup_alias_held_unverified": "本机已持有同名密钥，但没有收到说明具体是哪个密钥的回应，因此本应用无法确认它就是您所选择的密钥。未认领任何内容。请选择其他标签。",
     "setup_step_anchor_refused": "此 AI 助手的身份未锚定于其签名模板。AI 助手拒绝了该批准。",

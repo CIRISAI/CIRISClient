@@ -4056,7 +4056,7 @@
     "setup_step_anchor_hide_digest": "Ficha muhtasari kamili",
     "setup_step_anchor_done": "Utambulisho wa msaidizi wa AI huyu umetiwa nanga kwenye kiolezo chake kilichotiwa saini: {template}.",
     "setup_step_anchor_done_plain": "Utambulisho wa msaidizi wa AI huyu umetiwa nanga kwenye kiolezo chake kilichotiwa saini.",
-    "setup_alias_held_not_active": "Kifaa hiki tayari kina ufunguo wenye jina hilo, lakini si ufunguo ambao kifaa hiki hutia saini nao. Hakuna kilichodaiwa. Chagua jina lingine.",
+    "setup_alias_held_not_active": "Jina hili lilitumika awali kwenye kifaa hiki, na CIRIS ID ambayo hakiwezi kuirudia. Chagua jina lingine.",
     "setup_alias_held_wrong_kind": "Kifaa hiki tayari kina ufunguo wenye jina hilo, lakini ni aina tofauti ya ufunguo kuliko uliouchagua. Hakuna kilichodaiwa. Chagua jina lingine.",
     "setup_alias_held_unverified": "Kifaa hiki tayari kina ufunguo wenye jina hilo, na hakuna jibu lililosema ni ufunguo gani, kwa hivyo programu hii haiwezi kuthibitisha kuwa ndio uliochagua. Hakuna kilichodaiwa. Chagua jina lingine.",
     "setup_step_anchor_refused": "Utambulisho wa msaidizi huyu wa AI haujatiwa nanga kwenye kiolezo chake kilichotiwa saini. Msaidizi wa AI alikataa idhini.",

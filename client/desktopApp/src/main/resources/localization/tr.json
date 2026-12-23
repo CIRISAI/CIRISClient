@@ -2167,7 +2167,7 @@
     "setup_step_anchor_hide_digest": "Tam özeti gizle",
     "setup_step_anchor_done": "Bu yapay zeka asistanının kimliği, imzalı şablonuna sabitlendi: {template}.",
     "setup_step_anchor_done_plain": "Bu yapay zeka asistanının kimliği imzalı şablonuna sabitlendi.",
-    "setup_alias_held_not_active": "Bu cihaz bu adla bir anahtarı zaten tutuyor, ancak bu, cihazın imzaladığı anahtar değil. Hiçbir şey talep edilmedi. Başka bir etiket seçin.",
+    "setup_alias_held_not_active": "Bu ad bu cihazda daha önce, geri dönemeyeceği bir CIRIS ID ile kullanıldı. Başka bir ad seçin.",
     "setup_alias_held_wrong_kind": "Bu cihaz bu adla bir anahtarı zaten tutuyor, ancak bu, seçtiğinizden farklı türde bir anahtar. Hiçbir şey talep edilmedi. Başka bir etiket seçin.",
     "setup_alias_held_unverified": "Bu cihaz bu adla bir anahtarı zaten tutuyor ve hangi anahtar olduğuna dair bir yanıt gelmedi, bu yüzden bu uygulama onun seçtiğiniz anahtar olduğunu doğrulayamıyor. Hiçbir şey talep edilmedi. Başka bir etiket seçin.",
     "setup_step_anchor_refused": "Bu yapay zeka asistanının kimliği imzalı şablonuna sabitlenmedi. Yapay zeka asistanı onayı reddetti.",

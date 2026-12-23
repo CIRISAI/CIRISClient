@@ -4209,7 +4209,7 @@
     "setup_step_anchor_hide_digest": "Masquer le condensé complet",
     "setup_step_anchor_done": "L'identité de cet assistant IA est ancrée à son modèle signé : {template}.",
     "setup_step_anchor_done_plain": "L'identité de cet assistant IA est ancrée à son modèle signé.",
-    "setup_alias_held_not_active": "Cet appareil d'origine détient déjà une clé portant ce nom, mais ce n'est pas la clé avec laquelle il signe. Rien n'a été revendiqué. Choisissez un autre nom.",
+    "setup_alias_held_not_active": "Ce nom a déjà été utilisé sur cet appareil, avec un CIRIS ID auquel il ne peut pas revenir. Choisissez un autre nom.",
     "setup_alias_held_wrong_kind": "Cet appareil d'origine détient déjà une clé portant ce nom, mais c'est un type de clé différent de celui que vous avez choisi. Rien n'a été revendiqué. Choisissez un autre nom.",
     "setup_alias_held_unverified": "Cet appareil d'origine détient déjà une clé portant ce nom, et aucune réponse n'a indiqué de quelle clé il s'agit, cette application ne peut donc pas confirmer qu'il s'agit de celle que vous avez choisie. Rien n'a été revendiqué. Choisissez un autre nom.",
     "setup_step_anchor_refused": "L'identité de cet assistant IA n'est pas ancrée à son modèle signé. L'assistant IA a refusé l'approbation.",

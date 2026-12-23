@@ -3599,7 +3599,7 @@
     "setup_step_anchor_hide_digest": "Ocultar o resumo completo",
     "setup_step_anchor_done": "A identidade deste assistente de IA está ancorada ao seu modelo assinado: {template}.",
     "setup_step_anchor_done_plain": "A identidade deste assistente de IA está ancorada ao seu modelo assinado.",
-    "setup_alias_held_not_active": "Esta home já possui uma chave com esse nome, mas não é a chave com a qual esta home assina. Nada foi reivindicado. Escolha outro rótulo.",
+    "setup_alias_held_not_active": "Este nome já foi usado neste dispositivo, com um CIRIS ID ao qual ele não pode voltar. Escolha outro nome.",
     "setup_alias_held_wrong_kind": "Esta home já possui uma chave com esse nome, mas é um tipo de chave diferente daquele que você escolheu. Nada foi reivindicado. Escolha outro rótulo.",
     "setup_alias_held_unverified": "Esta home já possui uma chave com esse nome, e nenhuma resposta indicou qual chave é, portanto este app não pode confirmar se é a que você escolheu. Nada foi reivindicado. Escolha outro rótulo.",
     "setup_step_anchor_refused": "A identidade deste assistente de IA não está ancorada ao seu modelo assinado. O assistente de IA recusou a aprovação.",
