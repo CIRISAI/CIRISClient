@@ -49,12 +49,14 @@ import kotlin.test.assertTrue
 class ClaimRefusalWireTest {
 
     private var savedNodeUrl = CIRISApiClient.LOCAL_NODE_URL
+    private var savedWords = LocalizationHelper.getManager()
     private val viewModels = mutableListOf<ViewModel>()
     private val servers = mutableListOf<HttpServer>()
 
     @BeforeTest fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
         savedNodeUrl = CIRISApiClient.LOCAL_NODE_URL
+        savedWords = LocalizationHelper.getManager()
         LocalizationHelper.setManager(FirstRunKit.english)
     }
 
@@ -62,6 +64,7 @@ class ClaimRefusalWireTest {
         stopViewModels(viewModels)
         servers.forEach { it.stop(0) }
         CIRISApiClient.setLocalNodeUrl(savedNodeUrl)
+        LocalizationHelper.setManager(savedWords)
         Dispatchers.resetMain()
     }
 

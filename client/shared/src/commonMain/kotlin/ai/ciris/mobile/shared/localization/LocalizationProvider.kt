@@ -123,7 +123,8 @@ fun isLocalizationLoading(): Boolean {
 object LocalizationHelper {
     private var manager: LocalizationManager? = null
 
-    fun setManager(localizationManager: LocalizationManager) {
+    /** The app sets it once; a test that sets one puts back what was there, null included. */
+    fun setManager(localizationManager: LocalizationManager?) {
         manager = localizationManager
     }
 
