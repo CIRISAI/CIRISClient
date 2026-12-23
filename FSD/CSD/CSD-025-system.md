@@ -376,8 +376,9 @@ acts:
   # cycle asks the health and the node's state, and with an AI assistant its two reads).
   - {id: entry, present: "mode = node and health = idle", effect: [{ask: node_state}, {ask: health}]}
   - {id: entry_agent, present: "mode = agent and health = idle", effect: [{ask: node_state}, {ask: health}, {ask: telemetry}, {ask: channels}]}
-  # Not a press: every 5 s while the screen is drawn (REFRESH_INTERVAL_MS) the health and the AI assistant's reads are
-  # asked again, and the node's state every third time (NODE_STATE_EVERY_N_POLLS).
+  # Not a press: while the screen is drawn, 5 s after the last answers (REFRESH_INTERVAL_MS) the health and the AI
+  # assistant's reads are asked again, and the node's state every third time (NODE_STATE_EVERY_N_POLLS). None is asked
+  # while its last one is out, and slow answers lengthen the wait (`PollPace`, CIRISClient#647).
   - {id: poll_state, present: "node_state in [ok, failed]", effect: [{ask: node_state}]}
   - {id: poll, present: "mode = node and health in [ok, failed]", effect: [{ask: health}]}
   - {id: poll_agent, present: "mode = agent and health in [ok, failed] and telemetry in [ok, failed] and channels in [ok, failed]", effect: [{ask: health}, {ask: telemetry}, {ask: channels}]}
@@ -516,13 +517,13 @@ entry in the same commit.
   card: 'the timed reads are `ask`s, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled each block is loading on every timed read'
   code: 'startPolling asks the health and the AI assistant''s reads every REFRESH_INTERVAL_MS (5 s) and the node''s state every NODE_STATE_EVERY_N_POLLS-th time, and keeps the last answer drawn while a read is out; the answer replaces it. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005, CSD-016 and CSD-084 have it)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SystemViewModel.kt
-  open_while: 'delay\(REFRESH_INTERVAL_MS\)'
+  open_while: 'pace\.pause\(REFRESH_INTERVAL_MS\)'
   blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
 - id: answer-outlives-visit
   card: 'each time the screen opens it has asked nothing yet, and draws no reading, health or agent half until this visit''s reads answer (each read idle, then pending)'
   code: 'the view model is the app''s (CIRISApp.kt, `viewModel { SystemViewModel(apiClient) }`), and leaving the screen only stops the poll, so the screen opening again draws the last visit''s reading, health and agent half as the answer until this visit''s reads land'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SystemViewModel.kt
-  open_while: 'pollingStarted = true\s*logInfo\(method, "Starting auto-refresh polling[^\n]*\n\s*// Fetch initial data\s*loadSystemData\(\)'
+  open_while: 'pollingStarted = true\s*logInfo\(method, "Starting auto-refresh polling[^\n]*\n\s*// Fetch initial data\s*val firstData = loadSystemData\(\)'
 - id: health-failure-drawn-as-a-word
   card: 'a health read that failed is the health block''s error state, and no verdict is drawn for it'
   code: 'SystemOverviewCard draws "UNKNOWN", in English in every language, in the place of the verdict when it has none'

@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.platform.PythonRuntime
 import ai.ciris.mobile.shared.platform.SecureStorage
 import androidx.lifecycle.ViewModel
@@ -126,9 +127,10 @@ class ServerConnectionViewModel(
 
         logInfo("startPolling", "Starting connection status polling")
         pollingJob = viewModelScope.launch {
+            val pace = PollPace()
             while (isActive) {
                 checkConnectionStatus()
-                delay(POLL_INTERVAL_MS)
+                pace.pause(POLL_INTERVAL_MS)
             }
         }
     }

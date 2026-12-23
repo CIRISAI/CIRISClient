@@ -240,8 +240,12 @@ class CIRISApiClient internal constructor(
      */
     val sessionGate = ai.ciris.mobile.shared.auth.SessionGate().also { it.sessionIs(this.accessToken) }
 
-    /** [SessionRetry] for this client: its gate, and the node its sessions come from. */
+    /** The list reads that are open, shared by whoever asks for the same list meanwhile (CIRISClient#647). */
+    internal val openReads = OpenReads()
+
+    /** [SessionRetry] for this client: its gate, and the node its sessions come from. [OpenReadsWrites] goes with it. */
     private fun HttpClientConfig<*>.installSessionRetry() {
+        install(OpenReadsWrites) { reads = openReads }
         install(SessionRetry) {
             gate = sessionGate
             node = { this@CIRISApiClient.baseUrl }
@@ -326,6 +330,7 @@ class CIRISApiClient internal constructor(
         if (base != baseUrl) {
             agentVerifyStatusAbsent = false
             agentConfigAbsent = false
+            openReads.boundary()
         }
         baseUrl = base
         // Recreate all SDK API instances with the new URL
@@ -815,6 +820,7 @@ class CIRISApiClient internal constructor(
     override fun setAccessToken(token: String) {
         val method = "setAccessToken"
         logInfo(method, "Setting access token: ${maskToken(token)}, length=${token.length}")
+        if (token != accessToken) openReads.boundary()
         accessToken = token
         sessionPinnedTo = null
         sessionGate.sessionIs(token)
@@ -845,6 +851,7 @@ class CIRISApiClient internal constructor(
     fun clearAccessToken() {
         val method = "clearAccessToken"
         logInfo(method, "Clearing in-memory access token")
+        openReads.boundary()
         accessToken = null
         sessionPinnedTo = null
         sessionGate.sessionIs(null)
@@ -2012,8 +2019,13 @@ class CIRISApiClient internal constructor(
      * Hits ``GET /v1/contacts`` on the LOCAL NODE. The set is persist's
      * revocation-FOLDED consent peer set, so a withdrawn grant is already gone
      * and "un-contacting" needs no second call.
+     *
+     * Callers that ask while a request for it is open share that request ([OpenReads]).
      */
-    suspend fun listContacts(nodeUrl: String = LOCAL_NODE_URL): ContactListResponse {
+    suspend fun listContacts(nodeUrl: String = LOCAL_NODE_URL): ContactListResponse =
+        openReads.join("GET /v1/contacts", nodeUrl, accessToken) { readContacts(nodeUrl) }
+
+    private suspend fun readContacts(nodeUrl: String): ContactListResponse {
         // THE NODE URL, NOT baseUrl (CSD-005). `/v1/contacts` is the node's;
         // read at `$baseUrl` it was charged to the agent front door by the
         // route gate and, on a with-AI install, asked of the agent
@@ -2510,7 +2522,9 @@ class CIRISApiClient internal constructor(
             val rooms = mutableListOf<ai.ciris.mobile.shared.models.federation.CommunityRoom>()
             var after: String? = null
             for (page in 0 until LIVE_CALL_PAGES) {
-                val list = listCommunities(nodeUrl, after)
+                // Its own request: this read is asked because the ring stream said something, and one opened
+                // before that would not have it.
+                val list = readCommunities(nodeUrl, after)
                 rooms += list.communities
                 after = list.resume ?: break
             }
@@ -17626,11 +17640,17 @@ class CIRISApiClient internal constructor(
     // (CIRISAgent#1213). Refusals are thrown as [NodeRefusal] with the id
     // intact; a bare 404 with no id is the route missing on this node.
 
-    /** `GET {nodeUrl}/v1/communities` — every room the caller is ACTIVE in, pair rooms included. */
+    /**
+     * `GET {nodeUrl}/v1/communities` — every room the caller is ACTIVE in, pair rooms included.
+     * Callers that ask while a request for it is open share that request ([OpenReads]).
+     */
     suspend fun listCommunities(
         nodeUrl: String = LOCAL_NODE_URL,
-        after: String? = null,
-    ): ai.ciris.mobile.shared.models.federation.CommunityRoomList {
+    ): ai.ciris.mobile.shared.models.federation.CommunityRoomList =
+        openReads.join("GET /v1/communities", nodeUrl, accessToken) { readCommunities(nodeUrl, after = null) }
+
+    /** One page of the room list, on a request of its own. */
+    private suspend fun readCommunities(nodeUrl: String, after: String?): ai.ciris.mobile.shared.models.federation.CommunityRoomList {
         val method = "listCommunities"
         val url = "$nodeUrl/v1/communities" + (after?.let { "?after=${it.encodeURLParameter()}" } ?: "")
         logInfo(method, "GET $url")

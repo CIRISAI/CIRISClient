@@ -621,7 +621,7 @@ instances:
 
 ```yaml csd:acts
 acts:
-  # The list asks by itself when it opens (`LaunchedEffect`) and again every 10 s while it is on
+  # The list asks by itself when it opens (`LaunchedEffect`) and again 10 s after its last answer while it is on
   # screen (`ChatsViewModel.poll`, People's interval); the Kotlin also offers the press. The model writes all three as
   # this press. NOTE: the model's `ask` drops the old answer, so as modelled a read empties the list; the quiet 10 s
   # read keeps the rows, and one that fails changes nothing (gap `poll-keeps-answer`; a model limit, CSD5 section 6,
@@ -833,7 +833,10 @@ and a failure are three states; picking a person with a chat returns it and
 sends nothing, one without opens the sheet, and neither happens before the
 rooms read answered; the confirm sends `POST /v1/chat` once, a refusal stays on
 the list, and no answer reads the rooms again; the quiet 10 s read brings a
-new chat and a failed one changes nothing. On a node: the journey
+new chat and a failed one changes nothing. A quiet read waits for the last one's
+answers, a slow answer lengthens the wait to as long as it took, up to 30 s, and
+a read this list and another screen ask for meanwhile is one request
+(CIRISClient#647, `SlowNodeReadsTest`). On a node: the journey
 `chat_with_person_destinations`, run on a desktop against ciris-server v0.7.2
 on 2026-12-19 (9 of 9 steps; `docs/ux-baseline/predicted.md`).
 Not built: the count beside Waiting for you.
@@ -877,9 +880,9 @@ the circle alone, because the row's title is the group's name. Both are proposed
   open_while: '_confirming\.value = InviteAnswerAsk\(invite, accept\)'
 - id: poll-keeps-answer
   card: 'a re-read is pending until the node answers, and each read is drawn in its own state while it is (CSD/5 L3)'
-  code: 'the list reads itself again every 10 s with the rows kept while the read is out, and a quiet read that fails changes nothing: a list that went stale says so only at the next read the person asks for'
+  code: 'the list reads itself again 10 s after its last answer with the rows kept while the read is out, and a quiet read that fails changes nothing: a list that went stale says so only at the next read the person asks for'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ChatsViewModel.kt
-  open_while: 'private fun <T> quiet\('
+  open_while: 'private suspend fun <T> quiet\('
 - id: chats-waiting-above
   card: 'Waiting for you above the list: invitations, contact requests and devices asking to join, each with its pill, a count only when every read answered'
   code: 'not built. The community inbox (CSD-106) is drawn at the top of the list with Accept and Decline on the row, every room''s invitations. No section, no pills, no count; an invitation to a two-person chat (answered on People, with the contact), an invitation to a household, contact requests and devices are not drawn here, and the list asks neither GET /v1/self/add-device nor a count'

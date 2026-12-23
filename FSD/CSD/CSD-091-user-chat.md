@@ -215,7 +215,7 @@ populated: {tag: chat_transcript, renders: "the LazyColumn, oldest first, scroll
 empty:     {tag: chat_empty, renders: "for a pair: 'No messages yet. What you send here is a signed attestation in this two-person community…'; for a room of more than two: '…to everyone on this room's roster — its members can read it, and nobody else.' Rendered ONLY when no refusal is up, so an unstarted conversation and a refused read are two observations"}
 loading:   {tag: chat_loading, renders: "a bare progress affordance; `transcriptLoaded` tells 'empty' from 'not asked yet'"}
 error:     {tag: chat_refusal, renders: "the node's typed `reason_id`, localized, in an error container above the transcript, with the node's English detail beneath it, and NO `chat_empty` under it. `chat.not_a_contact`, `chat.not_a_member` and `chat.message_too_large` each name a different next move and would otherwise all be red text. `chat.not_a_member` is 0.7.7: pending (CIRISServer): until a node sends it, the node's own detail is drawn under the generic line. There is no `chat.empty_message` here: the composer never sends an empty message (Send is disabled on a blank draft with nothing attached, and `send()` returns without asking the node)"}
-waiting:   {tag: chat_pair_waiting, renders: "a pair room between its two steps (0.5.218): who it waits on and what happens next, as a StateBlock (the HOLD glyph; SYNC while joining), never `chat_empty` and never `chat_refusal`. No composer, no retry button — every waiting phase clears when the OTHER side's row arrives — and the screen asks the node again every 15 s (`recheck`, POST /v1/chat, idempotent); the top bar's refresh asks now"}
+waiting:   {tag: chat_pair_waiting, renders: "a pair room between its two steps (0.5.218): who it waits on and what happens next, as a StateBlock (the HOLD glyph; SYNC while joining), never `chat_empty` and never `chat_refusal`. No composer, no retry button — every waiting phase clears when the OTHER side's row arrives — and the screen asks the node again 15 s after its last answer (`recheck`, POST /v1/chat, idempotent); the top bar's refresh asks now"}
 ```
 
 **`error` swallows a state that is not an error.** Sending into a room whose
@@ -294,15 +294,17 @@ are what the gate reads, and §5 has its lines):
 2. **Replace stays under the fence on its own.** Withdraw and Recant, which the
    draft once held here too, are one step in the screen and gated below.
 3. **The open room reads itself again (Eric, 2026-12-06: it is "supposed to refresh
-   itself").** While an open room is on screen, every 5 s the transcript is read again
+   itself").** While an open room is on screen, 5 s after the last answer the transcript is read again
    (`GET /v1/chat/{community_id}/messages`), and, when its messages changed, the room's
    files. Nothing is drawn for the read: no spinner, and the transcript stays. The
    answer is shown only if the same room is still open and it differs from what is
    shown. A quiet read that fails or is refused draws nothing and keeps the transcript;
    it is logged. It stands back while the room's own read, a send, an edit or a
-   withdraw is out, and one runs at a time. Refresh remains, and is still where a
-   failed read is reported. A pair room that is still joining keeps its own 15 s
-   recheck. The same screen serves a community room (CSD-110).
+   withdraw is out, and one runs at a time; a slow answer lengthens the wait to as long
+   as it took, up to 30 s, and an answer from before a message was sent is dropped for
+   the read after it (CIRISClient#647). Refresh remains, and is still where a
+   failed read is reported. A pair room that is still joining keeps its own
+   recheck, 15 s after the last one answered. The same screen serves a community room (CSD-110).
 4. **Send and Refresh now draw their reasons** (`txt_chat_send_reason`,
    `txt_chat_refresh_reason`, from `mobile.chat_send_reason_empty` and
    `mobile.chat_refresh_reason_loading`). The edit's Send reason
@@ -603,7 +605,7 @@ acts:
   # overlays list it under `auto:`.
   - {id: load, present: "room = idle", effect: [{ask: room}]}
   - {id: refresh, enabled: "room != pending", reason: mobile.chat_refresh_reason_loading, effect: [{ask: room}]}
-  # The open room reads itself again every 5 s while it is on screen (Eric, 2026-12-06). It is not a
+  # The open room reads itself again 5 s after its last answer while it is on screen (Eric, 2026-12-06). It is not a
   # control and no tag is drawn for it. NOTE: the model's `ask` drops the old answer, so as modelled a
   # read empties the transcript. The code keeps it across the quiet read, and a quiet read that fails
   # or is refused draws nothing (gap `poll-keeps-answer`; a model limit, CSD5 §6, as CSD-094 has it).
@@ -744,7 +746,7 @@ below.
   `membership.invitee_has_no_binding_key`), and the screen draws the bundle's
   sentence for that id in a notice above the room (`state_chat_invite_not_sent`). A
   send does not clear the notice. While it stands the screen asks `POST /v1/chat`
-  again every 15 seconds, because the open is what sends the invitation, and the
+  again 15 seconds after its last answer, because the open is what sends the invitation, and the
   notice goes when an answer comes back without the member. One thing is not
   done: the "Waiting for them" block would still be drawn under the notice for an
   `invited` answer (the gap `invite-refused-still-waiting`). `already_member` is read

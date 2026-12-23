@@ -9,6 +9,7 @@ import ai.ciris.mobile.shared.api.CreditStatusData
 import ai.ciris.mobile.shared.auth.BillingCredentialRefreshOutcome
 import ai.ciris.mobile.shared.auth.TokenManager
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.ui.screens.CreditProduct
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -353,6 +354,7 @@ class BillingViewModel(
         balancePollingJob?.cancel()
         balancePollingJob = viewModelScope.launch {
             var pollCount = 0
+            val pace = PollPace()
             while (isActive) {
                 pollCount++
                 try {
@@ -363,7 +365,7 @@ class BillingViewModel(
                 } catch (e: Exception) {
                     logWarn(method, "Balance poll failed: ${e.message}")
                 }
-                delay(BALANCE_POLL_INTERVAL_MS)
+                pace.pause(BALANCE_POLL_INTERVAL_MS)
             }
         }
     }

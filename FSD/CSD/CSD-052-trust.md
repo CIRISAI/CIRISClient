@@ -486,7 +486,7 @@ entry in the same commit.
   card: 'the 5 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the page is the loading card on every timed read'
   code: 'with an AI assistant attached the page asks every 5 s and keeps the last answer drawn while the read is out; the answer replaces it, so a timed read that fails draws the error card and one that succeeds the page again, and Refresh stays enabled while a timed read is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-016 has it)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TrustPage.kt
-  open_while: 'kotlinx\.coroutines\.delay\(5000\)'
+  open_while: 'pace\.pause\(5000\)'
   blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
 - id: refresh-reason
   card: 'Refresh, disabled while the read is out, says why (mobile.state_loading)'

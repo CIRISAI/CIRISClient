@@ -308,7 +308,7 @@ entry in the same commit.
   card: 'the 10 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the list goes and the block is loading on every timed read'
   code: 'startPolling asks every POLL_INTERVAL_MS (10 s) and keeps the last list, or the last failure, drawn while the read is out; the answer replaces it, so a timed read that fails draws the error block and one that succeeds draws the list again, and Refresh stays enabled while a timed read is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005 and CSD-084 have it)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServicesViewModel.kt
-  open_while: 'delay\(POLL_INTERVAL_MS\)'
+  open_while: 'pace\.pause\(POLL_INTERVAL_MS\)'
   blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
 - id: answer-outlives-visit
   card: 'each time the screen opens it has asked nothing yet, and draws no list and no failure until the read of this visit answers (`services = idle`, then `pending`)'

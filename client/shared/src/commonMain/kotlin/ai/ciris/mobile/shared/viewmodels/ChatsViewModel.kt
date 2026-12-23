@@ -11,9 +11,11 @@ import ai.ciris.mobile.shared.ui.nav.CohortScope
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 
 /**
@@ -215,6 +217,17 @@ class ChatsViewModel(
     /** Advanced by [clearSessionState]; an answer for an earlier session is dropped. */
     private var epoch = 0L
 
+    /** How many times each read was asked for by the person: an answer to an ask before the newest is dropped (CIRISClient#647). */
+    private val asks = mutableMapOf<Any, Long>()
+    private fun asked(into: Any): Long = asks[into] ?: 0L
+    private fun askedAgain(into: Any): Long = (asked(into) + 1).also { asks[into] = it }
+
+    /** The quiet read that is out ([poll]). */
+    private var polling: Job? = null
+
+    /** The names read [refresh] has out. */
+    private var naming: Job? = null
+
     private val _rooms = MutableStateFlow<ChatsRead<List<CommunityRoom>>>(ChatsRead.NotAsked)
     val rooms: StateFlow<ChatsRead<List<CommunityRoom>>> = _rooms.asStateFlow()
 
@@ -256,51 +269,62 @@ class ChatsViewModel(
         ask(_notes) { api.notes() }
         if (hasAgent()) ask(_agent) { api.agentHistory() } else _agent.value = ChatsRead.NotAsked
         val at = epoch
-        viewModelScope.launch {
+        val turn = askedAgain(_names)
+        naming = viewModelScope.launch {
             val list = try { api.contacts() } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 PlatformLogger.i(log, "[contacts] names unavailable: ${e.message}")
                 return@launch
             }
-            if (at == epoch) _names.value = list
+            if (at == epoch && turn == asked(_names)) _names.value = list
         }
     }
 
     private fun askRooms() = ask(_rooms, mountable = true) { api.rooms() }
 
     /**
-     * The list reading itself again while it is on screen (every [POLL_MS]; the node has no push for a new chat or
-     * a new name). A quiet read: the rows stay while it is out, its answer replaces them, and one that fails changes
-     * nothing, so a blip does not blank the list. A read the person asked for ([refresh]) is not overtaken.
+     * The list reading itself again while it is on screen ([POLL_MS] after the last quiet read answered; the node has
+     * no push for a new chat or a new name). A quiet read: the rows stay while it is out, its answer replaces them, and
+     * one that fails changes nothing, so a blip does not blank the list. A read the person asked for ([refresh]) is
+     * not overtaken. One at a time: while a quiet read is out this returns that one, and the caller waits for it.
      */
-    fun poll() {
-        quiet(_rooms) { api.rooms() }
-        quiet(_notes) { api.notes() }
-        if (hasAgent()) quiet(_agent) { api.agentHistory() }
-        val at = epoch
-        viewModelScope.launch {
-            val list = try { api.contacts() } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                return@launch
-            }
-            if (at == epoch) _names.value = list
-        }
+    fun poll(): Job {
+        polling?.takeIf { it.isActive }?.let { return it }
+        return viewModelScope.launch {
+            val at = epoch
+            val turn = asked(_names)
+            joinAll(
+                launch { quiet(_rooms) { api.rooms() } },
+                launch { quiet(_notes) { api.notes() } },
+                launch { if (hasAgent()) quiet(_agent) { api.agentHistory() } },
+                launch {
+                    // The names are asked for already: that answer is this tick's too.
+                    naming?.takeIf { it.isActive }?.let { it.join(); return@launch }
+                    val list = try { api.contacts() } catch (e: Exception) {
+                        if (e is CancellationException) throw e
+                        return@launch
+                    }
+                    if (at == epoch && turn == asked(_names)) _names.value = list
+                },
+            )
+        }.also { polling = it }
     }
 
-    private fun <T> quiet(into: MutableStateFlow<ChatsRead<T>>, read: suspend () -> T) {
+    private suspend fun <T> quiet(into: MutableStateFlow<ChatsRead<T>>, read: suspend () -> T) {
         val at = epoch
+        val turn = asked(into)
         if (into.value is ChatsRead.Loading || into.value is ChatsRead.NotAsked) return
-        viewModelScope.launch {
-            val value = try { read() } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                return@launch
-            }
-            if (at == epoch && into.value !is ChatsRead.Loading) into.value = ChatsRead.Ok(value)
+        val value = try { read() } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            return
         }
+        // Asked by the person since, even if already answered: that answer is the newer one.
+        if (at == epoch && turn == asked(into)) into.value = ChatsRead.Ok(value)
     }
 
     private fun <T> ask(into: MutableStateFlow<ChatsRead<T>>, mountable: Boolean = false, read: suspend () -> T) {
         val at = epoch
+        val turn = askedAgain(into)
         into.value = ChatsRead.Loading
         viewModelScope.launch {
             val next: ChatsRead<T> = try { ChatsRead.Ok(read()) } catch (e: Exception) {
@@ -308,7 +332,7 @@ class ChatsViewModel(
                 PlatformLogger.w(log, "[read] ${e.message}")
                 ChatsList.failure(e, mountable)
             }
-            if (at == epoch) into.value = next
+            if (at == epoch && turn == asked(into)) into.value = next
         }
     }
 
@@ -380,13 +404,14 @@ class ChatsViewModel(
     }
 
     companion object {
-        /** How often the list reads itself again while it is on screen: People's interval (CSD-005). */
+        /** How long after an answer the list reads itself again while it is on screen: People's interval (CSD-005). */
         const val POLL_MS = 10_000L
     }
 
     /** Sign-out: nothing of one session is drawn in the next. */
     fun clearSessionState() {
         epoch++
+        polling?.cancel()
         _rooms.value = ChatsRead.NotAsked
         _notes.value = ChatsRead.NotAsked
         _agent.value = ChatsRead.NotAsked

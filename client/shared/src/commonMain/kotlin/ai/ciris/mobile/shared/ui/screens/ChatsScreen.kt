@@ -133,9 +133,10 @@ fun ChatsScreen(
     LaunchedEffect(Unit) {
         viewModel.refresh(); founding.refresh()
         // The list reads itself again while it is on screen: a chat somebody else started appears without a press.
+        val pace = ai.ciris.mobile.shared.platform.PollPace()
         while (true) {
-            kotlinx.coroutines.delay(ChatsViewModel.POLL_MS)
-            viewModel.poll()
+            pace.pause(ChatsViewModel.POLL_MS)
+            viewModel.poll().join()
         }
     }
     // A group founded from here is a room of this list: read the rooms again once the node applied it.

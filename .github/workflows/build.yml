@@ -306,6 +306,13 @@ jobs:
         # to click them via the coordinate fallback.
         run: python3 client/tools/check_row_layout.py
 
+      - name: A repeating read waits for its own last answer
+        # HEURISTIC (a reading of the Kotlin). CIRISClient#647: a loop that launched its read and went on asked a
+        # slow node for the same list again while up to two requests for it were open. --self-test plants it first.
+        run: |
+          python3 client/tools/check_poll_overlap.py --self-test
+          python3 client/tools/check_poll_overlap.py
+
       - name: Every screen scrolls, on every branch, in a container the harness can drive
         # HEURISTIC (a reading of the Kotlin, not a layout). 0.6.15, Android: over an empty contact
         # list People drew the forced add card and the contact requests into a plain Column, and a
