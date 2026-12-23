@@ -39,6 +39,9 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
 
     companion object {
         private const val TAG = "PythonRuntimeService"
+
+        /** A call to main() that has not ended yet. The process's, not the service instance's: Python is the process's. */
+        private val startUnderWay = java.util.concurrent.atomic.AtomicBoolean(false)
         private const val CHANNEL_ID = "ciris_runtime_channel"
         private const val NOTIFICATION_ID = 1001
 
@@ -104,6 +107,13 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
         isRunning = true
         acquireMulticastLock()
 
+        // ONE START AT A TIME IN THIS PROCESS (CIRISClient#643). `serverStarted` is set only when main() has returned, so
+        // a second start command that came meanwhile (the Activity's and the supervisor's, in the same second) called
+        // main() again: two nodes in one home. The second asker leaves it to the first.
+        if (!startUnderWay.compareAndSet(false, true)) {
+            Log.i(TAG, "a start is already under way — not starting a second node")
+            return START_STICKY
+        }
         serviceScope.launch {
             try {
                 initializePython()
@@ -118,6 +128,8 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
                     ?: e::class.simpleName
                     ?: "the runtime failed to start"
                 updateNotification("Error: ${e.message}")
+            } finally {
+                startUnderWay.set(false)
             }
         }
 

@@ -71,4 +71,20 @@ class PortReleaseTest {
         }
         assertTrue(PortRelease.isFree(port), "a closed port must read as free")
     }
+
+    @Test
+    fun a_listener_on_any_address_holds_the_port() {
+        for (address in listOf("127.0.0.1", "0.0.0.0", "::")) {
+            val v4 = address != "::"
+            val sock = if (v4) java.nio.channels.ServerSocketChannel.open(java.net.StandardProtocolFamily.INET).socket() else ServerSocket()
+            // As a node listens: with SO_REUSEADDR.
+            sock.reuseAddress = true
+            sock.bind(if (v4) InetSocketAddress(address, 0) else InetSocketAddress(0))
+            try {
+                assertFalse(PortRelease.isFree(sock.localPort), "a listener on $address must hold the port")
+            } finally {
+                sock.close()
+            }
+        }
+    }
 }

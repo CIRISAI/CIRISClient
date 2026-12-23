@@ -46,6 +46,8 @@ class BackendSupervisor(
      * changes mid-session when the person makes that choice.
      */
     private val mayRevive: () -> Boolean = { true },
+    /** A restart someone asked for is under way ([BackendHold]): judge nothing and start nothing until it ends. */
+    private val heldBack: () -> Boolean = { BackendHold.active() },
 ) {
 
     private val _state = MutableStateFlow<BackendState>(BackendState.Thawing(0, policy.thawBudgetMs))
@@ -77,6 +79,8 @@ class BackendSupervisor(
 
     private var lastError: String = ""
 
+    private var wasHeld: Boolean = false
+
     // ------------------------------------------------------------------
     // Lifecycle input
     // ------------------------------------------------------------------
@@ -103,10 +107,14 @@ class BackendSupervisor(
         foregrounded = false
     }
 
-    private fun openThawWindow(why: String, budgetMs: Long = policy.thawBudgetMs) {
+    private fun openThaw(budgetMs: Long) {
         thawStartedAt = now()
         activeBudgetMs = budgetMs
         _state.value = BackendState.Thawing(0, budgetMs)
+    }
+
+    private fun openThawWindow(why: String, budgetMs: Long = policy.thawBudgetMs) {
+        openThaw(budgetMs)
         log("wait opened ($why), budget=${budgetMs}ms")
     }
 
@@ -121,6 +129,19 @@ class BackendSupervisor(
      */
     suspend fun tick() {
         val t = now()
+
+        if (heldBack()) {
+            if (!wasHeld) log("a restart was asked for — holding back until it ends")
+            wasHeld = true
+            liveSince = null
+            openThaw(policy.bootBudgetMs)
+            return
+        }
+        if (wasHeld) {
+            // What was started may still be booting: a fresh wait, and no attempt counted against it.
+            wasHeld = false
+            openThawWindow("the restart ended", policy.bootBudgetMs)
+        }
 
         // A remote node is never ours to restart, whatever the platform can do.
         if (ownership() == Ownership.REMOTE) {
@@ -230,6 +251,7 @@ class BackendSupervisor(
         result.onFailure { e ->
             lastError = e.message ?: e::class.simpleName ?: "revive failed"
             log("revive attempt $attempt failed: $lastError")
+            if (e is HomeInUseException) attempts = policy.maxAttempts
             if (attempts >= policy.maxAttempts) {
                 _state.value = BackendState.GaveUp(attempts, lastError)
             }
