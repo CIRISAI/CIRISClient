@@ -32,10 +32,10 @@ bound: the node serves that screen once it answers.
 
 388 English strings sit under 1051 keys.
 
-- **Same in every language:** 89 groups, 188 keys.
+- **Same in every language:** 88 groups, 186 keys.
   Candidates to share a key, for a person to confirm.
 - **Short, and differ in at least one language:** 276 groups, 813 keys. Context can explain these: read before merging.
-- **Sentences that differ:** 23 groups, 50 keys.
+- **Sentences that differ:** 24 groups, 52 keys.
   Identical English, translated differently: drift until read.
 - **Confirmation facts:** 132 keys, 45 of them duplicates.
   CC 4.5.13 derives these, so they go when their card flips.
@@ -46,6 +46,7 @@ Sentences that differ, most languages first:
 |---|---|---|
 | Your age range is set. Protective defaults are active. | 2 | 25 |
 | No answer: it isn't known whether this was recorded. | 2 | 24 |
+| This was reported and nobody kept it within 48 hours, so it isn' | 2 | 22 |
 | This session's delegation does not grant that action. | 4 | 21 |
 | This message couldn't be opened right now. Refresh to try again. | 2 | 18 |
 | Your sign-in has ended. Sign in again. | 2 | 16 |

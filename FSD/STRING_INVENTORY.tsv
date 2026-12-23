@@ -2451,7 +2451,7 @@ mobile.constitutional_family_desc	client	client	literal	-	-	-	-
 mobile.constitutional_family_desc_threshold	client	client	literal	-	-	-	-
 mobile.constitutional_family_live	client	client	literal	-	-	-	-
 mobile.constitutional_family_not_configured	client	client	literal	-	-	-	-
-mobile.constitutional_family_not_on_node	client	client	literal	-	207	differs:28	-
+mobile.constitutional_family_not_on_node	client	client	literal	-	207	differs:11	-
 mobile.constitutional_family_unknown	client	client	literal	-	15	differs:17	-
 mobile.constitutional_halt_active	client	client	literal	-	-	-	-
 mobile.constitutional_halt_active_invocation	client	client	literal	-	-	-	-
@@ -3937,7 +3937,7 @@ mobile.moderation_grounds_procedural_error	client	client	dynamic	-	-	-	-
 mobile.moderation_grounds_quorum_compromise	client	client	dynamic	-	-	-	-
 mobile.moderation_held_flag	client	client	literal	-	-	-	-
 mobile.moderation_held_gated	client	client	literal	-	-	-	-
-mobile.moderation_held_removed	client	client	literal	-	287	same	-
+mobile.moderation_held_removed	client	client	literal	-	287	differs:22	-
 mobile.moderation_held_undecided	client	client	literal	-	-	-	-
 mobile.moderation_intro	client	client	literal	-	-	-	-
 mobile.moderation_named_error	client	client	literal	-	-	-	-
@@ -5223,7 +5223,7 @@ mobile.trust_level_explain	client	client	literal	-	-	-	-
 mobile.trust_log_desc	client	client	literal	-	-	-	-
 mobile.trust_not_available	client	client	literal	-	-	-	-
 mobile.trust_not_checked	client	client	literal	-	-	-	-
-mobile.trust_not_reported	client	client	literal	-	207	differs:28	-
+mobile.trust_not_reported	client	client	literal	-	207	differs:11	-
 mobile.trust_nothing_wrong	client	client	literal	-	-	-	-
 mobile.trust_passed	client	client	literal	-	-	-	-
 mobile.trust_root_accepted_label	client	client	literal	-	-	-	-
@@ -5435,7 +5435,7 @@ mobile.yubikey_probe_failed	client	client	literal	-	-	-	-
 mobile.yubikey_probe_not_on_this_node	client	client	literal	-	-	-	-
 mobile.yubikey_probe_reason	client	client	literal	-	-	-	-
 moderation.appeal_failed	unclaimed	-	-	-	-	-	-
-moderation.cannot_be_shown	unclaimed	-	-	-	287	same	-
+moderation.cannot_be_shown	unclaimed	-	-	-	287	differs:22	-
 moderation.class_unknown	unclaimed	-	-	-	-	-	-
 moderation.delegate_may_not_act	unclaimed	-	-	-	-	-	-
 moderation.delegate_may_not_moderate	unclaimed	-	-	-	-	-	-
