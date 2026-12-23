@@ -211,7 +211,8 @@ object ChatsList {
         mountable && e is NodeRefusal && e.statusCode == 404 && e.reasonId == null -> ChatsRead.NotMounted
         e is NodeRefusal && e.reasonId != null -> ChatsRead.Refused(e.reasonId, e.detail)
         e is NodeRefusal -> ChatsRead.Failed(e.detail)
-        else -> ChatsRead.Failed(e.message ?: e::class.simpleName)
+        // The exception is in the log (`ask`): its text is no sentence for the person.
+        else -> ChatsRead.Failed(null)
     }
 }
 

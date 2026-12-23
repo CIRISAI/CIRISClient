@@ -542,7 +542,7 @@ class HouseholdsViewModel(
                 throw e
             } catch (e: Exception) {
                 PlatformLogger.w(TAG, "[$notice] failed: ${e.message}")
-                _refusal.value = NodeRefusal(null, e.message, 0)
+                _refusal.value = NodeRefusal(null, null, 0)
                 rereadAfterNoAnswer()
             } finally {
                 _busy.value = false

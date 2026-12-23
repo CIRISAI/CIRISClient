@@ -480,7 +480,7 @@ in the same commit.
   open_while: 'localizedString\("mobile\.contact_code_made_reachable"\)'
 - id: reach-outcome-not-told-apart
   card: 'an announce the node refused is said by its reason id, and one that got no answer says it is not known whether this device was made reachable: two lines, never one under the other''s tag and never in an exception''s words'
-  code: 'every failure, a refusal or no answer, draws "Could not make this device reachable." followed by the exception''s own English, under text_contact_code_reachable_status. The bundle has no English for the node''s two ids, federation.announce_refused and federation.announce_failed (the rest of the route''s refusals carry none, CIRISServer#1058)'
+  code: 'every failure, a refusal or no answer, draws "Could not make this device reachable.", a refusal followed by the node''s own English, under text_contact_code_reachable_status. The bundle has no English for the node''s two ids, federation.announce_refused and federation.announce_failed (the rest of the route''s refusals carry none, CIRISServer#1058)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactCodeCard.kt
   open_while: 'localizedString\("mobile\.contact_code_make_reachable_failed"\) \+'
 - id: announce-no-reread
@@ -488,11 +488,11 @@ in the same commit.
   code: 'no answer, like a refusal, sets the status to failed and reads nothing again; the client has no call to /v1/federation/people/{fed_id}/nodes'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_until: '/v1/federation/people/'
-- id: code-failure-shows-exception
-  card: 'a code read that got no answer draws "No answer came back for your contact code. Close this and try again." and nothing else; a refused read is its own state, with the node''s reason by its id'
-  code: 'after a read with no answer the block''s detail is the exception''s own English (loadContactCode, and recoverFromStalePicker when its re-read gets no answer); a refusal draws the node''s own English (its `error` or `detail`: key ids, an encoder token) under its id; a refusal and no answer are both drawn under contact_code_error'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactsViewModel.kt
-  open_while: 'ContactCodeState\.Failed\(null, e\.message \?: e::class\.simpleName\)'
+- id: code-refusal-not-its-own-state
+  card: 'a code read the node refused is its own state, with the node''s reason by its id and nothing else; one that got no answer draws "No answer came back for your contact code. Close this and try again."'
+  code: 'a refusal and no answer are both drawn under contact_code_error, and a refusal draws the node''s own English (its `error` or `detail`: key ids, an encoder token) under its id'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactCodeCard.kt
+  open_while: 'detail = state\.detail\?\.takeIf \{ it\.isNotBlank\(\) \}'
 - id: own-name-not-by-outcome
   card: 'the name line says loading until the name read answers, "No name yet" only when the node answered with no name, the node''s refusal by its id, and "could not be read" only when no answer came'
   code: 'before the read answers the line already says "No name yet" (a name of null and no failure), and a refusal and no answer both say "Your name could not be read from this device."'

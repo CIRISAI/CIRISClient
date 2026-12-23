@@ -1781,8 +1781,16 @@ class CIRISApiClient internal constructor(
         canonicalOnly: Boolean? = null,
         trust: PeerTrustState? = null,
     ): FederationPeerListResponse {
+        // The filters are this app's, so every caller shares the one request (OpenReads) and filters its own copy.
+        var peers = openReads.join("GET /v1/federation/peers", LOCAL_NODE_URL, accessToken) { readFederationPeers() }
+        if (canonicalOnly == true) peers = peers.filter { it.canonical }
+        if (trust != null) peers = peers.filter { it.trust == trust }
+        return FederationPeerListResponse(peers = peers, total = peers.size)
+    }
+
+    private suspend fun readFederationPeers(): List<LocalPeerState> {
         val method = "listFederationPeers"
-        logDebug(method, "GET $LOCAL_NODE_URL/v1/federation/peers canonicalOnly=$canonicalOnly trust=${trust?.wire}")
+        logDebug(method, "GET $LOCAL_NODE_URL/v1/federation/peers")
         val client = federationHttpClient()
         return try {
             val response = client.get("$LOCAL_NODE_URL/v1/federation/peers") {
@@ -1791,12 +1799,7 @@ class CIRISApiClient internal constructor(
             if (!response.status.isSuccess()) {
                 throw RuntimeException("Federation peer list failed: ${response.status}")
             }
-            val decoded = decodeFederationEnvelope(response.bodyAsText(), FederationPeerListResponse.serializer())
-            // Node ignores the filter params — filter locally instead.
-            var peers = decoded.peers
-            if (canonicalOnly == true) peers = peers.filter { it.canonical }
-            if (trust != null) peers = peers.filter { it.trust == trust }
-            FederationPeerListResponse(peers = peers, total = peers.size)
+            decodeFederationEnvelope(response.bodyAsText(), FederationPeerListResponse.serializer()).peers
         } catch (e: Exception) {
             logException(method, e, "url=$LOCAL_NODE_URL")
             throw e
@@ -2869,7 +2872,11 @@ class CIRISApiClient internal constructor(
     }
 
     /** `GET /v1/notes`: notes to self, newest last. */
-    suspend fun readNotes(nodeUrl: String): NoteListing {
+    suspend fun readNotes(nodeUrl: String): NoteListing =
+        // The Chats list, People's groups and Notes all ask this one: one open at a time (OpenReads).
+        openReads.join("GET /v1/notes", nodeUrl, accessToken) { fetchNotes(nodeUrl) }
+
+    private suspend fun fetchNotes(nodeUrl: String): NoteListing {
         val method = "readNotes"
         logInfo(method, "GET $nodeUrl/v1/notes")
         val client = federationHttpClient()
@@ -4363,7 +4370,11 @@ class CIRISApiClient internal constructor(
      * `delegates_to(user → node)` owner-binding objects in the graph (NOT a
      * client-side store). By construction the local node appears once self-claimed.
      */
-    suspend fun getOwnedNodes(nodeUrl: String = LOCAL_NODE_URL): OwnedNodesDto {
+    suspend fun getOwnedNodes(nodeUrl: String = LOCAL_NODE_URL): OwnedNodesDto =
+        // Ten screens ask who owns this device: one open at a time (OpenReads).
+        openReads.join("GET /v1/setup/owned-nodes", nodeUrl, accessToken) { readOwnedNodes(nodeUrl) }
+
+    private suspend fun readOwnedNodes(nodeUrl: String): OwnedNodesDto {
         val method = "getOwnedNodes"
         logDebug(method, "GET $nodeUrl/v1/setup/owned-nodes")
         val client = federationHttpClient()
@@ -17408,7 +17419,11 @@ class CIRISApiClient internal constructor(
     // delegate may read the inbox; only the owner's own session answers.
 
     /** `GET /v1/self/invites` — every live, unanswered invitation naming this node's owner. */
-    suspend fun listMyInvites(nodeUrl: String = LOCAL_NODE_URL): ai.ciris.mobile.shared.models.federation.InviteInbox {
+    suspend fun listMyInvites(nodeUrl: String = LOCAL_NODE_URL): ai.ciris.mobile.shared.models.federation.InviteInbox =
+        // People, its requests, the groups' inbox and every request to a person ask this one: one open at a time (OpenReads).
+        openReads.join("GET /v1/self/invites", nodeUrl, accessToken) { readMyInvites(nodeUrl) }
+
+    private suspend fun readMyInvites(nodeUrl: String): ai.ciris.mobile.shared.models.federation.InviteInbox {
         val raw = familyCall("listMyInvites", HttpMethod.Get, nodeUrl, "/v1/self/invites")
         return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.InviteInbox.serializer(), raw)
     }
@@ -17423,7 +17438,10 @@ class CIRISApiClient internal constructor(
     }
 
     /** `GET /v1/contacts/connect-requests`: the requests this node keeps, both directions. */
-    suspend fun listConnectRequests(nodeUrl: String = LOCAL_NODE_URL): List<ai.ciris.mobile.shared.models.federation.ConnectRequest> {
+    suspend fun listConnectRequests(nodeUrl: String = LOCAL_NODE_URL): List<ai.ciris.mobile.shared.models.federation.ConnectRequest> =
+        openReads.join("GET /v1/contacts/connect-requests", nodeUrl, accessToken) { readConnectRequests(nodeUrl) }
+
+    private suspend fun readConnectRequests(nodeUrl: String): List<ai.ciris.mobile.shared.models.federation.ConnectRequest> {
         val raw = familyCall("listConnectRequests", HttpMethod.Get, nodeUrl, "/v1/contacts/connect-requests")
         return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.ConnectRequestList.serializer(), raw).requests
     }
@@ -17530,7 +17548,10 @@ class CIRISApiClient internal constructor(
     // (`POST /v1/contacts`), so it is not repeated here.
 
     /** `GET /v1/contacts/requests` — who added this owner and has not been added back, and who was ignored. */
-    suspend fun listContactRequests(nodeUrl: String = LOCAL_NODE_URL): ai.ciris.mobile.shared.models.federation.ContactRequestList {
+    suspend fun listContactRequests(nodeUrl: String = LOCAL_NODE_URL): ai.ciris.mobile.shared.models.federation.ContactRequestList =
+        openReads.join("GET /v1/contacts/requests", nodeUrl, accessToken) { readContactRequests(nodeUrl) }
+
+    private suspend fun readContactRequests(nodeUrl: String): ai.ciris.mobile.shared.models.federation.ContactRequestList {
         val raw = familyCall("listContactRequests", HttpMethod.Get, nodeUrl, "/v1/contacts/requests")
         return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.ContactRequestList.serializer(), raw)
     }
@@ -17781,7 +17802,11 @@ class CIRISApiClient internal constructor(
     suspend fun getCommunity(
         communityId: String,
         nodeUrl: String = LOCAL_NODE_URL,
-    ): ai.ciris.mobile.shared.models.federation.CommunityRoom {
+    ): ai.ciris.mobile.shared.models.federation.CommunityRoom =
+        // An open chat and its group's page ask for the same room: one open at a time (OpenReads).
+        openReads.join("GET /v1/communities/$communityId", nodeUrl, accessToken) { readCommunity(communityId, nodeUrl) }
+
+    private suspend fun readCommunity(communityId: String, nodeUrl: String): ai.ciris.mobile.shared.models.federation.CommunityRoom {
         val method = "getCommunity"
         val url = "$nodeUrl/v1/communities/${communityId.encodeURLPathPart()}"
         logInfo(method, "GET $url")

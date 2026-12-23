@@ -115,6 +115,34 @@ class OpenReadsTest {
         during.await(); after.await()
     }
 
+    /** Ten screens share this read, and a claim, a Start over and a sign-in are exactly what its answer turns on. */
+    @Test
+    fun whoOwnsThisDeviceIsNeverSharedAcrossAClaimAStartOverOrASignIn() = runTest {
+        val slow = SlowNode(this, 20_000)
+        val client = slow.client(null)
+        val url = slow.node.url
+        val asks = mutableListOf<kotlinx.coroutines.Deferred<String?>>()
+        suspend fun ask(opens: Int, what: String) {
+            asks += async { client.getOwnedNodes(url).owner }
+            advanceTimeBy(100)
+            assertEquals(opens, slow.gets(SlowNode.OWNED).size, what)
+        }
+        ask(1, "the first")
+        ask(1, "with nothing changed, the open one is joined")
+        val claim = async { runCatching { client.claimRemote("code", "pin", "self", localNodeUrl = url) } }
+        advanceTimeBy(50)
+        ask(2, "asked while the claim is out")
+        claim.await()
+        ask(3, "claimed: neither the one from before it nor the one from during it")
+        client.setAccessToken("owner-session")
+        ask(4, "signed in")
+        client.resetAccount()
+        ask(5, "started over")
+        client.clearAccessToken()
+        ask(6, "and signed out")
+        assertEquals(listOf(null, null, "me", "me", "me", null, null), asks.awaitAll())
+    }
+
     @Test
     fun nothingIsSharedAcrossASignInASignOutOrANode() = runTest {
         val slow = SlowNode(this, 20_000)

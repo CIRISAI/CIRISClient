@@ -382,7 +382,7 @@ class ContactsViewModel(
                 PlatformLogger.w(tag, "[loadGroups] ${if (e.reasonId != null) "refused" else "failed"} reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
             } catch (e: Exception) {
                 if (!mine()) return@launch
-                _groupsRead.value = GroupsRead.Failed(e.message ?: e::class.simpleName)
+                _groupsRead.value = GroupsRead.Failed(null)
                 PlatformLogger.w(tag, "[loadGroups] failed: ${e::class.simpleName}")
             }
         }
@@ -525,8 +525,8 @@ class ContactsViewModel(
                 )
             } catch (e: Exception) {
                 if (!mine()) return@launch
-                _listRead.value = ContactsRead.Failed(e.message ?: e::class.simpleName)
-                _error.value = e.message ?: e::class.simpleName
+                _listRead.value = ContactsRead.Failed(null)
+                _error.value = READ_FAILED
                 PlatformLogger.e(tag, "[listContacts] ${e.message}", e)
             } finally {
                 // The new node's own read (nodeChanged → refresh) owns these
@@ -715,7 +715,7 @@ class ContactsViewModel(
                 applySearch()
             } catch (e: Exception) {
                 if (!current(epoch, url)) return@launch
-                _error.value = e.message ?: e::class.simpleName
+                _error.value = READ_FAILED
                 PlatformLogger.e(tag, "[listFederationPeers] ${e.message}", e)
             } finally {
                 if (current(epoch, url)) _loading.value = false
@@ -1346,7 +1346,7 @@ class ContactsViewModel(
                 }
             } catch (e: Exception) {
                 if (!isCurrent(epoch, request)) return@launch
-                _contactCode.value = ContactCodeState.Failed(null, e.message ?: e::class.simpleName)
+                _contactCode.value = ContactCodeState.Failed(null, null)
                 PlatformLogger.e(tag, "[contactCode] ${e.message}", e)
             }
         }
@@ -1384,7 +1384,8 @@ class ContactsViewModel(
         } catch (e: Exception) {
             if (!isCurrent(epoch, request)) return
             val r = e as? NodeRefusal
-            _contactCode.value = ContactCodeState.Failed(r?.reasonId, r?.detail ?: e.message)
+            _contactCode.value = ContactCodeState.Failed(r?.reasonId, r?.detail)
+            PlatformLogger.w(tag, "[contactCode] the list was not read again: ${e.message}")
         }
     }
 
@@ -1430,7 +1431,7 @@ class ContactsViewModel(
                 loadContactCode()
             } catch (e: Exception) {
                 if (epoch != sessionEpoch) return@launch
-                _makeReachable.value = MakeReachableState.Failed(e.message ?: e::class.simpleName)
+                _makeReachable.value = MakeReachableState.Failed((e as? NodeRefusal)?.detail)
                 PlatformLogger.e(tag, "[announce] ${e.message}", e)
             }
         }
@@ -1648,6 +1649,9 @@ sealed interface ContactRemoval {
  * answer may still have been recorded, so the caller says "not known" and re-reads.
  */
 fun NodeRefusal.isNoAnswer(): Boolean = reasonId == null && (statusCode == 0 || statusCode >= 500)
+
+/** What a list that got no readable answer says. An exception's own text is for the log, never for the person. */
+internal const val READ_FAILED: String = "mobile.state_read_failed"
 
 /**
  * The listed contact that IS the person [keyId] / [fedId] name, matched on the person key whichever member

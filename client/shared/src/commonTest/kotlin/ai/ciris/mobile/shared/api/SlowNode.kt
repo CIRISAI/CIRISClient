@@ -17,6 +17,8 @@ class SlowNode(scope: TestScope, var answersAfterMs: Long) {
     var failsWith: Int? = null
     /** The requests to a person this node keeps: who, and the stage it is at. A try starts it over, a cancel ends it. */
     val kept = mutableMapOf<String, String>()
+    /** Who owns this device: nobody until it is claimed, nobody again after Start over. */
+    var owner: String? = null
     /** A chat that never came to anything; the node lists it until it is left. */
     var unfinished: String? = null
 
@@ -55,6 +57,9 @@ class SlowNode(scope: TestScope, var answersAfterMs: Long) {
             """{"request_id":"req-$who","key_id":"$who","direction":"out","stage":"$stage"}"""
         }
         hit.path.startsWith("$KEPT/") -> hit.path.removePrefix("$KEPT/req-").removeSuffix("/try").let { if (hit.method == "DELETE") kept.remove(it) else kept[it] = "preparing"; "{}" }
+        hit.path == "/v1/setup/claim-remote" -> { owner = "me"; "{}" }
+        hit.path == "/v1/system/data/reset-account" -> { owner = null; "{}" }
+        hit.path == OWNED -> """{"owner":${owner?.let { "\"$it\"" }},"nodes":[]}"""
         hit.path.endsWith("/leave") -> { unfinished = null; "{}" }
         hit.method == "DELETE" -> hit.path.substringAfterLast('/').let { people.remove(it); """{"key_id":"$it","contact":false,"withdrawn":[]}""" }
         hit.method == "POST" && hit.path.endsWith("/messages") -> { messages += "m-${messages.size + 1}"; """{"attestation_id":"${messages.last()}"}""" }
@@ -71,6 +76,7 @@ class SlowNode(scope: TestScope, var answersAfterMs: Long) {
 
     companion object {
         const val ROOM = "room-1"
+        const val OWNED = "/v1/setup/owned-nodes"
         const val KEPT = "/v1/contacts/connect-requests"
         private const val ROOM_JSON = """{"community_id":"$ROOM","name":"Allotment","member_count":3}"""
     }

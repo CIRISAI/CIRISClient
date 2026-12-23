@@ -1625,10 +1625,8 @@
  "CSD-109": [
   "CSD-109 accept=done:added",
   "CSD-109 accept=done:held",
-  "CSD-109 accept=failed",
   "CSD-109 accept=refused",
   "CSD-109 ignore=done",
-  "CSD-109 ignore=failed",
   "CSD-109 ignore=refused",
   "CSD-109 requests.kind=listed",
   "CSD-109 requests.kind=not_served",
@@ -1646,7 +1644,6 @@
   "CSD-109 result=unignore_refused",
   "CSD-109 result=unignored",
   "CSD-109 unignore=done",
-  "CSD-109 unignore=failed",
   "CSD-109 unignore=refused"
  ],
  "CSD-110": [
