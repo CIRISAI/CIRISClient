@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.backend
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -125,6 +126,53 @@ class BackendSupervisorTest {
         sup.tick()
 
         assertEquals(1, fake.reviveCalls)
+    }
+
+    // ------------------------------------------------------------------
+    // A restart someone asked for (CIRISClient#643)
+    // ------------------------------------------------------------------
+
+    @Test
+    fun a_restart_someone_asked_for_is_not_a_death_and_costs_no_attempt() = runTest {
+        val fake = Fake(host = HostLiveness.DEAD)
+        val clock = Clock()
+        var held = true
+        val sup = BackendSupervisor(
+            probe = { ProbeOutcome.REFUSED }, controller = fake, ownership = { Ownership.OURS },
+            now = { clock.t }, heldBack = { held },
+        )
+        sup.onResumed()
+        repeat(20) { clock.advance(5_000); sup.tick() }
+        assertEquals(0, fake.reviveCalls, "it started a node beside the one being started")
+        assertIs<BackendState.Thawing>(sup.state.value)
+
+        // It ended and nothing answers: now it is a death, with every attempt still to spend.
+        held = false
+        clock.advance(5_000); sup.tick()
+        assertEquals(1, fake.reviveCalls)
+    }
+
+    @Test
+    fun a_home_another_node_holds_is_asked_about_once_and_not_in_a_loop() = runTest {
+        val fake = Fake(host = HostLiveness.DEAD, reviveResult = { Result.failure(HomeInUseException("CIRIS already runs in this home")) })
+        val clock = Clock()
+        val sup = supervisor(fake, clock, { ProbeOutcome.REFUSED })
+        sup.onResumed()
+        repeat(20) { clock.advance(60_000); sup.tick() }
+        assertEquals(1, fake.reviveCalls)
+        assertIs<BackendState.GaveUp>(sup.state.value)
+        sup.retryNow()
+        clock.advance(60_000); sup.tick()
+        assertEquals(2, fake.reviveCalls, "a person may ask again")
+    }
+
+    @Test
+    fun a_hold_ends_by_itself() {
+        BackendHold.hold(nowMs = 1_000)
+        assertTrue(BackendHold.active(nowMs = 1_000 + BackendHold.LONGEST_MS - 1))
+        assertFalse(BackendHold.active(nowMs = 1_000 + BackendHold.LONGEST_MS))
+        BackendHold.release()
+        assertFalse(BackendHold.active(nowMs = 1_001))
     }
 
     // ------------------------------------------------------------------

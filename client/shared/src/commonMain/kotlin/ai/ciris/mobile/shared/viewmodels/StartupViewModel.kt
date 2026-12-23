@@ -552,7 +552,12 @@ class StartupViewModel(
 
         // Poll for server to become healthy (Python may still be starting)
         PlatformLogger.i(TAG, "[STARTUP] Step 2: calling pythonRuntime.startServer()...")
-        val result = pythonRuntime.startServer()
+        val result = try {
+            pythonRuntime.startServer()
+        } finally {
+            // The start a restart was waiting for has ended, well or badly: the supervisor may judge again.
+            ai.ciris.mobile.shared.backend.BackendHold.release()
+        }
 
         // Clean up callback
         pythonRuntime.setOutputLineCallback(null)

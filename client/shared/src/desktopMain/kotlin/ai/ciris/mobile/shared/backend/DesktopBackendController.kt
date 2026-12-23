@@ -46,11 +46,7 @@ class DesktopBackendController(
             false -> HostLiveness.UNKNOWN
         }
 
-    /**
-     * Kill and respawn. Idempotent in the sense the supervisor needs: shutdown
-     * on an already-dead process is a no-op, and `startServer` attaches to a
-     * listening node rather than starting a second one.
-     */
+    /** Stop the node this app started, if it did, and start it again: [PythonRuntime.reviveServer]. */
     override suspend fun revive(): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             // NEVER A SECOND NODE (CIRISClient#52).
@@ -76,8 +72,9 @@ class DesktopBackendController(
                 )
                 return@runCatching Unit
             }
-            runtime.shutdown()
-            runtime.startServer().getOrThrow()
+            // THE RUNTIME OWNS THE START (CIRISClient#643): one at a time. When a start is already under way this
+            // waits for that one and takes its result; it stops nothing and starts nothing beside it.
+            runtime.reviveServer().getOrThrow()
             Unit
         }
     }

@@ -7,6 +7,7 @@ import ai.ciris.mobile.shared.platform.PythonRuntime
 import ai.ciris.mobile.shared.platform.SecureStorage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -294,8 +296,9 @@ class ServerConnectionViewModel(
 
         viewModelScope.launch {
             try {
-                // Shutdown existing server
-                pythonRuntime.shutdown()
+                // Shutdown existing server. The supervisor holds back until the start below has ended.
+                ai.ciris.mobile.shared.backend.BackendHold.hold()
+                withContext(Dispatchers.Default) { pythonRuntime.shutdown() }
                 delay(2000) // Wait for cleanup
 
                 // Start server again
@@ -320,6 +323,7 @@ class ServerConnectionViewModel(
                 _connectionStatus.value = ConnectionStatus.ERROR
                 _errorMessage.value = "Restart error: ${e.message}"
             } finally {
+                ai.ciris.mobile.shared.backend.BackendHold.release()
                 _isLoading.value = false
             }
         }

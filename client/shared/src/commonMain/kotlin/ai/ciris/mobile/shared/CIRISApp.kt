@@ -16,6 +16,7 @@ import ai.ciris.mobile.shared.auth.SilentSignInResult
 import ai.ciris.mobile.shared.auth.TokenManager
 import ai.ciris.mobile.shared.auth.TokenState
 import ai.ciris.mobile.shared.auth.adoptBillingIdToken
+import ai.ciris.mobile.shared.auth.asAppStore
 import ai.ciris.mobile.shared.auth.asRememberStore
 import ai.ciris.mobile.shared.auth.asSignInLockStore
 import ai.ciris.mobile.shared.auth.collectBrowserSignIn
@@ -344,7 +345,6 @@ fun CIRISApp(
      * The app sends every route, the AI assistant's included, to the node's read API at
      * [nodeBaseUrl]; the node forwards to a folded assistant what it does not serve itself.
      */
-    @Suppress("UNUSED_PARAMETER")
     apiBaseUrl: String = "http://127.0.0.1:4243",
     /**
      * The **ciris-server node** read API (node base :4242 → HTTP :4243): the ONE base every route
@@ -360,6 +360,50 @@ fun CIRISApp(
     deviceAttestationCallback: DeviceAttestationCallback? = null,
     onTokenUpdated: ((String) -> Unit)? = null,
     isHAAddonMode: Boolean = false
+) {
+    // Start over, Erase everything and "Set up the AI assistant again" end one session and begin the next
+    // (AppSession.kt): nothing the app held in memory for the one before is there in the next.
+    AppSession { session, startAgain ->
+        CIRISAppSession(
+            // The host's token is the one it opened with. A later session starts with none.
+            accessToken = if (session.number == 0) accessToken else "",
+            apiBaseUrl = apiBaseUrl,
+            nodeBaseUrl = nodeBaseUrl,
+            pythonRuntime = pythonRuntime,
+            secureStorage = secureStorage,
+            envFileUpdater = envFileUpdater,
+            googleSignInCallback = googleSignInCallback,
+            purchaseLauncher = purchaseLauncher,
+            deviceAttestationCallback = deviceAttestationCallback,
+            onTokenUpdated = onTokenUpdated,
+            isHAAddonMode = isHAAddonMode,
+            appSession = session,
+            startAgain = { notice ->
+                onTokenUpdated?.invoke("")
+                startAgain(notice)
+            },
+        )
+    }
+}
+
+/** The app for one session ([AppSessions]): from the startup screen to the act that ends it. */
+@Composable
+private fun CIRISAppSession(
+    accessToken: String,
+    @Suppress("UNUSED_PARAMETER")
+    apiBaseUrl: String,
+    nodeBaseUrl: String,
+    pythonRuntime: PythonRuntime,
+    secureStorage: SecureStorage,
+    envFileUpdater: EnvFileUpdater,
+    googleSignInCallback: GoogleSignInCallback?,
+    purchaseLauncher: PurchaseLauncher?,
+    deviceAttestationCallback: DeviceAttestationCallback?,
+    onTokenUpdated: ((String) -> Unit)?,
+    isHAAddonMode: Boolean,
+    appSession: AppSessions.Session,
+    /** End this session and begin another, on the startup screen, with nothing of this one. */
+    startAgain: (notice: String?) -> Unit,
 ) {
     val TAG = "CIRISApp"
 
@@ -648,7 +692,7 @@ fun CIRISApp(
     // Login state
     var isLoginLoading by remember { mutableStateOf(false) }
     var loginStatusMessage by remember { mutableStateOf<String?>(null) }
-    var loginErrorMessage by remember { mutableStateOf<String?>(null) }
+    var loginErrorMessage by remember { mutableStateOf(appSession.notice) }
 
     // 2.9.2 personal-install owner-hint recovery state. ownerHint is
     // refreshed lazily — once via GET /v1/auth/owner-hint when the
@@ -1826,6 +1870,8 @@ fun CIRISApp(
             apiClient, secureStorage, envFileUpdater,
             // CIRISClient#87: a successful wipe forgets the wiped node here too.
             forgetNodeProfiles = nodeSwitcherViewModel::forgetWipedNode,
+            // CIRISClient#643: and what this app keeps for the setup and session that ended.
+            forgetSession = { everything -> ai.ciris.mobile.shared.auth.forgetEndedSession(secureStorage.asAppStore(), everything) },
             // The capture switch is the node's own row on edition 2 (CSD-039 section 2.2).
             edition = { capsNow.value.edition },
             nodeUrl = { contactsNodeUrl.value },
@@ -2706,6 +2752,12 @@ fun CIRISApp(
             // leaves it; a desktop window's ON_STOP (minimised, or another window took focus) does
             // not (ActiveCalls.backgroundLeavesCall, CIRISClient#584).
             val activeCalls = remember { ai.ciris.mobile.shared.calls.ActiveCalls<ai.ciris.mobile.shared.viewmodels.CallViewModel>() }
+            // Its camera and microphone are not a view model's: a call still on when the session ends is left.
+            DisposableEffect(appSession, activeCalls) {
+                val leave = { activeCalls.leave() }
+                appSession.endings += leave
+                onDispose { appSession.endings -= leave }
+            }
             val activeCall by activeCalls.active.collectAsState()
             val activeCallState = activeCall?.call?.state?.collectAsState()?.value
             val onActiveCallScreen = activeCall != null &&
@@ -3696,10 +3748,8 @@ fun CIRISApp(
                     onResetSetup = {
                         PlatformLogger.i("CIRISApp", "[onResetSetup] Setup reset — restarting runtime via signal")
                         // AppRestarter writes .restart_signal → Python watchdog restarts runtime
-                        // retry() resets StartupViewModel and re-polls until new runtime is healthy
-                        startupViewModel.retry()
-                        checkingFirstRun = false  // Allow first-run re-check after restart
-                        currentScreen = Screen.Startup
+                        // A new session of the app waits on the startup screen until the new runtime is healthy.
+                        startAgain(null)
                     },
                     onNavigateToDataManagement = {
                         PlatformLogger.i("CIRISApp", "[Settings] Navigating to Data Management")
@@ -4005,8 +4055,7 @@ fun CIRISApp(
                     },
                     onResetSetup = {
                         PlatformLogger.i(TAG, "[Screen.DataManagement] Reset triggered, restarting via Startup")
-                        // Clear stale ViewModel state so old messages don't survive the wipe
-                        interactViewModel.resetState()
+                        // Everything this session held ends with it, once CIRIS has stopped (startAgain, below).
                         // The VM already deleted the stored + live token (CIRISClient#87);
                         // this composable's copy must not outlive them on any platform.
                         currentAccessToken = null
@@ -4024,13 +4073,14 @@ fun CIRISApp(
                                     PlatformLogger.e(TAG, "[Screen.DataManagement] local-shutdown error (expected): ${e.message}")
                                 }
                                 // Also call pythonRuntime.shutdown() to clear internal state
-                                pythonRuntime.shutdown()
+                                // (off this thread: it waits for the process to end and its ports to be free)
+                                withContext(Dispatchers.Default) { pythonRuntime.shutdown() }
                                 // Wait for server process to fully exit and port to free
                                 // On Linux, TCP TIME_WAIT can hold the port for a while
                                 PlatformLogger.i(TAG, "[Screen.DataManagement] Waiting for server to exit and port to free...")
                                 kotlinx.coroutines.delay(6000)
-                                PlatformLogger.i(TAG, "[Screen.DataManagement] Triggering startup retry")
-                                startupViewModel.retry()
+                                PlatformLogger.i(TAG, "[Screen.DataManagement] Starting the app again")
+                                startAgain(null)
                             }
                         } else {
                             // Mobile: server restarts in-process via watchdog.
@@ -4070,9 +4120,7 @@ fun CIRISApp(
                                     }
                                 }
 
-                                startupViewModel.retry()
-                                checkingFirstRun = false
-                                currentScreen = Screen.Startup
+                                startAgain(null)
                             }
                         }
                     }
@@ -5903,7 +5951,9 @@ fun CIRISApp(
                                     )
                                 }.getOrNull()
                                 platformLog(TAG, "[INFO][onResetSetup] node declared home: ${h ?: "<none>"}")
-                                runCatching { pythonRuntime.shutdown() }
+                                // The supervisor must not start CIRIS again in the home that is being erased.
+                                ai.ciris.mobile.shared.backend.BackendHold.hold()
+                                runCatching { withContext(Dispatchers.Default) { pythonRuntime.shutdown() } }
                                     .onFailure { platformLog(TAG, "[WARN][onResetSetup] backend shutdown: ${it.message}") }
                                 // AN ATTACHED LOCAL BACKEND IS ASKED TO STOP TOO.
                                 // shutdown() above declines to kill a process this
@@ -5986,17 +6036,20 @@ fun CIRISApp(
                                     ai.ciris.mobile.shared.platform.wipeLocalData(
                                         declaredHome,
                                     )
+                                }.also { gone ->
+                                    if (gone) ai.ciris.mobile.shared.auth.forgetEndedSession(secureStorage.asAppStore(), everything = true)
                                 }
                             }
                             platformLog(TAG, "[INFO][onResetSetup] wipeLocalData -> $wiped")
 
+                            var stillRunning: String? = null
                             if (wiped && attachedLive != null) {
                                 // Desktop and iOS return to Startup below and the person
                                 // reads this on Login; Android relaunches and it is a log
                                 // line. Either way the record says what was reset and what
                                 // was not.
                                 platformLog(TAG, "[WARN][onResetSetup] local data erased; the CIRIS node at $attachedLive is still running with its previous state — restart it to finish")
-                                loginErrorMessage =
+                                stillRunning =
                                     LocalizationHelper.getString("mobile.login_erase_all_still_running", mapOf("address" to attachedLive.toString()))
                             }
 
@@ -6015,11 +6068,13 @@ fun CIRISApp(
                                     platformLog(TAG, "[WARN][onResetSetup] wipe failed — logged out, staying on Login")
                                 }
                                 currentScreen = Screen.Login
+                                // Nothing starts CIRIS here: the supervisor may again.
+                                ai.ciris.mobile.shared.backend.BackendHold.release()
                             } else {
                                 settingsViewModel.logout {
                                     currentAccessToken = null
-                                    // DESKTOP AND iOS DO NOT EXIT. They return to Startup,
-                                    // whose retry() calls startServer(): it re-attaches to a
+                                    // DESKTOP AND iOS DO NOT EXIT. The app starts again at Startup (startAgain),
+                                    // which calls startServer(): it re-attaches to a
                                     // backend that is still serving, or relaunches the one
                                     // this app had stopped above, now from a wiped home —
                                     // so the next screen is a genuine first run, which is
@@ -6051,10 +6106,7 @@ fun CIRISApp(
                                         ai.ciris.mobile.shared.platform.isDesktop()
                                     ) {
                                         platformLog(TAG, "[INFO][onResetSetup] returning to Startup rather than exiting")
-                                        startupViewModel.retry()
-                                        checkingFirstRun = false
-                                        isFirstRun = true
-                                        currentScreen = Screen.Startup
+                                        startAgain(stillRunning)
                                     } else {
                                         ai.ciris.mobile.shared.platform.AppRestarter.restartApp()
                                     }
