@@ -159,7 +159,7 @@ RULES: tuple = (
         "packaging/wasm/**")),
     Rule("tests, flows and the card runner's host code", NONE, (
         "testing/test_*.py", "testing/card_fake_app.py", "testing/*.md", "testing/flows/**", "testing/fixtures/**",
-        "testing/gate/**", "ciris-harness.json")),
+        "testing/gate/**", "testing/realnode/**", "ciris-harness.json")),
 )
 
 
