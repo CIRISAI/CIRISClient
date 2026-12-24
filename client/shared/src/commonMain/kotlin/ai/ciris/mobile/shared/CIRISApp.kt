@@ -6518,6 +6518,12 @@ private fun CIRISAppSession(
             // Pre-login screens have no shell and fill the window.
             val hasAgentNow = clientMode?.isAgent ?: false
             var showStop by remember { mutableStateOf(false) }
+            var sessionRole by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(currentAccessToken, hasAgentNow) {
+                sessionRole = null // what the session before could do says nothing about this one
+                val token = currentAccessToken
+                if (token != null && hasAgentNow) sessionRole = apiClient.getSessionRole(token = token)
+            }
             val stopOutcome by interactViewModel.stopOutcome.collectAsState()
             // The shell reads no circle (CSD-149 §2.10): `/state` says where it stands by destination
             // (nav_map.opening_destinations, CIRISClient#543).
@@ -6566,7 +6572,8 @@ private fun CIRISAppSession(
                     hostsComposer = screenHostsComposer(currentScreen),
                     onBack = shellBack?.let { target -> { currentScreen = target } },
                     onDestination = { d -> currentScreen = firstPage(d) },
-                    onStop = { interactViewModel.clearStopOutcome(); showStop = true },
+                    onStop = { interactViewModel.clearStopOutcome(); showStop = true }
+                        .takeIf { ai.ciris.mobile.shared.ui.shell.stopOffered(hasAgentNow, sessionRole) },
                     onOpen = { target -> currentScreen = target },
                     // A group's page is named for its group (CSD-103 §1): the row on People that opened it said which.
                     openedName = groupPageName.takeIf { groupPage != null && (currentScreen == Screen.CommunityRoster || currentScreen == Screen.AffiliationsRoster) },

@@ -7851,16 +7851,23 @@ class CIRISApiClient internal constructor(
      * Who the current session is on [nodeUrl]: `GET /v1/auth/me`, the `wa_id` (else `user_id`) of
      * the answer, with or without a `data` wrapper. Null when it cannot be read.
      */
-    suspend fun getSessionUserId(nodeUrl: String = baseUrl, token: String? = accessToken): String? {
-        val method = "getSessionUserId"
+    suspend fun getSessionUserId(nodeUrl: String = baseUrl, token: String? = accessToken): String? =
+        sessionSelf("getSessionUserId", nodeUrl, token)?.let { it.said("wa_id") ?: it.said("user_id") }
+
+    /** What the current session may do on [nodeUrl], from the same read: `OBSERVER` … `SYSTEM_ADMIN`. Null when it cannot be read. */
+    suspend fun getSessionRole(nodeUrl: String = baseUrl, token: String? = accessToken): String? =
+        sessionSelf("getSessionRole", nodeUrl, token)?.said("role")
+
+    private fun JsonObject.said(name: String): String? =
+        (this[name] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
+
+    private suspend fun sessionSelf(method: String, nodeUrl: String, token: String?): JsonObject? {
         val client = federationHttpClient()
         return try {
             val response = client.get("$nodeUrl/v1/auth/me") { token?.let { header("Authorization", "Bearer $it") } }
             if (!response.status.isSuccess()) return null
             val root = Json.parseToJsonElement(response.bodyAsText()) as? JsonObject ?: return null
-            val data = (root["data"] as? JsonObject) ?: root
-            fun k(n: String) = (data[n] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
-            k("wa_id") ?: k("user_id")
+            (root["data"] as? JsonObject) ?: root
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
