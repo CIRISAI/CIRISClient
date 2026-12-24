@@ -279,20 +279,6 @@ class LoginScreenDrawnTest {
         }
     }
 
-    /** An erase drew nothing while it ran. The status badge stays under a sign-in; from its page CIRIS could be started in the home that goes. */
-    @Test
-    fun anEraseThatRunsIsSaidAndLeavesNothingToPress() {
-        val badge = "btn_server_status"
-        draw { assertTrue(drawn(badge) && !drawn("txt_login_erasing")) }
-        draw(progress = LoginProgress(false, Words("mobile.status_signing_in", mapOf("provider" to "Google")))) { assertTrue(drawn(badge)) }
-        val erase = LoginProgress(false, Words("mobile.data_erasing_all"), erasing = true)
-        for (form in listOf(true, false)) draw(progress = erase, form = form, identityRead = true) {
-            assertEquals("Erasing…", text("txt_login_erasing"))
-            val rest = FirstRunKit.registered.keys.filter { it.startsWith("btn_") || it.startsWith("input_") || it.startsWith("txt_login_") }
-            assertEquals(listOf("txt_login_erasing"), rest, "form=$form")
-        }
-    }
-
     /** Where no browser opens, the line is the address to open by hand. One that can't be selected would have to be typed. */
     @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
     @Test

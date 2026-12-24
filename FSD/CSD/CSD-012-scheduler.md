@@ -244,9 +244,7 @@ from the list that is read then.
   visit with nothing to say; the Kotlin says on the page, at the next visit, what
   it came to when it was not confirmed, under the same tags
   (`txt_scheduler_create_declined`, `txt_scheduler_create_unknown` and the two of
-  the cancel). It says it above the list also when a new form is open by then: that
-  form begins without it, since nothing was sent from it. The line stays until the
-  next Refresh, the next Create or until the page is left.
+  the cancel).
 * *Which task.* The sheet is one instance. The model does not carry which row
   opened it.
 * *Who may write.* Create and Cancel need ADMIN on the agent

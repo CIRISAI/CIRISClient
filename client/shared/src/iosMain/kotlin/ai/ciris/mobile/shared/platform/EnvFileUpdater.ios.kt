@@ -227,7 +227,8 @@ actual class EnvFileUpdater {
                 else -> "other"
             }
 
-            val isCirisProxy = usesCirisHostedAi(values, baseUrl)
+            // Check if CIRIS proxy (llmXX.ciris-services-* pattern for future scaling)
+            val isCirisProxy = baseUrl != null && CIRISConfig.isCirisProxyUrl(baseUrl)
 
             println("[$TAG] Parsed LLM config: provider=$provider, baseUrl=$baseUrl, model=$model, " +
                     "apiKeySet=${!apiKey.isNullOrEmpty()}, isCirisProxy=$isCirisProxy")

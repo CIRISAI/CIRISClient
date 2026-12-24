@@ -39,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.use
 import androidx.lifecycle.ViewModel
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -80,18 +79,12 @@ class MyDevicesPageTest {
     }
 
     private class Devices(var nodes: List<OwnedNodeDto>, var ownedError: Throwable? = null) : SelfDevicesApi {
-        /** The page's later reads come on another thread than the test's. */
-        @Volatile var ownedReads = 0
+        var ownedReads = 0
         /** When set, [nodes] becomes this once the devices have been read [listedFromRead] times. */
         var later: List<OwnedNodeDto>? = null
         var listedFromRead = 0
-        /** The read with this number is out until the test answers it with [answerHeld]. */
-        @Volatile var heldRead = 0
-        private val held = CompletableDeferred<Unit>()
-        fun answerHeld() { held.complete(Unit) }
         override suspend fun ownedNodes(): OwnedNodesDto {
             ownedReads += 1
-            if (ownedReads == heldRead) held.await()
             ownedError?.let { throw it }
             later?.let { if (ownedReads >= listedFromRead) nodes = it }
             return OwnedNodesDto(owner = "owner-id", nodes = nodes)
@@ -194,17 +187,6 @@ class MyDevicesPageTest {
     private fun pass(scene: ImageComposeScene, ms: Long) {
         val until = System.currentTimeMillis() + ms
         while (System.currentTimeMillis() < until) {
-            scene.render().close()
-            Thread.sleep(20)
-        }
-        settle(scene)
-    }
-
-    /** Draw until [there] holds, then settle: what a test waits for comes when it comes, however busy the machine is. */
-    private fun until(scene: ImageComposeScene, what: String, there: () -> Boolean) {
-        val end = System.currentTimeMillis() + 20_000
-        while (!there()) {
-            assertTrue(System.currentTimeMillis() < end, "it never came: $what; ${registered.keys}")
             scene.render().close()
             Thread.sleep(20)
         }
@@ -421,13 +403,14 @@ class MyDevicesPageTest {
             val before = devices.ownedReads
             devices.later = listOf(here, phone)
             devices.listedFromRead = before + 2
-            devices.heldRead = before + 2
             owner.listing = AddDeviceList(requests = listOf(held.copy(state = "seated")))
             runBlocking { approve.refreshNow() }
-            until(scene, "a read at once, and after its answer a second one") { devices.ownedReads == before + 2 }
+            settle(scene)
+            assertEquals(before + 1, devices.ownedReads, "read at once")
             assertFalse("identity_node_row_node-phone" in registered, "the node does not list it yet")
-            devices.answerHeld()
-            until(scene, "the new device in the list") { "identity_node_row_node-phone" in registered }
+            pass(scene, readAfterMs[1] + 400)
+            assertEquals(before + 2, devices.ownedReads, "and again a few seconds later")
+            assertTrue("identity_node_row_node-phone" in registered, "the new device is in the list: ${registered.keys}")
             pass(scene, readAfterMs[2] + 600)
             assertEquals(before + 2, devices.ownedReads, "once it is listed the page stops asking")
         }
@@ -442,9 +425,8 @@ class MyDevicesPageTest {
             val before = devices.ownedReads
             owner.listing = AddDeviceList(requests = listOf(held.copy(state = "seated")))
             runBlocking { approve.refreshNow() }
-            until(scene, "the last read") { devices.ownedReads == before + readAfterMs.size }
-            pass(scene, readAfterMs.max() + 600)
-            assertEquals(before + readAfterMs.size, devices.ownedReads, "and none after it")
+            pass(scene, readAfterMs.sum() + 1_500)
+            assertEquals(before + readAfterMs.size, devices.ownedReads)
             assertEquals(listOf(0L, 3_000L, 8_000L), SEAT_READ_AFTER_MS, "what a person's app waits")
             assertTrue("identity_node_row_node-here" in registered, "the list is what the node said: ${registered.keys}")
         }

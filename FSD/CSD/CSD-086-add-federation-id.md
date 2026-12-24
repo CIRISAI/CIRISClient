@@ -54,7 +54,8 @@ key.
 
 1. Login `btn_federation_create` on a configured node (`CIRISApp.kt:6004-6029`;
    on a fresh node the same button opens the wizard). Login holds no owner
-   session, so every write below is refused from there.
+   session, so every write below is refused from there (CSD-081
+   `create-id-returns-past-login`).
 2. The post-login catch-up effect — **automatic, no control**
    (`CIRISApp.kt:1458-1473`).
 3. ManageNodes `btn_add_federation_id` (`ManageNodesScreen.kt:535` →
@@ -63,9 +64,9 @@ key.
 No nav hop — `AddFederationId` is flow-only (`screen_atlas.flow_only()`, held by
 `testing/test_nav_map.py`). Unlike
 every other card here it returns to wherever it was called from
-(`addFederationIdReturnScreen`, `CIRISApp.kt:543`): Login for entry 1,
-`homeTarget()` (Chats, `CIRISApp.kt:487`) for entry 2, Manage Nodes for entry 3.
-That is the shape a catch-up should have: it interrupts, it does not relocate.
+(`addFederationIdReturnScreen`, `CIRISApp.kt:543`): Manage Nodes for entry 3,
+`homeTarget()` (Chats, `CIRISApp.kt:487`) for entries 1 and 2. That is the shape
+a catch-up should have: it interrupts, it does not relocate.
 
 **Entry 2 has no control, and it is the one most easily lost.** Exactly when it
 fires, read from `CIRISApp.kt:1458-1473` (read from source): the effect runs
@@ -105,8 +106,8 @@ fields:
     use: display-only
     type: string
     example: "self"
-    renders: "'Your federation ID is added. This device stays private.' — or, announced, 'Your federation ID is added. The whole federation can now see that this device is yours.' and CSD-092's words on the contact code: the binding goes out at once, and only the contact code waits, for the next start where the node's answer promises it. The client reports the binding the node re-rooted; it does not assert it (CC 3.4.5). Not drawn on this screen: it leaves on a clean completion, and the line stands once over the screen it returns to (section 2.1), or in Manage Nodes' notice (CSD-035)"
-    tag: txt_fedid_result
+    renders: "'Fed ID added. This device stays private (self-scoped).' — or, announced, 'Your federation ID is added. The whole federation can now see that this device is yours.' and CSD-092's words on the contact code: the binding goes out at once, and only the contact code waits, for the next start where the node's answer promises it. The client reports the binding the node re-rooted; it does not assert it (CC 3.4.5). Not drawn on this screen: it leaves on a clean completion, and the line is the view model's notice, which only Manage Nodes draws (CSD-035, section 2.1 here)"
+    tag: "proposed:txt_fedid_result"
   - ceg: x_private:announce_ownership
     use: emit
     type: bool
@@ -122,8 +123,8 @@ fields:
   - ceg: x_private:fedid_confirm
     use: display-only
     type: "list[string]"
-    example: ["eric-moore-v1", "You get a federation ID under this name…", "This device, while you're signed in as its owner…"]
-    renders: "the three-fact confirm before the upgrade — who (the label, mono), what changes (the ID, this device recorded as the person's, the sign-in as it was, and who can see it: nobody else, or everyone in the federation), who signs (this device, while its owner is signed in; the app holds no keys). Announcing adds a note: it can't be taken back on its own. sheet_fedid, fedid_fact_1..3, fedid_note, btn_fedid_confirm, btn_fedid_cancel"
+    example: ["eric-moore-v1", "You get a federation ID under this name…", "This device, on your owner session…"]
+    renders: "the three-fact confirm before the upgrade — who (the label, mono), what changes (the ID, this device recorded as the person's, the sign-in as it was, and who can see it: nobody else, or everyone in the federation), who signs (the node on your owner session; the app holds no keys). Announcing adds a note: it can't be taken back on its own. sheet_fedid, fedid_fact_1..3, fedid_note, btn_fedid_confirm, btn_fedid_cancel"
     tag: sheet_fedid
   - ceg: x_private:upgrade_error
     use: display-only
@@ -375,16 +376,10 @@ soft notice says the announce did not go through, with Back as the way out.
 Back is offered while the chain runs too, as the system back is; the chain goes
 on in the view model after the screen has gone (`viewModelScope`). Opened again
 while it is out, the screen shows the spinner and leaves when it ends well;
-opened again after it ended, it starts with nothing said.
-
-**What came of it is said once, where the person is.** On this screen, while they
-are on it. After it, in a sheet that the app draws over whatever screen is there
-(`FedIdResultSheet.kt`: `sheet_fedid_result`, `txt_fedid_result`,
-`btn_fedid_result_close`): a clean end, which leaves this screen, and whatever a
-chain came to that the person left by Back while it ran, in this screen's own
-sentences. Manage Nodes says a clean end itself, as its notice (CSD-035), and no
-sheet is drawn over it then. What was said on this screen, or read in the sheet,
-is not said again.
+opened again after it ended, it starts with nothing said. The
+"Fed ID added" line on a clean end is not this screen's: it is the view model's
+notice, which only Manage Nodes draws (CSD-035), so from the catch-up and from
+Login nothing says it.
 
 **One tag in the named files is not this card's.** `toggle_trace_opt_in`
 (`AnnounceDecisionCard.kt:74`, the "Send reasoning traces" row, `:144-183`) is
@@ -491,8 +486,8 @@ expect:
 
 `btn_add_fedid_back` is drawn on every window: the shell has no back of its own
 for this screen, which is under no destination. Opened from Login there is no owner session, so the
-confirm below can only be refused; a flow drives the press from Login and the
-upgrade from the catch-up.
+confirm below can only be refused (CSD-081 `create-id-returns-past-login`); a
+flow drives the press from Login and the upgrade from the catch-up.
 
 Type a generic label (`ciris-client-user`): the line under the name says it is
 too generic and Add is greyed (a greyed press is a no-op, §5). This is not the
@@ -524,7 +519,7 @@ expect:
 
 `btn_fedid_cancel` closes it and mints nothing. `btn_fedid_confirm` runs the
 upgrade; on a clean end the screen leaves via `onDone()` back to where it was
-called from, and `txt_fedid_result` says over it what was done. The derived tags that replace these (`--tags CSD-086`) wait for the
+called from. The derived tags that replace these (`--tags CSD-086`) wait for the
 rename with the flows (§2.1, `was:`).
 
 **A device that already has a fed-ID** (reached from ManageNodes, or by the

@@ -127,9 +127,9 @@ de	network.interfaces.row.status	German uses the same word ('Status' is written 
 de	network.mode_card.client_label	German uses the same word ('Client' is written this way in German UI)
 de	network.mode_card.server_label	German uses the same word ('Server' is written this way in German UI)
 de	network.peers.title	German uses the same word ('Peers' is written this way in German UI)
-de	network.stats_strip.peers	German uses the same word ('Peers' is written this way in German UI)
 de	network.tiles.peers	German uses the same word ('Peers' is written this way in German UI)
 de	network_ops.reader.dimension	German uses the same word ('Dimension' is written this way in German UI)
+de	operator_ui.load_normal	German uses the same word ('Normal' is written this way in German UI)
 de	setup.nav_service	German uses the same word ('Navigation' is written this way in German UI)
 de	setup.optional	German uses the same word ('Optional' is written this way in German UI)
 de	transport.peers	German uses the same word ('Peers' is written this way in German UI)
@@ -160,6 +160,7 @@ es	nav.surface.tickets	Spanish uses the same word ('Tickets' is written this way
 es	nav.tab.chats	Spanish uses the same word ('Chats' is written this way in Spanish UI)
 es	network.mode_card.proxy_label	Spanish uses the same word ('Proxy' is written this way in Spanish UI)
 es	network.tiles.interfaces	Spanish uses the same word ('Interfaces' is written this way in Spanish UI)
+es	operator_ui.load_normal	Spanish uses the same word ('Normal' is written this way in Spanish UI)
 es	transport.radio_title	Spanish uses the same word ('Radio (LoRa / RNode)' is written this way in Spanish UI)
 fr	adapters.connector_test_result	French uses the same word ('Test' is written this way in French UI)
 fr	audit_description	French uses the same word ('Description' is written this way in French UI)
@@ -239,7 +240,6 @@ fr	network.identity_card.qr_label	QR and ratchet are protocol terms; rotation is
 fr	network.mode_card.client_label	French uses the same word ('Client' is written this way in French UI)
 fr	network.mode_card.proxy_label	French uses the same word ('Proxy' is written this way in French UI)
 fr	network.peer_detail.notes_title	French uses the same word ('Notes' is written this way in French UI)
-fr	network.stats_strip.transports	French uses the same word ('Transports' is written this way in French UI)
 fr	network.stream.pause	French uses the same word ('Pause' is written this way in French UI)
 fr	network.tiles.diagnostics	French uses the same word ('Diagnostics' is written this way in French UI)
 fr	network.tiles.interfaces	French uses the same word ('Interfaces' is written this way in French UI)
@@ -292,6 +292,7 @@ id	nav.surface.transport	Indonesian uses the same word ('Transport' is written t
 id	network.interfaces.row.status	Indonesian uses the same word ('Status' is written this way in Indonesian UI)
 id	network.mode_card.server_label	Indonesian uses the same word ('Server' is written this way in Indonesian UI)
 id	network.queue.throughput.title	Indonesian uses the same word ('Throughput' is written this way in Indonesian UI)
+id	operator_ui.load_normal	Indonesian uses the same word ('Normal' is written this way in Indonesian UI)
 id	transport.radio_title	Indonesian uses the same word ('Radio (LoRa / RNode)' is written this way in Indonesian UI)
 id	transport.title	this language's shipped strings keep Transport as the network term
 id	users_status	Indonesian uses the same word ('Status' is written this way in Indonesian UI)
@@ -364,6 +365,7 @@ pt	mobile.wa_status	Portuguese uses the same word ('Status: {status}' is written
 pt	nav.surface.client_interface	Portuguese uses the same word ('Interface' is written this way in Portuguese UI)
 pt	network.mode_card.proxy_label	Portuguese uses the same word ('Proxy' is written this way in Portuguese UI)
 pt	network.tiles.interfaces	Portuguese uses the same word ('Interfaces' is written this way in Portuguese UI)
+pt	operator_ui.load_normal	Portuguese uses the same word ('Normal' is written this way in Portuguese UI)
 pt	users_status	Portuguese uses the same word ('Status' is written this way in Portuguese UI)
 pt	wa_status	Portuguese uses the same word ('Status' is written this way in Portuguese UI)
 ru	mobile.accord_detail_id	the field's literal name id, kept lowercase as this language's shipped strings write it
@@ -381,6 +383,7 @@ tr	mobile.settings_model	Turkish uses the same word ('Model' is written this way
 tr	mobile.settings_platform	Turkish uses the same word ('Platform' is written this way in Turkish UI)
 tr	mobile.setup_agent_model	Turkish uses the same word ('Model' is written this way in Turkish UI)
 tr	mobile.telemetry_bearer	Bearer is the HTTP scheme's name, and the glossary keeps Token as Token
+tr	operator_ui.load_normal	Turkish uses the same word ('Normal' is written this way in Turkish UI)
 vi	mesh.video.title	Vietnamese uses the same word ('Video' is written this way in Vietnamese UI)
 vi	mobile.accord_badge_accord	ACCORD is the Humanity Accord's badge name, kept in Latin capitals as this language's shipped strings do
 vi	mobile.accord_detail_id	the field's literal name id, kept lowercase as this language's shipped strings write it

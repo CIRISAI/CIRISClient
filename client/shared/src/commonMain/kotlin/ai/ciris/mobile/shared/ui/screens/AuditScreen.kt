@@ -384,8 +384,7 @@ private fun AuditStatsBar(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        val showing = if (displayedEntries == 1) localizedString("mobile.audit_showing_one")
-            else localizedString("audit_showing").replace("{count}", displayedEntries.toString())
+        val showing = localizedString("audit_showing").replace("{count}", displayedEntries.toString())
         Text(
             text = showing,
             style = MaterialTheme.typography.bodySmall,

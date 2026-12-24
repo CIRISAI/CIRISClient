@@ -246,8 +246,7 @@ fun EnvironmentInfoScreen(
                 item {
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = if (sources?.size == 1) localizedString("mobile.env_context_enrichment_one")
-                            else localizedString("mobile.env_context_enrichment").replace("{count}", sources?.size?.toString() ?: NOT_READ),
+                        text = localizedString("mobile.env_context_enrichment").replace("{count}", sources?.size?.toString() ?: NOT_READ),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
