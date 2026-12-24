@@ -11,6 +11,7 @@ import ai.ciris.mobile.shared.models.federation.ContactListResponse
 import ai.ciris.mobile.shared.models.federation.FederationPeerListResponse
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -155,6 +156,34 @@ class PendingContactTest {
         assertEquals(3, node.posts.size)
         assertTrue(vm.pendingContacts.value.isEmpty())
         assertEquals(AddContactOutcome.ADDED, vm.addOutcome.value)
+    }
+
+    @Test
+    // csd-case: CSD-005 retry=refused
+    fun askingAgainForARefusedCodeAsksOnceAndKeepsItWithTheReason() {
+        val no: () -> AddContactResponse = { throw NodeRefusal("contacts.code_commitment_mismatch", "does not match", 409) }
+        val node = ScriptedNode(mutableListOf({ awaitingKeyBody() }, no, no))
+        val vm = vm(node)
+        vm.addContact(CODE)
+        vm.retryPending(CODE)
+        assertEquals(3, node.posts.size, "one press, one ask: a refusal ends it")
+        assertEquals("contacts.code_commitment_mismatch", vm.pendingContacts.value.single().refusal?.reasonId)
+        assertNull(vm.justAdded.value)
+    }
+
+    @Test
+    // csd-case: CSD-005 retry=failed
+    fun askingAgainWithoutAnAnswerReadsTheListAndKeepsTheCode() {
+        val node = ScriptedNode(mutableListOf({ awaitingKeyBody() }, { throw IllegalStateException("connection reset") }))
+        val vm = ContactsViewModel(CIRISApiClient(baseUrl = NODE), { NODE }, node, pendingWait = { awaitCancellation() }).also { made += it; it.load() }
+        vm.addContact(CODE)
+        assertEquals(1, node.posts.size)
+        val reads = node.listReads
+        vm.retryPending(CODE)
+        assertTrue(node.posts.size > 1)
+        assertEquals(reads + 1, node.listReads, "the device may have added them after all, so its list is read")
+        assertNull(vm.pendingContacts.value.single().refusal, "no answer is not a refusal")
+        assertNull(vm.justAdded.value)
     }
 
     @Test

@@ -179,16 +179,16 @@ class KeptRequestsWireTest {
         node.answer = { c, n -> if (n == 1) 202 to """{"community_id":null,"request":${request(c, "finding_keys")}}""" else 200 to room(c).dropLast(1) + ""","already_member":true,"request":null}""" }
         val chat = UserChatViewModel(client, { node.url }, opens = opens).also { made += it }
         opens.start(node.url, "ann", OpenWhy.NEW_CHAT); chat.enter("", "ann")
-        awaitThat("followed") { chat.following.value }
+        // What the chat draws of a request follows the one state by a moment, so it is waited for as well.
+        awaitThat("followed") { chat.following.value && chat.request.value?.nodeRequestId != null }
         assertNull(chat.community.value)
         assertNull(chat.refusalReasonId.value, "a 202 is not a failure")
         assertEquals("req-ann", chat.request.value?.nodeRequestId)
         assertTrue(""""connect_request":true""" in node.bodies.single())
         node.rooms = """{"communities":[{"community_id":"room-ann","is_pair_room":true,"chat_with":"ann","member_count":2,"inviter_proven":true}],"total":1}"""
         chat.recheck()
-        awaitThat("the room") { chat.community.value?.communityId == "room-ann" }
+        awaitThat("the room, and no line about the request") { chat.community.value?.communityId == "room-ann" && chat.request.value?.stage == RequestStage.OPEN }
         assertFalse(chat.following.value)
-        assertEquals(RequestStage.OPEN, chat.request.value?.stage)
     }
 
     @Test

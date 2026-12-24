@@ -163,7 +163,7 @@ fields:
     use: display-only
     type: "enum[self]"
     example: "self"
-    renders: "Who can see this — Only you. Your node keeps it; they are not told."
+    renders: "Who can see this — Only you. This device keeps it; they are not told."
     tag: text_sas_scope
   - ceg: x_private:sas_outcome_mismatch
     use: display-only
@@ -196,23 +196,47 @@ place that reads a verification.
 
 ```yaml csd:states
 populated: {tag: card_sas_verify, renders: "the code (text_sas_words, text_sas_digits), the Checked line, Who can see this, and the two answers btn_sas_match / btn_sas_mismatch (btn_sas_withdraw when checked)"}
-empty:     {tag: sas_not_in_directory, renders: "Your node has heard this key but hasn't admitted it, so there is nothing to compare yet. — the 404 PEER_SAS_UNAVAILABLE (:856-864), a fact about the KEY, in the mute tone"}
+empty:     {tag: sas_not_in_directory, renders: "This device has heard this key but hasn't admitted it, so there is nothing to compare yet. — the 404 PEER_SAS_UNAVAILABLE (:856-864), a fact about the KEY, in the mute tone"}
 loading:   {tag: sas_loading, renders: "the progress affordance inside the card and NO sentence"}
 error:     {tag: sas_error, renders: "Could not read — danger tone, glyph and border, the node's words under it; never the not-in-directory sentence, and never an unending spinner"}
 ```
 
 States this screen has, each its own tag so a flow can tell them apart without
-reading copy. The first three are the peer read, the last three the code read
-and the answers (0.5 only, except the not-offered sentence):
+reading copy. The peer read and what came of a change to the peer are the same on
+every node; the code read and the answers are 0.5 only, except the not-offered
+sentence:
 
 | state | tag | renders |
 |---|---|---|
-| peer not readable | `peer_detail_error` vs `peer_detail_not_found` | a failed peer read and a 404 never render the same "Peer not found" sentence |
+| peer not readable | `peer_detail_error` vs `peer_detail_not_found` | a failed peer read and a 404 never render the same sentence. Before the peer is asked for, the page says nothing about it |
 | peer read refused | `state_peer_detail_peer__refused` | the node answered 401 or 403: `auth.not_signed_in`, `auth.session_expired` or `auth.not_the_owner`. It is an answer and is never drawn as a failed read |
-| not offered | `sas_not_on_this_node` | a bare 404 on the code read, which is a 0.6 node (the route is retired) or a 0.5 node older than 0.5.115: "This node does not offer a key check, so there is nothing to compare here." The sentence names no version, because on 0.6 an upgrade does not bring the check back |
-| **mismatch recorded** | `sas_result_mismatch` | danger tone, above the card, until the screen is left or a later **recorded match** supersedes it: "The codes did not match. Don't share anything private with this key. Someone may be between your nodes, or this is not their key. Compare again in person, or on a call you placed yourself." It is kept apart from the last outcome (`recordedMismatch`), so a later *refused* answer, which landed nothing corrective, does not make it vanish; a withdrawal keeps it too, because withdrawing a check says nothing about the key. The sentence "Your node has stopped trusting it." is its own line (`txt_peer_detail_mismatch_untrusted`) and is drawn only while the node's last answer for the key's trust is `untrusted` or `blocked`: the person can set the key trusted again from the trust control on this same screen, and the line is then not drawn |
+| a change that did not simply go through | `txt_peer_detail_banner`, with `btn_peer_detail_banner_dismiss` | one line over the peer, brought into sight, for a trust change and an appearance save alike. It is said by remedy: a reason id the bundle has a sentence for, by that sentence (`peer.block_self`: "You can't block yourself."); 401 or 403, "Only this device's owner can change this. Sign in as the owner and try again."; `PEER_NOT_FOUND`, "This device has no record of this key, so nothing was changed."; an answered failure, "That was not saved. This is what this device says now."; no answer, "No answer came back, so it isn't known whether the change was made. This is what this device says now." After the last two the peer is read again. A trust change the device answers without keeping the word (`block.label_kept: false`, §2.1, 3) says "This device can't keep that choice for this key. This is what this device says now." An icon and a colour that were typed stay in the editor until a save goes through |
+| not offered | `sas_not_on_this_node` | a bare 404 on the code read, which is a 0.6 node (the route is retired) or a 0.5 node older than 0.5.115: "This device does not offer a key check, so there is nothing to compare here." (`network.peer_detail.sas_not_offered`). The sentence names no version, because on 0.6 an upgrade does not bring the check back |
+| **mismatch recorded** | `sas_result_mismatch` | danger tone, above the card, until the screen is left or a later **recorded match** supersedes it: "The codes did not match. Don't share anything private with this key. Someone may be between your devices, or this is not their key. Compare again in person, or on a call you placed yourself." It is kept apart from the last outcome (`recordedMismatch`), so a later *refused* answer, which landed nothing corrective, does not make it vanish; a withdrawal keeps it too, because withdrawing a check says nothing about the key. The sentence "This device has stopped trusting it." is its own line (`txt_peer_detail_mismatch_untrusted`) and is drawn only while the node's last answer for the key's trust is `untrusted` or `blocked`: the person can set the key trusted again from the trust control on this same screen, and the line is then not drawn |
 | write refused | `sas_write_error` | the reason by remedy on EITHER step: not the owner (401/403), key not in the directory (404 `PEER_NOT_FOUND`), route absent (bare 404), failed. The trust step keeps its status and body as a `NodeRefusal` for this, like the SAS step. If a mismatch's untrust landed but its record did not, it says the untrust landed, and only while the key's trust is `untrusted` or `blocked` |
-| writes in flight | the three answers, the trust control and the appearance save, with a sentence | one flag for every sideband write. A manual trust change, a SAS outcome and an appearance save edit the same node row, so none is offered while another is in flight, and the view model refuses a second write regardless of what the screen shows. While it is off, the control says why ("Saving…", `mobile.settings_saving`) |
+| writes in flight | the three answers, the trust control and the appearance save | one flag for every sideband write. A manual trust change, a SAS outcome and an appearance save edit the same node row, so none is offered while another is in flight, and the view model refuses a second write regardless of what the screen shows. While it is off, the trust control and the save say why ("Saving...", `mobile.settings_saving`), each on a line of its own that is drawn only then; the three answers do not (gap `answers-no-reason`) |
+
+The two lines, which the model below leaves out (§2.1, 1):
+
+```yaml csd5-draft
+view:
+  - {id: trust_saving, primitive: FieldRow, tag: txt_peer_detail_trust_saving}
+  - {id: appearance_saving, primitive: FieldRow, tag: txt_peer_detail_appearance_saving}
+```
+
+**Each opening is a visit of its own** (CIRISClient#701). The page opens on nothing of
+the last one: no code, no outcome, no warning, no open sheet, no line about a change,
+and the editor closed. A change that is still on its way goes on, the controls are off
+until it lands, and the peer is then drawn as the device answered; what came of it is
+not said in a visit it does not belong to.
+
+**A read drops the answer before it (L3).** Opening, Refresh and the read after a
+change that failed each draw loading and then the new answer. A read that fails is the
+page's own state (`peer_detail_error`), never a line over the old peer.
+
+**The trust control speaks the person's language.** Its four options are the words the
+peer list says (`network.peers.trust_trusted` and the other three), and their tags
+carry the wire's word.
 
 **A mismatch is not a cancel.** Each answer has its own button and result.
 `btn_sas_mismatch` uses the danger fill. Confirming a mismatch first writes
@@ -401,8 +425,9 @@ acts:
 **What the model leaves out** (`FSD/CSD5.md` §6 has the general list):
 
 1. **Time.** Each of the five sideband writes is modelled as instant. In the code
-   one flag runs for all of them; the controls are off while it is set (gaps
-   `answers-no-reason`, `trust-no-reason`, `appearance-save-no-reason`), and the view model refuses a second write whatever
+   one flag runs for all of them; the controls are off while it is set, the trust
+   control and the save with a line that says why (§2) and the three answers without
+   one (gap `answers-no-reason`), and the view model refuses a second write whatever
    the screen shows.
 2. **A mismatch is two PUTs, in order.** `trust: untrusted`, then
    `verified: false`; on a peer already BLOCKED, only the second. The run stops at
@@ -411,12 +436,13 @@ acts:
    run is unit-tested (`NetworkPeerDetailSasTest`), not walked.
 3. **What a write's answer says.** A 200 that names `block.label_kept: false`
    (0.7.8, a person's id) changed whether the peer is refused and kept no label,
-   and that is said (gap `label-not-kept-unsaid`). After a trust write the screen replaces the
-   peer with the node's answer, so the selected trust follows the write. The model
-   keeps the trust the read carried.
-4. **Which remedy.** A refused answer is drawn by remedy (owner, key, route,
-   failed); the model keeps `refused` and `failed` apart and not the four
-   sentences (§2).
+   and the banner says so, where the model's `on_ok` only takes the banner away.
+   After a trust write the screen replaces the peer with the node's answer, so the
+   selected trust is what the device has. The model keeps the trust the read carried.
+4. **Which remedy.** A refused answer is drawn by remedy (its own reason, owner,
+   key, route, failed); the model keeps `refused` and `failed` apart and not the
+   sentences (§2). `refused` is the owner's and the key's, and reads nothing again; a
+   400 says that nothing was saved and is drawn as `failed` (§3.1).
 5. **Order of the two reads.** The code asks the code read when the peer read
    ends; the model asks both at the press, and a person sees a progress affordance
    until the second answers either way.
@@ -455,57 +481,15 @@ would send nothing to a route it knows is retired, which is a saving and not a
 different screen. Left open (§3.2, question 3).
 
 ```yaml csd:code_gaps
-- id: sas-not-offered-sentence
-  card: 'a bare 404 on the code read says this node does not offer a key check, and names no version (it is true on 0.6, where an upgrade brings nothing back)'
-  code: 'the sentence is network.peer_detail.sas_not_on_this_node, "needs ciris-server 0.5.115 or newer", which is false on 0.6'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
-  open_while: 'network\.peer_detail\.sas_not_on_this_node'
-- id: peer-refresh-keeps-answer
-  card: 'a refresh drops the peer it holds and draws loading, then the new answer or the error state; a failed refresh never leaves the old peer under an error line (CSD/5 L3)'
-  code: 'refresh keeps the loaded peer and, when the read fails, shows the failure as a dismissable banner over it'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NetworkPeerDetailViewModel.kt
-  open_while: '^\s*_error\.value = e\.message \?: e::class\.simpleName\s*$'
-- id: idle-drawn-as-not-found
-  card: 'before the peer is asked for the screen draws nothing about the peer; not found is only what a 404 said'
-  code: 'with no peer, no failure and no read in flight the else branch draws peer_detail_not_found, the "no record of this key" sentence'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
-  open_while: '^\s*else -> StateBlock\(\s*$'
 - id: answers-no-reason
   card: 'while a sideband write is in flight the three answers are off and a sentence says why ("Saving…", mobile.settings_saving), drawn only then (CSD/5 L5)'
   code: 'the answers are disabled while the flag is set, and a progress bar is the only sign'
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
   open_until: 'txt_peer_detail_answers_saving'
-- id: trust-no-reason
-  card: 'while a sideband write is in flight the trust control is off and a sentence says why ("Saving…", mobile.settings_saving), drawn only then (CSD/5 L5)'
-  code: 'the four trust options ignore presses while the flag is set, and a progress bar is the only sign'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
-  open_until: 'txt_peer_detail_trust_saving'
-- id: appearance-save-no-reason
-  card: 'while a sideband write is in flight the appearance save is off and a sentence says why ("Saving…", mobile.settings_saving), drawn only then (CSD/5 L5)'
-  code: 'the Save button is disabled while any sideband write is in flight, and its spinner is the only sign'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
-  open_until: 'txt_peer_detail_appearance_saving'
-- id: sideband-failure-shown-as-exception-text
-  card: 'a refused trust change or appearance save is said by remedy, as the answers'' refusals are: not the owner, key not in the directory, failed (new keys network.peer_detail.write_not_owner, write_not_in_directory, write_failed)'
-  code: 'both catch blocks put the exception text on the shared banner'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NetworkPeerDetailViewModel.kt
-  open_while: '^\s*_error\.value = msg\s*$'
-- id: label-not-kept-unsaid
-  card: 'a trust change the device answers without keeping the label says so (section 2.1, 3)'
-  code: 'server 0.7.8 answers a trust change on a person''s id, which holds a `:`, with 200 and `block.label_kept: false`: blocking and unblocking work, no other label is kept. Nothing in the app reads the member, so the page draws the old label again and says nothing'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_until: 'label_kept'
 - id: look-not-kept-for-a-persons-id
   card: 'an icon and a colour chosen for a peer are kept'
-  code: 'for an id that holds a `:` the server cannot name the config row and answers PUT /v1/federation/peers/{key_id}/appearance with 500 (src/federation_peers.rs store_sideband at 0.7.8), so the page says that the save failed'
+  code: 'for an id that holds a `:` the server cannot name the config row and answers PUT /v1/federation/peers/{key_id}/appearance with 500 (src/federation_peers.rs store_sideband at 0.7.8), so the page says "That was not saved. This is what this device says now." and keeps what was typed'
   issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
   open_while: 'onSaveAppearance|saveAppearance'
@@ -539,24 +523,27 @@ the node's own host (loopback) or an owner session. The client's node URL is
 loopback, so on a phone or desktop running its own node the reads pass without a
 session; a remote node URL needs the owner's session. The `PUT`s (three on 0.5, two on 0.6) need the
 owner-bound floor first, then the owner session (`SYSTEM_ADMIN` and `FullAccess`),
-then the peer, then the body. None of these refusals carries a `reason_id`; each is
-`{"error": <sentence or token>}`.
+then the peer, then the body. On 0.6 none of these refusals carries a `reason_id`; each is
+`{"error": <sentence or token>}`. At 0.7.8 a trust change's own refusals carry one
+(`peer.block_self`, `peer.block_malformed`, `peer.block_store_unavailable`,
+`peer.trust_malformed`; `src/peer_block.rs`), and the bundle has a sentence for each.
 
 | call | status | `error` | what the screen does |
 |---|---|---|---|
-| any of these calls | `401` | `missing bearer session token` | the peer read: refused (gap `peer-refusal-not-drawn`); a write: "Only this node's owner can …" |
+| any of these calls | `401` | `missing bearer session token` | the peer read: refused (`state_peer_detail_peer__refused`); a write: "Only this device's owner can change this. Sign in as the owner and try again." |
 | any of these calls | `401` | `invalid or expired session` | the same |
 | any of these calls | `403` | `federation peer sideband writes require the owner (SYSTEM_ADMIN) role` | the same |
 | the `PUT`s | `403` | `this node has no responsible party (owner-binding) — peer sideband writes refused (CC 3.2 / CC 1.13.5). Claim ownership first via POST /v1/setup/root.` | a write: not the owner. The node's sentence names a route; the screen shows its own words, not that one |
-| any of these calls | `503` | `store: <cause>`, or the node's own-identity sentence | a failed read, or a failed write |
+| any of these calls | `503` | `store: <cause>`, or the node's own-identity sentence | a failed read; a trust change that is not known, because it is several steps on the device; an appearance save that was not saved. The peer is read again after either |
 | `GET` one peer, `PUT`s | `404` | `peer not found` on the read; `PEER_NOT_FOUND` with `key_id` and `detail` on the writes | the read: not found (`peer_detail_not_found`). A write: the key is not in the directory |
-| `PUT` trust | `400` | `bad request: <cause>`, or `trust must be one of trusted\|untrusted\|blocked\|unknown: got "<x>"` | a failed write; the screen sends only the four values |
-| `PUT` appearance | `400` | `bad request: <cause>` (unknown members are refused) | a failed write |
-| `PUT`s | `500` | `sideband: <cause>`, or `sideband serialization failed` | a failed write |
+| `PUT` trust | `400` | `bad request: <cause>`, or `trust must be one of trusted\|untrusted\|blocked\|unknown: got "<x>"` | "That was not saved.", and the peer read again; the screen sends only the four values |
+| `PUT` appearance | `400` | `bad request: <cause>` (unknown members are refused) | the same |
+| `PUT`s | `500` | `sideband: <cause>`, or `sideband serialization failed` | as a `503` |
 
-None of these refusals has a sentence of its own in `en.json`; the screen draws
-its own sentences by remedy (not the owner, key not in the directory, failed). The strings
-the card needs and the bundle lacks are in §3.4.
+A refusal without an id, or with one the bundle has no sentence for, is said by the
+screen's own sentences, by remedy (not the owner, key not in the directory, not saved,
+not known). They are in §3.4. What was thrown is never drawn: it names the key and the
+status, and goes to the log.
 
 ### 3.2 Open questions
 
@@ -594,22 +581,22 @@ The three `PUT`s read the sideband row and write it back whole, so one write can
 clobber a sibling field, and two at once can still lose one: the single write flag
 (§2) is the client's half of that.
 
-### 3.4 Strings the card needs (new keys; none is in `en.json`)
+### 3.4 The sentences this page says of a refusal or a missing check
 
 | key | English |
 |---|---|
-| `network.peer_detail.sas_not_offered` | This node does not offer a key check, so there is nothing to compare here. |
-| `network.peer_detail.sas_mismatch_advice` | The codes did not match. Don't share anything private with this key. Someone may be between your nodes, or this is not their key. Compare again in person, or on a call you placed yourself. |
-| `network.peer_detail.sas_mismatch_untrusted` | Your node has stopped trusting it. |
-| `network.peer_detail.peer_not_owner` | Only this node's owner can see its peers. Sign in as the owner and try again. |
-| `network.peer_detail.write_not_owner` | Only this node's owner can change this. Sign in as the owner and try again. |
-| `network.peer_detail.write_not_in_directory` | Your node has no record of this key, so nothing was changed. |
-| `network.peer_detail.write_failed` | Your node did not save that. Nothing was changed. |
+| `network.peer_detail.sas_not_offered` | This device does not offer a key check, so there is nothing to compare here. |
+| `network.peer_detail.sas_mismatch_advice` | Don't share anything private with this key. Someone may be between your devices, or this is not their key. Compare again in person, or on a call you placed yourself. |
+| `network.peer_detail.sas_mismatch_untrusted` | This device has stopped trusting it. |
+| `network.peer_detail.write_not_owner` | Only this device's owner can change this. Sign in as the owner and try again. |
+| `network.peer_detail.write_not_in_directory` | This device has no record of this key, so nothing was changed. |
+| `network.peer_detail.write_failed` | That was not saved. This is what this device says now. |
+| `network.peer_detail.write_no_answer` | No answer came back, so it isn't known whether the change was made. This is what this device says now. |
+| `network.peer_detail.label_not_kept` | This device can't keep that choice for this key. This is what this device says now. |
 
-`sas_not_offered` replaces `sas_not_on_this_node` (its meaning changed, so it is a
-new key); `sas_mismatch_advice` and `sas_mismatch_untrusted` replace
-`sas_mismatch_body`. `mobile.settings_saving` and `mobile.state_loading` exist
-today and serve as the two reasons.
+Who may not see the peer at all is told by the sentences every page shares
+(`auth.not_signed_in`, `auth.session_expired`, `auth.not_the_owner`).
+`mobile.settings_saving` and `mobile.state_loading` are the two reasons.
 
 ### 3a. What the screen holds to, and gaps
 
@@ -714,7 +701,9 @@ refusals), the 0.5.254 rows, and every `where:` in §2.1. No person has used thi
 screen on a 0.6 node.
 
 **Tested in `commonTest` (`NetworkPeerDetailSasTest`, 14 tests, and
-`NetworkPeerDetailFollowupsTest`, 8 tests over a faked `PeerSidebandApi`)**:
+`NetworkPeerDetailFollowupsTest`, over a faked `PeerSidebandApi`)**, with the page
+itself in `NetworkPeerDetailDrawnTest` and the two changes over a socket in
+`PeerWritesWireTest`:
 * The outcome → writes table. Match writes `verified:true` only. Mismatch
   writes `trust:untrusted` and then `verified:false`, except on a BLOCKED peer,
   where it writes `verified:false` alone. Withdraw writes `verified:false`
@@ -724,7 +713,13 @@ screen on a 0.6 node.
 * One write at a time: a manual trust change requested while a mismatch's
   untrust is in flight is refused, and an answer cannot be opened while a
   manual trust write is in flight.
-* A refresh clears the previous read's error before it starts.
+* A refresh drops the last answer before it starts, one that fails leaves no old peer
+  standing, and an older read never lands over a newer one.
+* The page opened again is a new visit, and what came of a change of the last one is
+  not said in it.
+* A change that did not go through is said by its remedy, brought into sight, and
+  leaves what was typed in the editor; a trust change whose word is not kept says so.
+* While a change is saved the controls are off and say why.
 * The run: all writes landed means recorded. The first refusal stops it and is
   reported with what already landed. A refusal is never shown as recorded.
 * Read classification: 404 `PEER_SAS_UNAVAILABLE` → not in the directory;
@@ -736,12 +731,9 @@ screen on a 0.6 node.
 
 **Negative-tested**: with three planted defects (a mismatch that writes what a
 withdrawal writes, every 404 read as failed, and a refused write swallowed),
-5 of 14 go red. Of the eight follow-up tests, 7 are red against the behaviour
-without the fix. The eighth (a refused trust step keeps its
-remedy) is green through the seam whatever the API client does, because the
-fake throws a typed refusal; the API client's own behaviour (`setFederationPeerTrust`
-throws `NodeRefusal`, not a flattened `RuntimeException`) has no unit
-harness, as the build carries no Ktor mock engine.
+5 of 14 go red. A refused trust step that keeps its remedy is green through the
+seam whatever the API client does, because the fake throws a typed refusal; what the
+API client itself throws and reads is held by `PeerWritesWireTest`, over a socket.
 
 **Not tested here.**
 * That two real nodes derive the same code. That property belongs to
@@ -753,7 +745,6 @@ harness, as the build carries no Ktor mock engine.
   depends on them.
 * The People entry, which is blocked on CIRISServer#683 (0.5) and has no code to
   show on 0.6.
-* The 0.6 refusals of §3.1, which the code does not draw yet.
 
 **What this does not guarantee, every time**: that the person on the call is
 who you think they are (the ceremony moves trust onto the channel you compared

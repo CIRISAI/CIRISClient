@@ -51,7 +51,7 @@ merge:
     writes:
       remove:
         refused: {status: 409, keyed_on: reason_id, reasons: [contacts.not_yours]}
-        then_press: [btn_contacts_remove_confirm]   # the app still asks where the card has one press; name the gap that says so
+        then_press: [btn_x_remove_confirm]      # the app still asks where the card has one press; name the gap that says so
         sent_by: opener                         # the other way round: the card asks first and the app sends at once; name the gap
         needs: request_sent                     # its control is drawn only where the home holds such a thing; its row is the one pressed
         first: [device_open]                    # acts pressed for real before anything is armed, when the control is not there yet

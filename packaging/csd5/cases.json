@@ -477,6 +477,7 @@
    "outcome": "removed",
    "confirm_before": null,
    "view_tags": [
+    "btn_contacts_add_again",
     "txt_contacts_remove_result"
    ]
   },
