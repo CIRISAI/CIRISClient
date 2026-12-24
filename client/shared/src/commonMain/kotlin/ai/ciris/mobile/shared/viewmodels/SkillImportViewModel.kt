@@ -142,7 +142,7 @@ class SkillImportViewModel(
             } catch (e: Exception) {
                 if (e is CancellationException && !currentCoroutineContext().isActive) throw e
                 PlatformLogger.e("SkillImportVM", "Failed to fetch imported skills: ${e.message}")
-                ImportedSkillsState.Failed(ReadFailure.of(e))
+                ImportedSkillsState.Failed(ReadFailure.of(e).let { if (it is ReadFailure.Failed) it.copy(detail = null) else it }) // its English is for the log
             }
         }
     }

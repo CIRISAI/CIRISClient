@@ -251,6 +251,7 @@ class SkillsPageTest {
                 untilText("state_skills_held_list", state)
                 assertTrue("btn_skill_paste" in this, "the door stays, $state")
                 assertEquals(state == "refused", says(stoppedSays), "the owner's stop is said only when it stands")
+                assertFalse(says("$status") || says("Failed to"), "an exception's own English is on the page, $state: ${scene.words()}")
             }
         }
     }
