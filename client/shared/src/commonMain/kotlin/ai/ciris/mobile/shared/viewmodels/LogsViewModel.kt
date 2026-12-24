@@ -243,7 +243,7 @@ class LogsViewModel(
         val file = lastSaved ?: return false
         if (!canShare) return false
         val ok = share(file.fileName, file.mediaType, file.bytes)
-        logInfo("shareLogs", "share sheet ${if (ok) "opened" else "not available"} for ${file.fileName}")
+        logInfo("shareLogs", "share sheet ${if (ok) "opened" else "not available"}")
         return ok
     }
 

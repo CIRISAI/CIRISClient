@@ -744,7 +744,7 @@ class AdaptersViewModel(
         logInfo(method, "Session ID: ${session.sessionId}")
         logInfo(method, "Current step index: ${session.currentStepIndex}")
         logInfo(method, "Current step type: ${session.currentStep?.stepType}")
-        logInfo(method, "Current step title: ${session.currentStep?.title}")
+        logInfo(method, "Current step: ${session.currentStep?.stepId}")
         viewModelScope.launch {
             _wizardLoading.value = true
             _wizardError.value = null
@@ -808,7 +808,7 @@ class AdaptersViewModel(
                         logInfo(method, "=== OAUTH CALLBACK RECEIVED ===")
                         logInfo(method, "Step advanced: ${currentSession.currentStepIndex} → ${updated.currentStepIndex}")
                         logInfo(method, "New step type: ${updated.currentStep?.stepType}")
-                        logInfo(method, "New step title: ${updated.currentStep?.title}")
+                        logInfo(method, "New step: ${updated.currentStep?.stepId}")
                         _awaitingOAuthCallback.value = false
                         _oauthUrl.value = null
                         // Process the step advance through handleStepResult for auto-fetch

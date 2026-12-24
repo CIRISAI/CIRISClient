@@ -86,7 +86,8 @@ class ConfirmSheetDrawnTest {
             val on = draw { ConfirmSheet("Sure of what?", List(n) { ConfirmFact("What", "$it") }, "Go", {}, {}, tagPrefix = "wrong$n") }
             assertTrue("sheet_wrong$n" in on && "btn_wrong${n}_confirm" in on && "btn_wrong${n}_cancel" in on, "$n facts: ${on.keys}")
             assertEquals(n, facts(on, "wrong$n").size)
-            assertTrue(DebugLogBuffer.entries.value.any { "got $n: Sure of what?" in it.message }, "$n facts: not logged")
+            assertTrue(DebugLogBuffer.entries.value.any { "got $n: sheet_wrong$n" in it.message }, "$n facts: not logged")
+            assertTrue(DebugLogBuffer.entries.value.none { "Sure of what?" in it.message }, "a question can name a person, so it stays out of the log")
         }
     }
 

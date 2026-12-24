@@ -5259,7 +5259,7 @@ private fun CIRISAppSession(
                             if (hint != null) {
                                 platformLog(
                                     TAG,
-                                    "[INFO][OwnerHint] Loaded: name=${hint.first_name} email=${hint.masked_email}"
+                                    "[INFO][OwnerHint] Loaded: named=${hint.first_name != null}"
                                 )
                             } else {
                                 platformLog(TAG, "[DEBUG][OwnerHint] null hint (pre-setup or non-personal-install)")
@@ -5437,7 +5437,7 @@ private fun CIRISAppSession(
                                                         val parsedHint = ai.ciris.mobile.shared.utils.parseOwnerHintFromErrorBody(errText)
                                                         if (parsedHint != null) {
                                                             ownerHint = parsedHint
-                                                            platformLog(TAG, "[INFO] Observer-blocked recovery — owner_hint=${parsedHint.first_name}/${parsedHint.masked_email}")
+                                                            platformLog(TAG, "[INFO] Observer-blocked recovery: the refusal says whose device it is")
                                                         } else {
                                                             // Bugged-install case: server returned the
                                                             // 403 but no owner_hint (no SYSTEM_ADMIN

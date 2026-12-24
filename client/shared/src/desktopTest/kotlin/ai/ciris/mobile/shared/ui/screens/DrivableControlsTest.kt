@@ -22,10 +22,12 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.use
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * What a finger can do on a control, the keyboard, a mouse on its rim and a test can do, and no more
@@ -99,10 +101,11 @@ class DrivableControlsTest {
             return after { key(Key.Enter) }
         }
 
-        /** A mouse on the few pixels between the drawn control and its 48 dp target. */
-        fun onRim(tag: String): List<String> = after {
+        /** A press on the few pixels between the drawn control and its 48 dp target. */
+        fun onRim(tag: String, by: PointerType = PointerType.Mouse): List<String> = after {
             val at = boxes.getValue(tag).let { Offset(it.center.x, it.top + 1f) }
-            for (type in listOf(PointerEventType.Move, PointerEventType.Press, PointerEventType.Release)) scene.sendPointerEvent(type, at)
+            if (by == PointerType.Mouse) scene.sendPointerEvent(PointerEventType.Move, at, type = by)
+            for (type in listOf(PointerEventType.Press, PointerEventType.Release)) scene.sendPointerEvent(type, at, type = by)
         }
 
         /** What `/input` types, taken by the field before the next word. */
@@ -145,7 +148,9 @@ class DrivableControlsTest {
                 assertEquals(emptyList(), enters.filter { it.size > 1 }, "$page: one Enter, one act")
                 for (tag in buttons) {
                     val once = if (tag in on) listOf(tag) else emptyList()
-                    assertEquals(once, onRim(tag), "$page: a mouse on the rim of $tag")
+                    assertEquals(once, onRim(tag, PointerType.Touch), "$page: a finger on the rim of $tag")
+                    // An icon's button takes a mouse on its drawn circle only; what must never be is two acts, or one of a grey control.
+                    assertTrue(onRim(tag, PointerType.Mouse).size <= once.size, "$page: a mouse on the rim of $tag")
                     assertEquals(once, byTest(tag), "$page: a test's press of $tag")
                     assertEquals(tag !in on, DisabledControls.isDisabled(tag), "$page: /click says $tag is disabled")
                 }

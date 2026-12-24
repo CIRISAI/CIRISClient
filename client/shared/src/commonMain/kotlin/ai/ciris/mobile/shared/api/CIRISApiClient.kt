@@ -1385,7 +1385,7 @@ class CIRISApiClient internal constructor(
                 // Surface the node's typed reason rather than a status code: it
                 // distinguishes "already has an identity" from "not the owner",
                 // and those need different things from the person reading it.
-                logInfo(method, "node refused the link: ${r.status.value} ${r.bodyAsText()}")
+                logInfo(method, "node refused the link: ${r.status.value} ${answerForLog(r.bodyAsText())}")
                 false
             }
         } catch (e: Exception) {
@@ -2362,7 +2362,7 @@ class CIRISApiClient internal constructor(
     /** `POST /v1/files`. The caller has already refused anything over the node's inline cap. */
     suspend fun writeFile(write: FileWrite, nodeUrl: String): FileWritten {
         val method = "writeFile"
-        logInfo(method, "POST $nodeUrl/v1/files cohort=${write.cohort} media=${write.mediaType} name=${write.filename ?: "(none)"}")
+        logInfo(method, "POST $nodeUrl/v1/files cohort=${write.cohort} media=${write.mediaType} named=${write.filename != null}")
         val client = federationHttpClient()
         return try {
             val response = client.post("$nodeUrl/v1/files") {

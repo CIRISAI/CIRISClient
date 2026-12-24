@@ -45,12 +45,15 @@ class LogSecretsScanTest {
          * how long it was; `answerForLog` says what a refusal named.
          */
         val PERSONAL = Regex(
-            """\$\{?\s*(?!phase\b)(?:\w+\??\.)*(query|search|e?mail|username|displayName|locationDisplay|agentResponse|raw|rawBody|body|errorBody|responseBody|responseText|goalDescription|triggerPrompt)\b""" +
+            """\$\{?\s*(?!phase\b)(?:\w+\??\.)*(query|search|e?mail|username|displayName|title|file[nN]ame|first_?[nN]ame|masked_?[eE]mail|uri|locationDisplay|agentResponse|raw|rawBody|body|errorBody|responseBody|responseText|goalDescription|triggerPrompt)\b""" +
                 """(?!\s*(?:!=|==|\())(?!\??\.(?!take\b))""",
         )
 
         /** The beginning of a text. Ids are cut to 24 characters at most; an exception's message, a stack trace and the console's own lines are the app's. */
         val BEGINNING = Regex("""(?<!\bline)(?<!\bmessage\?)(?<!\(\))\.take(?:Last)?\(\s*(?:[3-9]\d|\d{3,})\s*\)""")
+
+        /** An answer read on the spot and written whole. */
+        val WHOLE = Regex("""\$\{\s*(?:\w+\.)*bodyAsText\(\)""")
 
         fun violations(text: String): List<String> {
             val out = mutableListOf<String>()
@@ -68,6 +71,7 @@ class LogSecretsScanTest {
                     SECRET.containsMatchIn(args) -> "a secret (${SECRET.find(args)!!.groupValues[1]})"
                     PERSONAL.containsMatchIn(args) -> "what somebody typed, wrote or is called, or a whole answer (${PERSONAL.find(args)!!.groupValues[1]})"
                     BEGINNING.containsMatchIn(args) -> "the beginning of a text"
+                    WHOLE.containsMatchIn(args) -> "a whole answer"
                     else -> null
                 }
                 if (why != null) {
@@ -99,6 +103,10 @@ class LogSecretsScanTest {
             """logError(method, "Client error (HTTP 422): ${'$'}responseBody")""",
             """logError(method, "body=${'$'}{raw.take(200)}")""",
             """logDebug(method, "Response body: ${'$'}body")""",
+            """Log.i(TAG, "OAuth callback received: ${'$'}uri")""",
+            """PlatformLogger.i("ScheduledTaskNotifications", "[${'$'}title] ${'$'}message")""",
+            """logInfo(method, "POST /v1/files name=${'$'}{write.filename ?: "(none)"}")""",
+            """logInfo(method, "node refused the link: ${'$'}{r.status.value} ${'$'}{r.bodyAsText()}")""",
         )
         for (line in caught) assertEquals(1, violations(line).size, "not caught: $line")
         val allowed = listOf(
@@ -113,6 +121,8 @@ class LogSecretsScanTest {
             """logInfo(method, "Impact: helped=${'$'}{body.usersHelped}, mail=${'$'}{email != null}")""",
             """logInfo(method, "added ${'$'}{keyId.take(16)}")""",
             """logWarn(method, "no answer: ${'$'}{e.message?.take(80)}")""",
+            """logInfo(method, "POST /v1/files named=${'$'}{write.filename != null}")""",
+            """logInfo(method, "refused: ${'$'}{answerForLog(r.bodyAsText())}")""",
         )
         for (line in allowed) assertEquals(emptyList(), violations(line), "a false alarm: $line")
     }

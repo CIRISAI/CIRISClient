@@ -137,7 +137,7 @@ class SkillImportViewModel(
                 val result = apiClient.previewSkillImport(content, url)
                 _preview.value = result
                 _importPhase.value = ImportPhase.PREVIEW
-                PlatformLogger.i("SkillImportVM", "Preview: ${result.name} v${result.version}")
+                PlatformLogger.i("SkillImportVM", "Preview: v${result.version}")
             } catch (e: Exception) {
                 PlatformLogger.e("SkillImportVM", "Preview failed: ${e.message}")
                 _error.value = "Preview failed: ${e.message}"
