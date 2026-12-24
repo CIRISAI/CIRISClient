@@ -126,7 +126,7 @@ The `/act` endpoint combines action + wait + tree into a single call, reducing 3
 # Click and get resulting UI state
 curl -X POST http://localhost:9091/act \
   -H "Content-Type: application/json" \
-  -d '{"testTag": "menu_adapters", "action": "click", "waitMs": 1000}'
+  -d '{"testTag": "nav_epistemic_adapters", "action": "click", "waitMs": 1000}'
 
 # Input text and get filtered elements
 curl -X POST http://localhost:9091/act \
@@ -152,7 +152,7 @@ curl -X POST http://localhost:9091/act \
 **Response:**
 ```json
 {
-  "actionResult": {"success": true, "element": "menu_adapters", "action": "click"},
+  "actionResult": {"success": true, "element": "nav_epistemic_adapters", "action": "click"},
   "screen": "Adapters",
   "elements": [{"testTag": "btn_add_menu", "x": 100, "y": 200, ...}],
   "elementCount": 15
@@ -164,6 +164,11 @@ curl -X POST http://localhost:9091/act \
 ```bash
 # Check current screen
 curl http://localhost:9091/screen
+
+# Open the form for a name and a password
+curl -X POST http://localhost:9091/click \
+  -H "Content-Type: application/json" \
+  -d '{"testTag": "btn_local_login"}'
 
 # Enter credentials
 curl -X POST http://localhost:9091/input \
@@ -179,10 +184,10 @@ curl -X POST http://localhost:9091/click \
   -H "Content-Type: application/json" \
   -d '{"testTag": "btn_login_submit"}'
 
-# Wait for chat screen
+# Wait for the app's own pages: it opens on Chats
 curl -X POST http://localhost:9091/wait \
   -H "Content-Type: application/json" \
-  -d '{"testTag": "input_message", "timeoutMs": 10000}'
+  -d '{"testTag": "destination_chats", "timeoutMs": 10000}'
 ```
 
 ### Adding Testable Elements
@@ -221,9 +226,11 @@ CIRIS_TEST_MODE=true python3 -m ciris_engine.cli
 curl http://localhost:9091/health
 
 # 3. Drive UI via HTTP
+curl -X POST http://localhost:9091/click -d '{"testTag":"btn_local_login"}'
 curl -X POST http://localhost:9091/input -d '{"testTag":"input_username","text":"admin","clearFirst":true}'
+curl -X POST http://localhost:9091/input -d '{"testTag":"input_password","text":"password","clearFirst":true}'
 curl -X POST http://localhost:9091/click -d '{"testTag":"btn_login_submit"}'
-curl http://localhost:9091/screen  # -> {"screen":"Interact"}
+curl http://localhost:9091/screen  # -> {"screen":"CommunityChats"}
 
 # 4. Screenshots (desktop only - java.awt.Robot)
 curl -X POST http://localhost:9091/screenshot -d '{"path":"/tmp/screenshot.png"}'
@@ -231,8 +238,8 @@ curl -X POST http://localhost:9091/screenshot -d '{"path":"/tmp/screenshot.png"}
 # 5. Mouse click (desktop only - for dropdowns, popups)
 curl -X POST http://localhost:9091/mouse-click -d '{"testTag":"input_llm_provider"}'
 
-# 6. Full E2E test script (wipe → setup wizard → verify)
-bash tools/test_desktop_wipe_setup.sh
+# 6. The walk tests: the real app against real nodes (testing/README.md; run from the repository's root)
+python3 -m testing.run_e2e --corner all --node-bin <ciris-server> --jar <desktop uber-jar>
 ```
 
 **iOS E2E workflow:**
@@ -298,15 +305,15 @@ curl -X POST http://127.0.0.1:18080/v1/system/adapters/home_assistant/configure/
 | `/navigate` | POST | Navigate to screen |
 
 **Key test tags for common flows:**
-- Login: `input_username`, `input_password`, `btn_login_submit`, `btn_local_login`, `btn_apple_signin`
-- Navigation: `btn_adapters_menu`, `menu_adapters`, `btn_data_menu`, `menu_data_management`
-- Setup: `btn_next`, `btn_back`, `input_llm_provider`, `input_api_key`, `input_llm_model_text`
-- Dropdowns: `input_llm_provider` (testableClickable toggles expansion), `menu_provider_openrouter`
-- Trust: `btn_trust_shield`, `btn_trust_refresh`, `btn_trust_back`
-- Data: `btn_reset_account`, `btn_reset_confirm`
-- Chat: `input_message`, `btn_send`, `btn_attach`
-- Adapters: `btn_add_adapter`, `item_adapter_type_home_assistant`, `item_discovered_*`
-- Wizard: `btn_wizard_next`, `btn_wizard_complete`, `btn_wizard_dismiss`, `btn_oauth_sign_in`
+- Login: `btn_local_login` (opens the form), `input_username`, `input_password`, `btn_login_submit`; `btn_apple_signin` on an iPhone, `btn_google_signin` elsewhere
+- Navigation: `destination_chats`, `destination_people`, `destination_files`, `destination_me`, `destination_more` and, with an AI assistant, `destination_assistant`. The rows of Me and More are `nav_me_*` and `nav_more_*` (`ShellDestination.kt`), a card's own row is `nav_epistemic_<surface id>` (`NavTags.kt`): Adapters is `destination_more`, `nav_more_agent`, `nav_epistemic_adapters`. The way back is `btn_nav_back`
+- Setup (`SetupTags` in `SetupFrame.kt`): `step_setup_<step>__next.<step>` and `step_setup_<step>__back.<step>` for the steps `you`, `secure`, `private`, `agent` and `review`; `opt_setup_agent_provider.<id>`, `input_setup_agent_key`, `input_setup_agent_model`
+- The AI model (`nav_epistemic_llm_settings`): `input_llm_provider` (a press opens the list), `menu_provider_<id>`, `input_api_key`, `input_llm_model`
+- Trust: `btn_trust_shield` (in the AI assistant's conversation), `btn_trust_refresh`
+- Data: `btn_reset_account` and its question's `btn_reset_confirm` (Start over), `btn_wipe_signing_key` and `btn_wipe_key_confirm` (Erase everything)
+- The AI assistant's conversation: `input_message`, `btn_send`, `btn_attach`
+- Adapters: `btn_add_menu`, `btn_add_adapter`, `item_adapter_type_<type>` (`item_adapter_type_home_assistant`), `btn_adapters_pick_load.<type>` for a type without a wizard, `item_discovered_*`
+- Wizard: `btn_adapters_submit_form`, `btn_adapters_choose_next`, `btn_wizard_confirm`, `btn_adapters_finish`, `btn_oauth_sign_in`, `btn_wizard_back`, `btn_wizard_close`, `btn_wizard_dismiss`
 
 ## Build Targets
 
