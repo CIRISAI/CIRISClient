@@ -5,11 +5,14 @@ import ai.ciris.mobile.shared.viewmodels.AssistantStub.Asked
 import ai.ciris.mobile.shared.viewmodels.AssistantStub.Companion.BROKEN
 import ai.ciris.mobile.shared.viewmodels.AssistantStub.Companion.STOPPED
 import ai.ciris.mobile.shared.viewmodels.AssistantStub.Companion.awaitThat
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -72,6 +75,9 @@ class TicketsWireTest {
         vm.startPolling()
         awaitThat("the three reads") { allRead() }
     }
+
+    /** Every read that was out has ended: its answer has landed, or was left alone. That a call was asked says neither. */
+    private suspend fun readsEnd() = withTimeout(30_000) { vm.viewModelScope.coroutineContext.job.children.forEach { it.join() } }
 
     // csd-case: CSD-013 tickets=ok
     // csd-case: CSD-013 tickets.answer=listed
@@ -179,7 +185,8 @@ class TicketsWireTest {
         awaitThat("the ticket as it is now") { state().selectedTicket?.status == "in_progress" }
         assertEquals("in_progress", state().tickets.first().status)
         vm.selectTicket(state().tickets.last())
-        awaitThat("the ticket was asked for") { assistant.asked("GET", "/v1/tickets/T-2").isNotEmpty() }
+        readsEnd()
+        assertEquals(1, assistant.asked("GET", "/v1/tickets/T-2").size, "it was asked for, and there is no such ticket any more")
         assertEquals("T-2", state().selectedTicket?.ticketId)
         assertEquals("completed", state().selectedTicket?.status)
     }
@@ -209,13 +216,20 @@ class TicketsWireTest {
         assistant.holds = { true }
         vm.startPolling()
         awaitThat("the first visit's reads") { assistant.asked("GET", "/v1/tickets/").size == 2 }
+        val first = assistant.asked("GET", "/v1/tickets/")
+        fun ofTheFirst(asked: Asked) = first.any { it === asked }
         vm.stopPolling()
         assertEquals(TicketsScreenState(), state())
-        assistant.says = { 200 to "[]" }
-        assistant.holds = { false }
+        // The first visit is answered with rows, and last; the second at once, with none.
+        assistant.says = { if (ofTheFirst(it)) served(it) else 200 to "[]" }
+        assistant.holds = ::ofTheFirst
         vm.startPolling()
         awaitThat("the second visit's reads") { allRead() }
         assertTrue(state().showsEmpty())
+        assistant.holds = { false }
+        readsEnd()
+        assertEquals(emptyList(), state().tickets.map { it.ticketId }, "the first visit's rows")
+        assertEquals(0, state().counts.answer()?.total, "and what was counted for it")
     }
 
     // csd-case: CSD-013 create=done
