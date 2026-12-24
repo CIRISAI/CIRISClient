@@ -3952,6 +3952,7 @@ mobile.llm_on_device_coming_soon	client	client	literal	-	-	-	-
 mobile.llm_on_device_not_capable	client	client	literal	-	-	-	-
 mobile.llm_order_backup	client	client	literal	-	-	-	-
 mobile.llm_order_last	client	client	literal	-	-	-	-
+mobile.llm_order_not_followed	client	client	literal	-	-	-	-
 mobile.llm_order_primary	client	client	literal	-	-	-	-
 mobile.llm_order_standard	client	client	literal	-	-	-	-
 mobile.llm_paused_after_errors	client	client	literal	-	-	-	-
@@ -3971,7 +3972,9 @@ mobile.llm_rate_limit_cooldown	client	client	dynamic	-	-	-	-
 mobile.llm_recovery_timeout	client	client	dynamic	-	-	-	-
 mobile.llm_remove_provider	client	client	literal	-	-	-	-
 mobile.llm_remove_provider_effect	client	client	literal	-	-	-	-
-mobile.llm_remove_provider_effect_primary	client	client	literal	-	-	-	-
+mobile.llm_remove_provider_effect_kept	client	client	literal	-	-	-	-
+mobile.llm_remove_provider_effect_local	client	client	literal	-	-	-	-
+mobile.llm_remove_provider_effect_primary	client	client	dynamic	-	-	-	-
 mobile.llm_request_limit	client	client	literal	-	-	-	-
 mobile.llm_requests_average	client	client	literal	-	-	-	-
 mobile.llm_server_search_about	client	client	literal	-	-	-	-
