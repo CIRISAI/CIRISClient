@@ -111,6 +111,7 @@ import ai.ciris.mobile.shared.viewmodels.NodeSwitcherViewModel
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import ai.ciris.mobile.shared.ui.screens.graph.CellVisualization
+import ai.ciris.mobile.shared.ui.screens.graph.CellDrawn
 import ai.ciris.mobile.shared.ui.screens.graph.CellVizConfig
 import ai.ciris.mobile.shared.ui.screens.graph.GraphColors
 import ai.ciris.mobile.shared.ui.screens.graph.LiveGraphBackground
@@ -415,8 +416,9 @@ fun InteractScreen(
         // primitives are built. The gate goes in first so every subsequent
         // change can flip a single branch without touching Interact's layout.
         val cellVizCap = remember { probeCellVizCapability() }
-        // Effective gate = capability AND user hasn't opted out.
-        val useCellViz = cellVizCap.isCapable && !forceClassicViz
+        // Effective gate = capability AND user hasn't opted out. The page that tunes the cell says by the same rule when
+        // it is not drawn (CSD-026).
+        val useCellViz = CellDrawn.of(cellVizCap.isCapable, effectiveLiveBackground, forceClassicViz) == CellDrawn.YES
         LaunchedEffect(cellVizCap, forceClassicViz) {
             PlatformLogger.i(
                 "InteractScreen",

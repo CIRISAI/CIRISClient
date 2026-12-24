@@ -569,6 +569,8 @@ private fun CIRISAppSession(
             heldAtCreation = null
         }
     }
+    // Which page opened Interface, for its way back (CSD-026).
+    LaunchedEffect(currentScreen) { InterfaceDoor.shown(currentScreen) }
     // Once signed in, the owner's own name is read from the node (0.6.7) or stated to it once.
     val pastSignIn = currentScreen != Screen.Startup && currentScreen != Screen.Login && currentScreen != Screen.Setup
     LaunchedEffect(pastSignIn) {
@@ -625,7 +627,7 @@ private fun CIRISAppSession(
             // for the manual entry, Interact for the post-login auto-present.
             is Screen.AddFederationId -> addFederationIdReturnScreen
 
-            is Screen.VizSettings -> Screen.Settings
+            is Screen.VizSettings -> interfaceBack(InterfaceDoor.from, hasAgent = clientMode?.isAgent ?: false)
 
             is Screen.ServerConnection -> serverConnectionBack(hasSession = currentAccessToken != null, home = homeTarget())
 
@@ -3798,10 +3800,7 @@ private fun CIRISAppSession(
             Screen.VizSettings -> {
                 VizSettingsScreen(
                     viewModel = settingsViewModel,
-                    onBack = {
-                        PlatformLogger.i(TAG, "[Screen.VizSettings] Navigating back to Settings")
-                        currentScreen = Screen.Settings
-                    }
+                    onBack = { currentScreen = interfaceBack(InterfaceDoor.from, hasAgent = clientMode?.isAgent ?: false) },
                 )
             }
 
@@ -6544,7 +6543,7 @@ private fun CIRISAppSession(
                     // longer in. Their placement answers it now.
                     Screen.GraphMemory -> Screen.Memory
                     Screen.SkillStudio -> Screen.Adapters
-                    Screen.VizSettings -> Screen.Settings
+                    Screen.VizSettings -> interfaceBack(InterfaceDoor.from, hasAgentNow)
                     Screen.ServerConnection, Screen.ClaimNode -> Screen.Interact
                     Screen.VerifyAgent -> Screen.ManageNodes
                     else -> null

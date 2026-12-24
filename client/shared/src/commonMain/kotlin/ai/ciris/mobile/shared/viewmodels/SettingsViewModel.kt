@@ -18,6 +18,7 @@ import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.servedEverywhere
 import ai.ciris.mobile.shared.ui.screens.graph.CellVizConfig
 import ai.ciris.mobile.shared.ui.screens.graph.CellVizConfigStore
+import ai.ciris.mobile.shared.ui.screens.graph.CellVizKeeper
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -144,10 +145,22 @@ class SettingsViewModel(
     private val _cellVizConfig = MutableStateFlow(CellVizConfig.DEFAULT)
     val cellVizConfig: StateFlow<CellVizConfig> = _cellVizConfig.asStateFlow()
 
-    // The last viz-config write that did NOT stick, or null. A slider that
-    // failed to persist otherwise looks saved until the next launch (CSD-026 §6.3).
-    private val _cellVizSaveError = MutableStateFlow<String?>(null)
-    val cellVizSaveError: StateFlow<String?> = _cellVizSaveError.asStateFlow()
+    // Writes them one position at a time, the last one last (CSD-026).
+    private val vizKeeper = CellVizKeeper(
+        viewModelScope,
+        save = { config ->
+            CellVizConfigStore.save(secureStorage, config).also { if (it.isNotEmpty()) logWarn("updateCellVizConfig", "Not kept on this device: $it") }
+        },
+        clear = {
+            CellVizConfigStore.clear(secureStorage).also { if (it.isNotEmpty()) logWarn("resetCellVizConfig", "Not removed from this device: $it") }
+        },
+    )
+
+    /**
+     * How many of the settings the page offers did NOT stick at the last write or reset. A slider that
+     * failed to persist otherwise looks saved until the next launch (CSD-026 §6.3).
+     */
+    val cellVizNotKept: StateFlow<Int> = vizKeeper.notKept
 
     // Color theme setting (persisted) - Vapor (pink/cyan/plum) is default
     private val _colorTheme = MutableStateFlow(ColorTheme.DEFAULT)
@@ -1070,45 +1083,20 @@ class SettingsViewModel(
      * surface always agree on what's safe.
      */
     fun updateCellVizConfig(config: CellVizConfig) {
-        val method = "updateCellVizConfig"
         val sanitized = config.sanitized()
         _cellVizConfig.value = sanitized
-
-        viewModelScope.launch {
-            try {
-                val failed = CellVizConfigStore.save(secureStorage, sanitized)
-                if (failed.isEmpty()) {
-                    _cellVizSaveError.value = null
-                    logDebug(method, "Cell viz config persisted")
-                } else {
-                    _cellVizSaveError.value = "${failed.size} of ${CellVizConfigStore.ALL_KEYS.size} settings"
-                    logWarn(method, "Cell viz config: ${failed.size} key(s) not persisted: $failed")
-                }
-            } catch (e: Exception) {
-                _cellVizSaveError.value = e.message ?: "unknown error"
-                logWarn(method, "Failed to persist cell viz config: ${e.message}")
-            }
-        }
+        vizKeeper.keep(sanitized)
     }
 
     /**
      * Reset every cell-viz tunable to its [CellVizConfig] default and
-     * wipe the persisted `viz_config_*` keys from secure storage. Used
-     * by the Visualization Settings screen's Reset-to-defaults button.
+     * wipe the persisted `viz_config_*` keys from secure storage. What was set
+     * is kept nowhere, so the Visualization Settings screen asks first.
      */
     fun resetCellVizConfig() {
-        val method = "resetCellVizConfig"
-        logInfo(method, "Resetting cell viz config to DEFAULT")
+        logInfo("resetCellVizConfig", "Resetting cell viz config to DEFAULT")
         _cellVizConfig.value = CellVizConfig.DEFAULT
-
-        viewModelScope.launch {
-            try {
-                CellVizConfigStore.clear(secureStorage)
-                logDebug(method, "Cell viz config keys cleared from secure storage")
-            } catch (e: Exception) {
-                logWarn(method, "Failed to clear cell viz config: ${e.message}")
-            }
-        }
+        vizKeeper.forget()
     }
 
     /**

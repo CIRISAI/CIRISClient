@@ -294,6 +294,8 @@ class StartOverOrEraseScreensTest {
         "mobile.services_reset_type",
         // Counters and routing tables of a running process, on the operator's screens.
         "network.paths.no_static_table_note", "operator.volatility.process_local",
+        // How the picture behind the chat moves and looks, on the interface page.
+        "mobile.viz_settings_reset", "mobile.viz_settings_reset_title",
     )
 
     @Test
