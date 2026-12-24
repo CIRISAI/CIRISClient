@@ -169,7 +169,7 @@ fun VerifyAgentResult(
                     if (r.agentType.isNotBlank()) Text("${r.agentType} ${r.version}".trim(), fontSize = 13.sp)
                     Text(r.agentHash, fontSize = 12.sp)
                     if (r.registeredAt.isNotBlank()) {
-                        Text(localizedString("mobile.verify_on_record_since", "when", r.registeredAt), fontSize = 12.sp)
+                        Text("registered ${r.registeredAt}", fontSize = 12.sp)
                     }
                     if (r.status == AgentStatus.REVOKED) {
                         Text(
@@ -258,7 +258,7 @@ fun VerifyAgentScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val declared = if (asking) null else capabilities.state(Capability.REGISTRY_LOOKUP)
+    val declared: CapabilityState? = capabilities.state(Capability.REGISTRY_LOOKUP)
     // KEYED ON THE NODE. Without this the state survives a node switch, so an
     // operator who verifies a hash against node A, switches to node B, and looks
     // at the screen sees A's verdict presented as B's answer — a revocation
@@ -282,8 +282,6 @@ fun VerifyAgentScreen(
     val edit: (String) -> Unit = { typed ->
         hash = typed
         result = null
-        check?.cancel()
-        inFlight = false
     }
     val submit: () -> Unit = {
         val submitted = hash.trim()

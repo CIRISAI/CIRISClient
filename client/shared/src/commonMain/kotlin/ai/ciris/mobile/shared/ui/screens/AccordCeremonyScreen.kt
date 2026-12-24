@@ -156,7 +156,7 @@ private fun MessageCard(msg: String, container: androidx.compose.ui.graphics.Col
         color = container,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(msg, fontSize = 12.sp, color = on, modifier = Modifier.padding(10.dp).testable(tag, msg))
+        Text(msg, fontSize = 12.sp, color = on, modifier = Modifier.padding(10.dp).testable(tag))
     }
 }
 
@@ -731,7 +731,7 @@ internal fun YubiKeyStatusBanner(probe: YubiKeyProbe, onRefresh: () -> Unit) {
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = localizedString(yubiKeyStateKey(probe)),
+                    text = if (probe == YubiKeyProbe.Loading) "CHECKING YUBIKEY…" else localizedString(yubiKeyStateKey(probe)),
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
                     fontFamily = FontFamily.Monospace,

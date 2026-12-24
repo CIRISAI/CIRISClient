@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 289729 distinct states with this model; TLC
+   The Python explorer reaches 237985 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -24,11 +24,12 @@ Open_invite(s) == [s EXCEPT !.sheet = "invite"]
 Open_remove(s) == [s EXCEPT !.sheet = "remove"]
 Set_adding_false(s) == [s EXCEPT !.l_adding = "false"]
 Set_adding_true(s) == [s EXCEPT !.l_adding = "true"]
-Set_result_applied(s) == [s EXCEPT !.l_result = "applied"]
-Set_result_failed(s) == [s EXCEPT !.l_result = "failed"]
-Set_result_invited(s) == [s EXCEPT !.l_result = "invited"]
-Set_result_none(s) == [s EXCEPT !.l_result = "none"]
-Set_result_refused(s) == [s EXCEPT !.l_result = "refused"]
+Set_done_applied(s) == [s EXCEPT !.l_done = "applied"]
+Set_done_invited(s) == [s EXCEPT !.l_done = "invited"]
+Set_done_none(s) == [s EXCEPT !.l_done = "none"]
+Set_refusal_failed(s) == [s EXCEPT !.l_refusal = "failed"]
+Set_refusal_none(s) == [s EXCEPT !.l_refusal = "none"]
+Set_refusal_refused(s) == [s EXCEPT !.l_refusal = "refused"]
 Drop_add_key(s) == [s EXCEPT !.l_add_key = "blank"]
 Drop_picked(s) == [s EXCEPT !.l_picked = "none"]
 Match_group(s) == TRUE
@@ -51,7 +52,8 @@ Init == st =
         [l_adding |-> "false",
          l_add_key |-> "blank",
          l_picked |-> "none",
-         l_result |-> "none",
+         l_refusal |-> "none",
+         l_done |-> "none",
          r_group |-> "idle",
          c_group_kind |-> "-",
          c_group_late |-> "-",
@@ -105,7 +107,7 @@ Answer_pending ==
 
 Confirm_remove ==
     /\ st.sheet = "remove"
-    /\ st' \in {Norm(t) : t \in ({Ask_group(Set_result_failed(Close(st)))} \cup {Ask_pending(Ask_group(Set_result_applied(Close(st))))} \cup {Set_result_refused(Close(st))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_group(Set_refusal_failed(Close(st)))} \cup {Ask_pending(Ask_group(Set_adding_false(Set_done_applied(Close(st)))))} \cup {Set_refusal_refused(Close(st))})}
 
 Cancel_remove ==
     /\ st.sheet = "remove"
@@ -113,7 +115,7 @@ Cancel_remove ==
 
 Confirm_invite ==
     /\ st.sheet = "invite"
-    /\ st' \in {Norm(t) : t \in ({Ask_invites(Ask_group(Set_adding_false(Set_result_failed(Close(st)))))} \cup {Ask_invites(Set_adding_false(Set_result_invited(Close(st))))} \cup {Set_adding_false(Set_result_refused(Close(st)))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_invites(Ask_group(Set_adding_false(Set_refusal_failed(Close(st)))))} \cup {Ask_invites(Set_adding_false(Set_done_invited(Close(st))))} \cup {Set_adding_false(Set_refusal_refused(Close(st)))})}
 
 Cancel_invite ==
     /\ st.sheet = "invite"
@@ -121,7 +123,7 @@ Cancel_invite ==
 
 Confirm_add ==
     /\ st.sheet = "add"
-    /\ st' \in {Norm(t) : t \in ({Ask_group(Set_adding_false(Set_result_failed(Close(st))))} \cup {Ask_group(Set_adding_false(Set_result_applied(Close(st))))} \cup {Set_adding_false(Set_result_refused(Close(st)))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_group(Set_adding_false(Set_refusal_failed(Close(st))))} \cup {Ask_group(Set_adding_false(Set_done_applied(Close(st))))} \cup {Set_adding_false(Set_refusal_refused(Close(st)))})}
 
 Cancel_add ==
     /\ st.sheet = "add"
@@ -170,7 +172,7 @@ Press_add_open ==
     /\ st.sheet = "none"
     /\ ((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (~(st.c_group_full = "true"))) /\ (~(st.l_adding = "true")))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_result_none(Set_adding_true(st))}}
+    /\ st' \in {Norm(t) : t \in {Set_done_none(Set_refusal_none(Set_adding_true(st)))}}
 
 Press_add_cancel ==
     /\ st.sheet = "none"
@@ -198,9 +200,9 @@ Press_add_submit_add ==
 
 Press_seat_reload ==
     /\ st.sheet = "none"
-    /\ (((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (((st.r_seats = "failed") \/ ((st.r_seats = "ok") /\ (st.c_seats_refused = "true"))) \/ (st.r_pending = "failed")))
+    /\ (((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ ((st.r_seats = "failed") \/ ((st.r_seats = "ok") /\ (st.c_seats_refused = "true"))))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_pending(Ask_seats(st))}}
+    /\ st' \in {Norm(t) : t \in {Ask_seats(st)}}
 
 Next ==
     \/ Answer_group
@@ -261,8 +263,7 @@ Inv_L3_group_honest_zero ==
     /\ (((st.r_group = "ok") /\ (st.c_group_kind = "gone")) => st.r_group = "ok")
     /\ (((st.r_group = "ok") /\ (st.c_group_kind = "shown")) => st.r_group = "ok")
 Inv_L3_drawn_only_when_answered ==
-    ((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (st.c_group_late = "true")) => st.r_group = "ok")
-    /\ (((st.r_group = "ok") /\ (st.c_group_kind = "shown")) => st.r_group = "ok")
+    (((st.r_group = "ok") /\ (st.c_group_kind = "shown")) => st.r_group = "ok")
     /\ (((st.r_group = "ok") /\ (st.c_group_kind = "shown")) => st.r_group = "ok")
     /\ ((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (st.c_group_late = "true")) => st.r_group = "ok")
     /\ (((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (st.r_pending = "ok")) /\ (st.c_pending_removal = "true")) => st.r_pending = "ok")

@@ -743,9 +743,9 @@ private fun EnforcementLadderCard(
             }
 
             // ── The outcome of the last commit ──
-            if (state.commitError != null) {
+            state.commitError?.let {
                 Spacer(Modifier.height(10.dp))
-                val noAnswer = localizedString("moderation.ladder.transport_error")
+                val noAnswer = localizedString("moderation.ladder.transport_error", "detail", it)
                 Text(
                     noAnswer,
                     fontSize = 12.sp,
@@ -754,7 +754,6 @@ private fun EnforcementLadderCard(
                 )
             }
             Column(Modifier.fillMaxWidth().testable("state_moderation_held_rows_line", ladderHeldRowsState(state.heldRows))) {
-                HeldRowsLine(state.heldRows)
             }
             state.commitRefusal?.let {
                 Spacer(Modifier.height(10.dp))
@@ -1117,10 +1116,10 @@ private fun LadderConfirmSheet(
                 )
             }
 
-            if (state.commitError != null) {
+            state.commitError?.let {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    localizedString("moderation.ladder.transport_error"),
+                    localizedString("moderation.ladder.transport_error", "detail", it),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -1647,7 +1646,7 @@ private fun NamedModeratorVerdictBlock(state: ai.ciris.mobile.shared.viewmodels.
             modifier = Modifier.testable("txt_named_moderator_not_on_this_node"),
         )
         failure != null -> {
-            val unread = localizedString("mobile.moderation_named_unread")
+            val unread = failure.detail ?: ""
             Text(
                 unread,
                 fontSize = 13.sp,

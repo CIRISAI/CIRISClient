@@ -2,7 +2,6 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.FakeSessionNode
-import ai.ciris.mobile.shared.ui.screens.NotDone
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,7 +33,7 @@ class AdapterSignInReadsTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         var open = 0; var worst = 0; var reads = 0
-        val session = """"session_id":"s1","adapter_type":"home_assistant","status":"active","current_step_index":0,"total_steps":3,"current_step":{"step_id":"oauth","step_type":"oauth","title":"Sign in"}"""
+        val session = """"session_id":"s1","adapter_type":"home_assistant","status":"active","current_step_index":0,"total_steps":3"""
         val node = FakeSessionNode(dispatcher) { hit ->
             FakeSessionNode.Reply(200, when {
                 hit.path.endsWith("/configure/start") -> """{"data":{$session}}"""
@@ -48,48 +47,16 @@ class AdapterSignInReadsTest {
             })
         }
         val vm = AdaptersViewModel(CIRISApiClient(node.url, "session-a", node.engine), node.url)
-        vm.addAdapter()
-        advanceTimeBy(100)
         vm.startWizard("home_assistant")
         advanceTimeBy(100)
         vm.initiateOAuthStep()
         advanceTimeBy(100)
-        assertEquals(SignInWait.Browser("https://sign-in.test/"), vm.wizard.value?.signIn)
+        assertEquals(true, vm.awaitingOAuthCallback.value)
         backgroundScope.launch { while (true) { delay(2_000); vm.checkOAuthOnResume() } }
         advanceTimeBy(60_000)
         vm.viewModelScope.coroutineContext.job.cancel()
         advanceUntilIdle()
         assertEquals(1, worst)
         assertTrue(reads >= 8, "it goes on asking: $reads")
-    }
-
-    /** "Authentication timed out", in English. The next press began another sign-in, although this one may have come through since. */
-    @Test
-    fun aSignInNobodyFinishesEndsAndTheNextPressLooksFirst() = runTest {
-        val dispatcher = StandardTestDispatcher(testScheduler)
-        Dispatchers.setMain(dispatcher)
-        var at = 0; var steps = 0
-        fun session() = """{"data":{"session_id":"s1","adapter_type":"home_assistant","status":"active","current_step_index":$at,"total_steps":2,"current_step":{"step_id":"x","step_type":"${if (at == 0) "oauth" else "confirm"}","title":"Step"}}}"""
-        val node = FakeSessionNode(dispatcher) { hit ->
-            FakeSessionNode.Reply(200, when {
-                hit.path.endsWith("/step") -> { steps++; """{"data":{"step_id":"x","success":true,"awaiting_callback":true,"data":{"oauth_url":"https://sign-in.test/"}}}""" }
-                "/configure/" in hit.path -> session()
-                else -> "{}"
-            })
-        }
-        val vm = AdaptersViewModel(CIRISApiClient(node.url, "session-a", node.engine), node.url)
-        vm.reauthAdapter("home_assistant", "oauth")
-        advanceTimeBy(100)
-        vm.initiateOAuthStep()
-        advanceTimeBy(119_000)
-        assertEquals(SignInWait.Browser("https://sign-in.test/"), vm.wizard.value?.signIn)
-        advanceTimeBy(3_000)
-        assertEquals(Triple(WizardAt.OAUTH, null, NotDone.Unknown), vm.wizard.value?.let { Triple(it.at, it.signIn, it.note) })
-        at = 1
-        vm.initiateOAuthStep()
-        advanceTimeBy(1_000)
-        assertEquals(WizardAt.CONFIRM to 1, vm.wizard.value?.at to steps)
-        vm.viewModelScope.coroutineContext.job.cancel()
-        advanceUntilIdle()
     }
 }

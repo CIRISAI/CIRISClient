@@ -34,8 +34,7 @@ object AccordReadDraw {
         AccordRead.NOT_ON_NODE -> "mobile.constitutional_holders_not_on_node"
         AccordRead.NOT_JUDGED -> "mobile.constitutional_holders_not_judged"
         AccordRead.ANSWERED ->
-            if (edition == NodeEdition.EDITION_2) "mobile.constitutional_holders_none_seated"
-            else "mobile.constitutional_holders_none"
+            "mobile.constitutional_holders_none"
     }
 
     /** The Accord screen's roster when the node listed nobody: the same two facts as [holdersLineKey]. */

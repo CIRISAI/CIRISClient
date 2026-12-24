@@ -79,13 +79,13 @@ fields:
     use: display-only
     type: "enum[both,local_fallback]"
     example: "both"
-    renders: "a chip, by the token the assistant sent in the answer's `metadata.scope`: 'Scoring service and own score' for both (the fleet's reading, with this assistant's own score beside it), 'Own score only' for local_fallback (there is no reading of the lens, and only this assistant's own score was sent). Not drawn without an answer."
+    renders: "a chip: the token the assistant sent in the answer's `metadata.scope`, both (the fleet's reading, with this assistant's own score beside it) or local_fallback (the lens did not answer, and only this assistant's own score was sent). The only thing on screen saying whose number the hero is. Today it is LOCAL + FLEET or FLEET ONLY, keyed on something else (gap provenance-not-the-token)."
     tag: chip_health_reputation_provenance
   - ceg: x_private:local_score
     use: display-only
     type: float
     example: 0.71
-    renders: "The AI assistant's own score: 0.71, as the answer's `local_score` gives it; an em dash where no answer is held."
+    renders: "Local: 0.71, this assistant's own score as the answer's `local_score` gives it; an em dash where no answer is held. Today it is the Local half of the line Local: 0.71 · Fleet: 0.68, and mostly the client's own blend (gap local-is-the-clients-blend)."
     tag: stat_health_reputation_local
   - ceg: x_private:circle_context
     use: display-only
@@ -105,15 +105,18 @@ fields:
 **The pre-fetch factor rows are fixed.** This card used to assert a placement
 defect wearing a rendering defect's clothes: `CompositeScoreHero` drew an em
 dash before the first answer while `FactorRow` drew `CellVizState.DEFAULT`,
-which is 1.0 on every factor, so the screen said `min(1,1,1,1,1) = —`. The hero
-and the factor rows now draw one thing, `CapacityReading` (`CapacityReading.kt`),
-and hold an em dash unless a fleet answer is held.
+which is 1.0 on every factor, so the screen said `min(1,1,1,1,1) = —`. The
+factor rows now draw `factorReading` (`HealthReputationScreen.kt:472-473`),
+which is `null` ("—") unless a fleet answer is held, and the comment there
+cites this card. What is still drawn from no answer — the hero's number and
+the category after a failed read — is CSD-004's to declare, and it does
+(CSD-004 §2.1).
 
 ```yaml csd:states
 populated: {tag: screen_health_reputation, renders: "the page: the not-per-circle sentence, CSD-004's reading, and, under an answer of either kind, the provenance chip and this assistant's own local score"}
 empty:     {renders: "not a state of this page: no route answers a standing for one circle (section 3), and the assistant has no 'not scored' answer — it falls back to its own score instead (CSD-004 section 3)"}
-loading:   {tag: state_health_reputation_reading__loading, renders: "CSD-004 owns this: its block in loading; the provenance chip is absent and the local score is an em dash"}
-error:     {tag: federation_capacity_error, renders: "CSD-004 owns this: its block in error (no answer arrived); the provenance chip is absent and the local score is an em dash. A refusal is CSD-004's refused state, not this"}
+loading:   {tag: federation_capacity_warming_up, renders: "CSD-004 owns this: its block in loading; the provenance chip is absent and the local score is an em dash"}
+error:     {tag: federation_capacity_local_only, renders: "CSD-004 owns this: its block in error (no answer arrived); the provenance chip is absent and the local score is an em dash. A refusal is CSD-004's refused state, not this"}
 ```
 
 ### 2.1 The page as a function of its inputs (CSD/5)
@@ -146,12 +149,11 @@ reads:
   # :814-826), and never in node mode (refreshCapacity returns at :873-876). CIRISServer v0.7.5 does not serve the path
   # (python/ciris_server/routes.tsv; src/system_data.rs:350-365); a node with a folded assistant passes it to the
   # assistant (src/compose.rs:1612-1626), which answers it (CIRISAgent v3.0.13 routes/my_data.py:1246-1451):
-  #   scored  200, envelope `metadata.scope` "both": the lens's reading for the template the answer names (CSD-004
-  #           section 3.1: not always this assistant's), with this assistant's own `local_score` beside it (:1416-1451).
-  #   local   200, envelope `metadata.scope` "local_fallback": the assistant got no reading of the lens, which was
-  #           silent or answered with anything but a 200 (caught at :1366-1377), and sent its own score in every slot of
-  #           the fleet shape, five factors of one scalar at confidence "low", with `local_score` the same scalar
-  #           (:1380-1412).
+  #   scored  200, envelope `metadata.scope` "both": the lens's reading for the assistant's template, with this
+  #           assistant's own `local_score` beside it (:1416-1451).
+  #   local   200, envelope `metadata.scope` "local_fallback": the lens did not answer (its 502 or 504, or any error,
+  #           caught at :1366-1377), and the assistant sent its own score in every slot of the fleet shape, five
+  #           factors of one scalar at confidence "low", with `local_score` the same scalar (:1380-1412).
   #   denied  401 `{"detail": "Missing authentication token"}` or `"Invalid or expired token"` (auth.py
   #           _extract_token_string :20-28 and get_current_user :170-176), after the app's one renewal (SessionRetry). A
   #           sentence and no reason id, so it is not named `refused` here and nothing is keyed on it.
@@ -179,9 +181,9 @@ instances:
   - {id: page, primitive: CardShell, was: screen_health_reputation}
   # One score for the assistant, the same in every circle: no route serves a standing within one circle (section 3).
   - {id: not_per_circle, primitive: FieldRow, was: txt_capacity_not_per_circle}
-  # Whose number the hero is: the token the assistant sent in `metadata.scope`, in the person's words.
+  # Whose number the hero is: the token the assistant sent in `metadata.scope` (gap provenance-not-the-token).
   - {id: provenance, primitive: Chip, of: capacity, present: answered}
-  # This assistant's own score, `local_score`, sent with every 200. An em dash otherwise.
+  # This assistant's own score, `local_score`, sent with every 200. An em dash otherwise (gap local-is-the-clients-blend).
   - {id: local, primitive: Metric, of: capacity, present: "mode = agent", shown: answered}
 ```
 
@@ -189,8 +191,7 @@ instances:
 acts:
   # The app asks when polling starts and again every 15 min (InteractViewModel.startCapacityRefresh); neither is a
   # control of this page, and no tag is drawn for either. CSD-004 writes the same two asks as `entry` and `poll`; the
-  # names differ only so that the two cards derive no tag in common. The one ask a person makes, Try again after a read
-  # that gave none, is drawn inside CSD-004's block and is its `retry`.
+  # names differ only so that the two cards derive no tag in common.
   - {id: provenance_load, present: "mode = agent and capacity = idle", effect: [{ask: capacity}]}
   - {id: provenance_poll, present: "capacity in [ok, failed]", effect: [{ask: capacity}]}
 ```
@@ -215,24 +216,41 @@ screen has today.
 | `screen_health_reputation` | `card_health_reputation_page` |
 | `txt_capacity_not_per_circle` | `txt_health_reputation_not_per_circle` |
 
-Drawn under their derived names: `chip_health_reputation_provenance` and
-`stat_health_reputation_local` (the line under the hero's number).
+Drawn under their derived names: `chip_health_reputation_provenance` (the
+LOCAL + FLEET chip) and `stat_health_reputation_local` (the Local figure of the
+Local · Fleet line, which is not drawn while the client holds no local score).
 The two asks, `provenance_load` and `provenance_poll`, are not controls and draw
 nothing. CSD-004 declares every other tag of the file (its §2.1); its plain draft
 fence names this card's tags only to say that this card declares them, and the
-one below does the same for the five of CSD-004's that carry the surface word.
+one below does the same for the three of CSD-004's that carry the surface word.
 
 ```yaml csd5-draft
-# Not a block of this card and not a draft of one. CSD-004 declares all five.
+# Not a block of this card and not a draft of one. CSD-004 declares all three.
 instances:
   - {id: reading, declared_by: CSD-004}
   - {id: composite, declared_by: CSD-004}
   - {id: category, declared_by: CSD-004}
-  - {id: no_assistant, declared_by: CSD-004}
-  - {id: retry, declared_by: CSD-004}
 ```
 
 ```yaml csd:code_gaps
+- id: provenance-not-the-token
+  card: 'the chip draws the token the assistant sent in the answer''s metadata.scope (both, or local_fallback when the lens did not answer), and is drawn only under one of those two answers'
+  code: 'the chip keys on whether the client holds any local score (hasLocal): LOCAL + FLEET whenever it does, which includes the lens fallback (where the composite and the five factors are the one local scalar) and a failed read (where the local score is the client''s own blend, or 0), and FLEET ONLY whenever it does not. The chip is drawn in every state, node mode included, where no reading is asked and it still says FLEET. CapacityApiResponse does not parse the envelope''s metadata at all (success, data and message only)'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
+  open_while: 'text = if \(hasLocal\) "LOCAL \+ FLEET" else "FLEET ONLY",'
+- id: local-is-the-clients-blend
+  card: 'Local is the assistant''s own score as its answer gives it (local_score, sent with every 200), and nothing else'
+  code: 'recomputeLocalScore writes the client''s own blend (60/40 of the share of services online and of whether an LLM key or the CIRIS proxy is set, computeLocalScore) over the answer''s local_score on every status poll and every LLM-config read that changes it, so the Local figure is mostly this device''s reckoning of the assistant''s service health, not the assistant''s answer; when either input is unknown the blend is null and the Local line goes'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
+  open_while: '_cellVizState\.value = prev\.copy\(localScore = newLocal\)\.sanitized\(\)'
+- id: local-after-failure
+  card: 'a read that got no answer, or a refusal, holds no local score: the figure is an em dash (CSD/5 L3, L4)'
+  code: 'refreshCapacity''s failure branch, which a 401 also takes, keeps the client''s blend as the local score, or 0 when no blend is held, and the hero draws Local: 0.00 · Fleet: —'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
+  open_while: 'val localScore = _cellVizState\.value\.localScore \?: 0f'
 - id: poll-keeps-answer
   card: 'the 15 min read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the chip goes and the figure is an em dash on every timed read'
   code: 'the timed read keeps the last answer while it is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, asked in CIRISConstitution#284). Build the code''s behaviour, not the flicker'
@@ -248,7 +266,7 @@ v3.0.13. Nothing here was observed on a node.
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the assistant's capacity reading, its provenance token (`metadata.scope`) and its own `local_score` | `GET /v1/my-data/capacity?scope=both` | CIRISAgent v3.0.13 `routes/my_data.py:1246-1451`, reached on the node's port: the node passes every route it does not serve to its folded assistant (CIRISServer `src/compose.rs:1612-1626`) | live with an AI assistant. **CSD-004 owns the read**: `getCapacity` (`CIRISApiClient.kt:15916`), asked by `InteractViewModel.refreshCapacity` and collected outside the screen's arm (`capacityForCard`, `CIRISApp.kt`), so of its calls the route walker sees only the one of CSD-004's Try again |
+| the assistant's capacity reading, its provenance token (`metadata.scope`) and its own `local_score` | `GET /v1/my-data/capacity?scope=both` | CIRISAgent v3.0.13 `routes/my_data.py:1246-1451`, reached on the node's port: the node passes every route it does not serve to its folded assistant (CIRISServer `src/compose.rs:1612-1626`) | live with an AI assistant. **CSD-004 owns the read**: `getCapacity` (`CIRISApiClient.kt:15916`), asked by `InteractViewModel.refreshCapacity` and collected outside the screen's arm (`capacityForCard`, `CIRISApp.kt:2600`), so the route walker sees no call from `Screen.HealthReputation` |
 | `coherence_standing:{cohort}` for a named cohort | — | CIRISLensCore | **missing** — no route on either host |
 | `manifold_conformity:{cohort}` for a named cohort | — | CIRISLensCore | **missing** |
 | the owner's own stance on capacity analysis | `GET /v1/self/consent/capacity-analysis` | CIRISServer `src/capacity_consent.rs` | live at v0.7.5 (`{scope, for_key, stance, row}`); setup and the Data screen read it (`api/CapacityConsent.kt`); **not called by this page** |
@@ -291,9 +309,12 @@ Before the first answer:
 
 ```yaml
 expect:
-  visible: [state_health_reputation_reading__loading]
+  visible: [federation_capacity_warming_up]
   absent: [chip_health_reputation_provenance]
 ```
+
+**That step fails today**: the chip is drawn in every state (gap
+`provenance-not-the-token`).
 
 ## 5. QA plan
 
@@ -321,13 +342,17 @@ sub-section, the `min_of` relation, the maturity note, the attester row. The
   every circle", so a repeated identical page does not teach the person that
   the circles do not matter.
 * **The pre-fetch factors are no longer the most flattering reading.** Five
-  rows at 1.00 under a composite of "—" were drawn before the first answer, and
-  a number of the client's own after a failed one: the hero and the rows now draw
-  an em dash unless a fleet answer is held. The ask is done.
+  rows at 1.00 under a composite of "—" were drawn until `factorReading`
+  (`HealthReputationScreen.kt:472-473`) guarded them: they now draw an em dash
+  unless a fleet answer is held. The ask is done. What still draws a number from
+  no answer is the hero, after a failed read (CSD-004, gap
+  `composite-after-failure`).
 * **Whose number it is.** The assistant says it in the answer's envelope,
   `metadata.scope` "both" or "local_fallback" (`routes/my_data.py:1408`,
-  `:1449`), and the client reads it there (`capacityReading`,
-  `CapacityReading.kt`). **Ask (CIRISAgent):** put the provenance in
+  `:1449`), and the client drops the envelope's metadata (`CapacityApiResponse`,
+  `CIRISApiClient.kt:18841-18845`). The chip guesses instead, and the Local
+  figure is mostly the client's own blend (gaps `provenance-not-the-token`,
+  `local-is-the-clients-blend`). **Ask (CIRISAgent):** put the provenance in
   `data`, where a reader of the reading meets it, rather than only in the
   envelope (CSD-004 §3.1).
 * **CC 3.4.5's consent gate has no rendering.** "A subject that declines

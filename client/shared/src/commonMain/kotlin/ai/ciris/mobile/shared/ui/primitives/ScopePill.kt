@@ -23,13 +23,13 @@ import androidx.compose.ui.unit.dp
 
 /**
  * PRIMITIVE 5 · ScopePill — circle colour + name. THE ONLY PLACE SCOPE IS
- * RENDERED. Nothing else reads `tokens.circle(...)`. [name] is for a receipt, which names the
- * circle a record was sent at ([circleSent]).
+ * RENDERED. Nothing else reads `tokens.circle(...)`.
  */
 @Composable
-fun ScopePill(scope: CohortScope, modifier: Modifier = Modifier, tag: String? = null, name: String = circleName(scope)) {
+fun ScopePill(scope: CohortScope, modifier: Modifier = Modifier, tag: String? = null) {
     val t = CirisTheme.tokens
     val colour = t.circle(scope)
+    val name = circleName(scope)
     val tagged = if (tag != null) modifier.testable(tag, name) else modifier
     Row(
         modifier = tagged

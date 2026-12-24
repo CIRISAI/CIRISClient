@@ -496,7 +496,7 @@ sealed interface TrustRootFailure {
 }
 
 /** The device's loopback guard, by each name it has had: none on 0.5, the one CIRISServer#652 asked for, and today's. */
-private val LOOPBACK_IDS = setOf(null, "trust_root.loopback_required", "auth.loopback_only")
+private val LOOPBACK_IDS = setOf(null, "trust_root.loopback_required")
 
 /**
  * Pure. The loopback guard's `403` is a fact about where this app runs, whatever it is called ([LOOPBACK_IDS];

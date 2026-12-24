@@ -27,13 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 /**
- * Whether the shell offers the stop (CSD-145 §2.1): not to an observer's session where an AI assistant runs, which the
- * assistant refuses. [role] is what this device says of the session; while that isn't known the control stays, and so
- * it does with no assistant, where the sheet says that nothing is running.
- */
-internal fun stopOffered(hasAgent: Boolean, role: String?): Boolean = !hasAgent || !role.equals("OBSERVER", ignoreCase = true)
-
-/**
  * STOP EVERYTHING — top right, every circle, every tab, above the scroll.
  *
  * On an agent build it names two facts (what is asked, what stays) and then

@@ -109,7 +109,6 @@ class PairRoomInvitationTest {
     }
 
     @Test
-    // csd-case: CSD-005 invites=failed
     fun aNodeOlderThan0_5_218HasNoInvitationsAndTheListStillShows() {
         val node = FakeInboxNode(inboxError = NodeRefusal(null, null, 404))
         val vm = vm(node)
@@ -119,7 +118,6 @@ class PairRoomInvitationTest {
     }
 
     @Test
-    // csd-case: CSD-005 decline=failed
     fun aDeclineWithNoAnswerIsNotKnownAndTheInvitationsAreReadAgain() {
         val node = FakeInboxNode(inbox = InviteInbox(invites = listOf(pairInvite("prop-bob", BOB_ROOM))))
         val vm = vm(node)

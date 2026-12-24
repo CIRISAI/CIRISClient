@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 12361 distinct states with this model; TLC
+   The Python explorer reaches 2581 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -19,14 +19,12 @@ Ask_credits(s) == [s EXCEPT !.r_credits = "pending", !.c_credits_answer = "-", !
 Ask_store(s) == [s EXCEPT !.r_store = "pending", !.c_store_answer = "-", !.c_store_rows = "-"]
 Ask_tokens(s) == [s EXCEPT !.r_tokens = "pending", !.c_tokens_session = "-", !.c_tokens_billing = "-"]
 Open_store(s) == [s EXCEPT !.sheet = "store"]
-Set_purchase_result_credited(s) == [s EXCEPT !.l_purchase_result = "credited"]
 Set_purchase_result_declined(s) == [s EXCEPT !.l_purchase_result = "declined"]
 Set_purchase_result_none(s) == [s EXCEPT !.l_purchase_result = "none"]
 Set_purchase_result_unknown(s) == [s EXCEPT !.l_purchase_result = "unknown"]
 Set_renew_result_none(s) == [s EXCEPT !.l_renew_result = "none"]
 Set_renew_result_refused(s) == [s EXCEPT !.l_renew_result = "refused"]
 Set_renew_result_unknown(s) == [s EXCEPT !.l_renew_result = "unknown"]
-Start_purchase(s) == [s EXCEPT !.w_purchase = "pending"]
 Start_renew(s) == [s EXCEPT !.w_renew = "pending"]
 Match_credits(s) == TRUE
 Match_tokens(s) == TRUE
@@ -50,7 +48,6 @@ Init == st =
          r_store |-> "idle",
          c_store_answer |-> "-",
          c_store_rows |-> "-",
-         w_purchase |-> "idle",
          w_renew |-> "idle",
          sheet |-> "none"]
 
@@ -75,17 +72,13 @@ Answer_store ==
     /\ \/ st' = Norm([st EXCEPT !.r_store = "failed"])
        \/ \E a \in Answers_store : st' = Norm([st EXCEPT !.r_store = "ok", !.c_store_answer = a.answer, !.c_store_rows = a.rows])
 
-Outcome_purchase ==
-    /\ st.w_purchase = "pending"
-    /\ st' \in {Norm(t) : t \in ({Ask_credits(Set_purchase_result_unknown([st EXCEPT !.w_purchase = "failed"]))} \cup {Ask_credits(Set_purchase_result_credited([st EXCEPT !.w_purchase = "done"]))} \cup {Set_purchase_result_declined([st EXCEPT !.w_purchase = "done"])})}
-
 Outcome_renew ==
     /\ st.w_renew = "pending"
     /\ st' \in {Norm(t) : t \in ({Ask_tokens(Set_renew_result_unknown([st EXCEPT !.w_renew = "failed"]))} \cup {Ask_credits(Ask_tokens([st EXCEPT !.w_renew = "done"]))} \cup {Set_renew_result_refused([st EXCEPT !.w_renew = "done"])})}
 
 Confirm_store ==
     /\ st.sheet = "store"
-    /\ st' \in {Norm(t) : t \in {Start_purchase(Close(st))}}
+    /\ st' \in {Norm(t) : t \in ({Ask_credits(Set_purchase_result_unknown(Close(st)))} \cup {Ask_credits(Close(st))} \cup {Set_purchase_result_declined(Close(st))})}
 
 Cancel_store ==
     /\ st.sheet = "store"
@@ -103,17 +96,11 @@ Press_tokens_change ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_tokens(st)}}
 
-Press_balance_again ==
-    /\ st.sheet = "none"
-    /\ ((st.l_purchase_result \in {"credited", "unknown"}) /\ (st.r_credits \in {"ok", "failed"}))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_credits(st)}}
-
 Press_refresh ==
     /\ st.sheet = "none"
-    /\ (~((st.r_credits = "ok") /\ (st.c_credits_answer = "not_here")))
-    /\ ((st.r_credits \in {"ok", "failed"}) /\ (~((((~((st.r_credits = "ok") /\ (st.c_credits_answer = "not_here"))) /\ (~((st.r_credits = "ok") /\ (st.c_credits_answer = "unlimited")))) /\ (~((st.r_store = "ok") /\ (st.c_store_answer = "none")))) /\ (st.r_store = "pending"))))
-    /\ st' \in {Norm(t) : t \in {Ask_store(Ask_credits(st))}}
+    /\ ((st.r_credits \in {"ok", "failed"}) /\ (~((st.r_credits = "ok") /\ (st.c_credits_answer = "not_here"))))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_credits(st)}}
 
 Press_sign_in_again ==
     /\ st.sheet = "none"
@@ -130,20 +117,18 @@ Press_refresh_signin ==
 Press_buy ==
     /\ st.sheet = "none"
     /\ ((((~((st.r_credits = "ok") /\ (st.c_credits_answer = "not_here"))) /\ (~((st.r_credits = "ok") /\ (st.c_credits_answer = "unlimited")))) /\ (~((st.r_store = "ok") /\ (st.c_store_answer = "none")))) /\ (((st.r_store = "ok") /\ (st.c_store_answer = "listed")) /\ (st.c_store_rows = "true")))
-    /\ (st.w_purchase # "pending")
+    /\ TRUE
     /\ st' \in {Norm(t) : t \in {Open_store(Set_purchase_result_none(st))}}
 
 Next ==
     \/ Answer_credits
     \/ Answer_tokens
     \/ Answer_store
-    \/ Outcome_purchase
     \/ Outcome_renew
     \/ Confirm_store
     \/ Cancel_store
     \/ Press_entry
     \/ Press_tokens_change
-    \/ Press_balance_again
     \/ Press_refresh
     \/ Press_sign_in_again
     \/ Press_refresh_signin

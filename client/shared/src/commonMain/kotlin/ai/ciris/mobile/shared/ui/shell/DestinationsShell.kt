@@ -85,8 +85,7 @@ internal fun DestinationsShell(
     hostsComposer: Boolean,
     onBack: (() -> Unit)?,
     onDestination: (ShellDestination) -> Unit,
-    /** Null for a session that can't stop the AI assistant ([stopOffered]): the control is then not there. */
-    onStop: (() -> Unit)?,
+    onStop: () -> Unit,
     /** A row the frame draws itself (§2.11, a card on the page an entry opens on) opens its screen. */
     onOpen: (Screen) -> Unit,
     /**
@@ -177,7 +176,7 @@ private fun cardTitle(screen: Screen, open: ShellDestination?): String? {
 }
 
 @Composable
-private fun TopBar(open: ShellDestination?, opened: String?, onStop: (() -> Unit)?, compact: Boolean) {
+private fun TopBar(open: ShellDestination?, opened: String?, onStop: () -> Unit, compact: Boolean) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     Row(
@@ -201,7 +200,7 @@ private fun TopBar(open: ShellDestination?, opened: String?, onStop: (() -> Unit
             )
         }
         // The stop (CSD-145): always on screen, above the scroll, in the same place in every destination.
-        if (onStop != null) Row(
+        Row(
             modifier = Modifier
                 .clip(CirisShape.chip)
                 .background(t.danger.copy(alpha = 0.10f).compositeOver(t.ground))

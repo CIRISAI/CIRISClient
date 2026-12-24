@@ -641,7 +641,8 @@ the quorum stays on the admitting record, expiry 30 days or less).
 
 * **the add control is "Invite someone"** on a node that answers
   `GET /v1/families/{id}/invites`. Picking a contact opens the confirm
-  (household · "{name} gets an invitation. They join only if they accept…" · "You, as a founder" or, under a quorum, "Once they accept,
+  (household · "{name} gets an invitation that lasts 14 days. They join only
+  if they accept…" · "You, as a founder" or, under a quorum, "Once they accept,
   M of N members sign to bring them in") and sends `POST …/invites`.
 * **pending rows** under the members, one per invitation the node reports and
   never counted as members: pending (with "expires {date}" and, on your own,

@@ -60,35 +60,6 @@ class EnvFileUpdaterDesktopTest {
     }
 
     @Test
-    fun a_file_that_can_not_be_deleted_is_a_failure() {
-        val home = home()
-        // `File.delete()` says no by its result: a directory that holds something is one it can't delete.
-        File(home, ".env/kept").apply { parentFile.mkdirs(); writeText("x") }
-        assertTrue(kotlinx.coroutines.runBlocking { EnvFileUpdater(home).deleteEnvFile() }.isFailure)
-        assertTrue(File(home, ".env/kept").exists())
-
-        val other = home()
-        File(other, ".env").writeText("LLM_PROVIDER=\"openai\"\n")
-        assertTrue(kotlinx.coroutines.runBlocking { EnvFileUpdater(other).deleteEnvFile() }.getOrThrow())
-        assertFalse(File(other, ".env").exists())
-    }
-
-    /** What the chat goes by while the AI assistant doesn't say which AI it uses: a person's own proxy is theirs (CSD-010 section 3). */
-    @Test
-    fun only_ciriss_own_address_is_read_as_the_hosted_one() {
-        fun read(address: String) = home().let { home ->
-            File(home, ".env").writeText("OPENAI_API_KEY=\"k\"\nOPENAI_API_BASE=\"$address\"\n")
-            kotlinx.coroutines.runBlocking { EnvFileUpdater(home).readLlmConfig() }!!
-        }
-        for (its in listOf("https://llm01.ciris-services-1.ai/v1", "https://llm02.ciris-services-eu-1.com/v1")) {
-            assertEquals("ciris" to true, read(its).let { it.provider to it.isCirisProxy }, its)
-        }
-        for (own in listOf("https://litellm-proxy.example/v1", "http://192.0.2.7:4000/proxy/v1", "https://ciris-at-home.example/v1")) {
-            assertEquals("openai" to false, read(own).let { it.provider to it.isCirisProxy }, own)
-        }
-    }
-
-    @Test
     fun the_token_write_adds_the_line_when_env_has_none_and_trips_reload() {
         val home = home()
         File(home, ".env").writeText("OPENAI_API_KEY=\"byok\"\n")

@@ -192,7 +192,7 @@ private fun familyState(family: AccordFamilyDto?, read: AccordRead, edition: Nod
 private fun rowsState(read: AccordRead, none: Boolean): String = when (read) {
     AccordRead.ASKING -> "loading"
     AccordRead.FAILED -> "error"
-    AccordRead.REFUSED -> "refused"
+    AccordRead.REFUSED -> "error"
     AccordRead.NOT_ON_NODE -> "not_on_this_node"
     AccordRead.NOT_JUDGED -> "unknown"
     AccordRead.ANSWERED -> if (none) "empty" else "populated"
@@ -920,7 +920,7 @@ private fun invocationAttestation(inv: AccordInvocationDto, edition: NodeEdition
     // The mesh gossips these partials to every announced device (src/accord.rs).
     arrivedViaGossip = !inv.quorumMet,
     // Not offered where no route takes a second voice: the press could only fail there.
-    hiddenOps = if (AccordEditionGate.takesConcurrence(edition)) emptySet() else setOf(AttOp.Cosign),
+    hiddenOps = emptySet(),
 )
 
 /**

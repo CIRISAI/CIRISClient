@@ -238,7 +238,7 @@ internal fun ColumnScope.TrustAnswer(
             check = SoftwareCheck.ofAssistant(status),
         )
         // A level is read from the AI assistant's own answer. One before 3.1 gives none, and this device's makes none.
-        if (!status.deviceAnswer) {
+        if (status.loaded) {
             // WE declare the level from the answer's checks; its own max_level is shown in Level Debug only. The host's
             // live device check is threaded in, so level 2 and its card say one thing.
             val ladder = TrustLadder.of(status, deviceAttestationResult, deviceAttestationLoading)
@@ -376,7 +376,7 @@ private fun VersionBadges(status: VerifyStatusResponse, isNode: Boolean) {
 /** `version` is the device's own release, so it is never drawn as CIRISVerify's: with no `verify_version`, no badge. */
 internal fun trustVersionBadges(status: VerifyStatusResponse, isNode: Boolean): List<Pair<String, String>> = listOfNotNull(
     // In this device's own answer the member is this device's release, not an AI assistant's.
-    status.agentVersion?.takeIf { !isNode && !status.deviceAnswer }?.let { "mobile.trust_agent_ver" to it },
+    status.agentVersion?.takeIf { !isNode }?.let { "mobile.trust_agent_ver" to it },
     status.verifyVersion?.let { "mobile.trust_verify_ver" to it },
 )
 
@@ -535,7 +535,7 @@ private fun TierCardsSection(
             status.keyStorageMode?.contains("TPM", ignoreCase = true) == true
         )
         // Yellow for a software-held key, and for a failed function check the self-check outranks.
-        Tier(1, localizedString("mobile.trust_tier_l1_title"), buildL1ChecksInfo(ladder), partial = !hasHardwareStorage || ladder.functions == CheckVerdict.FAILED) {
+        Tier(1, "Binary Loaded", buildL1ChecksInfo(ladder), partial = !hasHardwareStorage || ladder.functions == CheckVerdict.FAILED) {
             L1Content(status, ladder)
         }
         val softwareKey = !status.hardwareBacked || status.hardwareType?.contains("Software", ignoreCase = true) == true
@@ -677,7 +677,7 @@ private fun LoadingCard() {
 /** Nothing was read, so nothing is said about the attestation (CSD-052, CIRISClient#695). Why goes to the log. */
 @Composable
 private fun ErrorCard(onRetry: () -> Unit) {
-    val title = localizedString("mobile.state_read_failed")
+    val title = "Attestation Failed"
     val body = localizedString("mobile.state_read_failed_body")
     Card(
         modifier = Modifier.fillMaxWidth().testable("state_trust_ladder__error", "$title\n$body"),
@@ -1854,7 +1854,7 @@ private fun DiagnosticsLogCard(
                             text = reason,
                             fontSize = 11.sp,
                             color = SemanticColors.Default.inactive,
-                            modifier = Modifier.testable("btn_copy_diagnostics__reason", reason)
+                            modifier = Modifier
                         )
                     }
                     TextButton(

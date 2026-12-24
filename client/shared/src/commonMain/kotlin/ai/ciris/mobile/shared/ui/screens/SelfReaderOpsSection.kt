@@ -109,8 +109,7 @@ private data class SelfActReview(
 @Composable
 private fun SelfDirectedCard(apiClient: CIRISApiClient) {
     var outcome by remember { mutableStateOf<SelfStandingOutcome?>(null) }
-    // Loading only while the read is out: the card before its first ask is idle.
-    var loading by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
     var prompt by remember { mutableStateOf<SelfActPrompt?>(null) }
     var review by remember { mutableStateOf<SelfActReview?>(null) }
     var lastAct by remember { mutableStateOf<SelfActOutcome?>(null) }

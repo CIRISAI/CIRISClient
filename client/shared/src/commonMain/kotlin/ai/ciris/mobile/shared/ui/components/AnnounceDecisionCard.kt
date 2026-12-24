@@ -82,8 +82,6 @@ fun AnnounceDecisionCard(
     showTraceOptIn: Boolean = true,
     /** The tag of the sentence that says what the answer costs. */
     costTestTag: String? = null,
-    /** Off while the answer is being signed. */
-    enabled: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     // Emphasise the ON choice: primaryContainer when opting in, the calmer
@@ -114,7 +112,7 @@ fun AnnounceDecisionCard(
             // The bundle carries both sentences; an English copy here drifted from it
             // ("your node", "agent services") and is gone (wording pass, #381).
             val cost = localizedString(
-                if (announce) "mobile.announce_decision_cost_on" else "mobile.announce_decision_body_off",
+                if (announce) "mobile.announce_decision_body_on" else "mobile.announce_decision_body_off",
             )
             Text(
                 text = cost,
@@ -142,8 +140,7 @@ fun AnnounceDecisionCard(
                 Switch(
                     checked = announce,
                     onCheckedChange = { onAnnounceChange(it) },
-                    enabled = enabled,
-                    modifier = Modifier.testableClickable(announceTestTag, enabled = enabled) {
+                    modifier = Modifier.testableClickable(announceTestTag) {
                         onAnnounceChange(!announce)
                     },
                 )

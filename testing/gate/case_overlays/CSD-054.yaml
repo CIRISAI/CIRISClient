@@ -1,8 +1,7 @@
 # CSD-054, Consent: the members the prototype proposes; nothing the card says is changed.
 # Every route here is the AI assistant's. A device without it answers GET /v1/consent/status with a bare 404, and the app does not ask it
 # for the three partnership routes (CIRISApiClient.kt:18258, nodeSkip).
-# Not said here: `record.impact` and `record.audit`, and what the three side routes did not answer (`record.said`, `record.pending_unread`,
-# `record.impact_unread`, `record.audit_unread`). Three other routes answer them, and what they answer on a fresh device is not recorded.
+# Not said here: `record.impact` and `record.audit`. Two other routes answer them, and what they answer on a fresh device is not recorded.
 given:
   request: partnership_request
   /v1/partnership/history/{user_id}: partnership_request
@@ -65,7 +64,7 @@ merge:
           not_served: {status: 404, body: *not_served, carries: {answer: not_here, outcomes: false}}
     writes:
       # The limiter's is the one refusal of these two that has its id at the top of the body (middleware/rate_limiter.py:300-316). The owner's stop
-      # has it in `detail.kind`; a request that names no category gets a 400 with a sentence, and this screen always names the required ones.
+      # has it in `detail.kind`; what a request of this screen really gets is a 400 with a sentence (gap partnership-request-without-categories).
       switch:
         only_with: agent
         refused: {status: 429, keyed_on: error, reasons: [rate_limit_exceeded]}

@@ -207,7 +207,6 @@ class AccordViewModel(
         _family.value = null
         letGoOfRoster()
         letGoOfPending()
-        letGoOfHistory()
         var failure: Exception? = readHalt()
         try {
             _family.value = apiClient.getAccordFamily()
@@ -521,7 +520,7 @@ class AccordViewModel(
             e.detail?.let { return it }
         }
         return declinedBecause(e) ?: LocalizationHelper.getString(
-            if (e is NodeRefusal && e.statusCode != 501) "mobile.accord_declined_no_reason"
+            if (e is NodeRefusal && e.statusCode == 502) "mobile.accord_declined_no_reason"
             else "mobile.provision_holder_err_pkcs11",
         )
     }

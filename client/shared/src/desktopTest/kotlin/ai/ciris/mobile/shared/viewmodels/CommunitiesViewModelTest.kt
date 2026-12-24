@@ -417,12 +417,12 @@ class CommunitiesViewModelTest {
                     "cosign" to { vm.cosign(c, """{"op":"add","key_id":"k"}""") },
                 )
                 for ((op, go) in writes) {
-                    vm.clearOutcome(); go()
+                    vm.clearRefusal(); go()
                     awaitThat("$op settles") { !vm.busy.value && vm.refusal.value?.op == op }
                     assertEquals(false, vm.refusal.value!!.answered, "$op: a 5xx is not an answer")
                 }
                 // A bare 404 on a write: answered, with no reason id, status 404 (drawn "not served").
-                vm.clearOutcome(); vm.dissolve(c)
+                vm.clearRefusal(); vm.dissolve(c)
                 awaitThat("dissolve settles") { !vm.busy.value && vm.refusal.value?.op == "dissolve" }
                 assertEquals(404, vm.refusal.value!!.statusCode)
                 assertNull(vm.refusal.value!!.reasonId)

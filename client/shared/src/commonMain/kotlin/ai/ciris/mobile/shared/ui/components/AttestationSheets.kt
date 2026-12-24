@@ -291,7 +291,7 @@ fun HardwareScrubSheet(
                 )
             }
             // Below the fields that scroll, so it stands over the button it is about however long the form is.
-            offReason?.let { key ->
+            offReason?.takeIf { it.isEmpty() }?.let { key ->
                 val said = localizedString(key)
                 Text(
                     said,

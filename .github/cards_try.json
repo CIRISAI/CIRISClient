@@ -1,4 +1,21 @@
 {
- "state": "take",
- "tests": []
+ "state": "p14m1",
+ "tests": [
+  "*TrustPageTest*",
+  "*TrustChipPollTest*",
+  "*VerifyAgentDrawnTest*",
+  "*SafetyCardTest*",
+  "*SelfAgeStatusTest*",
+  "*SafetyPagesDrawnTest*",
+  "*AdminLadderNoAnswerTest*",
+  "*YubiKeyBannerTest*",
+  "*TrustRootTest*",
+  "*TrustRootScreenTest*",
+  "*SeedStatementsTest*",
+  "*AccordReadDrawTest*",
+  "*AccordPageDrawnTest*",
+  "*AccordReadsWireTest*",
+  "*DestinationsShellTest*",
+  "*AccordEditionGateTest*"
+ ]
 }
