@@ -366,6 +366,7 @@ class InteractViewModel(
         healthJob = null
         trustPollJob?.cancel()
         trustPollJob = null
+        setSelection(null)  // The detail that was open was asked for again and again as well.
         sseJob?.cancel()
         sseJob = null
         capacityRefreshJob?.cancel()
