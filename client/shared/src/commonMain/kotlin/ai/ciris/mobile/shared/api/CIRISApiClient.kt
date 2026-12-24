@@ -10104,8 +10104,9 @@ class CIRISApiClient internal constructor(
                 // Say WHY, at WARN. This was an INFO line that reported the
                 // source and swallowed the reason, so the one signal that the
                 // list was not the provider's went unnoticed in both the log
-                // and the UI. Its first words only: what the provider said of a key can quote the key.
-                logWarn(method, "Models are NOT live (source=$source): ${data.error?.split(':')?.take(2)?.joinToString(":") ?: "no reason given"}")
+                // and the UI. The kind of failure only: what the provider said of a key can quote the key.
+                val kind = Regex("^Live query failed: ([\\w ]+)[.:]").find(data.error.orEmpty())?.groupValues?.get(1)
+                logWarn(method, "Models are NOT live (source=$source): ${kind ?: "a reason of ${data.error?.length ?: 0} characters"}")
             } else {
                 logInfo(method, "Listed ${models.size} models from live")
             }

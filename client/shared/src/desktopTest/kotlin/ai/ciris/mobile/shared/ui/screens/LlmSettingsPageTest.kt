@@ -497,7 +497,12 @@ class LlmSettingsPageTest {
         until("no verdict on a key that was not checked") { "txt_llm_settings_check_result" !in this }
         assertFalse("opt_llm_settings_cloud_model" in this)
         assertTrue("btn_llm_settings_check" in this, "and it can be checked")
-        assertTrue(DebugLogBuffer.entries.value.none { "sk-wr***ng" in it.message }, "what the provider said of the key is in the app's log")
+        agent.answer(models, listed("static", "gpt-4o", error = "Incorrect API key provided: sk-an***er"))
+        press("btn_llm_settings_check")
+        untilText("txt_llm_settings_check_result", "cached")
+        for (said in listOf("sk-wr***ng", "sk-an***er")) {
+            assertTrue(DebugLogBuffer.entries.value.none { said in it.message }, "what the provider said of the key is in the app's log: $said")
+        }
     }
 
     // csd-case: CSD-021 check=failed
