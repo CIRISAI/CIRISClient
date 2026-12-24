@@ -9,13 +9,14 @@ import ai.ciris.mobile.shared.models.DiscoveredItemData
 import ai.ciris.mobile.shared.models.LoadableAdapterData
 import ai.ciris.mobile.shared.models.LoadableAdaptersData
 import ai.ciris.mobile.shared.models.SelectOptionData
+import ai.ciris.mobile.shared.models.asked
 import ai.ciris.mobile.shared.models.collectedSummary
 import ai.ciris.mobile.shared.models.formReady
 import ai.ciris.mobile.shared.models.isSecret
 import ai.ciris.mobile.shared.models.selectionOf
 import ai.ciris.mobile.shared.models.shown
+import ai.ciris.mobile.shared.models.takesOne
 import ai.ciris.mobile.shared.platform.openUrlInBrowser
-import ai.ciris.mobile.shared.platform.rememberInputSinks
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableWithHandler
@@ -106,7 +107,8 @@ internal fun AdapterWizardCard(wizard: AdaptersWizard, actions: AdapterWizardAct
     val typed = remember(session?.sessionId, session?.currentStepIndex) { mutableStateMapOf<String, String>() }
     var address by remember(session?.sessionId, session?.currentStepIndex) { mutableStateOf("") }
     val ticked = remember(session?.sessionId, session?.currentStepIndex, wizard.options) {
-        wizard.options.filter { it.defaultEnabled }.map { it.id }.toMutableStateList()
+        val on = wizard.options.filter { it.defaultEnabled }.map { it.id }
+        (if (session?.currentStep?.takesOne == true) on.take(1) else on).toMutableStateList()
     }
     Surface(
         modifier = modifier.testable("card_adapters_wizard", wizard.stateWord),
@@ -483,7 +485,7 @@ private fun WizardStepContent(
                     )
                 }
                 "select" -> {
-                    // Select step - render options as checkboxes
+                    // Select step - render options as checkboxes, or as radio buttons where one is meant
                     SelectStepContent(
                         step = step,
                         options = wizard.options,
@@ -536,6 +538,7 @@ private fun WizardStepContent(
                     InputStepContent(
                         step = step,
                         typed = typed,
+                        collected = session.collectedConfig,
                         isLastStep = isLastStep,
                         onSubmit = actions.onSubmitFields
                     )
@@ -752,6 +755,8 @@ private fun ConfigField(
     value: String,
     onValueChange: (String) -> Unit
 ) {
+    // One that is not the person's to change is off for a finger, the keyboard and a test alike.
+    val editable = !field.readOnly
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -771,13 +776,13 @@ private fun ConfigField(
         when (field.fieldType) {
             "boolean" -> {
                 // Boolean field: Switch. A flow presses it, or writes one of the two values it has.
-                rememberTextInputDriver("input_config_${field.name}", value) { if (it == "true" || it == "false") onValueChange(it) }
+                rememberTextInputDriver("input_config_${field.name}", value, enabled = editable) { if (it == "true" || it == "false") onValueChange(it) }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onValueChange(if (value == "true") "false" else "true") }
+                        .clickable(enabled = editable) { onValueChange(if (value == "true") "false" else "true") }
                         .padding(vertical = 8.dp)
-                        .testableWithHandler("input_config_${field.name}") { onValueChange(if (value == "true") "false" else "true") },
+                        .testableWithHandler("input_config_${field.name}", enabled = editable) { onValueChange(if (value == "true") "false" else "true") },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -791,7 +796,8 @@ private fun ConfigField(
                     }
                     Switch(
                         checked = value == "true",
-                        onCheckedChange = { onValueChange(it.toString()) }
+                        onCheckedChange = { onValueChange(it.toString()) },
+                        enabled = editable
                     )
                 }
             }
@@ -799,7 +805,7 @@ private fun ConfigField(
                 // Select field: Radio buttons for each option
                 if (field.options.isNotEmpty()) {
                     // A flow writes the value of one of the options; no other text is taken.
-                    rememberTextInputDriver("input_config_${field.name}", value) { typed ->
+                    rememberTextInputDriver("input_config_${field.name}", value, enabled = editable) { typed ->
                         if (field.options.any { it.value == typed }) onValueChange(typed)
                     }
                     Column(
@@ -817,14 +823,15 @@ private fun ConfigField(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onValueChange(option.value) }
+                                    .clickable(enabled = editable) { onValueChange(option.value) }
                                     .padding(vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 RadioButton(
                                     selected = value == option.value,
-                                    onClick = { onValueChange(option.value) }
+                                    onClick = { onValueChange(option.value) },
+                                    enabled = editable
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
@@ -844,10 +851,11 @@ private fun ConfigField(
                     }
                 } else {
                     // Fallback to text field if no options provided
-                    rememberTextInputDriver("input_config_${field.name}", value, onValueChange = onValueChange)
+                    rememberTextInputDriver("input_config_${field.name}", value, enabled = editable, onValueChange = onValueChange)
                     OutlinedTextField(
                         value = value,
                         onValueChange = onValueChange,
+                        enabled = editable,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testable("input_config_${field.name}", value),
@@ -860,11 +868,11 @@ private fun ConfigField(
                 // Default: Text field for string, integer, password, etc.
                 val isPassword = field.isSecret
                 // A secret: typed into, never read back, so no text on the tag either.
-                if (isPassword) rememberInputSinks("input_config_${field.name}", sensitive = true)
-                rememberTextInputDriver("input_config_${field.name}", value, onValueChange = onValueChange)
+                rememberTextInputDriver("input_config_${field.name}", value, enabled = editable, sensitive = isPassword, onValueChange = onValueChange)
                 OutlinedTextField(
                     value = value,
                     onValueChange = onValueChange,
+                    enabled = editable,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testable("input_config_${field.name}", if (isPassword) null else value),
@@ -987,7 +995,8 @@ private fun SignInStepContent(
 }
 
 /**
- * Select step content — the options the AI assistant offers, each with a checkbox, and a Next button.
+ * Select step content — the options the AI assistant offers, each with a checkbox, or with a radio button where the step
+ * takes one ([takesOne]), and a Next button.
  */
 @Composable
 private fun SelectStepContent(
@@ -997,8 +1006,15 @@ private fun SelectStepContent(
     isLastStep: Boolean,
     onSubmit: (String) -> Unit
 ) {
+    // Where one is meant, a press takes the place of the last; it is taken back only where the step can go without a choice.
+    val one = step.takesOne
     fun toggle(id: String) {
-        if (!ticked.remove(id)) ticked.add(id)
+        if (id !in ticked) {
+            if (one) ticked.clear()
+            ticked.add(id)
+        } else if (!one || !step.required) {
+            ticked.remove(id)
+        }
     }
 
     Column(
@@ -1034,7 +1050,8 @@ private fun SelectStepContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Checkbox(
+                        if (one) RadioButton(selected = checked, onClick = { toggle(option.id) })
+                        else Checkbox(
                             checked = checked,
                             onCheckedChange = { toggle(option.id) }
                         )
@@ -1079,6 +1096,7 @@ private fun SelectStepContent(
 private fun InputStepContent(
     step: ConfigStepData,
     typed: MutableMap<String, String>,
+    collected: Map<String, String>,
     isLastStep: Boolean,
     onSubmit: (Map<String, String>) -> Unit
 ) {
@@ -1090,7 +1108,7 @@ private fun InputStepContent(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(step.fields) { field ->
+            items(step.asked(typed, collected)) { field ->
                 ConfigField(
                     field = field,
                     value = field.shown(typed),
@@ -1099,7 +1117,7 @@ private fun InputStepContent(
             }
         }
 
-        val filled = formReady(step, typed)
+        val filled = formReady(step, typed, collected)
         if (!filled) WhyOff("btn_adapters_submit_form__reason", localizedString("mobile.adapter_step_required_reason"))
         Button(
             onClick = { onSubmit(typed.toMap()) },

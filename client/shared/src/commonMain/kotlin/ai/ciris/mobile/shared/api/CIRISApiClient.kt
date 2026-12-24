@@ -11875,9 +11875,12 @@ class CIRISApiClient internal constructor(
                             description = option.description
                         )
                     } ?: emptyList(),
-                    sensitive = field.sensitive ?: false
+                    sensitive = field.sensitive ?: false,
+                    readOnly = field.readonly ?: false,
+                    askedWhile = fieldCondition(field.dependsOn)
                 )
-            } ?: emptyList()
+            } ?: emptyList(),
+            multiple = step.multiple ?: false
         )
     }
 
