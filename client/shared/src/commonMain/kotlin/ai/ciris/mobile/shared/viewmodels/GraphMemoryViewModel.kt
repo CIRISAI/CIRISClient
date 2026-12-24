@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.graph.*
 import ai.ciris.mobile.shared.ui.screens.memoryFailure
@@ -151,7 +152,7 @@ class GraphMemoryViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.d(TAG, "Failed to load graph data: ${e.message}")
+                PlatformLogger.d(TAG, "Failed to load graph data: ${errorForLog(e)}")
                 _displayState.value = _displayState.value.copy(isLoading = false, failure = memoryFailure(e))
             }
         }

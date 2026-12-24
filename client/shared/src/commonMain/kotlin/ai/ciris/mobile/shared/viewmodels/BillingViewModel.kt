@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.PurchaseResultType
 import ai.ciris.mobile.shared.api.CIRISApiClientProtocol
 import ai.ciris.mobile.shared.auth.BillingCredentialRefreshOutcome
 import ai.ciris.mobile.shared.auth.TokenManager
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -92,7 +93,7 @@ class BillingViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[readBalance] ${e::class.simpleName}: ${e.message}")
+            PlatformLogger.w(TAG, "[readBalance] ${errorForLog(e)}")
             billingAccountOf(e)
         }
 

@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.viewmodels
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.federation.FederationIdentity
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -87,7 +88,7 @@ class TransportViewModel(
                 )
                 _state.update { it.copy(identity = identity, isLoading = false, error = null, loadFailure = null) }
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "loadTransports failed: ${e.message}", e)
+                PlatformLogger.e(TAG, "loadTransports failed: ${errorForLog(e)}")
                 _state.update {
                     it.withLoadFailure(e)
                 }
@@ -121,7 +122,7 @@ class TransportViewModel(
                     )
                 }
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "radio config read failed: ${e.message}")
+                PlatformLogger.w(TAG, "radio config read failed: ${errorForLog(e)}")
             }
         }
     }
@@ -156,12 +157,12 @@ class TransportViewModel(
                 for ((key, value) in radioConfigValues(s)) {
                     apiClient.updateConfig(key, value, reason, host = nodeUrl())
                 }
-                PlatformLogger.i(TAG, "radio config applied (enabled=${s.radioEnabled}, port=${s.serialPort})")
+                PlatformLogger.i(TAG, "radio config applied (enabled=${s.radioEnabled}, port=${if (s.serialPort.isBlank()) "none" else "given"})")
                 _state.update {
                     it.copy(isSaving = false, successMessage = "Radio configuration saved")
                 }
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "applyRadioConfig failed: ${e.message}", e)
+                PlatformLogger.e(TAG, "applyRadioConfig failed: ${errorForLog(e)}")
                 _state.update {
                     it.copy(isSaving = false, error = "Failed to save radio configuration: ${e.message}")
                 }

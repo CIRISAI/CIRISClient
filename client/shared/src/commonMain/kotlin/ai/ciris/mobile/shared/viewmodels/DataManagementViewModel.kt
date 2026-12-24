@@ -20,6 +20,7 @@ import ai.ciris.mobile.shared.auth.forgetWipedNode
 import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.platform.AppRestarter
 import ai.ciris.mobile.shared.platform.EnvFileUpdater
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.SecureStorage
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
@@ -399,8 +400,7 @@ class DataManagementViewModel(
                     // this host may not serve the route at all. Both are kept, typed.
                     _accordSettings.value = null
                     _accordFailure.value = ReadFailure.of(e)
-                    logWarn(method, "Accord settings not available (adapter not loaded?): ${e.message}")
-                    logWarn(method, "Exception type: ${e::class.simpleName}, full: $e")
+                    logWarn(method, "Accord settings not available (adapter not loaded?): ${errorForLog(e)}")
                 }
 
                 // The capture switch. On edition 2 it is the node's row; asked of the
@@ -433,7 +433,7 @@ class DataManagementViewModel(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        logDebug(method, "Canonical community peer could not be read: ${e.message}")
+                        logDebug(method, "Canonical community peer could not be read: ${errorForLog(e)}")
                         CommunityPeerRead.Failed
                     }
                 }
@@ -441,7 +441,7 @@ class DataManagementViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError(method, "Failed to load data: ${e.message}")
+                logError(method, "Failed to load data: ${errorForLog(e)}")
                 // Every device answers this read, so a 404 is a failure and not "it isn't here".
                 _pageFailure.value = ReadFailure.of(e).servedEverywhere()
                 // The lens read failed BEFORE the accord route was asked, so
@@ -489,7 +489,7 @@ class DataManagementViewModel(
                     refresh()
                 } else {
                     // Said once, on the sharing card, with the answer's own reason (the result carries it).
-                    logError(method, "Deletion request refused: ${result.message}")
+                    logError(method, "Deletion request refused: ${result.refusal?.let(::errorForLog) ?: answerForLog(result.message)}")
                 }
 
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -841,7 +841,7 @@ class DataManagementViewModel(
                             logInfo(method, "Consent updated: ${result.changes}")
                         }
                         else -> {
-                            logError(method, "Failed to update consent: ${result.message}")
+                            logError(method, "Failed to update consent: ${result.refusal?.let(::errorForLog) ?: answerForLog(result.message)}")
                             _captureWrite.value = endedWithout(result.refusal, result.noAnswer)
                         }
                     }
@@ -911,12 +911,12 @@ class DataManagementViewModel(
                         logInfo(method, "[ORDER] federation_consent authored via data card (scope=" +
                             "${FederationConsentScopes.describe(FederationConsentScopes.TO_CANONICAL)} analyze=true): ${answerForLog(consentRaw)}")
                     } catch (e: Exception) {
-                        logError(method, "[ORDER] federation_consent FAILED via data card (non-fatal): ${e.message} — traces will not replicate until consent is authored")
+                        logError(method, "[ORDER] federation_consent FAILED via data card (non-fatal): ${errorForLog(e)} — traces will not replicate until consent is authored")
                     }
                     // Refresh to show the new adapter state
                     refresh()
                 } else {
-                    logError(method, "Failed to load adapter: ${result.message}")
+                    logError(method, "Failed to load adapter: ${result.refusal?.let(::errorForLog) ?: answerForLog(result.message.orEmpty())}")
                     val ended = endedWithout(result.refusal, result.noAnswer)
                     _captureWrite.value = ended
                     // It may have been loaded: read what is so.
@@ -925,7 +925,7 @@ class DataManagementViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError(method, "Failed to load adapter: ${e.message}")
+                logError(method, "Failed to load adapter: ${errorForLog(e)}")
                 _captureWrite.value = CaptureWrite.NoAnswer
                 refresh()
             } finally {

@@ -14,10 +14,10 @@ actual fun runUpgrade(argv: List<String>): Boolean {
             .redirectErrorStream(true)
             .redirectOutput(ProcessBuilder.Redirect.appendTo(log))
             .start()
-        PlatformLogger.i("RunUpgrade", "started the agent's upgrade (${argv.size} args), output to ${log.path}")
+        PlatformLogger.i("RunUpgrade", "started the agent's upgrade (${argv.size} args), output to ${folderForLog(log.path)}")
         true
     } catch (e: Exception) {
-        PlatformLogger.w("RunUpgrade", "could not start the upgrade: ${e::class.simpleName}: ${e.message}")
+        PlatformLogger.w("RunUpgrade", "could not start the upgrade: ${errorForLog(e)}")
         false
     }
 }

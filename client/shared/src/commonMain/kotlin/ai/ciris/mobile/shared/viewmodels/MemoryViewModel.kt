@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.MemoryFilter
 import ai.ciris.mobile.shared.ui.screens.MemoryRead
@@ -150,7 +151,7 @@ class MemoryViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError("ask", "$question was not read: ${e::class.simpleName}: ${e.message}")
+                logError("ask", "$question was not read: ${errorForLog(e)}")
                 MemoryRead.No(memoryFailure(e))
             }
             _state.update { it.put(came) }

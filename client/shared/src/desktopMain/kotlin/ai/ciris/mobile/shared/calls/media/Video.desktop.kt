@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.calls.media
 
 import ai.ciris.mobile.shared.calls.Layer
+import ai.ciris.mobile.shared.platform.errorForLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.bytedeco.ffmpeg.avcodec.AVCodec
@@ -98,7 +99,7 @@ fun createDesktopVideoEncoder(codec: DesktopVideoCodec, width: Int, height: Int,
     DesktopVideoCodec.AV1 -> if (!Ffmpeg.loaded) null else try {
         FfmpegVideoEncoder(width, height, fps, bitrate)
     } catch (e: IllegalStateException) {
-        System.err.println("[call] video encoder $SVT_AV1 ${width}x$height: ${e.message}")
+        System.err.println("[call] video encoder $SVT_AV1 ${width}x$height: ${errorForLog(e)}")
         null
     }
 }
