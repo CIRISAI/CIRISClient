@@ -13321,17 +13321,17 @@ class CIRISApiClient internal constructor(
                     "least_loaded" -> ai.ciris.mobile.shared.models.DistributionStrategy.LEAST_LOADED
                     else -> ai.ciris.mobile.shared.models.DistributionStrategy.LATENCY_BASED
                 },
-                totalRequests = data["total_requests"]?.jsonPrimitive?.intOrNull ?: 0,
-                failedRequests = data["failed_requests"]?.jsonPrimitive?.intOrNull ?: 0,
-                averageLatencyMs = data["average_latency_ms"]?.jsonPrimitive?.doubleOrNull?.toFloat() ?: 0.0f,
-                errorRate = data["error_rate"]?.jsonPrimitive?.doubleOrNull?.toFloat() ?: 0.0f,
-                providersTotal = data["providers_total"]?.jsonPrimitive?.intOrNull ?: 0,
-                providersAvailable = data["providers_available"]?.jsonPrimitive?.intOrNull ?: 0,
-                providersRateLimited = data["providers_rate_limited"]?.jsonPrimitive?.intOrNull ?: 0,
-                circuitBreakersClosed = data["circuit_breakers_closed"]?.jsonPrimitive?.intOrNull ?: 0,
-                circuitBreakersOpen = data["circuit_breakers_open"]?.jsonPrimitive?.intOrNull ?: 0,
-                circuitBreakersHalfOpen = data["circuit_breakers_half_open"]?.jsonPrimitive?.intOrNull ?: 0,
-                uptimeSeconds = data["uptime_seconds"]?.jsonPrimitive?.doubleOrNull?.toFloat() ?: 0.0f,
+                totalRequests = data["total_requests"]?.jsonPrimitive?.intOrNull,
+                failedRequests = data["failed_requests"]?.jsonPrimitive?.intOrNull,
+                averageLatencyMs = data["average_latency_ms"]?.jsonPrimitive?.doubleOrNull?.toFloat(),
+                errorRate = data["error_rate"]?.jsonPrimitive?.doubleOrNull?.toFloat(),
+                providersTotal = data["providers_total"]?.jsonPrimitive?.intOrNull,
+                providersAvailable = data["providers_available"]?.jsonPrimitive?.intOrNull,
+                providersRateLimited = data["providers_rate_limited"]?.jsonPrimitive?.intOrNull,
+                circuitBreakersClosed = data["circuit_breakers_closed"]?.jsonPrimitive?.intOrNull,
+                circuitBreakersOpen = data["circuit_breakers_open"]?.jsonPrimitive?.intOrNull,
+                circuitBreakersHalfOpen = data["circuit_breakers_half_open"]?.jsonPrimitive?.intOrNull,
+                uptimeSeconds = data["uptime_seconds"]?.jsonPrimitive?.doubleOrNull?.toFloat(),
                 timestamp = data["timestamp"]?.jsonPrimitive?.contentOrNull
             )
         } catch (e: Exception) {
