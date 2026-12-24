@@ -67,8 +67,8 @@ call a pair (`is_pair_room`, 0.5 `kind: pair`): a pair's roster is fixed and
 it is a conversation, on Chats. A room of two that the node does not call a
 pair is a group here, though Chats lists it as a chat (CSD-110 §2.0): it is
 how a person reaches the page, the rule and Leave of a community of exactly
-two (CIRISClient#523). A room the node marks `unfinished_chat` is no group either (CSD-110). This is the rule CSD-103's roster already reads
-(`CommunitiesViewModel.rosterRoomsFor`). The room a 0.6 node keeps for notes to
+two (CIRISClient#523). A room the node marks `unfinished_chat` is no group either (CSD-110). The rule is
+`peopleGroups` (`ContactsViewModel.kt`), and each row opens that group's own page (CSD-103). The room a 0.6 node keeps for notes to
 self is never a group row while the notes read is answered: the row does not say
 what a room is (CIRISServer#1027), so People reads `GET /v1/notes` once the groups
 answered with any group, and a room whose id that answer names in `self_rooms`
@@ -574,7 +574,7 @@ reads:
   # GET /v1/communities at the node URL, the read CSD-103 makes: the Groups section above the contacts (§2; the client
   # lead, 2026-12-18). `listed` is a 2xx, `refused` a non-2xx with a reason id. Every node this card meets serves the
   # route, so an answer with no reason id (a bare 404, a 5xx) is `failed`, never a fact about the node. `any`: at least
-  # one room the node does not call a pair (`rosterRoomsFor`'s rule, §2), a room of two included.
+  # one room the node does not call a pair (`peopleGroups`, §2), a room of two included.
   groups:
     via: {verb: GET, path: /v1/communities}
     of: []

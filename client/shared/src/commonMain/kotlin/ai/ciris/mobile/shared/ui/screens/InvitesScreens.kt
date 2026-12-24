@@ -41,8 +41,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlinx.datetime.Instant
 
 /**
@@ -96,8 +100,9 @@ fun InvitationsInbox(
             }
         }
         when (val r = inbox) {
-            InboxRead.NotAsked, InboxRead.Loading ->
-                StateBlock(ListState.Loading, tag = InviteTags.INBOX_LOADING, inline = true)
+            // Not asked for yet: nothing is on its way, and nothing is said.
+            InboxRead.NotAsked -> Unit
+            InboxRead.Loading -> LateLoading(InviteTags.INBOX_LOADING)
             InboxRead.NotOnThisNode -> StateBlock(
                 ListState.Empty(localizedString("mobile.invites_not_on_this_node"), glyph = GlyphName.INFO),
                 tag = InviteTags.INBOX_NOT_ON_THIS_NODE, inline = true,
@@ -117,6 +122,11 @@ fun InvitationsInbox(
                     Spacer(Modifier.height(0.dp).testable(InviteTags.INBOX_EMPTY))
                 } else {
                     Text(localizedString("mobile.invites_inbox_title"), style = type.title, color = t.ink)
+                    // Declining is a way out and takes one press (CC 4.5.13), so what it means stands here before it is pressed:
+                    // it is final, and whoever invited is told.
+                    val declining = localizedString("mobile.invites_decline_means") + " " + localizedString("mobile.invite_decline_told")
+                    Text(localizedString("mobile.invites_confirm_means_decline"), style = type.label, color = t.mute)
+                    Text(declining, style = type.body, color = t.dim, modifier = Modifier.testable(InviteTags.DECLINE_MEANS, declining))
                     Column(
                         modifier = Modifier.fillMaxWidth().testable(InviteTags.INBOX_LIST, mine.size.toString()),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -126,8 +136,8 @@ fun InvitationsInbox(
                                 invite = inv,
                                 inviter = inviterOf(inv, nameOf),
                                 busy = busy,
-                                onAccept = { viewModel.request(inv, accept = true) },
-                                onDecline = { viewModel.request(inv, accept = false) },
+                                onAccept = { viewModel.askToAccept(inv) },
+                                onDecline = { viewModel.decline(inv) },
                             )
                         }
                     }
@@ -137,10 +147,10 @@ fun InvitationsInbox(
     }
 
     confirming?.let { ask ->
-        if (ask.invite.groupKind == kind) {
-            AnswerConfirm(
+        // By the hub the row is drawn on: an affiliation's invitation stands with the communities'.
+        if (hubKindOf(ask.invite) == kind) {
+            AcceptConfirm(
                 invite = ask.invite,
-                accept = ask.accept,
                 inviter = inviterOf(ask.invite, nameOf),
                 onConfirm = viewModel::confirm,
                 onDismiss = viewModel::cancelConfirm,
@@ -154,9 +164,28 @@ private fun inboxState(inbox: InboxRead, kind: String, hubTier: String?): String
     InboxRead.NotAsked -> "idle"
     InboxRead.Loading -> "loading"
     InboxRead.NotOnThisNode -> "not_on_this_node"
-    is InboxRead.Failed -> if (inbox.refusal != null) "refused" else "error"
+    is InboxRead.Failed -> failureWord(inbox.refusal)
     is InboxRead.Loaded -> if (inboxFor(inbox.invites, kind, hubTier).isEmpty()) "empty" else "populated"
 }
+
+/** A no is a 4xx. A node that broke (5xx) or never answered has not said no. */
+private fun failureWord(refusal: NodeRefusal?): String = if (refusal != null && refusal.statusCode in 400..499) "refused" else "error"
+
+/**
+ * The loading line of a block inside a page that is already drawn, once the read has been out for a moment: one that
+ * answers at once must not make the page jump. The block's root says `loading` from the start.
+ */
+@Composable
+private fun LateLoading(tag: String) {
+    var said by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(LOADING_LINE_AFTER_MS)
+        said = true
+    }
+    if (said) StateBlock(ListState.Loading, tag = tag, inline = true)
+}
+
+private const val LOADING_LINE_AFTER_MS = 300L
 
 /** Who invited, by the name this person has for them; null where the sender was not proven and claims nobody known here. */
 @Composable
@@ -213,14 +242,12 @@ private fun InboxRow(
 }
 
 /**
- * The three facts an answer confirms: who invites me, into what, and what
- * answering means. Decline says it is final, because it is: inviting again is
- * a new invitation (persist's `membership.declined` is terminal).
+ * The three facts accepting confirms: who invites me, into what, and what accepting means. It widens who can read what,
+ * so it is confirmed; Decline is one press.
  */
 @Composable
-private fun AnswerConfirm(
+private fun AcceptConfirm(
     invite: InboxInvite,
-    accept: Boolean,
     inviter: String?,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -233,30 +260,23 @@ private fun AnswerConfirm(
         "mobile.invites_into_value",
         mapOf("group" to group, "kind" to kindWord, "role" to (invite.role?.let { roleWord(it) } ?: roleWord(ROLE_MEMBER))),
     )
-    val means = when {
-        // A decline is a signed row that reaches whoever invited: said before it is sent.
-        !accept -> localizedString("mobile.invites_decline_means") + " " + localizedString("mobile.invite_decline_told")
-        invite.groupKind == InboxInvite.KIND_FAMILY -> localizedString("mobile.invites_accept_means_family")
-        else -> localizedString("mobile.invites_accept_means_community")
-    }
+    val means = localizedString(
+        if (invite.groupKind == InboxInvite.KIND_FAMILY) "mobile.invites_accept_means_family" else "mobile.invites_accept_means_community",
+    )
     ConfirmSheet(
-        title = localizedString(if (accept) "mobile.invites_accept_title" else "mobile.invites_decline_title", "group", group),
+        title = localizedString("mobile.invites_accept_title", "group", group),
         facts = listOf(
             ConfirmFact(
                 localizedString("mobile.invites_confirm_who"),
                 if (invite.proven) inviter.orEmpty() else "${unprovenTitle(invite)}. ${unprovenWarning()}",
             ),
             ConfirmFact(localizedString("mobile.invites_confirm_into"), into),
-            ConfirmFact(
-                localizedString(if (accept) "mobile.invites_confirm_means" else "mobile.invites_confirm_means_decline"),
-                means,
-            ),
+            ConfirmFact(localizedString("mobile.invites_confirm_means"), means),
         ),
-        confirmLabel = localizedString(if (accept) "mobile.invites_accept_go" else "mobile.invites_decline_go"),
+        confirmLabel = localizedString("mobile.invites_accept_go"),
         onConfirm = onConfirm,
         onDismiss = onDismiss,
-        destructive = !accept,
-        tagPrefix = if (accept) InviteTags.CONFIRM_ACCEPT else InviteTags.CONFIRM_DECLINE,
+        tagPrefix = InviteTags.CONFIRM_ACCEPT,
     )
 }
 
@@ -266,7 +286,7 @@ private fun AnswerConfirm(
 
 /**
  * The root of a roster's invitations (CSD-106), for the container the roster draws them in: its text is where their
- * read stands, said also where [PendingInvites] draws nothing.
+ * read stands, from the moment it is asked.
  */
 internal fun Modifier.rosterInvitesRoot(read: GroupInvitesRead): Modifier = testable(InviteTags.ROSTER_STATE, rosterInvitesState(read))
 
@@ -274,7 +294,7 @@ private fun rosterInvitesState(read: GroupInvitesRead): String = when (read) {
     GroupInvitesRead.NotAsked -> "idle"
     GroupInvitesRead.Loading -> "loading"
     GroupInvitesRead.NotOnThisNode -> "not_on_this_node"
-    is GroupInvitesRead.Failed -> if (read.refusal != null) "refused" else "error"
+    is GroupInvitesRead.Failed -> failureWord(read.refusal)
     is GroupInvitesRead.Loaded -> if (rosterInvites(read.invites).isEmpty()) "empty" else "populated"
 }
 
@@ -319,6 +339,15 @@ fun PendingInvites(
         is GroupInvitesRead.Loaded -> {
             val shown = rosterInvites(read.invites)
             val me = viewerOf(read, ownerKeyId)
+            if (shown.isEmpty()) {
+                // Edition 2 keeps no list of what a room sent (it answers `[]` for every room), so an empty list there is no
+                // answer to "who is invited", and is never said as one.
+                val none = localizedString(
+                    if (edition == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1) "mobile.invites_roster_none"
+                    else "mobile.invites_roster_not_listed",
+                )
+                Text(none, style = CirisTheme.type.body, color = CirisTheme.tokens.dim, modifier = Modifier.testable(InviteTags.ROSTER_EMPTY, none))
+            }
             for (inv in shown) {
                 // A held change (0.6) has no proposer to withdraw it and names no invitee.
                 val withdraw = withdrawShown(inv, me, edition, withdrawGone)
@@ -333,10 +362,13 @@ fun PendingInvites(
             ),
             tag = InviteTags.ROSTER_INVITES_ERROR, inline = true,
         )
-        // Loading draws nothing of its own (the roster above is already drawn),
-        // and a node without the route has no invitations to show: the add
-        // control itself says which door this node has.
-        else -> {}
+        // Not asked for yet: nothing is on its way, and nothing is said.
+        GroupInvitesRead.NotAsked -> Unit
+        GroupInvitesRead.Loading -> LateLoading(InviteTags.ROSTER_LOADING)
+        GroupInvitesRead.NotOnThisNode -> {
+            val older = localizedString("mobile.invites_not_on_this_node")
+            Text(older, style = CirisTheme.type.body, color = CirisTheme.tokens.dim, modifier = Modifier.testable(InviteTags.ROSTER_NOT_ON_THIS_NODE, older))
+        }
     }
 }
 
@@ -383,9 +415,11 @@ fun RoomPendingRows(
             Text(failedLine, style = CirisTheme.type.body, color = CirisTheme.tokens.dim, modifier = Modifier.testable(InviteTags.SEAT_READ_FAILED, failedLine))
             CirisTextButton(localizedString("mobile.invites_seat_reload"), tag = InviteTags.seatReload(communityId), onClick = onReload, enabled = !busy)
         }
-        // Loading and not-asked draw nothing of their own (the roster above is already drawn); a node
-        // without the route has no seats to show.
-        else -> {}
+        // Seats to approve are extra rows under the invitations, whose own line says where the page stands: no line of theirs
+        // while they are asked for, and none on a node without the route, which has no seats to show.
+        ai.ciris.mobile.shared.viewmodels.RoomPendingRead.NotAsked,
+        ai.ciris.mobile.shared.viewmodels.RoomPendingRead.Loading,
+        ai.ciris.mobile.shared.viewmodels.RoomPendingRead.NotOnThisNode -> Unit
     }
 }
 

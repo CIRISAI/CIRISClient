@@ -157,7 +157,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
 </div></footer>
 <script id="status-data" type="application/json">{
  "built": {
-  "commit": "70fa47c94bb87ee20ea3218dcf4c8dc6a0517159",
+  "commit": "1456a4268d1fe4671026a9af55120ad9089b61af",
   "date": "2026-12-24",
   "client_version": "0.7.2"
  },
@@ -267,9 +267,9 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
   },
   "model_checked": 86,
   "model_draft": 18,
-  "cases": 1898,
-  "cases_tested": 336,
-  "gaps": 957,
+  "cases": 1902,
+  "cases_tested": 520,
+  "gaps": 937,
   "cards_with_gaps": 104,
   "flows_running": 11,
   "flows_agent": 3,
@@ -6957,7 +6957,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    },
    "cases": {
     "total": 27,
-    "tested": 18
+    "tested": 26
    },
    "gaps": [
     {
@@ -7942,7 +7942,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    },
    "cases": {
     "total": 25,
-    "tested": 10
+    "tested": 24
    },
    "gaps": [
     {
@@ -8317,7 +8317,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    },
    "cases": {
     "total": 41,
-    "tested": 0
+    "tested": 40
    },
    "gaps": [
     {
@@ -8325,36 +8325,6 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "card": "Local community is available only when the node names communities.geographic in GET /v1/federation/identity capabilities and the person has confirmed a location_proof; until then the hub says it is coming soon, and shows the person's held intent if there is one (section 1)",
      "code": "the hub reads no capability and holds no intent: LocalCommunityExplainer is static text",
      "issue": "CIRISServer#852"
-    },
-    {
-     "id": "found-unconfirmed",
-     "card": "founding a community is a roster attest that CC confirms at every scope: Found it opens a sheet with three facts (which room, what changes, who signs) and the node is asked only from its confirm",
-     "code": "Found it sends the founding from the button; there is no sheet",
-     "issue": "CIRISClient#719"
-    },
-    {
-     "id": "leave-confirmed",
-     "card": "leaving is the person's own resignation and a way out (CC 4.5.13: membership:{stage} attest at stage resignation is confirm false): one step, no sheet",
-     "code": "Leave opens a three-fact ConfirmSheet and sends from its confirm",
-     "issue": "CIRISClient#719"
-    },
-    {
-     "id": "communities-not-asked-drawn-as-loading",
-     "card": "before the rooms are asked for, the list is in its own idle state; loading is only while a read is in flight (CSD/5 L3)",
-     "code": "roomsOrState draws communities_loading for CommunityListRead.NotAsked as well as for Loading",
-     "issue": "CIRISClient#719"
-    },
-    {
-     "id": "refused-read-says-no-answer",
-     "card": "a read the node refused draws its reason id and no \"did not answer\" sentence; only a read nothing came back for says that",
-     "code": "the refused block always carries community_read_failed_body (\"The node was asked and did not answer\")",
-     "issue": "CIRISClient#699"
-    },
-    {
-     "id": "done-line-names-the-wires-word",
-     "card": "the line after a change names what was done in the person's language (`applied`)",
-     "code": "only founding has a sentence of its own; every other act is put into \"Done: {op}.\" as the wire's word, so leaving reads \"Done: leave.\" in all 29 languages",
-     "issue": "CIRISClient#719"
     }
    ],
    "flows": [
@@ -8386,31 +8356,19 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 237985,
+    "states": 247745,
     "parts": 0
    },
    "cases": {
-    "total": 22,
-    "tested": 5
+    "total": 26,
+    "tested": 23
    },
    "gaps": [
-    {
-     "id": "one-group-per-page",
-     "card": "the page takes one group and draws that group from GET /v1/communities/{community_id}: its members, its invitations, Invite or Add, Remove; a group the person is no longer in is `gone` (section 1, decided 2026-12-18, CSD-149 section 6.3, 11)",
-     "code": "the page is handed the group whose row on People opened it and draws that group alone, but from the list read (GET /v1/communities, filtered to the group), not from GET /v1/communities/{community_id}; a group the list no longer holds is drawn as gone, in the node's sentence for community.not_found. Opened with no group (a screen resumed after the process was recreated), it draws every room of its tier in its own section, as the deleted grid's page did",
-     "issue": "CIRISClient#385"
-    },
     {
      "id": "chat-details-open-no-group-page",
      "card": "a chat's details offer its group's page for every room the node does not call a pair, so a group of two reaches its members, rule and Leave from the chat (section 1; CIRISClient#523)",
      "code": "the chat screen opens no group page: its details are a message's attestation details, and nothing in the chat leads to the roster",
      "issue": "CIRISClient#523"
-    },
-    {
-     "id": "bare-404-drawn-as-not-on-this-node",
-     "card": "every node this card meets serves GET /v1/communities/{community_id}, so an answer with no reason id is a failed read, drawn as the error with Try again (section 2.1, the group StateBlock)",
-     "code": "the roster draws a bare 404 of the list read as its own \"not on this node\" block, community_roster_not_on_this_node",
-     "issue": "CIRISClient#383"
     },
     {
      "id": "households-on-this-page",
@@ -8419,40 +8377,10 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "issue": "CIRISClient#383"
     },
     {
-     "id": "roster-not-asked-drawn-as-loading",
-     "card": "before the rooms are asked for, the roster is in its own idle state; loading is only while a read is in flight (CSD/5 L3)",
-     "code": "roomsOrState draws community_roster_loading for CommunityListRead.NotAsked as well as for Loading",
-     "issue": "CIRISClient#719"
-    },
-    {
-     "id": "roster-reread-keeps-rooms",
-     "card": "asking again drops the last answer first (CSD5.md section 6): Refresh draws the loading state until the node answers",
-     "code": "refresh keeps the rooms already read and draws loading only when none are held, so the old sections stay on screen under a re-read",
-     "issue": "CIRISClient#719"
-    },
-    {
      "id": "direct-add-unconfirmed",
      "card": "a direct add (a node with no invitations route, 0.5.216 and 0.5.217) widens the room, so it is sent only from a ConfirmSheet with the room, what changes and who signs (membership:{stage} attest at stage widening, confirm true)",
      "code": "the Add button calls CommunitiesViewModel.addMember at the press; only the invitation door has a sheet",
      "issue": "CIRISClient#732"
-    },
-    {
-     "id": "add-control-closes-at-the-sheet",
-     "card": "the add control (the picker and the key field) stays drawn under the invite sheet, and closes when the node has answered the invitation; Cancel on the sheet returns to it open",
-     "code": "the Invite press closes the add control and clears the field, and the sheet keeps its own copy of the key, so neither the picker nor the field is drawn while the sheet is up, and Cancel returns to the closed section",
-     "issue": "CIRISClient#719"
-    },
-    {
-     "id": "member-names-by-room-key-0-6",
-     "card": "a member is titled by the contact's alias when this node has one",
-     "code": "names compare the contact's key with the member row's key, which on a 0.6 private room is a room key, and a 0.6 contact has no alias; this closes only when the node sends a person key and an alias",
-     "issue": "CIRISClient#740"
-    },
-    {
-     "id": "seating-is-not-asked-again",
-     "card": "a room that has not seated the person yet answers 409 `community.seating` with `Retry-After: 2` (from server 0.6.7), and the same read is asked again after that time",
-     "code": "the read ends in the refused state and stays there until the person asks again",
-     "issue": "CIRISClient#719"
     }
    ],
    "flows": [
@@ -8683,20 +8611,14 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 24102,
+    "states": 24382,
     "parts": 0
    },
    "cases": {
     "total": 30,
-    "tested": 0
+    "tested": 27
    },
    "gaps": [
-    {
-     "id": "decline-confirmed",
-     "card": "declining an invitation is a way out and takes one step (CC 4.5.13, 2026-12-02; the pinned cell is confirm false at stage decline); only accepting is confirmed",
-     "code": "Decline opens AnswerConfirm with three facts and a Decline button, as Accept does: request() asks a confirm whatever the answer (the draft fence above has the block)",
-     "issue": "CIRISClient#719"
-    },
     {
      "id": "seat-propose-confirmed",
      "card": "Propose adding, on an accepted row of a household that counts signatures, sends the envelope request (POST /v1/families/{family_id}/changes/envelope {action: add}) at the press: it signs no row and the node keeps nothing, so it is one step, and the confirm is on the widening's signature, CSD-100's Sign (CIRISClient#602; section 2.1, the act seat)",
@@ -8716,30 +8638,6 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "issue": "CIRISClient#732"
     },
     {
-     "id": "affiliation-confirm-never-opens",
-     "card": "pressing Accept on an invitation opens its confirm, whatever its group kind",
-     "code": "the confirm is drawn only if the asked row's raw group_kind equals the hub's kind; an `affiliations` row (0.5.222+) is drawn on the community hub by hubKindOf, so its press asks and nothing opens",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "not-asked-drawn-as-loading",
-     "card": "before the inbox is asked for it is in its own idle state; loading is only while a read is in flight (CSD/5 L3)",
-     "code": "the inbox draws invitations_loading for InboxRead.NotAsked as well as for Loading (the draft fence above has the block)",
-     "issue": "CIRISClient#719"
-    },
-    {
-     "id": "roster-draws-nothing",
-     "card": "a roster says where its invitations stand in every state of the read: not asked, loading, not on this node and empty each draw a line, so nothing is left blank (CSD/5 L2)",
-     "code": "PendingInvites draws nothing for a roster that is not asked, is loading, is not on this node, or has no rows (the draft fence above has the block)",
-     "issue": "CIRISClient#719"
-    },
-    {
-     "id": "reread-keeps-rows",
-     "card": "asking again drops the last answer first: the inbox and a roster's invitations draw loading while they are re-read, not the rows they drew before",
-     "code": "each view model sets Loading only when the read is not already Loaded, so a re-read after an answer or a withdrawal keeps the old rows on screen until the new answer",
-     "issue": "CIRISClient#719"
-    },
-    {
      "id": "seat-removed",
      "card": "member.stage has removed: a cosigned removal acts on the seat after joined; it is drawn on the roster, not as an invitation state",
      "code": "the invitation models have no removed stage; a removed member is simply absent from the effective roster the node returns, so the screen shows no removal",
@@ -8750,18 +8648,6 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "card": "member.stage has resigned: the member's own resignation acts on the seat after joined; it is drawn on the roster, not as an invitation state",
      "code": "the invitation models have no resigned stage; a member who resigned is simply absent from the effective roster the node returns, so the screen shows no resignation",
      "issue": "CIRISClient#740"
-    },
-    {
-     "id": "invite-lifetime-text",
-     "card": "the sheet before an invitation is sent states no lifetime (it has no answer to read); every date after the send comes from the answer, never a fixed lifetime: carry_expires_at (else expires_at) in the 202 for how long the sealed invitation is carried, proposal_expires_at (inbox expires_at) for how long they have to accept",
-     "code": "invites_household_invite_what and invites_community_invite_what say \"an invitation that lasts 14 days\" on every node",
-     "issue": "CIRISClient#733"
-    },
-    {
-     "id": "one-roster-tag-for-every-room",
-     "card": "the state of a room's invitations is that room's: with several rooms on the page each says its own",
-     "code": "the page that lists every room draws one container per room, all with the one tag state_layer_family_roster, so a test reads the first room's state for all of them",
-     "issue": "CIRISClient#719"
     }
    ],
    "flows": [
@@ -8941,12 +8827,6 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "id": "unfinished-remove-confirmed",
      "card": "removing an unfinished chat is a leave, a way out: one step with no confirm (CC 4.5.13; transitions.json confirm false at stage resignation)",
      "code": "Remove opens the sheet a room's Leave has (which room, what changes, who signs), and only its confirm leaves",
-     "issue": "CIRISClient#718"
-    },
-    {
-     "id": "invite-decline-confirmed",
-     "card": "declining an invitation is a way out and takes one step (CC 4.5.13, 2026-12-02); only accepting is confirmed",
-     "code": "the inbox's Decline opens AnswerConfirm, as Accept does: request() asks a confirm whatever the answer",
      "issue": "CIRISClient#718"
     },
     {
@@ -10185,7 +10065,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    },
    "cases": {
     "total": 226,
-    "tested": 92
+    "tested": 169
    },
    "gaps": [
     {

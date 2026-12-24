@@ -42,6 +42,7 @@ says so in its result line):
     reads.<r>.route, writes.<w>.route  "POST /v1/system/runtime/pause": the request as it is sent, where several members of the card
                                share one `via:` with a name in it (`/v1/system/runtime/{action}`)
     reads.<r>.failed           all: the app falls back to the `also:` requests, so "no answer" is no answer to any of them
+    reads.<r>.not_here         {why: [outcomes]}: outcomes of a read two cards share, which this page says in the other card's block
     reads.<r>.needs, writes.<w>.needs  <thing>: it is asked, or its control drawn, only on a home that holds the thing
     reads.<r>.only_with, writes.<w>.only_with  agent: only a device with the AI assistant serves this route, so all its cases
                                (no answer and a long wait too) are run there and nowhere else
@@ -98,7 +99,7 @@ OVERLAYS = _CFG.need("overlays")
 CASES_FILE = _CFG.need("cases")
 #: Members this prototype proposes. Stripped before the card's Model is built, so the gate's own
 #: reading of the card is unchanged by them.
-PROPOSED_READ = ("answers", "asked", "also", "failed", "needs", "only_with", "route")
+PROPOSED_READ = ("answers", "asked", "also", "failed", "needs", "not_here", "only_with", "route")
 PROPOSED_WRITE = ("done", "first", "refused", "then_press", "sent_by", "needs", "never", "only_with", "route")
 PROPOSED_LOCAL = ("example", "filled_by")
 #: Typed into a text Field when the proxy answers the write itself (the node never reads it).
@@ -306,6 +307,11 @@ def load_card(card_id: str, overlay: Path | None = None, reg: dict | None = None
         for name, got in extras[group].items():
             if got.get("only_with", "agent") != "agent":
                 raise SystemExit(f"{overlay and overlay.name}: {group}.{name}.only_with is `{got['only_with']}`; it can only be `agent`")
+            read = model.reads.get(name) if group == "reads" and model is not None else None
+            outcomes = {"ok", "failed", "loading"} | {str(v) for c in ((read or {}).get("carries") or {}).values() for v in c.get("values") or []} | {
+                st for i in (model.instances if read else []) if i["primitive"] == "StateBlock" and i.get("of") == name for st in i.get("_states", {})}
+            if odd := sorted({o for os in (got.get("not_here") or {}).values() for o in os} - outcomes):
+                raise SystemExit(f"{overlay and overlay.name}: {group}.{name}.not_here names {odd}, which are no outcomes of it")
             if got.get("failed", "all") != "all":
                 raise SystemExit(f"{overlay and overlay.name}: {group}.{name}.failed is `{got['failed']}`; it can only be `all`")
             unknown = [a for a in got.get("first") or [] if not any(i["id"] == a and i["primitive"] == "Action" for i in model.instances)]
@@ -859,6 +865,9 @@ def derive(card: Card, case: Case, hops: dict | None = None) -> Plan | Underivab
             return Underivable(case, R_VIA, f"reads.{read}.via" + (" is `local`: no route to answer for" if v == "local" else " is missing"))
         if card.elsewhere("reads", read):
             return Underivable(case, R_BUILD, card.elsewhere("reads", read))
+        for why, outcomes in ((card.extras["reads"].get(read) or {}).get("not_here") or {}).items():
+            if case.outcome in outcomes:
+                return Underivable(case, R_BUILD, f"reads.{read}: {case.outcome} is not drawn by this card on `{screen}`: {why}")
         if card.needs("reads", read):
             return Underivable(case, R_GIVEN, card.needs("reads", read))
         if "{" in via[1] and not card.there(via[1]):

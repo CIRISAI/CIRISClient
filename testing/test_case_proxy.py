@@ -532,6 +532,15 @@ class WhatAnOverlayMaySay(unittest.TestCase):
         with self.assertRaises(SystemExit):
             with_overlay("CSD-005", "merge: {inputs: {reads: {contacts: {needs: unicorn}}}}")
 
+    def test_an_outcome_this_page_says_in_another_cards_block(self) -> None:
+        over = "merge: {inputs: {reads: {contacts: {not_here: {CSD-110 says it: [failed, loading]}}}}}"
+        rows = with_overlay("CSD-005", over)
+        for case in ("contacts=failed", "list=loading"):
+            self.assertEqual((rows[f"CSD-005 {case}"].reason, "CSD-110 says it" in rows[f"CSD-005 {case}"].missing), (cf.R_BUILD, True), case)
+        self.assertIsInstance(rows["CSD-005 contacts=ok"], cf.Plan)          # the outcomes it does not name still run
+        with self.assertRaises(SystemExit):
+            with_overlay("CSD-005", over.replace("loading", "asleep"))
+
     def test_no_answer_may_mean_none_to_a_whole_group_of_requests(self) -> None:
         over = "merge: {inputs: {reads: {contacts: {also: [GET /v1/contacts/requests], failed: all}}}}"
         doc = frozen_with("CSD-005", over, "CSD-005 contacts=failed")

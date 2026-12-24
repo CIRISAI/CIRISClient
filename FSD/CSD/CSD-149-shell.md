@@ -709,8 +709,8 @@ decided): the tag is the one its `ItemRow` derives, and the app draws it
 its input; §6.3, 11, decided), and the page draws that one group: its members
 and invitations, and under them the group itself, CSD-102's rule, roles,
 moderators, held change, Moderation (CSD-065) and Leave (CIRISClient#547; §2.7,
-"the group's one page"). The page draws its group from the list read, not from
-the group's own read (CSD-103 gap `one-group-per-page`). A household's row is not
+"the group's one page"). The page draws its group from the group's own read,
+and the group stands in the page's route. A household's row is not
 drawn: `GET /v1/communities` lists no household and a 0.6 node founds none
 (CSD-103 gap `households-on-this-page`).
 
@@ -972,8 +972,8 @@ CSD-110's. The registry is vendored byte for byte and is not edited here.
     (`GET /v1/communities/{community_id}`): its members, its invitations, add,
     invite and remove (CSD-103 §1 and its model). It is reached from the
     group's row on People and from a chat's details, which is how a group of
-    two reaches it (CIRISClient#523). The page still draws its group from the
-    list read, not the group's own (CSD-103 gap `one-group-per-page`).
+    two reaches it (CIRISClient#523). Built as decided, but for the door from a
+    chat's details (CSD-103 gap `chat-details-open-no-group-page`).
 12. **My devices as one page: decided** (the client lead, 2026-12-18, as
     recommended). My devices opens on CSD-133's list with "Add a device" on
     it, as the brief's Task 2 says, which takes one press off approving a new

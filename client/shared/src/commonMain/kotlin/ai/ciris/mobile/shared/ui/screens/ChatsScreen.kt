@@ -192,7 +192,7 @@ fun ChatsScreen(
                     // "New group": the plain words for starting one, beside New chat (CSD-110 §2.0). A private room.
                     localizedString("mobile.people_group_new"),
                     tag = "btn_community_chats_found_open",
-                    onClick = { founding.clearRefusal(); founding.consumeApplied(); foundOpen = true },
+                    onClick = { founding.clearOutcome(); foundOpen = true },
                 )
             }
             CirisTextButton(localizedString("common_refresh"), tag = "btn_community_chats_refresh", onClick = { viewModel.refresh() })

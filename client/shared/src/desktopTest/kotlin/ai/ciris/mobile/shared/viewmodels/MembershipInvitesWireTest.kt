@@ -250,7 +250,7 @@ class MembershipInvitesWireTest {
                 vm.load()
                 awaitThat("the inbox loads") { vm.inbox.value is InboxRead.Loaded }
                 val row = (vm.inbox.value as InboxRead.Loaded).invites.first()
-                vm.request(row, accept = true)
+                vm.askToAccept(row)
                 vm.confirm()
                 awaitThat("the answer settles") { vm.answered.value != null || vm.refusal.value != null }
                 assertEquals("the group's widening", vm.answered.value?.awaiting)

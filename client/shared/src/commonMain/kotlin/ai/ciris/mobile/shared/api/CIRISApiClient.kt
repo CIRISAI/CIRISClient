@@ -18027,7 +18027,8 @@ class CIRISApiClient internal constructor(
         return try {
             val response = send(client)
             val raw = response.bodyAsText()
-            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
+            // `Retry-After` comes with 409 `community.seating`: the group's page asks again after that time (CSD-103).
+            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw, response.headers["Retry-After"])
             raw
         } catch (e: Exception) {
             logException(method, e, "url=$url")

@@ -7,7 +7,7 @@
  "card": "CSD-103",
  "surface": "community_roster",
  "registry_draft": 7,
- "distinct_states": 237985,
+ "distinct_states": 247745,
  "context": [],
  "locals": {
   "adding": {
@@ -26,21 +26,14 @@
    ],
    "lives_while": "adding"
   },
-  "refusal": {
-   "type": "enum",
-   "values": [
-    "none",
-    "refused",
-    "failed"
-   ],
-   "lives_while": null
-  },
-  "done": {
+  "result": {
    "type": "enum",
    "values": [
     "none",
     "applied",
-    "invited"
+    "invited",
+    "refused",
+    "failed"
    ],
    "lives_while": null
   }
@@ -362,7 +355,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "refusal = refused",
+   "present": "result = refused",
    "tags": {
     "root": "txt_community_roster_refusal"
    }
@@ -372,7 +365,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "refusal = failed",
+   "present": "result = failed",
    "tags": {
     "root": "txt_community_roster_write_unknown"
    }
@@ -382,7 +375,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "done = applied",
+   "present": "result = applied",
    "tags": {
     "root": "txt_community_roster_applied"
    }
@@ -392,7 +385,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "done = invited",
+   "present": "result = invited",
    "tags": {
     "root": "txt_community_roster_invited"
    }

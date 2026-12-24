@@ -7,7 +7,7 @@
  "card": "CSD-106",
  "surface": "layer_family",
  "registry_draft": 7,
- "distinct_states": 24102,
+ "distinct_states": 24382,
  "context": [
   "circle"
  ],
@@ -187,7 +187,7 @@
      "opened_by": [
       {
        "id": "accept",
-       "present": "here and not inbox.affil",
+       "present": "here",
        "enabled": null,
        "per": "invite",
        "tags": {
@@ -459,6 +459,16 @@
    "present": "here and inbox.expires",
    "tags": {
     "root": "txt_layer_family_invite_until.<invite>"
+   }
+  },
+  {
+   "id": "decline_means",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "here",
+   "tags": {
+    "root": "txt_layer_family_decline_means"
    }
   },
   {

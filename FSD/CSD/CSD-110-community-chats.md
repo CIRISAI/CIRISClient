@@ -790,9 +790,8 @@ one write, `start`, is confirmed (above). Two writes drawn from here belong to
 other cards: the founding record (CSD-102; a `membership:{stage}` attest,
 confirmed always), and an invitation's Accept and Decline (CSD-106), answered
 on that card after a waiting row opens it. CC settled the decline (CC 4.5.13,
-2026-12-02): declining any invitation is a way out and takes one step; the
-inbox this list draws today asks a confirm before a decline (gap
-`invite-decline-confirmed`).
+2026-12-02): declining any invitation is a way out and takes one step, as the
+inbox this list draws today does.
 
 The sheet the code puts in front of removing an unfinished chat, in a draft fence (gap
 `unfinished-remove-confirmed`):
@@ -1047,12 +1046,6 @@ the circle alone, because the row's title is the group's name. Both are proposed
   issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatsScreen.kt
   open_while: 'tagPrefix = "community_chats_leave_unfinished"'
-- id: invite-decline-confirmed
-  card: 'declining an invitation is a way out and takes one step (CC 4.5.13, 2026-12-02); only accepting is confirmed'
-  code: 'the inbox''s Decline opens AnswerConfirm, as Accept does: request() asks a confirm whatever the answer'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InvitationsViewModel.kt
-  open_while: '_confirming\.value = InviteAnswerAsk\(invite, accept\)'
 - id: poll-keeps-answer
   card: 'a re-read is pending until the node answers, and each read is drawn in its own state while it is (CSD/5 L3)'
   code: 'the list reads itself again 10 s after its last answer with the rows kept while the read is out, and a quiet read that fails changes nothing: a list that went stale says so only at the next read the person asks for'

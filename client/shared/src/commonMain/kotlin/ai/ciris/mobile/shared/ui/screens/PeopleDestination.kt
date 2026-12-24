@@ -334,7 +334,7 @@ internal fun PeopleGroupsSection(
                     localizedString("mobile.people_group_new"),
                     tag = PeopleTags.GROUP_NEW,
                     glyph = GlyphName.NEW_GROUP,
-                    onClick = { founding.clearRefusal(); founding.consumeApplied(); foundOpen = true },
+                    onClick = { founding.clearOutcome(); foundOpen = true },
                 )
             }
         }

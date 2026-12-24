@@ -1749,9 +1749,6 @@ private fun CIRISAppSession(
     // The room whose card opened Moderation (CSD-102 → CSD-065); Moderation's
     // community picker hands it back once, so that room arrives filled in.
     var moderationCommunity by remember { mutableStateOf<String?>(null) }
-    // The group whose page is open (CSD-103 §1): set by its row on People under the destinations shell.
-    var groupPage by remember { mutableStateOf<String?>(null) }
-    var groupPageName by remember { mutableStateOf<String?>(null) }
     // The consent model is reset HERE and nowhere else: every way out of a
     // session — the three logout menus, InteractScreen.onSessionExpired,
     // Billing's onSignInAgain — clears the token, and a reset wired to some of
@@ -3578,9 +3575,8 @@ private fun CIRISAppSession(
                             founding = communityViewModel,
                             invitations = invitationsViewModel,
                             onOpenGroup = { room ->
-                                groupPage = room.communityId
-                                groupPageName = ai.ciris.mobile.shared.viewmodels.groupName(room)
-                                currentScreen = if (room.tier == ai.ciris.mobile.shared.models.federation.CommunityRoom.TIER_AFFILIATIONS) Screen.AffiliationsRoster else Screen.CommunityRoster
+                                val name = ai.ciris.mobile.shared.viewmodels.groupName(room)
+                                currentScreen = if (room.tier == ai.ciris.mobile.shared.models.federation.CommunityRoom.TIER_AFFILIATIONS) Screen.AffiliationsRoster(room.communityId, name) else Screen.CommunityRoster(room.communityId, name)
                             },
                         )
                     }
@@ -3672,16 +3668,24 @@ private fun CIRISAppSession(
                 invitations = invitationsViewModel,
             )
             // ── Communities and affiliations (CSD-103): People and Chats ──
-            // The page is one group's, the one whose row on People opened it (CSD-103 §1).
+            // The page is one group's, the one whose row on People opened it (CSD-103 §1); with none it is People.
             // The group itself (its rule, Leave, Moderation; CSD-102, CSD-065) is on the same page (CIRISClient#547).
-            Screen.CommunityRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(
-                communityViewModel, group = groupPage,
-                onOpenModeration = { id -> moderationCommunity = id; currentScreen = Screen.Moderation },
-            )
-            Screen.AffiliationsRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(
-                affiliationsViewModel, group = groupPage,
-                onOpenModeration = { id -> moderationCommunity = id; currentScreen = Screen.Moderation },
-            )
+            is Screen.CommunityRoster -> {
+                val opened = (currentScreen as Screen.CommunityRoster).group
+                if (opened == null) LaunchedEffect(Unit) { currentScreen = Screen.Contacts }
+                else ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(
+                    communityViewModel, group = opened,
+                    onOpenModeration = { id -> moderationCommunity = id; currentScreen = Screen.Moderation },
+                )
+            }
+            is Screen.AffiliationsRoster -> {
+                val opened = (currentScreen as Screen.AffiliationsRoster).group
+                if (opened == null) LaunchedEffect(Unit) { currentScreen = Screen.Contacts }
+                else ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(
+                    affiliationsViewModel, group = opened,
+                    onOpenModeration = { id -> moderationCommunity = id; currentScreen = Screen.Moderation },
+                )
+            }
             // Households (CSD-101): the roster on Family › People.
             Screen.HouseholdMembers -> ai.ciris.mobile.shared.ui.screens.HouseholdMembersScreen(
                 viewModel = householdsViewModel,
@@ -6567,7 +6571,7 @@ private fun CIRISAppSession(
                     onStop = { interactViewModel.clearStopOutcome(); showStop = true },
                     onOpen = { target -> currentScreen = target },
                     // A group's page is named for its group (CSD-103 §1): the row on People that opened it said which.
-                    openedName = groupPageName.takeIf { groupPage != null && (currentScreen == Screen.CommunityRoster || currentScreen == Screen.AffiliationsRoster) },
+                    openedName = (currentScreen as? Screen.CommunityRoster)?.name ?: (currentScreen as? Screen.AffiliationsRoster)?.name,
                     // CSD-146: the owner's stop, from the agent's conditions, with the owner's one-step resume.
                     notice = {
                         ai.ciris.mobile.shared.ui.shell.NoticePlace(
@@ -7633,8 +7637,9 @@ internal sealed class Screen {
     // Communities and affiliations (CSD-102, CSD-103): who is in each room
     // (People) and the rooms you talk in (Chats), one per tier. The community
     // itself renders on LayerLocalCommunity / LayerGlobalCommunities.
-    object CommunityRoster : Screen()
-    object AffiliationsRoster : Screen()
+    /** One group's page (CSD-103 §1): the group whose row on People opened it, and the name that row read. */
+    data class CommunityRoster(val group: String? = null, val name: String? = null) : Screen()
+    data class AffiliationsRoster(val group: String? = null, val name: String? = null) : Screen()
     object CommunityChats : Screen()
     object AffiliationsChats : Screen()
     object LayerGlobalCommons : Screen()
@@ -7771,8 +7776,8 @@ internal fun screenToSurface(s: Screen):ai.ciris.mobile.shared.ui.nav.NavSurface
     Screen.LayerGlobalCommons -> ai.ciris.mobile.shared.ui.nav.NavSurface.LayerGlobalCommons
     Screen.Commons -> ai.ciris.mobile.shared.ui.nav.NavSurface.Commons
     // Communities and affiliations (CSD-103)
-    Screen.CommunityRoster -> ai.ciris.mobile.shared.ui.nav.NavSurface.CommunityRoster
-    Screen.AffiliationsRoster -> ai.ciris.mobile.shared.ui.nav.NavSurface.AffiliationsRoster
+    is Screen.CommunityRoster -> ai.ciris.mobile.shared.ui.nav.NavSurface.CommunityRoster
+    is Screen.AffiliationsRoster -> ai.ciris.mobile.shared.ui.nav.NavSurface.AffiliationsRoster
     Screen.CommunityChats -> ai.ciris.mobile.shared.ui.nav.NavSurface.CommunityChats
     Screen.AffiliationsChats -> ai.ciris.mobile.shared.ui.nav.NavSurface.AffiliationsChats
     Screen.Help -> ai.ciris.mobile.shared.ui.nav.NavSurface.Help
@@ -7849,8 +7854,8 @@ internal fun surfaceToScreen(s: ai.ciris.mobile.shared.ui.nav.NavSurface): Scree
     ai.ciris.mobile.shared.ui.nav.NavSurface.LayerGlobalCommunities -> Screen.LayerGlobalCommunities
     ai.ciris.mobile.shared.ui.nav.NavSurface.LayerAffiliations -> Screen.LayerAffiliations
     // Communities and affiliations (CSD-103)
-    ai.ciris.mobile.shared.ui.nav.NavSurface.CommunityRoster -> Screen.CommunityRoster
-    ai.ciris.mobile.shared.ui.nav.NavSurface.AffiliationsRoster -> Screen.AffiliationsRoster
+    ai.ciris.mobile.shared.ui.nav.NavSurface.CommunityRoster -> Screen.CommunityRoster()
+    ai.ciris.mobile.shared.ui.nav.NavSurface.AffiliationsRoster -> Screen.AffiliationsRoster()
     ai.ciris.mobile.shared.ui.nav.NavSurface.CommunityChats -> Screen.CommunityChats
     ai.ciris.mobile.shared.ui.nav.NavSurface.AffiliationsChats -> Screen.AffiliationsChats
     ai.ciris.mobile.shared.ui.nav.NavSurface.LayerGlobalCommons -> Screen.LayerGlobalCommons

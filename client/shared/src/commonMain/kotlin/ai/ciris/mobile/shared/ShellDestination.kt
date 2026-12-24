@@ -36,7 +36,7 @@ internal fun destinationOf(screen: Screen): ShellDestination? = when (screen) {
 
     // People: contacts, and each group's page with its members and its moderation.
     Screen.Contacts, Screen.LayerFamily, Screen.LayerGlobalCommunities, Screen.LayerAffiliations,
-    Screen.HouseholdMembers, Screen.CommunityRoster, Screen.AffiliationsRoster, Screen.Moderation,
+    Screen.HouseholdMembers, is Screen.CommunityRoster, is Screen.AffiliationsRoster, Screen.Moderation,
     -> ShellDestination.PEOPLE
 
     is Screen.Files -> ShellDestination.FILES

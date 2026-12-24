@@ -175,7 +175,7 @@ fields:
   - ceg: x_private:membership_invitation
     use: display-only
     type: string
-    example: "You found it on your own. Once it exists, invite each person from People; they join only by accepting."
+    example: "A group is founded by you alone. Invite the others once it exists."
     renders: "on a node that carries invitations (GET /v1/self/invites answers, ≥ 0.5.218) the founding card drops its member chips and says this instead, and the create sends no `members`: the node seats only the founder (`membership.founding_member_unsigned` otherwise). On an older node the chips stay. The invitee's inbox for community invitations sits at the top of this section (CSD-106)"
     tag: community_create_found_alone
 ```
@@ -199,20 +199,24 @@ Two further states, each its own tag, because each is a different fact:
   says both: dissolved, or you were removed. From server 0.6.10 a room you left
   answers 404 `community.left` and one you were removed from 404
   `community.removed` where the node holds the row that says so (CSD-103 §3.2
-  A2); these are refusals with their own sentences ("You left this room.", "You
-  were removed from this room."), drawn as `refused`.
+  A2); on the hub's card these are refusals with their own sentences ("You left
+  this room.", "You were removed from this room."), drawn as `refused`. The
+  group's own page says them as `gone` (CSD-103).
 
 **The acts and their confirms.** CC's cells decide which acts stand behind a
 sheet (§2.1). Founding (`group:roster` attest, confirmed at every scope) and
 dissolving (`membership:{stage}` attest at stage `removal`, confirmed) each go
 behind a ConfirmSheet with exactly three facts: *which room*, *what changes*
 (dissolve: every member removed, the key rotated, nobody left who can change
-it; found: a roster of one, the founder), and *who signs* (dissolve: "You …
-under the room's rule. If the rule needs more signatures, nothing changes until
-they are collected"; found: "You, with your own key"). Leaving (stage
+it; found: who is seated, the founder alone where the node seats nobody else, and
+on a 0.5 node the rule chosen, in its own sentence), and *who signs* (dissolve:
+"You … under the room's rule. If the rule needs more signatures, nothing changes
+until they are collected"; found: "You, with your own key"). Leaving (stage
 `resignation`, `confirm: false`) is one step with no sheet: it is always the
 person's own act and never waits on the rule, and once it is done the room
-leaves the list. A role change is one step too (`confirm: false`).
+leaves the list. What leaving means stands above its button before it is pressed
+(`leave_note`): what the person received stays with them, nothing new comes, and
+only a member can add them back. A role change is one step too (`confirm: false`).
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
@@ -236,11 +240,11 @@ closed).
 
 * **Three confirms, decided by CC's cells.** Founding is a `group:roster` attest
   (the roster's first version), confirmed at every scope, so it stands behind a
-  sheet (`found_sheet`; gap `found-unconfirmed`). Dissolving is a
+  sheet (`found_sheet`). Dissolving is a
   `membership:{stage}` attest at stage `removal`, confirmed
   (`dissolve_sheet`). Leaving is the same family at stage `resignation`, whose
   pinned cell is `confirm: false` (CC 4.5.13: a way out), so it takes one step:
-  the gate refuses a sheet in front of it (gap `leave-confirmed`). A role change
+  the gate refuses a sheet in front of it. A role change
   is a `group:roster` supersede, one step (`confirm: false`); undoing it is
   another supersede, under the room's rule (CC's cell is `cosigned`, not a
   self-act), so it is not a thing the same hand always can put back.
@@ -265,8 +269,9 @@ closed).
   at all, or a 5xx (the node failed part way, so the change may have been made),
   is `unknown_result`, which says it is not known whether the change was made,
   with the node's reason id under it when it sent one; a change that did apply
-  says `applied`, in the person's words for the act and never the wire's (gap
-  `done-line-names-the-wires-word`). A bare empty 404 on a write is not a refusal and not an
+  says `applied`, in the person's words for the act and never the wire's
+  (`appliedLineKey`). One of them is said at a time: the next act starts without
+  the last one's line. A bare empty 404 on a write is not a refusal and not an
   unknown: it says this node does not serve that act. A 409
   `community.quorum_pending` is a held change, drawn by the held card.
 
@@ -358,7 +363,7 @@ reads:
 writes:
   # POST /v1/communities {name, members, tier, consensus_protocol?}. The founding record is the roster's
   # first version; CC's cell for group:roster attest is confirm true at every scope (always widens).
-  # 0.5. Behind a sheet (the code sends it from the button: gap `found-unconfirmed`).
+  # 0.5. Behind a sheet.
   found:
     via: {verb: POST, path: /v1/communities}
     sends: [found_name, found_rule]
@@ -464,6 +469,7 @@ instances:
     primitive: ConfirmSheet
     while: "found_open and edition_one"
     shows: [found_name, found_rule]
+    was: {root: sheet_community_found, fact_1: community_found_fact_1, fact_2: community_found_fact_2, fact_3: community_found_fact_3, note: community_found_note, confirm: btn_community_found_confirm, cancel: btn_community_found_cancel}
     confirm:
       - issue: found
         on_ok:      [{set: {found_open: false, result: applied, opened: true}}, {drop: [support]}, {ask: rooms}, {ask: detail}, {drop: [held]}]
@@ -473,6 +479,7 @@ instances:
     primitive: ConfirmSheet
     while: "found_open and not edition_one"
     shows: [found_name]
+    was: {root: sheet_community_found, fact_1: community_found_fact_1, fact_2: community_found_fact_2, fact_3: community_found_fact_3, note: community_found_note, confirm: btn_community_found_confirm, cancel: btn_community_found_cancel}
     confirm:
       - issue: found_node
         on_ok:      [{set: {found_open: false, result: applied, opened: true}}, {drop: [support]}, {ask: rooms}, {ask: detail}, {drop: [held]}]
@@ -508,11 +515,13 @@ instances:
   - {id: moderators_none, primitive: FieldRow, of: detail, present: "loaded and detail.mods = none", was: txt_community_moderators_none}
   - {id: moderator, primitive: ItemRow, of: detail, per: holder, present: "loaded and detail.mods = some", was: "row_community_moderator_$key"}
   - {id: appoint_unavailable, primitive: FieldRow, present: loaded, was: txt_community_appoint_unavailable}
+  # What leaving means, above its one press: the person's own way out has no sheet to say it in.
+  - {id: leave_note, primitive: FieldRow, present: loaded}
   - id: dissolve_sheet
     primitive: ConfirmSheet
     while: governed
     shows: []
-    was: {root: "sheet_community_$which", note: "community_${which}_note", confirm: "btn_community_${which}_confirm", cancel: "btn_community_${which}_cancel"}
+    was: {root: sheet_community_dissolve, fact_1: community_dissolve_fact_1, fact_2: community_dissolve_fact_2, fact_3: community_dissolve_fact_3, note: community_dissolve_note, confirm: btn_community_dissolve_confirm, cancel: btn_community_dissolve_cancel}
     confirm:
       - issue: dissolve
         on_ok:      [{set: {result: applied, opened: false}}, {drop: [detail, held]}, {ask: rooms}]
@@ -617,7 +626,7 @@ acts:
 | the Kotlin today | derived (this model) |
 |---|---|
 | `section_communities` | `card_layer_global_communities_section` |
-| `communities_loading` / `_error` / `_not_on_this_node` / `_empty` / `_list` | `state_layer_global_communities_rooms`, value `loading` / `error` and `refused` / `not_on_this_node` / `empty` / `populated`; `idle` is said by the root alone (gap `communities-not-asked-drawn-as-loading`) |
+| `communities_loading` / `_error` / `_not_on_this_node` / `_empty` / `_list` | `state_layer_global_communities_rooms`, value `loading` / `error` and `refused` / `not_on_this_node` / `empty` / `populated`; `idle` is said by the root alone, and no line is drawn for it |
 | `community_row_<slug>` | `row_layer_global_communities_room.<room>` |
 | `btn_community_create_open`, `_create_cancel`, `_create_submit` | `btn_layer_global_communities_found_open`, `_found_cancel`, `_found_submit` |
 | `card_community_create`, `input_community_name`, `input_community_quorum_m` | `card_layer_global_communities_found`, `input_…_found_name`, `input_…_found_m` |
@@ -628,8 +637,9 @@ acts:
 | `row_community_role_<key>`, `btn_community_role_edit_<key>`, `input_community_role`, `btn_community_role_submit` | `row_…_role_row.<member>`, `btn_…_role_edit.<member>`, `input_…_role_field`, `btn_…_role_submit` |
 | `txt_community_moderators_none` / `_not_sent` / `_unreadable`, `row_community_moderator_<key>` | `txt_…_moderators_none` / `_moderators_not_sent` / `_moderators_unreadable`, `row_…_moderator.<holder>` |
 | `txt_community_appoint_unavailable`, `txt_affiliations_terms_unavailable`, `btn_community_open_moderation` | `txt_…_appoint_unavailable`, `txt_…_affiliations_terms`, `btn_…_open_moderation` |
-| `btn_community_leave` | `btn_…_leave`; its sheet (`sheet_community_leave`) is gone: one step |
-| `btn_community_dissolve`, the sheet `sheet_community_dissolve` and its `btn_community_dissolve_confirm` / `_cancel` / `community_dissolve_note` | `btn_…_dissolve`, `sheet_…_dissolve_sheet` and its slots |
+| `btn_community_leave` | `btn_…_leave`, one step; what it means stands above it (`txt_…_leave_note`) |
+| `sheet_community_found` and its `community_found_fact_1..3` / `_note`, `btn_community_found_confirm` / `_cancel` | `sheet_…_found_sheet` and `sheet_…_found_node_sheet` (one sheet, by the node's edition) and their slots |
+| `btn_community_dissolve`, the sheet `sheet_community_dissolve` and its `community_dissolve_fact_1..3` / `_note`, `btn_community_dissolve_confirm` / `_cancel` | `btn_…_dissolve`, `sheet_…_dissolve_sheet` and its slots |
 | `btn_community_detail_close` | `btn_…_detail_close` |
 | `card_community_pending`, `txt_community_pending_count` / `_protocol` / `_eligible` / `_envelope`, `input_community_pending_signature`, `btn_community_pending_copy` / `_add_signature` / `_assemble` / `_discard` | `card_…_held`, `txt_…_held_count` / `_held_rule` / `_held_eligible` / `_held_envelope`, `input_…_held_signature`, `btn_…_held_copy` / `_held_add_signature` / `_held_assemble` / `_held_discard` |
 | `card_community_cosign`, `input_community_cosign_envelope`, `btn_community_cosign_submit`, `txt_community_cosignature`, `btn_community_cosignature_copy`, `btn_community_cosign_close` | `card_…_cosign`, `input_…_cosign_envelope`, `btn_…_cosign_submit`, `txt_…_cosignature`, `btn_…_cosignature_copy`, `btn_…_cosign_close` |
@@ -655,9 +665,9 @@ The checks in `FSD/CSD5.md` §6 apply. In addition, on this screen:
 * **Which room.** `opened`, `detail` and `held` follow one room; a list row, a
   role row and a moderator row are checked for one element (§6 item 3).
 * **The founding card's pending state.** The code closes the card when the
-  button is pressed and reports at the answer; the model closes it at the answer
+  sheet is confirmed and reports at the answer; the model closes it at the answer
   (`found_open` is set false by each branch). A write is instant in the model
-  (§6 item 1).
+  (§6 item 1). Cancel on the sheet returns to the card as it was filled in.
 * **What the member chips carry.** The chips are drawn when the node does not
   carry invitations, once per contact; the model draws the instance and does not
   keep who is picked, because the picked set is sent only on such a node and
@@ -685,9 +695,9 @@ The checks in `FSD/CSD5.md` §6 apply. In addition, on this screen:
 * **After a write nobody answered,** the screen re-reads what the write may have
   changed: every `on_fail` here asks `rooms`, and a role change also asks the
   room (`detail`) and an assemble also asks the held store (`held`).
-* **Both result lines.** The code keeps "Done: create" on screen until the
-  founding card opens again, even when a later act is refused (both lines are
-  drawn); the model keeps the latest result only.
+* **An invitation's notice.** The same view model says what an invitation sent
+  from the group's page came to; that line is the page's (CSD-103 `invited`) and
+  is not drawn on the hub.
 * **The edition, once known, never changes.** `load` asks it once per run. Until the read answers the edition is unknown: no rule choice and no member chips are offered, no members are sent, and the model founds with the name alone (`found_node`).
 * **Whether a signature satisfies the rule.** The node's `tally` decides (§5).
 
@@ -703,36 +713,6 @@ the right behaviour. When a gap closes, its entry is deleted in the same commit.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/commons/LayerHubScreen.kt
   open_while: 'localizedString\("mobile\.local_community_body"\)'
   blocked_on: 'CIRISServer#852'
-- id: found-unconfirmed
-  card: 'founding a community is a roster attest that CC confirms at every scope: Found it opens a sheet with three facts (which room, what changes, who signs) and the node is asked only from its confirm'
-  code: 'Found it sends the founding from the button; there is no sheet'
-  issue: 'CIRISClient#719'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
-  open_while: 'onClick = \{ onCreate\(name, foundMembers'
-- id: leave-confirmed
-  card: 'leaving is the person''s own resignation and a way out (CC 4.5.13: membership:{stage} attest at stage resignation is confirm false): one step, no sheet'
-  code: 'Leave opens a three-fact ConfirmSheet and sends from its confirm'
-  issue: 'CIRISClient#719'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
-  open_while: 'onClick = \{ confirm = "leave" \}'
-- id: communities-not-asked-drawn-as-loading
-  card: 'before the rooms are asked for, the list is in its own idle state; loading is only while a read is in flight (CSD/5 L3)'
-  code: 'roomsOrState draws communities_loading for CommunityListRead.NotAsked as well as for Loading'
-  issue: 'CIRISClient#719'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
-  open_while: 'CommunityListRead\.NotAsked, CommunityListRead\.Loading ->'
-- id: refused-read-says-no-answer
-  card: 'a read the node refused draws its reason id and no "did not answer" sentence; only a read nothing came back for says that'
-  code: 'the refused block always carries community_read_failed_body ("The node was asked and did not answer")'
-  issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
-  open_while: 'body = s\("community_read_failed_body"\)'
-- id: done-line-names-the-wires-word
-  card: 'the line after a change names what was done in the person''s language (`applied`)'
-  code: 'only founding has a sentence of its own; every other act is put into "Done: {op}." as the wire''s word, so leaving reads "Done: leave." in all 29 languages'
-  issue: 'CIRISClient#719'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
-  open_while: 's\("community_applied", "op", op\)'
 ```
 
 ## 3. Contracts (who)
@@ -985,6 +965,7 @@ do:
   - input: {input_community_name: "Flow allotment"}
   - click: opt_community_protocol_founder_only
   - click: btn_community_create_submit
+  - click: btn_community_found_confirm
 expect:
   visible: [card_community_detail, txt_community_protocol, txt_community_my_role]
 ```
@@ -1001,10 +982,9 @@ expect:
 ```
 
 Founding stands behind a sheet (CC: `group:roster` attest, confirmed at every
-scope), so on a node that has the sheet the flow's `click:
-btn_community_create_submit` is followed by a click on the sheet's confirm. The
-flow file `testing/flows/drafts/csd-102-communities.yaml` is not edited by this
-card; it follows the code change (gap `found-unconfirmed`).
+scope), so `btn_community_create_submit` is followed by a click on the sheet's
+confirm (`btn_community_found_confirm`), as in the flow file
+`testing/flows/drafts/csd-102-communities.yaml`.
 
 *Cannot assert without a second person:* a held change (`card_community_pending`)
 needs a room whose rule one signature does not meet — two nodes and a contact.

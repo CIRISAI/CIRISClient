@@ -73,7 +73,7 @@
   "CSD-100": 60,
   "CSD-101": 47,
   "CSD-102": 41,
-  "CSD-103": 22,
+  "CSD-103": 26,
   "CSD-104": 22,
   "CSD-105": 18,
   "CSD-106": 30,
@@ -13760,6 +13760,50 @@
    "outcome": "failed",
    "confirm_before": false,
    "view_tags": []
+  },
+  {
+   "id": "CSD-103 result=applied",
+   "card": "CSD-103",
+   "member": "result",
+   "kind": "write",
+   "outcome": "applied",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_community_roster_applied"
+   ]
+  },
+  {
+   "id": "CSD-103 result=invited",
+   "card": "CSD-103",
+   "member": "result",
+   "kind": "write",
+   "outcome": "invited",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_community_roster_invited"
+   ]
+  },
+  {
+   "id": "CSD-103 result=refused",
+   "card": "CSD-103",
+   "member": "result",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_community_roster_refusal"
+   ]
+  },
+  {
+   "id": "CSD-103 result=failed",
+   "card": "CSD-103",
+   "member": "result",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_community_roster_write_unknown"
+   ]
   },
   {
    "id": "CSD-103 group=ok",

@@ -57,7 +57,7 @@ sealed interface GroupInvitesRead {
  */
 const val INVITES_NOT_ON_THIS_NODE = "mobile.invites_node_adds_directly"
 
-/** An answer waiting on its three-fact confirm. */
+/** An answer waiting on its three-fact confirm: accepting here, either answer to a contact request nobody proved (CSD-005). */
 data class InviteAnswerAsk(val invite: InboxInvite, val accept: Boolean)
 
 /**
@@ -114,10 +114,17 @@ class InvitationsViewModel(private val api: MembershipInvitesApi) : ViewModel() 
         viewModelScope.launch { reload(epoch) }
     }
 
+    /** The latest time the inbox was asked for: an answer to an earlier one is dropped. */
+    private var inboxRequest = 0
+
+    /** Read the inbox. What was read before goes at once: a row just answered never offers itself again while the node is asked. */
     private suspend fun reload(epoch: Long) {
-        if (_inbox.value !is InboxRead.Loaded) _inbox.value = InboxRead.Loading
+        val request = ++inboxRequest
+        _inbox.value = InboxRead.Loading
         val next = try {
             InboxRead.Loaded(api.myInvites().invites)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             PlatformLogger.w(TAG, "[load] ${(e as? NodeRefusal)?.reasonId ?: e.message}")
             when {
@@ -126,7 +133,7 @@ class InvitationsViewModel(private val api: MembershipInvitesApi) : ViewModel() 
                 else -> InboxRead.Failed(null, null)
             }
         }
-        if (epoch != sessionEpoch) return
+        if (epoch != sessionEpoch || request != inboxRequest) return
         _inbox.value = next
         when (next) {
             is InboxRead.Loaded -> _support.value = InviteSupport.INVITES
@@ -135,21 +142,28 @@ class InvitationsViewModel(private val api: MembershipInvitesApi) : ViewModel() 
         }
     }
 
-    /** Ask to accept or decline; the confirm names who, into what, and what it means. */
-    fun request(invite: InboxInvite, accept: Boolean) {
+    /** Ask to accept; the confirm names who, into what, and what it means. */
+    fun askToAccept(invite: InboxInvite) {
         _refusal.value = null
         _answered.value = null
-        _confirming.value = InviteAnswerAsk(invite, accept)
+        _confirming.value = InviteAnswerAsk(invite, accept = true)
     }
+
+    /** Decline at the press: a way out takes one step (CC 4.5.13), and what it means stands beside the button. */
+    fun decline(invite: InboxInvite) = answer(InviteAnswerAsk(invite, accept = false))
 
     fun cancelConfirm() {
         _confirming.value = null
     }
 
-    /** Send the answer waiting on the confirm. Nothing is sent without one. */
+    /** Send the acceptance waiting on the confirm. Nothing is sent without one. */
     fun confirm() {
         val ask = _confirming.value ?: return
         _confirming.value = null
+        answer(ask)
+    }
+
+    private fun answer(ask: InviteAnswerAsk) {
         if (_busy.value) return
         _busy.value = true
         _refusal.value = null
