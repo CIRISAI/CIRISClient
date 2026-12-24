@@ -201,12 +201,11 @@ class HonestStatesTest {
     fun scheduler_a_500_is_not_No_Scheduled_Tasks() = withServer(serving()) { client ->
         val vm = SchedulerViewModel(client).also { made += it }
         vm.refresh()
-        awaitThat("scheduler refresh") { !vm.state.value.isRefreshing && vm.state.value.tasksFailure != null }
+        awaitThat("scheduler refresh") { vm.state.value.list.failure() != null && vm.state.value.counts.failure() != null }
         val state = vm.state.value
-        assertIs<ReadFailure.Failed>(state.tasksFailure)
-        assertFalse(state.hasTasksReading, "the empty card needs a successful read")
-        assertNull(state.overview.completedTotal, "an absent stats envelope is not 0 completed")
-        assertNull(state.overview.pendingCount)
+        assertIs<ReadFailure.Failed>(state.list.failure())
+        assertNull(state.list.answer(), "the empty card needs a successful read")
+        assertNull(state.counts.answer(), "an absent stats envelope is not 0 completed, nor 0 pending")
     }
 
     // ── Sessions (CSD-011) ───────────────────────────────────────────────────

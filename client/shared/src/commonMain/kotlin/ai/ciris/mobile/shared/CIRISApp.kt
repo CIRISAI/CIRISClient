@@ -5060,7 +5060,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Scheduler] User triggered refresh")
                         schedulerViewModel.refresh()
                     },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Scheduler, clientMode?.isAgent ?: false) ?: homeTarget() },
                     onShowCreateDialog = {
                         PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Show create dialog")
                         schedulerViewModel.showCreateTaskDialog()
@@ -5073,9 +5072,9 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Create task: name=$name, recurring=${scheduleCron != null}")
                         schedulerViewModel.createTask(name, goalDescription, triggerPrompt, deferUntil, scheduleCron)
                     },
-                    onCancelTask = { taskId ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Cancel task: $taskId")
-                        schedulerViewModel.cancelTask(taskId)
+                    onCancelTask = { task ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Cancel task: ${task.taskId}")
+                        schedulerViewModel.cancelTask(task)
                     }
                 )
             }

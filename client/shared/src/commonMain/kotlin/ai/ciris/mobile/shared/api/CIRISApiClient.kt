@@ -15576,8 +15576,8 @@ class CIRISApiClient internal constructor(
                     logInfo(method, "Fetched ${data.tasks.size} tasks")
                     data
                 } else {
-                    logWarn(method, "No data in response, returning empty list")
-                    ScheduledTasksListData(emptyList(), 0, 0, 0)
+                    // No envelope is no reading, not a scheduler that holds no task.
+                    throw Exception("Scheduled tasks: API returned null data")
                 }
             } else {
                 val errorBody = response.bodyAsText()
@@ -15697,7 +15697,7 @@ class CIRISApiClient internal constructor(
             } else {
                 val errorBody = response.bodyAsText()
                 logError(method, "HTTP ${response.status}: $errorBody")
-                throw Exception("Failed to create task: $errorBody")
+                throw answered(response, "Failed to create task: HTTP ${response.status}")
             }
         } catch (e: Exception) {
             logException(method, e)
@@ -15706,13 +15706,13 @@ class CIRISApiClient internal constructor(
     }
 
     /**
-     * Cancel a scheduled task.
+     * Cancel a scheduled task. Returns when the AI assistant cancelled it; any other answer, and none, is thrown.
      */
-    suspend fun cancelScheduledTask(taskId: String): Boolean {
+    suspend fun cancelScheduledTask(taskId: String) {
         val method = "cancelScheduledTask"
         logInfo(method, "Cancelling task: $taskId")
 
-        return try {
+        try {
             val client = agentHttpClient {
                 install(ContentNegotiation) {
                     json(Json { ignoreUnknownKeys = true })
@@ -15734,15 +15734,14 @@ class CIRISApiClient internal constructor(
 
             if (response.status.isSuccess()) {
                 logInfo(method, "Task cancelled successfully")
-                true
             } else {
                 val errorBody = response.bodyAsText()
                 logError(method, "HTTP ${response.status}: $errorBody")
-                false
+                throw answered(response, "Failed to cancel task: HTTP ${response.status}")
             }
         } catch (e: Exception) {
             logException(method, e)
-            false
+            throw e
         }
     }
 
@@ -18319,7 +18318,8 @@ data class ScheduledTaskApiResponse(
 
 @Serializable
 data class ScheduledTasksListData(
-    val tasks: List<ScheduledTaskData> = emptyList(),
+    /** Without a default: an answer that lists nothing is not one that says there is nothing. */
+    val tasks: List<ScheduledTaskData>,
     val total: Int = 0,
     @SerialName("active_count")
     val activeCount: Int = 0,
@@ -18347,82 +18347,21 @@ data class ScheduledTaskData(
     val deferralCount: Int = 0,
     @SerialName("is_recurring")
     val isRecurring: Boolean = false
-) {
-    /**
-     * Human-friendly display of schedule.
-     */
-    val scheduleDisplay: String
-        get() = when {
-            scheduleCron != null -> cronToHumanReadable(scheduleCron)
-            deferUntil != null -> "One-time: $deferUntil"
-            else -> "No schedule"
-        }
-
-    /**
-     * Human-friendly status display.
-     */
-    val statusDisplay: String
-        get() = when (status.uppercase()) {
-            "PENDING" -> "Scheduled"
-            "ACTIVE" -> "Active"
-            "COMPLETE" -> "Completed"
-            "FAILED" -> "Failed"
-            "CANCELLED" -> "Cancelled"
-            else -> status
-        }
-
-    private fun cronToHumanReadable(cron: String): String {
-        // Simple cron parsing for common patterns
-        val parts = cron.split(" ")
-        if (parts.size < 5) return cron
-
-        val minute = parts[0]
-        val hour = parts[1]
-        val dayOfMonth = parts[2]
-        val month = parts[3]
-        val dayOfWeek = parts[4]
-
-        return when {
-            // Daily at specific time
-            minute != "*" && hour != "*" && dayOfMonth == "*" && month == "*" && dayOfWeek == "*" ->
-                "Daily at $hour:${minute.padStart(2, '0')}"
-            // Weekly on specific day
-            minute != "*" && hour != "*" && dayOfWeek != "*" ->
-                "Weekly on ${dayOfWeekName(dayOfWeek)} at $hour:${minute.padStart(2, '0')}"
-            // Every N minutes
-            minute.startsWith("*/") && hour == "*" ->
-                "Every ${minute.removePrefix("*/")} minutes"
-            // Every N hours
-            minute == "0" && hour.startsWith("*/") ->
-                "Every ${hour.removePrefix("*/")} hours"
-            else -> cron
-        }
-    }
-
-    private fun dayOfWeekName(day: String): String = when (day) {
-        "0", "7" -> "Sunday"
-        "1" -> "Monday"
-        "2" -> "Tuesday"
-        "3" -> "Wednesday"
-        "4" -> "Thursday"
-        "5" -> "Friday"
-        "6" -> "Saturday"
-        else -> day
-    }
-}
+)
 
 @Serializable
 data class SchedulerStatsData(
     @SerialName("tasks_scheduled_total")
     val tasksScheduledTotal: Int = 0,
+    // The numbers the page draws are null when the answer did not carry them: a missing one is not a 0.
     @SerialName("tasks_completed_total")
-    val tasksCompletedTotal: Int = 0,
+    val tasksCompletedTotal: Int? = null,
     @SerialName("tasks_failed_total")
     val tasksFailedTotal: Int = 0,
     @SerialName("tasks_pending")
-    val tasksPending: Int = 0,
+    val tasksPending: Int? = null,
     @SerialName("recurring_tasks")
-    val recurringTasks: Int = 0,
+    val recurringTasks: Int? = null,
     @SerialName("oneshot_tasks")
     val oneshotTasks: Int = 0,
     @SerialName("scheduler_uptime_seconds")
