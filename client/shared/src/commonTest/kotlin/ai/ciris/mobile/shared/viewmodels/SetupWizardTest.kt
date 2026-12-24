@@ -1005,6 +1005,7 @@ class SetupWizardTest {
         assertEquals(ItemOutcome.Failed(SetupApplyRunner.ADD_DEVICE_SIGN_IN_WITH_KEY, retryable = false), a.outcome(ApplyItem.OWNER_SESSION))
         assertNull(a.session, "no session that 401s is handed to the app")
         assertNull(r.vm.takeOwnerSession())
+        assertEquals(1, r.node.dropped, "and this device stops sending it")
         assertTrue(r.node.calls.count { it == "owner-surface" } > 1, "asked again while it refused: ${r.node.calls}")
         // Login then says why, in one sentence, and not "sign in with the same credentials".
         assertEquals(SetupApplyRunner.ADD_DEVICE_SIGN_IN_WITH_KEY, joinedWithoutSessionNotice(a, null))
@@ -1033,6 +1034,7 @@ class SetupWizardTest {
         assertEquals(ItemOutcome.Done("add_device"), a.outcome(ApplyItem.OWNER_SESSION))
         assertEquals("tok-joined", r.vm.takeOwnerSession()?.accessToken)
         assertEquals(3, r.node.calls.count { it == "owner-surface" })
+        assertEquals(0, r.node.dropped)
     }
 
     // csd-case: CSD-147 join=refused @CSD-083(mode=agent)

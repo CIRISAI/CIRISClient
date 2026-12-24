@@ -1029,6 +1029,7 @@ class SetupApplyRunner(
                 // instead of landing on screens that answer 401.
                 if (ownerSurfaceAfterJoin() == OwnerSurface.REFUSED) {
                     PlatformLogger.w(TAG, "[ORDER] add_device_session collected but the owner's surface refuses it: not kept, sign in")
+                    node.dropSession()
                     host.updateApply { it.copy(session = null) }
                     ItemOutcome.Failed(ADD_DEVICE_SIGN_IN_WITH_KEY, retryable = false)
                 } else if (joinedAgeBand() in MINOR_BANDS) {

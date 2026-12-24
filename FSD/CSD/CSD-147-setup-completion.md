@@ -643,8 +643,8 @@ again. The model has no timer here either: it has that end, a refusal with Try a
   the `session` item is done, Apply asks the route that answered 401 on Eric's laptop,
   `GET /v1/self/contact-code?nodes=none` ("Your devices are the owner's own surface"): it asks again
   while the node refuses (2 s doubling, at most a minute), and a session it still refuses is not handed
-  to the app. The item is then `failed` with "This device joined your CIRIS ID. Sign in here with your
-  key." (`mobile.add_device_sign_in_with_key`), and Login shows that sentence instead of "sign in with
+  to the app, and this device stops sending it. The item is then `failed` with "This device joined your
+  CIRIS ID. Sign in here with your key." (`mobile.add_device_sign_in_with_key`), and Login shows that sentence instead of "sign in with
   the same credentials" (`banner_setup_complete_relogin`, `joinedWithoutSessionNotice`). No answer keeps
   the session (the launch check reads it). Tests: `SetupWizardTest.aJoinedSessionTheOwnersSurfaceRefuses…`,
   `aJoinedSessionTheNodeAcceptsAfterAMomentIsKept`, `onlyAJoinWithoutASessionPutsASentenceOnLogin`.
