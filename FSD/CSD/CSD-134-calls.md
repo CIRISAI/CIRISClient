@@ -1925,8 +1925,10 @@ written here (to begin with, 9 on a computer and 6 on a phone), and the rest sho
 
 **What today's node carries, said as it is.** Four people with sound, and video and sharing for two. Over two, the stage
 shows initials and one line with the node's own number. There is no empty grid and no greyed-out button. The stage with
-34 people is looked at with a pretend call, which only test mode has. Every picture of one is marked "preview" where it
-is kept, and none is used to show what the network can do.
+34 people is looked at with a pretend call, which only test mode has, on a computer (`CIRIS_TEST_PRETEND_CALL=34` beside
+`CIRIS_TEST_MODE`): it stands in place of the app until it is left, with drawn figures, no sound and no socket. The
+picture itself says PREVIEW, every one is marked "preview" where it is kept, and none is used to show what the network
+can do.
 
 **Where each thing on the old screen went:**
 
