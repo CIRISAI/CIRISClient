@@ -1,0 +1,29 @@
+# The founding ceremony. The page is there only on a node of the edition before the present one, which `reach.yaml` has the proxy say from the
+# app's start on; every write is answered by the proxy, in the words of ciris-server 0.5.217 as the card quotes them (`src/accord_provision.rs`).
+# The app keeps how far the ceremony has come for as long as it runs, so the cases after the first find it begun.
+never:
+  POST /v1/accord/holder: the app sends it by itself after a provision (gap register-at-answer), and it registers a key for good
+by_itself: [edition_probed_other, roster_full, count_short, count_quorum, count_all]
+merge:
+  inputs:
+    local:
+      pin: {untyped: optional}
+    reads:
+      yubikey:
+        asked: [recheck]                                  # `begin` is pressed once in the app's life, Re-check as often as one likes
+        own: {token: absent}
+        answers:
+          absent: {status: 200, body: {detected: false, ready: false, hint: no PIV token}, carries: {token: absent}}
+          detected: {status: 200, body: {detected: true, ready: false, piv_version: 5.7.1, fips_approved: true, pin_tries_remaining: 3/3, puk_tries_remaining: 3/3, slot_9c_key: false, slot_9c_cert: false}, carries: {token: detected}}
+          ready: {status: 200, body: {detected: true, ready: true, piv_version: 5.7.1, fips_approved: true, pin_tries_remaining: 3/3, puk_tries_remaining: 3/3, slot_9c_key: true, slot_9c_key_type: ED25519, slot_9c_cert: true, pkcs11_ed25519_ok: true},
+                  carries: {token: ready}}
+      envelope: {needs: ceremony_provisioned}
+      family: {needs: ceremony_provisioned}
+    writes:
+      provision:
+        never: it has a security key sign a holder's record
+        sent_by: opener                                   # gap provision-no-confirm
+        done: {status: 200, body: {key_id: csd-case-holder-1, holder_record: {key_id: csd-case-holder-1}, custody_attestation: {csd_case: attestation}}}
+        refused: {status: 400, keyed_on: none, body: {error: "the USB path is not a directory: csd-case"}, words: "the USB path is not a directory: csd-case"}
+      cosign: {never: a founder signs with it, needs: ceremony_provisioned}
+      assemble: {never: it puts an accord's founding down at the federation, needs: ceremony_provisioned}

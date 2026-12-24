@@ -1,0 +1,55 @@
+# Startup: what the node says to the questions of a start (testing/gate/case_flows.py says what each word means).
+# The starts of a round are on a node with an owner that serves already. Read from the released node (ciris-server 0.7.8
+# `src/health.rs`, `src/auth/bootstrap.rs`, `src/auth/loopback.rs`) and from the app's own waits (`StartupViewModel.kt`,
+# `PythonRuntime.desktop.kt`, `checkFirstRunStatus` in `CIRISApp.kt`).
+merge:
+  inputs:
+    reads:
+      # On a computer the start is over when GET /v1/identity answers. The page is kept by a setup read that waits: else the
+      # app goes on to the session at once.
+      runtime:
+        comes_by: GET /v1/identity
+        own: {kind: already_serving, prep: false, verify: false, services: false}
+        with: {setup: pending}
+        pending: {silent: true}
+        takes: 630                       # ten minutes for a first answer
+        answers:
+          already_serving: {real: device, carries: {kind: already_serving, prep: false, verify: false, services: false}}
+          # A node that answers its health and says who it is a few questions later: the app waited, and no light was reported.
+          started: {silent: 4, carries: {kind: started, prep: false, verify: false, services: false}}
+          refused: {never: "only Android's shell prints the line that carries the assistant's code; on a computer its silence is the gate's", carries: {kind: refused}}
+      node: {pending: {silent: true}, takes: 110}
+      # A device without an owner, because only there the page waits for this answer. The unusable answer is a node with an AI
+      # assistant that did not answer it. Such a node says in the same breath that it forwards the assistant's routes (0.7.8
+      # `src/conformance.rs`); without that the app reads the setup status for the assistant's own.
+      gate:
+        own: {agent: false}
+        with: {setup: first_run}
+        pending: &no_brain
+          status: 200
+          body: {data: {status: ok, role: fabric-node, agent: {folded: true, reachable: false}}}
+          with: {GET /v1/federation/conformance: {status: 200, body: {edition: 2, capabilities: [], features: ["node:forwards-agent-routes"]}}}
+        failed: *no_brain
+        takes: 110
+      # Read with the owner on record beside it (the card's own words): without an answer to either there is none.
+      setup:
+        also: [GET /v1/setup/owned-nodes]
+        failed: all
+        own: {kind: owned, prior_mesh: false}
+        takes: 75
+        answers:
+          first_run:
+            status: 200
+            body: {data: {is_first_run: true, setup_required: true, config_exists: false}}
+            with: {owner_seen: nobody}
+            carries: {kind: first_run, prior_mesh: false}
+          owned: {real: device, carries: {kind: owned, prior_mesh: false}}
+          # (30 s of asking again before the app does anything with it)
+          refused: {status: 403, keyed_on: reason_id, reasons: [auth.loopback_only], takes: 75, with: {owner_seen: refused}, carries: {kind: refused, prior_mesh: false}}
+      owner_seen:
+        answers:
+          nobody: {status: 200, body: {owner: null, nodes: []}}
+          refused: {status: 403, keyed_on: reason_id, reasons: [auth.loopback_only]}
+leads_to: {to_setup: [Setup], to_session: [CommunityChats, Login]}
+# While the start is awaited the three rows are its progress ("the three rows of lights and their labels", the card at `runtime`).
+shares_tag: {prep: {runtime: [loading_known]}, verify: {runtime: [loading_known]}, services: {runtime: [loading_known]}}

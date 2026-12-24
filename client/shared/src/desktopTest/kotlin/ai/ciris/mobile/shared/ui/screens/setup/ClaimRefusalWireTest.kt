@@ -268,14 +268,19 @@ class ClaimRefusalWireTest {
         assertEquals("The owner binding couldn't be signed, so the other device wasn't claimed.", words(500, named("claim.binding_unsigned")))
         assertEquals("the node's own words", words(409, named("claim.not_in_any_bundle", "the node's own words")))
         assertEquals("The request was refused (409).", words(409, """{"reason_id":"claim.not_in_any_bundle"}"""))
-        assertEquals("The request was refused (502).", words(502, "<html><body>502 Bad Gateway</body></html>"))
     }
 
     @Test
-    fun aClosedPortIsWordedFromTheExceptionAsBefore() {
-        val b = claimAnother(CLOSED)
-        assertEquals(ClaimFailure.UNKNOWN, b.claimFailure)
-        assertTrue(b.claimError!!.startsWith("Claim failed: "), b.claimError)
+    fun aClosedPortAndA5xxWithoutAReasonAreNoAnswerAndTheListIsRead() {
+        for ((url, found) in listOf(
+            CLOSED to ai.ciris.mobile.shared.viewmodels.ClaimAfterNoAnswer.UNREAD,
+            serve(502, "<html><body>502 Bad Gateway</body></html>", Owner.NOBODY) to ai.ciris.mobile.shared.viewmodels.ClaimAfterNoAnswer.NOT_LISTED,
+        )) {
+            val b = claimAnother(url)
+            assertEquals(found, b.claimNoAnswer)
+            assertNull(b.claimFailure)
+            assertNull(b.claimError)
+        }
     }
 
     private companion object {

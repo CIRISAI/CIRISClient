@@ -44,6 +44,15 @@ class LaunchWiringTest {
     }
 
     @Test
+    fun anAiAssistantThatStaysSilentIsSaidAsThat() {
+        // Thrown as any other failure, the app's own English ("the agent is folded into this node …") ended the error a
+        // person reads when their AI assistant does not answer the node, in every language (NodeWaitBlockTest).
+        val undecided = code.substringAfter("if (p.undetermined) {", "").substringBefore("commitGate(p, nh)")
+        assertTrue(undecided.isNotBlank(), "the gate probe did not parse: the test is wrong, not the app")
+        assertTrue("throw ai.ciris.mobile.shared.viewmodels.AssistantSilent(" in undecided, "the gate probe does not say that the AI assistant is silent")
+    }
+
+    @Test
     fun theClientIsKeptWithTheViewModelsThatHoldIt() {
         // A `remember` is rebuilt by an Activity recreated for a configuration change; the view models are not.
         assertTrue(
@@ -76,7 +85,8 @@ class LaunchWiringTest {
     fun everySessionPutOnTheClientIsAlsoGivenToTheHost() {
         // The host keeps a client of its own (purchases, the device attestation), fed only by onTokenUpdated.
         val sets = Regex("""apiClient\.setAccessToken\(([A-Za-z.]+)\)""").findAll(code).toList()
-        assertTrue(sets.size >= 6, "only ${sets.size} setAccessToken calls parsed: the test is wrong, not the app")
+        // Four, and each says it: every way through the sign-in screen goes through the app's one `adoptSession`.
+        assertTrue(sets.size >= 4, "only ${sets.size} setAccessToken calls parsed: the test is wrong, not the app")
         val missing = sets.filter { m ->
             val arg = m.groupValues[1]
             val near = code.substring((m.range.first - 600).coerceAtLeast(0), (m.range.last + 2600).coerceAtMost(code.length))

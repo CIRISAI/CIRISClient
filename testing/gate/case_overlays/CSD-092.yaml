@@ -4,7 +4,7 @@
 # is left, and a second press of that button closes it (ContactsScreen.kt:183): so it is closed before each case and opened again.
 #
 # Left out:
-#   bound (4 cases)       the client makes no such call (gap announce-no-reread); that it should is judged by announce = failed
+#   bound (4 cases)       asked only after an announce that got no answer: it waits for the same home as the announce, and its cases with it
 #   announce, reach_result   the button is drawn only on a node that does not announce itself, and a home announces by default
 #                         (mesh_runtime.rs:177): `unannounced` in given.yaml says how to make one. Pressed for real it states this
 #                         device's ownership to the whole federation, so no run lets it through and the yes is the proxy's.
@@ -58,7 +58,6 @@ merge:
       rename:
         refused: {status: 503, keyed_on: reason_id, reasons: [names.store_unavailable]}            # names.rs:141-147, 173
       announce:
-        sent_by: opener                       # the app sends at the press, with no sheet in front (gap announce-unconfirmed)
         needs: unannounced
         never: "it states this device's ownership to the whole federation, and nothing takes that back"
         done:                                 # claim_remote.rs:1970-1992

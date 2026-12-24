@@ -914,6 +914,16 @@
    }
   },
   {
+   "id": "leave_note",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "loaded",
+   "tags": {
+    "root": "txt_layer_global_communities_leave_note"
+   }
+  },
+  {
    "id": "held",
    "primitive": "CardShell",
    "bound_to": null,

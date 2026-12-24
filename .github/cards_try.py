@@ -1,15 +1,44 @@
 """Runs on the hosted runner: compiles the app, runs the named tests (or a part of all), and says in lines that start with "TRY|" what came of it."""
-import json, os, re, subprocess, sys, time
+import json, os, re, subprocess, sys, threading, time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 part = sys.argv[1]; root = Path.cwd(); want = json.loads((root / '.github/cards_try.json').read_text())
 def say(x):
     for l in x.split('\n'): print('TRY|' + l, flush=True)
 env = {**os.environ, 'TRY_JSON': str(root / '.github/cards_try.json'), 'TRY_PART': part, 'JAVA_TOOL_OPTIONS': '-Xmx2g -XX:MaxMetaspaceSize=1g'}
+STILL = 240                                       # a test that stands at the same place this long (seconds) hangs; the slowest whole class takes about two minutes
+def stacks(pid):
+    """The threads of a test process: {name: [frames]}."""
+    r = subprocess.run(['jstack', pid], capture_output=True, text=True, errors='replace'); th = {}; name = None
+    for l in r.stdout.split('\n'):
+        m = re.match(r'"([^"]+)"', l)
+        if m: name = m.group(1); th[name] = []
+        elif name and l.strip(): th[name].append(l.strip())
+        elif not l.strip(): name = None
+    return th
+def watch(p):
+    """Looks every 30 s where each test process stands. One that stands in the same test for STILL seconds is named with its stacks and ended, so that the run says which test it was."""
+    at = {}
+    while p.poll() is None:
+        time.sleep(30)
+        try:
+            ps = subprocess.run(['ps', '-eo', 'pid,args'], capture_output=True, text=True).stdout.split('\n')
+            for pid in [l.split()[0] for l in ps if 'GradleWorkerMain' in l and 'java' in l.split()[1]]:
+                th = stacks(pid)
+                test = next((re.sub(r'\(.*', '', f)[3:] for f in reversed(th.get('Test worker', [])) if f.startswith('at ai.ciris.')), None)
+                if test is None: at.pop(pid, None); continue
+                if at.get(pid, ('',))[0] != test: at[pid] = (test, time.time()); continue
+                if time.time() - at[pid][1] < STILL: continue
+                say(f'STANDS STILL for {time.time() - at[pid][1]:.0f} s, ended: {test}')
+                for n, f in th.items():
+                    if n in ('Test worker', 'AWT-EventQueue-0') or any('ai.ciris' in x for x in f): say(f'  "{n}"\n    ' + '\n    '.join(x[:200] for x in f[:45]))
+                subprocess.run(['kill', '-9', pid]); at.pop(pid, None)
+        except Exception as e: print('watch:', e, flush=True)
 def gradle(what, *tasks, heap='7g'):
     t = time.time(); lines = []
     p = subprocess.Popen(['./gradlew', '--no-daemon', '-I', str(root / '.github/cards_try.init.gradle'), *tasks, '-Pkotlin.compiler.execution.strategy=in-process',
                           f'-Dorg.gradle.jvmargs=-Xmx{heap} -XX:MaxMetaspaceSize=2g -XX:+UseParallelGC'], cwd=root / 'client', env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+    threading.Thread(target=watch, args=(p,), daemon=True).start()
     for l in p.stdout: print(l, end='', flush=True); lines.append(l.rstrip('\n'))
     rc = p.wait(); say(f'{what}: rc={rc}, {time.time() - t:.0f} s')
     if rc:

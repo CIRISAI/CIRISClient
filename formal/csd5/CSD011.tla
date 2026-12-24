@@ -61,12 +61,33 @@ Press_return_to_work ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in ({Ask_health(Set_transition_result_unknown(Set_transition_result_none(st)))} \cup {Ask_health(Set_transition_result_none(st))} \cup {Ask_health(Set_transition_result_declined(Set_transition_result_none(st)))})}
 
+Press_start_dream ==
+    /\ st.sheet = "none"
+    /\ TRUE
+    /\ ((st.r_health = "ok") /\ (st.c_health_state = "work"))
+    /\ st' \in {Norm(t) : t \in ({Ask_health(Set_transition_result_unknown(Set_transition_result_none(st)))} \cup {Ask_health(Set_transition_result_none(st))} \cup {Ask_health(Set_transition_result_declined(Set_transition_result_none(st)))})}
+
+Press_start_play ==
+    /\ st.sheet = "none"
+    /\ TRUE
+    /\ ((st.r_health = "ok") /\ (st.c_health_state = "work"))
+    /\ st' \in {Norm(t) : t \in ({Ask_health(Set_transition_result_unknown(Set_transition_result_none(st)))} \cup {Ask_health(Set_transition_result_none(st))} \cup {Ask_health(Set_transition_result_declined(Set_transition_result_none(st)))})}
+
+Press_start_solitude ==
+    /\ st.sheet = "none"
+    /\ TRUE
+    /\ ((st.r_health = "ok") /\ (st.c_health_state = "work"))
+    /\ st' \in {Norm(t) : t \in ({Ask_health(Set_transition_result_unknown(Set_transition_result_none(st)))} \cup {Ask_health(Set_transition_result_none(st))} \cup {Ask_health(Set_transition_result_declined(Set_transition_result_none(st)))})}
+
 Next ==
     \/ Answer_health
     \/ Press_entry
     \/ Press_poll
     \/ Press_refresh
     \/ Press_return_to_work
+    \/ Press_start_dream
+    \/ Press_start_play
+    \/ Press_start_solitude
 Spec == Init /\ [][Next]_st
 
 Inv_L11_answer_is_about_its_question ==

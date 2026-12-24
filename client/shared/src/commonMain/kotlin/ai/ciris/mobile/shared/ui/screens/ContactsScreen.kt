@@ -189,6 +189,7 @@ private fun ContactsScreenBody(
     // group clip, 2026-12-21). So until that read is back, a held empty answer is drawn as the read still out.
     var visitReadBack by remember { mutableStateOf(pickerMode) }
     LaunchedEffect(Unit) {
+        chats?.beginVisit()
         viewModel.load().join()
         visitReadBack = true
     }
@@ -200,7 +201,7 @@ private fun ContactsScreenBody(
         groupsAsked = true
     }
     // What the last add said is about this visit: it does not outlive the screen. Leaving lets go of the outcome line too.
-    DisposableEffect(Unit) { onDispose { viewModel.clearAddOutcome(); viewModel.dismissOutcome() } }
+    DisposableEffect(Unit) { onDispose { viewModel.endVisit() } }
 
     // The add card is ALWAYS presented over an empty contact list — that is the
     // "land on Add a Contact" rule. Over a non-empty list it is opt-in so the
@@ -242,24 +243,50 @@ private fun ContactsScreenBody(
     val openChatLabel = localizedString("mobile.contacts_open_chat")
     val scopeNote = localizedString("mobile.receipt_contact_scope_note")
 
-    // Remove a contact (CSD-005, CIRISServer#657): receipt act → ConfirmSheet → DELETE.
+    // Remove a contact (CSD-005, CIRISServer#657): the receipt's act → DELETE. A way out, so one step (CC 4.5.13); the
+    // receipt says what it does, and the outcome line offers to add them again.
     val removing by viewModel.removing.collectAsState()
     val removal by viewModel.removal.collectAsState()
-    var confirmRemove by remember { mutableStateOf<Contact?>(null) }
+    val outcome by viewModel.outcome.collectAsState()
     val removeLabel = localizedString("mobile.contacts_remove")
+    val addAgain: (String?) -> Unit = { personId ->
+        addKeyId = personId.orEmpty()
+        addExpanded = true
+        viewModel.clearRemoval()
+        viewModel.dismissOutcome()
+    }
 
-    // An invitation to talk (0.5.218): accept and decline each behind a ConfirmSheet.
+    // Adding a person signs rows for them, so it is asked first (CSD-005 section 2.1): Add opens this sheet, and so does
+    // Try again on a held code, by that code. Only a sheet's confirm sends POST /v1/contacts.
+    var confirmAdd by remember { mutableStateOf(false) }
+    var confirmRetry by remember { mutableStateOf<String?>(null) }
+
+    // An invitation to talk (0.5.218): accept is behind a ConfirmSheet, decline is one step.
     val pairInvites by viewModel.pairInvites.collectAsState()
     val requestStates by viewModel.requests.collectAsState()
+    val requestActsFailed by viewModel.requestActsFailed.collectAsState()
     val declining by viewModel.declining.collectAsState()
     val declineRefusal by viewModel.declineRefusal.collectAsState()
     var confirmAccept by remember { mutableStateOf<Contact?>(null) }
-    var confirmDecline by remember { mutableStateOf<Contact?>(null) }
+    // A row's sheet and its receipt stand over the list that holds the row: one that is asked again, or is no list, closes
+    // them. The add's sheet stands over the card with a code in its field.
+    val populated = pickerMode || listState == PeopleListState.POPULATED
+    val addCardUp = if (destination == null) showAddCard
+    else addCardShown(addExpanded, listState, searching = searchQuery.isNotBlank(), addLineShowing = false)
+    val canAskAdd = !pickerMode && addCardUp && addKeyId.isNotBlank()
+    val retryAsked = pendingContacts.firstOrNull { populated && it.code == confirmRetry }
+    val acceptAsked = confirmAccept?.takeIf { populated && viewModel.invitationOf(it.keyId) != null }
+    LaunchedEffect(populated, pendingContacts, pairInvites) {
+        if (!populated) receiptFor = null
+        if (retryAsked == null) confirmRetry = null
+        if (acceptAsked == null) confirmAccept = null
+    }
+    LaunchedEffect(canAskAdd) { if (!canAskAdd) confirmAdd = false }
     // The list re-reads itself while it is on screen (CSD-005), and stands back while a
     // confirm or the add card is open so a row is not replaced under it. A failed quiet
     // read draws nothing.
     val sheetOpen by androidx.compose.runtime.rememberUpdatedState(
-        confirmAccept != null || confirmDecline != null || confirmRemove != null || addExpanded || receiptFor != null,
+        confirmAccept != null || confirmAdd || confirmRetry != null || addExpanded || receiptFor != null,
     )
     LaunchedEffect(Unit) {
         val pace = ai.ciris.mobile.shared.platform.PollPace()
@@ -270,7 +297,8 @@ private fun ContactsScreenBody(
     }
     // A press opens their chat, or says why it does not: it never starts one (CSD-110 section 2.0).
     val onOpenChat: (Contact) -> Unit = { c -> chats?.pick(c) { who, room -> openRoom(who, room, null) } }
-    val lookedAt = chats?.lookedAt?.collectAsState()?.value
+    // Rows stand once this visit's read is back, so what is held before that is the last visit's.
+    val lookedAt = chats?.lookedAt?.collectAsState()?.value?.takeIf { visitReadBack && !pickerMode }
     // The look found that they asked: that is answered with the accept sheet, not with a line.
     LaunchedEffect(lookedAt) {
         val asks = lookedAt?.takeIf { it.found == ai.ciris.mobile.shared.api.ChatWithPerson.INVITED_BY_THEM } ?: return@LaunchedEffect
@@ -409,7 +437,7 @@ private fun ContactsScreenBody(
                                 contact, attesterGloss, openChatLabel, scopeNote,
                                 onOpenChat = { receiptFor = null; openOrAccept(contact) },
                                 removeLabel = removeLabel.takeIf { removing == null },
-                                onRemove = { receiptFor = null; confirmRemove = contact },
+                                onRemove = { receiptFor = null; viewModel.removeContact(contact.keyId) },
                                 renameLabel = localizedString("mobile.own_id_rename").takeIf { contact.nameServed },
                                 onRename = { receiptFor = null; viewModel.startRename(contact) },
                                 edition = viewModel.edition(),
@@ -417,7 +445,9 @@ private fun ContactsScreenBody(
                             )
                         },
                         onOpenReceipt = { receiptFor = it },
-                        onDecline = { confirmDecline = it },
+                        onAdd = { confirmAdd = true },
+                        onAddAgain = addAgain,
+                        onRetryHeld = { confirmRetry = it.code },
                         camera = destination.camera,
                         onCamera = onCamera,
                         onOpenGroup = destination.onOpenGroup,
@@ -433,7 +463,6 @@ private fun ContactsScreenBody(
             // failed (no answer, or a 404 with no reason) says the node did not
             // answer and offers the retry; a refusal says the node's reason by its id.
             val refusal = (listRead as? ContactsRead.Refused)?.refusal
-            val refusalWords = refusal?.reasonId?.let { id -> localizedString(id).takeIf { it != id } }
             val listError: ListState.Error? = when {
                 pickerMode -> error?.let { ListState.Error(title = localizedString(it)) }
                 listState == PeopleListState.ERROR -> ListState.Error(
@@ -441,10 +470,9 @@ private fun ContactsScreenBody(
                     body = localizedString("mobile.contacts_read_failed_body"),
                     detail = (listRead as? ContactsRead.Failed)?.detail,
                 )
-                // The node's reason by its id; its own English under it when the bundle has the id.
+                // The node's reason by its id; its own English only where the bundle has no sentence for it.
                 listState == PeopleListState.REFUSED && refusal != null -> ListState.Error(
-                    title = refusalWords ?: refusal.detail ?: refusal.reasonId.orEmpty(),
-                    detail = refusal.detail?.takeIf { refusalWords != null },
+                    title = ai.ciris.mobile.shared.ui.components.refusalSentence(refusal.reasonId, refusal.detail),
                 )
                 else -> null
             }
@@ -456,14 +484,19 @@ private fun ContactsScreenBody(
             // The two outcome lines stay above the list, as People's outcome line
             // does under the destinations shell: a result is on screen when its
             // write ends wherever the list is scrolled to. Each is one block.
-            removal?.let { r -> RemovalOutcome(r, onDismiss = viewModel::clearRemoval) }
+            removal?.let { r ->
+                RemovalOutcome(
+                    r, onDismiss = viewModel::clearRemoval,
+                    onAddAgain = { addAgain((outcome as? ai.ciris.mobile.shared.viewmodels.PeopleOutcome.Removed)?.personId) },
+                )
+            }
 
             // ── A decline the node refused, by name ──────────────────────────
             declineRefusal?.let { r ->
                 StateBlock(
                     ListState.Error(
                         title = if (r.isNoAnswer()) localizedString("mobile.contacts_chat_decline_not_known")
-                        else r.reasonId?.let { id -> localizedString(id).takeIf { it != id } }
+                        else ai.ciris.mobile.shared.ui.components.reasonSentence(r.reasonId)
                             ?: localizedString("mobile.contacts_chat_decline_failed"),
                         detail = r.detail,
                     ),
@@ -504,7 +537,8 @@ private fun ContactsScreenBody(
             // window and a contact request that arrived under it (someone used
             // this person's code) was drawn below the fold with no way to reach
             // it (0.6.15, Android). Every branch is now this one list.
-            val listEmptyNow = if (pickerMode) peers.isEmpty() else contacts.isEmpty() && pendingContacts.isEmpty()
+            // Rows stand only under an answer that has them: not while the list is asked again, nor under a failed or refused read.
+            val listEmptyNow = if (pickerMode) peers.isEmpty() else !populated
             val addCard: @Composable () -> Unit = {
                 AddContactCard(
                     keyId = addKeyId,
@@ -518,7 +552,7 @@ private fun ContactsScreenBody(
                     justAdded = justAdded,
                     addOutcome = addOutcome,
                     pendingWho = pendingContacts.lastOrNull()?.let { pendingWho(it) },
-                    onSubmit = { viewModel.addContact(addKeyId) },
+                    onSubmit = { confirmAdd = true },
                     onOpenChat = {
                         justAdded?.let { c ->
                             viewModel.consumeJustAdded()
@@ -592,7 +626,7 @@ private fun ContactsScreenBody(
                     items(pendingContacts, key = { "pending:" + it.code }) { pending ->
                         PendingRow(
                             pending = pending,
-                            onRetry = { viewModel.retryPending(pending.code) },
+                            onRetry = { confirmRetry = pending.code },
                             onForget = { viewModel.forgetPending(pending.code) },
                         )
                     }
@@ -604,7 +638,7 @@ private fun ContactsScreenBody(
                                 contact, attesterGloss, openChatLabel, scopeNote,
                                 onOpenChat = { receiptFor = null; openOrAccept(contact) },
                                 removeLabel = removeLabel.takeIf { removing == null },
-                                onRemove = { receiptFor = null; confirmRemove = contact },
+                                onRemove = { receiptFor = null; viewModel.removeContact(contact.keyId) },
                                 // Only where the node serves names: the row itself carries `display_name` (#380).
                                 renameLabel = localizedString("mobile.own_id_rename").takeIf { contact.nameServed },
                                 onRename = { receiptFor = null; viewModel.startRename(contact) },
@@ -616,11 +650,12 @@ private fun ContactsScreenBody(
                             invited = contact.keyId in pairInvites,
                             declining = declining == contact.keyId,
                             request = requestStates[contact.keyId],
+                            requestFailed = requestActsFailed[contact.keyId],
                             lookedAt = lookedAt,
                             onRequestAgain = { viewModel.requestAgain(contact) },
                             onRequestCancel = { viewModel.cancelRequest(contact) },
                             onAccept = { openOrAccept(contact) },
-                            onDecline = { confirmDecline = contact },
+                            onDecline = { viewModel.declinePairInvite(contact.keyId) },
                         )
                     }
                 }
@@ -629,7 +664,12 @@ private fun ContactsScreenBody(
         }
     }
 
-    receiptFor?.let { r -> ReceiptSheet(receipt = r, onDismiss = { receiptFor = null }) }
+    receiptFor?.takeIf { populated }?.let { r ->
+        val offersRemove = r.acts.any { it.tag == PeopleTags.receiptActRemove(r.id) }
+        ReceiptSheet(receipt = r, onDismiss = { receiptFor = null }, extra = if (offersRemove) ({ RemoveMeans(viewModel) }) else null)
+    }
+    // This visit's contact requests: read while the screen is open, with their own sheets (CSD-109).
+    if (!pickerMode) requests?.let { ContactRequestsVisit(it) }
 
     // ── What this person calls a contact (CIRISClient#380): a label on this node, so no confirm ──
     val renaming by viewModel.rename.collectAsState()
@@ -643,8 +683,45 @@ private fun ContactsScreenBody(
         )
     }
 
-    // ── Accept / decline an invitation to talk — three facts each ──────────
-    confirmAccept?.let { c ->
+    // ── Add someone, and ask again for a held code: who, what their devices get to know, and who signs ──
+    if (confirmAdd && canAskAdd) {
+        ConfirmSheet(
+            title = localizedString("mobile.contacts_add_title"),
+            facts = listOf(
+                ConfirmFact(localizedString("mobile.contact_requests_fact_who"), addedWho(addKeyId)),
+                ConfirmFact(localizedString("mobile.contacts_add_fact_learn_label"), theirDevicesLearn()),
+                ConfirmFact(localizedString("mobile.consent_withdraw_fact_signs"), localizedString("mobile.notes_edit_signs_value")),
+            ),
+            confirmLabel = localizedString("mobile.contacts_add_submit"),
+            // One confirm, one add: a second press on a sheet that is closing sends nothing.
+            onConfirm = { if (confirmAdd) { confirmAdd = false; viewModel.addContact(addKeyId) } },
+            onDismiss = { confirmAdd = false },
+            // `btn_contacts_add_confirm` sends the add, nothing else does (CSD-005 `add_confirm`). Written out, not a
+            // constant: the People flow presses it, and the flows' check reads a sheet's prefix where it is passed.
+            tagPrefix = "contacts_add",
+        )
+    }
+    retryAsked?.let { held ->
+        ConfirmSheet(
+            title = pendingWho(held)?.let { localizedString("mobile.contacts_pending_title", "who", it) } ?: localizedString("mobile.contacts_pending_title_unnamed"),
+            facts = listOf(
+                ConfirmFact(
+                    localizedString("mobile.contact_requests_fact_who"),
+                    // The code itself only where the device named nobody for it.
+                    if (held.who == held.code) addedWho(held.code) else ai.ciris.mobile.shared.ceg.personFact(pendingWho(held), held.who),
+                ),
+                ConfirmFact(localizedString("mobile.contacts_add_fact_learn_label"), theirDevicesLearn()),
+                ConfirmFact(localizedString("mobile.consent_withdraw_fact_signs"), localizedString("mobile.notes_edit_signs_value")),
+            ),
+            confirmLabel = localizedString("mobile.contacts_pending_retry"),
+            onConfirm = { if (confirmRetry != null) { confirmRetry = null; viewModel.retryPending(held.code) } },
+            onDismiss = { confirmRetry = null },
+            tagPrefix = PeopleTags.RETRY_CONFIRM_PREFIX,
+        )
+    }
+
+    // ── Accept an invitation to talk — three facts ──────────
+    acceptAsked?.let { c ->
         val who = c.knownName() ?: ai.ciris.mobile.shared.ceg.unnamedPerson()
         ConfirmSheet(
             title = localizedString("mobile.contacts_chat_accept_title", "who", who),
@@ -662,85 +739,56 @@ private fun ContactsScreenBody(
             confirmLabel = localizedString("mobile.contacts_chat_accept"),
             // The chat opens and says the yes to this one invitation (CSD-091).
             onConfirm = {
-                confirmAccept = null
-                viewModel.invitationOf(c.keyId)?.let { openRoom(c, it.groupId, it.proposalId) } ?: onOpenChat(c)
+                if (confirmAccept != null) {
+                    confirmAccept = null
+                    viewModel.acceptConfirmed(c.keyId)?.let { openRoom(c, it.groupId, it.proposalId) } ?: onOpenChat(c)
+                }
             },
             onDismiss = { confirmAccept = null },
             tagPrefix = PeopleTags.ACCEPT_CONFIRM_PREFIX,
         )
     }
-    confirmDecline?.let { c ->
-        val who = c.knownName() ?: ai.ciris.mobile.shared.ceg.unnamedPerson()
-        ConfirmSheet(
-            title = localizedString("mobile.contacts_chat_decline_title", "who", who),
-            facts = listOf(
-                ConfirmFact(localizedString("mobile.contacts_chat_invite_fact_from"), ai.ciris.mobile.shared.ceg.personFact(c.knownName(), c.keyId)),
-                ConfirmFact(
-                    localizedString("mobile.contacts_chat_invite_fact_effect"),
-                    localizedString("mobile.contacts_chat_decline_effect_value", "who", who) + " " + localizedString("mobile.invite_decline_told"),
-                ),
-                ConfirmFact(
-                    localizedString("mobile.contacts_chat_invite_fact_signs"),
-                    localizedString("mobile.contacts_chat_decline_signs_value"),
-                ),
-            ),
-            confirmLabel = localizedString("mobile.contacts_chat_decline"),
-            onConfirm = { confirmDecline = null; viewModel.declinePairInvite(c.keyId) },
-            onDismiss = { confirmDecline = null },
-            destructive = true,
-            tagPrefix = PeopleTags.DECLINE_CONFIRM_PREFIX,
-        )
-    }
-
-    confirmRemove?.let { c ->
-        val who = c.knownName() ?: ai.ciris.mobile.shared.ceg.unnamedPerson()
-        ConfirmSheet(
-            title = localizedString("mobile.contacts_remove_confirm_title", "who", who),
-            facts = if (viewModel.removalEndsContact()) {
-                // The node signs it and it reaches further than this device: what ends, and what does not.
-                listOf(
-                    ConfirmFact(localizedString("mobile.consent_withdraw_fact_who"), ai.ciris.mobile.shared.ceg.personFact(c.knownName(), c.keyId)),
-                    ConfirmFact(localizedString("mobile.contacts_remove_fact_local_label"), localizedString("mobile.contacts_remove_ends_value")),
-                    ConfirmFact(localizedString("nav.stop.fact_keeps_label"), localizedString("mobile.contacts_remove_stays_value")),
-                )
-            } else if (!removalWithdrawsConsent(viewModel.edition())) {
-                // Not edition 1 (0.6, or not read yet): the node deletes its own records. Nothing is signed and
-                // nothing is sent, so neither the consent line nor the signer line.
-                listOf(
-                    ConfirmFact(localizedString("mobile.consent_withdraw_fact_who"), ai.ciris.mobile.shared.ceg.personFact(c.knownName(), c.keyId)),
-                    ConfirmFact(
-                        localizedString("mobile.contacts_remove_fact_local_label"),
-                        localizedString("mobile.contacts_remove_fact_local_value"),
-                    ),
-                    // The way back: adding them again by their code (CC 4.5.13, CSD-005).
-                    ConfirmFact(
-                        localizedString("moderation.ladder.undone_title"),
-                        localizedString("mobile.contacts_add_hint_person"),
-                    ),
-                )
-            } else listOf(
-                ConfirmFact(localizedString("mobile.consent_withdraw_fact_who"), ai.ciris.mobile.shared.ceg.personFact(c.knownName(), c.keyId)),
-                ConfirmFact(
-                    localizedString("mobile.consent_withdraw_fact_stops"),
-                    localizedString("mobile.contacts_remove_fact_stops_value"),
-                ),
-                ConfirmFact(
-                    localizedString("mobile.consent_withdraw_fact_signs"),
-                    localizedString("mobile.consent_withdraw_signs_value"),
-                ),
-            ),
-            confirmLabel = localizedString("mobile.contacts_remove"),
-            onConfirm = { confirmRemove = null; viewModel.removeContact(c.keyId) },
-            onDismiss = { confirmRemove = null },
-            destructive = true,
-            tagPrefix = PeopleTags.REMOVE_CONFIRM_PREFIX,
-        )
-    }
 }
+
+/**
+ * Whom an add is for, as its sheet says it: the person an ID names, or whoever a contact code belongs to. A code holds no
+ * name this app could show, so the code is said, and the device that takes it answers whose it was.
+ */
+@Composable
+private fun addedWho(typed: String): String {
+    val key = typed.trim()
+    return if (key.startsWith("urn:")) ai.ciris.mobile.shared.ceg.personFact(ai.ciris.mobile.shared.ceg.PersonNames.known(key), key)
+    else localizedString("mobile.contacts_add_fact_code_value", "code", shortKey(key, head = 16, tail = 6))
+}
+
+/** What an add tells the person's devices: the rows it signs for them, and the request to chat it sends with them (CIRISClient#646). */
+@Composable
+private fun theirDevicesLearn(): String =
+    localizedString("mobile.contacts_add_fact_learn_value") + " " + localizedString("mobile.contacts_add_sends_request")
 
 // ═════════════════════════════════════════════════════════════════════════════
 // Remove someone
 // ═════════════════════════════════════════════════════════════════════════════
+
+/** What Remove does, on the receipt before it is pressed: it takes one step, so nothing else would say it. By what this node does. */
+@Composable
+private fun RemoveMeans(viewModel: ContactsViewModel) {
+    val remove = localizedString("mobile.contacts_remove")
+    val consent = !viewModel.removalEndsContact() && removalWithdrawsConsent(viewModel.edition())
+    FieldRow(
+        label = if (consent) remove + " · " + localizedString("mobile.consent_withdraw_fact_stops") else remove,
+        value = when {
+            // The node signs it and it reaches further than this device: what ends, and what does not.
+            viewModel.removalEndsContact() ->
+                localizedString("mobile.contacts_remove_ends_value") + " " + localizedString("mobile.contacts_remove_stays_value")
+            consent -> localizedString("mobile.contacts_remove_fact_stops_value")
+            // The node deletes its own records, or its edition is not read yet: nothing is signed and nothing is sent.
+            else -> localizedString("mobile.contacts_remove_fact_local_value")
+        },
+        tag = PeopleTags.REMOVE_MEANS,
+        divider = false,
+    )
+}
 
 /**
  * What a removal DID, as the node reported it ([ContactRemoval]).
@@ -751,7 +799,7 @@ private fun ContactsScreenBody(
  * struck through, and never under a "Removed" line.
  */
 @Composable
-private fun RemovalOutcome(removal: ContactRemoval, onDismiss: () -> Unit) {
+private fun RemovalOutcome(removal: ContactRemoval, onDismiss: () -> Unit, onAddAgain: () -> Unit) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     val who = shortKey(removal.keyId, head = 12, tail = 0)
@@ -763,6 +811,7 @@ private fun RemovalOutcome(removal: ContactRemoval, onDismiss: () -> Unit) {
                 style = type.body, color = t.ok,
                 modifier = Modifier.weight(1f).testable(PeopleTags.REMOVE_DONE),
             )
+            CirisTextButton(localizedString("mobile.contacts_add_again"), tag = PeopleTags.RESULT_ADD_AGAIN, onClick = onAddAgain)
             CirisTextButton(localizedString("common_close"), tag = PeopleTags.REMOVE_DISMISS, onClick = onDismiss)
         }
         is ContactRemoval.RemovedFromList -> Row(pad.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -771,6 +820,7 @@ private fun RemovalOutcome(removal: ContactRemoval, onDismiss: () -> Unit) {
                 style = type.body, color = t.ok,
                 modifier = Modifier.weight(1f).testable(PeopleTags.REMOVE_DONE),
             )
+            CirisTextButton(localizedString("mobile.contacts_add_again"), tag = PeopleTags.RESULT_ADD_AGAIN, onClick = onAddAgain)
             CirisTextButton(localizedString("common_close"), tag = PeopleTags.REMOVE_DISMISS, onClick = onDismiss)
         }
         is ContactRemoval.StillActive -> CardShell(modifier = pad, tag = PeopleTags.REMOVE_REMAINING) {
@@ -791,8 +841,7 @@ private fun RemovalOutcome(removal: ContactRemoval, onDismiss: () -> Unit) {
         }
         is ContactRemoval.Refused -> StateBlock(
             ListState.Error(
-                title = removal.reasonId?.let { localizedString(it) } ?: removal.detail.orEmpty(),
-                detail = removal.detail?.takeIf { it.isNotBlank() && removal.reasonId != null },
+                title = ai.ciris.mobile.shared.ui.components.refusalSentence(removal.reasonId, removal.detail),
             ),
             tag = PeopleTags.REMOVE_REFUSAL, inline = true, modifier = pad,
             action = { CirisTextButton(localizedString("common_close"), tag = PeopleTags.REMOVE_DISMISS, onClick = onDismiss) },
@@ -839,7 +888,7 @@ internal fun AddContactCard(
     onSubmit: () -> Unit,
     onOpenChat: () -> Unit,
     onDismissAdded: () -> Unit,
-    /** The node is edition 2 (0.6): the hint names the contact code and the node code only. */
+    /** The node is edition 2 (0.6): it looks a person up by their federation ID, and the hint says so. */
     edition2: Boolean = false,
     /** The add got no answer: it isn't known whether they were added. */
     notKnown: Boolean = false,
@@ -862,12 +911,13 @@ internal fun AddContactCard(
     ) {
         Text(localizedString("mobile.contacts_add_title"), style = type.title, color = t.ink)
         Spacer(Modifier.height(4.dp))
-        Text(
-            if (emptyState) localizedString("mobile.contacts_empty_body")
-            // From server 0.6 on a line of its own. It names the contact code only, though a CIRIS ID works since 0.6.6 (#718).
-            else localizedString(if (edition2) "mobile.contacts_add_hint_person" else "mobile.contacts_add_hint"),
-            style = type.body, color = t.dim,
-        )
+        if (emptyState) Text(localizedString("mobile.contacts_empty_body"), style = type.body, color = t.dim)
+        // From server 0.6.6 on a federation ID works like a code, also for someone this device never met: it looks them up.
+        if (emptyState && edition2) Spacer(Modifier.height(4.dp))
+        if (!emptyState || edition2) {
+            val hint = localizedString(if (edition2) "mobile.contacts_add_hint_id" else "mobile.contacts_add_hint")
+            Text(hint, style = type.body, color = t.dim, modifier = Modifier.testable(PeopleTags.ADD_HINT, hint))
+        }
         Spacer(Modifier.height(6.dp))
         FieldRow(
             label = localizedString("mobile.contacts_add_field_label"),
@@ -917,24 +967,12 @@ internal fun AddContactCard(
                 action = { CirisTextButton(localizedString("common_close"), tag = PeopleTags.ADD_DISMISS, onClick = onDismissAdded) },
             )
         } else if (refusalReasonId != null || refusalDetail != null) {
-            // The localized answer for the id the node returned. An id the
-            // bundle does not carry resolves to itself, which is why the
-            // server's English follows it rather than replacing it.
-            val refusalTitle = refusalReasonId?.let { localizedString(it) } ?: refusalDetail.orEmpty()
+            // The bundle's sentence for the id the node returned is the whole answer: the node's own English for the same
+            // reason says it again, in English and at times in words about roles (CIRISClient#414, #718). It stands where
+            // there is no sentence.
+            val refusalTitle = ai.ciris.mobile.shared.ui.components.refusalSentence(refusalReasonId, refusalDetail)
             StateBlock(
-                ListState.Error(
-                    title = refusalTitle,
-                    // "From a newer CIRIS" is the whole answer: the node's token behind it would only confuse.
-                    // The node's own English for the same reason is the title said again, so it is left out
-                    // (CIRISClient#414: "didn't come through whole" twice).
-                    detail = ai.ciris.mobile.shared.ceg.distinctDetail(
-                        refusalTitle,
-                        refusalDetail?.takeIf {
-                            refusalReasonId != null &&
-                                refusalReasonId != ai.ciris.mobile.shared.platform.util.ContactCodeFormat.NEWER_LINE
-                        },
-                    ),
-                ),
+                ListState.Error(title = refusalTitle),
                 tag = PeopleTags.ADD_REFUSAL,
                 inline = true,
                 modifier = Modifier.padding(top = 8.dp),
@@ -1047,7 +1085,7 @@ internal fun PendingRow(
     val status = when {
         refusal != null -> localizedString(
             "mobile.contacts_pending_refused", "why",
-            refusal.reasonId?.let { rid -> localizedString(rid).takeIf { it != rid } } ?: refusal.detail ?: refusal.reasonId ?: "",
+            ai.ciris.mobile.shared.ui.components.refusalSentence(refusal.reasonId, refusal.detail),
         )
         pending.exhausted -> localizedString("mobile.contacts_pending_stopped")
         else -> localizedString("mobile.contacts_pending_asking", "count", pending.attempts.toString())
@@ -1100,8 +1138,8 @@ internal fun ContactRow(
     onOpenReceipt: (Receipt) -> Unit,
     /**
      * This contact's invitation to talk is waiting (0.5.218): the row says so
-     * and offers Accept and Decline, each behind its ConfirmSheet, in place of
-     * the Chat chip — opening the chat would accept it.
+     * and offers Accept, behind its ConfirmSheet, and Decline, one step, in place
+     * of the Chat chip — opening the chat would accept it.
      */
     invited: Boolean = false,
     declining: Boolean = false,
@@ -1116,6 +1154,8 @@ internal fun ContactRow(
     chatOpenKey: String = "mobile.contacts_chat_started",
     /** Where the request to this person stands; null when nothing was asked since the app opened. */
     request: ai.ciris.mobile.shared.viewmodels.ChatRequestState? = null,
+    /** The last Cancel or Try now on that request, where it did not go through. */
+    requestFailed: ai.ciris.mobile.shared.viewmodels.RequestActFailed? = null,
     /** The person pressed last, and what came of it. */
     lookedAt: ai.ciris.mobile.shared.viewmodels.LookedAt? = null,
     onRequestAgain: () -> Unit = {},
@@ -1130,7 +1170,11 @@ internal fun ContactRow(
             !(request?.stage == ai.ciris.mobile.shared.viewmodels.RequestStage.WAITING_FOR_THEM && contact.mutual == true)
     }
     val flags = buildList {
-        if (invited) add(RowFlag(localizedString("mobile.contacts_chat_invited"), tag = PeopleTags.chatInvite(contact.keyId), tone = Tone.BRAND))
+        if (invited) {
+            add(RowFlag(localizedString("mobile.contacts_chat_invited"), tag = PeopleTags.chatInvite(contact.keyId), tone = Tone.BRAND))
+            // Said before the press: Decline takes one step, and they are told of it.
+            add(RowFlag(localizedString("mobile.invite_decline_tells"), tag = PeopleTags.chatDeclineTold(contact.keyId), tone = Tone.DIM))
+        }
         // The de-admitted-but-still-consented arm. Said out loud rather than
         // rendered as a normal row, because the grant is real and only the
         // human can retract it.
@@ -1143,6 +1187,10 @@ internal fun ContactRow(
         // a route (CSD-005). Neither line ever says delivered.
         asked?.let {
             add(RowFlag(listOfNotNull(it.line, it.reason).joinToString(" "), tag = PeopleTags.request(contact.keyId), tone = it.tone))
+        }
+        // The last press on that request did not go through. Said also where the request itself is gone from the list since.
+        ai.ciris.mobile.shared.ui.components.requestActFailedWords(requestFailed)?.let {
+            add(RowFlag(it, tag = PeopleTags.requestNotDone(contact.keyId)))
         }
         // One line about how far it got: the request's own, where there is one.
         if (asked == null) when (contact.reachState) {

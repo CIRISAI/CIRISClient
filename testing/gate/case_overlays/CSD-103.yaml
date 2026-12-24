@@ -1,6 +1,5 @@
 # CSD-103 is a CSD/5 card. This adds only the members the prototype proposes; nothing the card says is changed.
-# The page is the group's one page, opened from its row on People. It asks its reads as it opens; Refresh asks the list of groups
-# (GET /v1/communities), not this group (gap `one-group-per-page`), so the group's own read is asked by opening.
+# The page is the group's one page, opened from its row on People. It asks its reads as it opens, and Refresh asks them again.
 # Not given: POST /v1/communities/{community_id}/members. Add is for a node from before invitations; ciris-server 0.7.8 serves
 # the invites route, so the app never draws it.
 # A removal in this group of two answers 409 community.quorum_pending every time (rooms.rs:9414-9444, `removal.voices_needed` null),

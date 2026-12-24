@@ -57,7 +57,7 @@ actual object ScheduledTaskNotifications {
     actual fun showImmediateNotification(title: String, message: String, taskId: String?) {
         // Would use Notification API in JS if permission granted
         // For now, just log
-        console.log("Notification: $title - $message")
+        console.log("A notification that this page can't show")
     }
 }
 

@@ -172,7 +172,7 @@ class ScheduledTaskBroadcastReceiver : BroadcastReceiver() {
             }
 
             ACTION_TASK_FAILED -> {
-                PlatformLogger.e(TAG, "Task failed: $taskName ($taskId) - $message")
+                PlatformLogger.e(TAG, "Task failed: $taskId - $message")
 
                 // Show failure notification
                 ScheduledTaskNotifications.showImmediateNotification(

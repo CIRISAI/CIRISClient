@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.ui.nav
 
 import androidx.compose.ui.graphics.vector.ImageVector
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 
 /**
@@ -337,7 +338,8 @@ sealed class NavSurface(
      * is where its authority comes from. The `/v1/admin` routes and `/v1/mesh-config`
      * are authority acting ON a node; this is the commons acting on itself, and
      * one member is enough to raise a brake. The cohorts whose rosters supply
-     * the quorum are the layers beside it. Live (no gate).
+     * the quorum are the layers beside it. Offered only where the device serves
+     * its routes ([servesCommons]).
      */
     object Commons : NavSurface("commons", "Commons", CIRISIcons.handler,
         labelKey = "nav.surface.commons")
@@ -418,6 +420,13 @@ sealed class NavSurface(
         id = "affiliations-chats", label = "Affiliations", icon = CIRISIcons.send,
         labelKey = "nav.surface.affiliations_chats")
 }
+
+/**
+ * Does a device of this [edition] serve the routes of [NavSurface.Commons] (CSD-070 §3)? Only the 0.5 line does: 0.6 took
+ * them away (CIRISServer#919), and the page could only answer there that it isn't available. A device that has not said
+ * which it is is not offered the page either.
+ */
+internal fun servesCommons(edition: NodeEdition): Boolean = edition == NodeEdition.EDITION_1
 
 /**
  * Surfaces NOT placed in any destination (CSD-149 §2.7) — flow-only screens reached

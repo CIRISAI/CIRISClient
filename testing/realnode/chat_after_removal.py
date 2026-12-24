@@ -13,7 +13,7 @@ def key(): return a.api("GET", "/v1/contacts")[1]["contacts"][0]["key_id"]
 def add_again(tag):
     add_by_code(a, code_of(b)["code"], tag); time.sleep(15); a.say(f"added again: contacts {a.api('GET', '/v1/contacts')[1].get('total')}"); x, y = chats(a, tag + "-a"), chats(b, tag + "-b"); a.say(f"RESULT {tag}: one chat at A={len(members(a)) == 1}, at B={len(members(b)) == 1}, the same as before={members(a)[0][1] == room}"); both(tag + "-talk")
 # round 1
-n = {d.name: size(d) for d in (a, b)}; k = key(); a.tap("destination_people"); time.sleep(3); a.tap(f"btn_receipt_{k}"); time.sleep(1.5); a.tap(f"btn_receipt_act_remove_{k}"); time.sleep(1.5); a.still("r1-confirm"); a.tap("btn_contacts_remove_confirm"); time.sleep(8); chats(a, "r1-chats-a"); a.say(f"RESULT round 1, chat closed: opens and both write={both('r1-talk')}"); a.still("r1-chat-a"); print(a.text()[:1400])
+n = {d.name: size(d) for d in (a, b)}; k = key(); a.tap("destination_people"); time.sleep(3); a.tap(f"btn_receipt_{k}"); time.sleep(1.5); a.tap(f"btn_receipt_act_remove_{k}"); time.sleep(1.5); a.still("r1-removing"); a.has("btn_contacts_remove_confirm") and a.tap("btn_contacts_remove_confirm"); time.sleep(8); chats(a, "r1-chats-a"); a.say(f"RESULT round 1, chat closed: opens and both write={both('r1-talk')}"); a.still("r1-chat-a"); print(a.text()[:1400])
 for d in (a, b): give(d); (open_pair(d) if not d.has("btn_chat_call") else None)
 if a.has("btn_chat_call"):
     ring(a, b, "r1-call"); f = b.has("btn_call_answer_.*"); f and b.tap(f[0].test_tag); settled([a, b], "r1-call-on")

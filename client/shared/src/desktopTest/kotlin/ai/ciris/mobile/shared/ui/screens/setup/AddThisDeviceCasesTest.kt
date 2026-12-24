@@ -438,7 +438,7 @@ class AddThisDeviceCasesTest {
         assertTrue(c.pressable(CANCEL), "it can be tried again")
         c.join.onCancel = { throw NodeRefusal("add_device.made_up", "the node's own English", 503) }
         c.press(CANCEL)
-        assertEquals(listOf("the node's own English"), c.said(CANCEL_ERROR), "a reason this app has no sentence for")
+        c.until("a reason this app has no sentence for") { c.said(CANCEL_ERROR) == listOf("the node's own English") }
     }
 
     private companion object {

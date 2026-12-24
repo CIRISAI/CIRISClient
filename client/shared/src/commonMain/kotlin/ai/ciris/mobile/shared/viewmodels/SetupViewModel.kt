@@ -319,7 +319,7 @@ class SetupViewModel(
         val url = node.heldSignInUrl(provider, nonce)
         update { it.copy(held = HeldSignInState(HeldSignInPhase.WAITING, provider, url)) }
         val opened = try { openBrowser(url) } catch (e: Exception) { false }
-        PlatformLogger.i(TAG, "held sign-in started (provider=$provider, browser=${if (opened) "opened" else "not opened"}, url=$url)")
+        PlatformLogger.i(TAG, "held sign-in started (provider=$provider, browser=${if (opened) "opened" else "not opened"})")
         if (!opened) update { it.copy(held = it.held.copy(browserOpened = false)) }
         heldJob = viewModelScope.launch {
             val result = ai.ciris.mobile.shared.auth.collectBrowserSignIn(
