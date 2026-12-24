@@ -514,66 +514,79 @@ observed on a node.
 - id: startup-lights-filled-in
   card: 'each light is a line the runtime printed, and a count is drawn only where the runtime reported it (L4; section 2.2: `prep`, `verify`, `services`)'
   code: 'two fallbacks fill the counts in. Once the backend answers, a prep or verify count still at 0 is set to its total; then `showReadyAndComplete` sets prep and verify to their totals and, where no service was counted, lights every service light at once. A start that printed nothing ends on 8 of 8, 11 of 11, ''Platform Attestation Complete'' in green and every service lit'
+  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/StartupViewModel.kt
   open_while: 'ALL LIGHTS AT ONCE|FALLBACK: verify was 0|Ensure all lights are populated'
 - id: service-lights-without-count
   card: 'the service lights are drawn only where the runtime reported a count this launch, and not once the node has said there is no AI assistant (section 2.2: `services`)'
   code: 'the grid is drawn whenever the kind-of-node answer is not NODE, no answer yet included, whatever was counted: dark where no service printed its line, or lit by the fallback of `startup-lights-filled-in`. Two runtimes report a count the client made: the web build a constant 22 of 22 (`PythonRuntime.wasmJs.kt:35`), desktop 1 of 1 once the node answers (`PythonRuntime.desktop.kt:618-627`)'
+  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StartupScreen.kt
   open_while: 'showServiceLights = showLights && clientMode\?\.isNode != true$'
 - id: services-wait-unbounded
   card: 'the start is `failed` when the services did not come up in 60 s: the error block with Retry (section 2.2: `runtime`)'
   code: 'while a `[CONSOLIDATOR]` line is open the 60 s limit does not apply. A runtime that stops before it prints the end of its consolidation, and does not answer health again, keeps the screen counting with no error and no Retry'
+  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/StartupViewModel.kt
   open_while: 'attempts < maxAttempts \|\| _consolidatorStatus\.value != null'
 - id: error-reason-english
   card: 'the reason under the error''s title is in the person''s language: the node''s or the AI assistant''s own where one was given, what did not answer where nothing did'
   code: 'a cause with no stable code (`StartupError.Raw`) has no localized text, so its English detail is drawn as it came: the runtime''s exception (desktop: ''Cannot connect to CIRIS server at <url>. Please ensure the server is running.''; iOS: ''Server not responding at <url> after 600s''), a `[FATAL]` line, or a literal of the launch'
+  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/StartupError.kt
   open_while: 'is StartupError\.Raw -> null'
 - id: retry-keeps-gate
   card: 'Retry lets every later answer go, the kind-of-node answer included (section 2.2: `retry`)'
   code: '`StartupViewModel.retry` resets the start and keeps `clientMode`: after a NODE answer, the restarted start draws no service lights until the probe answers again'
+  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/StartupViewModel.kt
   open_until: 'fun retry\(\) \{[^}]*(_clientMode\.value = null|setClientMode\(null\))'
 - id: setup-refusal-not-told-apart
   card: 'a setup read the node refuses (403 `auth.loopback_only`: it answers that route only to a caller on the device itself) is `setup.kind = refused`: the error block with the node''s own reason, which the bundle carries as `auth.loopback_only`, and Retry (section 2.2)'
   code: 'the refusal is not told apart from no answer. `getSetupStatus` reads the 403 body as no data and throws; the first-run check asks again for 30 s (at once where the backend is the node alone) and then, because the node answers its health, asks `probeNodeOwnership`, which reads its own two refused reads as FRESH. The wizard opens for a device whose node would not say whether it has an owner'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StartupScreen.kt
   open_until: 'state_startup_setup__refused'
 - id: first-run-failure-read-as-fresh
   card: 'a first-run check with no usable answer by its deadline is `setup = failed`: the error block with Retry (section 2.2)'
   code: 'where the node answers its health and the setup read keeps failing, `checkFirstRunStatus` ends by asking `probeNodeOwnership`, whose failed reads make FRESH (`nodeOwnershipFrom(null, null)`), logs ''treating as first-run'' and returns true: the wizard opens instead of the error'
+  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'treating as first-run'
 - id: setup-failure-drawn-as-start-failure
   card: 'a first-run check with no answer stops the launch with the error block, whose reason says what did not answer, in the person''s language, with Retry (section 2.2: `setup`, `error_reason`)'
   code: 'the reason is the English line ''Backend unreachable. Please restart the app.'', which tells the person to restart the app beside a Retry, under the title ''Engine Failed to Start'' and with the lights turned red, though the start had finished. The bundle has no line for this failure'
+  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'onErrorDetected\("Backend unreachable'
 - id: status-line-english
   card: 'the status line is in the language the screen is drawn in'
   code: 'the start writes English literals to it: ''Python ready'', ''Connected to CIRIS'', ''<n> / <m> services'', ''Setup required'', ''Preparing environment... <n>/8'', ''Attestation: Level <l> (<p>/<t> checks)'' and others; the rest are bundle strings'
+  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/StartupViewModel.kt
   open_while: '\bsay\("'
 - id: status-line-english-launch
   card: 'the status line is in the language the screen is drawn in'
   code: 'the launch''s session step writes English literals to it: ''Token load timeout!'', ''Token exchange complete'', ''Token verified OK'', ''Refreshing... <n>s'', ''Running in limited mode (no LLM)'', ''No stored token, login required'', and error lines that end in the first 30 characters of an exception'
+  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'startupViewModel\.setStatus\("'
 - id: phase-word-english
   card: 'the phase word is in the language the screen is drawn in'
   code: 'it is `StartupPhase.displayName` (read through `StartupViewModel.line`), one English word or phrase per phase (''LOADING SERVICES'', ''READY'', ''ERROR''), drawn as it is'
+  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StartupScreen.kt
   open_while: 'text = line\.phase\.displayName'
 - id: startup-lines-untagged
   card: 'the phase word, the elapsed counter, the status line, the language name and the three counts each carry the tag section 2.2 derives: `txt_startup_phase`, `txt_startup_elapsed`, `txt_startup_status`, `txt_startup_language`, `stat_startup_prep`, `stat_startup_verify`, `stat_startup_services`'
   code: 'none of them is tagged: a runner can read that Startup composed, that it waits on the node or on the kind-of-node question, and that it stopped with an error, and nothing about the phase, the counts or the status line'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StartupScreen.kt
   open_until: '\A(?=[\s\S]*txt_startup_phase)(?=[\s\S]*txt_startup_elapsed)(?=[\s\S]*txt_startup_status)(?=[\s\S]*txt_startup_language)(?=[\s\S]*stat_startup_prep)(?=[\s\S]*stat_startup_verify)(?=[\s\S]*stat_startup_services)'
 - id: released-device-not-said
   card: 'after a release, while the node is unclaimed, GET /v1/setup/status carries `wiped_after_release_at` and the person is told that the device was released by its previous owner and erased (section 3)'
   code: 'no Kotlin reads the field, which CIRISServer 0.7.5 sends (`src/auth/bootstrap.rs:1802-1808`), and the bundle has no string for the sentence'
+  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'wiped_after_release_at|wipedAfterReleaseAt'
   blocked_on: 'section 5: where the sentence is drawn'

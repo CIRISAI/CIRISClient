@@ -450,72 +450,86 @@ deleted in the commit that closes it.
 - id: tokens-drawn-as-transports
   card: 'a row is a medium, and only a per-medium answer names one. An answer keyed by counter name (every node on 0.6 or later) draws not_on_this_node, state_federation_interfaces_list__not_on_this_node, and no row'
   code: 'collateTransports takes every key of the two byte families as a transport id, so on a node on 0.6 or later the screen draws up to two cards named mesh_row_received_bytes and mesh_row_served_bytes, and the empty sentence when the node has booked neither counter'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkInterfacesScreen.kt
   open_until: 'state_federation_interfaces_list__not_on_this_node'
 - id: missing-bytes-drawn-as-zero
   card: 'a byte figure shows a number only when the node named that medium in that family (CSD/5 L4), and the not-read glyph, an em dash, when it did not'
   code: 'collateTransports reads a medium missing from transport_bytes_in_total or transport_bytes_out_total as 0, and the card draws 0 B'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/federation/NetworkInterfacesViewModel.kt
   open_while: '\?: 0L'
 - id: reach-not-sent-drawn-in-words
   card: 'a reachability figure the node did not send draws the not-read glyph, an em dash, as the registry''s Metric has it'
   code: 'formatReach draws network.interfaces.not_measured, Not yet measured: no number, and a promise of one that the answer does not make'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkInterfacesScreen.kt
   open_while: 'network\.interfaces\.not_measured'
 - id: gate-refusal-drawn-as-failed-read
   card: 'the operator gate''s 401 or 403 is an answer and draws the refused state, state_federation_interfaces_list__refused'
   code: 'getFederationMetrics throws a RuntimeException for every status that is not 2xx and drops the body, so a refusal draws federation_interfaces_error, Couldn''t read this, with Try refreshing under it and, as its detail line, the exception''s English: Federation metrics fetch failed: 401 Unauthorized'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkInterfacesScreen.kt
   open_until: 'state_federation_interfaces_list__refused'
 - id: bare-404-drawn-as-not-on-this-node
   card: 'a 404 with no reason id on this route is a failed read and draws the error state: every supported node serves the route'
   code: 'ReadFailureBlock draws a 404 as federation_interfaces_not_on_this_node with mobile.state_not_on_this_node, which says the thing belongs to an AI assistant and this device runs without one; that is not true of a route the node serves'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkInterfacesScreen.kt
   open_while: 'tagPrefix = "federation_interfaces"'
 - id: failed-reread-keeps-rows
   card: 'a read that fails draws the error state and no row (CSD/5 L3, whose named break is the last answer left on screen under an error). For a timed read that fails, section 6.3 question 3 is open; exception text over old rows is neither answer'
   code: 'after a failed poll or refresh the last rows stay, with the exception text in an untagged card above them (TransientError); the next read clears that text when it starts, so on a node that keeps failing it goes and comes back every 10 s'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkInterfacesScreen.kt
   open_while: 'TransientError'
 - id: refresh-keeps-rows
   card: 'the person''s refresh is a read like the first: while it is out the block is loading, and no row of the earlier answer is drawn as the answer (CSD/5 L3)'
   code: 'refreshNow goes straight to the read and keeps the rows, and the screen draws its progress indicator only while no rows are held, so after a press of refresh the old rows stay and nothing says a read is out'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/federation/NetworkInterfacesViewModel.kt
   open_while: 'fun refreshNow\(\) \{\s+viewModelScope\.launch \{\s+runRead\("getFederationMetrics"\)'
 - id: poll-keeps-answer
   card: 'the 10 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the rows go and the block is loading on every timed read'
   code: 'the timed read keeps the rows while it is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, raised with CIRISConstitution for CSD-094''s 3 s read). Build the code''s behaviour, not the flicker. What a timed read that fails leaves on screen is the gap failed-reread-keeps-rows'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/federation/NetworkInterfacesViewModel.kt
   open_while: 'runRead\("getFederationMetrics:auto"\)'
 - id: empty-drawn-before-the-first-read
   card: 'before the first read is asked the block is idle; the empty sentence is drawn only for an answer (CSD/5 L3)'
   code: 'with no rows, no read in flight and no failure the screen draws empty_interfaces, which is the first frame, before refreshNow has set the loading flag: nothing holds not asked apart from an empty answer'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkInterfacesScreen.kt
   open_until: 'state_federation_interfaces_list__idle'
 - id: loading-untagged
   card: 'the block says its state in a tag, state_federation_interfaces_list, with state_federation_interfaces_list__loading while a read is out'
   code: 'loading is a CircularProgressIndicator with no tag, and no tag carries the state as its value, so a flow cannot tell a pending read from a blank screen'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkInterfacesScreen.kt
   open_until: 'state_federation_interfaces_list__loading'
 - id: figures-untagged
   card: 'each figure of a row is its own Metric with a tag: stat_federation_interfaces_bytes_in, stat_federation_interfaces_bytes_out and stat_federation_interfaces_reach, keyed by the medium'
   code: 'the lines of a card are untagged text inside card_transport_<id>, so no flow can read a figure'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkInterfacesScreen.kt
   open_until: 'stat_federation_interfaces_bytes_in'
 - id: status-word-is-the-clients
   card: 'a row draws what the node sent: the medium, its two byte figures and its reachability. The node sends no status for a medium and the row draws none'
   code: 'statusOf grades each row Active, Idle, Degraded or Unknown from the cumulative byte totals and a 0.5 cut on the mean reachability, and the card draws that word twice, beside the name and under the label Status, with a coloured dot; Idle (no bytes either way, reachability at or above the cut) is drawn in red'
+  issue: 'CIRISClient#730'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkInterfacesScreen.kt
   open_while: 'labelForStatus\(status\)'
   blocked_on: 'section 6.3 question 2 (the client lead): whether a word this device derives belongs on the row'
 - id: two-reads-at-open
   card: 'the screen asks once when it is composed'
   code: 'the composition calls refreshNow and startAutoRefresh together and the loop reads at once, so two reads go out at open, and the first to end clears the loading flag while the other is still out'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkInterfacesScreen.kt
   open_while: 'vm\.refreshNow\(\)\s+vm\.startAutoRefresh'
 - id: empty-sentence-says-configured
   card: 'the empty state says what the node said: it reported no transport'
   code: 'network.interfaces.empty reads No transports configured, a statement about configuration that the answer does not make'
+  issue: 'CIRISClient#717'
   where: client/shared/src/desktopMain/resources/localization/en.json
   open_while: 'No transports configured'
 ```

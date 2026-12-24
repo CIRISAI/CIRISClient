@@ -431,101 +431,121 @@ entry in the same commit.
 - id: rows-kept-under-a-reread
   card: 'while the list''s read is out the list block is loading and no row is drawn (CSD/5 L3); each visit starts with nothing read'
   code: 'TicketsScreen draws the rows it already has with a small spinner under them while a re-read is out (a refresh, a filter, a create); the view model is the app''s (CIRISApp.kt, viewModel { TicketsViewModel(apiClient) }), so a second visit draws the last visit''s rows before anything is asked'
+  issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TicketsScreen.kt
   open_while: 'if \(state\.isLoading && state\.tickets\.isNotEmpty\(\)\)'
 - id: rows-kept-after-a-failed-read
   card: 'a list read that failed is the error state and draws no row (CSD/5 L3)'
   code: 'fetchTickets keeps the last rows when the call throws, so the error card is drawn above rows from an earlier answer, and a filter that failed leaves the rows of the last one'
+  issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TicketsViewModel.kt
   open_while: 'isLoading = false,\s*error = "Failed to load tickets'
 - id: empty-drawn-before-the-first-read
   card: 'empty is drawn only after the AI assistant answered and listed no ticket'
   code: 'TicketsScreenState.showsEmpty() is true for the initial state (no rows, not loading, not refreshing, no error), so a first visit draws No tickets found for the frame before startPolling runs'
+  issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TicketsViewModel.kt
   open_while: 'fun showsEmpty\(\): Boolean = tickets\.isEmpty\(\) && !isLoading && !isRefreshing && error == null$'
 - id: list-waits-for-the-request-types
   card: 'the three reads are asked together when the screen opens and on Refresh, and the list is loading from the moment its read is asked'
   code: 'refresh() reads the process list and then each process one after another (fetchSupportedSops and fetchSopMetadata are suspend calls) before it asks for the tickets; in that time the list draws neither the spinner nor No tickets found, and on a second visit the last visit''s rows'
+  issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TicketsViewModel.kt
   open_while: 'private suspend fun fetchSupportedSops\(\)'
 - id: error-drawn-as-exception-text
   card: 'the error state draws mobile.state_read_failed and mobile.state_read_failed_body, in the person''s language'
   code: 'the error card draws the view model''s English sentence with the exception in it (Failed to load tickets: API error: HTTP 503), and the same card carries a failed create (Failed to create ticket: ...)'
+  issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TicketsScreen.kt
   open_while: '\.testable\("tickets_error", error\)'
 - id: owners-stop-drawn-as-failure
   card: 'a 423 whose detail.kind is the owner''s stop is the refused state of each block, and declined for a create'
   code: 'every ticket call throws RuntimeException("API error: HTTP <status>") for any status but 2xx and the body is not read, so the owner''s stop is drawn as a list read that failed, as no tiles and no processes, and as a failed create'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/**/Tickets*.kt
   open_until: 'AgentHeldException|stopped_by_owner|NodeRefusal'
 - id: no-assistant-drawn-as-failure
   card: 'a bare 404 is the not_on_this_node state of each block: the node has no AI assistant to pass the route to'
   code: 'a 404 is thrown as API error: HTTP 404 and drawn as the error card, like any failure'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/**/Tickets*.kt
   open_until: 'ReadFailure|not_on_this_node'
 - id: filters-kept-across-visits
   card: 'each visit starts with both filters at All'
   code: 'the filter lives in the app''s view model and stopPolling() resets nothing but its start flag, while the filter row (showFilters) starts closed: a second visit lists the last filter''s tickets with the filters hidden'
+  issue: 'CIRISClient#701'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TicketsViewModel.kt
   open_while: 'logInfo\(method, "Stopping ticket polling"\)\s*dataLoadStarted = false\s*\}'
 - id: status-filter-lacks-statuses
   card: 'the status filter offers All and the eight statuses the agent writes'
   code: 'TicketFiltersSection offers five (pending, in_progress, completed, failed, cancelled); assigned, blocked and deferred cannot be picked'
+  issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TicketsScreen.kt
   open_while: 'listOf\("pending", "in_progress", "completed", "failed", "cancelled"\)'
 - id: type-filter-invents-types
   card: 'the type filter offers All and only types the AI assistant files under (which ones is §5.1 Q4)'
   code: 'TicketFiltersSection offers dsar, access, delete, export and correct, written in the Kotlin: the agent files nothing under the last four, so each always lists nothing, and proposal, which it does file under, is not offered'
+  issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TicketsScreen.kt
   open_while: 'listOf\("dsar", "access", "delete", "export", "correct"\)'
 - id: status-words-missing
   card: 'each of the agent''s eight statuses is drawn in the person''s language'
   code: 'StatusBadge has words for five; assigned, blocked and deferred are drawn as the wire word with its first letter raised (Blocked), in English under every locale'
+  issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TicketsScreen.kt
   open_while: 'else -> Pair\(semantic\.inactive, status\.replaceFirstChar'
 - id: tiles-kept-after-a-failed-read
   card: 'the tiles are drawn only while the count read has answered (CSD/5 L4)'
   code: 'fetchStats swallows a failure and keeps the last counts, so the tiles of an earlier answer, or of an earlier visit, stay drawn after a count that failed, was refused or is still out'
+  issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TicketsViewModel.kt
   open_while: '// Don''t set error - stats are optional'
 - id: request-types-state-not-drawn
   card: 'the processes block says its state (state_tickets_request_types): loading, error, refused, not_on_this_node, empty or populated'
   code: 'nothing is drawn for the processes until their reads answer; a failure is only logged and the last processes stay drawn, so a person whose processes did not load sees no Create and no reason'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TicketsScreen.kt
   open_until: '"state_tickets_request_types'
 - id: request-type-dropped-when-its-read-fails
   card: 'every process the agent lists is drawn with its Create; one whose own read failed is drawn by its id'
   code: 'fetchSopMetadata keeps only the processes whose own read answered and SOPProfilesSection draws those, so a process whose read failed has no card and cannot be chosen'
+  issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TicketsScreen.kt
   open_while: 'items\(sopMetadata\.values\.toList\(\)'
 - id: refresh-off-without-reason
   card: 'Refresh is off while the list''s read is out and draws why (mobile.common_loading)'
   code: 'the refresh IconButton is disabled while isLoading and draws no reason'
+  issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TicketsScreen.kt
   open_while: 'enabled = !state\.isLoading,'
 - id: create-sent-without-confirm
   card: 'Create Request opens a confirm sheet that shows the process, the address, the user identifier and the notes; the request is sent from its confirm (CSD/5 L6, way_back none)'
   code: 'Create Request in CreateTicketDialog sends the request at the press, with no sheet'
+  issue: 'CIRISClient#689'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TicketsScreen.kt
   open_until: 'ConfirmSheet\('
 - id: create-outcome-drawn-behind-the-form
   card: 'declined is a line in the form, which stays open; not known closes the form, draws a line on the page and reads the list and the counts again'
   code: 'every failed create sets the page''s error to Failed to create ticket: <exception>, drawn on the page behind the form, which stays open; a refusal and no answer are not told apart, and nothing is read again'
+  issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TicketsViewModel.kt
   open_while: 'error = "Failed to create ticket: \$\{e\.message\}"'
 - id: create-pressed-with-a-blank-email
   card: 'Create Request is off while the address is blank and draws why (mobile.tickets_email_required)'
   code: 'Create Request is on with a blank address; a press draws Email is required under the field and sends nothing'
+  issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TicketsScreen.kt
   open_while: 'if \(email\.isBlank\(\)\) \{\s*emailError = errorEmailRequired'
 - id: request-type-names-in-english
   card: 'a process''s name, its GDPR article and a ticket''s type are drawn in the person''s language, or as the agent''s id'
   code: 'SOPMetadataData.displayName, SOPMetadataData.gdprArticle and TicketData.displayType are English strings written in the API client (Data Access Request, GDPR Article 15, Access Request), drawn on the process card, the form''s title and the row under every locale'
+  issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: '"DSAR_ACCESS" -> "Data Access Request"'
 - id: back-never-drawn
   card: 'the screen draws no back arrow of its own; the shell''s arrow leaves it'
   code: 'TicketsScreen passes a back IconButton tagged btn_tickets_back as navigationIcon, which ScreenTopBar drops inside the shell, and the shell wraps this screen: the button is never drawn'
+  issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TicketsScreen.kt
   open_while: 'testableClickable\("btn_tickets_back"\)'
 ```

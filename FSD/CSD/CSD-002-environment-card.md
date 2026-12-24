@@ -467,121 +467,145 @@ entry in the same commit.
 - id: list-state-not-said
   card: 'the list is in exactly one state and says which (state_environment_graph_list, whose value is the state): idle before the first ask, loading in place of the rows while a read is out, then error, refused, empty or populated'
   code: 'no tag carries the list''s state: the spinner and the empty card have none, and a failure draws environment_items_error or environment_items_not_on_this_node; the spinner is drawn only while no rows are held, so on a refresh the old rows stay drawn until the new answer'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
   open_until: '"state_environment_graph_list"'
 - id: refusal-drawn-as-failure
   card: 'a 423 whose detail.kind is the owner''s stop, and the node''s 403 for a session that is not the owner''s, are the list''s refused state, each drawn with its sentence (notice.stop.text, auth.not_the_owner)'
   code: 'queryEnvironmentItems throws on every status but 200 with the status alone in the message, and the view model keeps it as ReadFailure.of(e): a read that failed (environment_items_error), with "API error: HTTP 423 Locked" (English written in code) under it'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/EnvironmentInfoViewModel.kt
   open_while: 'itemsFailure = ReadFailure\.of\(e\)'
 - id: empty-envelope-drawn-as-empty
   card: 'empty is a 200 whose data lists no item; a 200 with no data cannot be read and is error'
   code: 'queryEnvironmentItems turns a 200 with no data into an empty list, which the screen draws as "No items yet"'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'json\["data"\]\?\.jsonArray \?: JsonArray\(emptyList\(\)\)'
 - id: counts-drawn-unread
   card: 'each category''s number and the heading''s number are drawn only when the list was read (stat_environment_graph_count, stat_environment_graph_listed; CSD/5 L4); otherwise an em dash'
   code: 'every chip draws categoryCounts[category] ?: 0 and the heading draws state.items.size in every state: "(0)" and "All Items (0)" before the first answer, while it is out, after a read that failed and after a refusal'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
   open_while: 'categoryCounts\[category\] \?: 0'
 - id: refresh-off-without-reason
   card: 'Refresh, off while a read is out, draws the sentence that says so (mobile.common_loading; CSD/5 L5)'
   code: 'the button is disabled while isLoading or isRefreshing and draws no sentence'
+  issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
   open_while: 'enabled = !state\.isLoading && !state\.isRefreshing'
 - id: loads-once-per-process
   card: 'the list is asked each time the screen opens (the entry act, items = idle)'
   code: 'the view model lives as long as the app and startPolling loads only the first time, so every later opening draws the answer of the first, however old, until the person presses Refresh'
+  issue: 'CIRISClient#701'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/EnvironmentInfoViewModel.kt
   open_while: 'Data load already started, skipping'
 - id: unsent-attributes-made-up
   card: 'a node of the scope that carries none of the five categories is not an item; an item''s quantity, condition and notes are drawn as the node sent them, and one it did not send is drawn as not sent'
   code: 'EnvironmentGraphNodeData fills a missing category with "have", a missing condition with "good", a missing quantity with 1 and a missing name with the node''s id, so every node of the scope is drawn as a thing the circle has, the AI assistant''s identity mappings (user_identity:<kind>:<value>, an e-mail address or an account id as the name) among them, each with a delete'
+  issue: 'CIRISClient#691'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClientProtocol.kt
   open_while: 'attributes\["category"\]\?\.toString\(\) \?: "have"'
 - id: empty-says-tap-plus
   card: 'empty says that this device lists no item, in words that name no control the page does not draw; a category with no item says that of the category'
   code: 'mobile.env_no_items ("No items yet. Tap + to add your first item.") is drawn for an empty list, where a bare node draws no +, and for a category with no item while others have some'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
   open_while: 'localizedString\("mobile\.env_no_items"\)'
 - id: share-switch-made-up
   card: 'sharing with the community is not built: one line says so (txt_environment_graph_sharing_note) and no control stands for it'
   code: 'each item draws a disabled switch that is always off (communityShared is false in code, and no member of the answer carries it), with no sentence'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
   open_while: 'checked = item\.communityShared'
 - id: writes-splice-the-list
   card: 'after an add or a remove the list is read again, so a row is drawn or taken away because the node lists it or no longer does; a 200 whose data.status is denied is a refusal'
   code: 'createEnvironmentItem and deleteEnvironmentItem read the status code alone, and the view model splices the list on this device: a store the AI assistant denied adds a row it does not hold, a denied delete takes away a row it still holds, and neither reads the list again'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/EnvironmentInfoViewModel.kt
   open_while: 'items = it\.items \+ newItem|it\.items\.filter \{ item -> item\.id != nodeId \}'
 - id: remove-outcomes-collapsed
   card: 'a remove the AI assistant declined and one that got no answer are two lines (txt_environment_graph_remove_declined, txt_environment_graph_remove_unknown), each in the person''s language; the earlier line goes when the next remove starts'
   code: 'deleteEnvironmentItem returns false for every status but 200 and for no answer alike; the view model then draws one English sentence written in code ("Failed to delete item", or the same with the exception''s message), in a card with no tag, and keeps it until the next refresh'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/EnvironmentInfoViewModel.kt
   open_while: 'error = "Failed to delete item"'
 - id: remove-sheet-untagged
   card: 'the remove''s sheet is sheet_environment_graph_remove_item, with __confirm and __cancel; it names the item and says it cannot be brought back'
   code: 'an AlertDialog with no tag, whose text asks whether to delete the item and says nothing of there being no way back'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
   open_until: 'sheet_environment_graph_remove_item'
 - id: rows-untagged
   card: 'an item is row_environment_graph_item.<item>, with chip_environment_graph_item_category, txt_environment_graph_item_quantity, txt_environment_graph_item_condition and txt_environment_graph_item_notes, and its remove is btn_environment_graph_remove.<item>'
   code: 'ItemCard registers no tag but the delete''s btn_delete_item_<id>, so a flow cannot find an item of the circle (the item_<id> this card''s earlier sketch of a flow counted are the enrichment''s rows)'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
   open_until: '(?s)\A(?=.*row_environment_graph_item)(?=.*chip_environment_graph_item_category)(?=.*txt_environment_graph_item_quantity)(?=.*txt_environment_graph_item_condition)(?=.*txt_environment_graph_item_notes)(?=.*btn_environment_graph_remove)'
 - id: filter-untagged
   card: 'the chips are opt_environment_graph_filter.<option> and their numbers stat_environment_graph_count.<category>; the heading''s number is stat_environment_graph_listed'
   code: 'CategoryFilterChips and the heading register no tag, so a flow cannot pick a category or read a count'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
   open_until: '(?s)\A(?=.*opt_environment_graph_filter)(?=.*stat_environment_graph_count)(?=.*stat_environment_graph_listed)'
 - id: enrichment-failure-silent
   card: 'with an AI assistant attached, the enrichment says its state (state_environment_graph_enrichment): loading, error, refused, empty or populated; a read that failed is never drawn as a source list with nothing in it'
   code: 'loadAll catches a failed or refused enrichment read and keeps an empty map and no stats (the catch only logs), so a failure, the owner''s stop and an answer with no source all draw nothing, and no tag says which'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/EnvironmentInfoViewModel.kt
   open_while: '(?s)Failed to load context enrichment.{0,120}?Pair\(emptyMap<String, Any>\(\), null\)'
 - id: refresh-keeps-old-sources
   card: 'a refresh asks the enrichment again (the refresh act drops its answer), and the block says loading while the read is out (state_environment_graph_enrichment); the last answer''s sources and cache counts are not drawn as this one''s'
   code: 'refresh keeps contextEnrichment and cacheStats until loadAll answers, so the last answer''s sources and counts stay drawn, untagged, while the new read is out'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
   open_until: '"state_environment_graph_enrichment"'
 - id: enrichment-untagged
   card: 'a source is row_environment_graph_source.<source> with txt_environment_graph_source_report, its header btn_environment_graph_source_toggle.<source>, a group''s header btn_environment_graph_group_toggle.<group>, and the cache''s counts stat_environment_graph_cache_entries, _cache_hits, _cache_misses and _cache_hit_rate'
   code: 'a source''s header is enrichment_<key> and a group''s is group_<group>; the cards, the reports and the cache''s counts carry no tag'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
   open_until: '(?s)\A(?=.*row_environment_graph_source)(?=.*stat_environment_graph_cache_entries)'
 - id: enrichment-words-built-in-code
   card: 'a source''s title and summary, and its header''s open and close labels, are in the person''s language; what a source reported is drawn as its words, never as raw JSON'
   code: 'getEnrichmentTitle and parseEnrichmentData build English in code ("Home Assistant", "Music Players", "(3 items)", "[v] Success", "4 fields", "JSON data"), the open and close labels are "Collapse" and "Expand", a report the parser cannot read is drawn as raw JSON, and a row''s id is drawn raw when it is opened'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
   open_while: '"JSON data"|"\[v\] Success"|-> "Home Assistant"'
 - id: add-form-untagged
   card: 'the form is card_environment_graph_add_form, its close btn_environment_graph_add_close, and the + that opens it btn_environment_graph_add_open; its fields, choices, outcome lines and Add carry the tags the draft fence derives'
   code: 'the + is btn_add_item and AddItemDialog registers no tag at all'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
   open_until: '(?s)\A(?=.*card_environment_graph_add_form)(?=.*btn_environment_graph_add_close)'
 - id: add-off-without-reason
   card: 'Add, disabled until the name is typed and a category picked, draws the sentence that says so (mobile.env_add_reason, a key the bundle does not hold yet; CSD/5 L5)'
   code: 'the button is disabled while the name is blank, with no sentence, and a category is always picked (gap add-preselects)'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
   open_until: 'env_add_reason'
 - id: add-preselects
   card: 'nothing is picked at first in the form: the category and the condition are the person''s to give'
   code: 'AddItemDialog starts at the category "have" and the condition "good", so an item added without a look at either is filed as a thing the circle has, in good condition'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
   open_while: 'mutableStateOf\("have"\)|mutableStateOf\("good"\)'
 - id: add-outcomes-collapsed
   card: 'a store the AI assistant declined and one that got no answer are two lines in the form, each in the person''s language; after no answer the list is read again'
   code: 'createItem draws "Failed to create item: <message>" (English written in code, with the exception''s text) on the page behind the form, which stays open over it, for a refusal and for no answer alike, and reads nothing again'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/EnvironmentInfoViewModel.kt
   open_while: 'error = "Failed to create item: \$\{e\.message\}"'
 - id: blank-quantity-sent-as-one
   card: 'the quantity sent is the quantity drawn'
   code: 'a blank or unreadable quantity is sent as 1'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
   open_while: 'quantity\.toIntOrNull\(\) \?: 1'
 - id: item-origin-not-drawn
   card: 'an item marked as made by the AI assistant draws the AI mark on its row (chip_environment_graph_item_origin; CC 3.4.14 R1, R2), and an unmarked one draws none and never "Not AI"'
   code: 'no row draws a mark: neither host''s answer carries one (both write updated_by: system for a node stored through the route and for one the AI assistant''s MEMORIZE wrote), and the client reads no member for it'
+  issue: 'CIRISClient#741'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
   open_until: 'chip_environment_graph_item_origin'
   blocked_on: 'section 6, question 3: which member of the answer carries an item''s machine origin'
@@ -699,7 +723,7 @@ offered; on `REMOTE_AGENT` the list, the writes and the enrichment are the AI
 assistant's. On `REMOTE_UNDETERMINED` an AI assistant is folded in and not
 answering: the mode stays unset, so the page is the bare node's (§2.1, what the
 model leaves out), and the list, which the node forwards to the AI assistant,
-fails with the node's 502 (`src/proxy.rs`, `gateway_err`). `REMOTE_NODE` is the
+fails with the node's 502 (`src/proxy.rs`). `REMOTE_NODE` is the
 corner where the node's gate can refuse a session that is not the owner's: on
 `LOCAL_NODE` the app is on the node's own host, which the gate lets through.
 

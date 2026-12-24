@@ -19,62 +19,74 @@ owner: CIRISClient
 - id: not-asked-drawn-as-loading
   card: 'before the first refresh is asked the page is idle; loading is only while a read is in flight (CSD/5 L3)'
   code: 'isLoading starts true, so the page before any read is drawn as data_loading'
+  issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DataManagementViewModel.kt
   open_while: 'private val _isLoading = MutableStateFlow\(true\)'
 - id: sharing-switch-writes-agent
   card: 'on edition 2 the sharing switch grants and revokes the analysis of this agent''s traces on the node: POST and DELETE /v1/self/consent/capacity-analysis on the owner session (§2.2)'
   code: 'on edition 2 switch_consent writes traces.capture on the node, never the stance'
+  issue: 'CIRISClient#685'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DataManagementViewModel.kt
   open_until: 'grantCapacityAnalysis'
 - id: sharing-stance-not-read
   card: 'on edition 2 the sharing line shows the stance the node answered (granted, revoked, expired or unspecified) from GET /v1/self/consent/capacity-analysis'
   code: 'the Data card draws no stance: on edition 2 its community line says the stance is not known; the client can read it (readCapacityAnalysis), and setup reads it only to settle a grant that got no answer'
+  issue: 'CIRISClient#685'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DataManagementScreen.kt
   open_until: 'txt_data_sharing_stance'
 - id: capture-switch-missing
   card: 'on edition 2 a separate sharing switch, switch_sharing, beside the capture switch, switch_consent, grants and revokes the stance (§2.2)'
   code: 'on edition 2 switch_consent is the node''s capture switch (traces.capture); there is no separate sharing control'
+  issue: 'CIRISClient#685'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DataManagementScreen.kt
   open_until: 'switch_sharing'
 - id: community-peer-rows-on-edition-2
   card: 'on edition 2 the Community & Trust block names no canonical peer and shows the stance only (§6 O2)'
   code: 'refresh reads GET /v1/federation/peers and draws the first canonical peer''s trust, on every edition'
+  issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DataManagementViewModel.kt
   open_until: 'readsCommunityPeer\('
 - id: enable-authors-the-grant
   card: 'on edition 2 Enable loads the accord adapter and does no more; the grant is the sharing switch''s'
   code: 'enableAccordMetrics goes on to authorFederationConsent, which reads canonical/servers (empty on a fresh 0.6 node) and posts /v1/federation/consent'
+  issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DataManagementViewModel.kt
   open_until: 'enableAuthorsGrant\('
 - id: peers-failure-drawn-as-pending
   card: 'a canonical-peer read that failed is not drawn as the pending line; pending is the node''s answer that it names none (CSD/5 L3)'
   code: 'refresh turns a failed peers read into a null peer, and a null peer draws community_pending'
+  issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DataManagementViewModel.kt
   open_while: '_communityPeer\.value = null'
 - id: act-failure-one-line
   card: 'a refusal by the node and an act nobody answered are two lines (one says the node said no, the other that no answer arrived)'
   code: 'every failure writes the one errorMessage and draws data_error, the line a failed page read draws too, the same for both'
+  issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DataManagementViewModel.kt
   open_until: '_actFailed'
 - id: receipt-check-outlives-its-text
   card: 'a receipt verdict is held only while the pasted text it was taken over is there; a refresh drops it (CSD/5 L11)'
   code: 'receiptCheck lives in the controller and survives a refresh, while the pasted text is remembered in the section and starts blank again'
+  issue: 'CIRISClient#701'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DataErasureSections.kt
   open_until: 'onDispose \{ controller\.clearReceiptCheck\(\) \}'
 - id: erase-501-unworded
   card: 'a 501 erasure_not_in_62 reads in words: Erasing this isn''t available on this node yet.'
   code: 'the bundle has no string under that id, so only The node refused (HTTP 501) is drawn'
+  issue: 'CIRISClient#727'
   where: client/shared/src/desktopMain/resources/localization/en.json
   open_until: 'erasure_not_in_62'
 - id: lens-identifier-from-this-device
   card: 'with an AI assistant, the erase field is pre-filled with the AI assistant''s trace id, from its own answer to the lens identifier'
   code: 'a node before 0.7.6 answers GET /v1/my-data/lens-identifier itself with this device''s record (CIRISServer passes it on to the AI assistant from 0.7.6). The client pre-fills the field only from a record carrying federation_consents, which only the AI assistant''s does; with an AI assistant and a record without it, it pre-fills nothing, draws txt_data_erase_id_unread (the AI assistant''s id could not be read from this device; the person types it), and never sends an erase for the device''s id (erasePrefill, refusedId). Open until 0.7.6 is the floor'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DataErasure.kt
   open_while: 'ErasePrefill\(assistantIdUnread = true'
   owner: CIRISServer
 - id: canonical-servers
   card: 'the canonical set is the seats of the bundle in force; a fresh 0.6 node holds none, and the read answers an empty list'
   code: 'setup reads GET /v1/accord/canonical/servers and throws when it names no server'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'client\.get\("\$localNodeUrl/v1/accord/canonical/servers"\)'
   blocked_on: 'O1'
@@ -834,7 +846,7 @@ acts:
   - {id: refresh, present: "mode = agent", effect: [{ask: page}, {ask: rkey}, {drop: [check]}, {set: {act_error: none}}], was: btn_refresh}
   # The same button without an agent: the receipt section is not drawn, so no key is asked. Two acts stand
   # for one button because the gate has no ask guarded by the mode.
-  - {id: refresh_node, present: "mode = node", effect: [{ask: page}, {set: {act_error: none}}]}
+  - {id: refresh_node, present: "mode = node", effect: [{ask: page}, {set: {act_error: none}}], was: btn_refresh}
   # The switch is drawn when the setting is known; the re-read button instead when it is not.
   - id: toggle_capture
     present: "agent_loaded and page.capture != unknown"

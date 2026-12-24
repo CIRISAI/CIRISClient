@@ -577,16 +577,19 @@ what it serves and 404s the rest.
 - id: enable-from-blank-form
   card: 'Enable and Disable open the confirm only when the group key and the watchlist id are filled; a press with either blank names the missing field and opens nothing'
   code: 'both buttons open the confirm whatever the form holds, and setWatchlistEnabled refuses a blank group or id after the confirm with an English error line'
+  issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChildSafetyScreen.kt
   open_until: 'mobile\.child_safety_group_required'
 - id: lines-not-localized
   card: 'every line under the form (the error line and the message line) is a key in the bundle, in every locale'
   code: 'SafetyViewModel writes English literals for "Enter a group key_id first.", "Group and watchlist id are required." and "Watchlist enabled for this group." (and "disabled")'
+  issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SafetyViewModel.kt
   open_while: '"(Enter a group key_id first|Group and watchlist id are required|Watchlist (en|dis)abled for this group)\.'
 - id: busy-disables-without-reason
   card: 'while a write is in flight, Enable, Disable and the two age buttons stay drawn, disabled, with a line saying a change is being sent (key mobile.child_safety_busy)'
   code: 'they are enabled = !working or canWrite, and a spinner stands in for the reason (L5)'
+  issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChildSafetyScreen.kt
   open_while: 'val canWrite = !state\.watchlistMutating'
 ```

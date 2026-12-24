@@ -285,61 +285,73 @@ today, not observed on a node.
 - id: graph-answers-one-error
   card: 'each answer that is not a list is its own state, in the person''s language: signed in but not as the owner (refused, auth.not_the_owner), no memory graph on this device (not_on_this_node, memory.no_graph_backend), the graph could not be read (unknown, memory.graph_unreadable); only a reply that cannot be read is error'
   code: 'getGraphData throws on any non-2xx (API error: HTTP <status>) and loadGraphData catches it into one English sentence (Failed to load graph: then the exception''s message), drawn in graph_memory_error; the reason id the node sends is not read'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/GraphMemoryViewModel.kt
   open_while: 'error = "Failed to load graph: \$\{e\.message\}"'
 - id: graph-stale-picture
   card: 'the picture, its counts and a selected memory are drawn only from an answer to the range and telemetry now picked (L3, L11): not before the first answer, not while a new one is out, not after a read that failed'
   code: 'loadGraphData keeps the last nodes, edges and stats while a new read is out and after it fails, and the screen draws the canvas whatever the state (no graphBody guard), so a re-read draws the spinner over the old picture and a failed one leaves the old picture, its counts and its selected memory under the error banner, as if current; selectNode is the only thing that sets selectedNodeId, so a memory selected before a re-read stays open after a re-read that succeeds whenever its id is listed again; the view model is the app''s, so the next opening draws the last picture until its read starts'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/GraphMemoryScreen.kt
   open_while: '// Main graph canvas - switch based on layout type\n\s*if \(state\.layout == GraphLayout\.CYLINDER\) \{'
 - id: graph-idle-says-empty
   card: 'before the screen has asked (idle) nothing says the range is empty: the empty card is drawn only for a list that came back with nothing in it'
   code: 'graphBody calls the body EMPTY on no nodes, no error and no read out, and GraphDisplayState starts with isLoading false, so the frame composed before the entry LaunchedEffect starts the first read draws graph_memory_empty (No graph data, try widening your filter)'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/GraphMemoryScreen.kt
   open_while: 'state\.error != null -> GraphBody\.FAILED\n\s*state\.nodes\.isEmpty\(\) -> GraphBody\.EMPTY'
 - id: graph-counts-zero
   card: 'the counts draw an em dash until the node answered with a list (L4)'
   code: 'the stats overlay is drawn always, from GraphStats() whose counts start at 0, so before the first answer and after a first read that failed it says Nodes: 0 and Edges: 0'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/GraphMemoryScreen.kt
   open_while: 'localizedString\("graph_nodes"\)\.replace\("\{count\}", stats\.totalNodes\.toString\(\)\)'
 - id: graph-by-scope-not-drawn
   card: 'the counts include how many memories of the picture are filed under each scope (by_scope)'
   code: 'loadGraphData counts nodesByScope into GraphStats and the screen never draws it'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/GraphMemoryScreen.kt
   open_until: 'stat_graph_memory_by_scope'
 - id: graph-cut-unsaid
   card: 'where the node listed more memories than the picture keeps, the screen says the picture is not the whole range (cut)'
   code: 'getGraphData keeps the first 1,000 memories (take(limit)) and drops the links to the rest, and nothing on the screen says so; the count drawn is the count kept'
+  issue: 'CIRISClient#627'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'val nodes = timelineData\.memories\.take\(limit\)'
 - id: graph-ai-mark-not-drawn
   card: 'a selected memory whose words are the AI assistant''s carries the AI mark (CC 3.4.14 R1, R2) in its details (opened_origin)'
   code: 'NodeDetailsPanel draws no origin chip, and the client reads no generated marking from the node, which sends none yet (section 6)'
+  issue: 'CIRISClient#741'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/GraphMemoryScreen.kt
   open_until: 'chip_graph_memory_opened_origin'
 - id: graph-scope-pick-narrows-nothing
   card: 'the picture is all four scopes at once, told apart by colour and by the per-scope counts; the screen offers no scope pick'
   code: 'the filter panel draws a chip per GraphScope (LOCAL first, picked); a pick sets GraphFilter.scope and asks again, but loadGraphData sends scope = null, so the picture is the same four scopes whatever is picked'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/GraphMemoryScreen.kt
   open_while: 'GraphScope\.entries\.forEach \{ scope ->'
 - id: graph-refresh-off-no-reason
   card: 'Refresh is off while the read is out, and says why (mobile.common_loading, L5)'
   code: 'the IconButton is disabled on isLoading and draws no reason, and it carries no tag'
+  issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/GraphMemoryScreen.kt
   open_while: 'IconButton\(onClick = onRefresh, enabled = !state\.isLoading\)'
 - id: graph-own-bar-in-shell
   card: 'inside the shell the shell''s header names the screen and holds the one back arrow (CSD-149 section 2.1, 1); the screen''s own bar holds only the graph''s controls and the switch to the list'
   code: 'GraphMemoryScreen draws its own bar with a back arrow (common_back) and the title Memory Graph (graph_title), not through ScreenTopBar, so inside the shell there are two back arrows to Memory and two titles'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/GraphMemoryScreen.kt
   open_while: 'IconButton\(onClick = onNavigateBack\) \{\s*\n\s*Icon\(\s*\n\s*imageVector = CIRISIcons\.arrowBack'
 - id: graph-list-button-says-graph
   card: 'the switch to the list (switch_list) is labelled as the list'
   code: 'the list icon''s contentDescription is graph_title (Memory Graph), so a screen reader reads the button that leaves the graph as the graph'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/GraphMemoryScreen.kt
   open_while: 'imageVector = CIRISIcons\.log,\s*\n\s*contentDescription = localizedString\("graph_title"\)'
 - id: graph-settle-drawn-off-force
   card: 'play and pause (settle) are drawn only in the force-directed layout, the one that settles'
   code: 'the play/pause IconButton is drawn in every layout; outside force-directed a press of play does nothing (startSimulation returns when the layout is not FORCE), and the cylinder, the layout picked at first, is one of those'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/GraphMemoryScreen.kt
   open_while: '// Play/pause simulation\n\s*IconButton\('
 ```

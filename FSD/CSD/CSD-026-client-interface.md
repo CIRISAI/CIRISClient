@@ -255,51 +255,61 @@ overclaims; and back always goes to Settings.
 - id: tunes-what-is-not-drawn
   card: 'the page asks whether the AI assistant''s chat draws the cell on this device (read `drawn`: the live background is on, the device passes the probe, the classic view is not forced) and, where it does not, says that nothing here changes what is drawn (txt_client_interface_no_effect)'
   code: 'the screen reads none of the three. On a phone the probe turns down (CellVizCapability.android.kt, .ios.kt: a 32-bit Android, or too little memory), with Force classic view on, or with the live background off, InteractScreen draws LiveGraphBackground, which takes no CellVizConfig, or nothing, and every control here moves a number that changes nothing seen'
+  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VizSettingsScreen.kt
   open_until: 'txt_client_interface_no_effect'
 - id: reset-in-one-tap
   card: 'Reset to defaults asks first (sheet_client_interface_reset): every kept value is removed and what was set is kept nowhere, so it is a write that signs no row and has no way back (L6)'
   code: 'viz_settings_reset calls resetCellVizConfig at once, from its onClick and from its test handler: one press, or a slip, erases every value set on this page with no question and no undo'
+  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VizSettingsScreen.kt
   open_while: 'testableClickable\("viz_settings_reset"\) \{ viewModel\.resetCellVizConfig\(\) \}'
 - id: reset-outcome-not-said
   card: 'a reset says its outcome as a save does: when every kept value was removed the line that says a change did not save goes, and when one could not be removed that line is drawn (unsaved)'
   code: 'resetCellVizConfig calls CellVizConfigStore.clear as a bare statement, and clear ignores the Result of each delete (CellVizConfigStore.kt): a value this device could not remove is said nowhere, the page draws the default, and the old value is back at the next start. Neither path touches cellVizSaveError, so a line left by an earlier save outlives the reset that made it untrue'
+  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SettingsViewModel.kt
   open_while: '^\s*CellVizConfigStore\.clear\(secureStorage\)\s*$'
 - id: step-at-bound-no-reason
   card: 'a step that cannot go further is drawn disabled and says why, that the value is at the end of its range (L5)'
   code: 'StepperButton dims itself at the end of the range (enabled = value > min, value < max) and draws no reason. It does not pass enabled to testableClickable, so the dimmed step stays clickable and is announced as enabled: a press does nothing, and /click answers as if it pressed (TestAutomation.kt, testableClickable). The bundle has no sentence for the reason (section 6, item 7), and the model does not follow the values, so it draws each step enabled'
+  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VizSettingsScreen.kt
   open_while: 'private fun StepperButton\(\s*tag: String,\s*label: String,\s*enabled: Boolean,\s*onClick: \(\) -> Unit,\s*\)'
 - id: paired-range-drawn-wide
   card: 'a control''s range is the range its value can take: Max openings starts at Min openings, Opening stable max at Opening stable min, Opening max width at Opening min width'
   code: 'the three are drawn from a fixed bottom (min = 0, 0.2f and 1f) while CellVizConfig.sanitized raises each to its partner, so a press of Max openings - at Min openings, or a drag of either other maximum below its minimum, writes every kept value and leaves the value where it was, with nothing said; the printed range (0..8 for Max openings) says otherwise'
+  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VizSettingsScreen.kt
   open_while: 'value = config\.maxOpenings,\s*\n\s*min = 0,|value = config\.openingStableMaxSec,\s*\n\s*min = 0\.2f,|value = config\.openingMaxWidthDeg,\s*\n\s*min = 1f,'
 - id: saves-race
   card: 'what the page draws after the last move is what this device keeps, and what the next start draws'
   code: 'each move of a slider launches its own save of all thirty keys (updateCellVizConfig, viewModelScope.launch) and nothing orders them. On Android each key is written on the IO pool (SecureStorage.android.kt, withContext(Dispatchers.IO)), so the saves of two moves can interleave key by key and an earlier position can be the one kept; the save line then says what the last save to finish found. Read in source, not observed'
+  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SettingsViewModel.kt
   open_while: 'viewModelScope\.launch \{\s*\n\s*try \{\s*\n\s*val failed = CellVizConfigStore\.save\(secureStorage, sanitized\)'
 - id: save-line-english
   card: 'the line that says a change did not save is in the person''s language whole, and counts what this page offers'
   code: 'its {what} is English written in the view model: n of 30 settings (CellVizConfigStore.ALL_KEYS, which counts the seven values the page does not offer), or an exception''s message, or unknown error'
+  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SettingsViewModel.kt
   open_while: '_cellVizSaveError\.value = "\$\{failed\.size\} of |_cellVizSaveError\.value = e\.message \?: "unknown error"'
 - id: labels-english
   card: 'every word the page draws is a bundle string, in the person''s language'
   code: 'only the title, the locality line and the save line are; the header (Cell visualization tuning and its paragraph), the five group titles, the 23 control names, their units and Reset to defaults are English written in VizSettingsScreen.kt, in an app that keeps 29 bundles at parity'
+  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VizSettingsScreen.kt
   open_while: 'label = "[A-Z]|SectionCard\(title = "|Text\("Reset to defaults"\)|text = "Cell visualization tuning"'
 - id: locality-overclaims
   card: 'the line under the header is true of every value on the page: nothing here leaves this device, or the line says what does (section 6, question 3)'
   code: 'mobile.viz_settings_locality_note says nothing here is sent anywhere or seen by anyone else, while the memory window is sent as the hours of the timeline read the cell makes to the node this app is set to (CellVisualization.kt, getGraphData)'
+  issue: 'CIRISClient#703'
   where: client/shared/src/desktopMain/resources/localization/en.json
   open_while: 'Nothing here is sent anywhere or seen by anyone else'
 - id: back-lands-on-settings
   card: 'back, from the shell''s arrow and from the system back alike, returns to the page the person opened this one from (exit:): Me › Preferences, or Settings from its Visualization card'
   code: 'both back maps in CIRISApp.kt send Screen.VizSettings to Screen.Settings, the shell''s before its own rule is asked (destinationsBack, ShellDestination.kt: a card goes back to the page that opened it), so from Me › Preferences › Interface back lands on the AI assistant''s settings, a page the person did not come from, and the Preferences list is skipped'
+  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'Screen\.VizSettings -> Screen\.Settings'
 ```

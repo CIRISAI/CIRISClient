@@ -1154,176 +1154,216 @@ entry in the same commit.
 - id: list-state-not-said
   card: 'the list''s block says its state in a tag of its own (state_adapters_list, with __idle, __loading, __error, __refused, __not_on_this_node, __empty and __populated)'
   code: 'no tag says the state: adapters_list is the scroll column, drawn whenever rows are held, while a re-read is out and after one failed too, and a failed read is two tags (adapters_error, adapters_refresh_error) by whether rows are held'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
   open_until: '"state_adapters_list"'
 - id: refresh-keeps-rows
   card: 'while a read of the list is out the block is loading (state_adapters_list__loading), whatever an earlier read listed: the model''s `ask` drops the old answer first (CSD/5 L3)'
   code: 'adaptersBody() puts held rows before isLoading, so while Refresh''s read is out the rows stay drawn and pressable and only the disabled Refresh says a read is out; adapters_loading is drawn only while no rows are held. Keeping the rows is the better screen; the model cannot say so, as for the timed read (poll-keeps-answer)'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
   open_while: 'adapterCount > 0 -> AdaptersBody\.LIST\s*\n\s*isLoading -> AdaptersBody\.LOADING'
   blocked_on: 'CIRISConstitution: a read that keeps its answer cannot be written in CSD/5 yet'
 - id: failed-reread-keeps-rows
   card: 'a read of the list that failed is the error block (state_adapters_list__error) and draws no rows: the model''s failed read holds no answer'
   code: 'fetchAdaptersInternal keeps the rows when a read fails, so with rows held a failed read, timed or pressed, leaves them drawn and pressable under a ReadFailureBlock line (adapters_refresh_error, adapters_refresh_not_on_this_node). The code is right for a timed read; the model cannot say so (as poll-keeps-answer)'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
   open_while: 'tagPrefix = "adapters_refresh"'
   blocked_on: 'CIRISConstitution: a read that keeps its answer cannot be written in CSD/5 yet'
 - id: poll-keeps-answer
   card: 'the 10 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the rows go and the block is loading on every timed read'
   code: 'startPolling asks every POLL_INTERVAL_MS (10 s) through fetchAdaptersInternal, which sets no loading, so the last rows, or the last failure, stay drawn while the read is out and Refresh stays on; the answer replaces them. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005, CSD-016 and CSD-084 have it)'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: 'pace\.pause\(POLL_INTERVAL_MS\)\s*\n\s*try \{\s*\n\s*fetchAdaptersInternal\(\)'
   blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
 - id: owners-stop-drawn-as-failed
   card: 'the owner''s stop is the list''s `refused`, a 423 whose detail.kind says so, drawn with notice.stop.text (state_adapters_list__refused); on the detail and the catalog it is their `refused`, and on a write its decline'
   code: 'listAdapters throws RuntimeException("API error: HTTP <status>") for every status that is not a success, and ReadFailure.of reads that as Failed unless it says 404: a 423 draws "Couldn''t read this". getAdapterDetails, getLoadableAdapters and the wizard''s calls throw a sentence with the status the same way, and the connectors read a 423 as Failed (gap connector-answers-misread)'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: '(?s)override suspend fun listAdapters\(\): AdaptersListData \{.{0,900}?throw RuntimeException\("API error: HTTP \$\{response\.status\}"\)'
 - id: header-drawn-unread
   card: 'the header''s count (stat_adapters_count) is drawn only from a list that was read, and is an em dash before that and after a read that failed (L4); whether the read worked is the list''s block, and the header has no word of its own for it'
   code: 'AdapterStatusHeader draws "<n> adapters" from the held rows, so "0 adapters" before the first answer and the old count after a failed read, and "Connected" or "Disconnected" from isConnected, which starts false, so "Disconnected" is drawn before anything was asked; neither is tagged'
+  issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
   open_while: 'text = "\$adapterCount \$\{localizedString\("mobile\.nav_adapters"\)\.lowercase\(\)\}"'
 - id: detail-failure-drawn-as-none
   card: 'the open row''s detail is a block of its own (state_adapters_detail): loading while it is out, error when it failed, refused while the owner''s stop stands, gone for an adapter that left; "None" under services or tools only when the detail was read and named none (L3)'
   code: 'fetchAdapterDetails catches every failure and only logs it, so the open row draws "None" under Services and Tools, as if the AI assistant had named none, while the read is out and after it failed, refused or found the adapter gone; it is asked again only when the row is closed and opened'
+  issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: '// Don''t throw - just log and leave details unavailable'
 - id: detail-kept-after-reload
   card: 'a reload the AI assistant made lets the held detail go (`drop: [detail]`), so the next open of the row asks again'
   code: 'toggleExpanded asks only while no detail is held for the adapter, and reloadAdapter leaves the held detail as it is: after a reload the open row keeps the services, tools and counts read before it'
+  issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: '(?s)fun reloadAdapter\(adapterId: String\) \{(?:(?!_adapterDetails|fetchAdapterDetails)(?!\n    \}\n).)*\n    \}\n'
 - id: act-outcomes-not-drawn
   card: 'what the last reload or removal came to is one line on the page (txt_adapters_reload_declined, txt_adapters_reload_unknown, txt_adapters_remove_declined, txt_adapters_remove_unknown), in the person''s language, until the next reload, removal or refresh'
   code: 'reloadAdapter and removeAdapter put the outcome in statusMessage, which CIRISApp only logs ("[Screen.Adapters] Status: ...") and AdaptersScreen never receives: a reload or a removal the AI assistant declined, or that got no answer, looks like nothing happened. The texts it holds also carry the agent''s English sentence ("Failed to reload adapter: {error}")'
+  issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
   open_until: '(?s)\A(?=.*txt_adapters_reload_declined)(?=.*txt_adapters_reload_unknown)(?=.*txt_adapters_remove_declined)(?=.*txt_adapters_remove_unknown)'
 - id: act-failure-not-reread
   card: 'a reload or a removal reads the list again whatever its outcome: applied, declined or unknown'
   code: 'reloadAdapter and removeAdapter read the list again only after an answer that parsed; a refused status (400, 403, 404, 423), a 5xx or no answer throws, and the catch reads nothing, so the list keeps what it showed before the press'
+  issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: '(?s)fun (?:reload|remove)Adapter\(adapterId: String\) \{(?:(?!\n    \}\n).)*?// Refresh the list\s*\n\s*fetchAdaptersInternal\(\)\s*\n\s*\} catch \(e: Exception\) \{(?:(?!fetchAdaptersInternal)(?!\n    \}\n).)*\n    \}\n'
 - id: refresh-off-without-reason
   card: 'Refresh is off while a read of the list is out, and the sentence that says why is drawn with it (mobile.state_loading, L5)'
   code: 'the IconButton is enabled = !isLoading and draws only its icon; isLoading is also true while a reload or a removal is out (CIRISApp.kt), which no sentence says either'
+  issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
   open_until: 'mobile\.state_loading'
 - id: test-off-without-reason
   card: 'a connector''s Test is off while its test is out, and the sentence that says why is drawn with it (mobile.setup_testing, L5)'
   code: 'the Test button is enabled = !testing, and while the test is out the row draws a glyph with no words where the result goes'
+  issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdapterConnectorsSection.kt
   open_until: 'mobile\.setup_testing'
 - id: rows-keyed-by-type
   card: 'one row per adapter, tagged by the adapter (row_adapters_adapter.<adapter>), so two adapters of one type are two rows a flow can tell apart'
   code: 'the row and every control on it are tagged by the adapter''s type (adapters_row_${adapter.type.lowercase()}, btn_adapter_reload_$key and the rest): two adapters of one type draw the same tags'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
   open_while: '"adapters_row_\$\{adapter\.type\.lowercase\(\)\}"'
 - id: row-words-in-code
   card: 'every word on a row is a string of the bundle, in the person''s language'
   code: 'the row writes "Re-auth needed", "<n> msgs" and "<n> errors" in English in the Kotlin'
+  issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
   open_while: '"Re-auth needed"|\} msgs"|\} errors"'
 - id: row-lines-untagged
   card: 'the row''s state chip (chip_adapters_adapter_state), the banner that says it needs signing in again (txt_adapters_reauth_needed), the open row''s "None" lines (txt_adapters_services_none, txt_adapters_tools_none) and the add menu (card_adapters_add_menu) carry their tags'
   code: 'each is drawn and none is tagged, so a flow cannot tell which state a row is in, or that the menu is open'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
   open_until: '(?s)\A(?=.*chip_adapters_adapter_state)(?=.*txt_adapters_reauth_needed)(?=.*txt_adapters_services_none)(?=.*txt_adapters_tools_none)(?=.*card_adapters_add_menu)'
 - id: connector-answers-misread
   card: 'the owner''s stop (a 423 with detail.kind) is the connectors read''s `refused`, and a test''s or a removal''s decline; a test''s or a removal''s 404 "Connector <id> not found" is its decline (the connector left the list)'
   code: 'agentReadOf reads every 404 as NotOnThisNode and every status but 2xx and 403 as Failed: a 423 draws "Couldn''t read this" on the section or under the row, and a test or a removal of a connector that left draws "This isn''t available here"'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/AgentRead.kt
   open_while: 'status == 404 -> AgentRead\.Failed\(ReadFailure\.NotOnThisNode\("HTTP 404"\)\)|\A(?!(?s:.*)\b423\b)'
 - id: connector-removal-words
   card: 'a removal the AI assistant declined is one line under the row, saying it was not removed (txt_adapters_connector_remove_declined)'
   code: 'a 403 on a removal draws adapters.connectors_admin_only, "Only this AI assistant''s administrators can see its connectors.", which is about seeing them and does not say the connector is still there'
+  issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdapterConnectorsSection.kt
   open_while: 'AgentRead\.AdminOnly -> Text\(localizedString\("adapters\.connectors_admin_only"\)'
 - id: connectors-reread-on-reentry
   card: 'the connectors section asks for the list once, when it is first drawn, and again after a test or a removal'
   code: 'CIRISApp asks in a LaunchedEffect(Unit) inside the section, so it asks again each time the section enters composition: each time the list''s body changes between the rows, the empty card and the error card (three call sites), and each time the section scrolls back into the list; each ask draws the loading block first'
+  issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'LaunchedEffect\(Unit\) \{ connectorsVm\.load\(\) \}'
 - id: connectors-tags-not-drawn
   card: 'the connectors block says its state (state_adapters_connectors), a test in flight is a line of its own (txt_adapters_testing), and a removal that did not happen is a line in the person''s language (txt_adapters_connector_remove_declined, txt_adapters_connector_remove_unknown)'
   code: 'no tag says the block''s state; a test in flight is a glyph under the result''s tag; a removal that did not happen is the admin-only line or a ReadFailureBlock under adapters_connector_remove_<i>, which shows the failure''s English detail'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdapterConnectorsSection.kt
   open_until: '(?s)\A(?=.*"state_adapters_connectors")(?=.*txt_adapters_testing)(?=.*txt_adapters_connector_remove_declined)(?=.*txt_adapters_connector_remove_unknown)'
 - id: types-pending-not-drawn
   card: '"Add adapter" opens the wizard at once, and its catalog block is loading while the types are asked (state_adapters_types__loading)'
   code: 'addAdapter opens the dialog only after the types answered (_showWizardDialog is set after getLoadableAdapters returns): while the read is out the menu has closed and nothing is drawn, and + and Add adapter can be pressed again, asking a second time'
+  issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: '_loadableAdapters\.value = adapters\s*\n\s*_showWizardDialog\.value = true'
 - id: types-failure-words
   card: 'the catalog block says what its read came to: error, refused (the owner''s stop, or admin-only), not_on_this_node, empty, in the person''s language'
   code: 'every failure of the types read is one English sentence with the status in it, "Failed to load adapters: Failed to fetch loadable adapters: <status>", drawn alone in the dialog; a 403 for a caller below ADMIN reads the same'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: '"Failed to load adapters: \$\{e\.message\}"'
 - id: wizard-errors-in-code
   card: 'what a wizard call came to is one line in the person''s language: declined (txt_adapters_wizard_declined) or unknown (txt_adapters_wizard_unknown)'
   code: 'the view model writes its own English around the exception''s message ("Failed to start wizard: ...", "Failed to start re-authentication: ...", "Failed to select item: ...", "Failed to submit URL: ...", "Failed to submit step: ...", "Failed to get OAuth URL from server: ...", "OAuth initiation failed: ...", "OAuth authentication timed out. Please try again.") and the dialog draws it as it is; a decline and no answer read alike'
+  issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: '"Failed to start wizard: \$\{e\.message\}"|"Failed to start re-authentication: \$\{e\.message\}"|"Failed to submit step: \$\{e\.message\}"|"OAuth authentication timed out\. Please try again\."'
 - id: step-refusal-not-drawn
   card: 'a step the AI assistant did not take (a 200 with success false and its error: "Session not found", "Session expired", a field it would not accept) is the wizard''s declined line, and the session stays where it was'
   code: 'handleStepResult never reads the step''s success or error: it reads the session again and draws whatever step it is on, so a step the AI assistant refused looks like a press that did nothing'
+  issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_until: 'result\.error\b'
 - id: complete-failure-cleared
   card: 'a `complete` the AI assistant declined (success false, "Configuration validation or application failed") or that got no answer keeps the wizard open with its line (wizard_error declined or unknown), and the list is read again'
   code: 'the client reads complete''s success only to log it and then closes the wizard; when complete throws, it sets "Failed to apply configuration: ..." and calls closeWizard, which clears it at once. Either way the wizard closes as if the adapter were added'
+  issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: '(?s)val completeResult = apiClient\.completeAdapterConfiguration\((?:session|updatedSession)\.sessionId\)\s*\n\s*logInfo\(method, "Config applied: success=\$\{completeResult\.success\}, message=\$\{completeResult\.message\}"\)\s*\n\s*\} catch|_wizardError\.value = "Failed to apply configuration: \$\{e\.message\}"\s*\}\s*closeWizard\(\)'
 - id: select-options-failure-spins
   card: 'a select step is drawn with its options (at = select); options that do not come are the wizard''s unknown line, and a step that offers none says so'
   code: 'fetchSelectOptionsInternal only logs a failure, and keeps an empty answer as no options; with no options the step draws a spinner for ever and its Next is off with no sentence, and the person can only go back or close'
+  issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: '\} catch \(e: Exception\) \{\s*\n\s*logError\(method, "Failed to fetch select options: \$\{e\.message\}"\)\s*\n\s*\}|logInfo\(method, "No select options returned"\)\s*\n\s*\}'
 - id: edit-config-opens-nothing
   card: 'Edit on an open row opens the wizard on that adapter''s session at once (edit_config: dialog = wizard)'
   code: 'editAdapterConfig only calls startWizard, which never sets _showWizardDialog: an Edit that starts draws nothing, and the next "Add adapter" opens the wizard on that session in place of the catalog (the dialog draws a held session first); only an Edit that fails is seen, through its error'
+  issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: '(?s)\A(?=.*fun editAdapterConfig\(adapterType: String\) \{\s*val method = "editAdapterConfig"\s*logInfo\([^\n]*\)\s*// Re-use existing wizard flow\s*startWizard\(adapterType\)\s*\})(?=.*fun startWizard\(adapterType: String\) \{(?:(?!_showWizardDialog)(?!\n    \}\n).)*\n    \}\n)'
 - id: back-does-not-stop-sign-in
   card: 'while a sign-in is out the wizard offers its Stop and nothing else (stop_sign_in ends the wait and closes the wizard); Back and X are drawn only when no sign-in is out'
   code: 'Back stays drawn while the sign-in waits, and wizardBack only clears the session and the error: it does not cancel the poll, which runs on for up to two minutes and then sets "OAuth authentication timed out", drawn over the catalog long after the person went back (the dialog stays open after Back; only closeWizard cancels the poll)'
+  issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: '(?s)fun wizardBack\(\) \{(?:(?!oauthPollJob)(?!\n    \}\n).)*\n    \}\n'
 - id: back-keeps-held-types
   card: 'Back in a session returns to the catalog and asks for the types again (wizard_back drops types; types_entry asks)'
   code: 'wizardBack keeps the types held from the last ask and asks nothing: back from a session opened from the catalog draws the old catalog, and back from a session opened from a row (Re-authenticate), where no types are held, draws "Unable to load adapter types" with only the X'
+  issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: '(?s)fun wizardBack\(\) \{(?:(?!_loadableAdapters)(?!\n    \}\n).)*\n    \}\n'
 - id: sign-in-completes-without-press
   card: 'a sign-in that moves the session past its last step applies nothing by itself: the wizard says the sign-in is done (txt_adapters_signed_in) and Apply sends complete (finish, btn_adapters_finish)'
   code: 'onOAuthStepAdvanced sends complete as soon as the poll sees the session past its last step, with no press, and closes the wizard; Apply after a sign-in is not built'
+  issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: '(?s)private suspend fun onOAuthStepAdvanced\(.{0,900}?completeAdapterConfiguration\(updatedSession\.sessionId\)'
 - id: device-auth-drawn-as-oauth
   card: 'a device_auth step (at = device_auth) is a sign-in by a code: Sign in sends the step with the device''s address (portal_url), draws the user_code and the verification address the AI assistant answers (txt_adapters_user_code) while it waits, and sends the step again with poll true until the AI assistant says complete'
   code: 'the dialog draws device_auth as the browser sign-in (OAuthStepContent); initiateOAuthStep sends only callback_base_url, and executeConfigurationStep reads only data.oauth_url, so the AI assistant''s answer is drawn as "Failed to get OAuth URL from server": with no portal_url sent it is success false "No portal_url provided" (adapter_configuration/service.py:599-605), and were one sent it would be verification_uri and user_code (:614-628), with no oauth_url"; the code is never drawn, and the poll reads the session, never sending the step with poll true, which is the only call that moves a device_auth step on (:561-596)'
+  issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AdapterWizardDialog.kt
   open_while: '"oauth", "device_auth" -> \{\s*\n\s*// OAuth / device auth step\s*\n\s*OAuthStepContent\('
 - id: type-press-one-tag
   card: 'a type with a configuration wizard and one that loads as it is are two presses with two tags (btn_adapters_pick_setup.<type>, btn_adapters_pick_load.<type>)'
   code: 'both are one card tagged item_adapter_type_<type>, which starts a session or loads the adapter by requires_configuration; a flow cannot tell from the tag which it presses'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AdapterWizardDialog.kt
   open_until: 'btn_adapters_pick_load'
 - id: wizard-tags-not-drawn
   card: 'the wizard (card_adapters_wizard), its catalog block (state_adapters_types), its outcome lines, the step texts (txt_adapters_nothing_found, txt_adapters_waiting, txt_adapters_options, txt_adapters_collected, txt_adapters_signed_in) and the presses Retry scan, Stop and Apply after a sign-in (btn_adapters_rescan, btn_adapters_stop_sign_in, btn_adapters_finish) carry their tags'
   code: 'the dialog, the catalog''s states, the error line, the step texts and "Retry scan" are untagged; Stop is the frame''s X (btn_wizard_dismiss); Apply after a sign-in is not built (gap sign-in-completes-without-press)'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AdapterWizardDialog.kt
   open_until: '(?s)\A(?=.*card_adapters_wizard)(?=.*"state_adapters_types")(?=.*txt_adapters_wizard_declined)(?=.*txt_adapters_wizard_unknown)(?=.*txt_adapters_nothing_found)(?=.*txt_adapters_waiting)(?=.*txt_adapters_options)(?=.*txt_adapters_collected)(?=.*txt_adapters_signed_in)(?=.*btn_adapters_rescan)(?=.*btn_adapters_stop_sign_in)(?=.*btn_adapters_finish)'
 - id: wizard-off-without-reason
   card: 'Connect under a discovery step''s address, and an input step''s Next or Complete, are off until something is typed, and the sentence that says why is drawn with each (L5; the draft fence in §2.1)'
   code: 'Connect is enabled = manualUrl.isNotBlank() && !isLoading and the input step''s button is off until every required field is filled, each with no sentence; the bundle has no string for either'
+  issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AdapterWizardDialog.kt
   open_until: '(?s)\A(?=.*mobile\.adapter_url_reason)(?=.*mobile\.adapter_step_required_reason)'
 - id: back-never-drawn
   card: 'the screen draws no back arrow of its own; the shell''s arrow leaves it'
   code: 'AdaptersScreen passes a back IconButton tagged btn_adapters_back as navigationIcon, which ScreenTopBar drops inside the shell, and the shell wraps this screen: the button is never drawn'
+  issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
   open_while: 'testableClickable\("btn_adapters_back"\)'
+- id: wizard-submit-runs-while-greyed
+  card: 'a step of the adapter wizard is sent once, and only when its required fields are filled'
+  code: 'only the button gets `enabled`, so its test modifier''s own press stays on: the keyboard, a mouse on the control''s rim and the test server''s /click run it while it is greyed (a touch does not). The wizard''s five send buttons (btn_wizard_confirm, btn_wizard_next, btn_wizard_complete, btn_submit_manual_url, btn_oauth_sign_in) then send the step again or too early; AdaptersViewModel.submitWizardStep has no guard'
+  issue: 'CIRISClient#629'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AdapterWizardDialog.kt
+  open_while: 'testableClickable\("btn_wizard_confirm"\) \{'
 ```
 
 ## 3. Contracts (who)

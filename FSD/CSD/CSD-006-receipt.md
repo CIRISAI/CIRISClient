@@ -187,16 +187,19 @@ acts:
 - id: local-sentence-drawn-as-sent
   card: 'a fact is sent by the node, fixed by a rule the sheet names, or not sent, and the sheet says which. A sentence this client writes is none of those and is not drawn as a value the node sent'
   code: 'contactReceipt draws `mobile.receipt_contact_local` ("A contact kept on this device only. Nothing was signed.") as `Fact.Wire`, so the sheet presents the client''s own sentence as a value the node sent, and `wireFacts` counts it'
+  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/PeopleSupport.kt
   open_while: 'Fact\.Wire\(localDimension\)'
 - id: local-sentence-on-unread-edition
   card: 'an edition that was never read is not taken for a 0.6 node: the sentence is said only when the node answered edition 2'
   code: 'contactReceipt draws the sentence on any edition other than 1, `NodeEdition.UNKNOWN` included (the conformance read not made yet, or not answered), so on a 0.5 node, where a contact is a signed consent grant, a grant-less row can say "Nothing was signed."'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/PeopleSupport.kt
   open_while: 'else if \(localDimension\.isNotBlank\(\)\)'
 - id: notes-zero-not-sent
   card: 'a member the node did not send reads "This was not provided.": GET /v1/contacts sends no notes, so a contact''s notes row says they were not provided'
   code: '`Receipt.notes` defaults to an empty list and contactReceipt sets none, so every contact''s sheet says "Nobody has left a note." (`mobile.receipt_notes_none`), a zero the node never sent'
+  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/primitives/Receipt.kt
   open_while: 'val notes: List<ReceiptNote> = emptyList\(\)'
 ```

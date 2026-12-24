@@ -14,38 +14,45 @@ owner: CIRISClient
 - id: custody-tier
   card: 'custody is hardware_class + pq_custody: removable_offline + a DER chain, inside the self-signed key:record'
   code: 'the provisioning screen reads custody_tier (portable_2fa) from a separate custody attestation; it is offered to edition-1 nodes only (AccordEditionGate)'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ProvisionAccordHolderViewModel.kt
   open_while: 'custody_tier'
   blocked_on: 'O1'
 - id: holder-registration
   card: 'there is no registration: a holder is seated only by a bundle that names its record'
   code: 'the client still has POST /v1/accord/holder, used for edition-1 nodes only'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'v1/accord/holder\b'
 - id: provision-no-confirm
   card: 'the call signs the holder''s own key record, whose CC cell (key:record attest) is confirmed, so Provision opens a confirm sheet that states the key id and the USB folder, and the sheet''s confirm sends (§2.3; provisional while the cell''s undo is gap)'
   code: 'btn_provision_holder_submit calls viewModel.provision() at the press; no sheet stands in front of it'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ProvisionAccordHolderScreen.kt
   open_while: 'onClick = \{ viewModel\.provision\(\) \}'
   decides: 'whether the YubiKey touch is itself the confirm (confirm: step): Eric / CIRISConstitution'
 - id: provision-outcome-by-text
   card: 'a refusal is drawn as the node''s answer; a call that got no answer (a timeout, a 5xx, no connection) is drawn as not known, apart from a refusal, and the token is read again'
   code: 'every exception, a timeout included, goes through plainLanguageError, which picks the sentence by matching substrings of the message (no reason id: the 0.5.x node sends `{error}` with none), into the one provision_holder_error line; nothing is read again'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ProvisionAccordHolderViewModel.kt
   open_while: 'private fun plainLanguageError\(msg: String\)'
 - id: submit-disabled-no-reason
   card: 'a disabled Provision says which step is missing (the acknowledgement, the key id or the USB folder)'
   code: 'the button greys out and draws no reason; the three sentences (mobile.provision_holder_err_ack, _err_key_id, _err_usb) are drawn only by provision(), which the disabled button never calls'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ProvisionAccordHolderScreen.kt
   open_while: 'val canProvision = fipsAck && keyId\.isNotBlank\(\) && usbPath\.isNotBlank\(\) && !busy'
 - id: fips-toggle-while-busy
   card: 'the step-1 acknowledgement cannot be changed while the call is running'
   code: 'the Checkbox has enabled = !busy, but its Row''s testableClickable is a clickable with no enabled, so a tap on the row toggles the acknowledgement during the call'
+  issue: 'CIRISClient#629'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ProvisionAccordHolderScreen.kt
   open_while: 'testableClickable\("chk_provision_holder_fips"\) \{'
 - id: token-banner-english
   card: 'the token banner on this screen says its state, the tries left and Re-check in the person''s language, from the locale bundle'
   code: 'YubiKeyStatusBanner (CSD-069''s file, drawn here too) writes English literals: "CHECKING YUBIKEY…", "NO YUBIKEY DETECTED", "YUBI DETECTED — FIPS COMPLIANT — …", "PIN tries: … PUK tries: …", "⚠ STALE HOST LIBRARY — UPGRADE REQUIRED" and the "Re-check" label; only its two failure lines are localized'
+  issue: 'CIRISClient#721'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordCeremonyScreen.kt
   open_while: '"NO YUBIKEY DETECTED"'
 ```
@@ -399,6 +406,8 @@ defs:
 
 ```yaml csd:view
 kotlin:
+  # The YubiKey banner with its Re-check is drawn by this file and shared (YubiKeyStatusBanner).
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordCeremonyScreen.kt
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ProvisionAccordHolderScreen.kt
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
 instances:
@@ -463,7 +472,7 @@ acts:
   - {id: back, present: "edition = one", effect: [{leave: true}], was: btn_provision_holder_back}
   - {id: edition_back, present: "edition = other", effect: [{leave: true}], was: btn_accord_edition_back}
   # Asked on entry (LaunchedEffect) and again from the banner's Re-check.
-  - {id: recheck, present: form, effect: [{ask: yubikey}]}
+  - {id: recheck, present: form, effect: [{ask: yubikey}], was: btn_yubikey_recheck}
   # Browse opens the platform folder chooser, which fills the USB path field (see above).
   - {id: usb_browse, present: form, enabled: idle_call, reason: mobile.provision_holder_busy, effect: [], was: btn_provision_holder_usb_browse}
   # Provision: offered once the three gates hold and no call is running. The reason is the first gate's

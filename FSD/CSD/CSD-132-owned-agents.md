@@ -410,41 +410,49 @@ pattern stops holding, so closing a gap means deleting its entry in the same com
 - id: announce-unconfirmed
   card: 'Make known to the federation signs an owner binding at federation from the person''s own list, which widens, so it is sent only from a ConfirmSheet''s confirm (`announce_sheet`, section 2.1; CC''s ownership authorize cell, confirm if_widens)'
   code: 'the button calls IdentityManagementViewModel.announceNode at the press; there is no sheet'
+  issue: 'CIRISClient#682'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/OwnedAgentsScreen.kt
   open_while: 'onClick = \{ viewModel\.announceNode\(node\.keyId\) \}'
 - id: announce-no-answer
   card: 'an announce that got no answer may or may not have been signed: it is drawn as that, and the list is read again (`announce_unknown`, section 2.1)'
   code: 'announceNode draws it as a refusal with the exception''s text (owned_agents_announce_error) and reads nothing; the bundle has no sentence for it'
+  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/IdentityManagementViewModel.kt
   open_while: '_announceRefusal\.value = NodeRefusal\(null, e\.message, 0\)'
 - id: owned-agents-refusal-raw-id
   card: 'a refusal of Make known or of a name is drawn in the reader''s language, by its reason id (section 2.1), as CSD-037''s refusalText does'
   code: 'the announce refusal line and the dialog''s refusal draw the raw reason id (`self.announce_refused`), else the node''s English, else "HTTP <status>"'
+  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/OwnedAgentsScreen.kt
   open_while: 'it\.reasonId \?: it\.detail \?: "HTTP \$\{it\.statusCode\}"'
 - id: owned-agent-label-no-answer
   card: 'a name save that got no answer says the name may or may not be kept, and the list is read again (`label_unknown`, section 2.1)'
   code: 'saveLabel draws a save with no answer as a refusal with the exception''s text in the dialog and reads nothing; the bundle has no sentence for it'
+  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/IdentityManagementViewModel.kt
   open_while: '_labelRefusal\.value = NodeRefusal\(null, e\.message, 0\)'
 - id: owned-agent-label-save-reason-undrawn
   card: 'a Save with no name typed says why (`self.label_empty`, L5)'
   code: 'Save is greyed with no reason'
+  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/OwnedAgentsScreen.kt
   open_until: 'self\.label_empty'
 - id: owned-agent-rename-unconfirmed
   card: 'renaming a node that has a name is a device:label supersede, confirmed in the model until by_scope_change is a decidable arm (section 2.2)'
   code: 'Save sends a rename in one step, as it sends a first name'
+  issue: 'CIRISClient#728'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/OwnedAgentsScreen.kt
   open_while: 'onClick = \{ viewModel\.saveLabel\(name\.trim\(\)\) \}'
 - id: owned-agents-announce-busy-reason-undrawn
   card: 'while an announce is out, Make known to the federation is greyed and says why (`announce_open`, section 2.1, L5)'
   code: 'every Make known button is greyed while one announce is out (`announcing`) and nothing says why; the bundle has no sentence for an announce in flight'
+  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/OwnedAgentsScreen.kt
   open_while: 'enabled = announcing == null,'
 - id: owned-agent-release-pressable-while-working
   card: 'Release is greyed while a release is out and cannot be pressed then (`release`, section 2.2)'
   code: 'the button passes `enabled` but its testableClickable calls askRelease unguarded, so a driver can press it while a release is working, which replaces ReleaseState.Working with a new confirm'
+  issue: 'CIRISClient#629'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/OwnedAgentsScreen.kt
   open_while: 'testableClickable\("btn_owned_agent_release_\$\{node\.keyId\}"\) \{\s*viewModel\.askRelease\(node\.keyId\)'
 ```

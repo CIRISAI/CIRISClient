@@ -1013,69 +1013,82 @@ formal model (pinned in `packaging/model/`) and held to it by
 - id: counter-past-half-ceiling
   card: 'the model draws the byte counter under every draft that is not blank: a text is blank or filled in the model (CSD5.md section 6), so it cannot say "past half the ceiling"'
   code: 'the counter is drawn only when the draft is past half the ceiling (8,192 of 16,384 bytes), which is what csd:shows says of it; a short message draws none'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
   open_while: 'if \(draftBytes > MAX_MESSAGE_BYTES / 2\)'
 - id: start-sheet-no-way-back
   card: 'the sheet before the first open shows four facts, the last of them the way back: leaving the room, or withdrawing the invitation'
   code: 'the start sheet shows who can read it, what changes and who signs, and no way back'
+  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatsScreen.kt
   open_while: 'localizedString\("mobile\.chats_start_signs"\),\n +\),\n +\),\n +confirmLabel'
 - id: pair-decline-confirmed
   card: 'declining a pair-room invitation is a way out and takes one step (CC 4.5.13 reading, 2026-12-02)'
   code: 'People puts a ConfirmSheet (contacts_chat_decline) in front of declinePairInvite'
+  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
   open_while: 'onConfirm = \{ confirmDecline = null; viewModel\.declinePairInvite'
 - id: invite-refused-still-waiting
   card: '0.6: under a refused invitation the room is drawn as refused with the node''s reason, not as waiting'
   code: 'the reason is drawn in a notice above the room (state_chat_invite_not_sent) and the composer stays. A 0.6 opener''s answer has no state, so the room is open; were it `invited` with a refusal, the pair-waiting block (chat_pair_waiting) would be drawn under the notice, because the block is chosen without reading inviteNotSent'
+  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
   open_while: 'joining && refusalReasonId == null && refusalDetail == null ->'
 - id: invite-needs-introduction
   card: '0.6 until persist 62.0.3 person_rows (CIRISServer#921): the opener sends {key_id, introduction}, the introduction being the invitee''s GET /v1/self/device-rows; without it the node answers membership.invitee_has_no_binding_key, which the screen shows'
   code: 'StartChatRequest carries key_id only, and nothing reads /v1/self/device-rows'
+  issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/chat/UserChat.kt
   open_until: 'introduction'
   blocked_on: 'CIRISServer#921 (falls away at persist 62.0.3)'
 - id: pair-invite-matched-by-room-id
   card: '0.6: a pair invitation names the opener by chat_with (their PERSON key); proposer_key_id is their ROOM key. An invitation is matched to a contact by chat_with'
   code: 'People matches an invitation to the contact whose chat_community_id equals its group_id'
+  issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactsViewModel.kt
   open_while: 'byRoom\[invite\.groupId\]'
 - id: send-enabled-before-open
   card: 'Send is enabled only in an open room the node has answered for'
   code: 'canSend ignores the room; before the open answers, the press reaches send(), which returns without a word'
+  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
   open_while: 'val canSend = !sending && \(draft\.isNotBlank\(\) \|\| attached != null\) &&'
 - id: poll-keeps-answer
   card: 'the 5 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the transcript empties on every quiet read, and a failed one would draw the room''s error state'
   code: 'UserChatViewModel.poll keeps the transcript, never sets loading, and a failed or refused quiet read changes nothing on screen. The code is right for a timed read; the model cannot say so (CSD5 §6, raised with CIRISConstitution for CSD-094''s 3 s read)'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/UserChatViewModel.kt
   open_while: '\[poll\] quiet read'
 - id: reload-keeps-transcript
   card: 'while the room is asked again it is loading; the last transcript is not drawn as the answer (L3; the registry''s loading_known is the state for showing what was known)'
   code: 'chat_loading is drawn only when the timeline is empty; a re-read keeps the old rows drawn as chat_transcript'
+  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
   open_while: 'loading && timeline\.isEmpty\(\) ->'
 - id: pair-declined-and-left
   card: 'a pair room''s membership has every state of member.stage: an invitation can be declined, and a member can be removed or resign'
   code: 'PairPhase has open, invited, joining and awaiting; a declined invitation still draws Waiting for them to accept, and a departed member is not drawn'
+  issue: 'CIRISClient#740'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/chat/UserChat.kt
   open_until: 'STATE_DECLINED'
   model: 'member.stage.declined member.stage.removed member.stage.resigned'
 - id: tombstoned-message
   card: 'a message can be tombstoned by the trust-root quorum (row.standing)'
   code: 'CegChatMessage has live, superseded, withdrawn and recanted; a tombstoned row maps to live'
+  issue: 'CIRISClient#740'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/chat/UserChat.kt
   open_until: 'STATUS_TOMBSTONED'
   model: 'row.standing.tombstoned'
 - id: replace-unconfirmed
   card: 'Replace (a message''s edit) is confirmed in the model until `by_scope_change` is a decidable arm (CC cell; the owner, 2026-12-02: Replace stays confirmed until after the cut)'
   code: 'Replace puts the text in the composer and Send writes the supersede in one step, with no sheet'
+  issue: 'CIRISClient#728'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
   open_while: 'if \(canSend\) viewModel\.send\(\)'
 - id: inline-file-hidden-0-6
   card: '0.6: a message with a file shows the file, a reply shows what it answers, and a reaction is read (reactions: Eric decides whether they are drawn)'
   code: 'CegChatMessage reads file and reply_to and the file''s name and size are drawn with no tag; the reply''s target is not drawn, and there is no reaction member, so a reaction row is left out'
+  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/chat/UserChat.kt
   open_until: 'val reaction'
 ```

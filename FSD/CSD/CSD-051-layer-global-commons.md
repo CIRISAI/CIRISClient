@@ -305,46 +305,55 @@ in the same commit.
 - id: identity-state-untagged
   card: 'the identity block is in exactly one state and says which (state_layer_global_commons_identity, whose value is the state): idle, loading, error, unknown or populated'
   code: 'only a failed read is tagged (network_identity_error / network_identity_not_on_this_node, from ReadFailureBlock); before the read, while it is out and beside a key nothing says the state'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkScreen.kt
   open_until: 'state_layer_global_commons_identity'
 - id: loading-not-drawn
   card: 'while the identity read is out the block is loading (CSD/5 L3)'
   code: 'nothing is drawn for a read in flight: the key row shows the not-read dash, the same as before the read and as beside a failure, and no spinner or line says a read is out'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkScreen.kt
   open_while: 'val rendered: String = address\?\.takeIf \{ it\.isNotBlank\(\) \} \?: "—"'
 - id: key-answers-drawn-as-failed
   card: 'an answer whose signer_key_id is null (the node cannot read its key and no mesh runs, CIRISServer src/federation_surface.rs:130-139) is the block''s unknown state, and an answer with no peer counts (a caller that is not the node''s operator, :150-157) draws the key like any other, since the hub draws no count'
   code: 'FederationIdentity requires a non-null signer_key_id and both peer counts, so either answer fails to decode and the hub draws "Couldn''t read this" under the dash (the same defect CSD-031 records for Transport)'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/FederationIdentity.kt
   open_while: '(?s)val signerKeyId: String,.*val peerCountTotal: Int,'
 - id: not-reported-on-404
   card: 'GET /v1/federation/identity is the node''s and always served (CIRISServer src/federation_surface.rs:112, compose.rs:1533), so a 404 is a read that failed, drawn as the error block'
   code: 'ReadFailure.of reads the 404 in "Federation identity fetch failed: 404 Not Found" as not on this node, and the hub draws mobile.state_not_on_this_node under the dash, "This isn''t available here. It belongs to an AI assistant, and this device runs without one.", which is false of a route the node serves itself'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkScreen.kt
   open_while: 'ReadFailureBlock\(it, tagPrefix = "network_identity", inline = true\)'
 - id: copy-without-key
   card: 'Copy is drawn only beside a key the node named'
   code: 'the copy button is drawn in every state and copies what the row shows, so before an answer, while one is out and after a failure it puts the not-read dash on the clipboard'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkScreen.kt
   open_while: 'AddressRow\(address = rendered, clipboard = clipboardManager\)'
 - id: federation-id-drawn-initializing
   card: 'with an AI assistant the Federation ID card is drawn only beside the aggregate read''s answer: the keys, or "Identity initializing…" for the assistant''s 503; a refusal (the owner''s stop, a 401, a 429) or a failure draws no card'
   code: 'the card is drawn whenever an AI assistant is attached, and a null aggregate is "Identity initializing…": before the ask, while it is out, on a 503 (any 503, so also the assistant''s "could not judge this session", CIRISAgent dependencies/auth.py:363, :381, :440, which is a failure and not the identity initializing), and on every refusal and failure, which loadFederationIdentity swallows (runCatching) and which also leave the previous aggregate standing'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkScreen.kt
   open_while: '^\s*if \(hasAgent\) FederationIdCard\(federationId = federationId\)$'
 - id: answer-outlives-visit
   card: 'each time the hub opens it has asked nothing yet: no key and no aggregate is drawn as this visit''s until this visit''s reads answer'
   code: 'the view model is the app''s (CIRISApp.kt, `viewModel { NetworkViewModel(apiClient) }`) and shared with NetworkOpsScreen (CSD-036), so the hub opening again, or after Network ops read the key, draws the last key, the last failure block and the last aggregate as the answer until this visit''s reads land'
+  issue: 'CIRISClient#701'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'val networkViewModel: NetworkViewModel = viewModel \{\s*NetworkViewModel\(apiClient\)'
 - id: aggregate-asked-before-probe
   card: 'the aggregate is asked only with an AI assistant; a mode not yet probed is drawn as none (hasAgent is false), so nothing is asked of the AI assistant until the probe says there is one'
   code: 'loadFederationIdentity asks the aggregate on every visit whatever the mode, and nodeSkip lets it through while the mode is unprobed (clientMode null is treated as an AI assistant''s, CIRISApiClient.kt); on a bare node the ask 404s and is swallowed, and an answer is kept unseen and drawn if the probe then says an AI assistant is attached. Closed either by the view model asking only with an AI assistant or by nodeSkip refusing an unprobed mode; this pattern follows the first'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NetworkViewModel.kt
   open_while: '^\s*runCatching \{ apiClient\.getFederationIdentityAggregate\(\) \}$'
 - id: stats-strip-unread
   card: 'the hub draws no figure that no read stands behind (CSD/5 L4): a cell is a number this device read, or it is not drawn. Open, the client lead to decide: read the strip (the peer counts are in the identity answer, the rest in GET /v1/federation/metrics, which the Interfaces and Queue tiles already read) or take it out'
   code: 'StatsStrip draws four cells, Peers, Transports, Queue and Errors, each a fixed not-read dash with no read behind it, on every visit'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkScreen.kt
   open_while: '"text_stat_peers" to localizedString\("network\.stats_strip\.peers"\)'
   decides: 'CIRISClient (the client lead)'

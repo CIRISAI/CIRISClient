@@ -474,37 +474,44 @@ in the commit that closes it.
 - id: unproven-decline-confirmed
   card: 'declining an unproven invitation is a way out, one step (CC 4.5.13), as CSD-005 decline-confirmed'
   code: 'Decline opens a sheet first. It is where the person is told, before they press, that the one who invited is told of a decline (CIRISClient#646)'
+  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactRequestsSection.kt
   open_while: 'viewModel\.requestUnproven\(inv, accept = false\)'
 - id: ignore-drawn-without-offer
   card: 'Ignore is drawn on a request only when its entry carries the node''s own `ignore` member (`requests.ignorable`); a 0.6 entry carries none, and its row has Accept alone'
   code: 'the Ignore chip is drawn on every waiting row and the entry''s `ignore` member is read by nothing. On a CIRISServer v0.7.5 node the route answers 503 contacts.store_unavailable every time, so each press draws "This device could not read its contact records. Nothing was changed. Try again shortly."'
+  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactRequestsSection.kt
   open_until: 'req\.ignore\b'
 - id: outcome-line-close
   card: 'the outcome line has one Close (`request_result_close`) that puts it away and changes nothing else'
   code: 'the notice and the refusal line have no Close; each stays until the next Accept, Ignore or Un-ignore is pressed'
+  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactRequestsSection.kt
   open_until: 'request_result_close'
 - id: outcome-outlives-visit
   card: 'the outcome line is a value of the screen: it is empty each time People opens'
   code: 'the notice and the refusal are kept in the app-wide ContactRequestsViewModel and cleared only by the next press, a change of node or the end of the session. Leaving People stops the poll and keeps them, so a line from an earlier visit is drawn again'
+  issue: 'CIRISClient#701'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactRequestsSection.kt
   open_while: 'DisposableEffect\(viewModel\) \{\n\s*viewModel\.startPolling\(\)\n\s*onDispose \{ viewModel\.stopPolling\(\) \}\n\s*\}'
 - id: accept-sheet-outlives-request
   card: 'the accept sheet is open only over a list that holds its request: a read that no longer lists it closes the sheet'
   code: '`confirming` is cleared only by Cancel and by Confirm. A read that drops the request leaves the sheet open, and Confirm then sends the add for a person who is no longer asking'
+  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactRequestsViewModel.kt
   open_until: 'private suspend fun reload[\s\S]*?_confirming[\s\S]*?fun requestAccept'
 - id: requests-poll-keeps-answer
   card: 'the 15 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the rows go on every quiet read, a failed one draws the error state, a refused one the refusal, and an open accept sheet closes'
   code: 'ContactRequestsViewModel.reload keeps the rows across a quiet read and after one that failed or was refused (a refusal with an id is then drawn nowhere), and sets loading only over a list it has not read yet; only a bare 404, or a 503 naming `awaits_persist`, replaces them. The code is right for a timed read that failed; the model cannot say so (CSD5 section 6, as CSD-005 `poll-keeps-answer`)'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactRequestsViewModel.kt
   open_while: 'before is ContactRequestsRead\.Loaded -> before'
   blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
 - id: requests-outlive-visit
   card: 'each time People opens, the section has asked nothing yet and draws no request until the node answers (`requests = idle`, then `pending`)'
   code: 'the read is kept in the app-wide ContactRequestsViewModel, and leaving People only stops the poll, so People opening again draws the last visit''s rows, with their Accept and Ignore, until the first read answers'
+  issue: 'CIRISClient#701'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactRequestsViewModel.kt
   open_while: 'fun startPolling\(\) \{\n\s*if \(polling\?\.isActive == true\) return\n\s*val e = epoch\n\s*polling = viewModelScope\.launch \{[\s\S]*?fun stopPolling\(\) \{\n\s*polling\?\.cancel\(\)\n\s*polling = null\n\s*\}'
 ```

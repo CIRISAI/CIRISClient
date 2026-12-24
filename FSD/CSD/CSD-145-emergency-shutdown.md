@@ -319,6 +319,7 @@ platforms it has run. **CSD/5:** the gated blocks of §2.3 (flow `stop`,
 - id: owner-stop-owner-only
   card: 'the control is offered only to a session that can stop the assistant'
   code: 'the control is drawn for every session under the tag btn_stop_everything; an observer is refused 403 and drawn not confirmed'
+  issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/NavTags.kt
   open_while: 'const val STOP_TAG = "btn_stop_everything"'
 ```

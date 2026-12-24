@@ -612,31 +612,37 @@ another act (§2.3.1).
 - id: accord-halt-unread
   card: 'the screen reads the accord halt and keys on it: a halt is drawn as held by an accord halt, with no resume, and with the invocation_id and lapses_at where present. On 0.5 the read is accord_halt on GET /v1/agent/status; on 0.6 it is unverified (CIRISAgent, provisional: the agent lists a halt in its conditions, reported only) and the node serves GET /v1/accord/halt-status in the open'
   code: 'InteractViewModel reads only POST /v1/system/runtime/state, so a halt is not drawn; a resume the agent refuses under a halt shows the agent''s refusal text and the Resume button stays'
+  issue: 'CIRISClient#693'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
   open_until: 'accord_halt'
 - id: pause-step-not-drawn
   card: 'a pause draws what it acts on: the step the agent is held at (current_step in the pause answer)'
   code: 'runtimeAct keeps only processor_state from the answer; the paused note says nothing of the step'
+  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
   open_until: 'currentStep|current_step'
 - id: history-failure-drawn-as-empty
   card: 'a first read of the history that failed is error, never the first-run panel (CSD/5 L3)'
   code: 'fetchHistory swallows a non-auth failure, and the screen draws EmptyStateView whenever messages is empty and not loading'
+  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InteractScreen.kt
   open_while: 'if \(messages\.isEmpty\(\) && !isLoading\)'
 - id: history-state-untagged
   card: 'the transcript block says its state: state_interact_history, whose value is idle, loading, error, empty or populated'
   code: 'only interact_transcript is tagged, and it is drawn whenever the list is, including while the first read is in flight with no rows; the spinner and the first-run panel (EmptyStateView) register no tag, so an empty transcript, a pending one and a failed one are the same observation to /tree'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InteractScreen.kt
   open_until: 'state_interact_history'
 - id: runtime-state-untagged-while-quiet
   card: 'the runtime block is always drawn: state_interact_runtime has the state as its value (idle, loading, error, refused, populated), and the agent''s refusal of a pause or resume is its own row'
   code: 'the tag is drawn only while there is a sentence to say (paused, cannot be read, or a refusal), and its value is that sentence; a running agent, a pending read and a failed read draw no tag at all'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InteractScreen.kt
   open_while: 'runtimeNote\?\.let \{ note ->'
 - id: send-off-without-reason
   card: 'Send says why it is off: with nothing typed and nothing attached the reason is mobile.interact_send_needs_content, drawn only then (CSD/5 L5); the other causes of the composer being off (an earlier send waiting for its answer, no connection) are not part of this gap: it closes on the content reason only'
   code: 'btn_send is disabled with no sentence, and so is the paperclip when a message already carries as many files as the agent takes'
+  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InteractScreen.kt
   open_until: 'interact_send_needs_content'
 ```

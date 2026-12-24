@@ -357,46 +357,55 @@ source today, not observed on a node.
 - id: ai-mark-not-drawn
   card: 'a memory whose words are the AI assistant''s carries the AI mark (CC 3.4.14 R1, R2) in the recent list, the search''s answer and the opened memory (recent_origin, found_origin, opened_origin)'
   code: 'the Kotlin draws no origin chip at all (no chip_memory_*_origin tag), and the client reads no generated marking from the node, which sends none yet (§6)'
+  issue: 'CIRISClient#741'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt
   open_until: 'chip_memory_(recent|found|opened)_origin'
 - id: back-never-drawn
   card: 'the screen draws no back of its own: inside the shell the shell''s arrow leaves'
   code: 'MemoryScreen passes btn_memory_back as ScreenTopBar''s navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn'
+  issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt
   open_while: 'testableClickable\("btn_memory_back"\)'
 - id: answers-one-error
   card: 'each answer that is not a list is its own state, in the person''s language: signed in but not as the owner (refused, auth.not_the_owner), the owner''s stop (refused, notice.stop.text), no memory graph on this device (not_on_this_node), the graph could not be read (unknown); only a reply that cannot be read is error'
   code: 'every failure of the four reads is caught as an exception and becomes one English sentence written in MemoryViewModel (Failed to load timeline:, Search failed:, Failed to load node:, then the exception''s message), drawn in memory_error; the reason id the node sends is not read'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/MemoryViewModel.kt
   open_while: 'error = "Failed to load timeline: \$\{e\.message\}"'
 - id: stats-failure-hidden
   card: 'the totals draw an em dash until the node answered with them, and for any answer that is not a count (L4)'
   code: 'fetchStats swallows a failure (Don''t fail the whole load for stats failure) and the screen draws MemoryStatsCard only when stats is held, so a failed count draws nothing, and a failed Refresh keeps the last count drawn as if it were current'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt
   open_while: 'if \(memoryState\.stats != null\) \{'
 - id: search-empty-shows-recent
   card: 'a search''s answer is drawn in place of the recent list: loading while it is out, and a search that matches nothing says so (found, empty), never the recent list'
   code: 'the screen draws search results only when there are some (searchResults.isNotEmpty()); a search that matched nothing, or is still out (isSearching is set and never read), draws the recent list under it, so it reads as the search''s answer'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt
   open_while: '\} else if \(memoryState\.searchResults\.isNotEmpty\(\)\) \{'
 - id: edit-keeps-results
   card: 'editing the search text lets go of the last search''s answer (L11): it answered another question'
   code: 'the field''s onValueChange only sets searchQuery; the results of the earlier text stay drawn under the new text until Search or clear is pressed'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt
   open_while: 'onValueChange = \{ searchQuery = it \}'
 - id: open-draws-no-state
   card: 'opening a memory draws its block in place of the lists: loading while it is out, then the memory, or that no memory with this id is on this device (memory.node_not_found), or why it was not read'
   code: 'selectNode sets isLoading, which the screen draws only when both lists are empty, so a press draws nothing until the answer; a failure, a 404 included, is the English sentence above the list it was opened from'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/MemoryViewModel.kt
   open_while: 'error = "Failed to load node: \$\{e\.message\}"'
 - id: created-is-updated
   card: 'when a memory was made is drawn only from what the node sent, and as not sent where it sent none'
   code: 'getMemoryTimeline, queryMemory and getMemoryNode fill createdAt from the node''s updated_at, so the time a memory last changed is drawn as the time it was made'
+  issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'createdAt = node\.updatedAt\?\.toString\(\)'
 - id: refresh-off-no-reason
   card: 'Refresh is off while the totals or the recent list is out, and says why (mobile.common_loading, L5)'
   code: 'the IconButton is disabled on isLoading, which opening a memory also sets, and draws no reason; testableClickable is not passed enabled, so a driven press refreshes while it is off'
+  issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt
   open_while: 'enabled = !memoryState\.isLoading,\s*\n\s*modifier = Modifier\.testableClickable\("btn_memory_refresh"\) \{ onRefresh\(\) \}'
 ```

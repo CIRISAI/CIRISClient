@@ -201,6 +201,9 @@ fields:
     tag: "btn_contacts_chat_accept_*"
 ```
 
+Once an Accept went out the row offers neither answer again, whatever the list last read; one that failed
+brings them back (gap `accepted-row-keeps-offering`).
+
 **The receipt renders all five facts every time, and reads all five off the
 wire.** Since ciris-server 0.5.217, `GET /v1/contacts` attaches
 `grant_receipt` per row (`src/contacts_chat.rs:1704-1712`; built at
@@ -642,6 +645,8 @@ kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
   # The body People draws as the destinations shell's second place: the Groups section and the one outcome line.
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/PeopleDestination.kt
+  # Where the tags of People are built (`PeopleTags`).
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/PeopleSupport.kt
 instances:
   # ── Groups, above the contacts (§2). Its own block: a failed groups read never hides the contacts, nor the reverse. ──
   - id: groups
@@ -817,6 +822,11 @@ acts:
     was: "btn_contacts_chat_decline_$keyId"
   - {id: receipt, per: contact, present: has_rows, effect: [{set: {receipt_open: true}}]}
   - {id: receipt_close, present: "has_rows and receipt_open", effect: [{set: {receipt_open: false}}]}
+  # The receipt's own Open chat does what pressing the row does, with the receipt closed first. A device's receipt has
+  # none. While an invitation waits the same button opens the accept sheet, as the row does (`chat_accept`).
+  - {id: receipt_chat, per: contact, present: "has_rows and receipt_open and not invited", effect: [{leave: true}], was: "btn_receipt_act_chat_$keyId"}
+  # Rename, only where the row carries a name member (§3): it closes the receipt and opens the sheet drafted below.
+  - {id: receipt_rename, per: contact, present: "has_rows and receipt_open", effect: [{set: {receipt_open: false}}], was: "btn_receipt_act_rename_$keyId"}
   - id: remove
     per: contact
     present: "has_rows and receipt_open"
@@ -826,6 +836,7 @@ acts:
         on_ok: [{set: {result: removed}}, {ask: contacts}]
         on_refused: [{set: {result: remove_refused}}]
         on_fail: [{set: {result: remove_failed}}, {ask: contacts}]
+    was: "btn_receipt_act_remove_$keyId"
 ```
 
 **The Groups section in the model.** The groups read is asked with the contacts when
@@ -1188,47 +1199,61 @@ commit that closes it.
 - id: add-sends-request
   card: 'the first open of the pair room is the confirmed step (membership:{stage} attest, confirm true, CC 4.5.13; CSD-091 section 2.3.1): the four-fact sheet comes before it, also where the add or Try again is what sends it'
   code: 'an answered add, and Try again on the row, send POST /v1/chat with no sheet of their own; the press on Add contact is the only one. The line beside that button, "Adding someone also sends them a request to chat." (txt_contacts_add_sends_request), stands in for the sheet until the sheet question is settled (CIRISClient#646)'
+  issue: 'CIRISClient#728'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactsViewModel.kt
   open_while: 'if \(added\.readsAsAdded\) sendRequest\('
 - id: remove-confirmed
   card: 'removing a contact is the grant''s withdraw, a way out: one step with no confirm, the way back offered after it (CC 4.5.13; transitions.json confirm false). It destroys no copy the person holds, so no part of it is confirmed'
   code: 'the receipt''s Remove opens the contacts_remove ConfirmSheet first'
+  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
   open_while: 'REMOVE_CONFIRM_PREFIX'
 - id: decline-confirmed
   card: 'declining an invitation to talk is a way out, one step (CC 4.5.13)'
   code: 'the row''s Decline opens the contacts_chat_decline ConfirmSheet first'
+  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
   open_while: 'tagPrefix = PeopleTags\.DECLINE_CONFIRM_PREFIX'
 - id: list-kept-under-error
   card: 'a re-read in flight draws loading and a failed re-read draws error, never the previous list'
   code: 'loading is drawn only over a list with no rows (the first read, and any read of an empty list), and a failed or refused re-read keeps the previous rows under the error banner; held codes stay drawn under a failed read too'
+  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
   open_while: 'if \(listEmptyNow\) \{\s+if \(loading \|\| \(!pickerMode && listState == PeopleListState\.LOADING\)\) \{'
 - id: poll-keeps-answer
   card: 'the 10 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the list empties on every quiet read, and a failed one would draw the list''s error state. The model also polls only a list with rows; the code polls an answered empty list too'
   code: 'ContactsViewModel.poll keeps the rows and the invitations, never sets loading, and a failed or refused quiet read changes nothing on screen. The code is right for a timed read; the model cannot say so (CSD5 §6, raised with CIRISConstitution for CSD-094''s 3 s read)'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactsViewModel.kt
   open_while: '\[poll\] quiet read'
 - id: refresh-reason
   card: 'Refresh, disabled while the list is being read, says why (mobile.state_loading)'
   code: 'the refresh glyph is disabled and tinted, with no words'
+  issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
   open_while: 'testableWithHandler\(PeopleTags\.REFRESH, enabled = !loading\)'
 - id: add-submit-reason
   card: 'Add, disabled while the field is blank, has its reason drawn on the card, only while it is disabled (mobile.contacts_add_submit_reason, "Paste or scan a code first."; a new key)'
   code: 'the card draws a hint that is always on screen (mobile.contacts_add_hint, or mobile.contacts_empty_body over an empty list) and no reason of its own'
+  issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
   open_while: 'if \(emptyState\) localizedString\("mobile\.contacts_empty_body"\)'
 - id: contact-block
   card: 'contact.state has blocked: one party''s private block of further requests (CC 5.4.6)'
   code: 'no client route or state blocks a person''s requests; PeerTrustState.BLOCKED is a stance on a key, not this'
+  issue: 'CIRISClient#512'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/ContactRequestsApi.kt
   open_until: 'block'
   model: contact.state.blocked
   blocked_on: '0.6: no block in 0.6.0 (CIRISServer, read off the 0.6 source 2026-12-05): no block verb, no stored blocked state; whether 0.6 gets one is a scope question'
   decides: 'Eric'
   asked: 2026-12-05
+- id: accepted-row-keeps-offering
+  card: 'once the person''s Accept went out, the contact''s row offers neither Accept nor Decline for that invitation; an accept that failed brings them back'
+  code: 'the chat that opens says the yes, and the list drops the invitation only when its next read of the invites no longer has it, so back on the list the row still offers Accept and Decline for an invitation the node has taken (at least 3 s, two apps on real servers, 2026-12-23)'
+  issue: 'CIRISClient#718'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
+  open_while: 'viewModel\.invitationOf\(c\.keyId\)\?\.let \{ openRoom\(c, it\.groupId, it\.proposalId\) \} \?: onOpenChat\(c\)'
 ```
 
 **Open questions.**

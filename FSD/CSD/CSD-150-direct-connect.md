@@ -347,11 +347,13 @@ has ended.
 - id: poll-keeps-answer
   card: 'the 15 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the section goes on every timed read'
   code: 'the timed read keeps the section drawn while it is out, and one with no answer changes nothing. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005 and CSD-094 have it)'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/shell/DirectConnect.kt
   open_while: 'pace\.pause\(DirectConnect\.ASK_AGAIN_MS\)'
 - id: this-device-second-door
   card: 'the row for this device under Me, My devices, opens the same page (CSD-149 section 2.2)'
   code: 'This device is reached from More only, so the switch has one door'
+  issue: 'CIRISClient#713'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MyDevicesScreen.kt
   open_until: 'MorePage\("device"\)'
 ```

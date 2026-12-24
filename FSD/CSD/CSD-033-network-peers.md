@@ -356,76 +356,91 @@ entry in the same commit.
 - id: peer-list-refusal-drawn-as-failed
   card: 'a 401 or 403 from the operator gate is an answer (peers.answer = declined): the list block is refused, with auth.not_signed_in, auth.session_expired or auth.not_the_owner'
   code: 'listFederationPeers throws "Federation peer list failed: <status>" for every non-2xx without reading the body, and ReadFailure.of makes it Failed, so a 401 or 403 draws federation_peers_error, "Couldn''t read this … Try refreshing", which refreshing does not fix'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'throw RuntimeException\("Federation peer list failed: \$\{response\.status\}"\)'
 - id: bare-404-drawn-as-not-on-this-node
   card: 'a 404 on this route is a failed read and draws the error state: every node this client serves mounts it as its own (src/compose.rs:1530; since CIRISServer v0.5.35, below node_min 0.5.168)'
   code: 'ReadFailure.of reads any message holding 404 as NotOnThisNode, and ReadFailureBlock draws it as federation_peers_not_on_this_node, an empty state with an info glyph rather than an error, with mobile.state_not_on_this_node: "It belongs to an AI assistant, and this device runs without one", which is not true of a route the node serves'
+  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeersScreen.kt
   open_while: 'tagPrefix = "federation_peers",'
 - id: add-peer-unconfirmed
   card: 'the add has no way back (no route removes or changes a peer added by code), so Add opens a ConfirmSheet and the code is sent only from its confirm (L6, way_back: none)'
   code: 'Add calls submitAddPeer, which sends the code at once; no sheet stands in front of it'
+  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeersScreen.kt
   open_while: 'onSubmit = \{ viewModel\.submitAddPeer\(\) \},'
 - id: empty-drawn-before-ask
   card: 'before the first read is asked the block is idle: nothing is drawn as the answer (CSD/5 L3)'
   code: 'the screen draws EmptyState ("No peers yet") whenever the list is empty, nothing is loading and no failure is held, which is so in the frames before load() sets loading'
+  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeersScreen.kt
   open_while: '\} else if \(peers\.isEmpty\(\)\) \{\s*EmptyState\(\)'
 - id: reread-keeps-list
   card: 'asking the list again drops the old answer first: while a read is out the block is loading and no row of an earlier answer is drawn (CSD/5 L3, L11)'
   code: 'the spinner is drawn only while the list is empty, so Refresh, a filter picked and each return to the screen (the view model is the app''s, viewModel { NetworkPeersViewModel(apiClient) }) keep the previous rows drawn until the answer lands'
+  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeersScreen.kt
   open_while: '\} else if \(loading && peers\.isEmpty\(\)\) \{'
 - id: failed-reread-keeps-list
   card: 'a read that fails is the error block whatever was drawn before: the rows of an earlier answer are not drawn under it (CSD/5 L3; §1, a list that could not be read never looks like a list that was)'
   code: 'when a re-read fails with rows held, the old rows stay and the dismissable banner_federation_error (ErrorBanner, NetworkIdentityScreen.kt) is drawn above them with the raw exception text; once dismissed, the old list reads as current'
+  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeersScreen.kt
   open_while: 'val listUnread = peers\.isEmpty\(\) && readFailure != null'
 - id: older-answer-drawn-under-new-filter
   card: 'an answer is about its question (L11): the answer to the list asked under one filter is not drawn under another'
   code: 'refresh launches a new read each time and none is cancelled or checked against the filter on its return, so when a filter is picked while a read is out the answer that lands last is drawn, under whichever chip is selected'
+  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NetworkPeersViewModel.kt
   open_while: '_peers\.value = sortPeers\(applyInfraToggle\(resp\.peers\)\)'
 - id: refresh-pressable-while-disabled
   card: 'Refresh is disabled while the read is out, and disabled means it cannot be pressed'
   code: 'the IconButton is enabled = !loading but its testableClickable gets no enabled, so the clickable it adds and the /click handler stay live (TestAutomation.kt:340-345): a press while loading starts a second read'
+  issue: 'CIRISClient#629'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeersScreen.kt
   open_while: 'enabled = !loading,\s*modifier = Modifier\.testableClickable\("btn_federation_peers_refresh"\) \{'
 - id: refresh-reason
   card: 'Refresh, disabled while the read is out, says why (mobile.state_loading)'
   code: 'the refresh glyph is greyed with no words, and while rows are held no spinner says a read is out either'
+  issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeersScreen.kt
   open_until: 'mobile\.state_loading'
 - id: submit-pressable-while-disabled
   card: 'Add is disabled until a code is pasted and while a request is out, and disabled means it cannot be pressed'
   code: 'the Button is enabled = input.isNotBlank() && !inFlight but its testableClickable gets no enabled, so the clickable it adds and the /click handler stay live (TestAutomation.kt:340-345): a press with nothing pasted draws the English "Empty code", and a press while a request is out sends the code a second time'
+  issue: 'CIRISClient#629'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeersScreen.kt
   open_while: 'enabled = input\.isNotBlank\(\) && !inFlight,\s*modifier = Modifier\s*\.weight\(1f\)\s*\.testableClickable\("btn_add_peer_submit"\) \{'
 - id: add-error-raw-english
   card: 'a refused add is drawn by its reason id, the AI assistant''s `error`: INVALID_NODE_CODE (by subtype), PUBKEY_CONFLICT, BOOTSTRAP_SEEDER_UNAVAILABLE, the owner''s stop (detail.kind), and a 401 or 403; on a device with no AI assistant the line says this device cannot add a peer from a code without one; each from the bundle'
   code: 'addPeerFromNodeCode throws "NodeCode add failed: <status>" without reading the body, and the sheet draws the exception message as it is: English, a status code, never the reason; with no AI assistant it draws RouteNotOnThisHost''s "…is not served by this node (it runs without an agent)"'
+  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NetworkPeersViewModel.kt
   open_while: '_addPeerError\.value = msg'
 - id: add-failed-no-reread
   card: 'when no answer came for an add, the list is asked again (on_fail asks peers), so the screen shows what the node holds and not only that the add is unknown'
   code: 'submitAddPeer refreshes only after a done answer; after a failure it draws the error line and leaves the list as it was'
+  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NetworkPeersViewModel.kt
   open_while: '_addPeerError\.value = msg\s*\} finally \{'
 - id: add-error-row-drawn-empty
   card: 'the error line is drawn only when an add was refused or failed, so a flow that sees text_add_peer_error knows the add did not land'
   code: 'AddPeerSheet always draws the tagged Text, empty when there is no error ("so text_add_peer_error is discoverable … even when the error string hasn''t arrived yet"), so seeing the tag proves nothing'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeersScreen.kt
   open_while: 'text = error\.orEmpty\(\),'
 - id: filtered-empty-says-no-peers
   card: 'when the node answered rows and the filter or the switch hides every one, the empty block says that nothing matches what is picked, not that there are no peers'
   code: 'EmptyState takes no argument and always draws "No peers yet" and "Share your node code to invite, or add a peer''s code", under the Blocked chip and with the switch off alike'
+  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeersScreen.kt
   open_while: 'private fun EmptyState\(\) \{'
 - id: words-not-from-bundle
   card: 'every word the screen draws or speaks is in the person''s language, from the bundle'
   code: 'Scan QR shows the English literal "QR scanning coming soon" although network.peers.add_peer_scan_qr_unavailable holds it; a row''s trust glyph speaks the wire word (peer.trust.wire) to a screen reader'
+  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeersScreen.kt
   open_while: 'message = "QR scanning coming soon",|contentDescription = peer\.trust\.wire,'
 ```

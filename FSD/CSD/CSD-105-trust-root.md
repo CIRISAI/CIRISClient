@@ -24,18 +24,21 @@ owner: CIRISClient
 - id: charter-quorum
   card: 'the verdict field is signer_count (a clean break, no alias)'
   code: 'trustRootView reads signer_count on v62 and unknown nodes, and charter_quorum only for edition-1 nodes, which still send it'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/TrustRoot.kt
   open_while: '"charter_quorum" // edition 1 only'
   blocked_on: 'retiring 0.5.x support'
 - id: bake-not-adopted
   card: 'posture has no bake_not_adopted on v62.0; the arms carry {leg, detail}'
   code: 'TrustRoot.kt still models bake_not_adopted'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/TrustRoot.kt
   open_while: 'bake_not_adopted'
   blocked_on: 'O1'
 - id: standing-stalled
   card: 'Stalled (revocations leave too few active founders) is its own standing, neither Rooted nor NotRooted'
   code: 'GenesisState has no stalled arm'
+  issue: 'CIRISClient#736'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/TrustRoot.kt
   open_until: 'STALLED'
   model: root.standing.Stalled
@@ -43,57 +46,73 @@ owner: CIRISClient
 - id: lineage-head-unread
   card: 'the lineage head is read before attaching (CC 3.2 T4a / T6); GET /v1/trust-root/lineage-head serves the head chain since 0.7.5'
   code: 'no client method reads GET /v1/trust-root/lineage-head; the import attaches with no head'
+  issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_until: 'v1/trust-root/lineage-head'
   blocked_on: 'CIRISServer#693'
 - id: listing-wire-shape
   card: 'the listing is read in the shape CIRISServer v0.7.5 sends: {owner, roots[{root, bundle, owner_accepts}], entrenched, banner, held, valid, has_head, forks, other_roots, statements} (src/trust_root_api.rs:63-101); a root is named by `root` and its acceptance is `owner_accepts`'
   code: 'TrustRootListingDto reads posture and roots[{root_key_id, root_kind, accepted, verdict}] (the 0.5 shape), so on v0.7.5 the posture reads as a state this app does not know, every root is drawn with a blank id and every line of it as not said, Un-trust is offered on every root, and it sends DELETE /v1/trust-root/ with an empty id, which no route of the node matches: the node passes it to the AI assistant or answers a bare 404 (src/compose.rs:1612-1626), drawn as trust_root_untrust_not_on_this_node, and nothing is withdrawn'
+  issue: 'CIRISClient#629'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/TrustRoot.kt
   open_until: '"owner_accepts"'
 - id: loopback-refusal-unread
   card: 'off this device the answer is the loopback sentence (trust_root_loopback_only), a fact about place, never the generic refusal block; v0.7.5 answers 403 {reason_id: auth.loopback_only} (src/auth/loopback.rs require_loopback, src/auth/refusal.rs:67-71)'
   code: 'trustRootFailure maps a 403 to LoopbackOnly only when reason_id is absent or trust_root.loopback_required, so the v0.7.5 refusal is drawn as an unnamed refusal under trust_root_error and the loopback block is never drawn'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/TrustRoot.kt
   open_until: 'auth\.loopback_only'
 - id: import-wire-shape
   card: 'adopting sends what the v0.7.5 door reads, {statements: [hex]} or {statements_base64: [...]} (src/trust_root_api.rs:114-152), and reads {placed, entrenched, banner} (:154-161); fact 2 of the confirm names the root the statements found'
   code: 'importTrustRoot sends {bundle, allegiance_from?}, which v0.7.5 reads as no statements and refuses 400 trust_root.malformed_body (:150-151) every time; TrustRootImportResult reads installed/accepted, which v0.7.5 does not send; seedCharterRoot looks for a genesis-charter attestation a v62 seed does not carry'
+  issue: 'CIRISClient#629'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'put\("bundle", bundle\)'
 - id: served-bundle-frozen
   card: 'the seed card shows the genesis this device runs on, for the out-of-band compare of its object id (section 1.1): on v0.7.5 GET /v1/trust-root/lineage-head answers that id as `genesis`, with the head and the lineage''s family_key_id (src/trust_root_api.rs:265-322, :371), and GET /v1/trust-root/statements serves the statements themselves (serve_bundle :234-247, :369)'
   code: 'getTrustRootBundle reads GET /v1/trust-root/bundle, which v0.7.5 answers with the frozen v4 registry body for old Verify releases, the same bytes on every node (:325-334, :375). Its served_by is an object ({node_key_id, accepts_this_root}) where TrustRootBundleDto reads a string, so the decode throws and servedBundleRead(e) draws no seed card at all (TrustRoot.kt:126-128); were it read, its fingerprint would be the v4 registry''s, not this device''s genesis'
+  issue: 'CIRISClient#721'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'v1/trust-root/bundle"\)'
 - id: untrust-behind-confirm
   card: 'withdrawing this device''s acceptance takes one step: the row is trust:{job}:{version} withdraw, whose pinned confirm cell is false (a way out, L6)'
   code: 'Un-trust opens a destructive ConfirmSheet (sheet_trust_root_untrust) and sends only from its confirm'
+  issue: 'CIRISClient#721'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TrustRootScreen.kt
   open_while: 'untrustStage as\? UntrustStage\.Confirming'
   # Do not close this by taking the sheet away while the open question of section 2.2 stands: on v0.7.5 nothing
   # takes an un-trust back, and the sheet is the only thing between the press and every root-gate failing closed.
-  blocked_on: 'section 2.2 "Open": CIRISConstitution (the cell) and CIRISServer (a re-accept)'
+  blocked_on: 'section 2.2 "Open": CIRISConstitution (the cell); CIRISServer answered with its accept route in 0.7.7'
 - id: refusal-ids-unread
   card: 'each refusal v0.7.5 sends has its own sentence: trust_root.genesis_unreadable, trust_root.malformed_body, trust_root.import_refused, trust_root.withdraw_failed, trust_root.no_root, auth.loopback_only'
   code: 'trustRootRefusalKey knows only the 0.5 ids, so genesis_unreadable, malformed_body and import_refused are drawn as This device refused ({id})'
+  issue: 'CIRISClient#721'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/TrustRoot.kt
   open_until: '"trust_root\.import_refused"'
 - id: untrust-copy-way-back
   card: 'no copy promises a way back this screen does not offer: on v0.7.5 an import writes no acceptance (src/trust_root_api.rs:153-161) and no other route this screen reaches writes one (section 2.2)'
   code: 'mobile.trust_root_untrust_signs tells the person that adopting the seed again restores trust'
+  issue: 'CIRISClient#721'
   where: client/androidApp/src/main/assets/localization/en.json
   open_while: 'adopting the seed again restores trust'
 - id: adopt-copy-acceptance
   card: 'the adopt confirm says who signs what the import writes: on v0.7.5 the import places the holders'' signed genesis statements and this device signs nothing (src/trust_root_api.rs:153-161)'
   code: 'mobile.trust_root_import_signs says this device writes its own acceptance, and the owner''s too'
+  issue: 'CIRISClient#721'
   where: client/androidApp/src/main/assets/localization/en.json
   open_while: 'This device writes its own acceptance'
 - id: adopt-copy-trusts
   card: 'fact 2 of the adopt confirm says what the import changes: on v0.7.5 it places a bundle of a lineage this device already holds (a later bundle, or the one in force again) and makes no root trusted; a first bundle of any other lineage is refused, since the route passes the door no anchor (src/trust_root_api.rs:123-128, :153)'
   code: 'mobile.trust_root_import_what says "It will trust {root}, and every trace:* row it serves will rest on that root", and mobile.trust_root_import_what_unknown says it will trust the root the charter names'
+  issue: 'CIRISClient#721'
   where: client/androidApp/src/main/assets/localization/en.json
   open_while: 'It will trust \{root\}'
+- id: untrust-way-back-not-offered
+  card: 'on a device whose server serves it (0.7.7 and later), a root this device holds and no longer trusts offers to be trusted again (section 2.2)'
+  code: 'no client method calls POST /v1/trust-root/{root_key_id}/accept (CIRISServer#1079, src/trust_root_api.rs:225-277 at 0.7.8), so from this app an un-trust cannot be taken back'
+  issue: 'CIRISClient#721'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_until: '/v1/trust-root/[^"\n]*/accept'
 ```
 
 **Model.** What this card draws and offers, cited from CIRISConstitution's formal model (pinned in `packaging/model/`) and held to it by `packaging/check_csd_model.py`: a modelled state the card leaves out, or a signer, policy or confirm that differs, fails CI.
@@ -440,7 +459,11 @@ they differ. The pinned table says a withdrawn acceptance is undone by a new
 withdraw is a way out and its cell is `confirm: false`. v0.7.5 offers this
 screen no such `authorize` a person can choose: an import writes no acceptance
 (`trust_root_api.rs:153-161`), and no other route this screen reaches writes
-one, so on a v0.7.5 node un-trusting cannot be taken back from here. Per
+one, so on a v0.7.5 node un-trusting cannot be taken back from here. Since
+0.7.7 the server's half is answered: `POST /v1/trust-root/{root_key_id}/accept`
+writes the device's acceptance again (CIRISServer#1079; 409 `trust_root.not_in_force`,
+`trust_root.no_owner` or `trust_root.owner_pen_unavailable`, 404 `trust_root.not_held`),
+and the app does not offer it (gap `untrust-way-back-not-offered`). Per
 AGENTS.md the card
 does not pick a side: it carries the pinned cell, `confirm: false`, marked
 **provisional**, records the disagreement here, and the CIRISConstitution owner

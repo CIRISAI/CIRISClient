@@ -22,103 +22,122 @@ owner: CIRISClient
 - id: v62-menu-confirm-resume-missing
   card: '[+ New] on v62 offers confirm/resume'
   code: 'on a v62 node [+ New] does not offer confirm/resume; it is not built'
+  issue: 'CIRISClient#191'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
   open_until: 'NewAttestationAction\("confirm_resume"'
   blocked_on: 'O1 (0.6 route shapes)'
 - id: v62-menu-later-bundle-missing
   card: '[+ New] on v62 offers a later bundle'
   code: 'on a v62 node [+ New] does not offer a later bundle; it is not built'
+  issue: 'CIRISClient#736'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
   open_until: 'NewAttestationAction\("later_bundle"'
   blocked_on: 'O1 (0.6 route shapes)'
 - id: v62-menu-recovery-missing
   card: '[+ New] on v62 offers recovery'
   code: 'on a v62 node [+ New] does not offer recovery; it is not built'
+  issue: 'CIRISClient#736'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
   open_until: 'NewAttestationAction\("recovery"'
   blocked_on: 'O1 (0.6 route shapes)'
 - id: v62-menu-rebind-missing
   card: '[+ New] on v62 offers a re-bind'
   code: 'on a v62 node [+ New] does not offer a re-bind; it is not built'
+  issue: 'CIRISClient#736'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
   open_until: 'NewAttestationAction\("rebind_seat"'
   blocked_on: 'O1 (0.6 route shapes)'
 - id: canonical-empty-while-asking
   card: 'the canonical section says "none" only when its read answered empty; while asked it is loading, and after a failure it is error'
   code: 'the section is not given the loading flag and draws accord_canonical_empty for an empty list at any time, and the view model turns a failed read into an empty list'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
   open_while: 'if \(canonicalServers\.isEmpty\(\)\) \{'
 - id: coscrub-empty-unanswered
   card: 'the co-scrub section says "none" only when its read answered empty; a failed read is error'
   code: 'a failed pending read is turned into an empty list by the view model and drawn as accord_coscrub_empty'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
   open_while: 'if \(pendingCoscrubs\.isEmpty\(\) && !loading\) \{'
 - id: history-absent-drawn-as-none
   card: 'the history section says it is not available here on a node whose events this app does not read (edition 2), error when a read failed, and "nothing withdrawn, superseded, or recanted yet" only when the node answered empty'
   code: 'the events read is swallowed on failure, a bare 404 included, and the section draws accord_history_empty for any empty history'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
   open_while: 'if \(!hasHistory\) \{'
 - id: list-failure-drawn-as-empty
   card: 'a failed canonical, withdrawals or pending-co-scrub read leaves its section in the error state'
   code: 'each of the three reads is caught and logged, and the section takes an empty list'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AccordViewModel.kt
   open_while: '\[refresh\] (canonical-servers|canonical-withdrawals|pending-coscrubs): \$\{e\.message\}"\)\s*emptyList\(\)'
 - id: events-failure-keeps-last-lists
   card: 'a failed events read leaves the history section in the error state, and nothing from an earlier answer stays drawn under it'
   code: 'the events read is caught and logged, and the drills and announcements of the last answer stay on the screen'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AccordViewModel.kt
   open_while: '\[refresh\] events: \$\{e\.message\}'
 - id: holder-sheet-no-confirm-drill
   card: 'a drill is a confirmed row (a CC cell); the holder dialog''s one button opens a confirm sheet that states what is sent, and the write is sent from that sheet'
   code: 'the dialog''s button sends: HardwareScrubSheet.onSubmit calls initiateDrill and closes the dialog'
+  issue: 'CIRISClient#728'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
   open_until: 'sheet_accord_drill__confirm'
 - id: holder-sheet-no-confirm-announce
   card: 'an announcement is a confirmed row (a CC cell); the holder dialog''s one button opens a confirm sheet that states what is sent, and the write is sent from that sheet'
   code: 'the dialog''s button sends: HardwareScrubSheet.onSubmit calls initiateAnnounce and closes the dialog'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
   open_until: 'sheet_accord_announce__confirm'
 - id: holder-sheet-no-confirm-halt
   card: 'a halt is a confirmed row (a CC cell); the holder dialog''s one button opens a confirm sheet that states what is sent, and the write is sent from that sheet'
   code: 'the dialog''s button sends: HardwareScrubSheet.onSubmit calls initiateHalt and closes the dialog'
+  issue: 'CIRISClient#728'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
   open_until: 'sheet_accord_halt_sheet__confirm'
 - id: holder-sheet-no-confirm-cosign
   card: 'a concurrence is a confirmed row (a CC cell); the holder dialog''s one button opens a confirm sheet that states what is sent, and the write is sent from that sheet'
   code: 'the dialog''s button sends: HardwareScrubSheet.onSubmit calls concur and closes the dialog'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
   open_until: 'sheet_accord_cosign__confirm'
 - id: holder-sheet-disabled-no-reason
   card: 'the dialog''s button, disabled until a holder is chosen from the roster and the USB folder is filled, draws a reason by cause: the roster sentence when the node listed no holders, mobile.accord_sign_as_holder_needed otherwise'
   code: 'the button is disabled and draws no reason'
+  issue: 'CIRISClient#721'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AttestationSheets.kt
   open_until: 'accord_sign_as_holder_needed'
 - id: menu-items-disabled-no-reason
   card: 'found_accord and confer_duty are absent unless their condition holds (L5: an act that is not the reader''s is absent, a disabled one says why)'
   code: 'both are drawn disabled in a [+ New] menu, with no reason, when family is null or non-null respectively'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
   open_while: 'enabled = family (==|!=) null'
 - id: edition1-retired-acts
   card: 'admit, add-canonical, bless-CI, re-mint, re-scrub, co-scrub paste, found-accord and confer-duty are removed on v62'
   code: 'they are removed for edition-2 and unknown nodes (AccordEditionGate) and still offered to edition-1 (0.5.x) nodes, which serve them'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/AccordEditionGate.kt
   open_while: 'val RETIRED_NEW_ACTIONS'
   blocked_on: 'retiring 0.5.x support'
 - id: canonical-doors-deleted
   card: 'the canonical withdraw and supersede doors are deleted; only a later bundle un-seats a canonical'
   code: 'withheld on edition-2 and unknown nodes; still offered to edition-1 nodes (canonical/withdraw, /withdrawals, /supersede)'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/AccordEditionGate.kt
   open_while: 'fun offersCanonicalDoors'
   blocked_on: 'retiring 0.5.x support'
 - id: retired-accord-routes
   card: 'admit, canonical add/propose/cosign/pending, CI-key blessing and the re-mint are retired on v62 (0.6 still mounts most of them on the loopback router, loopback only, and refuses or ignores them: §3)'
   code: 'the client still calls admit-node, canonical/{add,propose,cosign,pending}, ci-key/* and genesis/{remint-source,propose,cosign}, for edition-1 nodes only'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'v1/accord/(admit-node|canonical/(add|propose|cosign|pending)|ci-key/|genesis/(remint-source|propose|cosign))'
   blocked_on: 'O1'
 - id: ceremony-two-round
   card: 'the genesis is CEREMONY steps 1-5 (records, seat bindings, sealed halts, one voice per holder, the anchor)'
   code: 'the client drives the 0.5.x two-round final-genesis and its amend for edition-1 nodes; on v62 it shows the offline-ceremony note and drives no ceremony'
+  issue: 'CIRISClient#736'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'v1/accord/final-genesis'
   blocked_on: 'O1, O2'

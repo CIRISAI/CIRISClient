@@ -301,31 +301,37 @@ entry in the same commit.
 - id: bare-404-drawn-as-not-on-this-node
   card: 'a 404 with no reason id on this route is a failed read and draws the error state: every supported node serves the route'
   code: 'ReadFailure.of reads the 404 in the exception''s message as an absent route, and ReadFailureBlock draws federation_queue_not_on_this_node with mobile.state_not_on_this_node, which says the thing belongs to an AI assistant and this device runs without one; that is not true of a route the node serves'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkQueueScreen.kt
   open_while: 'tagPrefix = "federation_queue"'
 - id: page-drawn-before-the-first-read
   card: 'before the first read is asked the block is idle, and no figure, no dash and no not-reported line is drawn as the answer (CSD/5 L3)'
   code: 'with no snapshot, no read in flight and no failure the screen draws the whole page, which is the first frame, before refreshNow has set the loading flag: every figure as —, the replication card''s line that this device does not report replication, and the bar''s legend as Sent: 0 and Received: 0'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkQueueScreen.kt
   open_until: 'state_federation_queue_snapshot__idle'
 - id: legend-draws-unread-as-zero
   card: 'a count nobody read is never drawn as 0 (section 1)'
   code: 'SentReceivedBar is given the two counts with ?: 0L, so its legend draws Sent: 0 and Received: 0 whenever no snapshot is held and the page is drawn'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkQueueScreen.kt
   open_while: 'sent = vm\.envelopesSent \?: 0L'
 - id: loading-untagged
   card: 'the block says its state in a tag, state_federation_queue_snapshot, with state_federation_queue_snapshot__loading while a read is out'
   code: 'loading is a CircularProgressIndicator with no tag, and no tag carries the state as its value, so a flow cannot tell a pending read from a blank screen'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkQueueScreen.kt
   open_until: 'state_federation_queue_snapshot__loading'
 - id: failed-reread-keeps-counters
   card: 'a read that fails draws the error state and no figure (CSD/5 L3, whose named break is the last answer left on screen under an error). For a timed read that fails, section 6.3 question 2 is open; exception text over old figures is neither answer'
   code: 'after a failed poll or refresh the last snapshot stays drawn, with the exception''s English in an untagged card above it (the error banner); the next read clears that text when it starts, so on a node that keeps failing it goes and comes back every 5 s'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkQueueScreen.kt
   open_while: 'error\?\.let \{ msg ->'
 - id: refresh-keeps-counters
   card: 'the person''s refresh is a read like the first: while it is out the block is loading, and no figure of the earlier answer is drawn as the answer (CSD/5 L3)'
   code: 'refreshNow goes straight to the read and keeps the snapshot, and the screen draws its progress indicator only while no snapshot is held, so after a press of refresh the old figures stay and nothing says a read is out'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/federation/NetworkQueueViewModel.kt
   open_while: 'fun refreshNow\(\) \{\s+viewModelScope\.launch \{\s+runRead\("getFederationMetrics"\)'
 - id: poll-keeps-answer
@@ -337,11 +343,13 @@ entry in the same commit.
 - id: two-reads-at-open
   card: 'the screen asks once when it is composed'
   code: 'the composition calls refreshNow and startAutoRefresh together and the loop reads at once, so two reads go out at open, and the first to end clears the loading flag while the other is still out'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkQueueScreen.kt
   open_while: 'vm\.refreshNow\(\)\s+vm\.startAutoRefresh'
 - id: figures-tagged-as-text
   card: 'each figure is a Metric with its own stat_ tag (stat_federation_queue_depth and the rest of section 2.1), the throughput figures included, and the two standings are chips'
   code: 'the figures carry text_ tags, the replication card card_queue_replication, and bytes in and bytes out carry none, so no flow can read the throughput'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkQueueScreen.kt
   open_until: 'stat_federation_queue_bytes_in'
 ```

@@ -408,31 +408,37 @@ acts:
 - id: failure-drawn-as-refusal
   card: 'a read that got no readable answer is the error state; a refusal (the node answered no) is refused (CSD/5 L3)'
   code: 'read() folds an exception into RosterRefusal(null, message, 0), so both draw self_roster_refusal and the exception text is the title'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SelfRosterViewModel.kt
   open_while: 'loading = false, refusal = RosterRefusal\(null, e\.message, 0\)'
 - id: buttons-disabled-without-reason
   card: 'Agree and Object are off while an answer is being signed, and say why (mobile.roster_signing; CSD/5 L5)'
   code: 'both buttons are CirisButton / CirisTextButton with enabled = state.canAnswer(s), which is false while working is set, and draw no reason'
+  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfRosterCard.kt
   open_until: 'mobile\.roster_signing'
 - id: released-nodes-unread
   card: 'when a change lands, the answer and the proposals read carry released_nodes and the history says those devices will erase themselves'
   code: 'RosterProposalsResponse and RosterAnswerResponse have no released_nodes member and the history has no such line'
+  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfRosterCard.kt
   open_until: 'mobile\.roster_settled_released'
 - id: answer-routes-invisible-to-route-map
   card: 'both answer routes are this card''s and the route map lists them as called (CSD/5 via)'
   code: 'answerRosterProposal picks the path with val path = if (assent) ... else ..., which packaging/check_csd_routes.py cannot read, so neither POST route is in the map and the card cannot say via'
+  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'val path = if \(assent\) "/v1/self/roster/proposals/\$id/assent"'
 - id: sheet-one-tag-set
   card: 'the confirm sheet has one tag set per answer, sheet_identity_management_assent_sheet and _object_sheet, because its confirm issues one write'
   code: 'one ConfirmSheet is drawn for either answer with the one prefix confirm_roster_answer'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfRosterCard.kt
   open_while: 'tagPrefix = RosterTags\.CONFIRM_PREFIX'
 - id: state-root-undrawn
   card: 'one root tag whose value is the state (idle, loading, error, refused, not_on_this_node, empty, populated)'
   code: 'refused, empty and too-old are three separate tags, idle and loading draw nothing, and error is the refused block (failure-drawn-as-refusal)'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfRosterCard.kt
   open_until: 'ListState\.Loading'
 ```

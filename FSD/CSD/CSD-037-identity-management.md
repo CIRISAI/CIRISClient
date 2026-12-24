@@ -708,56 +708,67 @@ promotion adds to `kotlin:`.
 - id: no-read-on-entry
   card: 'the screen reads who owns this device, then the roster and the node''s warnings, when it opens (`entry`, section 2.1)'
   code: 'IdentityManagementViewModel is made once, when CIRISApp first composes, and reads in its init; My keys never reads on entry, so it draws the answer read at app start (which can come before sign-in, when the node answers the public roster) or the one My devices or Agents you own last read, until Refresh'
+  issue: 'CIRISClient#681'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/IdentityManagementScreen.kt
   open_until: 'LaunchedEffect\(Unit\) \{ viewModel\.(load|refresh)\(\) \}'
 - id: node-key-fallback
   card: 'with no bound owner, or when the owned nodes are refused or cannot be read, the screen says so and reads no roster (`no_key`, section 2.1)'
   code: 'load() falls back to GET /v1/federation/self-key-record, which names the node''s own key, and lists that key''s roster under Your fed-ID and Signed in on this device as'
+  issue: 'CIRISClient#681'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/IdentityManagementViewModel.kt
   open_while: 'runCatching \{ devices\.selfKeyId\(\) \}'
 - id: roster-reread-keeps-rows
   card: 'a re-read of the roster draws loading in place of the rows, and a failed one the error, never the rows read before (L3, L11)'
   code: 'Refresh and a saved name keep the old rows while the roster is read again (the loading line shows only when no rows are held), and a failed read keeps them under the error banner'
+  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/IdentityManagementScreen.kt
   open_while: 'if \(loading && occurrences\.isEmpty\(\)\)'
 - id: roster-older-answer-drawn
   card: 'Refresh lets go of a roster read that is still out (`drop`), so an answer to an older read is never drawn (section 2.1; FSD/CSD5.md section 6, item 1)'
   code: 'refresh() and a saved name start a roster read whether or not one is out, and load() (which My devices and Agents you own call) skips only while _loading is set, which a saved name''s read never sets; refreshRoster keeps no sequence (refreshOwnedNodes does), so whichever answer arrives last is drawn, older or not'
+  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/IdentityManagementViewModel.kt
   open_while: '\.onSuccess \{\n\s*_occurrences\.value = it\.occurrences'
 - id: roster-empty-drawn-unreadable
   card: 'an answered roster with no rows is `empty`, the node''s statement (L3)'
   code: 'every answer with no rows sets rosterUnreadable and is drawn as Your devices can''t be shown right now'
+  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/IdentityManagementViewModel.kt
   open_while: '_rosterUnreadable\.value = it\.occurrences\.isEmpty\(\)'
 - id: roster-audience-unread
   card: 'the roster''s `audience` tells the owner''s view (every device, with its name) from anyone else''s (only the announced devices, no names): a public answer is drawn with a line that says so and offers no Name (`public_note`, `label_open`, section 2.1)'
   code: 'SelfOccurrencesResponse decodes audience (CIRISClient#605) but the view model reads none, so a public answer is drawn as the person''s whole roster, every row A device you haven''t named yet, with Name and Revoke on its rows'
+  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/IdentityManagementViewModel.kt
   open_until: '\.audience\b'
 - id: label-no-answer
   card: 'a name save that got no answer says the name may or may not be kept, and the roster is read again (`label_unknown`, section 2.1)'
   code: 'saveLabel draws a save with no answer as a refusal with the exception''s text (identity_label_refusal) and reads nothing; the bundle has no sentence for it'
+  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/IdentityManagementViewModel.kt
   open_while: '_labelRefusal\.value = NodeRefusal\(null, e\.message, 0\)'
 - id: label-save-reason-undrawn
   card: 'a Save with no name typed says why (`self.label_empty`, L5)'
   code: 'Save is greyed with no reason; the field''s hint gives the limit, not why Save is greyed'
+  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/IdentityManagementScreen.kt
   open_until: 'self\.label_empty'
 - id: rename-unconfirmed
   card: 'renaming a device that has a name is a device:label supersede, confirmed in the model until by_scope_change is a decidable arm (section 2.3)'
   code: 'Save sends a rename in one step, as it sends a first name'
+  issue: 'CIRISClient#728'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/IdentityManagementScreen.kt
   open_while: 'onSave = \{ viewModel\.saveLabel\(labelDraft\) \}'
 - id: revoke-no-answer-as-refusal
   card: 'a revoke that got no answer is its own outcome: it may or may not have happened, and the roster is read again (section 2.2)'
   code: 'revokeDevice draws it as RevokeState.Refused with the exception''s text and reads nothing again; the bundle has no sentence for it'
+  issue: 'CIRISClient#680'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/IdentityManagementViewModel.kt
   open_while: 'RevokeState\.Refused\(occurrenceKeyId, NodeRefusal\(null, e\.message, 0\)\)'
 - id: add-key-wrong-remedy
   card: 'the 401 of POST /v1/self/occurrence says the request was not signed by the person''s key (missing x-ciris-key-id), which no sign-in fixes (section 2.4)'
   code: 'addDevice matches 401 in the message and draws Sign in as yourself first, then add the device.'
+  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/IdentityManagementViewModel.kt
   open_while: 'msg\.contains\("401"\) -> "Sign in as yourself first'
 ```

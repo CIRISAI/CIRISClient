@@ -717,107 +717,128 @@ as a failure.
 - id: page-waits-for-config
   card: 'every section is drawn whatever the configuration read says; the read has its own block (state_llm_settings_config_state), loading while it is out'
   code: 'while SettingsViewModel.isLoading (the configuration read, on every open) the screen draws llm_loading in place of every section, the bus, the adapters and the providers included'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
   open_while: 'if \(isLoading\) \{\s*Box\(\s*modifier = modifier\s*\.fillMaxSize\(\)\s*\.padding\(paddingValues\)\s*\.testable\("llm_loading"\)'
 - id: config-failure-drawn-as-config
   card: 'a configuration read that got no answer, or an answer with no reason id, is drawn as failed (state_llm_settings_config_state__error), and nothing that depends on whether CIRIS serves the requests (the mode line, the proxy line, the hosted card) is drawn from it'
   code: 'SettingsViewModel.loadLlmConfig falls back to the .env file or secure storage and sets isCirisProxy from it, so the Mode line, the Providers section''s proxy line and the hosted card follow values the AI assistant did not send'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SettingsViewModel.kt
   open_while: 'falling back to \.env'
 - id: hosted-failure-read-as-allowed
   card: 'the hosted switch, its line and the hosted card''s buttons are drawn from an answer of GET /v1/system/llm/ciris-services/status only'
   code: 'cirisServicesEnabled starts true, getCirisServicesStatus returns true for a non-2xx or an exception, and loadStatus keeps true for a failure ("Default to enabled if we can''t check"), so before an answer and after a failed read the switch is drawn on and Disable is offered'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/LLMSettingsViewModel.kt
   open_while: 'true // Default to enabled if we can.t check'
 - id: bus-failure-drawn-as-values
   card: 'the overview''s figures, the paused-providers chip and the strategy marked under Advanced are drawn from an answer of GET /v1/system/llm/status only (state_llm_settings_status, txt_llm_settings_strategy_now); before it, and after a failure, none is drawn (CSD/5 L3, L4)'
   code: 'StatusOverviewCard draws "0/0 healthy", "Automatic", "-" and the Healthy chip for a bus status that is null, and AdvancedSettingsContent marks Automatic (LATENCY_BASED) and offers the four strategies: no answer and a failure look like a healthy bus'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
   open_while: 'llmBusStatus\?\.allCircuitBreakersHealthy \?: true'
 - id: empty-before-answer
   card: 'No LLM-capable adapters loaded and No providers registered are drawn only when the read answered with none (empty); before the first answer and while a read is out the list''s block is idle or loading'
   code: 'llmReadState(isEmpty, error) is EMPTY for an empty list with no error, which is also the list before any answer and while a read is out, so llm_adapters_empty and llm_providers_empty are drawn then'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
   open_while: 'llmReadState\(adapters\.isEmpty\(\), readError\)'
 - id: refresh-test-path
   card: 'Refresh (btn_llm_settings_refresh) asks all six reads again, from a press and from a flow alike'
   code: 'the IconButton''s onClick calls viewModel.refresh() and llmViewModel.loadStatus(), and its testableClickable handler, which /click runs, calls viewModel.refresh() only, so a flow''s press of btn_refresh reads the configuration and nothing else'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
   open_while: 'testableClickable\("btn_refresh"\) \{ viewModel\.refresh\(\) \}'
 - id: add-without-model
   card: 'Add (btn_llm_settings_add_cloud) is enabled only with a model chosen, and says why while it is not (mobile.settings_select_model): the AI assistant refuses a provider with no model (llm_routes.py:920-934)'
   code: 'canAdd is true with a key and no model list, so Add is enabled before Check Key & Fetch Models and sends no model, which the AI assistant refuses 400 every time; with a blank key Add is disabled and says nothing'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
   open_while: 'val canAdd = apiKey\.isNotBlank\(\) && \(fetchedModels\.isEmpty\(\) \|\| selectedModel != null\)'
 - id: check-verdict-outlives-input
   card: 'a change of the provider or the key, and the press of Add, let the check''s answer go (CSD/5 L11): its key verdict, its model list and its failure'
   code: 'a change of the provider or of the key clears the model list, the choice and the error and keeps configCheck, so the key verdict under the field and the models row still say what was checked for the old provider or key; Add keeps it too'
+  issue: 'CIRISClient#80'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
   open_while: 'LaunchedEffect\(selectedProvider\) \{\s*fetchedModels = emptyList\(\)\s*selectedModel = null\s*fetchError = null\s*\}'
 - id: adapter-remove-one-tap
   card: 'removing an adapter is confirmed (sheet_llm_settings_remove_adapter_sheet): no route this screen calls puts it back, as CSD-020 rules for the same act'
   code: 'the adapter row''s Remove calls removeAdapter at once, with no confirm'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
   open_while: 'onClick = \{ llmViewModel\.removeAdapter\(adapter\.adapterId\) \}'
 - id: provider-remove-one-tap
   card: 'removing any provider is confirmed (sheet_llm_settings_remove_provider_sheet): the key it was added with is not kept here, and a boot primary comes back only by running setup again'
   code: 'requestDeleteProvider confirms only ciris_primary and local_primary (isSystemProvider) and deletes every other provider at once, a cloud boot primary (`<provider>_primary`, service_initializer.py:1274-1281) included, whose deletion comments out the .env lines that rebuild it (llm_providers.py:385-420)'
+  issue: 'CIRISClient#690'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/LLMSettingsViewModel.kt
   open_while: 'providerName in listOf\("ciris_primary", "local_primary"\)'
 - id: hosted-off-confirmed
   card: 'turning hosted AI off takes one step from both doors (L6: it signs no row and Turn back on undoes it); the code''s confirm is written under the draft fence below'
   code: 'the Advanced switch opens a confirm (btn_confirm_disable_ciris, btn_cancel_disable_ciris) and only its Disable sends; the Providers card''s Disable sends at once'
+  issue: 'CIRISClient#728'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
   open_while: 'showDisableDialog = true'
   decides: 'Eric (the screen), CIRISConstitution (whether a way back that waits for a restart, or that this screen offers only to some owners, is a way back under L6): §7.1'
 - id: hosted-off-copy
   card: 'nothing on this screen says hosted AI can be turned back on to an owner who cannot turn it on (CIRISClient#389)'
   code: 'the confirm says "You can turn CIRIS services back on here later" (mobile.llm_settings_disable_ciris_reversible) to every owner, a local-login owner included, for whom the switch stays disabled once off'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
   open_while: 'mobile\.llm_settings_disable_ciris_reversible'
 - id: disable-deletes-primaries
   card: 'turning hosted AI off is the disable route alone (hosted_off, hosted_off_card), which unregisters the providers whose name holds ciris and sets the flag (llm_routes.py:1035-1078)'
   code: 'disableCirisServices first deletes ciris_primary and local_primary through DELETE /v1/system/llm/providers/{name}, so it also removes the person''s own local server (local_primary is the boot primary on a local server, on the network or on this device, service_initializer.py:1274-1281, not CIRIS''s) and comments out the .env lines that rebuild both at start (llm_providers.py:385-420), which the disable route leaves; the card copy says "Both CIRIS providers will be removed"'
+  issue: 'CIRISClient#690'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/LLMSettingsViewModel.kt
   open_while: 'apiClient\.deleteLlmProvider\("local_primary"\)'
 - id: enable-success-read-as-failure
   card: 'a Turn back on the AI assistant applied is taken as applied and the status is read again (hosted_on on_ok), which answers allowed at once: the route clears the flag in the running process (llm_routes.py:1087-1117; llm_providers.py:192-200), though the hosted providers come back only at the next restart, as its own sentence says'
   code: 'CIRISApiClient.enableCirisServices returns success = data.disabled, which the enable route answers false (llm_routes.py:1114-1117), so every applied enable takes the failure branch of LLMSettingsViewModel.enableCirisServices: the switch is not set on, the status is not read again, and the route''s own success sentence is put up as the error (the snackbar draws an error and a success alike); a non-2xx says "Failed to disable CIRIS services"'
+  issue: 'CIRISClient#629'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: '(?s)cirisServicesTogglePath\(enable = true\)(?:(?!suspend fun).)*?success = disabled,'
 - id: switch-drawn-without-reason
   card: 'the switch, while hosted AI is off, is drawn once the owner is read: enabled for an owner who signs in with Google or Apple, disabled with the wizard''s sentence for one who signs in locally (btn_llm_settings_switch_on__reason); while the owner is not read it is not drawn'
   code: 'the Switch is drawn whatever the owner read said, disabled with no sentence when it failed or the hint was null (HostedAiOffer.UNKNOWN)'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
   open_while: 'enabled = isCirisServicesEnabled \|\| offer == HostedAiOffer\.OFFERED'
 - id: outcomes-transient
   card: 'what each write came to is one line until the snackbar goes (said_line, adv_said_line, add_said_line): the AI assistant''s no (declined) apart from no answer (unknown), and the write reads again what it may have changed, whatever the outcome'
   code: 'every view-model write puts an English sentence in errorMessage for both, since each client call throws on any non-2xx (the AI assistant''s 4xx and a timeout alike), and reads again (loadStatus) only after a success'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/LLMSettingsViewModel.kt
   open_while: '(?s)fun reloadAdapter\(adapterId: String\)(?:(?!\n    fun ).)*?_errorMessage\.value = "Failed to reload adapter: \$\{e\.message\}"'
 - id: discovery-failure-drawn-as-none
   card: 'a search that got no answer, a non-2xx, or a 200 whose error says the scan threw (llm_routes.py:276-284) is drawn as failed (state_llm_settings_discovery_state__error), never as no servers'
   code: 'CIRISApiClient.discoverLocalLlmServers returns an empty list for a non-2xx and for an exception, and ignores the answer''s error, so LocalLlmServerDiscovery''s error line is never reached and every failure reads "No servers found"'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: '(?s)suspend fun discoverLocalLlmServers(?:(?!suspend fun).)*?logError\(method, "API returned error status: \$\{response\.status\}"\)\s*return emptyList\(\)'
 - id: discovery-none-before-search
   card: 'before any search the discovery block is idle and says nothing of servers (state_llm_settings_discovery_state__idle); no servers is said only after a search answered with none'
   code: 'LocalLlmServerDiscovery draws its no-servers branch whenever no search is out, the list is empty and there is no error, which is also before the first press of Discover Servers, so a device that cannot run a model reads "No servers found. Ensure your LLM server is running on the network." before anything was searched'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/LocalLlmDiscovery.kt
   open_while: '\} else if \(!state\.isDiscovering && state\.discoveredServers\.isEmpty\(\) && state\.errorMessage == null\) \{'
 - id: add-cloud-unknown-provider
   card: 'Add (btn_llm_settings_add_cloud) sends the provider, the key and the model for every provider the cloud form offers (add_cloud)'
   code: 'addCloudProvider knows a base URL only for openai, anthropic, openrouter, deepseek, together, groq and deepinfra; for the other providers the form offers (Google AI, Mistral, Cohere, xAI, Azure OpenAI) it sends nothing and says "Unknown provider: <id>", after the press has already cleared the typed key and closed the form'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/LLMSettingsViewModel.kt
   open_while: '_errorMessage\.value = "Unknown provider: \$providerId"'
 - id: parts-untagged
   card: 'every block, row and control the model draws carries its derived tag: the overview (card_llm_settings_overview, state_llm_settings_status), a provider (row_llm_settings_provider), its removal (btn_llm_settings_remove_provider, sheet_llm_settings_remove_provider_sheet), an adapter''s reload and removal, a breaker (txt_llm_settings_breaker) and its reset, the four strategies, the section headers, the found server''s model picker (its Add and Cancel) and the outcome lines'
   code: 'none of these carries a tag: the section headers are bare clickables, the delete icon, Reload, Remove, Reset and the strategies have no test tag, and the system-provider dialog and the server model picker are untagged AlertDialogs, so a flow can drive the add form and the hosted switch and nothing else'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
   open_until: '(?s)\A(?=.*row_llm_settings_provider)(?=.*btn_llm_settings_remove_provider)(?=.*state_llm_settings_status)(?=.*btn_llm_settings_reset)'
 - id: words-built-in-code
   card: 'every word the screen draws is in the person''s language, from the bundle'
   code: 'most of the screen is English written in code: the section titles Adapters and Add Provider, the overview''s labels, No providers registered, the system-provider and disable dialogs, the hosted card, the strategy names, the breaker states and the add forms'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
   open_while: '"Delete System Provider\?"|"Disable CIRIS Services\?"|"No providers registered"'
 ```

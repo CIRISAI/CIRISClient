@@ -231,12 +231,14 @@ the PR that builds this.
 - id: notice-update-no-read
   card: 'a newer build of this app is a notice'
   code: 'no route says a newer build exists for this device, so nothing is drawn'
+  issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/shell/NoticePlace.kt
   open_until: 'notice_update'
   blocked_on: 'CIRISServer'
 - id: notice-stop-refusals-one-sentence
   card: 'each refusal of the resume is drawn with its own sentence (CSD-145 §3.2)'
   code: 'every refusal and every failure is drawn with one sentence, not resumed and nothing changed'
+  issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/shell/NoticePlace.kt
   open_while: 'notice.stop.not_resumed'
 ```

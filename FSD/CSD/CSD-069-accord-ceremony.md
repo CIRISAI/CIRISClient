@@ -14,59 +14,70 @@ owner: CIRISClient
 - id: family-envelope-ceremony
   card: 'obsolete on v62: no family envelope, no co-signed family, no assembled genesis'
   code: 'the client still calls genesis/envelope, genesis/assemble and family/cosign, for edition-1 nodes only; a v62 or unknown node gets the offline-ceremony note instead of the screen (AccordEditionGate)'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'v1/accord/(genesis/(envelope|assemble)|family/cosign)'
   blocked_on: 'O1, O2'
 - id: provision-no-confirm
   card: 'a provision has the token sign the holder''s own key record, whose CC cell (key:record attest) is confirmed, so Provision opens a confirm sheet that states the key id and the USB folder, and the sheet''s confirm sends (section 2.4; provisional while the cell''s undo is gap)'
   code: 'btn_ceremony_provision calls viewModel.provisionCurrent() at the press; no sheet stands in front of it'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordCeremonyScreen.kt
   open_while: 'onClick = \{ viewModel\.provisionCurrent\(\) \}'
   decides: 'whether the YubiKey touch is itself the confirm (confirm: step): Eric / CIRISConstitution (the same question as CSD-068 provision-no-confirm)'
 - id: assemble-no-confirm
   card: 'Assemble puts the founders'' genesis at the federation, which widens, so it opens a confirm sheet and the sheet''s confirm sends (section 2.4; the row''s family is provisional)'
   code: 'btn_ceremony_assemble calls viewModel.assemble() at the press; no sheet stands in front of it'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordCeremonyScreen.kt
   open_while: 'onClick = \{ viewModel\.assemble\(\) \}'
 - id: ceremony-outcome-by-text
   card: 'a refusal is drawn as the node''s answer; a call that got no answer (a timeout, a 5xx, no connection) is drawn as not known, apart from a refusal, and something is read again (the token after a provision or a co-sign, the accord family after an assemble); the touch instruction is not left on screen once the call has ended'
   code: 'every exception of provision, co-sign and assemble goes through plainLanguageError, which picks an English sentence by matching substrings of the message (the 0.5.x node sends `{error}` with no id; a 403 from the owner gate is told "must run on the node''s own host"), into the one accord_ceremony_error line, and several of those sentences say "node" to the person; nothing is read again; while a provision runs its "Provisioning … TOUCH your YubiKey" instruction is the accord_ceremony_notice line, and a failed provision leaves it drawn beside the error; Assemble does not clear the last co-sign''s notice, so it stays beside a failed assemble'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AccordCeremonyViewModel.kt
   open_while: 'private fun plainLanguageError\(msg: String\)'
 - id: register-at-answer
   card: 'a write is sent at a press, with its own three outcomes drawn (CSD5.md section 4, L12 and the three outcomes); the blocks have no registration, because the screen has no press for it'
   code: 'provisionCurrent() sends POST /v1/accord/holder from the provision''s answer, swallows a refusal or no answer into the notice ("registration deferred to verify") and advances to the next slot either way'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AccordCeremonyViewModel.kt
   open_while: 'apiClient\.registerAccordHolder\('
   blocked_on: 'O2'
 - id: last-slot-twice
   card: 'one roster row per slot (L1): a slot provisioned is not provisioned again'
   code: 'after a failed or declined envelope the last slot''s form comes back; provisioning it again appends a second ProvisionedKey for the same slot, so row_ceremony_slot_<label> is drawn twice and the holder touches the token again'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AccordCeremonyViewModel.kt
   open_while: '_provisioned\.value = _provisioned\.value \+ ProvisionedKey\(slot'
 - id: spinner-tag-twice
   card: 'one progress line, drawn once (L1)'
   code: 'spinner_ceremony_step is drawn inside whichever button is busy; while the last co-sign runs with Assemble already offered, both the co-sign and the assemble buttons draw it, so the tag is on screen twice'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordCeremonyScreen.kt
   open_while: 'testable\("spinner_ceremony_step"\)'
 - id: disabled-acts-pressable
   card: 'a disabled Provision, Co-sign or Assemble does nothing when pressed'
   code: 'each Button has enabled, but its testableClickable has none, and that modifier''s own clickable is then enabled (TestAutomation.kt), so a press, by pointer or through the automation tree, runs the handler; provisionCurrent() and cosignCurrent() then draw an English sentence in the error line ("Enter the holder''s name, a key ID, and the USB folder first.")'
+  issue: 'CIRISClient#629'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordCeremonyScreen.kt
   open_while: 'testableClickable\("btn_ceremony_provision"\) \{ viewModel\.provisionCurrent\(\) \}'
 - id: disabled-no-reason
   card: 'a disabled Provision, Co-sign or Assemble says why beside it (the keys named in section 2.4 acts: what is missing, or that a call is running)'
   code: 'each button greys out and draws no reason of its own; the insert note above the Provision button is drawn whatever the state, and Assemble, disabled only while a call runs, says nothing'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordCeremonyScreen.kt
   open_while: 'val canProvision = holderName\.isNotBlank\(\) && keyId\.isNotBlank\(\) && usbPath\.isNotBlank\(\) && !busy'
 - id: ceremony-messages-english
   card: 'the step notices and the plain-language errors are localized by the screen, from a key plus the node''s detail (the shape ProvisionAccordHolderViewModel uses, CSD-068 section 2.2)'
   code: 'AccordCeremonyViewModel composes its notices and errors as English literals ("Provisioning A1… TOUCH your YubiKey…", the plainLanguageError sentences, "Couldn''t build the genesis envelope: …")'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AccordCeremonyViewModel.kt
   open_while: 'TOUCH your YubiKey each time it'
 - id: screen-english
   card: 'the touch prompt and the token banner say what they say in the person''s language, from the locale bundle'
   code: 'TouchYubiKeyPrompt draws "👆 Touch your YubiKey now" and its sentence as English literals; the token banner''s state, tries and Re-check are literals too (CSD-068 token-banner-english, the same composable)'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordCeremonyScreen.kt
   open_while: 'Touch your YubiKey now'
 ```

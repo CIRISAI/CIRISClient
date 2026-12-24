@@ -1080,11 +1080,13 @@ commit that closes it.
 - id: refusal-drawn-as-not-opened
   card: 'a refusal by id (0.5 drive.not_fetched, drive.not_granted, drive.not_in_room; 0.6 files.withdrawn, files.bytes_not_held, files.not_found, files.digest_mismatch) is the `refused` state, in the node''s words, apart from a failed read; only drive.too_large_for_whole_read is file_too_large'
   code: 'every refusal but too-large is OpenState.NotOpened, drawn under file_not_opened, the tag of a read with no answer'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/FilesViewModel.kt
   open_while: 'else -> OpenState\.NotOpened\(entry, e, e\.detail \?: entry\.detail\)'
 - id: second-add-loses-first
   card: 'a second Add while one is going up is its own write: each start has its own progress, Stop and outcome drawn (CIRISConstitution, 2026-12-02)'
   code: 'FilesViewModel holds one AddState and one addJob; a second addStream overwrites both, so the first upload runs on with no line, no Stop and no outcome drawn'
+  issue: 'CIRISClient#725'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/FilesViewModel.kt
   open_while: 'private var addJob: kotlinx\.coroutines\.Job\? = null'
 - id: picture-not-drawn
@@ -1097,6 +1099,7 @@ commit that closes it.
 - id: receipt-open-over-list-reread
   card: 'the receipt is drawn only while the list has rows, and its two reads are let go when the list is read again (section 2.1: receipt_open lives while has_rows; meta and holders are taken over it)'
   code: 'the screen holds the open receipt itself and nothing closes it when the list is read again, so it stays open with its answers over a reload'
+  issue: 'CIRISClient#725'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/files/FilesScreen.kt
   open_while: 'LaunchedEffect\(receiptId\) \{'
 - id: receipt-subject-not-served
@@ -1120,6 +1123,7 @@ commit that closes it.
 - id: withdraw-wording
   card: 'the withdraw confirm says what the node does with the bytes, following withdraw_effect.file: on 0.6 they are removed from every holder but the author''s own node, which keeps its copy and shows it to no one; on 0.5 this node''s copy is deleted unless another live file uses the same bytes; and the file on the person''s own disk, outside CIRIS, is untouched'
   code: 'files_withdraw_explain says only "The others here will no longer see it."'
+  issue: 'CIRISClient#692'
   where: client/shared/src/desktopMain/resources/localization/en.json
   open_while: '"files_withdraw_explain": "Withdraw \{name\}\? The others here will no longer see it\."'
 ```

@@ -262,6 +262,7 @@ person stands in; the code composes them and reaches none.
 - id: self-and-local-hubs-no-row
   card: 'standing in Just me or Local community, a person reads this hub: Just me''s three sections, Local community''s not-available-yet explainer (section 1)'
   code: 'destinationOf files Screen.LayerAgent and Screen.LayerLocalCommunity under No destination (CSD-149 section 2.8: no row); nothing sets currentScreen to LayerAgent, and the one assignment of LayerLocalCommunity is Environment''s navigationIcon, which ScreenTopBar drops inside the shell, so LayerHubScreen at these two scopes is composed by no press of a person'
+  issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ShellDestination.kt
   open_while: 'Screen\.LayerAgent, Screen\.LayerLocalCommunity, Screen\.AddFederationId,\s*-> null'
 - id: group-hubs-no-row

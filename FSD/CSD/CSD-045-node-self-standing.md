@@ -357,26 +357,31 @@ node serves **none** of this card's routes.
 - id: act-confirms-one-step-write
   card: 'the six acts take one step: Record sends the write and no sheet stands in front of it (CC ruled it one step; a lift that supersedes is its way back)'
   code: 'every act opens a ConfirmSheet (sheet_self_act, three facts) after Review and sends only from its confirm'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
   open_while: 'ConfirmSheet\('
 - id: idle-drawn-as-loading
   card: 'before the standings are asked for, the card is in its own idle state; loading is only while a read is in flight (CSD/5 L3)'
   code: 'loading starts true, so the card draws its progress bar from the first frame'
+  issue: 'CIRISClient#713'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
   open_while: 'var loading by remember \{ mutableStateOf\(true\) \}'
 - id: refresh-keeps-old-answer
   card: 'a re-read drops the old answer first and draws loading until the node answers (CSD/5 L3); Re-read is disabled with a reason while it runs'
   code: 'reloadStandings keeps the previous outcome on screen under the new read, and the progress bar is drawn only on the first read, so a disabled Re-read draws no reason'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
   open_while: 'if \(loading && outcome == null\)'
 - id: act-unanswered-not-reread
   card: 'an act the node never answered asks for the standings again, because it is not known whether it was recorded'
   code: 'the act result is set to Unreachable ("not known whether it was recorded; re-read once the node answers") and the standings are re-read only after Recorded'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
   open_while: 'if \(result is SelfActOutcome\.Recorded\) reloadStandings\(\)'
 - id: refresh-undrawn-reason
   card: 'a disabled Re-read draws the reason mobile.state_loading'
   code: 'btn_self_refresh is disabled while loading and nothing on screen says why'
+  issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
   open_until: 'mobile\.state_loading'
 ```

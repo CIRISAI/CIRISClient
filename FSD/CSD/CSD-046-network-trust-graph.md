@@ -267,58 +267,69 @@ its entry in the same commit.
 - id: trusted-not-a-ring
   card: 'the peers stand in three tiers around this device: canonical nearest, the ones this device has trusted next, everyone else outside (section 1)'
   code: 'TrustGraphCanvas draws two rings: canonical peers on the inner one, and every other peer on the outer one, grouped by trust into fixed sectors (trusted top, unknown right, untrusted bottom, blocked left), so a trusted peer is no nearer than a blocked one'
+  issue: 'CIRISClient#730'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkTrustGraphScreen.kt
   open_while: 'organic\.groupBy \{ it\.peer\.trust \}'
   blocked_on: 'section 6.1 question 2 (the client lead): whether the card''s three tiers or the code''s sectors are the ruling'
 - id: edges-drawn-from-reads-beyond-the-list
   card: 'the graph is a projection of the peer list; nothing on it is computed that the list does not already carry (section 1)'
   code: 'before it holds the list the view model asks GET /v1/federation/peers/{key_id} once per peer, four at a time, and draws each edge with an opacity from the averaged per-medium reachability, or a default of 0.45 when none was sent. At v0.7.5 the node always sends reachability null (src/federation_peers.rs:590), so every edge is the default, the graph waits for one read per peer before it draws anything, and the legend says Edge opacity reflects per-medium reachability (network.trust_graph.legend.edge_hint)'
+  issue: 'CIRISClient#730'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/federation/NetworkTrustGraphViewModel.kt
   open_while: 'fetchReachabilityCapped\(peerList\)'
   blocked_on: 'section 6.1 question 1 (the client lead): whether an edge draws anything until a node sends a per-peer figure'
 - id: centre-not-labelled
   card: 'the centre vertex is this device, labelled with the key id the identity read answered, and the not-read glyph when that read did not answer (txt_federation_trust_graph_centre)'
   code: 'the screen collects vm.identity and never draws it: the centre is three circles with no label, so the identity read is asked on every load and changes nothing on screen. The view model also keeps the last identity when a re-read fails (it sets the value only on success, NetworkTrustGraphViewModel.kt:84-85), so a label drawn from it as it stands would show an earlier answer after a failed read'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkTrustGraphScreen.kt
   open_until: 'txt_federation_trust_graph_centre'
 - id: gate-refusal-drawn-as-failed-read
   card: 'the operator gate''s 401 or 403 is an answer and draws the refused state, state_federation_trust_graph_peers__refused, with auth.not_signed_in, auth.session_expired or auth.not_the_owner'
   code: 'listFederationPeers throws a RuntimeException for every status that is not 2xx and drops the body, so a refusal draws federation_trust_graph_error, Couldn''t read this, with the exception''s English under it: Federation peer list failed: 401 Unauthorized'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkTrustGraphScreen.kt
   open_until: 'state_federation_trust_graph_peers__refused'
 - id: bare-404-drawn-as-not-on-this-node
   card: 'a 404 on this route is a failed read and draws the error state: every v0.7.5 node mounts it as its own (src/compose.rs:1530)'
   code: 'ReadFailure.of reads any message holding 404 as NotOnThisNode, and ReadFailureBlock draws it as federation_trust_graph_not_on_this_node, an empty state with an info glyph rather than an error, with mobile.state_not_on_this_node, which says the thing belongs to an AI assistant and this device runs without one; that is not true of a route the node serves'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkTrustGraphScreen.kt
   open_while: 'tagPrefix = "federation_trust_graph"'
 - id: empty-drawn-before-the-first-read
   card: 'before the first read is asked the block is idle; the empty sentence is drawn only for an answer (CSD/5 L3)'
   code: 'with no peers, no read in flight and no failure the screen draws empty_trust_graph, which is the first frame, before load() has set the loading flag: nothing holds not asked apart from an empty answer'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkTrustGraphScreen.kt
   open_until: 'state_federation_trust_graph_peers__idle'
 - id: refresh-keeps-rows
   card: 'the person''s refresh is a read like the first: while it is out the block is loading, and no vertex of the earlier answer is drawn as the answer (CSD/5 L3)'
   code: 'refresh() is load(), which keeps the peers, and the spinner is drawn only while no peers are held, so after a press of refresh the old vertices and the count line stay and nothing says a read is out'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkTrustGraphScreen.kt
   open_while: 'peers\.isEmpty\(\) && loading ->'
 - id: failed-reread-keeps-rows
   card: 'a read that fails draws the error state and no vertex (CSD/5 L3, whose named break is the last answer left on screen under an error)'
   code: 'after a refresh that fails the last peers and the count line stay drawn, with the exception''s English in an untagged card above the canvas (InlineError), and the read-failure block is drawn only while no peers are held'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkTrustGraphScreen.kt
   open_while: 'InlineError\(msg\)'
 - id: loading-untagged
   card: 'the block says its state in a tag, state_federation_trust_graph_peers, with state_federation_trust_graph_peers__loading while a read is out'
   code: 'loading is a CircularProgressIndicator with no tag, and no tag carries the state as its value, so a flow cannot tell a pending read from a blank canvas'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkTrustGraphScreen.kt
   open_until: 'state_federation_trust_graph_peers__loading'
 - id: parts-untagged
   card: 'a vertex is btn_federation_trust_graph_open_peer.<peer>, the count line is stat_federation_trust_graph_count and the legend is card_federation_trust_graph_legend'
   code: 'a vertex is a hit test on the canvas (detectTapGestures over the drawn positions) with no tag, and the count line and the legend register none, so no flow can open a peer from the graph, count its vertices or find the legend'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkTrustGraphScreen.kt
   open_until: '(?s)\A(?=.*btn_federation_trust_graph_open_peer)(?=.*stat_federation_trust_graph_count)(?=.*card_federation_trust_graph_legend)'
 - id: back-from-a-vertex-lands-on-the-list
   card: 'a vertex opens the peer''s detail, and back from it returns to the graph it was opened from'
   code: 'back from Screen.NetworkPeerDetail goes to Screen.NetworkPeers, the list (CSD-033), whichever screen opened it, in both the legacy back map and the shell''s; NetworkPeerDetail does not carry where it came from'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'is Screen\.NetworkPeerDetail -> Screen\.NetworkPeers'
 ```

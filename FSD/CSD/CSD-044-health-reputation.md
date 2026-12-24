@@ -227,26 +227,31 @@ names `screen_health_reputation` only to say that this card declares it.
 - id: provenance-not-the-token
   card: 'the chip draws the token the assistant sent in the answer''s metadata.scope (both, or local_fallback when the lens did not answer), and is drawn only under one of those two answers'
   code: 'the chip keys on whether the client holds any local score (hasLocal): LOCAL + FLEET whenever it does, which includes the lens fallback (where the composite and the five factors are the one local scalar) and a failed read (where the local score is the client''s own blend, or 0), and FLEET ONLY whenever it does not. The chip is drawn in every state, node mode included, where no reading is asked and it still says FLEET. CapacityApiResponse does not parse the envelope''s metadata at all (success, data and message only)'
+  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
   open_while: 'text = if \(hasLocal\) "LOCAL \+ FLEET" else "FLEET ONLY",'
 - id: local-is-the-clients-blend
   card: 'Local is the assistant''s own score as its answer gives it (local_score, sent with every 200), and nothing else'
   code: 'recomputeLocalScore writes the client''s own blend (60/40 of the share of services online and of whether an LLM key or the CIRIS proxy is set, computeLocalScore) over the answer''s local_score on every status poll and every LLM-config read that changes it, so the Local figure is mostly this device''s reckoning of the assistant''s service health, not the assistant''s answer; when either input is unknown the blend is null and the Local line goes'
+  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
   open_while: '_cellVizState\.value = prev\.copy\(localScore = newLocal\)\.sanitized\(\)'
 - id: local-after-failure
   card: 'a read that got no answer, or a refusal, holds no local score: the figure is an em dash (CSD/5 L3, L4)'
   code: 'refreshCapacity''s failure branch, which a 401 also takes, keeps the client''s blend as the local score, or 0 when no blend is held, and the hero draws Local: 0.00 · Fleet: —'
+  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
   open_while: 'val localScore = _cellVizState\.value\.localScore \?: 0f'
 - id: poll-keeps-answer
   card: 'the 15 min read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the chip goes and the figure is an em dash on every timed read'
   code: 'the timed read keeps the last answer while it is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, raised with CIRISConstitution for CSD-094''s 3 s read). Build the code''s behaviour, not the flicker'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
   open_while: 'refreshCapacity\(\)\s+delay\(15 \* 60_000L\)'
 - id: provenance-untagged
   card: 'the chip and the figure carry tags, chip_health_reputation_provenance and stat_health_reputation_local'
   code: 'both are untagged text inside card_capacity_composite, so no flow can read whose number the hero is'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
   open_until: 'chip_health_reputation_provenance'
 ```

@@ -189,48 +189,56 @@ are what the code does not yet do of what the card asks.
 - id: help-only-inside-shell
   card: 'Help is reachable from any screen, whether or not anything is reachable, including on a client with no device set up at all (section 1, section 4)'
   code: 'Help is drawn only inside the shell, at More > help (Screen.Help, CIRISApp.kt:4026-4033). The five pre-shell screens (Startup, Login, MeshUpgraded, Setup, ServerConnection; showSidebar, CIRISApp.kt:2601-2605) offer no way to it, so a person who cannot sign in or has not set up a device cannot open it; only the documentation link on the under-18 refusal reaches out (YouStep.kt:163)'
+  issue: 'CIRISClient#725'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/**/*.kt
   open_until: 'onHelpClick|onOpenHelp|Screen\.Help\b'
   owner: CIRISClient
 - id: device-version-not-drawn
   card: 'Help shows this device''s version beside the app''s, resolved by the shell and passed in as a string (never fetched on this screen), and says plainly when this device cannot be reached rather than leaving the row out (section 2 x_private:node_version, section 6)'
   code: 'HelpScreen takes onNavigateBack and a Modifier only, and the about card draws the app''s version and build from the platform (getAppVersion, getAppBuildNumber) and nothing of the device''s'
+  issue: 'CIRISClient#104'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HelpScreen.kt
   open_until: 'nodeVersion|deviceVersion'
   owner: CIRISClient
 - id: limits-section-missing
   card: 'a sixth section, limits, says what this build does not do, each with its CC reference (CC 1.15.4): machine-translated strings with no native-reviewer pipeline; capacity scores are an operator-facing render; revoking a device does not re-encrypt what was already shared; a deletion request has no completion receipt (section 2 x_private:limits_statement, section 6)'
   code: 'getHelpSections lists five sections (getting_started, features, settings, privacy, troubleshooting) and no limits section'
+  issue: 'CIRISClient#104'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HelpScreen.kt
   open_until: 'id = "limits"'
   owner: CIRISClient
 - id: answers-untrue
   card: 'what Help says is true: the app ships 29 languages (29 bundles beside en.json, manifest.json languages_count 29); what a person sends to people is held on their devices too, not only on this one (CIRISServer v0.7.5 contacts_chat.rs:12, a chat message is promoted to its room); a deletion request has no completion receipt (CSD-039 section 2: the node does not issue one, and the AI assistant issues none yet), so no answer claims GDPR Art. 17 is met (section 6)'
   code: 'mobile.help_a_language says "16 supported languages"; mobile.help_a_data_stored says conversation history, memories and preferences are stored "locally on your device" and names nothing that leaves it; mobile.help_a_delete_data says it "follows GDPR Article 17 guidelines"'
+  issue: 'CIRISClient#694'
   where: client/androidApp/src/main/assets/localization/en.json
   open_while: '16 supported languages|preferences locally on your device|GDPR Article 17'
   owner: CIRISClient
 - id: faq-assumes-assistant
   card: 'Help tells a person what this thing is on any build and whether or not an AI assistant is attached (section 1); whether one is attached is the probed ClientMode, not a build'
   code: 'getHelpSections takes no mode and every device gets the same fifteen answers, most of them about the AI assistant (what CIRIS is, "an ethical AI assistant that runs on your device", chatting, credits, cognitive states, tools, BYOK, why CIRIS is not responding), pointing at screens the shell draws only where an AI assistant is attached (CSD-149 section 2.11, rule 3)'
+  issue: 'CIRISClient#731'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HelpScreen.kt
   open_while: 'private fun getHelpSections\(\): List<HelpSection>'
   owner: CIRISClient
 - id: report-goes-to-agent-tracker
   card: '"Report an issue" is about the app a person is holding, a client screen (section 6)'
   code: 'HelpLinks.REPORT, the only target of btn_help_github, is CIRISAgent''s issue tracker (HelpScreen.kt:35, :163); which tracker a person''s report belongs in is the client lead''s call'
+  issue: 'CIRISClient#731'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HelpScreen.kt
   open_while: 'REPORT = "https://github\.com/CIRISAI/CIRISAgent/issues"'
   owner: CIRISClient
 - id: words-built-in-code
   card: 'every word the screen draws or speaks is in the person''s language, from the bundle'
   code: 'the section chevron''s spoken label is English ("Collapse", "Expand") though mobile.common_collapse and mobile.common_expand exist'
+  issue: 'CIRISClient#725'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HelpScreen.kt
   open_while: 'if \(isExpanded\) "Collapse" else "Expand"'
   owner: CIRISClient
 - id: parts-untagged
   card: 'the welcome card is card_help_welcome; a section is row_help_section.<section>, and what an opened section draws is txt_help_answer.<section>; the support card is card_help_support; the about card is card_help_about, with the version line txt_help_version (section 2.1). Section 4 asserts the version is visible and an opened answer is drawn'
   code: 'the welcome, support and about cards, a section''s card, its questions and answers and the version line register no tag, so a flow can see a section only by its press (item_help_<id>) and can assert neither the version nor an opened answer'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HelpScreen.kt
   open_until: '(?s)\A(?=.*card_help_welcome)(?=.*row_help_section)(?=.*txt_help_answer)(?=.*card_help_support)(?=.*card_help_about)(?=.*txt_help_version)'
 ```

@@ -260,6 +260,18 @@ Press_receipt_close ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_receipt_open_false(st)}}
 
+Press_receipt_chat ==
+    /\ st.sheet = "none"
+    /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.l_receipt_open = "true")) /\ (~(((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.r_invites = "ok")) /\ (st.c_invites_waiting = "true"))))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_receipt_rename ==
+    /\ st.sheet = "none"
+    /\ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.l_receipt_open = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_receipt_open_false(st)}}
+
 Press_remove ==
     /\ st.sheet = "none"
     /\ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.l_receipt_open = "true"))
@@ -297,6 +309,8 @@ Next ==
     \/ Press_chat_decline
     \/ Press_receipt
     \/ Press_receipt_close
+    \/ Press_receipt_chat
+    \/ Press_receipt_rename
     \/ Press_remove
 Spec == Init /\ [][Next]_st
 

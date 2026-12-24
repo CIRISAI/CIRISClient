@@ -190,7 +190,7 @@ agent's, unless no agent is there.
 | 200 whose `cognitive_state` is `"UNKNOWN"`: the agent has no processor to ask (`routes/telemetry.py:227`, `:277-285`) | `unknown` | `unknown` |
 | 423 `{detail: {kind, message, since}}`: the owner's stop stands, and every `/v1` route off the allowlist answers a signed-in caller this way (`middleware/held_allowlist.py:52-81`). `kind` is the id, one of four the agent keeps stable (`schemas/runtime/agent_conditions.py:17-23`); v3.0.13 refuses a route with `stopped_by_owner` only | `refused` | `refused` |
 | 404 from a host with no such route: the node's own when no agent is folded in, or an agent that does not mount the route | `not_here` | `not_on_this_node` |
-| a status with a sentence and no id (the agent's 500 `detail=str(e)` and its 503 `Task scheduler service not available`, the node's plain-text 502 when it cannot reach the agent, `src/proxy.rs:167`), no answer at all, or a 200 that cannot be read | the read is `failed` | `error` |
+| a status with a sentence and no id (the agent's 500 `detail=str(e)` and its 503 `Task scheduler service not available`, the node's 502 when it cannot reach the agent, which has an id from 0.7.7 on, §3), no answer at all, or a 200 that cannot be read | the read is `failed` | `error` |
 | 401 | not in the model: the session layer answers it (`SessionRetry`, `CIRISApiClient.kt:266-271`) | the shell's sign-in |
 
 **The cancel is confirmed, and that waits on a ruling.**
@@ -306,7 +306,7 @@ reads:
   #   listed: 200 {data: {tasks, total, active_count, recurring_count}}.
   #   refused: 423 {detail: {kind, message, since}}, the owner's stop (middleware/held_allowlist.py); `kind` is the id.
   #   not_here: a bare 404. This host has no such route: no AI assistant is attached (CIRISServer v0.7.5, src/compose.rs:1618).
-  # A status with a sentence and no id (500, 503, the node's 502) is `failed`.
+  # A status with a sentence and no id (500, 503) is `failed`, and so is the node's 502, with its id or without.
   tasks:
     via: {verb: GET, path: /v1/scheduler/tasks}
     of: []
@@ -587,41 +587,49 @@ entry in the same commit.
 - id: agent-state-failure-drawn-as-unknown
   card: 'the block for what the agent is doing says its state (state_scheduler_agent_state): loading while the read is out, error when it failed, refused while the owner''s stop stands, not_on_this_node for a host with no such route, and unknown only when the answer itself says UNKNOWN (CSD/5 L3)'
   code: 'refresh() starts from the word UNKNOWN and keeps it when the telemetry read throws (the catch only logs), so before the first answer, and after a read that failed, was refused or found no route, the card draws UNKNOWN with "Unknown state" under it, as if the agent had answered so; while a read is out the last word stays drawn under the spinner; CognitiveStateCard carries no tag'
+  issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SchedulerViewModel.kt
   open_while: 'var cognitiveState = "UNKNOWN"'
 - id: counts-state-not-drawn
   card: 'the read behind the four tiles says its state (state_scheduler_counts): loading, error, refused, not_on_this_node or populated'
   code: 'nothing says which state the stats read is in: before the first answer the tiles are em dashes, while a read is out the last numbers stay drawn, and a read that failed, was refused or found no route draws em dashes (in Pending and Recurring the list''s counts instead when the list was read, gap tiles-fall-back-to-the-list); the failure is only logged'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SchedulerScreen.kt
   open_until: '"state_scheduler_counts"'
 - id: tiles-fall-back-to-the-list
   card: 'Pending and Recurring are the stats answer''s own numbers (tasks_pending, recurring_tasks), or an em dash when the stats were not read (CSD/5 L4)'
   code: 'when the stats read failed and the list was read, the two tiles draw this device''s count over the rows listed: at most 50 rows, dream schedules included, and for Pending only the rows whose status is PENDING, where the agent''s tasks_pending counts every active task'
+  issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SchedulerViewModel.kt
   open_while: 'statsData\?\.(recurringTasks|tasksPending) \?: tasks'
 - id: list-state-not-said
   card: 'the list is in exactly one state and says which (state_scheduler_list, whose value is the state): idle before the first ask, loading in place of the rows while a read is out, then error, refused, not_on_this_node, empty or populated'
   code: 'no tag carries the list''s state: scheduler_list is the scroll container of the whole page (card_scheduler_page here), drawn in every state with no value; the spinner (scheduler_loading) is drawn above the last answer, so old rows, old tiles and an old failure block stay drawn while a read is out, on a second visit as well; before the first answer, and for a list that has tasks, nothing marks the state'
+  issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SchedulerScreen.kt
   open_until: '"state_scheduler_list"'
 - id: task-count-drawn-unread
   card: 'the count beside the list''s heading is drawn only when the list was read (stat_scheduler_listed, CSD/5 L4); otherwise an em dash'
   code: 'the heading draws state.tasks.size in every state: "0 tasks" before the first answer, after a read that failed and on a host with no scheduler'
+  issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SchedulerScreen.kt
   open_while: 'state\.tasks\.size\.toString\(\)'
 - id: owners-stop-drawn-as-failed
   card: 'a 423 whose detail.kind is the owner''s stop is the refused state of each block, drawn with the sentence that says the agent is stopped by its owner (notice.stop.text)'
   code: 'the three calls throw on every status but 2xx with the status alone in the message (the list''s and the stats'' calls log the body and do not read it), so the owner''s stop is drawn as a read that failed (the list), as four dashes (the tiles) and as UNKNOWN (the state)'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SchedulerViewModel.kt
   open_until: 'AgentHeldException|stopped_by_owner|Refused'
 - id: empty-envelope-drawn-as-empty
   card: 'empty is a 200 whose data lists no task; a 200 with no data cannot be read and is error'
   code: 'getScheduledTasks turns a 200 with no data into an empty list, which the screen draws as "No Scheduled Tasks"'
+  issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'No data in response, returning empty list'
 - id: cancel-sent-without-confirm
   card: 'Cancel on a row opens a sheet that names the task and says it cannot be brought back, and the DELETE is sent from the sheet''s confirm (sheet_scheduler_cancel_task; CSD/5 L6, a write that signs no row and has no way back)'
   code: 'the row''s Cancel sends the DELETE at the tap'
+  issue: 'CIRISClient#728'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SchedulerScreen.kt
   open_until: '(?s)\A(?=.*ConfirmSheet)(?=.*sheet_scheduler_cancel_task)'
   blocked_on: 'section 7, question 1: whether a late cancel of a scheduled task can harm a person, which would make it a stop that takes one step (CC 4.5.13)'
@@ -629,56 +637,67 @@ entry in the same commit.
 - id: cancel-outcomes-collapsed
   card: 'a cancel the agent declined and a cancel that got no answer are two lines (txt_scheduler_cancel_declined, txt_scheduler_cancel_unknown), each in the person''s language; the earlier line goes when the next cancel starts, and after either outcome the three reads are asked again'
   code: 'cancelScheduledTask returns false for every status but 2xx and for no answer alike; the view model then draws one English sentence written in code, in a card with no tag, keeps it until the next refresh, and asks nothing again'
+  issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SchedulerViewModel.kt
   open_while: 'error = "Failed to cancel task"'
 - id: rows-untagged
   card: 'a task is row_scheduler_task.<task>, with chip_scheduler_task_status, txt_scheduler_task_goal, txt_scheduler_task_when and txt_scheduler_task_deferred, and its Cancel is btn_scheduler_cancel.<task>'
   code: 'ScheduledTaskCard registers no tag, so a flow can neither find a task nor press its Cancel'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SchedulerScreen.kt
   open_until: '(?s)\A(?=.*row_scheduler_task)(?=.*chip_scheduler_task_status)(?=.*txt_scheduler_task_goal)(?=.*txt_scheduler_task_when)(?=.*txt_scheduler_task_deferred)(?=.*btn_scheduler_cancel)'
 - id: tiles-untagged
   card: 'the tiles are stat_scheduler_pending, stat_scheduler_recurring, stat_scheduler_completed and stat_scheduler_quarantined, each with its value, and the heading''s count is stat_scheduler_listed'
   code: 'only the fourth tile is tagged, as scheduler_stat_dead_lettered'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SchedulerScreen.kt
   open_until: '(?s)\A(?=.*stat_scheduler_pending)(?=.*stat_scheduler_recurring)(?=.*stat_scheduler_completed)(?=.*stat_scheduler_quarantined)(?=.*stat_scheduler_listed)'
 - id: create-form-untagged
   card: 'the form is card_scheduler_create_form and its close is btn_scheduler_create_close; its fields, switch, ready-made times and Create carry the tags the draft fence derives'
   code: 'CreateTaskDialog registers no tag at all, and the floating + is a second drawing of btn_scheduler_create with no tag'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SchedulerScreen.kt
   open_until: '(?s)\A(?=.*card_scheduler_create_form)(?=.*btn_scheduler_create_close)'
 - id: create-off-without-reason
   card: 'Create, disabled until the name, the goal, the trigger and the time are filled, draws the sentence that says so (mobile.scheduler_create_reason, a key the bundle does not hold yet; CSD/5 L5)'
   code: 'the button is disabled with no sentence'
+  issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SchedulerScreen.kt
   open_until: 'scheduler_create_reason'
 - id: create-outcomes-collapsed
   card: 'a create the agent declined and a create that got no answer are two lines in the form, each in the person''s language; after no answer the three reads are asked again'
   code: 'createScheduledTask throws one exception for every status but 2xx with the response body in its message, the dialog draws that text as received, and nothing is asked again'
+  issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SchedulerViewModel.kt
   open_while: 'createTaskError = e\.message'
 - id: row-words-built-in-code
   card: 'the status chip and the time line are in the person''s language, from the bundle'
   code: 'statusDisplay and cronToHumanReadable build English in code ("Scheduled", "Daily at 9:00", "Weekly on Monday at 9:00"), and a task that runs once draws "One-time:" and the timestamp as sent'
+  issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: '"PENDING" -> "Scheduled"|"Daily at \$hour|"One-time: \$deferUntil'
 - id: agent-state-word-as-received
   card: 'the state card''s word is in the person''s language, from the bundle, above its line'
   code: 'CognitiveStateCard draws the wire''s word as received ("work", lowercase, in every language) above the bundle''s line for it'
+  issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SchedulerScreen.kt
   open_while: 'text = state,'
 - id: every-2h-drawn-as-daily
   card: 'the time line says when the task runs: a task made with the form''s own "Every 2h" (0 */2 * * *) reads as every two hours'
   code: 'cronToHumanReadable tries "daily" first, and its test asks only that the minute and the hour are not "*", so 0 */2 * * * is drawn "Daily at */2:00" and the branch for every N hours below it is never reached'
+  issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: '(?s)minute != "\*" && hour != "\*" && dayOfMonth == "\*" && month == "\*" && dayOfWeek == "\*" ->\s*"Daily at \$hour.*hour\.removePrefix\("\*/"\)'
 - id: long-delays-sent-wrong
   card: 'a task that runs once is sent for the time typed: that many hours from now'
   code: 'the dialog multiplies the hours as a 32-bit number before it makes milliseconds of them, so more than 596,523 hours (about 68 years) wraps round to a wrong time, at first one in the past, and a number too long for 32 bits is sent as one hour from now'
+  issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SchedulerScreen.kt
   open_while: 'toIntOrNull\(\) \?: 1|hours \* 60 \* 60 \* 1000L'
 - id: device-reminder-not-said
   card: 'the form says what Create does on this device as well as on the agent, and Create does only that'
   code: 'after a create the agent accepted, createTask plans a notification on this device (enableNotification is true and nothing on the screen changes it) at a time worked out on the device, which reads only the minute and the hour of a cron expression; the form says nothing of it'
+  issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SchedulerViewModel.kt
   open_while: 'enableNotification: Boolean = true'
 ```
@@ -719,9 +738,10 @@ node, and CIRISServer v0.7.5 passes them on: it serves no `/v1/scheduler` and no
 the node's and not the agent's: a 404 when no agent is folded in
 (`src/compose.rs:1626`), a 404 with the text `no such route on this node or its
 brain` for a request that came round again (`src/proxy.rs:127-129`), and a 502
-whose body is plain text, `upstream <url>: <error>`, when the agent cannot be
-reached (`src/proxy.rs:167`, `:281-284`). The 502 carries no reason id and no
-JSON, and its text holds the address the node uses for the agent.
+when the agent cannot be reached: to 0.7.6 plain text, `upstream <url>: <error>`,
+which holds the address the node uses for the agent; since 0.7.7 `{error,
+reason_id: proxy.agent_not_answering}`, or `proxy.agent_answer_not_passed` where
+the agent answered and the node could not pass it on (CIRISServer#1055).
 
 **While the owner's stop stands**, every one of the five answers 423 `{detail:
 {kind: stopped_by_owner, message, since}}` to a signed-in caller
@@ -858,8 +878,8 @@ grants, which are a platform dialog.
   schedule is listed and its cancel answers 404.
 - CIRISAgent: a failed query for the dream schedules is answered as none
   (`routes/scheduler.py:178-180`), so a list can be short without saying so.
-- CIRISServer: a JSON body with a reason id on the 502, without the upstream's
-  address in it.
+- CIRISServer#1055: answered in 0.7.7, a JSON body with a reason id on the 502,
+  without the upstream's address in it.
 
 ## 7. Review — runtime group
 

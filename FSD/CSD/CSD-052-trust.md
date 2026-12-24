@@ -496,7 +496,8 @@ last one, and no sentence promises more.
 |---|---|---|---|
 | node-only, to 0.7.6 | "Not reported" | not drawn | none |
 | node-only, 0.7.7 (pending) | its state | not drawn | none |
-| AI assistant before 3.1 (its 404, then the node's answer), to 0.7.6 | "Not reported" | "Not reported" | 1: the self-check passed, L2 to L4 not reported. "Nothing was found wrong." |
+| AI assistant before 3.1 (its 404, then the node's answer), to 0.7.6 | "Not reported" | "Not reported" | 1: the self-check passed, L2 to L4 not reported. "Nothing was found wrong." (gap `level-beside-an-older-assistant`) |
+| AI assistant before 3.1, 0.7.7 and later | its state | "Not reported" | 0, read from this device's answer, whose `binary_ok` is false because it ran no self-check (gap `level-beside-an-older-assistant`) |
 | 3.1.0 on a desktop, version registered, no identity key | as the node above | files match | 4, "AI assistant validated - Awaiting identity confirmation"; L1 not checked |
 | 3.1.0 on a desktop, version not registered | as the node above | no published record found | 3, "Nothing was found wrong."; L1 and L4 not checked |
 | 3.1.0 on a desktop, files differ | as the node above | files differ, and which | 3, "Issues Detected" |
@@ -577,40 +578,53 @@ entry in the same commit.
 - id: named-trust
   card: 'the row and the title name what the screen shows: this install''s software attestation, attestation/provenance (CC 3.1.2, 3.4.5). Not "Trust", which CC keeps for trust:{job}:{version}, the root a node obeys (CC 3.1.1), and which a person reads as about people (licensure:*, capacity:*). What it is called instead is the owner''s to choose (section 6, question 1)'
   code: 'the More row is labelled nav.surface.trust ("Trust") and the page''s title is mobile.screen_trust_security ("Trust & Security")'
+  issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/EpistemicNav.kt
   open_while: 'labelKey = "nav\.surface\.trust"'
 - id: read-failure-called-attestation-failed
   card: 'a read that could not be read is the error state: "Couldn''t read this" and its second line (mobile.state_read_failed, mobile.state_read_failed_body). It says nothing about the attestation, which nobody read'
   code: 'getVerifyStatus catches every failure (no answer, a timeout, any status but 200, a body with no data) and returns loaded = false with the message, and the page draws that, and a 200 that says loaded: false, as ErrorCard: "Attestation Failed" (mobile.trust_failed) over the English exception text. Since #618, with the mode probed as with an AI assistant, that includes the node''s 502 when its AI assistant does not answer and the AI assistant''s 401 (its owner''s stop; the read sends no session) or 429, none of them about the attestation'
+  issue: 'CIRISClient#695'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TrustPage.kt
   open_while: 'text = localizedString\("mobile\.trust_failed"\)'
 - id: poll-keeps-answer
   card: 'the timed read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the page is the loading card on every timed read'
   code: 'while a check is waiting the page asks again and keeps the last answer drawn while that read is out; the answer replaces it, so a timed read that fails draws the error card and one that succeeds the page again, and Refresh stays enabled while a timed read is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-016 has it)'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TrustPagePoll.kt
   open_while: 'pace\.pause\(paceMs'
   blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
 - id: refresh-reason
   card: 'Refresh, disabled while the read is out, says why (mobile.state_loading)'
   code: 'the refresh glyph is disabled while a refresh or retry is out, with no words'
+  issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TrustPage.kt
   open_until: 'mobile\.state_loading'
 - id: copy-reason
   card: 'the Verify Log''s Copy, disabled while the answer has no log, says why beside it (mobile.trust_not_reported)'
   code: 'Copy is a greyed TextButton with no words; "Not reported" is drawn only inside the opened log'
+  issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TrustPage.kt
   open_while: 'enabled = !diagnostics\.isNullOrEmpty\(\)'
 - id: assistant-badge-is-node-version
   card: 'what is drawn as the AI assistant''s version is the AI assistant''s own report (CC 3.4.5: a running configuration is a self-report)'
   code: 'with an AI assistant attached the page draws "AI assistant v{version}" (mobile.trust_agent_ver) from agent_version. Where the node''s answer is read with an AI assistant (one before 3.1, after its 404; or before the mode is probed, after a refusal) that is the node''s own version (CIRISServer v0.7.5 src/health.rs:671, env!("CARGO_PKG_VERSION")). From the AI assistant''s 3.1 answer it is the AI assistant''s (agent_version is not node-owned, CIRISAgent 3.1 routes/verify_status.py:30-35)'
+  issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TrustPage.kt
   open_while: 'mobile\.trust_agent_ver'
   blocked_on: 'CIRISServer: agent_version on GET /v1/system/verify-status carries the node''s version; an AI assistant from 3.1 answers /v1/agent/verify-status, so this is left for one before 3.1'
 - id: words-built-in-code
   card: 'every word the page draws, speaks or copies is in the person''s language, from the bundle'
   code: 'the tier titles ("Binary Loaded", "Environment", "Registry Network", "Registry & Audit"), the checks lines, every explanation, the detail rows'' labels and values ("Registry Key", "Audit Trail", "Verified", "Pending"), "Verify Log", "Level Debug"''s rows, the icons'' spoken labels ("Back", "Refresh") and the words "No diagnostics" that the fifth tier''s Copy puts on the clipboard are English literals'
+  issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TrustPage.kt
   open_while: '"Binary Loaded"|text = "Verify Log"|"No diagnostics"'
+- id: level-beside-an-older-assistant
+  card: 'a level is drawn from the AI assistant''s own answer; this device''s answer alone makes none (section 2.2)'
+  code: 'beside an AI assistant before 3.1, whose /v1/agent/verify-status is a 404, the ladder is computed from this device''s own answer: level 1 to 0.7.6, and on 0.7.7 and later level 0 of 5, beside "Nothing was found wrong."'
+  issue: 'CIRISClient#722'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TrustPage.kt
+  open_while: 'val ladder = TrustLadder\.of\(status, deviceAttestationResult, deviceAttestationLoading\)\s*TrustSummaryCard\(status, ladder\)'
 ```
 
 Strings that exist and fit the entries above: `mobile.state_read_failed` and

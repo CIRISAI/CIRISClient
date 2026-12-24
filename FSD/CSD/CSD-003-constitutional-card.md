@@ -14,12 +14,14 @@ owner: CIRISClient
 - id: armed-source
   card: 'armed is read from the node: a genesis in force, N holders seated, and an acceptance edge for this node'
   code: 'armed and standing are two fields (KillSwitch.kt), but armed is always unknown: no node reports it yet'
+  issue: 'CIRISClient#736'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/KillSwitch.kt
   open_while: 'val armed = HaltArmed\.UNKNOWN'
   blocked_on: 'O1, O13 (the 0.6 halt-status shape: armed vs standing)'
 - id: disarmed-string-in-bundle
   card: 'no string says a node that is not halted is disarmed, or that all is nominal (§1)'
   code: 'en.json still carries mobile.constitutional_killswitch_disarmed, "Kill-switch disarmed — all systems nominal", which no screen draws'
+  issue: 'CIRISClient#721'
   where: client/androidApp/src/main/assets/localization/en.json
   open_while: '"constitutional_killswitch_disarmed"'
 ```

@@ -455,56 +455,67 @@ different screen. Left open (§3.2, question 3).
 - id: sas-not-offered-sentence
   card: 'a bare 404 on the code read says this node does not offer a key check, and names no version (it is true on 0.6, where an upgrade brings nothing back)'
   code: 'the sentence is network.peer_detail.sas_not_on_this_node, "needs ciris-server 0.5.115 or newer", which is false on 0.6'
+  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
   open_while: 'network\.peer_detail\.sas_not_on_this_node'
 - id: peer-refresh-keeps-answer
   card: 'a refresh drops the peer it holds and draws loading, then the new answer or the error state; a failed refresh never leaves the old peer under an error line (CSD/5 L3)'
   code: 'refresh keeps the loaded peer and, when the read fails, shows the failure as a dismissable banner over it'
+  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NetworkPeerDetailViewModel.kt
   open_while: '^\s*_error\.value = e\.message \?: e::class\.simpleName\s*$'
 - id: idle-drawn-as-not-found
   card: 'before the peer is asked for the screen draws nothing about the peer; not found is only what a 404 said'
   code: 'with no peer, no failure and no read in flight the else branch draws peer_detail_not_found, the "no record of this key" sentence'
+  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
   open_while: '^\s*else -> StateBlock\(\s*$'
 - id: peer-read-refusal-flattened
   card: 'a refused peer read keeps its status and the node''s words (NodeRefusal), so 401 and 403 are told from a 404 and from a failure by the status and not by text'
   code: 'getFederationPeer throws a RuntimeException that carries the status in its message with the key id, and peerDetailFailureOf looks for the word 404 anywhere in that text, key id included'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'throw RuntimeException\("Federation peer fetch failed'
 - id: peer-refusal-not-drawn
   card: 'a 401 or 403 on the peer read is an answer: it draws its own state, peer_detail_refused, "Only this node''s owner can see its peers. Sign in as the owner and try again."'
   code: 'every read failure that is not a 404 draws peer_detail_error, "Could not read", with the exception text'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
   open_until: 'peer_detail_refused'
 - id: answers-no-reason
   card: 'while a sideband write is in flight the three answers are off and a sentence says why ("Saving…", mobile.settings_saving), drawn only then (CSD/5 L5)'
   code: 'the answers are disabled while the flag is set, and a progress bar is the only sign'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
   open_until: 'txt_peer_detail_answers_saving'
 - id: trust-no-reason
   card: 'while a sideband write is in flight the trust control is off and a sentence says why ("Saving…", mobile.settings_saving), drawn only then (CSD/5 L5)'
   code: 'the four trust options ignore presses while the flag is set, and a progress bar is the only sign'
+  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
   open_until: 'txt_peer_detail_trust_saving'
 - id: appearance-save-no-reason
   card: 'while a sideband write is in flight the appearance save is off and a sentence says why ("Saving…", mobile.settings_saving), drawn only then (CSD/5 L5)'
   code: 'the Save button is disabled while any sideband write is in flight, and its spinner is the only sign'
+  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
   open_until: 'txt_peer_detail_appearance_saving'
 - id: refresh-disabled-no-reason
   card: 'the refresh control, disabled while the peer is being read, names why in a sentence drawn only then (mobile.state_loading)'
   code: 'the refresh icon is disabled while loading with no sentence'
+  issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
   open_until: 'mobile\.state_loading'
 - id: sideband-failure-shown-as-exception-text
   card: 'a refused trust change or appearance save is said by remedy, as the answers'' refusals are: not the owner, key not in the directory, failed (new keys network.peer_detail.write_not_owner, write_not_in_directory, write_failed)'
   code: 'both catch blocks put the exception text on the shared banner'
+  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NetworkPeerDetailViewModel.kt
   open_while: '^\s*_error\.value = msg\s*$'
 - id: appearance-refusal-flattened
   card: 'a refused appearance save keeps its status and body (NodeRefusal), as the trust and answer writes do'
   code: 'setFederationPeerAppearance throws a RuntimeException with the status in its text'
+  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'throw RuntimeException\("Federation peer appearance update failed'
 ```

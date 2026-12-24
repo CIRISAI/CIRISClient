@@ -43,55 +43,65 @@ owner: CIRISClient
 - id: node-signed-quarantine
   card: 'quarantine and its release are signed by the community''s slash holder with their own statement; v62 refuses a node-signed marker'
   code: 'the client posts /v1/admin/quarantine, which server 0.5.252 signs with the node key; the 0.5 route stays for 0.5 nodes'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/AdminLadder.kt
   open_until: 'dutyHolderSigned'
   blocked_on: '0.6: pending (CIRISServer), O11'
 - id: report-form-not-on-this-node
   card: 'on a node that does not serve the report route the form says the node does not take reports'
   code: 'the form shows whatever failure comes back, and on a 0.6 node it never sends (see self-key-record-null-on-0-6)'
+  issue: 'CIRISClient#696'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
   open_until: 'moderation\.report_not_on_this_node'
   blocked_on: '0.6: pending (CIRISServer)'
 - id: flag-form-not-on-this-node
   card: 'on a node that does not serve the flag route the form says the node does not take flags'
   code: 'the form shows whatever failure comes back, and on a 0.6 node it never sends (see self-key-record-null-on-0-6)'
+  issue: 'CIRISClient#696'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
   open_until: 'moderation\.flag_not_on_this_node'
   blocked_on: '0.6: pending (CIRISServer)'
 - id: self-key-record-null-on-0-6
   card: 'a node that serves `null` for the caller''s key record is read as a node that did not answer, not as a device with no identity'
   code: 'the body `null` throws in the parse, the key id stays empty, and the report and flag forms stop at "No federation identity on this device yet." with nothing sent'
+  issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'parseToJsonElement\(text\)\.jsonObject\n\s+val rec = root\["record"\]\?\.jsonObject \?: root'
   blocked_on: '0.6: pending (CIRISServer)'
 - id: admin-self-refusal-drawn-as-error
   card: 'a node that does not serve GET /v1/admin/self draws the not-returned line (txt_ladder_delegations_not_returned)'
   code: 'any refusal of that read becomes Unreadable and is drawn as the error line (txt_ladder_delegations_error) with the status'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdminLadderViewModel.kt
   open_while: 'is SelfStandingOutcome\.Refused -> NodeDelegations\.Unreadable\('
 - id: ladder-sheet-before-every-rung
   card: 'a rung that widens (quarantine, descend, de-admit, refuse writes) is confirmed on a sheet; annotate, throttle, their releases, re-admit and accept-writes are one step, as CC''s table says for the rows they land'
   code: 'every rung, whatever it lands, goes through the one confirm sheet'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
   open_while: 'onClick = \{ viewModel\.openConfirm\(\) \}'
 - id: refusal-block-shared-by-preview-and-commit
   card: 'a refused preview and a refused commit are two instances with two tags'
   code: 'both are drawn by LadderRefusalBlock under the one tag block_ladder_refusal'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
   open_while: 'state\.previewRefusal != null -> LadderRefusalBlock\(state\.previewRefusal\)'
 - id: preview-summary-drawn-twice
   card: 'the preview summary (block_ladder_preview, txt_ladder_preview_counts, txt_ladder_selection_hash) is drawn once'
   code: 'the card draws it and the confirm sheet draws it again under the same tags while the sheet is open'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
   open_while: 'LadderPreviewSummary\(preview\)\n\n            // A few of the rows'
 - id: report-errors-in-english-only
   card: 'every line the report form draws is a localized sentence (CC 5.3.2.6 words in 29 locales)'
   code: 'four failures of the report form are English strings written in the view model'
+  issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SafetyViewModel.kt
   open_while: 'No federation identity on this device yet\.'
 - id: report-refusal-reason-lost
   card: 'a refusal of a report is drawn as a sentence for the node''s reason id'
   code: 'fileModeration throws a plain RuntimeException carrying the status and the first 200 characters of the body, and the form shows that text after "Couldn''t file report"'
+  issue: 'CIRISClient#696'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'file moderation failed: \$\{response.status\}'
 ```

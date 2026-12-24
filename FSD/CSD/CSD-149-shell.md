@@ -856,6 +856,7 @@ each list reads (the cards in §2.7).
 - id: files-one-list
   card: 'Files is one list of files across every circle, each row with its circle (section 2.2, 2.7)'
   code: 'Files opens on the self cohort (Screen.Files()), and a row of choices above it opens the household''s and the community rooms'' files as separate lists (FilesCohortSwitch, opt_files_cohort.<cohort>), each choice drawn once its read says the person has that circle: the interim the grid''s Files tabs left when it was deleted (CIRISClient#547)'
+  issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'ai\.ciris\.mobile\.shared\.ui\.screens\.files\.FilesCohortSwitch\('
   blocked_on: 'CIRISClient#547'

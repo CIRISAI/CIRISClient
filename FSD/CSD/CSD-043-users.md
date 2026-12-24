@@ -408,107 +408,128 @@ entry in the same commit.
 - id: list-state-not-said
   card: 'the list is in exactly one state and says which (state_users_list, whose value is the state): idle, loading, error, refused, not_on_this_node, empty or populated'
   code: 'no tag carries the list''s state: users_loading, users_error, users_empty and users_list are separate tags, and two or three of them are drawn together (the progress bar over the last rows, the error card over the empty sentence; while any read is out with no rows held, users_list is drawn empty beside users_loading, because the empty branch is taken only when nothing is loading)'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
   open_until: '"state_users_list"'
 - id: rows-kept-under-a-reread
   card: 'while the list''s read is out the list is loading and no row, count or page arrow of an earlier answer is drawn (CSD/5 L3); each visit starts with nothing read'
   code: 'the progress bar is drawn over the rows the view model already holds while a read is out (a refresh, a filter, a search, a page), with the count line and the arrows of the last answer; the view model is the app''s (CIRISApp.kt, viewModel { UsersViewModel(apiClient) }), so a second visit draws the last visit''s rows until its first read lands'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
   open_while: 'if \(state\.users\.isEmpty\(\) && !state\.isLoading\)'
 - id: rows-kept-after-a-failed-read
   card: 'a list read that failed is the error state and draws no row and no empty sentence (CSD/5 L3)'
   code: 'fetchUsers keeps the last rows and the last page counts when the call throws, so the error card is drawn over rows from an earlier answer, and over the empty sentence when there were none'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/UsersViewModel.kt
   open_while: 'isLoading = false,\s*error = "Failed to load users: \$\{e\.message\}"'
 - id: stats-drawn-without-answer
   card: 'the count line is drawn only from an answer that listed accounts (stat_users_total, txt_users_page_position; CSD/5 L4)'
   code: 'the count line is drawn while pagination.totalItems > 0, and the view model keeps the last answer''s pagination through a read in flight and a failed one'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
   open_while: 'if \(state\.pagination\.totalItems > 0\)'
 - id: error-drawn-as-exception-text
   card: 'the error state draws mobile.state_read_failed and mobile.state_read_failed_body, in the person''s language'
   code: 'the error card draws the view model''s English sentence with the exception in it (Failed to load users: API error: HTTP 503), and the same card carries a failed read of one account (Failed to load user: ...)'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
   open_while: '\.testable\("users_error", error\)'
 - id: refusals-drawn-as-failed
   card: 'the AI assistant''s no is the refused state of the list and of the sheet: the owner''s stop (423, detail.kind stopped_by_owner) with notice.stop.text, an account without users.read (403) and the rate limiter (429, error rate_limit_exceeded) each with its own sentence; a bare 404 on the list is not_on_this_node (mobile.state_not_on_this_node), and a 404 for one account is gone'
   code: 'listUsers and getUser throw on every status but 2xx with the status alone in the message and never read the body, so each is drawn as the error card ("Failed to load users: API error: HTTP 403")'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'listUsersV1UsersGet\([^@]*?authorization = authHeader\(\)\s*\)\s*logDebug\(method, "Response: status=\$\{response\.status\}"\)\s*if \(!response\.success\) \{\s*logError\(method, "API returned non-success status: \$\{response\.status\}"\)\s*throw RuntimeException\("API error: HTTP \$\{response\.status\}"\)'
 - id: detail-drawn-only-when-found
   card: 'a press of a row opens the sheet at once, loading while the account is read; a refusal, a 404 or a failure is drawn in the sheet'
   code: 'the sheet is drawn only once getUser answered 200 (state.selectedUser); while the read is out nothing changes, so the sheet''s own spinner is never drawn, and a refusal, a 404 or a failure sets the page''s error card ("Failed to load user: ...") over the list and opens no sheet. The two reads share one error: a row''s press clears the list''s error card when its read starts (selectUser sets error = null), so a failed list read drawn over kept rows stops saying so'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/UsersViewModel.kt
   open_while: 'error = "Failed to load user: \$\{e\.message\}"'
 - id: empty-sentence-wrong-key
   card: 'an empty answer says No users match your filters (mobile.users_no_filters) when a filter or a search was asked, and No users found (mobile.users_no_users) when none was'
   code: 'the screen draws the top-level keys users_no_filters and users_no_users, whose English is "No Filters" and "No Users Found": a filtered list that matched nothing reads as if no filter were set'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
   open_while: 'localizedString\("users_no_filters"\)'
 - id: wa-role-chip-drops-role
   card: 'the WA-role chip names the role (mobile.users_wa_role, "WA:{role}")'
   code: 'the chip draws the top-level key users_wa_role with a role parameter it has no place for ("WA Role"), so every WA chip reads WA ROLE and the role is never drawn on the row'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
   open_while: 'localizedString\("users_wa_role", mapOf\("role"'
 - id: labels-made-by-replace
   card: 'each line of the sheet has its own label from the bundle (the WA role, the WA id)'
   code: 'the WA role''s and the WA id''s labels are made by replacing words in the API role''s English label (.replace("API", "WA"), .replace("API Role", "WA ID")); in every language whose label does not hold "API Role" (es, fr, ja, ...) the WA id is labelled as the API role'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
   open_while: '\.replace\("API Role", "WA ID"\)'
 - id: words-built-in-code
   card: 'every word the screen draws is in the person''s language, from the bundle'
   code: 'the sign-in filter''s labels are made in code from the wire values (Password, Oauth, Api key), the API-role filter''s labels and every chip are the wire values upper-cased, the page arrows'' line is "1 / 3" built in code, and the bundle''s top-level users_* keys are used where mobile.users_* exist'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
   open_while: 'replaceFirstChar \{ it\.uppercase\(\) \}'
 - id: observer-drawn-as-a-role
   card: 'the absence of a role is drawn as an absence: an account whose API role is OBSERVER has no role chip, and OBSERVER is not offered as a filter (CC 4.1.3: observation is the zero state, not a grant; section 6)'
   code: 'every row draws its API role as a chip, OBSERVER included, and the filter offers every APIRole value'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
   open_while: 'text = user\.apiRole\.value,'
 - id: email-on-the-row
   card: 'the email is drawn in the detail sheet only (CC 2.1: a roster is producer- and self-queryable, and a searchable list of every account''s email is the disclosure `listed` gates; section 6)'
   code: 'UserListItem draws oauth_email under the name on every row'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
   open_while: 'oauthEmail\?\.let \{ email ->\s*Text\(\s*text = email,\s*style = MaterialTheme\.typography\.bodySmall'
 - id: edit-keeps-results
   card: 'editing the search text lets go of the list, which answered another text (L11); a filter asks over the text in the box'
   code: 'typing changes only the box (searchQuery); the last answer stays drawn under the edited text, and a filter picked before the search is asked asks over the last searched text (state.filter.search), not the box'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
   open_while: 'onQueryChange = \{ searchQuery = it \}'
 - id: filters-outlive-visit
   card: 'each visit starts with no filter and no search, and asks over that'
   code: 'the filter and the search are the view model''s, which is the app''s, and refresh() keeps them: a second visit asks over the last visit''s filters and search. The search box starts from the last searched text (UsersScreen''s searchQuery is remembered from state.filter.search), but the filter row is closed, so the list is filtered by something not drawn (L12 in spirit), and only the filter button''s tint says so'
+  issue: 'CIRISClient#701'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'val usersViewModel: UsersViewModel = viewModel \{'
 - id: paging-off-no-reason
   card: 'Refresh off while the list is read says why (mobile.common_loading); a page arrow off at its end draws the page line (mobile.users_page_count)'
   code: 'Refresh and the page arrows are disabled with no words: an IconButton''s enabled = false and nothing else'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
   open_while: 'enabled = pagination\.page > 1,'
 - id: older-answer-drawn
   card: 'a filter, a search, a page or Refresh asks the list again, and an answer to the question before it is not drawn (L11)'
   code: 'fetchUsers launches a new read for every ask and neither cancels nor checks the one before it, so two reads can be out at once (a filter picked while the list is read, or two filters in a row) and whichever lands last is drawn, with its own page counts, under the filter chips of the newer question'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/UsersViewModel.kt
   open_while: 'private fun fetchUsers\(resetPage: Boolean\) \{\s*val method = "fetchUsers"\s*viewModelScope\.launch \{'
 - id: disabled-still-pressable
   card: 'Refresh off while the list is read cannot be pressed, and asks nothing (enabled: roster != pending); an arrow off at its end cannot be pressed'
   code: 'Refresh and both arrows pass their enabled to the IconButton but not to testableClickable, whose own clickable (and /click handler) is always enabled (platform/TestAutomation.kt, "[enabled] must be the same value the control''s own enabled has"). A press on Refresh while a read is out starts a second fetchUsers beside it, and the last to land is drawn whichever question it answered. The arrows'' presses reach nextPage/previousPage, which ignore them at the ends'
+  issue: 'CIRISClient#629'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
   open_while: 'testableClickable\("btn_users_refresh"\) \{ onRefresh\(\) \}'
 - id: back-never-drawn
   card: 'the screen draws no back of its own: inside the shell the shell''s arrow leaves'
   code: 'UsersScreen passes btn_users_back as ScreenTopBar''s navigationIcon, which ScreenTopBar drops inside the shell, and every signed-in screen is inside it'
+  issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
   open_while: 'testableClickable\("btn_users_back"\)'
 - id: listed-without-an-assistant
   card: 'the row is listed only where an AI assistant is attached (CSD-149 section 2.11, rule 3): every route this card calls is the AI assistant''s'
   code: 'ShellEntry.MORE_DEVICE names no agent-only card, so nav_epistemic_users is listed on a device with no AI assistant, and the screen opens there onto a bare 404 drawn as the error card'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ShellDestination.kt
   open_while: 'NavSurface\.Logs, NavSurface\.System, NavSurface\.Memory, NavSurface\.GraphMemory, NavSurface\.NodeSelf,\s*\),\s*\),'
   blocked_on: 'CSD-149 (the shell card''s owner): whether this device''s row lists an agent-only card, and how'
 - id: parts-untagged
   card: 'the count is stat_users_total and txt_users_page_position; a row is row_users_user.<id> with chip_users_user_auth_type, chip_users_user_api_role, chip_users_user_wa_role and chip_users_user_active, and its press btn_users_open.<id>; the filters are opt_users_api_role_filter, opt_users_auth_type_filter and opt_users_status_filter; the sheet is card_users_details with state_users_detail and its txt_users_detail_* lines, and its close btn_users_details_close'
   code: 'the count line, the chips, the status dot, the sheet and its lines register no tag; a row and the filters carry the older item_user_*, chip_api_role_*, chip_auth_type_* and chip_status_* tags, which do not name the surface'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
   open_until: '(?s)\A(?=.*stat_users_total)(?=.*row_users_user)(?=.*chip_users_user_auth_type)(?=.*card_users_details)(?=.*state_users_detail)(?=.*opt_users_api_role_filter)'
 ```

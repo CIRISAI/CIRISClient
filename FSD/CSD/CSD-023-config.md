@@ -461,93 +461,111 @@ source today, not observed on a node.
 - id: back-never-drawn
   card: 'the screen draws no back of its own: inside the shell the shell''s arrow leaves'
   code: 'ConfigScreen passes btn_config_back as ScreenTopBar''s navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn'
+  issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
   open_while: 'testableClickable\("btn_config_back"\)'
 - id: list-answers-one-error
   card: 'each answer that is not a list is its own state: a refusal by its reason id (refused: config.not_owner, config.node_unowned), the node''s own store not read (unknown: config.store_unavailable, config.read_failed); only a reply that cannot be read is error'
   code: 'listConfigs sends through configList, which throws "API error: HTTP <status>" for every non-2xx without reading the body, so ReadFailure.of makes each one but a 404 Failed (a 404 is NotOnThisNode by the status in the message, whatever its body) and the screen draws "Couldn''t read this" for a refusal as for no answer'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'private suspend fun configList\([\s\S]{0,500}if \(!response\.status\.isSuccess\(\)\) \{\s*\n[^\n]*\n\s*throw RuntimeException\("API error: HTTP \$\{response\.status\.value\}"\)'
 - id: not-served-words
   card: 'a bare 404 on the list (the read `list` carries kind = not_served: a node without the route) is drawn as not on this device, in words that say this device does not have the setting list yet'
   code: 'ConfigScreen passes no notOnThisNode to ReadFailureBlock, so the default mobile.state_not_on_this_node is drawn: it says the screen belongs to an AI assistant and this device runs without one, which is false of the node''s own config'
+  issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
   open_while: 'tagPrefix = "config",\s*\n\s*\)'
 - id: reread-keeps-list
   card: 'a read in flight draws loading and nothing of the previous answer (L3)'
   code: 'the progress affordance is drawn only while sections is empty, so Refresh, a write''s re-read and every opening after the first keep the previous list drawn, with no loading, until the answer; a masked value Show revealed stays revealed through the re-read (ConfigItemRow''s remember(item.key) stays with the row)'
+  issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
   open_while: 'if \(isLoading && configData\.sections\.isEmpty\(\)\)'
 - id: refresh-off-no-reason
   card: 'Refresh is off while the list is out, and says why (mobile.common_loading, L5)'
   code: 'the IconButton is disabled on isLoading, which a write also sets, and draws no reason; testableClickable is not passed enabled, so a driven press refreshes while it is off'
+  issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
   open_while: 'enabled = !isLoading,\s*\n\s*modifier = Modifier\.testableClickable\("btn_config_refresh"\)'
 - id: edit-no-sheet
   card: 'Save puts the change in front of the person (sheet_config_edit) and the PUT is sent only from its confirm: the gate reads a supersede by its cell''s boolean (CSD5.md §4). CC''s cell confirms a supersede only when it widens the row''s scope, and a config row stays at self, so when the gate reads by_scope_change this sheet leaves the card and the gap closes with it'
   code: 'the dialog''s Save calls onUpdateConfig at once and closes the dialog'
+  issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
   open_until: 'sheet_config_edit'
   decides: 'CIRISConstitution (the gate reading by_scope_change, after the cut)'
 - id: save-off-no-reason
   card: 'a Save that is off says why (L5); the model keeps no equality of texts (CSD5.md §6 item 4), so it holds Save on'
   code: 'Save is disabled while the text equals the value the dialog opened with, draws no reason, and en.json has no key that says the value is unchanged'
+  issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
   open_while: 'enabled = editedValue != currentValue'
 - id: edit-field-label
   card: 'the edit field is labelled as the setting''s value'
   code: 'the field is labelled with mobile.tickets_notes_hint, "Optional - additional context", a support ticket''s note label'
+  issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
   open_while: 'label = \{ Text\(localizedString\("mobile\.tickets_notes_hint"\)\) \}'
 - id: write-outcome-not-drawn
   card: 'a change or a delete the node refuses leaves a line with its reason id (write_refused); one with no answer leaves a line that says it is not known whether it was made (write_not_known), and the list is read again'
   code: 'updateConfig and deleteConfig throw "API error: HTTP <status>" without reading the reason id; the view model puts an English sentence in _error, which CIRISApp only logs, and reads the list again only on success. A refused or failed write draws nothing: the dialog has closed and the old value stays. A list or object edited into text that is not its JSON is refused on this device (configValueFor) the same silent way'
+  issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ConfigViewModel.kt
   open_while: '_error\.value = "Failed to update configuration: \$\{e\.message\}"'
 - id: edit-type-not-kept
   card: 'an edit is written with the JSON type the value was read with; text that is not of that type is not sent, and the screen says so'
   code: 'configValueFor sends text that does not parse as the number or boolean a key was read as as a JSON string (the fall-through return), so a typo in a number or boolean setting changes the key''s type on the node, where the reader of that key (snap.i64(), snap.bool(), no coercion, src/graph_config.rs:385-397 at v0.7.5) no longer finds its value'
+  issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/ConfigWire.kt
   open_while: 'toDoubleOrNull\(\)\?\.let \{ return JsonPrimitive\(it\) \}\s*\n\s*\}\s*\n\s*return JsonPrimitive\(text\)'
 - id: delete-says-no-way-back
   card: 'the delete sheet says what deleting does (the setting will read as unset on this device) and never that it cannot be undone: CC''s undo cell for the row is a supersede, not gap, the node keeps the history (a tombstone, src/graph_config.rs:1160-1176), and setting the key again sets it, though not from this screen (§2.1)'
   code: 'the sheet draws mobile.config_delete_confirm, which ends "This cannot be undone."'
+  issue: 'CIRISClient#711'
   where: client/androidApp/src/main/assets/localization/en.json
   open_while: '"config_delete_confirm": "[^\n]*This cannot be undone'
 - id: changed-at-not-sent
   card: 'when a setting changed is drawn only when the node sent it; the node sends updated_by and no time (ConfigEntry, src/graph_config.rs:258-271)'
   code: 'organizeConfigs fills a missing updated_at with the English word "Unknown", and the row reads "Updated: Unknown by <id>"'
+  issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ConfigViewModel.kt
   open_while: 'updatedAt = config\.updatedAt \?: "Unknown"'
 - id: english-in-code
   card: 'every word drawn is in the person''s language'
   code: 'a section''s count is the English "<n> items", and the category chips and badges are the English labels of CONFIG_CATEGORIES (Adapters, Services, Security, ...)'
+  issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
   open_while: 'text = "\$\{section\.items\.size\} items"'
 - id: mesh-asked-ungated
   card: 'the mesh plane is asked of a 0.5.x node; a node that reports "edition": 2 has no mesh-config route, and the section says the plane is not on this device'
   code: 'MeshConfigViewModel asks GET /v1/mesh-config of every node, edition 2 included (docs/handoff/server-routes-v0.7.5-2026-12-21.txt lists the call as unserved)'
+  issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/MeshConfigViewModel.kt
   open_while: '_read\.value = apiClient\.getMeshConfig\(\)'
   blocked_on: 'CIRISServer (the 0.6 mesh-config routes: 0.6 pending)'
 - id: mesh-not-served-unsaid
   card: 'a 404 on the mesh plane (mesh.kind = not_served) draws not on this device'
   code: 'decodeSurfaceBody decodes the body whatever the status: a bare node''s empty 404 body becomes an exception whose text is drawn raw, and an AI assistant''s forwarded 404 {"detail": "Not Found"} decodes as a MeshConfigRead with every default, so the plane is drawn as an unknown-values plane with an empty standing, and Write and History are offered'
+  issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'return try \{\s*\n\s*jsonConfig\.decodeFromString\(serializer, raw\)'
 - id: mesh-error-raw
   card: 'a failed read of the mesh plane draws the read-failed words (error)'
   code: 'the section draws the exception''s message in the error colour, as English or as a status line'
+  issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MeshConfigSection.kt
   open_while: 'error\?\.let \{\s*\n\s*Text\(\s*\n\s*text = it,'
 - id: mesh-reread-keeps-plane
   card: 'a read of the mesh plane in flight draws loading and nothing of the previous answer (L3)'
   code: 'the progress affordance is drawn only while no plane is held; a re-read keeps the previous plane, and a failed re-read keeps it drawn under the error text'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MeshConfigSection.kt
   open_while: 'if \(loading && read == null\)'
 - id: mesh-refresh-off-no-reason
   card: 'the mesh plane''s Refresh is off while its read is out, and says why (mobile.common_loading, L5)'
   code: 'the IconButton is disabled on loading and draws no reason; testableClickable is not passed enabled'
+  issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MeshConfigSection.kt
   open_while: 'enabled = !loading,\s*\n\s*modifier = Modifier\.testableClickable\("btn_mesh_config_refresh"\)'
 ```

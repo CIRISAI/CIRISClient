@@ -297,57 +297,68 @@ entry in the same commit.
 - id: list-state-not-said
   card: 'the list is in exactly one state and says which (state_services_list, whose value is the state): idle before the first ask, loading while a read is out, then error, refused, not_on_this_node, empty or populated'
   code: 'no tag carries the list''s state: services_list is the scroll list of the whole page (card_services_page here), drawn in every state but the spinner, with no value, so a page that lists services, and the empty page before the first answer, have no tag of their own'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServicesScreen.kt
   open_until: '"state_services_list"'
 - id: loading-not-drawn
   card: 'while a read the screen or the person asked is out the block is loading, and nothing of an earlier answer or failure is drawn as the answer (CSD/5 L3)'
   code: 'the spinner (services_loading) is drawn only while isLoading is set and nothing was read or failed before, and only a press of Refresh sets isLoading: the first read of the first visit draws an empty page under the top bar, and a refresh keeps the last list, or the last failure, drawn until it lands, with nothing but a greyed Refresh to say a read is out'
+  issue: 'CIRISClient#704'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServicesScreen.kt
   open_while: 'if \(isLoading && !servicesData\.hasReading && servicesData\.readFailure == null\)'
 - id: poll-keeps-answer
   card: 'the 10 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the list goes and the block is loading on every timed read'
   code: 'startPolling asks every POLL_INTERVAL_MS (10 s) and keeps the last list, or the last failure, drawn while the read is out; the answer replaces it, so a timed read that fails draws the error block and one that succeeds draws the list again, and Refresh stays enabled while a timed read is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005 and CSD-084 have it)'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServicesViewModel.kt
   open_while: 'pace\.pause\(POLL_INTERVAL_MS\)'
   blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
 - id: answer-outlives-visit
   card: 'each time the screen opens it has asked nothing yet, and draws no list and no failure until the read of this visit answers (`services = idle`, then `pending`)'
   code: 'the view model is the app''s (CIRISApp.kt, `viewModel { ServicesViewModel(apiClient) }`) and leaving the screen only stops the poll, so the screen opening again draws the last visit''s list, or its failure, as the answer until the first read of this visit lands'
+  issue: 'CIRISClient#701'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServicesViewModel.kt
   open_until: '_servicesData\.value = ServicesData\(\)'
 - id: refusals-drawn-as-failed
   card: 'the AI assistant''s no is the list''s refused state, each with its own sentence: the owner''s stop (423, detail.kind stopped_by_owner) with notice.stop.text; a 401 with auth.not_signed_in when the read carried no session and auth.session_expired when it carried one; the rate limiter''s 429 (error: rate_limit_exceeded) with a sentence the bundle does not hold yet'
   code: 'getServices throws on every status but 2xx with the status alone in the message and never reads the body, so each of them is drawn as a read that failed: "Couldn''t read this", with "API error: HTTP 423" (or 401, or 429) under it'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'getServicesStatusV1SystemServicesGet\(authHeader\(\)\)\s*logDebug\(method, "Response: status=\$\{response\.status\}"\)\s*if \(!response\.success\) \{\s*logError\(method, "API returned non-success status: \$\{response\.status\}"\)\s*throw RuntimeException\("API error: HTTP \$\{response\.status\}"\)'
 - id: overview-verdict-invented
   card: 'the overview draws the three counts of what the AI assistant listed (stat_services_total, stat_services_healthy, stat_services_unhealthy) and no verdict of this device''s own (CC 3.4.5)'
   code: 'ServiceHealthOverviewCard draws a fourth figure, the view model''s overallHealth upper-cased: HEALTHY, DEGRADED while fewer than half are unhealthy, CRITICAL otherwise, UNKNOWN for an empty list. The thresholds are this device''s, the word is English in every language, and its label is status.all_operational ("All systems operational") whatever it says. The agent''s own verdict is overall_health on GET /v1/system/services/health, which this screen does not call'
+  issue: 'CIRISClient#704'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServicesScreen.kt
   open_while: 'status\.all_operational'
 - id: health-drawn-as-online-offline
   card: 'a service''s health is the AI assistant''s `healthy`, drawn as Healthy or Unhealthy (mobile.services_healthy, mobile.services_unhealthy) on its chip and as the labels of the overview''s two counts'
   code: 'the chip and the overview say Online and Offline (status.online, status.offline), words for whether a thing can be reached, which the route does not say: a service the agent counts unhealthy is still registered'
+  issue: 'CIRISClient#704'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServicesScreen.kt
   open_while: 'status\.offline'
 - id: refresh-reason
   card: 'Refresh, disabled while the read is out, says why (mobile.state_loading)'
   code: 'the refresh glyph is disabled while a press of Refresh is out, with no words'
+  issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServicesScreen.kt
   open_until: 'mobile\.state_loading'
 - id: parts-untagged
   card: 'the overview is card_services_overview with stat_services_total, stat_services_healthy and stat_services_unhealthy; a type''s card is card_services_group.<type> with stat_services_providers.<type>; a service is row_services_service.<service> with chip_services_health.<service>, and its tap is btn_services_toggle.<service>'
   code: 'ServiceHealthOverviewCard, ServiceTypeCard and ServiceProviderRow register no tag, and a row''s tap is a bare clickable, so a flow can neither count the services nor open one'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServicesScreen.kt
   open_until: '(?s)\A(?=.*card_services_overview)(?=.*stat_services_total)(?=.*stat_services_healthy)(?=.*stat_services_unhealthy)(?=.*card_services_group)(?=.*stat_services_providers)(?=.*row_services_service)(?=.*chip_services_health)(?=.*btn_services_toggle)'
 - id: words-built-in-code
   card: 'every word the screen draws or speaks is in the person''s language, from the bundle'
   code: 'a type''s count is English built in code ("1 provider", "3 providers"), the chevron''s spoken label is English ("Collapse", "Expand") though mobile.common_collapse and mobile.common_expand exist, and the opened row''s labels are English literals (Priority, Priority Group, Strategy, Circuit breaker; none is drawn today, as the route sends none of them)'
+  issue: 'CIRISClient#704'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServicesScreen.kt
   open_while: 'provider\$\{if \(providers\.size != 1\) "s" else ""\}|if \(isExpanded\) "Collapse" else "Expand"|DetailRow\(label = "'
 - id: unknown-type-named-adapters
   card: 'a type''s card is titled with the type the AI assistant sent; a type it could not place (`unknown`) is drawn as that, and not as a guess'
   code: 'DisplayNames.humanizeCategory draws `unknown` as "Adapter Services", and every type as an English label written in code, in every language; the agent sends `unknown` for a service key it could not place (helpers.py:673, :720, :797), and sends its adapters as `adapter`, which the map does not name'
+  issue: 'CIRISClient#704'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/utils/DisplayNames.kt
   open_while: '"unknown" to "Adapter Services"'
 ```

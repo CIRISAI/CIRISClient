@@ -434,7 +434,8 @@ decides for its own rows; the model follows the first page's rows.
 *The next page.* What a failed or refused next page draws is the card's: a
 block under the rows that says so, the rows held staying drawn. The Kotlin
 draws the whole page's error block above them instead, and hides the stats bar
-(gap `next-page-failure-drawn-as-page-failure`). How far the pages can be
+(gap `next-page-failure-drawn-as-page-failure`). Load More then asks the page
+that failed, never the one after it. How far the pages can be
 trusted is the AI assistant's: see §7, Open.
 
 *The back arrow is a draft.* The fence below is not checked by the gate, which
@@ -468,78 +469,99 @@ entry in the same commit.
 - id: rows-kept-under-a-reread
   card: 'while the first page''s read is out the list block is loading and no row is drawn (CSD/5 L3); each visit starts with nothing read'
   code: 'updateFilter and refresh keep the rows already held while the new read is out, drawn under the new filter with a small spinner under them; the view model is the app''s (CIRISApp.kt:1726-1728), so a second visit draws the last visit''s rows before anything is asked'
+  issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AuditScreen.kt
   open_while: 'if \(auditState\.isLoading && auditState\.entries\.isNotEmpty\(\)\)'
 - id: rows-kept-after-a-failed-read
   card: 'a first page that failed is the error state and draws no row (CSD/5 L3)'
   code: 'fetchAuditEntries keeps the rows held when the call throws, so the error block is drawn above rows from an earlier answer, and a filter whose read failed leaves the rows of the last one, with Load More'
+  issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AuditViewModel.kt
   open_while: 'isLoading = false,\s*error = "Failed to load audit entries'
 - id: drawn-before-the-first-read
   card: 'the stats bar is drawn once a page is listed (CSD/5 L4), and empty only after the AI assistant answered and listed nothing'
   code: 'the stats bar is drawn whenever no read has failed, so "Showing 0 entries" is drawn before the first answer and over the spinner; and the initial state (no rows, not loading, no failure) draws the empty block for the frame before startPolling runs'
+  issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AuditScreen.kt
   open_while: 'if \(readFailure == null\) \{\s*AuditStatsBar\('
 - id: stale-answer-lands
   card: 'an answer to an older question is never drawn: a pick, Clear or Refresh lets go of the read that was out, the next page included (CSD/5 L11)'
   code: 'fetchAuditEntries launches a new read for each change and cancels none, so the answer for an earlier filter can land after the one for the filter now picked and be drawn under it, and a next page that was out when the filter changed is added under the new filter''s rows'
+  issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AuditViewModel.kt
   open_until: 'fetchJob\?\.cancel\(\)|cancelChildren\(\)|collectLatest'
 - id: revisit-reads-from-offset
   card: 'each visit asks the first page'
   code: 'startPolling asks with the filter it holds, offset included, and stopPolling resets nothing but its start flag: after Load More, leaving and coming back reads from the last page''s offset and draws only those rows, with a count of them against the whole total'
+  issue: 'CIRISClient#701'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AuditViewModel.kt
   open_while: 'logInfo\(method, "Starting audit data loading"\)\s*fetchAuditEntries\(\)'
 - id: filters-kept-across-visits
   card: 'each visit starts with the filters at All and the page size at 100'
   code: 'the filter lives in the app''s view model while the filter panel (showFilters) starts closed, so a second visit lists the last filter''s entries with nothing on screen saying a filter is applied'
+  issue: 'CIRISClient#701'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AuditViewModel.kt
   open_while: 'logInfo\(method, "Stopping audit polling"\)\s*dataLoadStarted = false'
 - id: empty-blames-the-filters
   card: 'an empty answer says that nothing has happened here yet, and not that the reader should adjust filters (section 2.1, csd:states)'
   code: 'the empty block draws "No audit entries found" and "Try adjusting the filters" (audit_try_filters) on every empty answer, a filter applied or not'
+  issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AuditScreen.kt
   open_while: 'localizedString\("audit_try_filters"\)'
 - id: refusals-drawn-as-failed
   card: 'the AI assistant''s no is the list''s refused state, each with its own sentence: the owner''s stop (423, detail.kind stopped_by_owner) with notice.stop.text; a 401 with auth.not_signed_in or auth.session_expired; the rate limiter''s 429 with a sentence the bundle does not hold yet'
   code: 'getAuditEntries throws on every status but 2xx with the status alone in the message and never reads the body, so each of them is drawn as a read that failed: "Couldn''t read this", with "API error: HTTP 423" (or 401, or 429) under it'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'queryAuditEntriesV1AuditEntriesGet\((?s:.*?)throw RuntimeException\("API error: HTTP \$\{response\.status\}"\)'
 - id: refresh-off-without-reason
   card: 'Refresh is off while a read is out, and says why (mobile.state_loading)'
   code: 'the refresh IconButton is disabled while isLoading and draws no reason, and its testableClickable is not given enabled, so a driven press of btn_audit_refresh asks again while a read is out'
+  issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AuditScreen.kt
   open_while: 'testableClickable\("btn_audit_refresh"\) \{ onRefresh\(\) \}'
 - id: chain-shown-without-verification
   card: 'the hash chain is drawn with its verification, or not drawn (section 2, section 5 acceptance 2)'
   code: 'an open row draws the first 24 characters of hash_chain under "Hash Chain" whether or not an Integrity line is drawn beside it: when the entry''s integrity_valid is true and the answer does not carry integrity_checked: true, auditIntegrity reads it as UNSAID and no Integrity line is drawn, so the chain line stands with no verdict (against CIRISAgent v3.0.13, which sends no integrity_checked, every chained row whose integrity_valid is true); and POST /v1/audit/verify/{entry_id} is not called'
+  issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AuditScreen.kt
   open_while: 'value = hash\.take\(24\) \+ "\.\.\."'
 - id: next-page-failure-drawn-as-page-failure
   card: 'the next page has its own block under the rows (state_audit_next_page): loading while it is out, then error, refused or not_on_this_node, the rows held staying drawn'
   code: 'loadMore shares fetchAuditEntries'' failure: a next page that fails sets the page''s readFailure, so the whole page''s error block is drawn above the rows held and the stats bar is hidden; the spinner drawn while it is out has no tag'
+  issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AuditViewModel.kt
   open_while: 'fetchAuditEntries\(clearExisting = false\)'
 - id: row-tag-not-unique
   card: 'each row is keyed by its entry''s id, so two rows never share a tag (CSD/5 L1)'
   code: 'a row''s tag keys on the first 8 characters of the id, and the AI assistant''s ids mostly begin audit_: a chain row it has no event id for is audit_<timestamp>_<actor> (routes/audit.py:631), so every such row is tagged item_audit_entry_audit_20, and a row from the graph is audit_<entry_id> or audit_<action>_<entry_id> (logic/services/graph/audit_service/service.py:434, :1171, :1746), so at most two characters of its own reach the tag; rows share tags (read from source). A row a later page repeats (section 7) shares even the whole id, so a press opens both'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AuditScreen.kt
   open_while: 'item_audit_entry_\$\{entry\.id\.take\(8\)\}'
 - id: words-built-in-code
   card: 'every word the screen draws is in the person''s language, from the bundle'
   code: 'the total is "of N total", English built in code; the open row''s label "Storage" is a literal; the row''s summary is prefixed "Questions:", "Tool:" or "Deferred:" in English (AuditEntryData.summaryLine); the context block''s labels are English (formatContextJson); the outcome badge draws the wire word (success, failure, unknown); and the filter toggle''s "Hide Filters" is two bundle words joined in English order'
+  issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AuditScreen.kt
   open_while: '"of \$totalEntries total"|label = "Storage"'
 - id: time-drawn-as-sent
   card: 'a row''s time is drawn in the person''s own time and language ("4 Sep, 11:02", csd:shows)'
   code: 'formattedDate and formattedTime cut the ISO string the AI assistant sent at the T and the dot: the date is drawn as 2026-09-04 and the time as 11:02:19 on the AI assistant''s UTC clock (timestamp.isoformat(), routes/audit.py:69-71), not this device''s, with nothing saying so'
+  issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AuditScreen.kt
   open_while: 'timestamp\.substringAfter\("T"\)\.substringBefore\("\."\)'
 - id: back-never-drawn
   card: 'the screen draws no back arrow of its own; the shell''s arrow leaves it'
   code: 'AuditScreen passes a back IconButton tagged btn_audit_back as navigationIcon, which ScreenTopBar drops inside the shell, and the shell wraps this screen: the button is never drawn'
+  issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AuditScreen.kt
   open_while: 'testableClickable\("btn_audit_back"\)'
+- id: failed-next-page-is-skipped
+  card: 'the next page is the one after the rows drawn: one that failed is the one Load More asks again'
+  code: 'loadMore moves the filter''s offset on before the read, and nothing takes it back when the read fails, so the next press asks the page after it and up to 100 entries are missing between the rows with no word'
+  issue: 'CIRISClient#726'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AuditViewModel.kt
+  open_while: '_state\.update \{ it\.copy\(filter = it\.filter\.copy\(offset = newOffset\)\) \}\s*fetchAuditEntries\(clearExisting = false\)'
 ```
 
 **Strings these need that the English bundle does not hold.** The 429's

@@ -307,122 +307,161 @@ lines are English written in code; and its health read carries the session.
 Since 2026-12-21 that session is the node's that issued it: a move the person
 makes by hand keeps it with that node, so a typed address is not handed it.
 
+**What Stop stops.** The node this app started, and nothing else. One that something
+else started is left running, and the line says that. A stopped node stays stopped:
+neither the poll nor the app's own watcher starts it again.
+
 ```yaml csd:code_gaps
 - id: failed-read-says-disconnected
   card: 'a read that got no answer is the error state: the status word is mobile.server_status_error (Couldn''t connect) and a line says the node did not answer, until the person closes it or a read answers'
   code: 'checkConnectionStatus sets DISCONNECTED (Disconnected, the word for a deliberate disconnect) when the read fails and clears the error line, so a node that stopped answering reads as one the person left. ERROR is set only after a press or for an assistant that is shutting down. ServerConnectionStatusTest pins that the two words differ, not which one a failed read gets'
+  issue: 'CIRISClient#714'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServerConnectionViewModel.kt
   open_while: 'ConnectionStatus\.DISCONNECTED\s*\n\s*_errorMessage\.value = null'
 - id: answer-drawn-as-trying
   card: 'any answer is the populated state, and the node''s own status word is drawn as it came (chip_server_health: ok or degraded on CIRISServer 0.7.5)'
   code: 'an answer whose status is not ok and that names no live assistant state (WORK, SETUP, WAKEUP, PLAY, SOLITUDE, DREAM) sets CONNECTING, drawn Connecting..., the word for a read that has not answered: a node that answers degraded reads as still being tried for as long as it answers. The node''s word is read and never drawn'
+  issue: 'CIRISClient#714'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServerConnectionViewModel.kt
   open_while: 'else -> \{\s*\n\s*_connectionStatus\.value = ConnectionStatus\.CONNECTING'
 - id: assistant-stopping-drawn-as-failure
   card: 'an answer whose assistant state is SHUTDOWN is an answer: populated, with the assistant''s state drawn as it came (chip_server_assistant)'
   code: 'cognitive_state SHUTDOWN sets ERROR (Couldn''t connect) and the English line Server is shutting down, which draws an answer as a failure and names the node for the assistant'
+  issue: 'CIRISClient#714'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServerConnectionViewModel.kt
   open_while: 'cogState == "SHUTDOWN" -> \{\s*\n\s*_connectionStatus\.value = ConnectionStatus\.ERROR'
 - id: poll-keeps-answer
   card: 'the five-second read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the status block is loading for every quiet read'
   code: 'startPolling asks every POLL_INTERVAL_MS (5 s) and keeps the old word until the next answer or failure lands; nothing says a read is out. The code is right for a timed read; the model cannot say so (CSD5 §6, item 1, the reading CSD-005 carries)'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServerConnectionViewModel.kt
   open_while: 'pace\.pause\(POLL_INTERVAL_MS\)'
 - id: status-before-an-answer
   card: 'before the first read of a visit answers, the status block is idle or loading: nothing is said of a node that has not answered'
   code: 'the view model starts at DISCONNECTED (Disconnected) before anything is asked, and a later visit draws the last word of the earlier one until its first read lands'
+  issue: 'CIRISClient#714'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServerConnectionViewModel.kt
   open_while: 'MutableStateFlow\(ConnectionStatus\.DISCONNECTED\)'
 - id: poll-runs-under-a-press
   card: 'while a press waits for its read (Connect, Disconnect, a remembered address, Restart) that read is the only one out'
   code: 'the poll keeps its five-second round during the press: a round inside a Restart''s two-second wait between stop and start draws Disconnected under the spinner, and a round can land between a press and its own read'
+  issue: 'CIRISClient#714'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServerConnectionViewModel.kt
   open_while: 'while \(isActive\) \{\s*\n\s*checkConnectionStatus\(\)'
 - id: error-line-lasts-one-round
   card: 'the line saying why a press did not go through stays until the person closes it or presses again (act_failed, error_closed)'
   code: 'a poll round that reads the node as connected sets errorMessage to null, and a round that gets no answer does too (failed-read-says-disconnected), so Restart failed, Stop failed and Could not verify connection to server are drawn until the next round, five seconds at most'
+  issue: 'CIRISClient#714'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServerConnectionViewModel.kt
   open_while: 'ConnectionStatus\.CONNECTED_REMOTE\s*\n\s*\}\s*\n\s*_errorMessage\.value = null'
 - id: outcome-outlives-failure
   card: 'the outcome line says what the last press came to; it goes at the next press, when a read fails, or when the person closes it'
   code: 'statusMessage is cleared only by its close (clearStatus): Connected to an address stays beside a node that stopped answering, and a failed Restart leaves Restarting server... under its own error line'
+  issue: 'CIRISClient#714'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServerConnectionViewModel.kt
   open_until: '_statusMessage\.value = null[\s\S]*_statusMessage\.value = null'
 - id: connect-drawn-while-blank
   card: 'Connect is drawn once an address is typed, and is disabled with mobile.server_status_connecting while a press waits'
   code: 'btn_connect is drawn at all times and greyed while the field is blank, with nothing that says why (CSD/5 L5); the bundle holds no sentence that says to type an address first (§5, open question 3)'
+  issue: 'CIRISClient#714'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServerConnectionScreen.kt
   open_while: 'enabled = !isLoading && urlInput\.isNotBlank\(\)'
 - id: recent-acts-not-held
   card: 'a remembered address''s connect is disabled, with mobile.server_status_connecting, while a press waits'
   code: 'btn_connect_recent_<address> is never disabled, and the spinner''s overlay is a Box with a background and no pointer handler, so a second connect can start while the first is out; the first to end lifts the overlay while the other still waits'
+  issue: 'CIRISClient#714'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServerConnectionScreen.kt
   open_while: 'testableClickable\("btn_connect_recent_\$tagSuffix"\) \{'
 - id: held-acts-draw-no-reason
   card: 'while a press waits, Connect, Disconnect, Restart and Stop stay drawn, disabled, and say why (mobile.server_status_connecting)'
   code: 'they are greyed under a spinner with no words (CSD/5 L5); the status word above may say Connecting..., but the poll can change it while the press waits (poll-runs-under-a-press)'
+  issue: 'CIRISClient#714'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServerConnectionScreen.kt
   open_until: 'mobile\.server_status_connecting'
 - id: local-controls-when-remote
   card: 'Restart and Stop are drawn only while this device''s own node is the one set (local_node); another device''s address draws neither'
   code: 'the local controls are drawn whenever the view model holds a runtime, and both buttons are greyed with no reason while the address is another device''s (enabled = !isLoading && isLocalServer)'
+  issue: 'CIRISClient#714'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServerConnectionScreen.kt
   open_while: 'enabled = !isLoading && isLocalServer'
 - id: stop-drawn-when-silent
   card: 'Stop is drawn while this device''s node is being read or has answered; with no answer, or after a stop, it is not drawn and Restart is the act offered'
   code: 'Stop stays drawn and greyed with no reason while the word is DISCONNECTED, which is also the word for a read that failed and for the time before the first answer'
+  issue: 'CIRISClient#714'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServerConnectionScreen.kt
   open_while: 'connectionStatus != ConnectionStatus\.DISCONNECTED'
 - id: local-controls-on-web
   card: 'Restart and Stop are drawn only where this app runs a node on this device (setting.runs_node: desktop, Android, iOS)'
   code: 'isDesktop is pythonRuntime != null and CIRISApp always passes a runtime, so the web build draws the local controls too. Its runtime''s shutdown and startServer do nothing (PythonRuntime.wasmJs.kt), so on a localhost address Stop says Server stopped and Restart says it restarted, and Restart then sets the address to that runtime''s empty serverUrl'
+  issue: 'CIRISClient#714'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServerConnectionViewModel.kt
   open_while: 'MutableStateFlow\(pythonRuntime != null\)'
 - id: stop-keeps-polling
   card: 'after Stop nothing is asked until the person presses Restart or connects elsewhere (stopped; health dropped)'
   code: 'stopLocalServer does not stop the poll: within five seconds its round asks the stopped address again and draws what it gets, while Server stopped stays drawn'
+  issue: 'CIRISClient#714'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServerConnectionViewModel.kt
   open_until: 'fun stopLocalServer\(\)[\s\S]*?stopPolling\(\)[\s\S]*?fun removeRecentConnection'
 - id: recent-read-failure-drawn-empty
   card: 'this device''s record is an app read: one that could not be read draws neither the address set nor No previous connections on this device'
   code: 'loadRecentConnections logs a failed storage read and returns, so the list stays empty and the screen says No previous connections on this device'
+  issue: 'CIRISClient#714'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServerConnectionViewModel.kt
   open_while: 'logError\("loadRecentConnections", "Failed to load: \$\{e\.message\}"\)\s*\n\s*\}'
 - id: drawn-address-is-typed
   card: 'the address drawn (txt_server_url) is the one this device asks, the node''s (§3, One base, the node)'
   code: 'connectToUrl draws the address as typed and normalised (http://host:8080) while apiClient asks NodeRoutes.baseFor of it (http://host:4243); the remembered list keeps the typed form too'
+  issue: 'CIRISClient#714'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServerConnectionViewModel.kt
   open_while: '_currentUrl\.value = normalizedUrl'
 - id: address-not-followed
   card: 'the address drawn, the place chip and the status word are about the one node this device asks now'
   code: '_currentUrl and isLocalServer change only through this view model (its start, its connects, Restart). A switch in the node switcher (NodeSwitcherViewModel.switchTo) or by the endpoint probe (platform/BackendEndpoint.kt) moves apiClient.baseUrl without it, and the poll then draws the new node''s word beside the old address'
+  issue: 'CIRISClient#714'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServerConnectionViewModel.kt
   open_until: '_currentUrl\.value = apiClient\.baseUrl'
 - id: setting-read-once-at-start
   card: 'opening the screen reads this device''s record again (open asks setting)'
   code: 'the record is read once, by the view model''s init when the app starts (CIRISApp makes the view model for Login''s chip too); entering the screen only starts the poll again'
+  issue: 'CIRISClient#701'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServerConnectionScreen.kt
   open_while: 'LaunchedEffect\(Unit\) \{\s*\n\s*viewModel\.startPolling\(\)\s*\n\s*\}'
 - id: system-back-ignores-session
   card: 'leaving goes to Login without a session and home with one, from the arrow and from the system back alike (exit:)'
   code: 'the arrow does (onBack in the Screen.ServerConnection branch), but Android''s system back takes the shared handler''s last branch, placedBackTarget(...) ?: homeTarget(), and this screen has no surface, so it goes home with or without a session'
+  issue: 'CIRISClient#714'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_until: 'Screen\.ServerConnection\b[^\n]*->[^\n]*Screen\.Login'
 - id: lines-not-localized
   card: 'every line the screen draws is a bundle string, in the person''s language'
   code: 'the outcome and error lines are English sentences written in the view model (Connected to and the address, Server stopped, Restarting server..., Server restarted successfully, Could not verify connection to server, Connection failed: and the exception, Server is shutting down)'
+  issue: 'CIRISClient#714'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServerConnectionViewModel.kt
   open_while: '_statusMessage\.value = "Server stopped"'
 - id: lines-untagged
   card: 'the outcome line is txt_server_outcome with its close btn_server_outcome_close, the error line''s close is btn_server_error_close, the Local or Remote badge is chip_server_place and a remembered address''s Current is chip_server_current.<connection>'
   code: 'none of them registers a tag, so a flow can neither read what a press came to nor close either line'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServerConnectionScreen.kt
   open_until: 'txt_server_outcome'
 - id: health-sends-session
   card: 'the health read carries no session: the route is unauthenticated, and the address may be one the person has just typed'
   code: 'getSystemStatus sends authHeader(), the session''s bearer token, on every health read. It goes only to the node that issued it: Connect and the node switcher call CIRISApiClient.keepSessionWithCurrentNode before they move the base, and authHeader withholds a session pinned to another node (SessionStaysWithItsNodeTest). Before 2026-12-21 the first read after Connect sent the old node''s session to the typed address'
+  issue: 'CIRISClient#714'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'client\.get\("\$baseUrl/v1/system/health"\) \{\s*\n\s*authHeader\(\)\?\.let \{ header\("Authorization", it\) \}'
+- id: stop-says-stopped-for-a-server-left-running
+  card: 'Server stopped is said only when the node this app started has stopped. A node something else started is left running, and the line says so'
+  code: 'PythonRuntime.shutdown returns without stopping a node this app did not start and tells the caller nothing, and stopLocalServer says Server stopped after it all the same (desktop)'
+  issue: 'CIRISClient#714'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServerConnectionViewModel.kt
+  open_while: 'pythonRuntime\.shutdown\(\)\s*_connectionStatus\.value = ConnectionStatus\.DISCONNECTED\s*_statusMessage\.value = "Server stopped"'
+- id: stop-does-not-hold-the-watcher
+  card: 'after Stop nothing starts the node until the person presses Restart or connects elsewhere (`stopped`)'
+  code: 'Stop holds nothing back (BackendHold), as Restart does. By the source the desktop''s watcher finds the address refused a few seconds later and starts the node again'
+  issue: 'CIRISClient#714'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServerConnectionViewModel.kt
+  open_until: 'fun stopLocalServer\(\)[\s\S]*?BackendHold\.hold\(\)[\s\S]*?fun removeRecentConnection'
 ```
 
 ## 3. Contracts (who)

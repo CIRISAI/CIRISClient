@@ -691,46 +691,55 @@ node.** The exact shapes are §3.2.
 - id: decline-confirmed
   card: 'declining an invitation is a way out and takes one step (CC 4.5.13, 2026-12-02; the pinned cell is confirm false at stage decline); only accepting is confirmed'
   code: 'Decline opens AnswerConfirm with three facts and a Decline button, as Accept does: request() asks a confirm whatever the answer (the draft fence above has the block)'
+  issue: 'CIRISClient#719'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InvitesScreens.kt
   open_while: 'onDecline = \{ viewModel\.request\(inv, accept = false\) \}'
 - id: seat-propose-confirmed
   card: 'Propose adding, on an accepted row of a household that counts signatures, sends the envelope request (POST /v1/families/{family_id}/changes/envelope {action: add}) at the press: it signs no row and the node keeps nothing, so it is one step, and the confirm is on the widening''s signature, CSD-100''s Sign (CIRISClient#602; section 2.1, the act seat)'
   code: 'Propose adding asks HouseholdsViewModel.request(HouseholdAct.Add), which opens the roster''s three-fact sheet, and confirmMemberAct sends the envelope from its confirm (ActRoute.PROPOSE; the draft fence above has the block). The same path is CSD-101''s gap propose-confirmed; Sign on the hub is one press today (CSD-100 gap sign-unconfirmed), so the fix moves the confirm to Sign first'
+  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HouseholdsScreen.kt
   open_while: '\{ inv -> viewModel\.request\(HouseholdAct\.Add\(inv\.inviteeKeyId'
 - id: household-inbox-not-reached
   card: 'an invitation to a household is drawn where the person invited can reach it, as a community''s is: in Waiting for you at the top of Chats and at its permanent home, People, on that group''s page (CSD-149 section 2.5)'
   code: 'only HouseholdPanel draws the inbox''s family rows (InvitationsInbox(..., KIND_FAMILY)); only the LayerFamily arm of CIRISApp.kt composes HouseholdPanel, and no press of the shell reaches that arm (LayerFamily and HouseholdMembers open only each other; CSD-100 gap hub-not-reached). The other inboxes (Chats, ChatsScreen.kt, which a person reaches; the community hubs, CommunitiesScreens.kt) pass KIND_COMMUNITY, and inboxFor keeps only that kind, so a household invitation is drawn nowhere reachable'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatsScreen.kt
   open_while: 'InvitationsInbox\(inv, InboxInvite\.KIND_COMMUNITY, nameOf'
 - id: withdraw-confirmed
   card: 'withdrawing an invitation you sent is a way out and takes one step (the pinned cell is membership:{stage} withdraw, confirm false)'
   code: 'the household roster and the community roster each open a three-fact ConfirmSheet before Withdraw sends (the draft fence above has the block)'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/*.kt
   open_while: 'onWithdraw = \{ inv -> (viewModel\.request\(HouseholdAct\.Withdraw|withdrawing = room to inv)'
 - id: affiliation-confirm-never-opens
   card: 'pressing Accept on an invitation opens its confirm, whatever its group kind'
   code: 'the confirm is drawn only if the asked row''s raw group_kind equals the hub''s kind; an `affiliations` row (0.5.222+) is drawn on the community hub by hubKindOf, so its press asks and nothing opens'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InvitesScreens.kt
   open_while: 'if \(ask\.invite\.groupKind == kind\)'
 - id: not-asked-drawn-as-loading
   card: 'before the inbox is asked for it is in its own idle state; loading is only while a read is in flight (CSD/5 L3)'
   code: 'the inbox draws invitations_loading for InboxRead.NotAsked as well as for Loading (the draft fence above has the block)'
+  issue: 'CIRISClient#719'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InvitesScreens.kt
   open_while: 'InboxRead\.NotAsked, InboxRead\.Loading ->'
 - id: roster-draws-nothing
   card: 'a roster says where its invitations stand in every state of the read: not asked, loading, not on this node and empty each draw a line, so nothing is left blank (CSD/5 L2)'
   code: 'PendingInvites draws nothing for a roster that is not asked, is loading, is not on this node, or has no rows (the draft fence above has the block)'
+  issue: 'CIRISClient#719'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InvitesScreens.kt
   open_while: 'else -> \{\}'
 - id: reread-keeps-rows
   card: 'asking again drops the last answer first: the inbox and a roster''s invitations draw loading while they are re-read, not the rows they drew before'
   code: 'each view model sets Loading only when the read is not already Loaded, so a re-read after an answer or a withdrawal keeps the old rows on screen until the new answer'
+  issue: 'CIRISClient#719'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/*.kt
   open_while: '\.value(\[communityId\])? !is (InboxRead|GroupInvitesRead|DecisionsRead)\.Loaded'
 - id: seat-removed
   card: 'member.stage has removed: a cosigned removal acts on the seat after joined; it is drawn on the roster, not as an invitation state'
   code: 'the invitation models have no removed stage; a removed member is simply absent from the effective roster the node returns, so the screen shows no removal'
+  issue: 'CIRISClient#740'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/MembershipInvite.kt
   open_until: 'REMOVED|"removed"'
   model: member.stage.removed
@@ -740,6 +749,7 @@ node.** The exact shapes are §3.2.
 - id: seat-resigned
   card: 'member.stage has resigned: the member''s own resignation acts on the seat after joined; it is drawn on the roster, not as an invitation state'
   code: 'the invitation models have no resigned stage; a member who resigned is simply absent from the effective roster the node returns, so the screen shows no resignation'
+  issue: 'CIRISClient#740'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/MembershipInvite.kt
   open_until: 'RESIGNED|"resigned"'
   model: member.stage.resigned
@@ -749,6 +759,7 @@ node.** The exact shapes are §3.2.
 - id: invite-lifetime-text
   card: 'the sheet before an invitation is sent states no lifetime (it has no answer to read); every date after the send comes from the answer, never a fixed lifetime: carry_expires_at (else expires_at) in the 202 for how long the sealed invitation is carried, proposal_expires_at (inbox expires_at) for how long they have to accept'
   code: 'invites_household_invite_what and invites_community_invite_what say "an invitation that lasts 14 days" on every node'
+  issue: 'CIRISClient#733'
   where: client/desktopApp/src/main/resources/localization/en.json
   open_while: 'an invitation that lasts 14 days'
 ```

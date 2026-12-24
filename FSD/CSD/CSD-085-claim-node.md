@@ -348,6 +348,7 @@ acts:
 - id: claim-no-answer-no-reread
   card: 'a claim that got no answer asks this device''s own node what it holds (GET /v1/setup/owned-nodes) and says what it found; the claim is never re-sent'
   code: 'a claim that got no answer is worded from the exception and nothing is asked; only a claim that landed refreshes the list'
+  issue: 'CIRISClient#680'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NodeSwitcherViewModel.kt
   open_while: 'Claim failed: \$\{e\.message\}'
 ```

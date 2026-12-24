@@ -260,12 +260,14 @@ observed on a running node, and no node of any version serves a feed to observe.
 - id: feed-screen-not-built
   card: 'a page of the three feeds this node holds (Mine, My communities, Everyone): it reads the picked feed, the draft''s read `entries`, and draws each item with its label, its kind, its scope, its author and its AI marking'
   code: 'no screen draws this card and no client call reads a feed: CIRISApp.kt declares no screen for it, the route map has no feed route, and no server serves one (CIRISServer v0.7.5 does not link NodeCore). So the draft''s read `entries` is `via: none` and carries `kind = not_served`, which is what every node answers today'
+  issue: 'CIRISClient#737'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_feed_entries'
   blocked_on: 'CIRISServer: NodeCore folds in at Server 1.0 (Cargo.toml, the ciris-node-core line); then a screen here'
 - id: admission-depth-not-read
   card: 'the depth at which this node takes in content, drawn read-only: the draft''s read `depth`, its block and the lens `trust`'
   code: 'no client call reads it and no route serves it: CIRISServer v0.7.5 names no trust depth in src/, and NodeCore at 93b94e0 answers only whether a source would be admitted at a depth (trust_depth.rs). So the draft''s read `depth` is `via: none` and carries `kind = not_served`'
+  issue: 'CIRISClient#737'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_feed_depth'
   blocked_on: 'CIRISNodeCore (a read of the depth a node holds) and CIRISConstitution (whether that depth is the node''s or each edge''s, CC 4.4.3.34); section 6, question 3'

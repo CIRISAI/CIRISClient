@@ -152,8 +152,21 @@ it keeps the plain dialog below, unchanged.
 - id: wa-count-includes-silent-base-link
   card: 'a shipped template''s pre-approved base link is never shown to the person as a pending deferral'
   code: 'the Interact banner''s pending count is the agent''s pending_deferrals from GET /v1/wa/status, which counts that deferral until the silent approval lands (one owner session at most)'
+  issue: 'CIRISClient#410'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
   open_while: '_pendingDeferrals\.value = waStatus\.pendingDeferrals'
+- id: decision-runs-while-greyed
+  card: 'one decision goes out for a deferral: while it is on its way, Approve, Reject and Modify do nothing'
+  code: 'only the button gets `enabled`, so its test modifier''s own press stays on: the keyboard, a mouse on the control''s rim and the test server''s /click run it while it is greyed (a touch does not). btn_resolution_approve, _reject, _modify and btn_identity_approve, _reject then send a second decision, possibly the opposite one, and WiseAuthorityViewModel.resolveDeferral and resolveIdentityDeferral have no guard of their own'
+  issue: 'CIRISClient#629'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/WiseAuthorityScreen.kt
+  open_while: 'testableClickable\("btn_resolution_approve"\) \{'
+- id: over-grant-tick-while-sending
+  card: 'the tick that allows more than was asked cannot change once the budget is being sent'
+  code: 'the row around the checkbox (chk_over_grant_confirm) is pressable whatever the checkbox''s `enabled` is, so a touch on the row changes the tick while the budget is on its way'
+  issue: 'CIRISClient#710'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/PendingApprovalsCard.kt
+  open_while: 'testableClickable\("chk_over_grant_confirm"\) \{'
 ```
 - **One dialog per kind** (`IdentityChangeDialog.kt`), titled by kind
   (`txt_identity_change_title`):
@@ -835,38 +848,45 @@ with a pattern that holds while it is so.
 - id: list-outcomes-not-drawn
   card: 'a list read that failed is the block''s error state, the AI assistant''s no (423 owner''s stop, keyed on detail.kind; 401; 429) is its refused state, and nothing of an earlier answer is drawn under either (CSD/5 L3)'
   code: 'WiseAuthorityScreen takes no error parameter: every failure and every refusal throws with the status alone (getDeferralList, getWAStatus, listTickets), the view model sets `_error`, and CIRISApp only logs it, so the page keeps the last list, or the calm empty card, as if the read had answered'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: '\[Screen\.WiseAuthority\] Error: \$waError'
 - id: unserved-drawn-as-empty
   card: 'a bare 404 (or 405, 501) for the deferral list is not_on_this_node: this device cannot answer the question, which is not "nobody needs you" (section 2, csd:states error)'
   code: 'getDeferralList answers an empty list for DEFERRALS_UNSERVED, so the page draws wa_deferrals_empty, "No pending deferrals"'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'if \(response\.status in deferralsUnserved\)'
 - id: reads-chained
   card: 'the status, the deferrals and the proposals are three reads, each drawn from its own answer'
   code: 'fetchDataInternal asks them in turn inside one try: a failed or refused status read stops the deferral and proposal reads of the same cycle, and a failed deferral read stops the proposals, so the last answers of the others stay drawn'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/WiseAuthorityViewModel.kt
   open_while: 'val status = api\.fetchWAStatus\(\)'
 - id: loading-not-drawn
   card: 'while the list read is out the block is loading (wa_loading), whoever asked it'
   code: 'isLoading starts false and only a press of Refresh sets it, so the first read of a visit and every timed read draw no loading state'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/WiseAuthorityViewModel.kt
   open_while: 'private val _isLoading = MutableStateFlow\(false\)'
 - id: poll-keeps-answer
   card: 'the 10 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the list goes, and an open dialog''s content with it, on every timed read'
   code: 'startPolling asks every POLL_INTERVAL_MS and keeps the last answers drawn while the read is out, and an open dialog keeps the deferral or proposal it was opened on. Right for a timed read; the model cannot say so (CSD5 section 6, as CSD-016 has it)'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/WiseAuthorityViewModel.kt
   open_while: 'pace\.pause\(POLL_INTERVAL_MS\)'
   blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
 - id: answer-outlives-visit
   card: 'each time the screen opens it has asked nothing yet, and draws no list until the read of this visit answers'
   code: 'the view model is the app''s, and the session-wide watch (startApprovalWatch, every WATCH_INTERVAL_MS, for the nav badge and the notifications) reads the same three routes off-screen, so the screen opens on the last answers of the watch'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/WiseAuthorityViewModel.kt
   open_while: 'pace\.pause\(WATCH_INTERVAL_MS\)'
   blocked_on: 'CIRISConstitution: a read held across visits cannot be written in CSD/5 yet'
 - id: status-drawn-without-answer
   card: 'the status card is drawn only from an answer of GET /v1/wa/status (CSD/5 L3, L4)'
   code: 'WAStatusCard is drawn always: with no answer it says "Offline" in red with a dash for each number, and after a failed read it keeps the last answer'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/WiseAuthorityScreen.kt
   open_while: 'value = waStatus\?\.pendingDeferrals\?\.toString\(\) \?: "-"'
 - id: deferrals-24h-fabricated
@@ -878,47 +898,56 @@ with a pattern that holds while it is so.
 - id: status-labels-english
   card: 'the status card''s labels are bundle keys, drawn in the reader''s language'
   code: 'two of the three labels are English literals in the Kotlin ("Active WAs", "24h Total")'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/WiseAuthorityScreen.kt
   open_while: 'label = "Active WAs"'
 - id: resolve-outcome-not-drawn
   card: 'what a plain resolve came to is drawn above the list (the outcome line): approved, rejected, or refused with its reason id, or not known'
   code: 'resolveDeferral sets `_successMessage` or `_error` in English, which CIRISApp only logs, and the dialog has already closed; a refusal is "API error: HTTP 400" (the body and its reason_id are not read), and the success=false branch is dead, since v3.0.13 answers a 400 instead (wa.py:669-675)'
+  issue: 'CIRISClient#688'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/WiseAuthorityViewModel.kt
   open_while: '_successMessage\.value = "Deferral resolved successfully"'
 - id: unknown-not-reread
   card: 'a resolve that is refused, or has no answer, reads the list again at once: an unknown one may or may not have landed (CSD5 section 5.1), and a refusal such as the 400 "it may have already been resolved" leaves the list stale'
   code: 'resolveDeferral and resolveIdentityDeferral re-read only after a 2xx: every refusal and every failure is an exception their catch handles without fetchDataInternal, so the next timed read, up to 10 s later, is the first to show it. (resolveDeferral''s comment "Refresh either way" meant the success=false answer, which v3.0.13 no longer sends.)'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/WiseAuthorityViewModel.kt
   open_while: '_identityOutcome\.value = IdentityResolveOutcome\.Failed\(e\.message\)|_error\.value = "Failed to resolve deferral: \$\{e\.message\}"'
 - id: proposal-unknown-not-reread
   card: 'a decision on a proposal with no answer reads the proposals again at once, since it may or may not have landed (CSD5 section 5.1)'
   code: 'grantBudget and updateProposalStatus re-read after an answer (refused included), but on an exception their catch sets _error and reads nothing; the next timed read, up to 10 s later, does'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/WiseAuthorityViewModel.kt
   open_while: '_error\.value = "Failed to approve budget: \$\{e\.message\}"|_error\.value = "Failed to update: \$\{e\.message\}"'
 - id: refresh-pressable-while-loading
   card: 'Refresh is off, with mobile.state_loading, while the list read is out, whoever asked it'
   code: 'the IconButton is enabled = !isLoading, and isLoading is set only by a press of Refresh, so it is on during the first and every timed read; and testableClickable("btn_wa_refresh") is given no `enabled`, so its own clickable and the automation handler fire onRefresh even while the button is off (TestAutomation.kt, testableClickable)'
+  issue: 'CIRISClient#629'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/WiseAuthorityScreen.kt
   open_while: 'testableClickable\("btn_wa_refresh"\) \{ onRefresh\(\) \}'
 - id: status-zeros-in-node-mode
   card: 'a device that cannot answer the status draws no status card (the read is not_here, and the card is drawn only from a loaded answer)'
   code: 'getWAStatus asks nothing while the probed mode is NODE and returns a made-up WAStatusData (serviceHealthy false, every count 0), so the card draws "Offline" with 0 active, 0 pending and 0 in the "24h Total" as if the AI assistant had answered'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'if \(nodeSkip\(method\)\) return WAStatusData\('
 - id: proposal-outcome-not-drawn
   card: 'what a decision on a proposal came to, when it did not land, is drawn on the page: declined (403, 409, the re-read finding it no longer waiting) or not known'
   code: 'grantBudget and updateProposalStatus set `_error` (in English, or from mobile.wa_update_*), which CIRISApp only logs'
+  issue: 'CIRISClient#688'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/WiseAuthorityViewModel.kt
   open_while: '_error\.value = "That proposal is no longer waiting'
 - id: grant-and-start-is-two-calls
   card: '"Approve budget & start work" is one press and one write, the grant'
   code: 'grantBudget sends the grant and, at its answer, a PATCH of the ticket to pending: a second call sent at an answer (CSD/5 L12, resend_at_answer). When the PATCH fails the grant stands and the work does not start, and the message saying so is only logged'
+  issue: 'CIRISClient#688'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/WiseAuthorityViewModel.kt
   open_while: 'Budget approved, but starting the work failed'
   blocked_on: 'CSD/5 has no write whose answer sends another; the card models the press as the grant'
 - id: grant-validation-english
   card: 'an Approve that is off says why with a bundle key (CSD/5 L5)'
   code: 'BudgetApprovalSeam.validateGrant''s reasons are English literals ("Enter an amount like 25.00", "Amount must be greater than zero"), drawn as txt_budget_validation_error'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/approvals/BudgetApprovalSeam.kt
   open_while: '"Enter an amount like 25\.00"'
 ```

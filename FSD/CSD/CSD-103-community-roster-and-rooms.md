@@ -612,36 +612,43 @@ observed on a running node.** The exact shapes are §3.2.
 - id: roster-not-asked-drawn-as-loading
   card: 'before the rooms are asked for, the roster is in its own idle state; loading is only while a read is in flight (CSD/5 L3)'
   code: 'roomsOrState draws community_roster_loading for CommunityListRead.NotAsked as well as for Loading'
+  issue: 'CIRISClient#719'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
   open_while: 'CommunityListRead\.NotAsked, CommunityListRead\.Loading ->'
 - id: roster-failure-drawn-as-refusal
   card: 'a refusal (the node answered no, with a reason id) and a failure (nothing readable arrived) are two states, refused and error'
   code: 'classify folds a transport failure into CommunityReadFailure.Refused(null, message), so both draw community_roster_error'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
   open_while: 'else -> CommunityReadFailure\.Refused\(null'
 - id: roster-reread-keeps-rooms
   card: 'asking again drops the last answer first (CSD5.md section 6): Refresh draws the loading state until the node answers'
   code: 'refresh keeps the rooms already read and draws loading only when none are held, so the old sections stay on screen under a re-read'
+  issue: 'CIRISClient#719'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
   open_while: 'if \(_rooms\.value !is CommunityListRead\.Loaded\) _rooms\.value = CommunityListRead\.Loading'
 - id: direct-add-unconfirmed
   card: 'a direct add (a node with no invitations route, 0.5.216 and 0.5.217) widens the room, so it is sent only from a ConfirmSheet with the room, what changes and who signs (membership:{stage} attest at stage widening, confirm true)'
   code: 'the Add button calls CommunitiesViewModel.addMember at the press; only the invitation door has a sheet'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
   open_while: 'if \(legacy\) viewModel\.addMember\(room\.communityId, addKey\) else inviting'
 - id: add-control-closes-at-the-sheet
   card: 'the add control (the picker and the key field) stays drawn under the invite sheet, and closes when the node has answered the invitation; Cancel on the sheet returns to it open'
   code: 'the Invite press closes the add control and clears the field, and the sheet keeps its own copy of the key, so neither the picker nor the field is drawn while the sheet is up, and Cancel returns to the closed section'
+  issue: 'CIRISClient#719'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
   open_while: 'inviting = room to addKey\.trim\(\)\s+addFor = null; addKey = ""'
 - id: invite-no-answer-reads-rooms-only
   card: 'an invitation that got no answer re-reads the room''s invitations (the read that shows what it wrote), as well as the rooms'
   code: 'a write that got no answer, or a 5xx, re-reads the rooms and contacts (refresh) and not the room''s invitations, so a sent invitation does not appear until the row is next composed'
+  issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
   open_until: 'answered = false\)[^}]*loadInvites'
 - id: member-names-by-room-key-0-6
   card: 'a member is titled by the contact''s alias when this node has one'
   code: 'names compare the contact''s key with the member row''s key, which on a 0.6 private room is a room key, and a 0.6 contact has no alias; this closes only when the node sends a person key and an alias'
+  issue: 'CIRISClient#740'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
   open_while: 'contacts\.firstOrNull \{ it\.keyId == key \}\?\.knownName\(\)'
   blocked_on: '0.6: next wheel (CIRISServer): names come from the member entry''s `person`; a 0.6 contact stores no alias and will not in 0.6.0 unless Eric asks, so any alias is a client-local label keyed by key_id'

@@ -375,6 +375,7 @@ the source cited beside them.
 - id: poll-keeps-answer
   card: 'a re-read drops the old answer first (CSD/5 L3, and the model''s `ask`); the model therefore draws loading and closes the sheet on every read'
   code: 'refreshNow sets only loading = true and keeps the rows and the open confirm across a read. The code is right for a 3 s read; the model cannot say so. Build the code''s behaviour, not the flicker; raised with CIRISConstitution (CSD5 §6)'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ApproveDeviceViewModel.kt
   open_while: '_state.value = _state.value.copy\(loading = true\)'
 ```

@@ -407,89 +407,112 @@ in the same commit.
 - id: facts-state-untagged
   card: 'the identity block is in exactly one state and says which (state_transport_facts, whose value is the state): idle, loading, error, empty or populated; a measured zero is empty, drawn as "Nobody reachable yet" beside the address (section 2, csd:states)'
   code: 'no tag carries the block''s state, and a measured zero is drawn as "0 (0 canonical)" in the populated card; there is no empty state'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TransportScreen.kt
   open_until: 'state_transport_facts'
 - id: idle-drawn-as-unavailable
   card: 'before the first read answers the block is idle, then loading; it guesses at no cause'
   code: 'with no identity, no failure and isLoading not yet set (the first frame, before startPolling''s coroutine runs) the card draws transport.unavailable, "Transport facts unavailable (device degraded?)", a guess at a cause, and the code fallback says "node"'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TransportScreen.kt
   open_while: 'transport\.unavailable'
 - id: loading-not-drawn
   card: 'while the identity read is out the block is loading, and nothing of an earlier answer is drawn (CSD/5 L3)'
   code: 'the spinner is drawn only while isLoading is set and no identity was ever read, so a refresh keeps the last address and counts drawn as the answer until the new one lands'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TransportScreen.kt
   open_while: 'state\.isLoading && identity == null'
 - id: failure-keeps-answer
   card: 'a read that failed is the error block, whatever was read before (CSD/5 L3)'
   code: 'withLoadFailure sets loadFailure and keeps identity, and the screen draws identity first: a refresh that fails leaves the last answer on screen and draws no failure at all'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TransportViewModel.kt
   open_while: 'copy\(isLoading = false, loadFailure = ReadFailure\.of\(e\)\)'
 - id: answer-outlives-visit
   card: 'each time the screen opens it has asked nothing yet: no identity and no form is drawn until this visit''s reads answer'
   code: 'the view model is the app''s (CIRISApp.kt, `viewModel { TransportViewModel(apiClient) }`) and leaving only resets the start flag, so the next visit draws the last visit''s identity, failure and form, edits included, until this visit''s reads land'
+  issue: 'CIRISClient#701'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'viewModel \{\s*ai\.ciris\.mobile\.shared\.viewmodels\.TransportViewModel\(apiClient\)'
 - id: not-reported-on-404
   card: 'GET /v1/federation/identity is the node''s and always served (CIRISServer src/federation_surface.rs:104-113), so a 404 is a read that failed, drawn as the error block'
   code: 'ReadFailure.of reads the 404 in "Federation identity fetch failed: 404 Not Found" as not on this node and draws mobile.transport_not_on_this_node, "This device doesn''t report its transports"'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TransportScreen.kt
   open_while: 'mobile\.transport_not_on_this_node'
 - id: counts-withheld-drawn-as-failed
   card: 'an answer with no peer counts (a caller that is not the node''s operator, federation_surface.rs:150-157) draws the address and the capabilities and no peers row; an answer whose signer_key_id is null draws the address as not sent'
   code: 'FederationIdentity requires peer_count_total, peer_count_canonical and a non-null signer_key_id, so either answer fails to decode and the whole card is drawn as a read that failed'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/FederationIdentity.kt
   open_while: 'val peerCountTotal: Int,'
 - id: peers-not-a-reading-drawn
   card: 'a peer count the node says is not a reading (peer_counts_standing mesh_not_running or store_unavailable) is drawn as a dash, never as 0 (CSD/5 L4; FederationIdentity.peerCountReading)'
   code: 'the peers row draws peerCountTotal and peerCountCanonical as numbers whatever the standing says, so a node whose mesh is not running reads "0 (0 canonical)"'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TransportScreen.kt
   open_while: '\$\{identity\.peerCountTotal\} \(\$\{identity\.peerCountCanonical\} canonical\)'
 - id: form-before-read-back
   card: 'the radio form (switch, six fields, Apply) is the answer to the read-back of GET /v1/config: it is drawn only once the node listed what is saved (state_transport_saved populated); before that the block is loading, a refusal draws the node''s reason (config.node_unowned, config.not_owner, config.missing_bearer, config.invalid_session), a failure the read-failure block, so Apply never writes values nobody read'
   code: 'the form and Apply are drawn from the start with built-in values; a read-back that fails or is refused is only logged and leaves them, and Apply then writes them over what the node had saved. radioConfigRead is set and never read by the screen'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TransportScreen.kt
   open_until: 'state_transport_saved'
 - id: form-defaults-not-the-nodes
   card: 'a key nothing has saved is not drawn as a value the node does not run: the node runs its baked defaults for an unset key (915 MHz, SF 7, CR 5, 17 dBm; CIRISServer src/config_reconcile.rs:262-269), which no route serves. Open, CIRISServer and this client to decide: the node serves its resolved radio values, or the form draws an unset key as unset'
   code: 'TransportScreenState starts the form at 868 MHz, so on a node with nothing saved the form shows a frequency the node is not using, and Apply writes it'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TransportViewModel.kt
   open_while: 'val frequencyHz: String = "868000000"'
 - id: enabled-written-first
   card: 'until the node takes the radio''s parameters together (section 6, item 3), net.radio.enabled is written LAST, so a refusal part-way never leaves the radio switched on with parameters the owner did not choose'
   code: 'radioConfigValues puts net.radio.enabled first, and the loop stops at the first refusal'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TransportViewModel.kt
   open_while: '(?s)out \+= TransportViewModel\.KEY_ENABLED to .*TransportViewModel\.KEY_FREQUENCY_HZ to s\.frequencyHz'
 - id: apply-outcomes
   card: 'what Apply came to is one of three lines: saved; refused, with the node''s reason by its id (reason_id, or error: delegation_denied), and the saved values read back; no answer, "it isn''t known what was saved", and the saved values read back (CSD/5 L3)'
   code: 'a refusal and no answer are both drawn as transport_save_error, "Failed to save radio configuration: API error: HTTP N", English built in code with the exception''s text; nothing is read back, so after a refusal part-way the form shows the person''s values as if none were written. The saved line has no tag, and Refresh clears the error line and leaves the saved one'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TransportViewModel.kt
   open_while: 'error = "Failed to save radio configuration: \$\{e\.message\}"'
 - id: apply-no-sheet
   card: 'Apply puts the values it writes in front of the person (the ConfirmSheet apply_sheet) and the PUTs are sent only from its confirm: a saved key is replaced by a supersede, and the gate reads a supersede by its cell''s boolean (CSD5.md section 4). CC''s cell confirms a supersede only when it widens the row''s scope, and a config row stays at self, so when the gate reads by_scope_change this sheet leaves the card and the gap closes with it'
   code: 'Apply calls applyRadioConfig at once and the PUTs go out with no sheet'
+  issue: 'CIRISClient#728'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TransportScreen.kt
   open_until: 'sheet_transport_apply'
   decides: 'CIRISConstitution (the gate reading by_scope_change, after the cut)'
 - id: hint-words
   card: 'the line drawn with an AI assistant says the radio settings are this device''s, in the words a person reads ("this device", "AI assistant")'
   code: 'transport.agent_mode_hint reads "This node is in agent mode; transport config applies to the underlying node." in the bundle, and the code''s fallback says the same'
+  issue: 'CIRISClient#712'
   where: client/androidApp/src/main/assets/localization/en.json
   open_while: 'This node is in agent mode'
 - id: apply-reason
   card: 'Apply, disabled while the last Apply is out, says why (mobile.settings_saving)'
   code: 'Apply is disabled with a spinner in it and no words'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TransportScreen.kt
   open_until: 'mobile\.settings_saving'
 - id: lines-untagged
   card: 'the desktop-only line is txt_transport_desktop_only and the line drawn with an AI assistant is txt_transport_agent_hint'
   code: 'both are bare Text with no tag, so a flow cannot assert either (section 5 asks it to assert the hint)'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TransportScreen.kt
   open_until: '(?s)\A(?=.*txt_transport_desktop_only)(?=.*txt_transport_agent_hint)'
 - id: words-built-in-code
   card: 'every word the screen draws is in the person''s language, from the bundle'
   code: 'the saved line ("Radio configuration saved") and the word "canonical" in the peers row are English built in code (section 6, item 6)'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TransportViewModel.kt
   open_while: 'successMessage = "Radio configuration saved"'
+- id: radio-apply-runs-while-greyed
+  card: 'Apply sends the radio settings once; while they are being saved it does nothing'
+  code: 'only the button gets `enabled`, so its test modifier''s own press stays on: the keyboard, a mouse on the control''s rim and the test server''s /click run it while it is greyed (a touch does not). btn_radio_apply then writes the same settings again, and TransportViewModel.applyRadioConfig has no guard'
+  issue: 'CIRISClient#629'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TransportScreen.kt
+  open_while: 'testableClickable\("btn_radio_apply"\) \{'
 ```
 
 ## 3. Contracts (who)

@@ -571,97 +571,116 @@ entry in the same commit.
 - id: loading-not-drawn
   card: 'the overview block is idle before the first ask and loading while a read is out, and nothing of an earlier answer or failure is drawn as the answer while one is (CSD/5 L3)'
   code: 'the spinner (telemetry_loading) is drawn while nothing was read and nothing failed, which is idle and the first read alike; after a reading or a failure, a re-read keeps it drawn until it lands, with a greyed Refresh the only sign'
+  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
   open_while: 'else if \(!telemetryData\.hasReading\)'
 - id: poll-keeps-answer
   card: 'the 5 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the overview goes and the block is loading on every timed read'
   code: 'startPolling asks every POLL_INTERVAL_MS (5 s) and keeps the last overview, or the last failure, drawn while the read is out; Refresh stays enabled while a timed read is out. Right for a timed read; the model cannot say so (CSD5 section 6, as CSD-016 has it)'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TelemetryViewModel.kt
   open_while: 'pace\.pause\(POLL_INTERVAL_MS\)'
   blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
 - id: answer-outlives-visit
   card: 'each time the screen opens it has asked nothing yet, and draws no overview, no destination and no failure until the reads of this visit answer (`overview = idle`, `destinations = idle`)'
   code: 'the view model is the app''s (CIRISApp.kt, `viewModel { TelemetryViewModel(apiClient) }`) and leaving the screen only stops the poll, so the screen opening again draws the last visit''s overview and destinations, or their failures, until this visit''s reads land; the last test''s line (_testResult) and a form left open (_showDestinationDialog, its fields typed afresh) come back too'
+  issue: 'CIRISClient#701'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TelemetryViewModel.kt
   open_until: '_telemetryData\.value = TelemetryData\(\)'
 - id: refusals-drawn-as-failed
   card: 'the AI assistant''s no is each block''s refused state, with its own sentence: the owner''s stop (423, detail.kind stopped_by_owner) with notice.stop.text; a 401 with auth.not_signed_in or auth.session_expired; a 403 on the destinations (a role below ADMIN) with a sentence the bundle does not hold; the rate limiter''s 429 (error: rate_limit_exceeded)'
   code: 'getTelemetry and getExportDestinations throw on every status but 2xx with the status alone in the message and never read the body, so each is drawn as a read that failed ("Couldn''t read this", with "API error: HTTP 403" or the like under it)'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: '(?s)\A(?=.*getTelemetryOverviewV1TelemetryOverviewGet\(authHeader\(\)\).{0,500}?throw RuntimeException\("API error: HTTP \$\{response\.status\}"\))(?=.*client\.get\("\$baseUrl/v1/telemetry/export/destinations"\).{0,400}?throw RuntimeException\("API error: HTTP \$\{response\.status\}"\))'
 - id: destinations-loading-not-drawn
   card: 'the destinations block is idle before its read and loading while it is out; "No export destinations configured" is drawn only when the AI assistant answered with none (CSD/5 L3)'
   code: 'TelemetryScreen is not given destinationsLoading, so before the first answer, and while any re-read is out, the empty line is drawn from the view model''s starting empty list: the screen says nothing is configured before it has asked'
+  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
   open_until: 'destinationsLoading'
 - id: add-drawn-without-a-list
   card: 'the + beside Export Destinations is drawn once the destinations read answered with a list, so a role below ADMIN, a stopped AI assistant or a device with none is not offered a form whose Save cannot land (CSD/5 L5)'
   code: 'the + is drawn whatever the destinations read said, before it answered and after it failed or was refused'
+  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
   open_while: 'IconButton\(onClick = onAddDestination\)'
 - id: save-sent-without-confirm
   card: 'Save opens a sheet that states where the destination sends, which signals (traces among them), how often, the credential''s kind, and that what it has pushed cannot be called back; the create or the update is sent from its confirm (CSD/5 L6, way_back none)'
   code: 'Save in ExportDestinationDialog sends the create or the update at the press, with no sheet'
+  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
   open_while: 'confirmButton = \{\s*TextButton\(\s*onClick = \{(?:\s*//[^\n]*)*(?:\s*val \([^)\n]*\) = [\w.]*exportAuthFor\([^\n]*)?\s*onSave\('
 - id: enable-sent-without-confirm
   card: 'turning a destination on opens a sheet that states where it sends and what; the enable is sent from its confirm (CSD/5 L6, way_back none). Turning it off stays one step'
   code: 'the row''s Switch sends the PUT at a tap, on and off alike'
+  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
   open_while: 'onCheckedChange = \{ onToggle\(\) \}'
 - id: delete-sent-without-confirm
   card: 'Delete opens a sheet that says the export stops and the stored credential goes with it; the delete is sent from its confirm (CSD/5 L6, way_back none: the AI assistant never gives the credential back). The way out of the flow stays one step, the switch'
   code: 'the row''s delete IconButton sends the DELETE at the press'
+  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
   open_while: 'IconButton\(onClick = onDelete\)'
 - id: test-sent-without-confirm
   card: 'Test opens a sheet that says a request reaches the endpoint now, with the stored credential when there is one, whether the destination is on or off; the test is sent from its confirm (CSD/5 L6, way_back none). Whether a test deserves the sheet is open, for the owner (Eric) to rule'
   code: 'the row''s test IconButton sends the POST at the press'
+  issue: 'CIRISClient#728'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
   open_while: 'IconButton\(onClick = onTest\)'
 - id: none-on-edit-keeps-credential
   card: 'saving an edit with the credential type None leaves the destination with no credential: the update sends auth_value as null, which the partial PUT applies (telemetry_export.py:327 keeps a member sent null), so what the form shows as no credential is no credential'
   code: 'under None exportAuthFor gives the credential as null, and ExportDestinationUpdate''s authValue defaults to null, which the client''s JSON leaves out of the body (encodeDefaults off), so the PUT never names auth_value and the destination keeps the credential it had; only delete discards it. A later edit back to Bearer, Basic or Header with the field left blank (as the edit form opens) sends no credential either, and the kept one is used again'
+  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/TelemetryExport.kt
   open_while: '(?s)\A(?=.*data class ExportDestinationUpdate\((?:(?!\n\)|EncodeDefault).)*?@SerialName\("auth_value"\)\s*val authValue: String\? = null,)(?=.*AuthType\.NONE -> null to null)'
 - id: save-off-without-reason
   card: 'Save is off while the name, the endpoint or the interval is blank or no signal is ticked, and draws why (mobile.common_required; a sentence naming what is missing is wanted)'
   code: 'Save is disabled with no words, and isValid does not ask for the interval: a blank interval is sent as 60, which is not drawn'
+  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
   open_while: 'val isValid = name\.isNotBlank\(\) && endpoint\.isNotBlank\(\) && signals\.isNotEmpty\(\)'
 - id: refresh-reason
   card: 'Refresh, off while the overview''s read is out, says why (mobile.state_loading), and cannot be pressed while off'
   code: 'the refresh glyph is disabled while a press of Refresh is out, with no words; testableClickable("btn_telemetry_refresh") is not passed enabled, so a driven press refreshes while it is off (TestAutomation.kt testableClickable)'
+  issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
   open_while: 'enabled = !isLoading,'
 - id: write-outcomes-not-drawn
   card: 'a write that is declined draws a line (in the form for a save, which stays open; on the page otherwise), and one with no answer draws that it is not known whether it landed, closes the form and reads the list again'
   code: 'every failed save, switch and delete sets TelemetryViewModel._destinationError, which TelemetryScreen does not take: nothing is drawn, the form stays open on any failure, the switch springs back, and nothing is read again after no answer'
+  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
   open_until: 'destinationError'
 - id: delete-outcome-indistinct
   card: 'a declined delete and a delete with no answer are told apart (declined, unknown)'
   code: 'deleteExportDestination returns false for a non-2xx and for a thrown call alike'
+  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'logError\(method, "API returned non-success status: \$\{response\.status\}, body=\$errorBody"\)\s*return false'
 - id: test-refusal-drawn-as-result
   card: 'the AI assistant''s no to a test (403 below ADMIN, 404 for a destination gone, the owner''s stop) is drawn as a refusal, apart from the test''s own answer about the endpoint'
   code: 'testExportDestination turns a non-2xx into a TestResult with success false and "API error: HTTP 403", drawn on the row as the endpoint failing; a test with no answer is drawn the same way ("Error: ..."), and nothing is read again after it'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'statusCode = response\.status\.value,\s*message = "API error: HTTP'
 - id: controls-untagged
   card: 'every control and line the blocks name carries its derived tag: btn_telemetry_add, btn_telemetry_edit.<destination>, btn_telemetry_delete.<destination>, btn_telemetry_test.<destination>, btn_telemetry_enable.<destination>, btn_telemetry_disable.<destination>, btn_telemetry_clear_test.<destination>, btn_telemetry_save, btn_telemetry_save_changes, btn_telemetry_cancel, the form''s input_telemetry_* and opt_telemetry_*, row_telemetry_destination.<destination> with its txt_ and chip_ lines, row_telemetry_health.<health_item>, and the stat_telemetry_* numbers'
   code: 'only btn_telemetry_back and btn_telemetry_refresh are tagged controls; the +, a row''s switch, edit, delete and test, the test line''s tap, every field of the form and its Save and Cancel are bare, so a flow can neither add, change, test nor remove a destination'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
   open_until: '(?s)\A(?=.*btn_telemetry_add)(?=.*btn_telemetry_edit)(?=.*btn_telemetry_delete)(?=.*btn_telemetry_test)(?=.*btn_telemetry_enable)(?=.*btn_telemetry_disable)(?=.*btn_telemetry_save)(?=.*input_telemetry_endpoint)(?=.*row_telemetry_destination)(?=.*stat_telemetry_cpu)'
 - id: words-built-in-code
   card: 'every word the screen draws or speaks is in the person''s language, from the bundle'
   code: 'the activity labels (Messages Processed, Tasks Completed, Errors), the resource labels (CPU, Memory), the Service Health rows (Healthy Services, Degraded Services, Messages (24h), Tasks (24h), Errors (24h)), the test glyph''s spoken label (Test) and the cognitive state, format, signal and credential-type names (WORK, OTLP, TRACES, BEARER) are English written in code'
+  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
   open_while: 'MetricRow\("Messages Processed"'
 - id: traces-not-warned
   card: 'ticking traces says that the AI assistant''s reasoning, and through subject_key_ids what it reasoned about people, leaves the device to the endpoint (section 6, item 5); the sheet before a save says it again'
   code: 'the three signals are equal checkboxes labelled with the enum names, and nothing is said about traces'
+  issue: 'CIRISClient#686'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
   open_while: 'Text\(signal\.name\)'
 - id: export-consent-not-recorded
@@ -673,6 +692,7 @@ entry in the same commit.
 - id: cost-not-drawn
   card: 'the overview draws what the AI assistant consumed: tokens in 24 hours (mobile.telemetry_tokens_24h), from the overview''s tokens_24h, and the disk it uses (mobile.system_disk), from disk_used_mb'
   code: 'getTelemetry maps no token, cost, energy or disk member of the overview (all carried, routes/telemetry_models.py:50-62), and the screen draws none, though the bundle holds the labels; TelemetryViewModel sets diskUsedMb null with a comment saying the route does not carry it, which is wrong'
+  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
   open_until: 'telemetry_tokens_24h'
 ```

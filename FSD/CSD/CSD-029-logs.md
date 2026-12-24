@@ -390,11 +390,13 @@ the last row is visible after a refresh, not that the animation ran.
 - id: read-failure-in-english
   card: 'a failed read is said in the person''s language'
   code: 'the view model builds the sentence in English ("Failed to load logs: " and the exception''s message) and the screen draws it as is'
+  issue: 'CIRISClient#713'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/LogsViewModel.kt
   open_while: 'error = "Failed to load logs'
 - id: ios-saved-copy-not-reachable
   card: 'the result line names a place the person can reach (§2.3)'
   code: 'on iOS the downloaded file is written to the app''s Documents, which Files does not show, and the result line prints that path. Share (§2.4) is the way out'
+  issue: 'CIRISClient#713'
   where: client/shared/src/iosMain/kotlin/ai/ciris/mobile/shared/platform/DebugBundleExport.ios.kt
   open_while: 'actual fun saveFileCopy[^\n]*\n[^\n]*NSDocumentDirectory'
 ```

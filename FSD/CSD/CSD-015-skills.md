@@ -695,108 +695,135 @@ holding, so closing a gap means deleting its entry in the same commit.
 - id: held-list-state-not-said
   card: 'the held list is in exactly one state and says which (state_skills_held_list, whose value is the state): idle before the first ask, loading, error, refused while the owner''s stop stands (notice.stop.text), not_on_this_node, empty or populated'
   code: 'SkillsHeldSection tags loading, empty, error and not_on_this_node (skills_held_*), and a list that has skills carries no state tag; the view model starts in Loading (SkillImportViewModel.kt:42), so the spinner is drawn before anything is asked; the owner''s stop is drawn as skills_held_error, because listImportedSkills throws the status alone for every status but 2xx and ReadFailure.of calls everything but a 404 a failed read'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SkillsHeld.kt
   open_until: 'state_skills_held_list'
 - id: scan-state-not-said
   card: 'the paste door''s scan says its state (state_skills_scan_state): idle before Analyze, loading while the preview is out, error when it got no answer or a status with no id, refused while the owner''s stop stands, not_on_this_node for a host with no such route, populated when the agent answered with a preview'
   code: 'no tag says the scan''s state: while the preview is out only the Analyze button changes; every status but 2xx draws one untagged card with "Preview failed: Preview failed: " and the body as received, in English, and no answer draws the same card with the exception''s text (SkillImportViewModel.kt:141, previewSkillImport), so the owner''s stop, a host with no such route and text the agent cannot parse look alike'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/SkillImportDialog.kt
   open_until: 'state_skills_scan_state'
 - id: check-state-not-said
   card: 'the Studio''s check of the draft says its state (state_skills_report): loading while the check is out, error when it got no answer, refused while the owner''s stop stands, not_on_this_node for a host with no such route, populated when the agent answered with its report'
   code: 'the check''s loading and failure are skill_loading and skill_error, full-screen, with the English "Loading..." and "Validation failed: Validation failed: " and the body as received; the report carries no state tag, and the owner''s stop and a host with no such route are both drawn as skill_error'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SkillStudioScreen.kt
   open_until: 'state_skills_report'
 - id: check-errors-dropped
   card: 'the report lists the errors the agent''s check names (row_skills_check_error), so a draft the agent cannot parse says why it is blocked'
   code: 'validateAndShowSecurityReport keeps the answer''s security report and drops valid, errors and warnings; a draft the agent cannot parse is drawn as ISSUES FOUND with "Cannot validate: parsing failed", four zero counts and no finding'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SkillStudioViewModel.kt
   open_until: 'response\.errors'
 - id: remove-outcome-not-drawn
   card: 'a removal the agent declined and a removal that got no answer are two lines under the held list (txt_skills_remove_declined, txt_skills_remove_unknown), each in the person''s language; the earlier line goes when the next removal starts, and after either outcome the list is read again'
   code: 'confirmRemoval puts the exception''s text in the paste door''s error, which is drawn only while the paste door is open and is emptied when it opens (openImportDialog), so a declined or unanswered removal is never drawn; the list is read again only after a removal that succeeded'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SkillImportViewModel.kt
   open_while: '_error\.value = e\.message \?: e::class\.simpleName'
 - id: door-import-outcomes-one-card
   card: 'on the paste door, an import the agent declined and an import that got no answer are two lines (txt_skills_import_declined, txt_skills_import_unknown), each in the person''s language; after no answer the held list is read again'
   code: 'importSkill draws "Import failed: Import failed: " and the body as received, in English, in one untagged card for every status but 2xx and for no answer alike, and reads nothing again'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SkillImportViewModel.kt
   open_while: '_error\.value = "Import failed: \$\{e\.message\}"'
 - id: door-not-loaded-drawn-as-ready
   card: 'after an import the paste door says whether the agent loaded the skill (txt_skills_door_loaded) or wrote it and did not load it (txt_skills_door_not_loaded), each in the person''s language'
   code: 'ResultContent draws the same title (Skill Created!), Skill imported! and, under the tools, "Your skill is ready. The AI assistant can use it now." whether auto_loaded is true or not; that the skill was not loaded, and why, is only in the agent''s English message, drawn as received'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/SkillImportDialog.kt
   open_until: 'autoLoaded'
 - id: studio-not-loaded-drawn-as-ready
   card: 'after an import from the Studio the screen says whether the agent loaded the skill (txt_skills_studio_loaded) or wrote it and did not load it (txt_skills_studio_not_loaded)'
   code: 'ImportSuccessScreen draws "Skill Imported Successfully!", the module and the tools created, in English, whatever auto_loaded says, and the view model keeps neither auto_loaded nor the agent''s message, the only place the refusal to load is said'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SkillStudioScreen.kt
   open_until: 'autoLoaded'
 - id: studio-outcomes-one-error-screen
   card: 'an import from the Studio that the agent declined and one that got no answer are two lines (txt_skills_studio_declined, txt_skills_studio_unknown), each in the person''s language; after no answer the held list is read again'
   code: 'importAsAdapter draws every status but 2xx, and no answer, as the error screen (skill_error) with "Import failed: Import failed: " and the body as received, in English, and reads nothing again'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SkillStudioViewModel.kt
   open_while: 'message = "Import failed: \$\{e\.message\}"'
 - id: scan-answer-outlives-the-text
   card: 'the review is of the text Import sends: a change to the text or the address lets the scan go, and Import sends the text that was scanned (CSD/5 L11, L12)'
   code: 'the text field stays editable while the preview is out, and when the answer arrives the review is drawn whatever the field then holds; the automation input sinks write the text in any phase; importSkill sends the field''s text at the press (SkillImportViewModel.kt:149), not the text that was scanned. The agent scans again at import, so an unsafe text is still refused'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SkillImportViewModel.kt
   open_while: 'fun importSkill\(\) \{\s*val content = _skillMdContent\.value'
 - id: review-cuts-the-instructions
   card: 'at the press of Import the review draws what is sent: the whole of the text (CSD/5 L12)'
   code: 'the review draws the agent''s instructions_preview, which the agent cuts to 500 characters (skill_import.py:430), and this client cuts it again to 15 lines (SkillImportDialog.kt:426); nothing says that it is cut'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/SkillImportDialog.kt
   open_while: 'preview\.instructionsPreview'
 - id: address-not-shown-at-import
   card: 'at the press of Import the review draws the address the person gave, which Import sends with the text (CSD/5 L12)'
   code: 'PreviewAsCards draws no address: the field is hidden after Analyze, and the agent''s echo of it (source_url) is parsed and not drawn'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/SkillImportDialog.kt
   open_until: '(?s)private fun PreviewAsCards\(.*?(?:sourceUrl|skill_import_source).*?private fun ResultContent'
 - id: studio-report-shows-no-draft
   card: 'at the press of Import on the Studio''s report the SKILL.md it sends is drawn (CSD/5 L12)'
   code: 'SecurityReviewScreen draws the summary, the counts and the findings; the SKILL.md is drawn only on the preview, a step before'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SkillStudioScreen.kt
   open_until: '(?s)private fun SecurityReviewScreen\(.*?(?:SkillMdPreview|markdown).*?private fun LoadingScreen'
 - id: copy-does-nothing
   card: 'Copy on the preview puts the SKILL.md on the clipboard'
   code: 'the button''s onClick is an empty comment and its automation handler is empty, so a press does nothing'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SkillStudioScreen.kt
   open_while: 'onClick = \{ /\* Copy to clipboard \*/ \}'
 - id: studio-blocked-in-english
   card: 'Import on the Studio''s report, disabled while the scan has not cleared the draft, draws why in the person''s language (mobile.skill_import_blocked; CSD/5 L5)'
   code: 'the disabled button''s label is the English word Blocked, written in code'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SkillStudioScreen.kt
   open_while: '"Import" else "Blocked"'
 - id: tool-save-says-nothing
   card: 'Save in the tool dialog, disabled while the tool has no name, draws why (mobile.skill_error_tool_name; CSD/5 L5)'
   code: 'Save Tool is disabled with no sentence'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/SkillStudioDialogs.kt
   open_until: 'skill_error_tool_name'
 - id: edit-first-untagged
   card: 'Edit First on the review is btn_skills_edit_first'
   code: 'the button carries no tag, so a flow cannot press it'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/SkillImportDialog.kt
   open_until: 'btn_skills_edit_first'
 - id: error-back-untagged
   card: 'Go Back on the Studio''s error screen is btn_skills_error_back'
   code: 'ErrorScreen''s button carries no tag'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SkillStudioScreen.kt
   open_until: 'btn_skills_error_back'
 - id: add-tag-untagged
   card: '+ Add Tag on the metadata card is btn_skills_tag_open'
   code: 'the chip that opens the tag dialog carries no tag'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/SkillStudioCards.kt
   open_until: 'btn_skills_tag_open'
 - id: studio-words-in-english
   card: 'the Studio''s words are the bundle''s, in the person''s language; the bundle holds several already (mobile.skill_studio, mobile.skill_preview, mobile.skill_security_title)'
   code: 'the Studio''s titles, buttons, report, dialogs and cards are English written in code (Skill Studio, Preview, Import as Adapter, Security Report, SAFE TO IMPORT, ISSUES FOUND, Cancel, Go Back, Loading..., Importing skill as adapter..., Skill Imported Successfully!, Save Tool, Add Parameter)'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/*/SkillStudio*.kt
   open_while: 'Text\("[A-Z]'
 - id: draft-check-in-english
   card: 'the sentences of the draft''s own check are the bundle''s (mobile.skill_error_name_required, mobile.skill_error_name_format, mobile.skill_error_desc_required, mobile.skill_error_tool_name, mobile.skill_error_tool_desc)'
   code: 'SkillDraft.validate() builds English sentences in code, and ValidationErrorsCard draws them with no tag'
+  issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/SkillImport.kt
   open_while: 'add\("Skill name is required"\)'
+- id: parameter-of-an-unsaved-tool-lost
+  card: 'Add Parameter keeps the tool typed so far, and Save on the parameter puts it on that tool and goes back to its dialog (the draft''s `param_save`)'
+  code: 'Add Parameter replaces the tool''s dialog with the parameter''s and keeps only the tool''s place in the draft, so what was typed there and not saved is gone. A tool that was never saved has no place (-1), and Save on its parameter then changes nothing and leaves the dialog open'
+  issue: 'CIRISClient#706'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SkillStudioViewModel.kt
+  open_while: 'val toolIndex = dialogState\.toolIndex\s*if \(toolIndex in draft\.tools\.indices\)'
 ```
 
 ## 3. Contracts (who)

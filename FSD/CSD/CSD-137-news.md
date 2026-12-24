@@ -291,36 +291,42 @@ a publisher's standing to observe.
 - id: news-article-not-built
   card: 'a page that draws one news article: its headline, publisher, byline, section, dates, AI marking, citations, links and the article it corrects, from the article record (the draft''s read `article`)'
   code: 'no screen draws this card and no client call reads a news record: CIRISApp.kt declares no screen for it, the route map has no article route, and no server serves one (CIRISServer v0.7.5 does not link NodeCore, Cargo.toml:123; build_news_payload, src/ingest.rs:337 at 93b94e0, is not exported to Python). So the read `article` is `via: none` and carries `kind = not_served`'
+  issue: 'CIRISClient#737'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_news_article'
   blocked_on: 'CIRISServer: NodeCore folds in at Server 1.0 (Cargo.toml, the ciris-node-core line), then a route for the article record; then a screen here'
 - id: news-body-not-fetched
   card: 'the news article body, fetched by its digest and hashed before it is drawn (the draft''s read `body`)'
   code: 'no screen fetches an article body. The client''s one content fetch, fetchFederationContent (POST /v1/federation/content/{content_id}, CSD-047), is called by no screen of this card, and no node on 0.6 or later serves it: CIRISServer v0.7.5 routes.tsv lacks it and capabilities() drops fetch_content (src/federation_surface.rs:36-52). So the read `body` is `via: none` and carries `kind = not_served`'
+  issue: 'CIRISClient#737'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_news_body'
   blocked_on: 'CIRISServer: serve a content fetch on edition 2 (CSD-047, gap content-route-not-served); then a screen here'
 - id: news-quality-not-read
   card: 'the news article''s quality, one average per axis with its count of ratings (the draft''s read `quality`)'
   code: 'no client call reads it and no route serves it: NodeCore composes it (compose_article_quality with sub_kind news_article, src/compose.rs:1358 and :1383 at 93b94e0; Python article_quality, src/python.rs:323), and CIRISServer v0.7.5 does not link NodeCore. So the read `quality` is `via: none` and carries `kind = not_served`'
+  issue: 'CIRISClient#737'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_news_quality'
   blocked_on: 'CIRISServer: a route for NodeCore''s article quality once NodeCore folds in (Server 1.0)'
 - id: news-claims-not-composed
   card: 'the claims made about a news article, each paired with its recant where one stands (the draft''s read `claims`)'
   code: 'no client call reads it, no route serves it and no NodeCore compose pairs a claim with its recant (SCHEMA.md:1256 names the per-claim recants; compose.rs at 93b94e0 has no such compose). So the read `claims` is `via: none` and carries `kind = not_served`'
+  issue: 'CIRISClient#737'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_news_claims'
   blocked_on: 'CIRISNodeCore: a compose that returns an article''s claims with their recants; then CIRISServer: a route for it'
 - id: news-corrections-not-composed
   card: 'the articles that correct this one, each a row opening it (the draft''s read `corrected_by`)'
   code: 'no client call reads it, no route serves it and no NodeCore compose finds the articles whose corrects relation names a given article: the relation lives only in each correcting article''s payload (topical_relations[], src/ingest.rs:385-390 at 93b94e0), and compose.rs has no reverse lookup. So the read `corrected_by` is `via: none` and carries `kind = not_served`'
+  issue: 'CIRISClient#737'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_news_corrected_by'
   blocked_on: 'CIRISNodeCore: a read of the articles that correct a given article; then CIRISServer: a route for it'
 - id: publisher-standing-not-composed
   card: 'the publisher''s standing, one average of the ratings of the publisher with its count, apart from the article''s quality (the draft''s read `standing`)'
   code: 'no client call reads it, no route serves it and no NodeCore function composes it: compose_article_quality reads only rows that target the article (src/compose.rs:1338-1343 at 93b94e0), and publisher-weighted news quality is "not yet done" (FSD/CEWP.md:683). So the read `standing` is `via: none` and carries `kind = not_served`'
+  issue: 'CIRISClient#737'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_news_standing'
   blocked_on: 'CIRISNodeCore: a compose of a publisher''s standing from rows about publisher_key_id; then CIRISServer: a route for it'

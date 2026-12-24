@@ -193,7 +193,8 @@ the write's `via:`. On iOS it redeems at the billing service directly, `POST
 https://billing.ciris.ai/v1/user/apple-storekit/verify` with the StoreKit
 transaction id (`StoreKitManager.verifyWithBackend`): no route of this device or
 its AI assistant is called, so the model's `via:` is Android's only, and on iOS
-nothing of the redeem passes this device. Desktop and web have no store (§5).
+nothing of the redeem passes this device. The credits belong to the account that
+bought them, also when the redeem comes later. Desktop and web have no store (§5).
 
 **The store's sheet is modelled, and no flow reaches it.** This is the first
 card whose ConfirmSheet another party draws; the adopted cards have no
@@ -508,68 +509,87 @@ a gap means deleting its entry in the same commit.
 - id: not-here-decided-by-mode
   card: 'the not-on-this-device block (billing_not_on_this_node) is the answer of a device with no AI assistant: the balance read answered with a bare 404'
   code: 'getCredits raises RouteNotOnThisHost from the probed mode before asking (nodeSkip), so a device the probe calls a bare node never sends the read, and a 404 on a device the probe calls an AI assistant is drawn as a read that failed'
+  issue: 'CIRISClient#679'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'if \(nodeSkip\(method\)\) throw RouteNotOnThisHost\("/v1/api/billing/credits"\)'
 - id: minus-one-is-sign-in
   card: 'a read with no answer is the error block (mobile.state_read_failed), a no from the AI assistant is the refused block with its own sentence, and `unlimited` draws the plan and no number'
   code: 'each of them sets the balance to -1, which the balance card draws as mobile.login_signin_provider with the provider cut out ("Sign in with "); the failure itself is only a transient snackbar. The error block (billing_error) is never drawn. The lapsed billing credential (401 after the retry) sets nothing, so the balance last drawn stays under the credits banner as if it were this answer'
+  issue: 'CIRISClient#679'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/BillingScreen.kt
   open_while: 'localizedString\("mobile\.login_signin_provider"\)\.replace\("\{provider\}", ""\)'
 - id: balance-summed
   card: 'the balance is the paid credits as the AI assistant sent them (credits_remaining); the free uses are a line of their own, and the plan is named'
   code: 'loadBalance adds credits_remaining, free_uses_remaining and daily_free_uses_remaining into one number, drawn as "N credits" (English, built in code), with no free-use line and no plan'
+  issue: 'CIRISClient#679'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/BillingViewModel.kt
   open_while: 'val totalCredits = creditStatus\.creditsRemaining \+'
 - id: refusals-drawn-as-failed
   card: 'the AI assistant''s no is the balance block''s refused state, each with its own sentence: the outage (503, detail.error billing_unavailable: the balance is unchanged), the owner''s stop (423, detail.kind stopped_by_owner), the rate limiter (429, error rate_limit_exceeded)'
   code: 'getCredits throws on every status but 2xx with the status alone in the message and never reads the body, so each is drawn as a read that failed: the balance card''s "Sign in with " and a snackbar "Failed to load balance: API error: HTTP 503" (or 423, or 429), in English'
+  issue: 'CIRISClient#679'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'getCreditsV1ApiBillingCreditsGet\(authHeader\(\)\)\s*logDebug\(method, "Response: status=\$\{response\.status\}"\)\s*if \(!response\.success\) \{\s*logError\(method, "API returned non-success status: \$\{response\.status\}"\)\s*throw RuntimeException\("API error: HTTP \$\{response\.status\}"\)'
 - id: any-401-is-billing
   card: 'only a 401 whose detail.error is billing_auth_expired is the billing credential (the credits banner); a 401 for the SESSION (detail "Invalid session token" and the like) is the refused block, and the session''s own door is the session banner'
   code: 'isAuthFailure takes any message with "401" in it for the billing credential, so a session the AI assistant refused is answered with a billing renewal, a second ask and the credits banner'
+  issue: 'CIRISClient#679'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/BillingViewModel.kt
   open_while: 'return msg\.contains\("401"\) \|\| msg\.contains\("Unauthorized", ignoreCase = true\)'
 - id: loading-not-drawn
   card: 'each time the screen opens it has asked nothing yet, and while the balance read is out the block is loading and nothing of an earlier answer is drawn as the answer (CSD/5 L3)'
   code: 'the view model is the app''s (CIRISApp.kt, viewModel { BillingViewModel(...) }), so the last visit''s balance is drawn until this visit''s read lands; while a read is out only Refresh turns into a small untagged spinner, and the loading tag (billing_loading) is drawn only while the package list is empty'
+  issue: 'CIRISClient#679'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/BillingScreen.kt
   open_while: 'if \(isLoading && products\.isEmpty\(\)\)'
 - id: packages-not-the-stores
   card: 'the packages and their prices are what the platform store sells (Google Play''s product query, the App Store''s product list), "No products available" when it lists none, and no packages at all on a platform with no store (desktop, web; section 5)'
   code: 'the list is DEFAULT_PRODUCTS, three packages with US-dollar prices and English descriptions compiled into the view model, replaced only by an empty list on a bare node; the Play list BillingManager queries (androidApp) and the StoreKit list (iosApp) are never joined to it, and on desktop the packages are drawn and a press answers "In-app purchases not available on this platform"'
+  issue: 'CIRISClient#679'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/BillingViewModel.kt
   open_while: 'MutableStateFlow<List<CreditProduct>>\(DEFAULT_PRODUCTS\)'
 - id: unlimited-offers-buy
   card: 'where no credit provider is configured (plan unlimited) nothing is billed, and the screen offers nothing to buy'
   code: 'the packages and their Buy buttons are drawn, and a press answers with an English snackbar, "You have unlimited credits (BYOK mode)"'
+  issue: 'CIRISClient#679'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/BillingViewModel.kt
   open_while: '"You have unlimited credits \(BYOK mode\)"'
 - id: purchase-outcome-not-said
   card: 'a purchase the store or the redeem refused, and one whose redeem got no answer, are each a line on the page that says which (txt_billing_purchase_outcome): the store''s no (nothing charged) and the redeem''s no (charged, not credited) are told apart, and the one with no answer asks the balance again'
   code: 'every purchase error is a transient snackbar of English built in code ("Purchase failed: ...", "Verification failed: ..."), with the store''s no, the redeem''s no and no answer told apart by nothing, so a payment taken and not credited reads "Purchase failed"; no failure asks the balance again; the success message is set and never drawn; a press while a purchase is out is ignored with nothing drawn, and on Android a purchase the store holds as pending sends no result, so every later Buy is ignored until it clears; on iOS a pending purchase is drawn as "Purchase failed: Purchase pending approval"; before the store opens, a press with no valid token answers "Please sign in to make purchases"'
+  issue: 'CIRISClient#679'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/BillingViewModel.kt
   open_while: '_errorMessage\.value = "Purchase failed: \$error"'
 - id: ios-paid-purchase-not-redeemed-again
   card: 'a purchase the store has taken and whose redeem was refused or got no answer is redeemed again, so money taken is not left without its credits (Android does it when the app resumes, BillingManager.processPendingPurchases from MainActivity.onResume)'
   code: 'on iOS a transaction whose redeem failed (success false, a 401, a 5xx, no answer) is left unfinished (StoreKitManager.purchase finishes only on success), and the Transaction.updates listener, which StoreKit hands unfinished and later-approved (Ask to Buy) transactions on a later launch, only records the product id; nothing iterates Transaction.unfinished. So nothing in this app redeems it again, on this or a later launch: the payment is taken and, unless the first redeem landed unanswered, the credits are not added. Whether the billing service credits it from Apple''s own server notifications is not visible from this repo'
+  issue: 'CIRISClient#629'
   where: client/iosApp/iosApp/StoreKitManager.swift
   open_while: 'The app should handle pending transactions on next launch'
 - id: row-tap-buys
   card: 'Buy is the one control that opens the store''s sheet; a package''s row is shown, not pressed'
   code: 'the whole ProductCard is clickable and its tap does what Buy does'
+  issue: 'CIRISClient#679'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/BillingScreen.kt
   open_while: 'testableClickable\("item_product_\$\{product\.productId\}"\)'
 - id: renew-words-and-outcome
   card: 'while a renewal is out the banner says what this device is waiting for, on its platform; a renewal that did not renew is a line on the page (txt_billing_renew_outcome)'
   code: 'the waiting line is auth.browser_signin.waiting ("Finish signing in with Google in your browser") on every platform, though on Android and iOS the renewal is the native picker and on iOS it is Apple''s; how a renewal failed is a transient snackbar, and a cancelled sign-in draws nothing'
+  issue: 'CIRISClient#679'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/BillingCredentialBanner.kt
   open_while: 'localizedString\("auth\.browser_signin\.waiting"\)'
 - id: parts-untagged
   card: 'the balance block is state_billing_account and its value is its state; the free uses are stat_billing_free_uses, the plan txt_billing_plan, the package list state_billing_packages with a row row_billing_package.<id>; the outcome lines are txt_billing_purchase_outcome and txt_billing_renew_outcome; the banners'' sentences are txt_billing_session_expired, txt_billing_stale_line and txt_billing_waiting'
   code: 'none of these is tagged: the balance card carries only text_billing_balance, and the banners'' sentences carry btn_ tags built from their buttons'' (btn_billing_refresh_signin_text, _waiting)'
+  issue: 'CIRISClient#679'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/BillingScreen.kt
   open_until: '(?s)\A(?=.*state_billing_account)(?=.*stat_billing_free_uses)(?=.*txt_billing_plan)(?=.*state_billing_packages)(?=.*row_billing_package)(?=.*txt_billing_purchase_outcome)(?=.*txt_billing_renew_outcome)'
+- id: ios-purchase-names-no-account
+  card: 'a purchase redeemed later is credited to the account that bought it'
+  code: 'StoreKitManager.purchase gives StoreKit no appAccountToken, so a transaction left unfinished says nothing about who bought it, and a later redeem would credit whoever is signed in then'
+  issue: 'CIRISClient#679'
+  where: client/iosApp/iosApp/StoreKitManager.swift
+  open_until: 'appAccountToken'
 ```
 
 **Strings these need that the English bundle does not hold.** A sentence for

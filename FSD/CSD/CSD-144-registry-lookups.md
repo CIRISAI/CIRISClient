@@ -198,24 +198,28 @@ per question.
 - id: registry-build-lookup-not-built
   card: 'a lookup of a build by version, with an optional project and target, drawing the build record, no build, the registry''s could-not-read, its rate limit, or this device not serving it (the draft''s read `build`)'
   code: 'no screen draws this card and the client makes no call for it (CIRISApiClient.kt has no /v1/builds path). CIRISServer v0.7.5 carries GET /v1/builds/{version} only where CIRIS_REGISTRY_BUILDS=1 (src/registry_builds.rs:864-873, :897; src/compose.rs:1149-1155), and it is not in routes.tsv, so a released node answers it with a 404 and no reason id. So the read `build` is `via: none` and carries `answer = not_served`'
+  issue: 'CIRISClient#738'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_registry_lookup_build_result'
   blocked_on: 'CIRISServer: the build registry mounted in a release (CIRIS_REGISTRY_BUILDS); then a screen here'
 - id: registry-partner-lookup-not-served
   card: 'a lookup of a key''s partner standing: its role, its licences, its bond and whether a revocation is active (the draft''s read `partner`)'
   code: 'no screen draws this card, the client makes no call for it, and no host the client reaches serves GET /v1/partner/{key_id}: CIRISServer v0.7.5 mounts no such route (none in routes.tsv or src/*.rs) and CIRISAgent 3.0.13 has none, so a bare node answers a 404 with no body and a node with an AI assistant hands it on and answers the plain-text 404 of src/proxy.rs:127-128. Only CIRISRegistry''s own service serves it (http.rs:2884, handler :444). So the read `partner` is `via: none` and carries `answer = not_served`'
+  issue: 'CIRISClient#738'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_registry_lookup_partner_result'
   blocked_on: 'CIRISServer: the partner read folded in from CIRISRegistry; then a screen here'
 - id: registry-revocation-lookup-not-built
   card: 'a lookup of whether a target is revoked, "not revoked" drawn only as the registry''s report (the draft''s read `revocation`)'
   code: 'no screen draws this card and the client makes no call for it. CIRISServer v0.7.5 carries GET /v1/revocation/{id} only where CIRIS_REGISTRY_BUILDS=1 (src/registry_builds.rs:903) and it is not in routes.tsv, so a released node answers it with a 404 and no reason id. So the read `revocation` is `via: none` and carries `answer = not_served`'
+  issue: 'CIRISClient#738'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_registry_lookup_revocation_result'
   blocked_on: 'CIRISServer: the revocation read mounted in a release (and a signer rule for entity revocations, CIRISConstitution); then a screen here'
 - id: registry-witnesses-not-served
   card: 'the list of the transparency log''s witnesses, each with its key id, fingerprint, hardware class and since when (the draft''s read `witnesses`)'
   code: 'no screen draws this card, the client makes no call for it, and no host the client reaches serves GET /v1/transparency/witnesses: CIRISServer v0.7.5 mounts none, and CIRISAgent 3.0.13''s /v1/transparency router has only /feed, /policy, /status, /traces and /traces/latest (routes/transparency.py:153-479). A bare node answers a 404 with no body; a node with an AI assistant hands it on, and the AI assistant''s catch-all does not send a /v1/transparency path back (it is one of its own prefixes, runtime/brain_adapter.py:83) but answers its own JSON 404 {"detail": "Not Found"} (routes/node_proxy.py:225-236), with no reason id. Only CIRISRegistry''s own service serves it (http.rs:2890, handler :832). So the read `witnesses` is `via: none` and carries `answer = not_served`'
+  issue: 'CIRISClient#738'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_registry_lookup_witnesses_result'
   blocked_on: 'CIRISRegistry and CIRISServer: whether the witness list survives CC retiring transparency_log:* (section 6, question 2); then a route on the node and a screen here'

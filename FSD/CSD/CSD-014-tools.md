@@ -382,71 +382,85 @@ entry in the same commit.
 - id: list-state-not-said
   card: 'the list says its state on one tag (state_tools_list, its value the state: idle, loading, error, refused, not_on_this_node, empty or populated), and the search box, the two filters, the count and the rows are the populated body'
   code: 'no tag says which state the list is in: tools_list is the scroll list of the whole page, drawn in every state; the spinner, the error card and the empty card are items of it with tags of their own; the search box, the two filters and the count are drawn in every state, the count as "0 tools" before any answer, while the first read is out and after it failed'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ToolsScreen.kt
   open_until: '"state_tools_list"'
 - id: stale-answer-kept
   card: 'a read that is asked again lets go of the last answer first: while it is out the page holds the spinner and nothing drawn from the old answer, and after it failed the failure is drawn alone (L3)'
   code: 'refresh() sets isRefreshing and clears error, and keeps tools and metadata: the old rows, the two tiles and the filters stay drawn under the spinner, and under the error card after a failed re-read; the view model is the app''s, so a later visit opens on the last visit''s rows while its first read is out'
+  issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ToolsViewModel.kt
   open_while: 'copy\(isRefreshing = true, error = null\)'
 - id: failure-drawn-raw
   card: 'a failed read draws Couldn''t read this and its second line (mobile.state_read_failed, mobile.state_read_failed_body), in the person''s language'
   code: 'the error card draws the sentence the view model builds in English around the exception''s message, such as Failed to load tools: API error: HTTP 503 Service Unavailable'
+  issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ToolsViewModel.kt
   open_while: 'error = "Failed to load tools: '
 - id: not-here-drawn-as-failure
   card: 'a bare 404, a host with no such route, draws not_on_this_node (mobile.state_not_on_this_node)'
   code: 'getTools throws on every status but 200 and the view model draws every throw as the error card, so a node with no AI assistant folded in reads as a failed read'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/**/Tools*.kt
   open_until: 'ReadFailure|not_on_this_node'
 - id: owners-stop-drawn-as-failure
   card: 'a 423 whose detail.kind is stopped_by_owner draws the list''s refused state with notice.stop.text'
   code: 'getTools throws RuntimeException("API error: HTTP 423 Locked") and the view model draws it as the error card: the owner''s stop reads as a failed read. The client''s AgentHeldException (api/RuntimeWire.kt), which carries detail.kind, is thrown by sendMessage alone'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/**/Tools*.kt
   open_until: 'AgentHeld|stopped_by_owner|notice\.stop'
 - id: throttle-drawn-as-failure
   card: 'a 429 whose error is rate_limit_exceeded draws the list''s refused state: the AI assistant is answering too many requests just now, try again shortly'
   code: 'getTools throws RuntimeException on the 429 and the view model draws it as the error card. The client''s AgentRateLimitedException (api/AgentShed.kt) is thrown by sendMessage alone, and the bundle has no string for a read that is throttled (mobile.interact_shed_retrying is chat''s, and promises a resend this screen does not make)'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/**/Tools*.kt
   open_until: 'rate_limit_exceeded|TooManyRequests|AgentRateLimited'
 - id: empty-beside-the-spinner
   card: 'the empty state is drawn only after an answer that listed no tool (L3)'
   code: 'the empty card is guarded on !isLoading and not on !isRefreshing, so while an empty list is read again it is drawn under the spinner; before the first read starts (the view model''s first state has isLoading false) it is drawn for a frame'
+  issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ToolsScreen.kt
   open_while: 'filteredTools\.isEmpty\(\) && !state\.isLoading && state\.error == null'
 - id: no-match-drawn-as-empty
   card: 'when the AI assistant listed tools and the search and filters leave none, a line of its own says so (txt_tools_no_match, mobile.tools_no_match); the empty state says No tools available whatever the filters are'
   code: 'one card tagged tools_empty draws both and picks its words by whether a search or filter is set, so a flow cannot tell no tools from no match by tag, and an answer that listed no tool reads No tools match your filters while a search or filter from an earlier visit is still set'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ToolsScreen.kt
   open_while: 'if \(state\.searchQuery\.isNotBlank\(\) \|\| state\.selectedCategory != null \|\| state\.selectedProvider != null\) \{'
 - id: refresh-off-without-reason
   card: 'while the read is out Refresh is drawn off with the reason it shows, Loading... (mobile.common_loading, L5)'
   code: 'the refresh IconButton is disabled while isLoading or isRefreshing and draws no reason'
+  issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ToolsScreen.kt
   open_until: '(?s:btn_tools_refresh.{0,600}mobile\.common_loading)|btn_tools_refresh__reason'
 - id: parameters-drawn-raw
   card: 'the open card lists the tool''s parameters by name, the required ones marked (ToolParameterSchema.properties and .required)'
   code: 'getTools keeps the schema''s top-level members with each value''s JSON text, so the card draws type: "object", properties: {...} and required: [...] as raw JSON, also for a tool that takes no parameters'
+  issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'params\.entries\.associate \{ \(k, v\) -> k to v\.toString\(\) \}'
 - id: null-parameters-fail-the-list
   card: 'a tool whose parameters are null (ToolInfoResponse.parameters is optional; the agent''s legacy path sends null) is listed with no parameters'
   code: 'getTools reads parameters with .jsonObject, which throws on a JSON null, so one such tool fails the whole read and the page draws the error card'
+  issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'tool\["parameters"\]\?\.jsonObject\?\.let'
 - id: missing-numbers-drawn-as-zero
   card: 'a number the AI assistant did not send is drawn as an em dash, never as zero (L4)'
   code: 'getTools turns a missing provider_count into 0, a missing total_tools into the count of parsed rows and a missing cost into 0.0; v3.0.13 sends all three on every 200, so this is reached only from an agent that does not'
+  issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'providerCount = it\["provider_count"\]\?\.jsonPrimitive\?\.int \?: 0'
 - id: cost-unit-in-code
   card: 'the cost is drawn as the number the AI assistant sent; the wire names no unit (§6, question 1)'
   code: 'the open card draws the number followed by the English word credits, typed into the screen'
+  issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ToolsScreen.kt
   open_while: '"\$\{tool\.cost\} credits"'
 - id: back-never-drawn
   card: 'the screen has no back arrow of its own; the shell''s back leaves it (CSD-149)'
   code: 'ToolsScreen passes an arrow tagged btn_tools_back to ScreenTopBar as navigationIcon, which ScreenTopBar never draws inside the shell: dead code, kept in a csd5-draft fence (§2.1)'
+  issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ToolsScreen.kt
   open_while: 'btn_tools_back'
 ```
