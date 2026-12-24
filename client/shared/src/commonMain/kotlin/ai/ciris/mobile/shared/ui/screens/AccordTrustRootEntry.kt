@@ -45,7 +45,10 @@ internal fun AccordFamilyHistorySection(state: FamilyHistoryState) {
         Text(localizedString("mobile.accord_family_history_title"), style = type.title, color = t.ink)
         when (state) {
             FamilyHistoryState.Loading -> StateBlock(ListState.Loading, tag = "accord_family_history_loading", inline = true)
-            is FamilyHistoryState.Failed -> TrustRootFailureBlock(state.failure, tagPrefix = "accord_family_history")
+            // No device since 0.6 has the route: it keeps no such history. Of its trust root that says nothing.
+            is FamilyHistoryState.Failed -> TrustRootFailureBlock(
+                state.failure, tagPrefix = "accord_family_history", notHere = "mobile.accord_family_history_empty",
+            )
             is FamilyHistoryState.Loaded -> {
                 if (state.versions.isEmpty()) {
                     StateBlock(

@@ -160,6 +160,37 @@ class AccordPageDrawnTest {
         }
     }
 
+    /** Opened, a halt stands as its card says. A device that didn't say whether it is in force leaves the line out: signed is not in force. */
+    // csd-case: CSD-067 lists=ok
+    @Test
+    fun theDetailsOfAHaltSayWhatItsCardSays() {
+        val over = """"in_force_here":false"""
+        for ((row, card, said) in listOf(
+            Triple(halt, "accord_history_halt_not_in_force", "accord_history_halt_not_in_force"),
+            Triple(halt.replace(over, """"in_force_here":true"""), "accord_history_halt_in_force", "accord_history_halt_in_force"),
+            Triple(halt.replace("$over,", ""), null, null),
+            Triple(halt.replace(""""withdrawn":false""", """"withdrawn":true"""), "accord_history_halt_not_in_force", "accord_badge_withdrawn"),
+        )) {
+            answers["GET /v1/accord/events"] = events(row)
+            FirstRunKit.registered.clear()
+            page { scene, _ ->
+                assertEquals(card?.let { words(it) }, text("txt_accord_history_standing.$HALT"), row)
+                scene.press("card_menu_$HALT")
+                scene.until("no menu") { has("mi_op_view_$HALT") }
+                scene.press("mi_op_view_$HALT")
+                scene.until("no details") { has("accord_details_$HALT") }
+                assertEquals(said?.let { words(it) }, text("accord_details_$HALT"), row)
+            }
+        }
+    }
+
+    /** A device without the family's versions says that, and nothing about its trust root, which it reports on a page of its own. */
+    @Test
+    fun noFamilyVersionsIsNoWordAboutTheTrustRoot() = page { scene, _ ->
+        scene.until("the family versions still load") { has("accord_family_history_not_on_this_node") }
+        assertEquals(words("accord_family_history_empty"), text("accord_family_history_not_on_this_node"))
+    }
+
     /**
      * No device of today takes a second voice from here, so none is asked for. A voice that waits is drawn in both lists and its
      * two menus have one name, so each list is opened alone; the menu's last act is waited for before one is said to be missing.
