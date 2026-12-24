@@ -1,22 +1,19 @@
 {
- "state": "p02",
+ "state": "p05",
  "tests": [
-  "*FlatPictureTest*",
-  "*ForceSimulationTest*",
-  "*EnvironmentInfoDrawnTest*",
-  "*MemoryDrawnTest*",
-  "*SearchIsAskedTest*",
-  "*GraphMemoryDrawnTest*",
-  "*MemoryPictureTest*",
-  "*EnvironmentPageTest*",
-  "*MemoryPageTest*",
-  "*MemoryPicturePageTest*",
-  "*AskedAndToldTest*",
-  "*RuntimeGroupReviewTest*",
-  "*HonestStatesTest*",
-  "*MemoryWireTest*",
+  "*TelemetryPageTest*",
+  "*TelemetryWireTest*",
+  "*TelemetryHonestStateTest*",
+  "*HealthReputationPageTest*",
+  "*CapacityReadingTest*",
+  "*ServicesPageTest*",
+  "*SessionsPageTest*",
+  "*SystemPageTest*",
   "*HonestEmptyVsErrorTest*",
-  "*BillingViewModelTest*",
-  "*StartupViewModelTest*"
+  "*CellVizStateTest*",
+  "*RuntimeGroupReviewTest*",
+  "*ExportAuthForTest*",
+  "*HonestStatesTest*",
+  "*SlowNodeReadsTest*"
  ]
 }

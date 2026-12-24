@@ -7,7 +7,7 @@
  "card": "CSD-027",
  "surface": "memory",
  "registry_draft": 7,
- "distinct_states": 112554,
+ "distinct_states": 76230,
  "context": [],
  "locals": {
   "query": {
@@ -87,10 +87,6 @@
      "type": "bool",
      "facet": "data"
     },
-    "cut": {
-     "type": "bool",
-     "facet": "data"
-    },
     "generated": {
      "type": "bool",
      "facet": "data"
@@ -98,8 +94,7 @@
    },
    "where": [
     "timeline.answer = listed or not timeline.rows",
-    "timeline.rows or not timeline.generated",
-    "timeline.rows or not timeline.cut"
+    "timeline.rows or not timeline.generated"
    ],
    "via": {
     "verb": "GET",
@@ -128,10 +123,6 @@
      "type": "bool",
      "facet": "data"
     },
-    "cut": {
-     "type": "bool",
-     "facet": "data"
-    },
     "generated": {
      "type": "bool",
      "facet": "data"
@@ -139,8 +130,7 @@
    },
    "where": [
     "results.answer = listed or not results.rows",
-    "results.rows or not results.generated",
-    "results.rows or not results.cut"
+    "results.rows or not results.generated"
    ],
    "via": {
     "verb": "POST",
@@ -294,18 +284,6 @@
    }
   },
   {
-   "id": "recent_cut",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "timeline"
-   },
-   "per": null,
-   "present": "recent_rows and timeline.cut",
-   "tags": {
-    "root": "txt_memory_recent_cut"
-   }
-  },
-  {
    "id": "recent_memory",
    "primitive": "ItemRow",
    "bound_to": {
@@ -403,18 +381,6 @@
     "unknown": "results = ok and results.answer = unreadable",
     "empty": "found_listed and not results.rows",
     "populated": "found_listed and results.rows"
-   }
-  },
-  {
-   "id": "found_cut",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "results"
-   },
-   "per": null,
-   "present": "found_rows and results.cut",
-   "tags": {
-    "root": "txt_memory_found_cut"
    }
   },
   {

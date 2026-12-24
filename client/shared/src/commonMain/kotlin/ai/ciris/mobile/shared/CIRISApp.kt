@@ -2743,11 +2743,12 @@ private fun CIRISAppSession(
                 currentScreen !is Screen.Setup &&
                 currentScreen !is Screen.ServerConnection
             // CIRIS Capacity Score state — hoisted from InteractViewModel so
-            // HealthReputationScreen renders the same StateFlow that drives
+            // HealthReputationScreen renders the same read that drives
             // the cell-viz dials. Anti-Goodhart constraint per FSD-002 §4.7:
             // operator-facing render only; never re-injected into the agent
             // context.
-            val capacityForCard by interactViewModel.cellVizState.collectAsState()
+            val capacityForCard by interactViewModel.capacity.collectAsState()
+            LaunchedEffect(clientMode, activeProfileId) { if (clientMode?.isAgent == true) interactViewModel.askCapacityUnlessHeld() }
             val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
 
             // Ringing (CSD-134; CIRISServer 0.5.255): while signed in to a node that serves
@@ -4200,6 +4201,10 @@ private fun CIRISAppSession(
                 val exportDestinations by telemetryViewModel.exportDestinations.collectAsState()
                 val showDestinationDialog by telemetryViewModel.showDestinationDialog.collectAsState()
                 val editingDestination by telemetryViewModel.editingDestination.collectAsState()
+                val destinationsLoading by telemetryViewModel.destinationsLoading.collectAsState()
+                val writingDestination by telemetryViewModel.writing.collectAsState()
+                val destinationWriteOutcome by telemetryViewModel.writeOutcome.collectAsState()
+                val testingDestination by telemetryViewModel.testing.collectAsState()
                 val testResult by telemetryViewModel.testResult.collectAsState()
 
                 // Start/stop polling and load destinations based on screen visibility
@@ -4232,8 +4237,12 @@ private fun CIRISAppSession(
                     },
                     // Export destinations
                     exportDestinations = exportDestinations,
+                    destinationsLoading = destinationsLoading,
+                    writing = writingDestination,
+                    writeOutcome = destinationWriteOutcome,
                     showDestinationDialog = showDestinationDialog,
                     editingDestination = editingDestination,
+                    testing = testingDestination,
                     testResult = testResult,
                     onAddDestination = {
                         PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Adding export destination")
@@ -4247,9 +4256,9 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Deleting destination: $id")
                         telemetryViewModel.deleteDestination(id)
                     },
-                    onToggleDestination = { id ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Toggling destination: $id")
-                        telemetryViewModel.toggleDestinationEnabled(id)
+                    onSetDestinationEnabled = { id, enabled ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Setting destination $id enabled=$enabled")
+                        telemetryViewModel.setDestinationEnabled(id, enabled)
                     },
                     onTestDestination = { id ->
                         PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Testing destination: $id")
@@ -4259,6 +4268,7 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Saving destination: ${dest.name}")
                         telemetryViewModel.saveDestination(dest)
                     },
+                    onClearWriteOutcome = { telemetryViewModel.clearWriteOutcome() },
                     onDismissDialog = {
                         PlatformLogger.d("CIRISApp", "[Screen.Telemetry] Dismissing destination dialog")
                         telemetryViewModel.dismissDestinationDialog()
@@ -4273,8 +4283,7 @@ private fun CIRISAppSession(
                 val currentCognitiveState by sessionsViewModel.currentState.collectAsState()
                 val isSessionsLoading by sessionsViewModel.isLoading.collectAsState()
                 val isTransitioning by sessionsViewModel.isTransitioning.collectAsState()
-                val sessionStatusMessage by sessionsViewModel.statusMessage.collectAsState()
-                val sessionErrorMessage by sessionsViewModel.errorMessage.collectAsState()
+                val sessionTransition by sessionsViewModel.transition.collectAsState()
 
                 // Start/stop polling based on screen visibility
                 DisposableEffect(Unit) {
@@ -4290,18 +4299,6 @@ private fun CIRISAppSession(
                         "state=$currentCognitiveState, isLoading=$isSessionsLoading, " +
                         "isTransitioning=$isTransitioning")
 
-                // Log status/error messages
-                LaunchedEffect(sessionStatusMessage) {
-                    if (sessionStatusMessage != null) {
-                        PlatformLogger.i("CIRISApp", "[Screen.Sessions] Status: $sessionStatusMessage")
-                    }
-                }
-                LaunchedEffect(sessionErrorMessage) {
-                    if (sessionErrorMessage != null) {
-                        PlatformLogger.w("CIRISApp", "[Screen.Sessions] Error: $sessionErrorMessage")
-                    }
-                }
-
                 SessionsScreen(
                     currentState = currentCognitiveState,
                     isLoading = isSessionsLoading || isTransitioning,
@@ -4313,10 +4310,7 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Sessions] User triggered refresh")
                         sessionsViewModel.refresh()
                     },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Sessions] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    }
+                    transition = sessionTransition,
                 )
             }
 
@@ -4516,13 +4510,26 @@ private fun CIRISAppSession(
                     }
                 }
 
+                LaunchedEffect(memoryState.error) {
+                    memoryState.error?.let { error ->
+                        PlatformLogger.e(TAG, "[Screen.Memory] Memory error: $error")
+                    }
+                }
+
+                PlatformLogger.d("CIRISApp", "[Screen.Memory] Rendering memory screen: " +
+                        "searchResults=${memoryState.searchResults.size}, timeline=${memoryState.timelineNodes.size}, " +
+                        "isLoading=${memoryState.isLoading}, error=${memoryState.error}")
+
                 MemoryScreen(
                     memoryState = memoryState,
                     onRefresh = {
                         PlatformLogger.i("CIRISApp", "[Screen.Memory] User triggered refresh")
                         memoryViewModel.refresh()
                     },
-                    onSearch = { query -> memoryViewModel.search(query) },
+                    onSearch = { query ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Memory] Search: $query")
+                        memoryViewModel.search(query)
+                    },
                     onFilterChange = { filter ->
                         PlatformLogger.i("CIRISApp", "[Screen.Memory] Filter changed: $filter")
                         memoryViewModel.updateFilter(filter)
@@ -4535,6 +4542,7 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Memory] Clear selection")
                         memoryViewModel.clearSelection()
                     },
+                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Memory, clientMode?.isAgent ?: false) ?: homeTarget() },
                     onSwitchToGraph = {
                         PlatformLogger.i("CIRISApp", "[Screen.Memory] Switching to graph view")
                         currentScreen = Screen.GraphMemory
@@ -4547,12 +4555,10 @@ private fun CIRISAppSession(
                 val graphFilter by graphMemoryViewModel.filter.collectAsState()
                 val graphStats by graphMemoryViewModel.stats.collectAsState()
 
-                DisposableEffect(Unit) {
+                LaunchedEffect(Unit) {
                     PlatformLogger.i(TAG, "[Screen.GraphMemory] Loading graph data on screen entry")
                     graphMemoryViewModel.setCanvasSize(800f, 600f) // Default size, will be updated
                     graphMemoryViewModel.loadGraphData()
-                    // The next visit asks again: it does not open on this one's picture.
-                    onDispose { graphMemoryViewModel.dropPicture() }
                 }
 
                 PlatformLogger.d("CIRISApp", "[Screen.GraphMemory] Rendering graph screen: " +
@@ -4600,8 +4606,8 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Stopping simulation")
                         graphMemoryViewModel.stopSimulation()
                     },
-                    onSwitchToList = {
-                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Switching to the memory list")
+                    onNavigateBack = {
+                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Navigating back to Memory list")
                         currentScreen = Screen.Memory
                     }
                 )
@@ -4679,7 +4685,6 @@ private fun CIRISAppSession(
             Screen.System -> {
                 val systemData by systemViewModel.systemData.collectAsState()
                 val isSystemLoading by systemViewModel.isLoading.collectAsState()
-                val systemError by systemViewModel.error.collectAsState()
                 // The operator surface (GET /v1/node/state) — CIRISServer#369/#370.
                 val nodeStateReadout by systemViewModel.nodeState.collectAsState()
 
@@ -4703,12 +4708,6 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(systemError) {
-                    systemError?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.System] System error: $error")
-                    }
-                }
-
                 PlatformLogger.d("CIRISApp", "[Screen.System] Rendering system screen: " +
                         "health=${systemData.health}, agent=${systemData.agentAttached}, isLoading=$isSystemLoading")
 
@@ -4721,6 +4720,7 @@ private fun CIRISAppSession(
                             )
                         }
                     } else null,
+                    noAssistant = clientMode?.isNode == true,
                     systemData = systemData,
                     isLoading = isSystemLoading,
                     // CSD-024/025: one runtime control, and it is Runtime's.
@@ -5134,7 +5134,7 @@ private fun CIRISAppSession(
                         environmentInfoViewModel.showAddDialog(true)
                     },
                     onCreateItem = { name, category, quantity, condition, notes ->
-                        PlatformLogger.i("CIRISApp", "[Screen.EnvironmentInfo] Creating an item")
+                        PlatformLogger.i("CIRISApp", "[Screen.EnvironmentInfo] Creating item: $name")
                         environmentInfoViewModel.createItem(name, category, quantity, condition, notes)
                     },
                     onDeleteItem = { nodeId ->
@@ -5143,8 +5143,7 @@ private fun CIRISAppSession(
                     },
                     onDismissAddDialog = {
                         environmentInfoViewModel.showAddDialog(false)
-                    },
-                    onRemoveAsked = { environmentInfoViewModel.removeAsked() },
+                    }
                 )
             }
 
@@ -5164,7 +5163,9 @@ private fun CIRISAppSession(
             // ─── 2.9.4 — New Epistemic Commons surfaces ──────────────────────
             Screen.HealthReputation -> {
                 ai.ciris.mobile.shared.ui.screens.HealthReputationScreen(
-                    state = capacityForCard,
+                    reading = capacityForCard,
+                    noAssistant = clientMode?.isNode == true,
+                    onRetry = interactViewModel::askCapacityUnlessHeld,
                     onIssueClick = { url -> uriHandler.openUri(url) },
                 )
             }

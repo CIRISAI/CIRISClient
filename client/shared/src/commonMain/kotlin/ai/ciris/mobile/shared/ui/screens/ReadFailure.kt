@@ -32,8 +32,7 @@ import androidx.compose.ui.Modifier
 sealed interface ReadFailure {
     val detail: String?
 
-    /** [because]: the sentence for the reason the device gave, when it gave one. */
-    data class NotOnThisNode(override val detail: String? = null, val because: String? = null) : ReadFailure
+    data class NotOnThisNode(override val detail: String? = null) : ReadFailure
 
     /** [because]: the sentence for a cause the device named itself (a 5xx with a reason id), when there is one. */
     data class Failed(override val detail: String?, val because: String? = null) : ReadFailure
@@ -104,6 +103,7 @@ fun ReadFailure.listState(notOnThisNode: String, failedTitle: String, failedBody
  * come, and one that comes all the same is then drawn under `<tagPrefix>_error`.
  * [namedTag] is for a card that keeps a failure whose cause the device named
  * ([ReadFailure.Failed.because]) apart from one without a cause (`…__unknown`).
+ * [action] is what a page that can't be refreshed gives to press under the words.
  */
 @Composable
 fun ReadFailureBlock(
@@ -114,6 +114,7 @@ fun ReadFailureBlock(
     notOnThisNode: String = localizedString("mobile.state_not_on_this_node"),
     inline: Boolean = false,
     namedTag: String? = null,
+    action: (@Composable () -> Unit)? = null,
 ) {
     val tag = when (failure) {
         is ReadFailure.NotOnThisNode -> "${tagPrefix}_not_on_this_node"
@@ -123,7 +124,7 @@ fun ReadFailureBlock(
     val reason = (failure as? ReadFailure.Refused)?.textKey ?: (failure as? ReadFailure.Failed)?.because
     StateBlock(
         state = failure.listState(
-            notOnThisNode = (failure as? ReadFailure.NotOnThisNode)?.because?.let { localizedString(it) } ?: notOnThisNode,
+            notOnThisNode = notOnThisNode,
             failedTitle = localizedString("mobile.state_read_failed"),
             failedBody = localizedString("mobile.state_read_failed_body"),
             said = reason?.let { localizedString(it) }.orEmpty(),
@@ -131,5 +132,6 @@ fun ReadFailureBlock(
         tag = tag,
         modifier = modifier,
         inline = inline,
+        action = action,
     )
 }

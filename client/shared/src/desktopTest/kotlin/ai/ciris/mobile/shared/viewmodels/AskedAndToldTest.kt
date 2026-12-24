@@ -5,7 +5,7 @@ import ai.ciris.mobile.shared.api.ClientCommons
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.api.RouteNotOnThisHost
 import ai.ciris.mobile.shared.models.safety.ModerationDuty
-import ai.ciris.mobile.shared.ui.screens.MemoryRead
+import ai.ciris.mobile.shared.ui.screens.memoryShowsEmpty
 import ai.ciris.mobile.shared.ui.screens.meshPlaneState
 import androidx.lifecycle.ViewModel
 import com.sun.net.httpserver.HttpServer
@@ -22,6 +22,8 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** What was asked is what is answered, and a no is told as a no. Against a real socket. */
 class AskedAndToldTest {
@@ -102,16 +104,16 @@ class AskedAndToldTest {
             200 to """{"data":{"memories":[${node(if (slow) "of-the-first-pick" else "of-the-last-pick")}],"buckets":{},"start_time":"2026-12-23T00:00:00Z","end_time":"2026-12-24T00:00:00Z","total":1}}"""
         }
         val vm = MemoryViewModel(CIRISApiClient(url)).also { made += it }
-        fun listed() = (vm.state.value.recent as? MemoryRead.Got)?.answer?.memories?.map { it.id }
-        assertEquals(MemoryRead.Idle, vm.state.value.recent, "nobody has asked yet")
+        assertFalse(memoryShowsEmpty(vm.state.value), "nobody has asked yet")
         vm.updateFilter(vm.state.value.filter.copy(hours = 48))
-        assertEquals(MemoryRead.Asking, vm.state.value.recent)
+        assertTrue(vm.state.value.isLoading)
         vm.updateFilter(vm.state.value.filter.copy(hours = 72))
-        withTimeout(15_000) { while (vm.state.value.recent is MemoryRead.Asking) delay(20) }
-        assertEquals(listOf("of-the-last-pick"), listed(), "came: ${vm.state.value.recent}")
+        withTimeout(15_000) { while (vm.state.value.isLoading) delay(20) }
+        assertEquals(listOf("of-the-last-pick"), vm.state.value.timelineNodes.map { it.id }, "error: ${vm.state.value.error}")
         delay(1_000)
-        assertEquals(listOf("of-the-last-pick"), listed(), "the slower answer to the first pick is not drawn")
+        assertEquals(listOf("of-the-last-pick"), vm.state.value.timelineNodes.map { it.id }, "the slower answer to the first pick is not drawn")
+        assertEquals(null, vm.state.value.error)
         vm.updateFilter(vm.state.value.filter.copy(hours = 48))
-        assertEquals(MemoryRead.Asking, vm.state.value.recent, "the memories of another question go at the press")
+        assertEquals(emptyList(), vm.state.value.timelineNodes, "the memories of another question go at the press")
     }
 }
