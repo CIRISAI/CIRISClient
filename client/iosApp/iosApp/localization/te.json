@@ -4728,7 +4728,6 @@
     "consent_stream_temporary": "తాత్కాలికం",
     "consent_stream_partnered": "భాగస్వామ్యం",
     "consent_stream_anonymous": "అనామకం",
-    "consent_since": "{date} నుండి",
     "consent_learns": "AI సహాయకుడు మీ సంభాషణల నుండి నేర్చుకుంటుంది.",
     "consent_learns_not": "AI సహాయకుడు మీ సంభాషణల నుండి నేర్చుకోదు.",
     "consent_forgets": "గడువు ముగిసినప్పుడు AI సహాయకుడు మిమ్మల్ని మరచిపోతుంది.",

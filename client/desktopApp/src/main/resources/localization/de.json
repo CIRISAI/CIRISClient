@@ -2973,7 +2973,6 @@
     "consent_stream_temporary": "Befristet",
     "consent_stream_partnered": "Partnerschaft",
     "consent_stream_anonymous": "Anonym",
-    "consent_since": "Seit {date}",
     "consent_learns": "Der KI-Assistent lernt aus Ihren Gesprächen.",
     "consent_learns_not": "Der KI-Assistent lernt nicht aus Ihren Gesprächen.",
     "consent_forgets": "Wenn die Frist abläuft, vergisst Sie der KI-Assistent.",

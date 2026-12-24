@@ -3852,7 +3852,6 @@
     "consent_stream_temporary": "临时",
     "consent_stream_partnered": "合作",
     "consent_stream_anonymous": "匿名",
-    "consent_since": "自 {date} 起",
     "consent_learns": "AI 助手会从您的对话中学习。",
     "consent_learns_not": "AI 助手不会从您的对话中学习。",
     "consent_forgets": "到期后，AI 助手会忘记您。",

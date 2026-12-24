@@ -4428,7 +4428,6 @@
     "consent_stream_temporary": "Тимчасовий",
     "consent_stream_partnered": "Партнерство",
     "consent_stream_anonymous": "Анонімний",
-    "consent_since": "З {date}",
     "consent_learns": "AI-асистент навчається на ваших розмовах.",
     "consent_learns_not": "AI-асистент не навчається на ваших розмовах.",
     "consent_forgets": "Коли термін спливає, AI-асистент забуває вас.",

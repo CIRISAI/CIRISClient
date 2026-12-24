@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.api.AgentRateGovernor
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.AgentRead
 import ai.ciris.mobile.shared.models.PartnershipOptionsDto
+import ai.ciris.mobile.shared.models.PartnershipQueue
 import ai.ciris.mobile.shared.ui.screens.PartnershipAnswer
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
@@ -281,6 +282,17 @@ class ConsentOutcomesTest {
         assertEquals(before + 2, times(waiting), "heard once, and the record that draws it says `none` by then")
     }
 
+    @Test
+    fun anAnswerThatWasHeardIsNotDrawnBesideAQuestionThatFailed() {
+        answers[waiting] = { 200 to request("pending") }
+        val vm = opened()
+        val before = times(waiting)
+        answers[waiting] = { if (times(waiting) == before + 1) 200 to request("rejected") else 500 to "" }
+        main.scheduler.advanceTimeBy(60_000)
+        awaitThat("the answer") { !vm.isLoading.value && vm.consentData.value.partnership == PartnershipAnswer.DECLINED }
+        assertNull(vm.consentData.value.partnershipUnread, "the page can't say both that it is known and that it isn't")
+    }
+
     /** The page was left between the answer and the record that would have drawn it. It is said on the next visit. */
     @Test
     fun anAnswerHeardByAReadThatWasLeftIsNotLost() {
@@ -300,6 +312,123 @@ class ConsentOutcomesTest {
         vm.refresh()
         awaitThat("a refresh") { !vm.isLoading.value }
         assertEquals(PartnershipAnswer.NONE, vm.consentData.value.partnership, "drawn once, and the AI assistant holds none")
+    }
+
+    /** The read that heard it ended with no page open: what it published nobody saw, so the next visit says it. */
+    @Test
+    fun anAnswerOfAReadThatEndedAfterThePageWasLeftIsSaidOnTheNextVisit() {
+        val out = CountDownLatch(1)
+        var left = 1
+        answers[waiting] = { 200 to request(if (left-- > 0) "rejected" else "none") }
+        answers["GET /v1/consent/audit"] = { out.await(10, TimeUnit.SECONDS); 200 to "[]" }
+        val vm = page()
+        vm.startPolling()
+        awaitThat("the audit, asked after the answer") { times("GET /v1/consent/audit") == 1 }
+        vm.stopPolling()
+        out.countDown()
+        awaitThat("the end of that read") { !vm.isLoading.value }
+        vm.startPolling()
+        awaitThat("the next visit") { !vm.isLoading.value }
+        assertEquals(PartnershipAnswer.DECLINED, vm.consentData.value.partnership)
+    }
+
+    /** It is said once, so an ask that is out when the page is left, by the poll or by the read, is heard all the same. */
+    @Test
+    fun anAnswerOnItsWayWhenThePageIsLeftIsSaidLater() {
+        val vm = page()
+        fun lateNo(): CountDownLatch {
+            val out = CountDownLatch(1)
+            val before = times(waiting)
+            answers[waiting] = { if (times(waiting) == before + 1) { out.await(10, TimeUnit.SECONDS); 200 to request("rejected") } else 200 to request("none") }
+            return out
+        }
+        fun saidByAndBy(what: String) = awaitThat("the answer to $what") {
+            when {
+                vm.isLoading.value -> false
+                vm.consentData.value.partnership == PartnershipAnswer.DECLINED -> true
+                else -> { vm.refresh(); false }
+            }
+        }
+
+        answers[waiting] = { 200 to request("pending") }
+        vm.startPolling()
+        awaitThat("a request that waits") { !vm.isLoading.value && vm.consentData.value.partnershipPending }
+        var before = times(waiting)
+        var out = lateNo()
+        main.scheduler.advanceTimeBy(6_000)
+        awaitThat("the poll's ask") { times(waiting) == before + 1 }
+        vm.stopPolling()
+        out.countDown()
+        vm.startPolling()
+        saidByAndBy("the poll")
+
+        before = times(waiting)
+        out = lateNo()
+        vm.refresh()
+        awaitThat("the read's ask") { times(waiting) == before + 1 }
+        vm.stopPolling()
+        vm.startPolling()
+        out.countDown()
+        saidByAndBy("the read")
+    }
+
+    @Test
+    fun anAnswerOnItsWayWhenTheSessionEndsIsNotTheNextPersons() {
+        val out = CountDownLatch(1)
+        answers[waiting] = { if (times(waiting) == 1) { out.await(10, TimeUnit.SECONDS); 200 to request("rejected") } else 200 to request("none") }
+        val vm = page()
+        vm.startPolling()
+        awaitThat("the ask") { times(waiting) == 1 }
+        vm.stopPolling()
+        vm.resetSession()
+        out.countDown()
+        repeat(30) { pump() }
+        vm.startPolling()
+        awaitThat("the next person's page") { !vm.isLoading.value }
+        assertEquals(PartnershipAnswer.NONE, vm.consentData.value.partnership)
+    }
+
+    /** With no page open nobody would see the answer, and the AI assistant says it once. The next visit asks, and polls again. */
+    @Test
+    fun withNoPageOpenNothingPolls() {
+        fun nothingAsks(vm: ConsentViewModel, what: String) {
+            val asks = times(waiting)
+            repeat(3) {
+                main.scheduler.advanceTimeBy(20_000)
+                repeat(10) { pump() }
+            }
+            assertEquals(asks, times(waiting), "$what: asked in the minute after the page was left")
+            vm.startPolling()
+            awaitThat("the next visit") { !vm.isLoading.value && times(waiting) == asks + 1 }
+            assertEquals(PartnershipAnswer.PENDING, vm.consentData.value.partnership)
+            main.scheduler.advanceTimeBy(6_000)
+            awaitThat("the poll of the next visit") { times(waiting) == asks + 2 }
+            vm.stopPolling()
+        }
+
+        answers[waiting] = { 200 to request("pending") }
+        val read = CountDownLatch(1)
+        answers["GET /v1/consent/audit"] = { read.await(10, TimeUnit.SECONDS); 200 to "[]" }
+        val vm = page()
+        vm.startPolling()
+        awaitThat("the audit, asked after the answer") { times("GET /v1/consent/audit") == 1 }
+        vm.stopPolling()
+        read.countDown()
+        awaitThat("the end of that read") { !vm.isLoading.value }
+        nothingAsks(vm, "a read that said `pending`")
+
+        answers[waiting] = { 200 to request("none") }
+        val asking = opened()
+        val sent = CountDownLatch(1)
+        val answer = answers.getValue(grant)
+        answers[grant] = { sent.await(10, TimeUnit.SECONDS); answer() }
+        asking.requestPartnership()
+        awaitThat("the request") { granted.size == 1 }
+        asking.stopPolling()
+        sent.countDown()
+        awaitThat("its answer") { !asking.isLoading.value }
+        answers[waiting] = { 200 to request("pending") }
+        nothingAsks(asking, "a request")
     }
 
     // ── three more questions, each with an answer of its own (#727) ──────────
@@ -324,6 +453,27 @@ class ConsentOutcomesTest {
     }
 
     // ── each visit asks anew (#701) ──────────────────────────────────────────
+
+    /** A read that a newer one took the place of was not answered with a failure, and says nothing. */
+    @Test
+    fun whatIsAskedAgainIsStillBeingReadAndNotUnread() {
+        val out = CountDownLatch(1)
+        val answer = answers.getValue(options)
+        answers[options] = { out.await(10, TimeUnit.SECONDS); answer() }
+        val vm = page()
+        vm.startPolling()
+        val again = listOf<Pair<String, () -> Unit>>("Refresh" to { vm.refresh() }, "leaving and coming back" to { vm.stopPolling(); vm.startPolling() })
+        for ((n, step) in again.withIndex()) {
+            awaitThat("the ask that is out") { !vm.isLoading.value && times(options) == n + 1 }
+            step.second()
+            awaitThat("the new ask") { !vm.isLoading.value && times(options) == n + 2 }
+            repeat(10) { pump() }
+            assertNull(vm.partnershipOptions.value, step.first)
+            assertEquals(PartnershipQueue.Loading, vm.partnershipQueue.value, step.first)
+        }
+        out.countDown()
+        awaitThat("the answer") { vm.partnershipOptions.value is AgentRead.Ok }
+    }
 
     @Test
     fun aVisitDrawsNothingOfTheLastOneAndNoneOfItsLateAnswers() {

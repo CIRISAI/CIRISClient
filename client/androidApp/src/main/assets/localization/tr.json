@@ -4506,7 +4506,6 @@
     "consent_stream_temporary": "Geçici",
     "consent_stream_partnered": "Ortaklık",
     "consent_stream_anonymous": "Anonim",
-    "consent_since": "{date} tarihinden beri",
     "consent_learns": "Yapay zeka asistanı konuşmalarınızdan öğrenir.",
     "consent_learns_not": "Yapay zeka asistanı konuşmalarınızdan öğrenmez.",
     "consent_forgets": "Süresi dolduğunda yapay zeka asistanı sizi unutur.",

@@ -4789,7 +4789,6 @@
     "consent_stream_temporary": "ယာယီ",
     "consent_stream_partnered": "မိတ်ဖက်",
     "consent_stream_anonymous": "အမည်မသိ",
-    "consent_since": "{date} မှစ၍",
     "consent_learns": "AI အကူအညီပေးသူသည် သင့်စကားဝိုင်းများမှ သင်ယူသည်။",
     "consent_learns_not": "AI အကူအညီပေးသူသည် သင့်စကားဝိုင်းများမှ မသင်ယူပါ။",
     "consent_forgets": "သက်တမ်းကုန်သောအခါ AI အကူအညီပေးသူသည် သင့်ကို မေ့ပစ်သည်။",

@@ -4680,7 +4680,6 @@
     "consent_stream_temporary": "مؤقت",
     "consent_stream_partnered": "شراكة",
     "consent_stream_anonymous": "مجهول",
-    "consent_since": "منذ {date}",
     "consent_learns": "يتعلّم مساعد الذكاء الاصطناعي من محادثاتك.",
     "consent_learns_not": "لا يتعلّم مساعد الذكاء الاصطناعي من محادثاتك.",
     "consent_forgets": "عند انتهاء مدته، ينساك مساعد الذكاء الاصطناعي.",

@@ -3970,7 +3970,6 @@
     "consent_stream_temporary": "عارضی",
     "consent_stream_partnered": "شراکت داری",
     "consent_stream_anonymous": "گمنام",
-    "consent_since": "{date} سے",
     "consent_learns": "AI معاون آپ کی گفتگو سے سیکھتا ہے۔",
     "consent_learns_not": "AI معاون آپ کی گفتگو سے نہیں سیکھتا۔",
     "consent_forgets": "مدت ختم ہونے پر AI معاون آپ کو بھول جاتا ہے۔",

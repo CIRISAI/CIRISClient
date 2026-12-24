@@ -4542,7 +4542,6 @@
     "consent_stream_temporary": "Sementara",
     "consent_stream_partnered": "Kemitraan",
     "consent_stream_anonymous": "Anonim",
-    "consent_since": "Sejak {date}",
     "consent_learns": "Asisten AI belajar dari percakapan Anda.",
     "consent_learns_not": "Asisten AI tidak belajar dari percakapan Anda.",
     "consent_forgets": "Setelah masa berlakunya habis, asisten AI melupakan Anda.",

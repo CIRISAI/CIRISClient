@@ -4621,7 +4621,6 @@
     "consent_stream_temporary": "தற்காலிகம்",
     "consent_stream_partnered": "கூட்டாண்மை",
     "consent_stream_anonymous": "அநாமதேயம்",
-    "consent_since": "{date} முதல்",
     "consent_learns": "AI உதவியாளர் உங்கள் உரையாடல்களிலிருந்து கற்றுக்கொள்கிறது.",
     "consent_learns_not": "AI உதவியாளர் உங்கள் உரையாடல்களிலிருந்து கற்றுக்கொள்ளாது.",
     "consent_forgets": "காலாவதியாகும்போது AI உதவியாளர் உங்களை மறந்துவிடும்.",

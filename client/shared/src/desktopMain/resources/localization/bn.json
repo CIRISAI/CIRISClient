@@ -4342,7 +4342,6 @@
     "consent_stream_temporary": "অস্থায়ী",
     "consent_stream_partnered": "অংশীদারিত্ব",
     "consent_stream_anonymous": "বেনামী",
-    "consent_since": "{date} থেকে",
     "consent_learns": "AI অ্যাসিস্ট্যান্ট আপনার কথোপকথন থেকে শেখে।",
     "consent_learns_not": "AI অ্যাসিস্ট্যান্ট আপনার কথোপকথন থেকে শেখে না।",
     "consent_forgets": "এর মেয়াদ শেষ হলে AI অ্যাসিস্ট্যান্ট আপনাকে ভুলে যায়।",

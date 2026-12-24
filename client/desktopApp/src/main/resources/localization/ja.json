@@ -4475,7 +4475,6 @@
     "consent_stream_temporary": "一時的",
     "consent_stream_partnered": "パートナーシップ",
     "consent_stream_anonymous": "匿名",
-    "consent_since": "{date}から",
     "consent_learns": "AIアシスタントはあなたとの会話から学習します。",
     "consent_learns_not": "AIアシスタントはあなたとの会話から学習しません。",
     "consent_forgets": "有効期限が切れると、AIアシスタントはあなたのことを忘れます。",

@@ -4666,7 +4666,6 @@
     "consent_stream_temporary": "Временный",
     "consent_stream_partnered": "Партнёрство",
     "consent_stream_anonymous": "Анонимный",
-    "consent_since": "С {date}",
     "consent_learns": "ИИ-ассистент учится на ваших разговорах.",
     "consent_learns_not": "ИИ-ассистент не учится на ваших разговорах.",
     "consent_forgets": "Когда срок истекает, ИИ-ассистент забывает вас.",

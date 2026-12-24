@@ -4142,7 +4142,6 @@
     "consent_stream_temporary": "Tạm thời",
     "consent_stream_partnered": "Hợp tác",
     "consent_stream_anonymous": "Ẩn danh",
-    "consent_since": "Từ {date}",
     "consent_learns": "Trợ lý AI học từ các cuộc trò chuyện của bạn.",
     "consent_learns_not": "Trợ lý AI không học từ các cuộc trò chuyện của bạn.",
     "consent_forgets": "Khi hết hạn, trợ lý AI sẽ quên bạn.",

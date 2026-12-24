@@ -4602,7 +4602,6 @@
     "consent_stream_temporary": "तात्पुरते",
     "consent_stream_partnered": "भागीदारी",
     "consent_stream_anonymous": "अनामिक",
-    "consent_since": "{date} पासून",
     "consent_learns": "AI सहाय्यक तुमच्या संभाषणांमधून शिकतो.",
     "consent_learns_not": "AI सहाय्यक तुमच्या संभाषणांमधून शिकत नाही.",
     "consent_forgets": "मुदत संपल्यावर AI सहाय्यक तुम्हाला विसरतो.",

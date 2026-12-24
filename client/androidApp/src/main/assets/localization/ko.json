@@ -2764,7 +2764,6 @@
     "consent_stream_temporary": "임시",
     "consent_stream_partnered": "파트너십",
     "consent_stream_anonymous": "익명",
-    "consent_since": "{date}부터",
     "consent_learns": "AI 어시스턴트가 사용자의 대화에서 학습합니다.",
     "consent_learns_not": "AI 어시스턴트가 사용자의 대화에서 학습하지 않습니다.",
     "consent_forgets": "기간이 만료되면 AI 어시스턴트가 사용자를 잊습니다.",

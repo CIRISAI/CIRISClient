@@ -4697,7 +4697,6 @@
     "consent_stream_temporary": "अस्थायी",
     "consent_stream_partnered": "साझेदारी",
     "consent_stream_anonymous": "गुमनाम",
-    "consent_since": "{date} से",
     "consent_learns": "AI सहायक आपकी बातचीत से सीखता है।",
     "consent_learns_not": "AI सहायक आपकी बातचीत से नहीं सीखता।",
     "consent_forgets": "इसकी अवधि समाप्त होने पर AI सहायक आपको भूल जाता है।",

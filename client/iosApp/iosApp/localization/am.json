@@ -4526,7 +4526,6 @@
     "consent_stream_temporary": "ጊዜያዊ",
     "consent_stream_partnered": "አጋርነት",
     "consent_stream_anonymous": "ስም-አልባ",
-    "consent_since": "ከ{date} ጀምሮ",
     "consent_learns": "AI ረዳቱ ከውይይቶችዎ ይማራል።",
     "consent_learns_not": "AI ረዳቱ ከውይይቶችዎ አይማርም።",
     "consent_forgets": "ጊዜው ሲያልቅ AI ረዳቱ ይረሳዎታል።",

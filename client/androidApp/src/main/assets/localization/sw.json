@@ -4676,7 +4676,6 @@
     "consent_stream_temporary": "Kwa muda",
     "consent_stream_partnered": "Ushirikiano",
     "consent_stream_anonymous": "Bila jina",
-    "consent_since": "Tangu {date}",
     "consent_learns": "Msaidizi wa AI hujifunza kutokana na mazungumzo yako.",
     "consent_learns_not": "Msaidizi wa AI hajifunzi kutokana na mazungumzo yako.",
     "consent_forgets": "Muda wake ukiisha, msaidizi wa AI hukusahau.",

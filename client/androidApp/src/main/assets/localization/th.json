@@ -4029,7 +4029,6 @@
     "consent_stream_temporary": "ชั่วคราว",
     "consent_stream_partnered": "พาร์ทเนอร์",
     "consent_stream_anonymous": "นิรนาม",
-    "consent_since": "ตั้งแต่ {date}",
     "consent_learns": "ผู้ช่วย AI เรียนรู้จากบทสนทนาของคุณ",
     "consent_learns_not": "ผู้ช่วย AI ไม่เรียนรู้จากบทสนทนาของคุณ",
     "consent_forgets": "เมื่อหมดอายุ ผู้ช่วย AI จะลืมคุณ",

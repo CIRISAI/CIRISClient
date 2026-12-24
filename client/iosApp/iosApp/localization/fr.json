@@ -4808,7 +4808,6 @@
     "consent_stream_temporary": "Temporaire",
     "consent_stream_partnered": "Partenariat",
     "consent_stream_anonymous": "Anonyme",
-    "consent_since": "Depuis {date}",
     "consent_learns": "L'assistant IA apprend de vos conversations.",
     "consent_learns_not": "L'assistant IA n'apprend pas de vos conversations.",
     "consent_forgets": "À son expiration, l'assistant IA vous oublie.",

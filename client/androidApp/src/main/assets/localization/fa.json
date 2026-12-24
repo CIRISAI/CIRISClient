@@ -4602,7 +4602,6 @@
     "consent_stream_temporary": "موقت",
     "consent_stream_partnered": "مشارکت",
     "consent_stream_anonymous": "ناشناس",
-    "consent_since": "از {date}",
     "consent_learns": "دستیار هوش مصنوعی از گفتگوهای شما یاد می‌گیرد.",
     "consent_learns_not": "دستیار هوش مصنوعی از گفتگوهای شما یاد نمی‌گیرد.",
     "consent_forgets": "با پایان مهلت آن، دستیار هوش مصنوعی شما را فراموش می‌کند.",
