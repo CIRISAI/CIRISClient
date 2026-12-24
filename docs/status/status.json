@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "0c469b9d31e3b2a467a87bb34808d863579e7cca",
+  "commit": "f770a4be4d6f391d71335cacd5600d988fec1389",
   "date": "2026-12-24",
   "client_version": "0.7.2"
  },
@@ -110,10 +110,10 @@
   },
   "model_checked": 86,
   "model_draft": 18,
-  "cases": 1902,
-  "cases_tested": 520,
-  "gaps": 940,
-  "cards_with_gaps": 104,
+  "cases": 1926,
+  "cases_tested": 771,
+  "gaps": 698,
+  "cards_with_gaps": 100,
   "flows_running": 11,
   "flows_agent": 3,
   "flows_draft": 37,
@@ -357,128 +357,14 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 3708,
+    "states": 356736,
     "parts": 0
    },
    "cases": {
-    "total": 14,
-    "tested": 0
+    "total": 19,
+    "tested": 19
    },
    "gaps": [
-    {
-     "id": "list-state-not-said",
-     "card": "the list is in exactly one state and says which (state_environment_graph_list, whose value is the state): idle before the first ask, loading in place of the rows while a read is out, then error, refused, empty or populated",
-     "code": "the spinner is drawn only for the first read, while no rows are held: on a refresh the old rows, the old failure or \"No items yet\" stay drawn until the new answer, with loading in the block's tag only. The state the screen is given does not say whether the list was ever asked for, so before the first ask, for a frame, \"No items yet\" is drawn and the tag says empty",
-     "issue": "CIRISClient#702"
-    },
-    {
-     "id": "refusal-drawn-as-failure",
-     "card": "a 423 whose detail.kind is the owner's stop, and the node's 403 for a session that is not the owner's, are the list's refused state, each drawn with its sentence (notice.stop.text, auth.not_the_owner)",
-     "code": "queryEnvironmentItems throws on every status but 200 with the status alone in the message, and the view model keeps it as ReadFailure.of(e): a read that failed (environment_items_error), with \"API error: HTTP 423 Locked\" (English written in code) under it",
-     "issue": "CIRISClient#699"
-    },
-    {
-     "id": "empty-envelope-drawn-as-empty",
-     "card": "empty is a 200 whose data lists no item; a 200 with no data cannot be read and is error",
-     "code": "queryEnvironmentItems turns a 200 with no data into an empty list, which the screen draws as \"No items yet\"",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "counts-drawn-unread",
-     "card": "each category's number and the heading's number are drawn only when the list was read (stat_environment_graph_count, stat_environment_graph_listed; CSD/5 L4); otherwise an em dash",
-     "code": "every chip draws categoryCounts[category] ?: 0 and the heading draws state.items.size in every state: \"(0)\" and \"All Items (0)\" before the first answer, while it is out, after a read that failed and after a refusal",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "refresh-off-without-reason",
-     "card": "Refresh, off while a read is out, draws the sentence that says so (mobile.common_loading; CSD/5 L5)",
-     "code": "the button is disabled while isLoading or isRefreshing and draws no sentence",
-     "issue": "CIRISClient#700"
-    },
-    {
-     "id": "loads-once-per-process",
-     "card": "the list is asked each time the screen opens (the entry act, items = idle)",
-     "code": "the view model lives as long as the app and startPolling loads only the first time, so every later opening draws the answer of the first, however old, until the person presses Refresh",
-     "issue": "CIRISClient#701"
-    },
-    {
-     "id": "unsent-attributes-made-up",
-     "card": "a node of the scope that carries none of the five categories is not an item; an item's quantity (above one), condition and notes are drawn as the node sent them, and one it did not send is drawn as not sent",
-     "code": "EnvironmentGraphNodeData fills a missing category with \"have\", a missing condition with \"good\", a missing quantity with 1 and a missing name with the node's id, so every node of the scope is drawn as a thing the circle has, the AI assistant's identity mappings (user_identity:<kind>:<value>, an e-mail address or an account id as the name) among them, each with a delete",
-     "issue": "CIRISClient#691"
-    },
-    {
-     "id": "empty-says-tap-plus",
-     "card": "empty says that this device lists no item, in words that name no control the page does not draw; a category with no item says that of the category",
-     "code": "mobile.env_no_items (\"No items yet. Tap + to add your first item.\") is drawn for an empty list, where a bare node draws no +, and for a category with no item while others have some",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "share-switch-made-up",
-     "card": "sharing with the community is not built: one line says so (txt_environment_graph_sharing_note) and no control stands for it",
-     "code": "each item draws a disabled switch that is always off (communityShared is false in code, and no member of the answer carries it), with no sentence",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "writes-splice-the-list",
-     "card": "after an add or a remove the list is read again, so a row is drawn or taken away because the node lists it or no longer does; a 200 whose data.status is denied is a refusal",
-     "code": "createEnvironmentItem and deleteEnvironmentItem read the status code alone, and the view model splices the list on this device: a store the AI assistant denied adds a row it does not hold, a denied delete takes away a row it still holds, and neither reads the list again",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "remove-outcomes-collapsed",
-     "card": "a remove the AI assistant declined and one that got no answer are two lines (txt_environment_graph_remove_declined, txt_environment_graph_remove_unknown), each in the person's language; the earlier line goes when the next remove starts",
-     "code": "deleteEnvironmentItem returns false for every status but 200 and for no answer alike; the view model then draws one English sentence written in code (\"Failed to delete item\", or the same with the exception's message), in a card with no tag, and keeps it until the next refresh",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "remove-sheet-untagged",
-     "card": "the remove's sheet is sheet_environment_graph_remove_item, with __confirm and __cancel; it names the item and says it cannot be brought back",
-     "code": "an AlertDialog with no tag, whose text asks whether to delete the item and says nothing of there being no way back",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "enrichment-failure-silent",
-     "card": "with an AI assistant attached, the enrichment says its state (state_environment_graph_enrichment): loading, error, refused, empty or populated; a read that failed is never drawn as a source list with nothing in it",
-     "code": "loadAll catches a failed or refused enrichment read and keeps an empty map and no stats (the catch only logs), so a failure, the owner's stop and an answer with no source all draw nothing on the page; the block's tag says error for the first two and empty for the third",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "refresh-keeps-old-sources",
-     "card": "a refresh asks the enrichment again (the refresh act drops its answer), and the block says loading while the read is out (state_environment_graph_enrichment); the last answer's sources and cache counts are not drawn as this one's",
-     "code": "refresh keeps contextEnrichment and cacheStats until loadAll answers, so the last answer's sources and counts stay drawn while the new read is out, with loading in the block's tag only",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "enrichment-words-built-in-code",
-     "card": "a source's title and summary, and its header's open and close labels, are in the person's language; what a source reported is drawn as its words, never as raw JSON",
-     "code": "getEnrichmentTitle and parseEnrichmentData build English in code (\"Home Assistant\", \"Music Players\", \"(3 items)\", \"[v] Success\", \"4 fields\", \"JSON data\"), the open and close labels are \"Collapse\" and \"Expand\", a report the parser cannot read is drawn as raw JSON, and a row's id is drawn raw when it is opened",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "add-off-without-reason",
-     "card": "Add, disabled until the name is typed and a category picked, draws the sentence that says so (mobile.env_add_reason, a key the bundle does not hold yet; CSD/5 L5)",
-     "code": "the button is disabled while the name is blank, with no sentence, and a category is always picked (gap add-preselects)",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "add-preselects",
-     "card": "nothing is picked at first in the form: the category and the condition are the person's to give",
-     "code": "AddItemDialog starts at the category \"have\" and the condition \"good\", so an item added without a look at either is filed as a thing the circle has, in good condition",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "add-outcomes-collapsed",
-     "card": "a store the AI assistant declined and one that got no answer are two lines in the form, each in the person's language; after no answer the list is read again",
-     "code": "createItem draws \"Failed to create item: <message>\" (English written in code, with the exception's text) on the page behind the form, which stays open over it, for a refusal and for no answer alike, and reads nothing again",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "blank-quantity-sent-as-one",
-     "card": "the quantity sent is the quantity drawn",
-     "code": "a blank or unreadable quantity is sent as 1",
-     "issue": "CIRISClient#708"
-    },
     {
      "id": "item-origin-not-drawn",
      "card": "an item marked as made by the AI assistant draws the AI mark on its row (chip_environment_graph_item_origin; CC 3.4.14 R1, R2), and an unmarked one draws none and never \"Not AI\"",
@@ -554,68 +440,14 @@
    },
    "cases": {
     "total": 2,
-    "tested": 0
+    "tested": 2
    },
    "gaps": [
-    {
-     "id": "node-mode-warms-up-forever",
-     "card": "with no AI assistant (mode node) nothing is asked: one line, txt_health_reputation_no_assistant, says that no AI assistant is loaded on this device so nothing here is scored, and the hero, the factors and the attestations section are not drawn",
-     "code": "refreshCapacity returns at once in node mode, so the state stays CellVizState.DEFAULT for as long as the app runs: the header pill and the attestations chip say WARMING UP, the sentence says node capacity detectors are warming up and readings will appear once initial metrics settle, and the hero and the five rows draw em dashes. No string of the bundle says there is no assistant. While the mode is not probed isNodeMode() is false (CIRISApiClient.kt:284-292), and the gate can still be unprobed when sign-in succeeds (ClientMode.kt, CIRISClient#48), so a read sent then reaches a bare node, whose 404 is drawn as LOCAL ONLY, did not answer",
-     "issue": "CIRISClient#709"
-    },
-    {
-     "id": "denied-drawn-as-no-answer",
-     "card": "the assistant's 401 is an answer and draws the refused state, state_health_reputation_reading__refused, with the sign-in sentence (auth.not_signed_in when no bearer was sent, auth.session_expired when one was)",
-     "code": "getCapacity throws a RuntimeException naming only the status for every status that is not 2xx, and refreshCapacity's catch-all draws a 401 as it draws no answer: LOCAL ONLY, /v1/my-data/capacity did not answer, with the client's own blend as the composite",
-     "issue": "CIRISClient#699"
-    },
-    {
-     "id": "fallback-drawn-as-fleet",
-     "card": "an answer whose metadata.scope is local_fallback says the lens did not answer: the block draws unknown, state_health_reputation_reading__unknown, the composite and the five factors show no value, and there is no category chip",
-     "code": "CapacityApiResponse drops the envelope's metadata, so the fallback is parsed as a fleet reading and drawn LIVE (federation_capacity_live) with the sentence Active federation capacity standing: the assistant's one local scalar as the composite and as all five factors, and its local category in the header pill",
-     "issue": "CIRISClient#709"
-    },
-    {
-     "id": "composite-after-failure",
-     "card": "the composite shows a value only while the lens's reading is held (CSD/5 L4): after a failed read, a refusal or the fallback it is an em dash, and there is no progress bar",
-     "code": "refreshCapacity's failure branch writes the client's own blend into compositeScore, or 0 when no blend is held, and the hero draws it as COMPOSITE SCORE with its progress bar: 0.00 for a read nobody answered",
-     "issue": "CIRISClient#709"
-    },
-    {
-     "id": "category-without-a-reading",
-     "card": "the category chip draws the token the lens sent, and only while that reading is held",
-     "code": "refreshCapacity's failure branch derives a category from the client's blend (healthy at 0.85 and above, moderate at 0.6, high_fragility below) and the header pill draws it; with no blend held that is HIGH FRAGILITY, from no reading at all",
-     "issue": "CIRISClient#709"
-    },
-    {
-     "id": "fragility-outlives-its-answer",
-     "card": "the fragility line is drawn only while the lens's reading that sent the index is held (CSD/5 L3)",
-     "code": "the failure branch copies the earlier state, so an index over 1.2 from an earlier answer stays drawn under LOCAL ONLY after a later read failed: the line keys on isPreFetch, not on whether a reading is held",
-     "issue": "CIRISClient#709"
-    },
-    {
-     "id": "negative-factor-drawn-as-zero",
-     "card": "a factor and the composite are drawn as sent; CC 3.1.8.1 makes them signed over [-1, 1], and the negative half is the half that carries the warning",
-     "code": "fmt coerces every value into [0, 1] before it is drawn, and refreshCapacity's sanitized() does the same before it is stored, so a negative factor or composite is drawn as 0.00",
-     "issue": "CIRISClient#709"
-    },
-    {
-     "id": "sentences-claim-detectors",
-     "card": "a body says what the answer is and nothing more: loading, that it was asked and no answer has come; populated, that it is the lens's reading for this assistant's template",
-     "code": "the loading sentence says node capacity detectors are warming up and that sustained coherence and manifold conformity readings will appear once initial metrics settle; the live sentence names capacity:sustained_coherence:v1 and says the coherence ratchet, manifold conformity and distributive access detectors are running in node core. No answer of this route says any of it",
-     "issue": "CIRISClient#709"
-    },
     {
      "id": "poll-keeps-answer",
      "card": "the 15 min read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the block is loading and the numbers are em dashes on every timed read",
      "code": "the timed read keeps the last answer while it is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, asked in CIRISConstitution#284). Build the code's behaviour, not the flicker",
      "issue": "CIRISClient#735"
-    },
-    {
-     "id": "words-not-localized",
-     "card": "every label and sentence is a string of the bundle, in the person's language",
-     "code": "every word of the reading but the not-per-circle sentence is an English literal in the Kotlin: the section titles, the factor names and their lines, COMPOSITE SCORE, the pill words, the three chips and their sentences, the maturity note (which says the agent) and Read the full spec. The LOCAL ONLY sentence also prints the route's path, /v1/my-data/capacity, to the person",
-     "issue": "CIRISClient#709"
     }
    ],
    "flows": [],
@@ -1317,22 +1149,10 @@
     "parts": 0
    },
    "cases": {
-    "total": 7,
-    "tested": 0
+    "total": 16,
+    "tested": 7
    },
    "gaps": [
-    {
-     "id": "first-read-waits",
-     "card": "the screen asks for the state when it opens (entry): the block is loading until the first answer of the visit lands",
-     "code": "nothing is read when the screen opens: startPolling waits POLL_INTERVAL_MS (3 s) before its first read, and until then the screen draws whatever the view model holds (gap last-visit-drawn)",
-     "issue": "CIRISClient#704"
-    },
-    {
-     "id": "last-visit-drawn",
-     "card": "an answer belongs to the visit that asked for it: a visit starts with nothing read (CSD/5 L11)",
-     "code": "the view model is made once for the app (CIRISApp.kt, viewModel { SessionsViewModel(apiClient) }) and stopPolling keeps the last reading, so a later visit draws the earlier visit's state, or its failure, as current until its own first read lands 3 s in",
-     "issue": "CIRISClient#701"
-    },
     {
      "id": "poll-keeps-answer",
      "card": "the 3 s read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the banner goes and the block is loading on every timed read",
@@ -1340,64 +1160,10 @@
      "issue": "CIRISClient#735"
     },
     {
-     "id": "refresh-keeps-answer",
-     "card": "the person's refresh is a read like the first: while it is out the block is loading, and the last state is not drawn as the answer (CSD/5 L3)",
-     "code": "refresh() keeps the last state, its banner and its ACTIVE label drawn until the answer lands; only the refresh glyph says a read is out, by being disabled",
-     "issue": "CIRISClient#704"
-    },
-    {
-     "id": "unknown-drawn-unread",
-     "card": "the block is unknown only for an answer that names no state; before the first answer it is idle or loading, and after a failure it is error alone (CSD/5 L2, L3)",
-     "code": "CurrentStateBanner tags its em dash sessions_state_unknown whenever no state is held: before anything is read, and beside sessions_error after a failure, because recordFailure empties the state; a failed read is drawn in two states at once. The block's own tag says error after a failure, and unknown before anything is read",
-     "issue": "CIRISClient#704"
-    },
-    {
-     "id": "banner-drawn-unread",
-     "card": "the banner (txt_sessions_current_state) is drawn only for an answer that names a state (CSD/5 L3)",
-     "code": "the banner is drawn in every state, with an em dash (NOT_READ) under Current State when no state is held",
-     "issue": "CIRISClient#704"
-    },
-    {
-     "id": "failed-404-drawn-as-no-assistant",
-     "card": "a read that failed is error, whatever status came: every node serves /v1/system/health (CIRISServer src/health.rs router_with_brain, mounted unconditionally in src/compose.rs), so a 404 is no answer of this node",
-     "code": "recordFailure classifies with ReadFailure.of, which reads a message naming 404 (getSystemStatus throws Health check failed: 404 Not Found) as NotOnThisNode, and the screen draws sessions_not_on_this_node, This device doesn't have an AI assistant, so it has no cognitive state.",
-     "issue": "CIRISClient#704"
-    },
-    {
-     "id": "refresh-reason",
-     "card": "Refresh, off while the state is being read, says why (mobile.state_loading)",
-     "code": "the refresh glyph is disabled while isLoading (its own read, or a request) with no words",
-     "issue": "CIRISClient#700"
-    },
-    {
-     "id": "return-offered-off-the-three",
-     "card": "Return to Work is drawn only while the state read is DREAM, PLAY or SOLITUDE, the three states it brings the AI assistant back from",
-     "code": "the screen draws it for every state but WORK, WAKEUP, SHUTDOWN and UNKNOWN, so SETUP, WAKEUP_ERROR and any other word get it; canReturnToWork(), which leaves out SETUP and WAKEUP_ERROR, is called by nothing. Under WAKEUP_ERROR the AI assistant would take the request (state_manager.py BASE_TRANSITIONS has WAKEUP to WORK with no condition) and so leave a wakeup whose step it rejected",
-     "issue": "CIRISClient#704"
-    },
-    {
      "id": "transition-behind-a-dialog",
      "card": "a request to change the state is one press: it signs no row and another request takes it back, so nothing stands in front of it (CSD/5 L6, rowless_confirm_unruled); Return to Work is a way out of a session, and a way out takes no confirm",
      "code": "every press of Return to Work or Initiate opens ConfirmSessionDialog (btn_confirm_session, btn_cancel_session), whose title and question repeat the session card, and the request is sent from its confirm",
      "issue": "CIRISClient#728"
-    },
-    {
-     "id": "transition-outcome-undrawn",
-     "card": "what the last request came to is drawn until the next request or a refresh, declined (txt_sessions_transition_declined) or not known (txt_sessions_transition_unknown), and the state is read again at once whatever came",
-     "code": "the view model writes statusMessage and errorMessage and the Screen.Sessions arm of CIRISApp.kt only logs them, so a declined or unanswered request draws nothing, and after one nothing is read until the next 3 s round. The words it would draw: a 400 as Invalid state requested, a 401 as Authentication required, a 403 as Only an administrator can change this AI assistant's cognitive state., a 503 as State transition not supported (the AI assistant's 503 also means its control service is missing), any other failure as Failed to transition with the exception's English, and a 200 that did not move as the AI assistant's own English sentence",
-     "issue": "CIRISClient#704"
-    },
-    {
-     "id": "start-off-without-reason",
-     "card": "a start that is off says why, in a sentence the bundle does not have yet (mobile.sessions_start_needs_work, A session starts only while the AI assistant is in WORK.); the three starts are the draft fence of section 2.1",
-     "code": "Initiate is disabled from every state but WORK, and on the session already active, with nothing that says why",
-     "issue": "CIRISClient#704"
-    },
-    {
-     "id": "back-never-drawn",
-     "card": "the screen draws no back arrow of its own; the shell's arrow (btn_nav_back) leaves it",
-     "code": "SessionsScreen passes a back IconButton tagged btn_sessions_back as navigationIcon on a wide window, which ScreenTopBar drops inside the shell, and the shell wraps this screen: the button is never drawn",
-     "issue": "CIRISClient#734"
     }
    ],
    "flows": [],
@@ -1418,109 +1184,19 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 4036,
-    "parts": 0
+    "states": 97608,
+    "parts": 2
    },
    "cases": {
-    "total": 21,
-    "tested": 0
+    "total": 29,
+    "tested": 29
    },
    "gaps": [
-    {
-     "id": "agent-state-failure-drawn-as-unknown",
-     "card": "the block for what the agent is doing says its state (state_scheduler_agent_state): loading while the read is out, error when it failed, refused while the owner's stop stands, not_on_this_node for a host with no such route, and unknown only when the answer itself says UNKNOWN (CSD/5 L3)",
-     "code": "refresh() starts from the word UNKNOWN and keeps it when the telemetry read throws (the catch only logs), so before the first answer, and after a read that failed, was refused or found no route, the card draws UNKNOWN with \"Unknown state\" under it, as if the agent had answered so; while a read is out the last word stays drawn under the spinner. The block's tag says unknown for a read that failed as well",
-     "issue": "CIRISClient#705"
-    },
-    {
-     "id": "counts-state-not-drawn",
-     "card": "the read behind the four tiles says its state (state_scheduler_counts): loading, error, refused, not_on_this_node or populated",
-     "code": "the block's tag says error for a refusal and for a host with no such route too, because the failure is only logged, and on the screen nothing says any state: before the first answer the tiles are em dashes, while a read is out the last numbers stay drawn, and a read that failed, was refused or found no route draws em dashes (in Pending and Recurring the list's counts instead when the list was read, gap tiles-fall-back-to-the-list)",
-     "issue": "CIRISClient#702"
-    },
-    {
-     "id": "tiles-fall-back-to-the-list",
-     "card": "Pending and Recurring are the stats answer's own numbers (tasks_pending, recurring_tasks), or an em dash when the stats were not read (CSD/5 L4)",
-     "code": "when the stats read failed and the list was read, the two tiles draw this device's count over the rows listed: at most 50 rows, and for Pending only the rows whose status is PENDING, where the agent's tasks_pending counts every active task",
-     "issue": "CIRISClient#705"
-    },
-    {
-     "id": "list-state-not-said",
-     "card": "the list is in exactly one state and says which (state_scheduler_list, whose value is the state): idle before the first ask, loading in place of the rows while a read is out, then error, refused, not_on_this_node, empty or populated",
-     "code": "the spinner (scheduler_loading) is drawn above the last answer, because a refresh keeps it: old rows, old tiles and an old failure block stay drawn while a read is out, on a second visit as well, with loading in the block's tag only",
-     "issue": "CIRISClient#705"
-    },
-    {
-     "id": "task-count-drawn-unread",
-     "card": "the count beside the list's heading is drawn only when the list was read (stat_scheduler_listed, CSD/5 L4); otherwise an em dash",
-     "code": "the heading draws state.tasks.size in every state: \"0 tasks\" before the first answer, after a read that failed and on a host with no scheduler",
-     "issue": "CIRISClient#705"
-    },
-    {
-     "id": "owners-stop-drawn-as-failed",
-     "card": "a 423 whose detail.kind is the owner's stop is the refused state of each block, drawn with the sentence that says the agent is stopped by its owner (notice.stop.text)",
-     "code": "the three calls throw on every status but 2xx with the status alone in the message (the list's and the stats' calls log the body and do not read it), so the owner's stop is drawn as a read that failed (the list), as four dashes (the tiles) and as UNKNOWN (the state)",
-     "issue": "CIRISClient#699"
-    },
-    {
-     "id": "empty-envelope-drawn-as-empty",
-     "card": "empty is a 200 whose data lists no task; a 200 with no data cannot be read and is error",
-     "code": "getScheduledTasks turns a 200 with no data into an empty list, which the screen draws as \"No Scheduled Tasks\"",
-     "issue": "CIRISClient#705"
-    },
     {
      "id": "cancel-sent-without-confirm",
      "card": "Cancel on a row opens a sheet that names the task and says it cannot be brought back, and the DELETE is sent from the sheet's confirm (sheet_scheduler_cancel_task; CSD/5 L6, a write that signs no row and has no way back)",
      "code": "the row's Cancel sends the DELETE at the tap",
      "issue": "CIRISClient#728"
-    },
-    {
-     "id": "cancel-outcomes-collapsed",
-     "card": "a cancel the agent declined and a cancel that got no answer are two lines (txt_scheduler_cancel_declined, txt_scheduler_cancel_unknown), each in the person's language; the earlier line goes when the next cancel starts, and after either outcome the three reads are asked again",
-     "code": "cancelScheduledTask returns false for every status but 2xx and for no answer alike; the view model then draws one English sentence written in code, in a card with no tag, keeps it until the next refresh, and asks nothing again",
-     "issue": "CIRISClient#705"
-    },
-    {
-     "id": "create-off-without-reason",
-     "card": "Create, disabled until the name, the goal, the trigger and the time are filled, draws the sentence that says so (mobile.scheduler_create_reason, a key the bundle does not hold yet; CSD/5 L5)",
-     "code": "the button is disabled with no sentence",
-     "issue": "CIRISClient#705"
-    },
-    {
-     "id": "create-outcomes-collapsed",
-     "card": "a create the agent declined and a create that got no answer are two lines in the form, each in the person's language; after no answer the three reads are asked again",
-     "code": "createScheduledTask throws one exception for every status but 2xx with the response body in its message, the dialog draws that text as received, and nothing is asked again",
-     "issue": "CIRISClient#705"
-    },
-    {
-     "id": "row-words-built-in-code",
-     "card": "the status chip and the time line are in the person's language, from the bundle",
-     "code": "statusDisplay and cronToHumanReadable build English in code (\"Scheduled\", \"Daily at 9:00\", \"Weekly on Monday at 9:00\"), and a task that runs once draws \"One-time:\" and the timestamp as sent",
-     "issue": "CIRISClient#705"
-    },
-    {
-     "id": "agent-state-word-as-received",
-     "card": "the state card's word is in the person's language, from the bundle, above its line",
-     "code": "CognitiveStateCard draws the wire's word as received (\"work\", lowercase, in every language) above the bundle's line for it",
-     "issue": "CIRISClient#705"
-    },
-    {
-     "id": "every-2h-drawn-as-daily",
-     "card": "the time line says when the task runs: a task made with the form's own \"Every 2h\" (0 */2 * * *) reads as every two hours",
-     "code": "cronToHumanReadable tries \"daily\" first, and its test asks only that the minute and the hour are not \"*\", so 0 */2 * * * is drawn \"Daily at */2:00\" and the branch for every N hours below it is never reached",
-     "issue": "CIRISClient#705"
-    },
-    {
-     "id": "long-delays-sent-wrong",
-     "card": "a task that runs once is sent for the time typed: that many hours from now",
-     "code": "the dialog multiplies the hours as a 32-bit number before it makes milliseconds of them, so more than 596,523 hours (about 68 years) wraps round to a wrong time, at first one in the past, and a number too long for 32 bits is sent as one hour from now",
-     "issue": "CIRISClient#705"
-    },
-    {
-     "id": "device-reminder-not-said",
-     "card": "the form says what Create does on this device as well as on the agent, and Create does only that",
-     "code": "after a create the agent accepted, createTask plans a notification on this device (enableNotification is true and nothing on the screen changes it) at a time worked out on the device, which reads only the minute and the hour of a cron expression; the form says nothing of it",
-     "issue": "CIRISClient#705"
     }
    ],
    "flows": [],
@@ -1546,130 +1222,9 @@
    },
    "cases": {
     "total": 22,
-    "tested": 0
+    "tested": 22
    },
-   "gaps": [
-    {
-     "id": "rows-kept-under-a-reread",
-     "card": "while the list's read is out the list block is loading and no row is drawn (CSD/5 L3); each visit starts with nothing read",
-     "code": "TicketsScreen draws the rows it already has with a small spinner under them while a re-read is out (a refresh, a filter, a create); the view model is the app's (CIRISApp.kt, viewModel { TicketsViewModel(apiClient) }), so a second visit draws the last visit's rows before anything is asked",
-     "issue": "CIRISClient#726"
-    },
-    {
-     "id": "rows-kept-after-a-failed-read",
-     "card": "a list read that failed is the error state and draws no row (CSD/5 L3)",
-     "code": "fetchTickets keeps the last rows when the call throws, so the error card is drawn above rows from an earlier answer, and a filter that failed leaves the rows of the last one",
-     "issue": "CIRISClient#726"
-    },
-    {
-     "id": "empty-drawn-before-the-first-read",
-     "card": "empty is drawn only after the AI assistant answered and listed no ticket",
-     "code": "TicketsScreenState.showsEmpty() is true for the initial state (no rows, not loading, not refreshing, no error), so a first visit draws No tickets found for the frame before startPolling runs",
-     "issue": "CIRISClient#726"
-    },
-    {
-     "id": "list-waits-for-the-request-types",
-     "card": "the three reads are asked together when the screen opens and on Refresh, and the list is loading from the moment its read is asked",
-     "code": "refresh() reads the process list and then each process one after another (fetchSupportedSops and fetchSopMetadata are suspend calls) before it asks for the tickets; in that time the list draws neither the spinner nor No tickets found, and on a second visit the last visit's rows",
-     "issue": "CIRISClient#726"
-    },
-    {
-     "id": "error-drawn-as-exception-text",
-     "card": "the error state draws mobile.state_read_failed and mobile.state_read_failed_body, in the person's language",
-     "code": "the error card draws the view model's English sentence with the exception in it (Failed to load tickets: API error: HTTP 503), and the same card carries a failed create (Failed to create ticket: ...)",
-     "issue": "CIRISClient#726"
-    },
-    {
-     "id": "owners-stop-drawn-as-failure",
-     "card": "a 423 whose detail.kind is the owner's stop is the refused state of each block, and declined for a create",
-     "code": "every ticket call throws RuntimeException(\"API error: HTTP <status>\") for any status but 2xx and the body is not read, so the owner's stop is drawn as a list read that failed, as no tiles and no processes, and as a failed create",
-     "issue": "CIRISClient#699"
-    },
-    {
-     "id": "no-assistant-drawn-as-failure",
-     "card": "a bare 404 is the not_on_this_node state of each block: the node has no AI assistant to pass the route to",
-     "code": "a 404 is thrown as API error: HTTP 404 and drawn as the error card, like any failure",
-     "issue": "CIRISClient#699"
-    },
-    {
-     "id": "filters-kept-across-visits",
-     "card": "each visit starts with both filters at All",
-     "code": "the filter lives in the app's view model and stopPolling() resets nothing but its start flag, while the filter row (showFilters) starts closed: a second visit lists the last filter's tickets with the filters hidden",
-     "issue": "CIRISClient#701"
-    },
-    {
-     "id": "status-filter-lacks-statuses",
-     "card": "the status filter offers All and the eight statuses the agent writes",
-     "code": "TicketFiltersSection offers five (pending, in_progress, completed, failed, cancelled); assigned, blocked and deferred cannot be picked",
-     "issue": "CIRISClient#726"
-    },
-    {
-     "id": "type-filter-invents-types",
-     "card": "the type filter offers All and only types the AI assistant files under (which ones is §5.1 Q4)",
-     "code": "TicketFiltersSection offers dsar, access, delete, export and correct, written in the Kotlin: the agent files nothing under the last four, so each always lists nothing, and proposal, which it does file under, is not offered",
-     "issue": "CIRISClient#726"
-    },
-    {
-     "id": "status-words-missing",
-     "card": "each of the agent's eight statuses is drawn in the person's language",
-     "code": "StatusBadge has words for five; assigned, blocked and deferred are drawn as the wire word with its first letter raised (Blocked), in English under every locale",
-     "issue": "CIRISClient#726"
-    },
-    {
-     "id": "tiles-kept-after-a-failed-read",
-     "card": "the tiles are drawn only while the count read has answered (CSD/5 L4)",
-     "code": "fetchStats swallows a failure and keeps the last counts, so the tiles of an earlier answer, or of an earlier visit, stay drawn after a count that failed, was refused or is still out",
-     "issue": "CIRISClient#726"
-    },
-    {
-     "id": "request-types-state-not-drawn",
-     "card": "the processes block says its state (state_tickets_request_types): loading, error, refused, not_on_this_node, empty or populated",
-     "code": "the block's tag says idle, loading, populated or error only: fetchSupportedSops logs a failure and keeps nothing of it, so a refusal, a node with no AI assistant and an answer that lists no process all read error, and a re-read that failed leaves the last processes drawn as populated. On the screen nothing is drawn for any of these, so a person whose processes did not load sees no Create and no reason",
-     "issue": "CIRISClient#702"
-    },
-    {
-     "id": "request-type-dropped-when-its-read-fails",
-     "card": "every process the agent lists is drawn with its Create; one whose own read failed is drawn by its id",
-     "code": "fetchSopMetadata keeps only the processes whose own read answered and SOPProfilesSection draws those, so a process whose read failed has no card and cannot be chosen",
-     "issue": "CIRISClient#726"
-    },
-    {
-     "id": "refresh-off-without-reason",
-     "card": "Refresh is off while the list's read is out and draws why (mobile.common_loading)",
-     "code": "the refresh IconButton is disabled while isLoading and draws no reason",
-     "issue": "CIRISClient#700"
-    },
-    {
-     "id": "create-sent-without-confirm",
-     "card": "Create Request opens a confirm sheet that shows the process, the address, the user identifier and the notes; the request is sent from its confirm (CSD/5 L6, way_back none)",
-     "code": "Create Request in CreateTicketDialog sends the request at the press, with no sheet",
-     "issue": "CIRISClient#689"
-    },
-    {
-     "id": "create-outcome-drawn-behind-the-form",
-     "card": "declined is a line in the form, which stays open; not known closes the form, draws a line on the page and reads the list and the counts again",
-     "code": "every failed create sets the page's error to Failed to create ticket: <exception>, drawn on the page behind the form, which stays open; a refusal and no answer are not told apart, and nothing is read again",
-     "issue": "CIRISClient#726"
-    },
-    {
-     "id": "create-pressed-with-a-blank-email",
-     "card": "Create Request is off while the address is blank and draws why (mobile.tickets_email_required)",
-     "code": "Create Request is on with a blank address; a press draws Email is required under the field and sends nothing",
-     "issue": "CIRISClient#726"
-    },
-    {
-     "id": "request-type-names-in-english",
-     "card": "a process's name, its GDPR article and a ticket's type are drawn in the person's language, or as the agent's id",
-     "code": "SOPMetadataData.displayName, SOPMetadataData.gdprArticle and TicketData.displayType are English strings written in the API client (Data Access Request, GDPR Article 15, Access Request), drawn on the process card, the form's title and the row under every locale",
-     "issue": "CIRISClient#726"
-    },
-    {
-     "id": "back-never-drawn",
-     "card": "the screen draws no back arrow of its own; the shell's arrow leaves it",
-     "code": "TicketsScreen passes a back IconButton tagged btn_tickets_back as navigationIcon, which ScreenTopBar drops inside the shell, and the shell wraps this screen: the button is never drawn",
-     "issue": "CIRISClient#734"
-    }
-   ],
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
@@ -1693,94 +1248,9 @@
    },
    "cases": {
     "total": 6,
-    "tested": 0
+    "tested": 6
    },
-   "gaps": [
-    {
-     "id": "list-state-not-said",
-     "card": "the list says its state on one tag (state_tools_list, its value the state: idle, loading, error, refused, not_on_this_node, empty or populated), and the search box, the two filters, the count and the rows are the populated body",
-     "code": "the search box, the two filters and the count are drawn in every state, the count as \"0 tools\" before any answer, while the first read is out and after it failed",
-     "issue": "CIRISClient#702"
-    },
-    {
-     "id": "stale-answer-kept",
-     "card": "a read that is asked again lets go of the last answer first: while it is out the page holds the spinner and nothing drawn from the old answer, and after it failed the failure is drawn alone (L3)",
-     "code": "refresh() sets isRefreshing and clears error, and keeps tools and metadata: the old rows, the two tiles and the filters stay drawn under the spinner, and under the error card after a failed re-read; the view model is the app's, so a later visit opens on the last visit's rows while its first read is out",
-     "issue": "CIRISClient#705"
-    },
-    {
-     "id": "failure-drawn-raw",
-     "card": "a failed read draws Couldn't read this and its second line (mobile.state_read_failed, mobile.state_read_failed_body), in the person's language",
-     "code": "the error card draws the sentence the view model builds in English around the exception's message, such as Failed to load tools: API error: HTTP 503 Service Unavailable",
-     "issue": "CIRISClient#705"
-    },
-    {
-     "id": "not-here-drawn-as-failure",
-     "card": "a bare 404, a host with no such route, draws not_on_this_node (mobile.state_not_on_this_node)",
-     "code": "getTools throws on every status but 200 and the view model draws every throw as the error card, so a node with no AI assistant folded in reads as a failed read",
-     "issue": "CIRISClient#699"
-    },
-    {
-     "id": "owners-stop-drawn-as-failure",
-     "card": "a 423 whose detail.kind is stopped_by_owner draws the list's refused state with notice.stop.text",
-     "code": "getTools throws RuntimeException(\"API error: HTTP 423 Locked\") and the view model draws it as the error card: the owner's stop reads as a failed read. The client's AgentHeldException (api/RuntimeWire.kt), which carries detail.kind, is thrown by sendMessage alone",
-     "issue": "CIRISClient#699"
-    },
-    {
-     "id": "throttle-drawn-as-failure",
-     "card": "a 429 whose error is rate_limit_exceeded draws the list's refused state: the AI assistant is answering too many requests just now, try again shortly",
-     "code": "getTools throws RuntimeException on the 429 and the view model draws it as the error card. The client's AgentRateLimitedException (api/AgentShed.kt) is thrown by sendMessage alone, and the bundle has no string for a read that is throttled (mobile.interact_shed_retrying is chat's, and promises a resend this screen does not make)",
-     "issue": "CIRISClient#699"
-    },
-    {
-     "id": "empty-beside-the-spinner",
-     "card": "the empty state is drawn only after an answer that listed no tool (L3)",
-     "code": "the empty card is guarded on !isLoading and not on !isRefreshing, so while an empty list is read again it is drawn under the spinner; before the first read starts (the view model's first state has isLoading false) it is drawn for a frame",
-     "issue": "CIRISClient#705"
-    },
-    {
-     "id": "no-match-drawn-as-empty",
-     "card": "when the AI assistant listed tools and the search and filters leave none, a line of its own says so (txt_tools_no_match, mobile.tools_no_match); the empty state says No tools available whatever the filters are",
-     "code": "the empty card picks its words by whether a search or filter is set, and not by what was listed, so an answer that listed no tool reads No tools match your filters while a search or filter from an earlier visit is still set",
-     "issue": "CIRISClient#702"
-    },
-    {
-     "id": "refresh-off-without-reason",
-     "card": "while the read is out Refresh is drawn off with the reason it shows, Loading... (mobile.common_loading, L5)",
-     "code": "the refresh IconButton is disabled while isLoading or isRefreshing and draws no reason",
-     "issue": "CIRISClient#700"
-    },
-    {
-     "id": "parameters-drawn-raw",
-     "card": "the open card lists the tool's parameters by name, the required ones marked (ToolParameterSchema.properties and .required)",
-     "code": "getTools keeps the schema's top-level members with each value's JSON text, so the card draws type: \"object\", properties: {...} and required: [...] as raw JSON, also for a tool that takes no parameters",
-     "issue": "CIRISClient#705"
-    },
-    {
-     "id": "null-parameters-fail-the-list",
-     "card": "a tool whose parameters are null (ToolInfoResponse.parameters is optional; the agent's legacy path sends null) is listed with no parameters",
-     "code": "getTools reads parameters with .jsonObject, which throws on a JSON null, so one such tool fails the whole read and the page draws the error card",
-     "issue": "CIRISClient#705"
-    },
-    {
-     "id": "missing-numbers-drawn-as-zero",
-     "card": "a number the AI assistant did not send is drawn as an em dash, never as zero (L4)",
-     "code": "getTools turns a missing provider_count into 0, a missing total_tools into the count of parsed rows and a missing cost into 0.0; v3.0.13 sends all three on every 200, so this is reached only from an agent that does not",
-     "issue": "CIRISClient#705"
-    },
-    {
-     "id": "cost-unit-in-code",
-     "card": "the cost is drawn as the number the AI assistant sent; the wire names no unit (§6, question 1)",
-     "code": "the open card draws the number followed by the English word credits, typed into the screen",
-     "issue": "CIRISClient#705"
-    },
-    {
-     "id": "back-never-drawn",
-     "card": "the screen has no back arrow of its own; the shell's back leaves it (CSD-149)",
-     "code": "ToolsScreen passes an arrow tagged btn_tools_back to ScreenTopBar as navigationIcon, which ScreenTopBar never draws inside the shell: dead code, kept in a csd5-draft fence (§2.1)",
-     "issue": "CIRISClient#734"
-    }
-   ],
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
@@ -1945,56 +1415,14 @@
    },
    "cases": {
     "total": 7,
-    "tested": 0
+    "tested": 7
    },
    "gaps": [
-    {
-     "id": "loading-not-drawn",
-     "card": "while a read the screen or the person asked is out the block is loading, and nothing of an earlier answer or failure is drawn as the answer (CSD/5 L3)",
-     "code": "the spinner (services_loading) is drawn only while isLoading is set and nothing was read or failed before, and only a press of Refresh sets isLoading: the first read of the first visit draws an empty page under the top bar, and a refresh keeps the last list, or the last failure, drawn until it lands, with nothing but a greyed Refresh to say a read is out",
-     "issue": "CIRISClient#704"
-    },
     {
      "id": "poll-keeps-answer",
      "card": "the 10 s read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the list goes and the block is loading on every timed read",
      "code": "startPolling asks every POLL_INTERVAL_MS (10 s) and keeps the last list, or the last failure, drawn while the read is out; the answer replaces it, so a timed read that fails draws the error block and one that succeeds draws the list again, and Refresh stays enabled while a timed read is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005 and CSD-084 have it)",
      "issue": "CIRISClient#735"
-    },
-    {
-     "id": "answer-outlives-visit",
-     "card": "each time the screen opens it has asked nothing yet, and draws no list and no failure until the read of this visit answers (`services = idle`, then `pending`)",
-     "code": "the view model is the app's (CIRISApp.kt, `viewModel { ServicesViewModel(apiClient) }`) and leaving the screen only stops the poll, so the screen opening again draws the last visit's list, or its failure, as the answer until the first read of this visit lands",
-     "issue": "CIRISClient#701"
-    },
-    {
-     "id": "overview-verdict-invented",
-     "card": "the overview draws the three counts of what the AI assistant listed (stat_services_total, stat_services_healthy, stat_services_unhealthy) and no verdict of this device's own (CC 3.4.5)",
-     "code": "ServiceHealthOverviewCard draws a fourth figure, the view model's overallHealth upper-cased: HEALTHY, DEGRADED while fewer than half are unhealthy, CRITICAL otherwise, UNKNOWN for an empty list. The thresholds are this device's, the word is English in every language, and its label is status.all_operational (\"All systems operational\") whatever it says. The agent's own verdict is overall_health on GET /v1/system/services/health, which this screen does not call",
-     "issue": "CIRISClient#704"
-    },
-    {
-     "id": "health-drawn-as-online-offline",
-     "card": "a service's health is the AI assistant's `healthy`, drawn as Healthy or Unhealthy (mobile.services_healthy, mobile.services_unhealthy) on its chip and as the labels of the overview's two counts",
-     "code": "the chip and the overview say Online and Offline (status.online, status.offline), words for whether a thing can be reached, which the route does not say: a service the agent counts unhealthy is still registered",
-     "issue": "CIRISClient#704"
-    },
-    {
-     "id": "refresh-reason",
-     "card": "Refresh, disabled while the read is out, says why (mobile.state_loading)",
-     "code": "the refresh glyph is disabled while a press of Refresh is out, with no words",
-     "issue": "CIRISClient#700"
-    },
-    {
-     "id": "words-built-in-code",
-     "card": "every word the screen draws or speaks is in the person's language, from the bundle",
-     "code": "a type's count is English built in code (\"1 provider\", \"3 providers\"), the chevron's spoken label is English (\"Collapse\", \"Expand\") though mobile.common_collapse and mobile.common_expand exist, and the opened row's labels are English literals (Priority, Priority Group, Strategy, Circuit breaker; none is drawn today, as the route sends none of them)",
-     "issue": "CIRISClient#704"
-    },
-    {
-     "id": "unknown-type-named-adapters",
-     "card": "a type's card is titled with the type the AI assistant sent; a type it could not place (`unknown`) is drawn as that, and not as a guess",
-     "code": "DisplayNames.humanizeCategory draws `unknown` as \"Adapter Services\", and every type as an English label written in code, in every language; the agent sends `unknown` for a service key it could not place (helpers.py:673, :720, :797), and sends its adapters as `adapter`, which the map does not name",
-     "issue": "CIRISClient#704"
     }
    ],
    "flows": [],
@@ -2707,7 +2135,7 @@
    },
    "cases": {
     "total": 18,
-    "tested": 0
+    "tested": 18
    },
    "gaps": [
     {
@@ -2717,100 +2145,16 @@
      "issue": "CIRISClient#729"
     },
     {
-     "id": "node-refusal-one-sentence",
-     "card": "the node's no is the reading's refused state, with the sentence that fits what this device sent: auth.not_signed_in when it sent no session, auth.session_expired when the node refused the one it sent, auth.not_the_owner for the 403",
-     "code": "NodeStateSection draws one card for every 401 and 403, \"Read refused\" (operator_ui.refused_title, operator_ui.refused_body), with \"HTTP 401 — \" and the node's own English body under it (getNodeOperatorState keeps its first 300 characters), in every language",
-     "issue": "CIRISClient#711"
-    },
-    {
-     "id": "not-offered-says-old-build",
-     "card": "a bare 404 from the state read is a read that failed (error): every node this client serves mounts the route",
-     "code": "getNodeOperatorState answers a 404 with NotOffered, drawn as \"No operator surface\" (operator_ui.not_offered_title, operator_ui.not_offered_body), which tells the person the device runs a build from before this reading existed; a v0.7.5 node mounts the route on every listener",
-     "issue": "CIRISClient#711"
-    },
-    {
-     "id": "error-says-no-answer",
-     "card": "a 5xx from the state read is a read that failed (error) and an answer the node gave: the node's 503 says it could not read its sessions",
-     "code": "every status but 2xx, 401, 403 and 404 is Unreachable, drawn as \"Not reached\" (operator_ui.unreachable_title, operator_ui.unreachable_body: \"This device did not answer at all\"), with \"HTTP 503: \" and the node's body under it",
-     "issue": "CIRISClient#711"
-    },
-    {
-     "id": "refresh-keeps-answer",
-     "card": "a press of Refresh asks every read again, and each block is loading until its answer lands (CSD/5 L3)",
-     "code": "refresh calls loadSystemData and loadNodeState, and neither sets the node's reading back to Loading nor drops the health, the overview or the channels, so the last answers stay drawn until the new ones land, with nothing but a greyed Refresh to say a read is out",
-     "issue": "CIRISClient#711"
-    },
-    {
      "id": "poll-keeps-answer",
      "card": "the timed reads are `ask`s, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled each block is loading on every timed read",
-     "code": "startPolling asks the health and the AI assistant's reads every REFRESH_INTERVAL_MS (5 s) and the node's state every NODE_STATE_EVERY_N_POLLS-th time, and keeps the last answer drawn while a read is out; the answer replaces it. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005, CSD-016 and CSD-084 have it)",
+     "code": "startPolling asks the health and the AI assistant's reads every REFRESH_INTERVAL_MS (5 s) and the node's state every NODE_STATE_EVERY_N_POLLS-th time, and keeps the last answer drawn while a read is out; the answer replaces it, and Refresh stays enabled while a timed read is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005, CSD-016 and CSD-084 have it)",
      "issue": "CIRISClient#735"
-    },
-    {
-     "id": "answer-outlives-visit",
-     "card": "each time the screen opens it has asked nothing yet, and draws no reading, health or agent half until this visit's reads answer (each read idle, then pending)",
-     "code": "the view model is the app's (CIRISApp.kt, `viewModel { SystemViewModel(apiClient) }`), and leaving the screen only stops the poll, so the screen opening again draws the last visit's reading, health and agent half as the answer until this visit's reads land",
-     "issue": "CIRISClient#701"
-    },
-    {
-     "id": "health-failure-drawn-as-a-word",
-     "card": "a health read that failed is the health block's error state, and no verdict is drawn for it",
-     "code": "SystemOverviewCard draws \"UNKNOWN\", in English in every language, in the place of the verdict when it has none",
-     "issue": "CIRISClient#711"
-    },
-    {
-     "id": "health-verdict-invented",
-     "card": "the health verdict is the node's own (CC 3.4.3: the node speaking about itself), drawn only from a health read that answered",
-     "code": "when the health read fails, loadSystemData draws the overview's own word in its place: getUnifiedTelemetry sets health to \"healthy\" when the AI assistant counts no degraded service and \"degraded\" otherwise, a verdict of this device's, drawn as the node's",
-     "issue": "CIRISClient#711"
-    },
-    {
-     "id": "ok-drawn-as-unknown",
-     "card": "the node's verdict is drawn as the node sent it: ok in the colour and with the mark of a well node, degraded as a warning",
-     "code": "getHealthColor and getHealthIcon know only healthy, degraded and unhealthy, so the node's ok, the verdict of every well v0.7.5 node, is drawn grey with a question mark, as a word the app does not know",
-     "issue": "CIRISClient#711"
-    },
-    {
-     "id": "overview-read-twice",
-     "card": "the overview is one read per cycle, and every figure of the agent half comes from that one answer",
-     "code": "loadSystemData asks GET /v1/telemetry/overview twice per cycle (getUnifiedTelemetry, then getEnvironmentalMetrics), every 5 s; when the second fails its figures are drawn as 0 kg, 0 kWh, $0.00 and 0 tokens beside a first read that answered, and the two answers can disagree",
-     "issue": "CIRISClient#711"
-    },
-    {
-     "id": "missing-drawn-as-a-value",
-     "card": "a figure or a state the AI assistant did not send is drawn as an em dash, never as 0 or as active (CSD/5 L4)",
-     "code": "getUnifiedTelemetry draws a missing cpu, memory or disk figure as 0, and getChannelsOrThrow draws a channel whose is_active is missing as active",
-     "issue": "CIRISClient#711"
-    },
-    {
-     "id": "not-here-says-no-assistant",
-     "card": "on an install with an AI assistant, a bare 404 on the channels says that this AI assistant does not list them, in a sentence the bundle does not hold yet",
-     "code": "the channels draw mobile.state_not_on_this_node, \"It belongs to an AI assistant, and this device runs without one\", on a device whose AI assistant the screen has just asked: they take it as ReadFailureBlock's default",
-     "issue": "CIRISClient#711"
-    },
-    {
-     "id": "refresh-reason",
-     "card": "Refresh, disabled while a read is out, says why (mobile.state_loading)",
-     "code": "the refresh glyph is disabled while loadSystemData runs, with no words",
-     "issue": "CIRISClient#700"
     },
     {
      "id": "services-grid-never-drawn",
      "card": "the AI assistant's services are summed up on this screen (section 2, health:liveness:{version}, proposed:system_services_health), from what the node's health carries of them; whether this screen or Services (CSD-016) draws them is open (section 6)",
      "code": "getUnifiedTelemetry sets services to an empty map (the overview carries none), so systemData.services is always empty and ServicesHealthGrid is never drawn; the node's health carries the AI assistant's services summary (CIRISServer src/health.rs, folded_health) and getSystemHealth does not read it",
      "issue": "CIRISClient#729"
-    },
-    {
-     "id": "words-built-in-code",
-     "card": "every word and unit the screen draws is in the person's language, from the bundle",
-     "code": "the figures' units are written in code (\"$cpuPercent%\", \"$memoryMb MB\", \" GB\", \" kg\", \" kWh\", and the cost in dollars), and the health verdict is the wire token upper-cased",
-     "issue": "CIRISClient#711"
-    },
-    {
-     "id": "uptime-built-in-code",
-     "card": "the AI assistant's uptime is drawn in the person's language, from the bundle",
-     "code": "getUnifiedTelemetry writes the uptime as English hours and minutes (\"3h 12m\") before the screen sees it",
-     "issue": "CIRISClient#711"
     }
    ],
    "flows": [
@@ -2924,12 +2268,12 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 76230,
+    "states": 95238,
     "parts": 0
    },
    "cases": {
     "total": 13,
-    "tested": 0
+    "tested": 13
    },
    "gaps": [
     {
@@ -2937,60 +2281,6 @@
      "card": "a memory whose words are the AI assistant's carries the AI mark (CC 3.4.14 R1, R2) in the recent list, the search's answer and the opened memory (recent_origin, found_origin, opened_origin)",
      "code": "the Kotlin draws no origin chip at all (no chip_memory_*_origin tag), and the client reads no generated marking from the node, which sends none yet (§6)",
      "issue": "CIRISClient#741"
-    },
-    {
-     "id": "back-never-drawn",
-     "card": "the screen draws no back of its own: inside the shell the shell's arrow leaves",
-     "code": "MemoryScreen passes btn_memory_back as ScreenTopBar's navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn",
-     "issue": "CIRISClient#734"
-    },
-    {
-     "id": "answers-one-error",
-     "card": "each answer that is not a list is its own state, in the person's language: signed in but not as the owner (refused, auth.not_the_owner), the owner's stop (refused, notice.stop.text), no memory graph on this device (not_on_this_node), the graph could not be read (unknown); only a reply that cannot be read is error",
-     "code": "every failure of the four reads is caught as an exception and becomes one English sentence written in MemoryViewModel (Failed to load timeline:, Search failed:, Failed to load node:, then the exception's message), drawn in memory_error; the reason id the node sends is not read",
-     "issue": "CIRISClient#699"
-    },
-    {
-     "id": "stats-failure-hidden",
-     "card": "the totals draw an em dash until the node answered with them, and for any answer that is not a count (L4)",
-     "code": "fetchStats swallows a failure (Don't fail the whole load for stats failure) and the screen draws MemoryStatsCard only when stats is held, so a failed count draws nothing, and a failed Refresh keeps the last count drawn as if it were current",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "search-empty-shows-recent",
-     "card": "a search's answer is drawn in place of the recent list: loading while it is out, and a search that matches nothing says so (found, empty), never the recent list",
-     "code": "the screen draws search results only when there are some (searchResults.isNotEmpty()); a search that matched nothing, or is still out (isSearching is set, and only the tag state_memory_found reads it), draws the recent list under it, so it reads as the search's answer",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "search-kept-across-visits",
-     "card": "the search, the open memory and the filter panel start empty, closed and shut each time the screen opens",
-     "code": "the words searched, what they found, the open memory and the filter live in the app's view model, and stopPolling() resets nothing but its start flag: a second visit opens on the last visit's search, memory and filter",
-     "issue": "CIRISClient#701"
-    },
-    {
-     "id": "edit-keeps-results",
-     "card": "editing the search text lets go of the last search's answer (L11): it answered another question",
-     "code": "the field's onValueChange only sets searchQuery; the results of the earlier text stay drawn under the new text until Search or clear is pressed",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "open-draws-no-state",
-     "card": "opening a memory draws its block in place of the lists: loading while it is out, then the memory, or that no memory with this id is on this device (memory.node_not_found), or why it was not read",
-     "code": "selectNode sets isLoading, which the screen draws only when both lists are empty, so a press draws nothing until the answer; a failure, a 404 included, is the English sentence above the list it was opened from",
-     "issue": "CIRISClient#702"
-    },
-    {
-     "id": "created-is-updated",
-     "card": "when a memory was made is drawn only from what the node sent, and as not sent where it sent none",
-     "code": "getMemoryTimeline, queryMemory and getMemoryNode fill createdAt from the node's updated_at, so the time a memory last changed is drawn as the time it was made",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "refresh-off-no-reason",
-     "card": "Refresh is off while the totals or the recent list is out, and says why (mobile.common_loading, L5)",
-     "code": "the IconButton is disabled on isLoading, which opening a memory also sets, and draws no reason",
-     "issue": "CIRISClient#700"
     }
    ],
    "flows": [],
@@ -3016,80 +2306,14 @@
    },
    "cases": {
     "total": 2,
-    "tested": 0
+    "tested": 2
    },
    "gaps": [
-    {
-     "id": "graph-answers-one-error",
-     "card": "each answer that is not a list is its own state, in the person's language: signed in but not as the owner (refused, auth.not_the_owner), no memory graph on this device (not_on_this_node, memory.no_graph_backend), the graph could not be read (unknown, memory.graph_unreadable); only a reply that cannot be read is error",
-     "code": "getGraphData throws on any non-2xx (API error: HTTP <status>) and loadGraphData catches it into one English sentence (Failed to load graph: then the exception's message), drawn in graph_memory_error; the reason id the node sends is not read",
-     "issue": "CIRISClient#699"
-    },
-    {
-     "id": "graph-stale-picture",
-     "card": "the picture, its counts and a selected memory are drawn only from an answer to the range and telemetry now picked (L3, L11): not before the first answer, not while a new one is out, not after a read that failed",
-     "code": "loadGraphData keeps the last nodes, edges and stats while a new read is out and after it fails, and the screen draws the canvas whatever the state (no graphBody guard), so a re-read draws the spinner over the old picture and a failed one leaves the old picture, its counts and its selected memory under the error banner, as if current; selectNode is the only thing that sets selectedNodeId, so a memory selected before a re-read stays open after a re-read that succeeds whenever its id is listed again; the view model is the app's, so the next opening draws the last picture until its read starts",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "graph-idle-says-empty",
-     "card": "before the screen has asked (idle) nothing says the range is empty: the empty card is drawn only for a list that came back with nothing in it",
-     "code": "graphBody calls the body EMPTY on no nodes, no error and no read out, and GraphDisplayState starts with isLoading false, so the frame composed before the entry LaunchedEffect starts the first read draws graph_memory_empty (No graph data, try widening your filter)",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "graph-counts-zero",
-     "card": "the counts draw an em dash until the node answered with a list (L4)",
-     "code": "the stats overlay is drawn always, from GraphStats() whose counts start at 0, so before the first answer and after a first read that failed it says Nodes: 0 and Edges: 0",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "graph-by-scope-not-drawn",
-     "card": "the counts include how many memories of the picture are filed under each scope (by_scope)",
-     "code": "loadGraphData counts nodesByScope into GraphStats and the screen never draws it",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "graph-cut-unsaid",
-     "card": "where the node listed more memories than the picture keeps, the screen says the picture is not the whole range (cut)",
-     "code": "getGraphData keeps the first 1,000 memories (take(limit)) and drops the links to the rest, and nothing on the screen says so; the count drawn is the count kept. The node's own cut is in its answer since CIRISServer 0.7.7 (truncated: true) and is not read either",
-     "issue": "CIRISClient#627"
-    },
     {
      "id": "graph-ai-mark-not-drawn",
      "card": "a selected memory whose words are the AI assistant's carries the AI mark (CC 3.4.14 R1, R2) in its details (opened_origin)",
      "code": "NodeDetailsPanel draws no origin chip, and the client reads no generated marking from the node, which sends none yet (section 6)",
      "issue": "CIRISClient#741"
-    },
-    {
-     "id": "graph-scope-pick-narrows-nothing",
-     "card": "the picture is all four scopes at once, told apart by colour and by the per-scope counts; the screen offers no scope pick",
-     "code": "the filter panel draws a chip per GraphScope (LOCAL first, picked); a pick sets GraphFilter.scope and asks again, but loadGraphData sends scope = null, so the picture is the same four scopes whatever is picked",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "graph-refresh-off-no-reason",
-     "card": "Refresh is off while the read is out, and says why (mobile.common_loading, L5)",
-     "code": "the IconButton is disabled on isLoading and draws no reason",
-     "issue": "CIRISClient#700"
-    },
-    {
-     "id": "graph-own-bar-in-shell",
-     "card": "inside the shell the shell's header names the screen and holds the one back arrow (CSD-149 section 2.1, 1); the screen's own bar holds only the graph's controls and the switch to the list",
-     "code": "GraphMemoryScreen draws its own bar with a back arrow (common_back) and the title Memory Graph (graph_title), not through ScreenTopBar, so inside the shell there are two back arrows to Memory and two titles",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "graph-list-button-says-graph",
-     "card": "the switch to the list (switch_list) is labelled as the list",
-     "code": "the list icon's contentDescription is graph_title (Memory Graph), so a screen reader reads the button that leaves the graph as the graph",
-     "issue": "CIRISClient#708"
-    },
-    {
-     "id": "graph-settle-drawn-off-force",
-     "card": "play and pause (settle) are drawn only in the force-directed layout, the one that settles",
-     "code": "the play/pause IconButton is drawn in every layout; outside force-directed a press of play does nothing (startSimulation returns when the layout is not FORCE), and the cylinder, the layout picked at first, is one of those",
-     "issue": "CIRISClient#708"
     }
    ],
    "flows": [],
@@ -3149,56 +2373,14 @@
    },
    "cases": {
     "total": 34,
-    "tested": 0
+    "tested": 25
    },
    "gaps": [
-    {
-     "id": "loading-not-drawn",
-     "card": "the overview block is idle before the first ask and loading while a read is out, and nothing of an earlier answer or failure is drawn as the answer while one is (CSD/5 L3)",
-     "code": "the spinner (telemetry_loading) is drawn while nothing was read and nothing failed, which is idle and the first read alike; after a reading or a failure, a re-read keeps it drawn until it lands, with a greyed Refresh the only sign",
-     "issue": "CIRISClient#709"
-    },
     {
      "id": "poll-keeps-answer",
      "card": "the 5 s read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the overview goes and the block is loading on every timed read",
      "code": "startPolling asks every POLL_INTERVAL_MS (5 s) and keeps the last overview, or the last failure, drawn while the read is out; Refresh stays enabled while a timed read is out. Right for a timed read; the model cannot say so (CSD5 section 6, as CSD-016 has it)",
      "issue": "CIRISClient#735"
-    },
-    {
-     "id": "answer-outlives-visit",
-     "card": "each time the screen opens it has asked nothing yet, and draws no overview, no destination and no failure until the reads of this visit answer (`overview = idle`, `destinations = idle`)",
-     "code": "the view model is the app's (CIRISApp.kt, `viewModel { TelemetryViewModel(apiClient) }`) and leaving the screen only stops the poll, so the screen opening again draws the last visit's overview and destinations, or their failures, until this visit's reads land; the last test's line (_testResult) and a form left open (_showDestinationDialog, its fields typed afresh) come back too",
-     "issue": "CIRISClient#701"
-    },
-    {
-     "id": "destinations-loading-not-drawn",
-     "card": "the destinations block is idle before its read and loading while it is out; \"No export destinations configured\" is drawn only when the AI assistant answered with none (CSD/5 L3)",
-     "code": "TelemetryScreen is not given destinationsLoading, so before the first answer, and while any re-read is out, the empty line is drawn from the view model's starting empty list: the screen says nothing is configured before it has asked",
-     "issue": "CIRISClient#709"
-    },
-    {
-     "id": "add-drawn-without-a-list",
-     "card": "the + beside Export Destinations is drawn once the destinations read answered with a list, so a role below ADMIN, a stopped AI assistant or a device with none is not offered a form whose Save cannot land (CSD/5 L5)",
-     "code": "the + is drawn whatever the destinations read said, before it answered and after it failed or was refused",
-     "issue": "CIRISClient#709"
-    },
-    {
-     "id": "save-sent-without-confirm",
-     "card": "Save opens a sheet that states where the destination sends, which signals (traces among them), how often, the credential's kind, and that what it has pushed cannot be called back; the create or the update is sent from its confirm (CSD/5 L6, way_back none)",
-     "code": "Save in ExportDestinationDialog sends the create or the update at the press, with no sheet",
-     "issue": "CIRISClient#709"
-    },
-    {
-     "id": "enable-sent-without-confirm",
-     "card": "turning a destination on opens a sheet that states where it sends and what; the enable is sent from its confirm (CSD/5 L6, way_back none). Turning it off stays one step",
-     "code": "the row's Switch sends the PUT at a tap, on and off alike",
-     "issue": "CIRISClient#709"
-    },
-    {
-     "id": "delete-sent-without-confirm",
-     "card": "Delete opens a sheet that says the export stops and the stored credential goes with it; the delete is sent from its confirm (CSD/5 L6, way_back none: the AI assistant never gives the credential back). The way out of the flow stays one step, the switch",
-     "code": "the row's delete IconButton sends the DELETE at the press",
-     "issue": "CIRISClient#709"
     },
     {
      "id": "test-sent-without-confirm",
@@ -3207,64 +2389,10 @@
      "issue": "CIRISClient#728"
     },
     {
-     "id": "none-on-edit-keeps-credential",
-     "card": "saving an edit with the credential type None leaves the destination with no credential: the update sends auth_value as null, which the partial PUT applies (telemetry_export.py:327 keeps a member sent null), so what the form shows as no credential is no credential",
-     "code": "under None exportAuthFor gives the credential as null, and ExportDestinationUpdate's authValue defaults to null, which the client's JSON leaves out of the body (encodeDefaults off), so the PUT never names auth_value and the destination keeps the credential it had; only delete discards it. A later edit back to Bearer, Basic or Header with the field left blank (as the edit form opens) sends no credential either, and the kept one is used again",
-     "issue": "CIRISClient#709"
-    },
-    {
-     "id": "save-off-without-reason",
-     "card": "Save is off while the name, the endpoint or the interval is blank or no signal is ticked, and draws why (mobile.common_required; a sentence naming what is missing is wanted)",
-     "code": "Save is disabled with no words, and isValid does not ask for the interval: a blank interval is sent as 60, which is not drawn",
-     "issue": "CIRISClient#709"
-    },
-    {
-     "id": "refresh-reason",
-     "card": "Refresh, off while the overview's read is out, says why (mobile.state_loading)",
-     "code": "the refresh glyph is disabled while a press of Refresh is out, with no words",
-     "issue": "CIRISClient#700"
-    },
-    {
-     "id": "write-outcomes-not-drawn",
-     "card": "a write that is declined draws a line (in the form for a save, which stays open; on the page otherwise), and one with no answer draws that it is not known whether it landed, closes the form and reads the list again",
-     "code": "every failed save, switch and delete sets TelemetryViewModel._destinationError, which TelemetryScreen does not take: nothing is drawn, the form stays open on any failure, the switch springs back, and nothing is read again after no answer",
-     "issue": "CIRISClient#709"
-    },
-    {
-     "id": "delete-outcome-indistinct",
-     "card": "a declined delete and a delete with no answer are told apart (declined, unknown)",
-     "code": "deleteExportDestination returns false for a non-2xx and for a thrown call alike",
-     "issue": "CIRISClient#709"
-    },
-    {
-     "id": "test-refusal-drawn-as-result",
-     "card": "the AI assistant's no to a test (403 below ADMIN, 404 for a destination gone, the owner's stop) is drawn as a refusal, apart from the test's own answer about the endpoint",
-     "code": "testExportDestination turns a non-2xx into a TestResult with success false and \"API error: HTTP 403\", drawn on the row as the endpoint failing; a test with no answer is drawn the same way (\"Error: ...\"), and nothing is read again after it",
-     "issue": "CIRISClient#699"
-    },
-    {
-     "id": "words-built-in-code",
-     "card": "every word the screen draws or speaks is in the person's language, from the bundle",
-     "code": "the activity labels (Messages Processed, Tasks Completed, Errors), the resource labels (CPU, Memory), the Service Health rows (Healthy Services, Degraded Services, Messages (24h), Tasks (24h), Errors (24h)), the test glyph's spoken label (Test) and the cognitive state, format, signal and credential-type names (WORK, OTLP, TRACES, BEARER) are English written in code",
-     "issue": "CIRISClient#709"
-    },
-    {
-     "id": "traces-not-warned",
-     "card": "ticking traces says that the AI assistant's reasoning, and through subject_key_ids what it reasoned about people, leaves the device to the endpoint (section 6, item 5); the sheet before a save says it again",
-     "code": "the three signals are equal checkboxes labelled with the enum names, and nothing is said about traces",
-     "issue": "CIRISClient#686"
-    },
-    {
      "id": "export-consent-not-recorded",
      "card": "an export destination created or enabled is a consent:scope row naming the endpoint and the signals, drawn on the row as a receipt: who asked, what leaves, to whom, since when (telemetry_dest_consent_d1, section 6, item 4)",
      "code": "no row is written and none is drawn; the routes rewrite the AI assistant's stored list of destinations and the row draws name, endpoint, signals and format only",
      "issue": "CIRISAgent#1204"
-    },
-    {
-     "id": "cost-not-drawn",
-     "card": "the overview draws what the AI assistant consumed: tokens in 24 hours (mobile.telemetry_tokens_24h), from the overview's tokens_24h, and the disk it uses (mobile.system_disk), from disk_used_mb",
-     "code": "getTelemetry maps no token, cost, energy or disk member of the overview (all carried, routes/telemetry_models.py:50-62), and the screen draws none, though the bundle holds the labels; TelemetryViewModel sets diskUsedMb null with a comment saying the route does not carry it, which is wrong",
-     "issue": "CIRISClient#709"
     }
    ],
    "flows": [],
@@ -4100,20 +3228,14 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 746235,
+    "states": 713435,
     "parts": 0
    },
    "cases": {
     "total": 36,
-    "tested": 5
+    "tested": 11
    },
    "gaps": [
-    {
-     "id": "not-asked-drawn-as-loading",
-     "card": "before the first refresh is asked the page is idle; loading is only while a read is in flight (CSD/5 L3)",
-     "code": "isLoading starts true, so the page before any read is drawn as data_loading",
-     "issue": "CIRISClient#727"
-    },
     {
      "id": "sharing-switch-writes-agent",
      "card": "on edition 2 the sharing switch grants and revokes the analysis of this agent's traces on the node: POST and DELETE /v1/self/consent/capacity-analysis on the owner session (§2.2)",
@@ -4133,36 +3255,6 @@
      "issue": "CIRISClient#685"
     },
     {
-     "id": "community-peer-rows-on-edition-2",
-     "card": "on edition 2 the Community & Trust block names no canonical peer and shows the stance only (§6 O2)",
-     "code": "refresh reads GET /v1/federation/peers and draws the first canonical peer's trust, on every edition",
-     "issue": "CIRISClient#727"
-    },
-    {
-     "id": "peers-failure-drawn-as-pending",
-     "card": "a canonical-peer read that failed is not drawn as the pending line; pending is the node's answer that it names none (CSD/5 L3)",
-     "code": "refresh turns a failed peers read into a null peer, and a null peer draws community_pending",
-     "issue": "CIRISClient#727"
-    },
-    {
-     "id": "act-failure-one-line",
-     "card": "a refusal by the node and an act nobody answered are two lines (one says the node said no, the other that no answer arrived)",
-     "code": "Start over, Erase everything, the lens deletion and the capture change on edition 2 tell the two apart, each on a line of its own. Enable, and the capture change on edition 1, do not: both write the one errorMessage and draw data_error, the line a failed page read draws too, the same for both",
-     "issue": "CIRISClient#727"
-    },
-    {
-     "id": "receipt-check-outlives-its-text",
-     "card": "a receipt verdict is held only while the pasted text it was taken over is there; a refresh drops it (CSD/5 L11)",
-     "code": "receiptCheck lives in the controller and survives a refresh, while the pasted text is remembered in the section and starts blank again",
-     "issue": "CIRISClient#701"
-    },
-    {
-     "id": "erase-501-unworded",
-     "card": "a 501 erasure_not_in_62 reads in words: Erasing this isn't available on this node yet.",
-     "code": "the bundle has no string under that id, so only The node refused (HTTP 501) is drawn",
-     "issue": "CIRISClient#727"
-    },
-    {
      "id": "lens-identifier-from-this-device",
      "card": "with an AI assistant, the erase field is pre-filled with the AI assistant's trace id, from its own answer to the lens identifier",
      "code": "a node before 0.7.6 answers GET /v1/my-data/lens-identifier itself with this device's record (CIRISServer passes it on to the AI assistant from 0.7.6). The client pre-fills the field only from a record carrying federation_consents, which only the AI assistant's does; with an AI assistant and a record without it, it pre-fills nothing, draws txt_data_erase_id_unread (the AI assistant's id could not be read from this device; the person types it), and never sends an erase for the device's id (erasePrefill, refusedId). Open until 0.7.6 is the floor",
@@ -4173,12 +3265,6 @@
      "card": "the canonical set is the seats of the bundle in force; a fresh 0.6 node holds none, and the read answers an empty list",
      "code": "setup reads GET /v1/accord/canonical/servers and throws when it names no server",
      "issue": "CIRISClient#732"
-    },
-    {
-     "id": "refused-deletion-says-a-status",
-     "card": "a refused deletion says the node's or the AI assistant's reason in words, once (`delete_refused`)",
-     "code": "the line holds \"API error: HTTP <status>\" although the answer's reason id is at hand where the call fails, and the page's error line repeats it",
-     "issue": "CIRISClient#699"
     }
    ],
    "flows": [
@@ -4285,45 +3371,9 @@
    },
    "cases": {
     "total": 65,
-    "tested": 0
+    "tested": 24
    },
    "gaps": [
-    {
-     "id": "wa-count-includes-silent-base-link",
-     "card": "a shipped template's pre-approved base link is never shown to the person as a pending deferral",
-     "code": "the Interact banner's pending count is the agent's pending_deferrals from GET /v1/wa/status, which counts that deferral until the silent approval lands (one owner session at most)",
-     "issue": "CIRISClient#410"
-    },
-    {
-     "id": "decision-pressed-twice-throws",
-     "card": "one decision goes out for a deferral: while it is on its way, Approve, Reject and Modify do nothing",
-     "code": "a second press before the screen has redrawn sends nothing, but throws: the first press sets selectedDeferral to null, and onResolve reads selectedDeferral!! (both decision dialogs)",
-     "issue": "CIRISClient#629"
-    },
-    {
-     "id": "list-outcomes-not-drawn",
-     "card": "a list read that failed is the block's error state, the AI assistant's no (423 owner's stop, keyed on detail.kind; 401; 429) is its refused state, and nothing of an earlier answer is drawn under either (CSD/5 L3)",
-     "code": "WiseAuthorityScreen takes no error parameter: every failure and every refusal throws with the status alone (getDeferralList, getWAStatus, listTickets), the view model sets `_error`, and CIRISApp only logs it, so the page keeps the last list, or the calm empty card, as if the read had answered",
-     "issue": "CIRISClient#710"
-    },
-    {
-     "id": "unserved-drawn-as-empty",
-     "card": "a bare 404 (or 405, 501) for the deferral list is not_on_this_node: this device cannot answer the question, which is not \"nobody needs you\" (section 2, csd:states error)",
-     "code": "getDeferralList answers an empty list for DEFERRALS_UNSERVED, so the page draws wa_deferrals_empty, \"No pending deferrals\"",
-     "issue": "CIRISClient#710"
-    },
-    {
-     "id": "reads-chained",
-     "card": "the status, the deferrals and the proposals are three reads, each drawn from its own answer",
-     "code": "fetchDataInternal asks them in turn inside one try: a failed or refused status read stops the deferral and proposal reads of the same cycle, and a failed deferral read stops the proposals, so the last answers of the others stay drawn",
-     "issue": "CIRISClient#710"
-    },
-    {
-     "id": "loading-not-drawn",
-     "card": "while the list read is out the block is loading (wa_loading), whoever asked it",
-     "code": "isLoading starts false and only a press of Refresh sets it, so the first read of a visit and every timed read draw no loading state",
-     "issue": "CIRISClient#710"
-    },
     {
      "id": "poll-keeps-answer",
      "card": "the 10 s read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the list goes, and an open dialog's content with it, on every timed read",
@@ -4337,70 +3387,10 @@
      "issue": "CIRISClient#735"
     },
     {
-     "id": "status-drawn-without-answer",
-     "card": "the status card is drawn only from an answer of GET /v1/wa/status (CSD/5 L3, L4)",
-     "code": "WAStatusCard is drawn always: with no answer it says \"Offline\" in red with a dash for each number, and after a failed read it keeps the last answer",
-     "issue": "CIRISClient#710"
-    },
-    {
-     "id": "deferrals-24h-fabricated",
-     "card": "no \"last 24 hours\" figure is drawn until the AI assistant computes one (section 6)",
-     "code": "WAStatusCard draws deferrals_24h as \"24h Total\", and v3.0.13 sends the pending count there (wa.py:785)",
-     "issue": "CIRISAgent#1206"
-    },
-    {
-     "id": "status-labels-english",
-     "card": "the status card's labels are bundle keys, drawn in the reader's language",
-     "code": "two of the three labels are English literals in the Kotlin (\"Active WAs\", \"24h Total\")",
-     "issue": "CIRISClient#710"
-    },
-    {
-     "id": "resolve-outcome-not-drawn",
-     "card": "what a plain resolve came to is drawn above the list (the outcome line): approved, rejected, or refused with its reason id, or not known",
-     "code": "resolveDeferral sets `_successMessage` or `_error` in English, which CIRISApp only logs, and the dialog has already closed; a refusal is \"API error: HTTP 400\" (the body and its reason_id are not read), and the success=false branch is dead, since v3.0.13 answers a 400 instead (wa.py:669-675)",
-     "issue": "CIRISClient#688"
-    },
-    {
-     "id": "unknown-not-reread",
-     "card": "a resolve that is refused, or has no answer, reads the list again at once: an unknown one may or may not have landed (CSD5 section 5.1), and a refusal such as the 400 \"it may have already been resolved\" leaves the list stale",
-     "code": "resolveDeferral and resolveIdentityDeferral re-read only after a 2xx: every refusal and every failure is an exception their catch handles without fetchDataInternal, so the next timed read, up to 10 s later, is the first to show it. (resolveDeferral's comment \"Refresh either way\" meant the success=false answer, which v3.0.13 no longer sends.)",
-     "issue": "CIRISClient#710"
-    },
-    {
-     "id": "proposal-unknown-not-reread",
-     "card": "a decision on a proposal with no answer reads the proposals again at once, since it may or may not have landed (CSD5 section 5.1)",
-     "code": "grantBudget and updateProposalStatus re-read after an answer (refused included), but on an exception their catch sets _error and reads nothing; the next timed read, up to 10 s later, does",
-     "issue": "CIRISClient#710"
-    },
-    {
-     "id": "refresh-pressable-while-loading",
-     "card": "Refresh is off, with mobile.state_loading, while the list read is out, whoever asked it",
-     "code": "the IconButton is enabled = !isLoading, and isLoading is set only by a press of Refresh, so it is on during the first and every timed read",
-     "issue": "CIRISClient#629"
-    },
-    {
-     "id": "status-zeros-in-node-mode",
-     "card": "a device that cannot answer the status draws no status card (the read is not_here, and the card is drawn only from a loaded answer)",
-     "code": "getWAStatus asks nothing while the probed mode is NODE and returns a made-up WAStatusData (serviceHealthy false, every count 0), so the card draws \"Offline\" with 0 active, 0 pending and 0 in the \"24h Total\" as if the AI assistant had answered",
-     "issue": "CIRISClient#710"
-    },
-    {
-     "id": "proposal-outcome-not-drawn",
-     "card": "what a decision on a proposal came to, when it did not land, is drawn on the page: declined (403, 409, the re-read finding it no longer waiting) or not known",
-     "code": "grantBudget and updateProposalStatus set `_error` (in English, or from mobile.wa_update_*), which CIRISApp only logs",
-     "issue": "CIRISClient#688"
-    },
-    {
      "id": "grant-and-start-is-two-calls",
      "card": "\"Approve budget & start work\" is one press and one write, the grant",
-     "code": "grantBudget sends the grant and, at its answer, a PATCH of the ticket to pending: a second call sent at an answer (CSD/5 L12, resend_at_answer). When the PATCH fails the grant stands and the work does not start, and the message saying so is only logged",
-     "issue": "CIRISClient#688"
-    },
-    {
-     "id": "grant-validation-english",
-     "card": "an Approve that is off says why with a bundle key (CSD/5 L5)",
-     "code": "BudgetApprovalSeam.validateGrant's reasons are English literals (\"Enter an amount like 25.00\", \"Amount must be greater than zero\"), drawn as txt_budget_validation_error",
-     "issue": "CIRISClient#710"
+     "code": "grantBudget sends the grant and, at its answer, a PATCH of the ticket to pending: a second call sent at an answer (CSD/5 L12, resend_at_answer). When the PATCH fails the grant stands and the work does not start, and the page says that (mobile.wa_budget_start_not_confirmed)",
+     "issue": "CIRISClient#735"
     }
    ],
    "flows": [],
@@ -4495,122 +3485,14 @@
    },
    "cases": {
     "total": 14,
-    "tested": 0
+    "tested": 14
    },
    "gaps": [
     {
-     "id": "rows-kept-under-a-reread",
-     "card": "while the list's read is out the list is loading and no row, count or page arrow of an earlier answer is drawn (CSD/5 L3); each visit starts with nothing read",
-     "code": "the progress bar is drawn over the rows the view model already holds while a read is out (a refresh, a filter, a search, a page), with the count line and the arrows of the last answer; the view model is the app's (CIRISApp.kt, viewModel { UsersViewModel(apiClient) }), so a second visit draws the last visit's rows until its first read lands; with no rows held, users_list is drawn empty beside users_loading, because the empty branch is taken only when nothing is loading",
-     "issue": "CIRISClient#710"
-    },
-    {
-     "id": "rows-kept-after-a-failed-read",
-     "card": "a list read that failed is the error state and draws no row and no empty sentence (CSD/5 L3)",
-     "code": "fetchUsers keeps the last rows and the last page counts when the call throws, so the error card is drawn over rows from an earlier answer, and over the empty sentence when there were none",
-     "issue": "CIRISClient#710"
-    },
-    {
-     "id": "stats-drawn-without-answer",
-     "card": "the count line is drawn only from an answer that listed accounts (stat_users_total, txt_users_page_position; CSD/5 L4)",
-     "code": "the count line is drawn while pagination.totalItems > 0, and the view model keeps the last answer's pagination through a read in flight and a failed one",
-     "issue": "CIRISClient#710"
-    },
-    {
-     "id": "error-drawn-as-exception-text",
-     "card": "the error state draws mobile.state_read_failed and mobile.state_read_failed_body, in the person's language",
-     "code": "the error card draws the view model's English sentence with the exception in it (Failed to load users: API error: HTTP 503), and the same card carries a failed read of one account (Failed to load user: ...)",
-     "issue": "CIRISClient#710"
-    },
-    {
-     "id": "refusals-drawn-as-failed",
-     "card": "the AI assistant's no is the refused state of the list and of the sheet: the owner's stop (423, detail.kind stopped_by_owner) with notice.stop.text, an account without users.read (403) and the rate limiter (429, error rate_limit_exceeded) each with its own sentence; a bare 404 on the list is not_on_this_node (mobile.state_not_on_this_node), and a 404 for one account is gone",
-     "code": "the client keeps status, reason id and body of the answer now (AnsweredError), but the view model makes an English sentence of its message (\"Failed to load users: API error: HTTP 403\", \"Failed to load user: ...\"), so each is drawn as the error card",
-     "issue": "CIRISClient#699"
-    },
-    {
-     "id": "detail-drawn-only-when-found",
-     "card": "a press of a row opens the sheet at once, loading while the account is read; a refusal, a 404 or a failure is drawn in the sheet",
-     "code": "the sheet is drawn only once getUser answered 200 (state.selectedUser); while the read is out nothing changes, so the sheet's own spinner is never drawn, and a refusal, a 404 or a failure sets the page's error card (\"Failed to load user: ...\") over the list and opens no sheet. The two reads share one error: a row's press clears the list's error card when its read starts (selectUser sets error = null), so a failed list read drawn over kept rows stops saying so",
-     "issue": "CIRISClient#710"
-    },
-    {
-     "id": "empty-sentence-wrong-key",
-     "card": "an empty answer says No users match your filters (mobile.users_no_filters) when a filter or a search was asked, and No users found (mobile.users_no_users) when none was",
-     "code": "the screen draws the top-level keys users_no_filters and users_no_users, whose English is \"No Filters\" and \"No Users Found\": a filtered list that matched nothing reads as if no filter were set",
-     "issue": "CIRISClient#710"
-    },
-    {
-     "id": "wa-role-chip-drops-role",
-     "card": "the WA-role chip names the role (mobile.users_wa_role, \"WA:{role}\")",
-     "code": "the chip draws the top-level key users_wa_role with a role parameter it has no place for (\"WA Role\"), so every WA chip reads WA ROLE and the role is never drawn on the row",
-     "issue": "CIRISClient#710"
-    },
-    {
-     "id": "labels-made-by-replace",
-     "card": "each line of the sheet has its own label from the bundle (the WA role, the WA id)",
-     "code": "the WA role's and the WA id's labels are made by replacing words in the API role's English label (.replace(\"API\", \"WA\"), .replace(\"API Role\", \"WA ID\")); in every language whose label does not hold \"API Role\" (es, fr, ja, ...) the WA id is labelled as the API role",
-     "issue": "CIRISClient#710"
-    },
-    {
-     "id": "words-built-in-code",
-     "card": "every word the screen draws is in the person's language, from the bundle",
-     "code": "the sign-in filter's labels are made in code from the wire values (Password, Oauth, Api key), the API-role filter's labels and every chip are the wire values upper-cased, the page arrows' line is \"1 / 3\" built in code, and the bundle's top-level users_* keys are used where mobile.users_* exist",
-     "issue": "CIRISClient#710"
-    },
-    {
-     "id": "observer-drawn-as-a-role",
-     "card": "the absence of a role is drawn as an absence: an account whose API role is OBSERVER has no role chip, and OBSERVER is not offered as a filter (CC 4.1.3: observation is the zero state, not a grant; section 6)",
-     "code": "every row draws its API role as a chip, OBSERVER included, and the filter offers every APIRole value",
-     "issue": "CIRISClient#710"
-    },
-    {
-     "id": "email-on-the-row",
-     "card": "the email is drawn in the detail sheet only (CC 2.1: a roster is producer- and self-queryable, and a searchable list of every account's email is the disclosure `listed` gates; section 6)",
-     "code": "UserListItem draws oauth_email under the name on every row",
-     "issue": "CIRISClient#710"
-    },
-    {
-     "id": "edit-keeps-results",
-     "card": "editing the search text lets go of the list, which answered another text (L11); a filter asks over the text in the box",
-     "code": "typing changes only the box (searchQuery); the last answer stays drawn under the edited text, and a filter picked before the search is asked asks over the last searched text (state.filter.search), not the box",
-     "issue": "CIRISClient#710"
-    },
-    {
-     "id": "filters-outlive-visit",
-     "card": "each visit starts with no filter and no search, and asks over that",
-     "code": "the filter and the search are the view model's, which is the app's, and refresh() keeps them: a second visit asks over the last visit's filters and search. The search box starts from the last searched text (UsersScreen's searchQuery is remembered from state.filter.search), but the filter row is closed, so the list is filtered by something not drawn (L12 in spirit), and only the filter button's tint says so",
-     "issue": "CIRISClient#701"
-    },
-    {
-     "id": "paging-off-no-reason",
-     "card": "Refresh off while the list is read says why (mobile.common_loading); a page arrow off at its end draws the page line (mobile.users_page_count)",
-     "code": "Refresh and the page arrows are disabled with no words: an IconButton's enabled = false and nothing else",
-     "issue": "CIRISClient#710"
-    },
-    {
-     "id": "older-answer-drawn",
-     "card": "a filter, a search, a page or Refresh asks the list again, and an answer to the question before it is not drawn (L11)",
-     "code": "fetchUsers launches a new read for every ask and neither cancels nor checks the one before it, so two reads can be out at once (a filter picked while the list is read, or two filters in a row) and whichever lands last is drawn, with its own page counts, under the filter chips of the newer question",
-     "issue": "CIRISClient#710"
-    },
-    {
-     "id": "back-never-drawn",
-     "card": "the screen draws no back of its own: inside the shell the shell's arrow leaves",
-     "code": "UsersScreen passes btn_users_back as ScreenTopBar's navigationIcon, which ScreenTopBar drops inside the shell, and every signed-in screen is inside it",
-     "issue": "CIRISClient#734"
-    },
-    {
      "id": "listed-without-an-assistant",
      "card": "the row is listed only where an AI assistant is attached (CSD-149 section 2.11, rule 3): every route this card calls is the AI assistant's",
-     "code": "ShellEntry.MORE_DEVICE names no agent-only card, so nav_epistemic_users is listed on a device with no AI assistant, and the screen opens there onto a bare 404 drawn as the error card",
+     "code": "ShellEntry.MORE_DEVICE names no agent-only card, so nav_epistemic_users is listed on a device with no AI assistant, and the screen opens there onto a bare 404, which it says is not on this device",
      "issue": "CIRISClient#710"
-    },
-    {
-     "id": "parts-untagged",
-     "card": "the count is stat_users_total and txt_users_page_position; a row is row_users_user.<id> with chip_users_user_auth_type, chip_users_user_api_role, chip_users_user_wa_role and chip_users_user_active, and its press btn_users_open.<id>; the filters are opt_users_api_role_filter, opt_users_auth_type_filter and opt_users_status_filter; the sheet is card_users_details with state_users_detail and its txt_users_detail_* lines, and its close btn_users_details_close",
-     "code": "a row and the filters carry the older item_user_*, chip_api_role_*, chip_auth_type_* and chip_status_* tags, which do not name the surface",
-     "issue": "CIRISClient#702"
     }
    ],
    "flows": [],
@@ -4636,27 +3518,9 @@
    },
    "cases": {
     "total": 2,
-    "tested": 0
+    "tested": 2
    },
    "gaps": [
-    {
-     "id": "provenance-not-the-token",
-     "card": "the chip draws the token the assistant sent in the answer's metadata.scope (both, or local_fallback when the lens did not answer), and is drawn only under one of those two answers",
-     "code": "the chip keys on whether the client holds any local score (hasLocal): LOCAL + FLEET whenever it does, which includes the lens fallback (where the composite and the five factors are the one local scalar) and a failed read (where the local score is the client's own blend, or 0), and FLEET ONLY whenever it does not. The chip is drawn in every state, node mode included, where no reading is asked and it still says FLEET. CapacityApiResponse does not parse the envelope's metadata at all (success, data and message only)",
-     "issue": "CIRISClient#709"
-    },
-    {
-     "id": "local-is-the-clients-blend",
-     "card": "Local is the assistant's own score as its answer gives it (local_score, sent with every 200), and nothing else",
-     "code": "recomputeLocalScore writes the client's own blend (60/40 of the share of services online and of whether an LLM key or the CIRIS proxy is set, computeLocalScore) over the answer's local_score on every status poll and every LLM-config read that changes it, so the Local figure is mostly this device's reckoning of the assistant's service health, not the assistant's answer; when either input is unknown the blend is null and the Local line goes",
-     "issue": "CIRISClient#709"
-    },
-    {
-     "id": "local-after-failure",
-     "card": "a read that got no answer, or a refusal, holds no local score: the figure is an em dash (CSD/5 L3, L4)",
-     "code": "refreshCapacity's failure branch, which a 401 also takes, keeps the client's blend as the local score, or 0 when no blend is held, and the hero draws Local: 0.00 · Fleet: —",
-     "issue": "CIRISClient#709"
-    },
     {
      "id": "poll-keeps-answer",
      "card": "the 15 min read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the chip goes and the figure is an em dash on every timed read",
@@ -5336,99 +4200,14 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 754,
+    "states": 1462,
     "parts": 0
    },
    "cases": {
-    "total": 14,
-    "tested": 3
+    "total": 16,
+    "tested": 16
    },
-   "gaps": [
-    {
-     "id": "revoke-confirmed",
-     "card": "withdrawing the grant is a way out: one step with no confirm, the way back offered after it (CC 4.5.13; transitions.json consent:{kind} withdraw, confirm false). The node signs it as the person and it destroys no copy the person holds",
-     "code": "Revoke opens the consent_revoke ConfirmSheet first (three facts, two buttons), and revokeAToB is sent only from its confirm",
-     "issue": "CIRISClient#727"
-    },
-    {
-     "id": "setup-unconfirmed",
-     "card": "setting up peering puts a consent:replication grant at the federation, which widens, so it is sent only from a ConfirmSheet (the attest cell is confirm true at a scope other than the surface's)",
-     "code": "Set up peering sends both grants straight from the button",
-     "issue": "CIRISClient#727"
-    },
-    {
-     "id": "nodes-idle-loading-drawn-as-empty",
-     "card": "before the owned nodes are asked for the block is idle, and while the read is in flight it is loading; the \"add two nodes\" sentence is only for an answered list that holds no second node (CSD/5 L3)",
-     "code": "the screen draws mobile.manage_consent_need_two_nodes whenever nodeA or nodeB is null, which is true before the first read answers and during it",
-     "issue": "CIRISClient#727"
-    },
-    {
-     "id": "nodes-failure-drawn-as-empty",
-     "card": "a failed read of the owned nodes is the error state, and it is not a report that the person owns fewer than two",
-     "code": "loadNodes turns a failed owned-nodes read into owned = null, builds node A anyway and builds node B from the nullable owned, so the screen says to add two nodes",
-     "issue": "CIRISClient#727"
-    },
-    {
-     "id": "reread-keeps-the-last-answer",
-     "card": "a re-read of the owned nodes (after a revoke) drops the old answer and draws loading until the node answers (L3)",
-     "code": "loadNodes keeps nodeA and nodeB while it re-reads, and replaces them when the answer lands",
-     "issue": "CIRISClient#727"
-    },
-    {
-     "id": "no-refresh",
-     "card": "a failed or stale read of the owned nodes can be asked again from the screen (btn_manage_consent_refresh)",
-     "code": "nothing on the screen asks again: the nodes are read when the screen first loads and when a session starts, so after a failed read the person leaves and returns",
-     "issue": "CIRISClient#727"
-    },
-    {
-     "id": "revoke-outcome-inside-the-pair",
-     "card": "what the node said about a withdrawal (withdrawn, still active, refused) is drawn from the answer alone, so it survives a failed re-read of the pair",
-     "code": "RevokeStatus is drawn inside the branch that needs both nodes, so it goes with them",
-     "issue": "CIRISClient#727"
-    },
-    {
-     "id": "setup-disabled-reason",
-     "card": "a disabled Set up peering says why (a set-up is running); the bundle has no such sentence, mobile.manage_consent_in_progress is an ellipsis, so the act names mobile.state_loading for now",
-     "code": "while a set-up runs the button is disabled and shows only a spinner",
-     "issue": "CIRISClient#727"
-    },
-    {
-     "id": "revoke-disabled-reason-by-cause",
-     "card": "a disabled Revoke says why, by cause: no grant is named, or a set-up or revoke is running",
-     "code": "a missing grant draws a note under the buttons; while running the button shows only a spinner and says nothing",
-     "issue": "CIRISClient#727"
-    },
-    {
-     "id": "english-literals",
-     "card": "every sentence the screen draws is in the bundle: the set-up failure line and a failed revoke's reason",
-     "code": "the set-up failure is the English literal \"Peering failed: ...\" drawn in bar_consent_error, and a revoke the node refused with no reason id (a 4xx other than a 404) draws the node's raw detail",
-     "issue": "CIRISClient#727"
-    },
-    {
-     "id": "node-b-named-by-key",
-     "card": "node B is named by its label when the node sends one (the owned-nodes answer carries `label`), not by its full key id",
-     "code": "node B is NodeProfile(name = on.keyId), the whole key id",
-     "issue": "CIRISClient#727"
-    },
-    {
-     "id": "answered-prefixes-not-drawn",
-     "card": "a grant narrower than asked is shown as narrower: the node echoes the prefixes that landed (attestation_prefixes) and the screen draws them",
-     "code": "the screen sends trace:, capacity: and self:delegates_to: A to B and health: B to A, reads only grant_attestation_id, and draws every grant the same",
-     "issue": "CIRISClient#727"
-    },
-    {
-     "id": "set-up-that-sent-nothing",
-     "card": "a set-up that ended before its first grant was sent says that nothing was sent; that the node may have written the grant is said only of a direction whose POST went out (section 2.1)",
-     "code": "when a key record can't be read, before either POST, the screen draws the sentence of a POST with no answer, mobile.manage_consent_msg_no_answer: The node may have written the grant",
-     "issue": "CIRISClient#727"
-    },
-    {
-     "id": "set-up-the-server-no-longer-does",
-     "card": "on a server that does not link two devices this way, Set up is not offered, and the page says what to do instead (section 2.1)",
-     "code": "Set up is offered on every server. From 0.6 on POST /v1/federation/peering always answers 501 federation.peering_not_in_0_6, whose sentence the bundle has; the press does not get that far, because the other device is built without an address (baseUrl = \"\") and the first read of its key record fails",
-     "issue": "CIRISClient#727"
-    }
-   ],
+   "gaps": [],
    "flows": [
     {
      "name": "csd_053_manage_consent",
@@ -5453,12 +4232,12 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 123201,
+    "states": 388741,
     "parts": 0
    },
    "cases": {
     "total": 38,
-    "tested": 0
+    "tested": 7
    },
    "gaps": [
     {
@@ -5466,66 +4245,6 @@
      "card": "a change of the person's own stream is one step: it signs no row (the AI assistant keeps it unsigned, CIRISServer#423) and has a way back, another change, so L6 refuses a confirm in front of it (rowless_undoable_confirmed). Leaving PARTNERED, whose way back needs the AI assistant's acceptance, is open (section 2.1, the draft fence)",
      "code": "btn_stream_temporary and btn_stream_anonymous open a three-fact ConfirmSheet (tagPrefix \"stream\") before every change, from any stream, and changeStream is sent only from its confirm",
      "issue": "CIRISClient#728"
-    },
-    {
-     "id": "leave-partnered-claims-decay",
-     "card": "what a stream change does is said as the AI assistant does it: off PARTNERED the partnership ends and the stream becomes the one picked, and being partnered again needs a new request it accepts. A change starts no decay: the decay protocol is POST /v1/consent/revoke's (routes/consent.py:286-306, service.py:514-542), which this screen does not call",
-     "code": "stream_fact_2 for leaving PARTNERED (mobile.consent_stream_leave_partnered) says the AI assistant severs your identity at once and lets what it learned fade over 90 days, and the comment above the sheet cites the revoke route's docstring for it (ConsentScreen.kt:252-256); a POST /v1/consent/grant does neither. The gloss under the options' revocation line (partnership_queue.revocable_not_undoable) says the same of ending a partnership, and the only ending this screen offers is a stream change",
-     "issue": "CIRISClient#687"
-    },
-    {
-     "id": "partnership-request-without-categories",
-     "card": "a partnership request is one the AI assistant can take: CIRISAgent refuses PARTNERED with no categories (services/governance/consent/service.py:315-316, a 400 from routes/consent.py:279-283). Which categories the request names, and whether the person picks them, is open (the project owner, as the card owner); GET /v1/partnership/options names the three it always covers",
-     "code": "requestPartnership sends stream PARTNERED with categories = emptyList(), so every request this screen files is refused at v3.0.13, and the refusal is drawn nowhere (gap write-outcomes-not-drawn)",
-     "issue": "CIRISClient#629"
-    },
-    {
-     "id": "write-outcomes-not-drawn",
-     "card": "what the AI assistant said to a stream change or a partnership request is drawn under the streams: a refusal (txt_consent_write_refused) or no answer (txt_consent_write_failed)",
-     "code": "changeStream and requestPartnership put a refusal and a failure alike into the view model's error and a success into successMessage; CIRISApp only logs the error and never reads successMessage, so nothing is drawn for either, and a refused request looks like a press that did nothing. Both strings are English built in code (\"Failed to change consent stream: ...\", \"Consent stream changed to ...\")",
-     "issue": "CIRISClient#687"
-    },
-    {
-     "id": "failed-write-not-reread",
-     "card": "a stream change or a partnership request that got no answer reads the record again, since it may have landed (CSD5 L3, on_fail)",
-     "code": "changeStream and requestPartnership, on an exception, set the view model's error and read nothing again, so the record drawn is the one from before the press",
-     "issue": "CIRISClient#727"
-    },
-    {
-     "id": "partnership-answer-consumed",
-     "card": "the AI assistant's answer to the person's partnership request is drawn: GET /v1/consent/partnership/status says rejected or deferred once and then forgets it (partnership.py:164-187), so the read that hears it must draw it",
-     "code": "readRecordFromApi asks partnership/status on every load and keeps only whether it said pending, so a load that hears rejected or deferred drops it and the next answer is none; only the 5 s poll reads the outcome, and puts it in error or successMessage, which nothing draws (gap write-outcomes-not-drawn)",
-     "issue": "CIRISClient#727"
-    },
-    {
-     "id": "side-reads-fail-as-absent",
-     "card": "the partnership status, the impact report and the audit trail are each drawn only when their route answered, and a refusal or failure of one is not drawn as its absence (CSD5 L3): no pending line must not stand for \"could not ask\"",
-     "code": "readRecordFromApi catches each of the three into null or an empty list, so a refused or failed partnership status draws as no request pending, a failed impact read as no impact card and a failed audit read as no history",
-     "issue": "CIRISClient#727"
-    },
-    {
-     "id": "reread-keeps-the-last-answer",
-     "card": "a read asked again drops its old answer, and the block is loading until the AI assistant answers (CSD5 L3): after a refresh, a stream change or the poll, the record and everything drawn from it go",
-     "code": "consent_loading is drawn only while no record and no failure is held: a re-read keeps the last record, its stream cards, the impact card, the history and the partnership section drawn until the answer lands, and loadPartnershipQueue keeps the last options answer while the queue is read again",
-     "issue": "CIRISClient#727"
-    },
-    {
-     "id": "answer-outlives-visit",
-     "card": "each time the screen opens it has asked nothing yet, and draws no record and no failure until the read of this visit answers",
-     "code": "the view model is the app's and leaving the screen only stops the poll (stopPolling): opening the screen again draws the last visit's record, or its failure, until the first read of this visit lands. A session that ends does reset it (resetSession)",
-     "issue": "CIRISClient#701"
-    },
-    {
-     "id": "status-drawn-without-record",
-     "card": "the status card (card_consent_status) is drawn for a record; with none the true empty says so (consent_none) and nothing claims a stream",
-     "code": "CurrentConsentBanner is drawn for every answered read and says \"NONE Mode\" when there is no record, an English literal built in code, as is \" Mode\" after every stream",
-     "issue": "CIRISClient#727"
-    },
-    {
-     "id": "words-built-in-code",
-     "card": "every word the screen draws is in the person's language, from the bundle",
-     "code": "each stream card's three benefits are English written in the view model (\"No tracking\", \"Auto-forget in 14 days\", ...), an audit row's streams are joined with \"->\", and the poll's success line is English (\"Partnership approved! ...\")",
-     "issue": "CIRISClient#727"
     }
    ],
    "flows": [
@@ -5669,99 +4388,14 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 2581,
+    "states": 10711,
     "parts": 0
    },
    "cases": {
     "total": 24,
-    "tested": 0
+    "tested": 21
    },
-   "gaps": [
-    {
-     "id": "not-here-decided-by-mode",
-     "card": "the not-on-this-device block (billing_not_on_this_node) is the answer of a device with no AI assistant: the balance read answered with a bare 404",
-     "code": "getCredits raises RouteNotOnThisHost from the probed mode before asking (nodeSkip), so a device the probe calls a bare node never sends the read, and a 404 on a device the probe calls an AI assistant is drawn as a read that failed",
-     "issue": "CIRISClient#679"
-    },
-    {
-     "id": "minus-one-is-sign-in",
-     "card": "a read with no answer is the error block (mobile.state_read_failed), a no from the AI assistant is the refused block with its own sentence, and `unlimited` draws the plan and no number",
-     "code": "each of them sets the balance to -1, which the balance card draws as mobile.login_signin_provider with the provider cut out (\"Sign in with \"); the failure itself is only a transient snackbar. The error block (billing_error) is never drawn. The lapsed billing credential (401 after the retry) sets nothing, so the balance last drawn stays under the credits banner as if it were this answer",
-     "issue": "CIRISClient#679"
-    },
-    {
-     "id": "balance-summed",
-     "card": "the balance is the paid credits as the AI assistant sent them (credits_remaining); the free uses are a line of their own, and the plan is named",
-     "code": "loadBalance adds credits_remaining, free_uses_remaining and daily_free_uses_remaining into one number, drawn as \"N credits\" (English, built in code), with no free-use line and no plan",
-     "issue": "CIRISClient#679"
-    },
-    {
-     "id": "refusals-drawn-as-failed",
-     "card": "the AI assistant's no is the balance block's refused state, each with its own sentence: the outage (503, detail.error billing_unavailable: the balance is unchanged), the owner's stop (423, detail.kind stopped_by_owner), the rate limiter (429, error rate_limit_exceeded)",
-     "code": "the client keeps status, body and reason of the answer now (AnsweredError), but the view model makes an English sentence of its message, so each is drawn as a read that failed: the balance card's \"Sign in with \" and a snackbar \"Failed to load balance: API error: HTTP 503\" (or 423, or 429)",
-     "issue": "CIRISClient#679"
-    },
-    {
-     "id": "any-401-is-billing",
-     "card": "only a 401 whose detail.error is billing_auth_expired is the billing credential (the credits banner); a 401 for the SESSION (detail \"Invalid session token\" and the like) is the refused block, and the session's own door is the session banner",
-     "code": "isAuthFailure takes any message with \"401\" in it for the billing credential, so a session the AI assistant refused is answered with a billing renewal, a second ask and the credits banner",
-     "issue": "CIRISClient#679"
-    },
-    {
-     "id": "loading-not-drawn",
-     "card": "each time the screen opens it has asked nothing yet, and while the balance read is out the block is loading and nothing of an earlier answer is drawn as the answer (CSD/5 L3)",
-     "code": "the view model is the app's (CIRISApp.kt, viewModel { BillingViewModel(...) }), so the last visit's balance is drawn until this visit's read lands; while a read is out only Refresh turns into a small untagged spinner, and the loading tag (billing_loading) is drawn only while the package list is empty",
-     "issue": "CIRISClient#679"
-    },
-    {
-     "id": "packages-not-the-stores",
-     "card": "the packages and their prices are what the platform store sells (Google Play's product query, the App Store's product list), \"No products available\" when it lists none, and no packages at all on a platform with no store (desktop, web; section 5)",
-     "code": "the list is DEFAULT_PRODUCTS, three packages with US-dollar prices and English descriptions compiled into the view model, replaced only by an empty list on a bare node; the Play list BillingManager queries (androidApp) and the StoreKit list (iosApp) are never joined to it, and on desktop the packages are drawn and a press answers \"In-app purchases not available on this platform\"",
-     "issue": "CIRISClient#679"
-    },
-    {
-     "id": "unlimited-offers-buy",
-     "card": "where no credit provider is configured (plan unlimited) nothing is billed, and the screen offers nothing to buy",
-     "code": "the packages and their Buy buttons are drawn, and a press answers with an English snackbar, \"You have unlimited credits (BYOK mode)\"",
-     "issue": "CIRISClient#679"
-    },
-    {
-     "id": "purchase-outcome-not-said",
-     "card": "a purchase the store or the redeem refused, and one whose redeem got no answer, are each a line on the page that says which (txt_billing_purchase_outcome): the store's no (nothing charged) and the redeem's no (charged, not credited) are told apart, and the one with no answer asks the balance again",
-     "code": "every purchase error is a transient snackbar of English built in code (\"Purchase failed: ...\", \"Verification failed: ...\"), with the store's no, the redeem's no and no answer told apart by nothing, so a payment taken and not credited reads \"Purchase failed\"; no failure asks the balance again; the success message is set and never drawn; a press while a purchase is out is ignored with nothing drawn, and on Android a purchase the store holds as pending sends no result, so every later Buy is ignored until it clears; on iOS a pending purchase is drawn as \"Purchase failed: Purchase pending approval\"; before the store opens, a press with no valid token answers \"Please sign in to make purchases\"",
-     "issue": "CIRISClient#679"
-    },
-    {
-     "id": "ios-paid-purchase-not-redeemed-again",
-     "card": "a purchase the store has taken and whose redeem was refused or got no answer is redeemed again, so money taken is not left without its credits (Android does it when the app resumes, BillingManager.processPendingPurchases from MainActivity.onResume)",
-     "code": "on iOS a transaction whose redeem failed (success false, a 401, a 5xx, no answer) is left unfinished (StoreKitManager.purchase finishes only on success), and the Transaction.updates listener, which StoreKit hands unfinished and later-approved (Ask to Buy) transactions on a later launch, only records the product id; nothing iterates Transaction.unfinished. So nothing in this app redeems it again, on this or a later launch: the payment is taken and, unless the first redeem landed unanswered, the credits are not added. Whether the billing service credits it from Apple's own server notifications is not visible from this repo",
-     "issue": "CIRISClient#629"
-    },
-    {
-     "id": "row-tap-buys",
-     "card": "Buy is the one control that opens the store's sheet; a package's row is shown, not pressed",
-     "code": "the whole ProductCard is clickable and its tap does what Buy does",
-     "issue": "CIRISClient#679"
-    },
-    {
-     "id": "renew-words-and-outcome",
-     "card": "while a renewal is out the banner says what this device is waiting for, on its platform; a renewal that did not renew is a line on the page (txt_billing_renew_outcome)",
-     "code": "the waiting line is auth.browser_signin.waiting (\"Finish signing in with Google in your browser\") on every platform, though on Android and iOS the renewal is the native picker and on iOS it is Apple's; how a renewal failed is a transient snackbar, and a cancelled sign-in draws nothing",
-     "issue": "CIRISClient#679"
-    },
-    {
-     "id": "parts-untagged",
-     "card": "the balance block is state_billing_account and its value is its state; the free uses are stat_billing_free_uses, the plan txt_billing_plan, the package list state_billing_packages with a row row_billing_package.<id>; the outcome lines are txt_billing_purchase_outcome and txt_billing_renew_outcome; the banners' sentences are txt_billing_session_expired, txt_billing_stale_line and txt_billing_waiting",
-     "code": "the free uses, the plan and the two outcome lines have no tag, because nothing draws them (gaps balance-summed, purchase-outcome-not-said, renew-words-and-outcome); a package's row is tagged item_product_<id>",
-     "issue": "CIRISClient#679"
-    },
-    {
-     "id": "ios-purchase-names-no-account",
-     "card": "a purchase redeemed later is credited to the account that bought it",
-     "code": "StoreKitManager.purchase gives StoreKit no appAccountToken, so a transaction left unfinished says nothing about who bought it, and a later redeem would credit whoever is signed in then",
-     "issue": "CIRISClient#679"
-    }
-   ],
+   "gaps": [],
    "flows": [
     {
      "name": "csd_056_billing_without_google",
@@ -6413,7 +5047,7 @@
    },
    "cases": {
     "total": 14,
-    "tested": 0
+    "tested": 14
    },
    "gaps": [
     {
@@ -6421,96 +5055,6 @@
      "card": "CSD-149 section 2.7 places the record once, under More, as one list with the circle filter: the person narrows it to one circle",
      "code": "the screen reads no circle and offers no circle to pick: AuditFilter holds severity, outcome, actor, eventType, limit and offset, and getAuditEntries sends no cohort, because no route takes one (CIRISAgent v3.0.13 routes/audit.py:862-881) and a node serves no record feed at all",
      "issue": "CIRISAgent#1205"
-    },
-    {
-     "id": "rows-kept-under-a-reread",
-     "card": "while the first page's read is out the list block is loading and no row is drawn (CSD/5 L3); each visit starts with nothing read",
-     "code": "updateFilter and refresh keep the rows already held while the new read is out, drawn under the new filter with a small spinner under them; the view model is the app's (CIRISApp.kt:1726-1728), so a second visit draws the last visit's rows before anything is asked",
-     "issue": "CIRISClient#726"
-    },
-    {
-     "id": "rows-kept-after-a-failed-read",
-     "card": "a first page that failed is the error state and draws no row (CSD/5 L3)",
-     "code": "fetchAuditEntries keeps the rows held when the call throws, so the error block is drawn above rows from an earlier answer, and a filter whose read failed leaves the rows of the last one, with Load More",
-     "issue": "CIRISClient#726"
-    },
-    {
-     "id": "drawn-before-the-first-read",
-     "card": "the stats bar is drawn once a page is listed (CSD/5 L4), and empty only after the AI assistant answered and listed nothing",
-     "code": "the stats bar is drawn whenever no read has failed, so \"Showing 0 entries\" is drawn before the first answer and over the spinner; and the initial state (no rows, not loading, no failure) draws the empty block for the frame before startPolling runs",
-     "issue": "CIRISClient#726"
-    },
-    {
-     "id": "stale-answer-lands",
-     "card": "an answer to an older question is never drawn: a pick, Clear or Refresh lets go of the read that was out, the next page included (CSD/5 L11)",
-     "code": "fetchAuditEntries launches a new read for each change and cancels none, so the answer for an earlier filter can land after the one for the filter now picked and be drawn under it, and a next page that was out when the filter changed is added under the new filter's rows",
-     "issue": "CIRISClient#726"
-    },
-    {
-     "id": "revisit-reads-from-offset",
-     "card": "each visit asks the first page",
-     "code": "startPolling asks with the filter it holds, offset included, and stopPolling resets nothing but its start flag: after Load More, leaving and coming back reads from the last page's offset and draws only those rows, with a count of them against the whole total",
-     "issue": "CIRISClient#701"
-    },
-    {
-     "id": "filters-kept-across-visits",
-     "card": "each visit starts with the filters at All and the page size at 100",
-     "code": "the filter lives in the app's view model while the filter panel (showFilters) starts closed, so a second visit lists the last filter's entries with nothing on screen saying a filter is applied",
-     "issue": "CIRISClient#701"
-    },
-    {
-     "id": "empty-blames-the-filters",
-     "card": "an empty answer says that nothing has happened here yet, and not that the reader should adjust filters (section 2.1, csd:states)",
-     "code": "the empty block draws \"No audit entries found\" and \"Try adjusting the filters\" (audit_try_filters) on every empty answer, a filter applied or not",
-     "issue": "CIRISClient#726"
-    },
-    {
-     "id": "refresh-off-without-reason",
-     "card": "Refresh is off while a read is out, and says why (mobile.state_loading)",
-     "code": "the refresh IconButton is disabled while isLoading and draws no reason",
-     "issue": "CIRISClient#700"
-    },
-    {
-     "id": "chain-shown-without-verification",
-     "card": "the hash chain is drawn with its verification, or not drawn (section 2, section 5 acceptance 2)",
-     "code": "an open row draws the first 24 characters of hash_chain under \"Hash Chain\" whether or not an Integrity line is drawn beside it: when the entry's integrity_valid is true and the answer does not carry integrity_checked: true, auditIntegrity reads it as UNSAID and no Integrity line is drawn, so the chain line stands with no verdict (against CIRISAgent v3.0.13, which sends no integrity_checked, every chained row whose integrity_valid is true); and POST /v1/audit/verify/{entry_id} is not called",
-     "issue": "CIRISClient#726"
-    },
-    {
-     "id": "next-page-failure-drawn-as-page-failure",
-     "card": "the next page has its own block under the rows (state_audit_next_page): loading while it is out, then error, refused or not_on_this_node, the rows held staying drawn",
-     "code": "loadMore shares fetchAuditEntries' failure: a next page that fails sets the page's readFailure, so the whole page's error block is drawn above the rows held and the stats bar is hidden",
-     "issue": "CIRISClient#726"
-    },
-    {
-     "id": "row-tag-not-unique",
-     "card": "each row is keyed by its entry's id, so two rows never share a tag (CSD/5 L1)",
-     "code": "a next page's rows are added as they come, so an entry a later page repeats (section 7) is drawn twice under one tag, and a press opens both",
-     "issue": "CIRISClient#702"
-    },
-    {
-     "id": "words-built-in-code",
-     "card": "every word the screen draws is in the person's language, from the bundle",
-     "code": "the total is \"of N total\", English built in code; the open row's label \"Storage\" is a literal; the row's summary is prefixed \"Questions:\", \"Tool:\" or \"Deferred:\" in English (AuditEntryData.summaryLine); the context block's labels are English (formatContextJson); the outcome badge draws the wire word (success, failure, unknown); and the filter toggle's \"Hide Filters\" is two bundle words joined in English order",
-     "issue": "CIRISClient#726"
-    },
-    {
-     "id": "time-drawn-as-sent",
-     "card": "a row's time is drawn in the person's own time and language (\"4 Sep, 11:02\", csd:shows)",
-     "code": "formattedDate and formattedTime cut the ISO string the AI assistant sent at the T and the dot: the date is drawn as 2026-09-04 and the time as 11:02:19 on the AI assistant's UTC clock (timestamp.isoformat(), routes/audit.py:69-71), not this device's, with nothing saying so",
-     "issue": "CIRISClient#726"
-    },
-    {
-     "id": "back-never-drawn",
-     "card": "the screen draws no back arrow of its own; the shell's arrow leaves it",
-     "code": "AuditScreen passes a back IconButton tagged btn_audit_back as navigationIcon, which ScreenTopBar drops inside the shell, and the shell wraps this screen: the button is never drawn",
-     "issue": "CIRISClient#734"
-    },
-    {
-     "id": "failed-next-page-is-skipped",
-     "card": "the next page is the one after the rows drawn: one that failed is the one Load More asks again",
-     "code": "loadMore moves the filter's offset on before the read, and nothing takes it back when the read fails, so the next press asks the page after it and up to 100 entries are missing between the rows with no word",
-     "issue": "CIRISClient#726"
     }
    ],
    "flows": [],

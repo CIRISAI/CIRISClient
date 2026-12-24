@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **104 cards, 940 gaps** today.
+ahead of, or behind, its code: **100 cards, 698 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -32,7 +32,7 @@ reads is not stored (`FSD/CSD5.md` §7.4), and `check_csd5.py` prints both count
 **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**86 of 107 cards are modelled**, with **1902 cases, 520 covered**.
+**86 of 107 cards are modelled**, with **1926 cases, 771 covered**.
 
 `draft` in the CSD/5 column is a whole-card draft: the card's screen is not built, so the gate
 cannot read it (the gate's tie to the code is the tags the Kotlin draws), and its three blocks
@@ -42,43 +42,43 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 
 | CSD | Card | Stage | CSD/5 | States | Cases | Covered | Code gaps | Flow |
 |---|---|---|---|---|---|---|---|---|
-| [CSD-002](CSD-002-environment-card.md) | Environment graph (what this circle has, wants and can lend) | `building` | yes | 3,708 | 14 | 0 | **20** | none yet |
+| [CSD-002](CSD-002-environment-card.md) | Environment graph (what this circle has, wants and can lend) | `building` | yes | 356,736 | 19 | 19 | **1** | none yet |
 | [CSD-003](CSD-003-constitutional-card.md) | Constitutional card — is the halt authority armed, and who holds it | `building` | yes | 1,401 | 14 | 0 | **3** | none yet |
-| [CSD-004](CSD-004-capacity-attestations.md) | Federation capacity attestations (Health & Reputation) | `building` | yes | 8 | 2 | 0 | **10** | none yet |
+| [CSD-004](CSD-004-capacity-attestations.md) | Federation capacity attestations (Health & Reputation) | `building` | yes | 8 | 2 | 2 | **1** | none yet |
 | [CSD-005](CSD-005-people.md) | People (the Contacts surface, rebuilt on the primitives) | `testable` | yes | 1,263,440 | 38 | 27 | **11** | `testing/flows/csd-005-people.yaml` |
 | [CSD-006](CSD-006-receipt.md) | The receipt (the template every CEG item asserts) | `testable` | yes | 5 | 2 | 0 | **4** | `testing/flows/csd-006-receipt.yaml` |
 | [CSD-007](CSD-007-files.md) | Files (the drive plane) | `building` | yes | 1,370,111 | 20 | 6 | **8** | `testing/flows/drafts/csd-007-files.yaml` |
 | [CSD-008](CSD-008-notes-to-self.md) | Notes to self (the chat of one, in Just me › Chats) | `testable` | yes | 1,636 | 41 | 41 | — | `testing/flows/csd-008-notes-to-self.yaml` |
 | [CSD-010](CSD-010-interact.md) | Interact (the agent conversation, in Just me › Chats) | `building` | yes | 150,528 | 13 | 0 | **5** | none yet |
-| [CSD-011](CSD-011-sessions.md) | Cognitive Sessions (the AI assistant's own state, under More › This AI assistant) | `building` | yes | 25 | 7 | 0 | **13** | none yet |
-| [CSD-012](CSD-012-scheduler.md) | Scheduler (what the AI assistant will do later, under This AI assistant) | `building` | yes | 4,036 | 21 | 0 | **16** | none yet |
-| [CSD-013](CSD-013-tickets.md) | Tickets (the duties other people's requests put on this node) | `building` | yes | 48,250 | 22 | 0 | **20** | none yet |
-| [CSD-014](CSD-014-tools.md) | Tools (what the AI assistant can reach for, under More › This AI assistant) | `building` | yes | 225 | 6 | 0 | **14** | none yet |
+| [CSD-011](CSD-011-sessions.md) | Cognitive Sessions (the AI assistant's own state, under More › This AI assistant) | `building` | yes | 25 | 16 | 7 | **2** | none yet |
+| [CSD-012](CSD-012-scheduler.md) | Scheduler (what the AI assistant will do later, under This AI assistant) | `building` | yes | 97,608 (2 parts) | 29 | 29 | **1** | none yet |
+| [CSD-013](CSD-013-tickets.md) | Tickets (the duties other people's requests put on this node) | `building` | yes | 48,250 | 22 | 22 | — | none yet |
+| [CSD-014](CSD-014-tools.md) | Tools (what the AI assistant can reach for, under More › This AI assistant) | `building` | yes | 225 | 6 | 6 | — | none yet |
 | [CSD-015](CSD-015-skills.md) | Skills (importing someone else's code into your agent) | `building` | yes | 4,984 | 30 | 0 | **19** | none yet |
-| [CSD-016](CSD-016-services.md) | Services (what the AI assistant is running, under This AI assistant) | `building` | yes | 17 | 7 | 0 | **8** | none yet |
+| [CSD-016](CSD-016-services.md) | Services (what the AI assistant is running, under This AI assistant) | `building` | yes | 17 | 7 | 7 | **1** | none yet |
 | [CSD-020](CSD-020-adapters.md) | Adapters (the channels the agent acts through) | `building` | yes | 74,046 (4 parts) | 86 | 0 | **28** | none yet |
 | [CSD-021](CSD-021-llm-settings.md) | LLM (what the agent thinks with) | `building` | yes | 94,660 (4 parts) | 54 | 0 | **20** | none yet |
 | [CSD-022](CSD-022-agent-settings.md) | Settings (every build's, and the agent's, on one screen) | `building` | yes | 2,377 (3 parts) | 24 | 0 | **16** | none yet |
 | [CSD-023](CSD-023-config.md) | Config (what this node is running, and what a root asks of it) | `building` | yes | 4,032 | 18 | 0 | **12** | none yet |
 | [CSD-024](CSD-024-runtime.md) | Runtime (the AI assistant's reasoning, stopped mid-thought) | `building` | yes | 105 | 22 | 0 | **15** | none yet |
-| [CSD-025](CSD-025-system.md) | System (is this node well, and how do I know) | `building` | yes | 30,326 | 18 | 0 | **17** | none yet |
+| [CSD-025](CSD-025-system.md) | System (is this node well, and how do I know) | `building` | yes | 30,326 | 18 | 18 | **3** | none yet |
 | [CSD-026](CSD-026-client-interface.md) | Interface (how this device draws the agent) | `building` | yes | 20 | 8 | 0 | **10** | none yet |
-| [CSD-027](CSD-027-memory.md) | Memory (what the node holds, as a list) | `building` | yes | 76,230 | 13 | 0 | **10** | none yet |
-| [CSD-028](CSD-028-graph-memory.md) | Graph (the same memory, drawn) | `building` | yes | 912 | 2 | 0 | **12** | none yet |
+| [CSD-027](CSD-027-memory.md) | Memory (what the node holds, as a list) | `building` | yes | 95,238 | 13 | 13 | **1** | none yet |
+| [CSD-028](CSD-028-graph-memory.md) | Graph (the same memory, drawn) | `building` | yes | 912 | 2 | 2 | **1** | none yet |
 | [CSD-029](CSD-029-logs.md) | Logs (one stream of what happened on this device) | `building` | — | — | — | — | **2** | none yet |
-| [CSD-030](CSD-030-telemetry.md) | Telemetry (what the agent costs, and where that goes) | `envisioned` | yes | 378,736 | 34 | 0 | **19** | none yet |
+| [CSD-030](CSD-030-telemetry.md) | Telemetry (what the agent costs, and where that goes) | `envisioned` | yes | 378,736 | 34 | 25 | **3** | none yet |
 | [CSD-031](CSD-031-transport.md) | Transport (how this node is reachable, and over what radio) | `building` | yes | 15,614 | 9 | 0 | **17** | none yet |
 | [CSD-032](CSD-032-network-identity.md) | This node's federation identity (the Identity tile) | `building` | yes | 1,948 | 17 | 0 | **11** | `testing/flows/drafts/csd-032-network-identity.yaml` |
 | [CSD-033](CSD-033-network-peers.md) | The peers this node holds (the Peers tile) | `building` | yes | 514 | 5 | 0 | **10** | `testing/flows/drafts/csd-033-network-peers.yaml` |
 | [CSD-035](CSD-035-nodes.md) | Nodes (More › this device › Nodes) | `building` | yes | 3,750 | 15 | 0 | **16** | none yet |
 | [CSD-036](CSD-036-network-ops.md) | Network (More › this device › Network) | `building` | yes | 55,868 | 20 | 0 | **14** | `testing/flows/drafts/csd-036-network-ops.yaml` |
 | [CSD-037](CSD-037-identity-management.md) | My keys (Me › ID) | `sketched` | yes | 811 | 9 | 0 | **11** | `testing/flows/csd-037-devices-and-keys.yaml` |
-| [CSD-039](CSD-039-data.md) | Data (Me › your data) | `building` | yes | 746,235 | 36 | 5 | **12** | `testing/flows/drafts/csd-039-data-erasure.yaml` |
+| [CSD-039](CSD-039-data.md) | Data (Me › your data) | `building` | yes | 713,435 | 36 | 11 | **5** | `testing/flows/drafts/csd-039-data-erasure.yaml` |
 | [CSD-040](CSD-040-storage.md) | Storage (More › this device › Storage) | `building` | yes | 64 | 12 | 0 | **7** | `testing/flows/drafts/csd-040-storage.yaml` |
-| [CSD-041](CSD-041-wise-authority.md) | Wise Authority (More › decisions) | `building` | yes | 178,205 (4 parts) | 65 | 0 | **19** | none yet |
+| [CSD-041](CSD-041-wise-authority.md) | Wise Authority (More › decisions) | `building` | yes | 178,205 (4 parts) | 65 | 24 | **3** | none yet |
 | [CSD-042](CSD-042-help.md) | Help (More › help) | `sketched` | yes | 2 | 0 | 0 | **7** | none yet |
-| [CSD-043](CSD-043-users.md) | Users (More › this device) | `building` | yes | 88,896 | 14 | 0 | **19** | none yet |
-| [CSD-044](CSD-044-health-reputation.md) | Health & Reputation, the card in its circles (Decisions) | `sketched` | yes | 7 | 2 | 0 | **4** | none yet |
+| [CSD-043](CSD-043-users.md) | Users (More › this device) | `building` | yes | 88,896 | 14 | 14 | **1** | none yet |
+| [CSD-044](CSD-044-health-reputation.md) | Health & Reputation, the card in its circles (Decisions) | `sketched` | yes | 7 | 2 | 2 | **1** | none yet |
 | [CSD-045](CSD-045-node-self-standing.md) | This node's own standing (shed load · stop accepting · legal compulsion) | `building` | yes | 6,937 | 11 | 0 | **4** | `testing/flows/drafts/csd-045-node-self-standing.yaml` |
 | [CSD-046](CSD-046-network-trust-graph.md) | The peer set as a graph (the Trust graph tile; the Map tile folded in) | `building` | yes | 16 | 4 | 0 | **8** | `testing/flows/drafts/csd-046-network-trust-graph.yaml` |
 | [CSD-047](CSD-047-network-content.md) | Fetch content from a peer by its digest (the Content tile) | `testable` | yes | 49 | 10 | 0 | **8** | `testing/flows/csd-047-network-content.yaml` |
@@ -87,17 +87,17 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-050](CSD-050-layer-hub.md) | The layer hub (one card, four scopes) | `building` | — | — | — | — | **1** | `testing/flows/drafts/` |
 | [CSD-051](CSD-051-layer-global-commons.md) | Everyone's Rules card opens the radio settings | `building` | yes | 40 | 9 | 0 | **7** | none yet |
 | [CSD-052](CSD-052-trust.md) | Trust (the attestation ladder, misnamed and misplaced) | `building` | yes | 46,114 | 9 | 2 | **7** | none yet |
-| [CSD-053](CSD-053-manage-consent.md) | Manage Consent (a grant, and the way back) | `building` | yes | 754 | 14 | 3 | **14** | `testing/flows/drafts/csd-053-manage-consent.yaml` |
-| [CSD-054](CSD-054-consent.md) | Consent (the subject's half, offered on a host that does not serve it) | `building` | yes | 123,201 | 38 | 0 | **11** | `testing/flows/drafts/csd-054-partnership-queue.yaml` |
+| [CSD-053](CSD-053-manage-consent.md) | Manage Consent (a grant, and the way back) | `building` | yes | 1,462 | 16 | 16 | — | `testing/flows/drafts/csd-053-manage-consent.yaml` |
+| [CSD-054](CSD-054-consent.md) | Consent (the subject's half, offered on a host that does not serve it) | `building` | yes | 388,741 | 38 | 7 | **1** | `testing/flows/drafts/csd-054-partnership-queue.yaml` |
 | [CSD-055](CSD-055-delegations.md) | Delegations (offer, approve, refuse, revoke) | `building` | yes | 628,997 | 21 | 0 | **15** | none yet |
-| [CSD-056](CSD-056-billing.md) | Billing (a card CC keeps off the wire, under Me) | `building` | yes | 2,581 | 24 | 0 | **14** | none yet |
+| [CSD-056](CSD-056-billing.md) | Billing (a card CC keeps off the wire, under Me) | `building` | yes | 10,711 | 24 | 21 | — | none yet |
 | [CSD-065](CSD-065-moderation.md) | Moderation (the duty, the existence invariant, and the brake) | `building` | yes | 12,996 (2 parts) | 31 | 0 | **9** | none yet |
 | [CSD-066](CSD-066-child-safety.md) | Child Safety (the protective posture, and the opt-in that must never be silent) | `building` | yes | 98,992 | 12 | 0 | **6** | `testing/flows/drafts/csd-066-child-safety.yaml` |
 | [CSD-067](CSD-067-accord.md) | Accord (Trust Root) — the kill switch, its roster, and the five kinds | `building` | yes | 959,150 | 31 | 0 | **24** | none yet |
 | [CSD-068](CSD-068-provision-accord-holder.md) | Provision Accord Holder (the custody floor, in three steps) | `testable` | yes | 454 | 5 | 0 | **6** | `testing/flows/csd-068-provision-accord-holder.yaml` |
 | [CSD-069](CSD-069-accord-ceremony.md) | Accord Genesis Ceremony (six keys, three humans, one artifact) | `building` | yes | 5,482 | 15 | 0 | **10** | `testing/flows/drafts/csd-069-accord-ceremony.yaml` |
 | [CSD-070](CSD-070-commons.md) | Commons (1-of-N to protect, m-of-n to undo — and eight distinct zeroes) | `building` | yes | 134,928 | 13 | 0 | **1** | none yet |
-| [CSD-071](CSD-071-audit.md) | Audit (one card, five homes, and one list) | `building` | yes | 10,354 | 14 | 0 | **16** | none yet |
+| [CSD-071](CSD-071-audit.md) | Audit (one card, five homes, and one list) | `building` | yes | 10,354 | 14 | 14 | **1** | none yet |
 | [CSD-080](CSD-080-startup.md) | Startup (the screen before there is a shell) | `building` | yes | 398 | 18 | 0 | **12** | none yet |
 | [CSD-081](CSD-081-login.md) | Login (the one door, and which one it is) | `building` | yes | 22,768 | 27 | 0 | **22** | `testing/flows/drafts/csd-081-login.yaml` |
 | [CSD-083](CSD-083-setup.md) | First run: You, Secure, Private, Your agent | `building` | yes | 2,598,000 | 27 | 26 | **8** | `testing/flows/drafts/` |
