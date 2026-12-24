@@ -18,6 +18,7 @@ import ai.ciris.mobile.shared.models.federation.InboxInvite
 import ai.ciris.mobile.shared.models.federation.RemoveContactResponse
 import ai.ciris.mobile.shared.platform.DebugLogBuffer
 import ai.ciris.mobile.shared.platform.QrCameraAccess
+import ai.ciris.mobile.shared.platform.RestingElements
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.screens.ChatsScreen
 import ai.ciris.mobile.shared.ui.screens.ContactRequestsSection
@@ -32,9 +33,7 @@ import ai.ciris.mobile.shared.viewmodels.ContactRequestsViewModel
 import ai.ciris.mobile.shared.viewmodels.ContactsViewModel
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.use
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -99,6 +98,9 @@ class ConfirmSheetDrawnTest {
             fun frames() = repeat(10) { scene.render(at).close(); at += 100_000_000L }
             frames()
             steps { tag ->
+                // A Decline takes no press before its row has stood for a moment.
+                val end = System.nanoTime() + 20_000_000_000L
+                while (RestingElements.isResting(tag) && System.nanoTime() < end) { Thread.sleep(20); frames() }
                 assertTrue(TestAutomation.triggerClick(tag), "$tag is not there to press: ${drawn.keys}")
                 frames()
             }
