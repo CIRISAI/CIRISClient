@@ -6,12 +6,16 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.LocationResultData
 import ai.ciris.mobile.shared.ui.theme.BrightnessPreference
 import ai.ciris.mobile.shared.ui.theme.ColorTheme
+import ai.ciris.mobile.shared.models.AgentMode
+import ai.ciris.mobile.shared.models.AgentModeChangeResult
+import ai.ciris.mobile.shared.models.AgentModeStatus
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.api.LlmConfigData
 import ai.ciris.mobile.shared.platform.AppRestarter
 import ai.ciris.mobile.shared.platform.EnvFileUpdater
 import ai.ciris.mobile.shared.platform.SecureStorage
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
+import ai.ciris.mobile.shared.ui.screens.servedEverywhere
 import ai.ciris.mobile.shared.ui.screens.graph.CellVizConfig
 import ai.ciris.mobile.shared.ui.screens.graph.CellVizConfigStore
 import androidx.lifecycle.ViewModel
@@ -52,6 +56,10 @@ class SettingsViewModel(
          * `.env` value on the agent.
          */
         const val LOCAL_ON_DEVICE_PROVIDER_ID = "mobile_local"
+
+        /** The AI assistant's place search takes 2 to 100 characters (`routes/setup/location.py`). */
+        private const val MIN_PLACE_QUERY = 2
+        private const val MAX_PLACE_QUERY = 100
     }
 
     private fun log(level: String, method: String, message: String) {
@@ -163,23 +171,46 @@ class SettingsViewModel(
         }
     }
 
+    // ========== The AI assistant's network mode (CSD-022) ==========
+
+    /** The mode it is set to, with the free space Server needs, as it last answered. */
+    private val _agentMode = MutableStateFlow<LlmRead<AgentModeStatus>>(LlmRead.Idle)
+    val agentMode: StateFlow<LlmRead<AgentModeStatus>> = _agentMode.asStateFlow()
+
+    /** The mode a switch is out for. One at a time. */
+    private val _switchingTo = MutableStateFlow<AgentMode?>(null)
+    val switchingTo: StateFlow<AgentMode?> = _switchingTo.asStateFlow()
+
+    private val _modeOutcome = MutableStateFlow<ModeOutcome?>(null)
+    val modeOutcome: StateFlow<ModeOutcome?> = _modeOutcome.asStateFlow()
+
+    private var askingMode: Job? = null
+
     // ========== Location Settings ==========
+
+    /** Where the person is, as the AI assistant last answered. */
+    private val _place = MutableStateFlow<LlmRead<KeptPlace>>(LlmRead.Idle)
+    val place: StateFlow<LlmRead<KeptPlace>> = _place.asStateFlow()
+    private var askingPlace: Job? = null
 
     // Location search state
     private val _locationSearchQuery = MutableStateFlow("")
     val locationSearchQuery: StateFlow<String> = _locationSearchQuery.asStateFlow()
 
-    private val _locationSearchResults = MutableStateFlow<List<LocationResultData>>(emptyList())
-    val locationSearchResults: StateFlow<List<LocationResultData>> = _locationSearchResults.asStateFlow()
+    /** What the search found for the text as it stands; an edit lets the old answer go. */
+    private val _places = MutableStateFlow<LlmRead<List<LocationResultData>>>(LlmRead.Idle)
+    val places: StateFlow<LlmRead<List<LocationResultData>>> = _places.asStateFlow()
 
-    private val _locationSearchLoading = MutableStateFlow(false)
-    val locationSearchLoading: StateFlow<Boolean> = _locationSearchLoading.asStateFlow()
+    /** Whether the search's answer is drawn under the field: an edit opens it, a pick and Clear close it. */
+    private val _placesOpen = MutableStateFlow(false)
+    val placesOpen: StateFlow<Boolean> = _placesOpen.asStateFlow()
 
-    private val _selectedLocation = MutableStateFlow<LocationResultData?>(null)
-    val selectedLocation: StateFlow<LocationResultData?> = _selectedLocation.asStateFlow()
+    /** A pick is on its way. One at a time. */
+    private val _savingPlace = MutableStateFlow(false)
+    val savingPlace: StateFlow<Boolean> = _savingPlace.asStateFlow()
 
-    private val _currentLocationDisplay = MutableStateFlow<String?>(null)
-    val currentLocationDisplay: StateFlow<String?> = _currentLocationDisplay.asStateFlow()
+    private val _placeNotSaved = MutableStateFlow<PlaceNotSaved?>(null)
+    val placeNotSaved: StateFlow<PlaceNotSaved?> = _placeNotSaved.asStateFlow()
 
     private var locationSearchJob: Job? = null
 
@@ -404,6 +435,84 @@ class SettingsViewModel(
      */
     fun refresh() {
         loadLlmConfig()
+    }
+
+    // ========== One visit of the settings page (CSD-022) ==========
+
+    /**
+     * The settings page opens (CIRISClient#701): nothing typed, nothing found and no outcome of the last visit. A switch, a
+     * pick or a clearing that is still out goes on, and says what it came to when it ends.
+     */
+    fun enter() {
+        clearLocationSearch()
+        _modeOutcome.value = null
+        _placeNotSaved.value = null
+        _resetFailed.value = false
+    }
+
+    /** Ask what this page draws from the AI assistant. Without one nobody is asked: this device keeps none of it. */
+    fun readAssistant() {
+        refresh()
+        readMode()
+        readPlace()
+    }
+
+    /**
+     * What [read] was answered, or why there is no answer. Let go by the next question it ends without a word; a time limit
+     * inside the call is a cancellation too, and is no answer. No log carries the message: a place search's names the place.
+     */
+    private suspend fun <T> answerOf(what: String, read: suspend () -> T): LlmRead<T> = try {
+        LlmRead.Ok(read())
+    } catch (e: CancellationException) {
+        if (!currentCoroutineContext().isActive) throw e
+        LlmRead.Failed(ReadFailure.Failed(null))
+    } catch (e: Exception) {
+        logWarn("answerOf", "$what was not answered: ${e::class.simpleName}")
+        LlmRead.Failed(ReadFailure.of(e).servedEverywhere())
+    }
+
+    /** Ask which network mode the AI assistant is set to. */
+    fun readMode() {
+        askingMode?.cancel()
+        _agentMode.value = LlmRead.Loading
+        askingMode = viewModelScope.launch { _agentMode.value = answerOf("the network mode") { apiClient.getAgentMode() } }
+    }
+
+    /** Ask where the person is, as the AI assistant holds it. */
+    fun readPlace() {
+        askingPlace?.cancel()
+        _place.value = LlmRead.Loading
+        askingPlace = viewModelScope.launch {
+            _place.value = answerOf("the place") {
+                val held = apiClient.getCurrentLocation()
+                KeptPlace((held.displayName ?: held.city)?.takeIf { held.configured && it.isNotBlank() })
+            }
+        }
+    }
+
+    /**
+     * Set the AI assistant's network mode, once for one press. It is stored and comes into effect when the AI assistant has
+     * started again; what it is set to is read again whatever came back.
+     */
+    fun switchMode(target: AgentMode) {
+        if (_switchingTo.value != null) return
+        _switchingTo.value = target
+        _modeOutcome.value = null
+        viewModelScope.launch {
+            _modeOutcome.value = try {
+                when (val answer = apiClient.setAgentMode(target)) {
+                    is AgentModeChangeResult.Success -> if (answer.requiresRestart) ModeOutcome.Saved(answer.status.mode) else null
+                    is AgentModeChangeResult.InsufficientDisk -> ModeOutcome.NoRoom(answer.availableBytes, answer.requiredBytes)
+                }
+            } catch (e: CancellationException) {
+                if (!currentCoroutineContext().isActive) throw e
+                ModeOutcome.NotDone(AssistantSaid.Unknown)
+            } catch (e: Exception) {
+                ModeOutcome.NotDone(AssistantSaid.of(e))
+            }
+            _switchingTo.value = null
+            readMode()
+        }
     }
 
     // ========== BYOK Mode: Form Updates ==========
@@ -744,6 +853,15 @@ class SettingsViewModel(
     private val _resetSuccess = MutableStateFlow(false)
     val resetSuccess: StateFlow<Boolean> = _resetSuccess.asStateFlow()
 
+    /** Set up the AI assistant again couldn't clear its settings. It is said until the next press (CSD-022). */
+    private val _resetFailed = MutableStateFlow(false)
+    val resetFailed: StateFlow<Boolean> = _resetFailed.asStateFlow()
+
+    /** Set up again is pressed anew: what the last press came to is no longer said. */
+    fun forgetResetFailure() {
+        _resetFailed.value = false
+    }
+
     /**
      * Re-run setup wizard without wiping data.
      * Only deletes .env file - keeps databases, audit logs, signing keys, etc.
@@ -758,24 +876,27 @@ class SettingsViewModel(
         viewModelScope.launch {
             _isResetting.value = true
             _errorMessage.value = null
+            _resetFailed.value = false
 
             try {
                 // Only delete the .env file - keep everything else
                 envFileUpdater.deleteEnvFile().getOrThrow()
-
-                logInfo(method, ".env deleted successfully - restarting for setup")
-                // The restart first: [onSuccess] ends this app session, and this view model with it (AppSessions).
-                // Android ends the process here and a desktop closes; an iPhone signals the runtime and goes on.
-                ai.ciris.mobile.shared.backend.BackendHold.hold()
-                AppRestarter.restartApp()
-                _resetSuccess.value = true
-                onSuccess()
-
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logError(method, "Failed to re-run setup: ${e::class.simpleName}: ${e.message}")
-                _errorMessage.value = "Failed to re-run setup: ${e.message}"
+                _resetFailed.value = true
                 _isResetting.value = false
+                return@launch
             }
+
+            logInfo(method, ".env deleted successfully - restarting for setup")
+            // The restart first: [onSuccess] ends this app session, and this view model with it (AppSessions).
+            // Android ends the process here and a desktop closes; an iPhone signals the runtime and goes on.
+            ai.ciris.mobile.shared.backend.BackendHold.hold()
+            AppRestarter.restartApp()
+            _resetSuccess.value = true
+            onSuccess()
         }
     }
 
@@ -1037,93 +1158,57 @@ class SettingsViewModel(
      * Debounces input with 300ms delay.
      */
     fun searchLocations(query: String) {
-        val method = "searchLocations"
         _locationSearchQuery.value = query
 
-        // Cancel previous search
+        // An edit lets the old answer go. Fewer than two characters are never asked.
         locationSearchJob?.cancel()
-
-        // Clear results if query is too short
-        if (query.length < 2) {
-            _locationSearchResults.value = emptyList()
-            _locationSearchLoading.value = false
-            return
-        }
+        _places.value = LlmRead.Idle
+        _placesOpen.value = query.length >= MIN_PLACE_QUERY
+        if (query.length < MIN_PLACE_QUERY) return
 
         locationSearchJob = viewModelScope.launch {
-            _locationSearchLoading.value = true
             delay(300) // Debounce
-
-            try {
-                val response = apiClient.searchLocations(query = query, limit = 10)
-                _locationSearchResults.value = response.results
-                logDebug(method, "Found ${response.results.size} locations for query: $query")
-            } catch (e: Exception) {
-                logError(method, "Location search failed: ${e.message}")
-                _locationSearchResults.value = emptyList()
-            } finally {
-                _locationSearchLoading.value = false
+            _places.value = LlmRead.Loading
+            // The AI assistant takes no longer search, and no city has a longer name.
+            _places.value = answerOf("the place search") {
+                apiClient.searchLocations(query = query.take(MAX_PLACE_QUERY), limit = 10).results
             }
         }
     }
 
     /**
-     * Select a location and save it to the backend.
+     * Save the place that was picked, once for one press. What the AI assistant holds then is read again whatever came back:
+     * no answer is not its no, and its yes is not drawn as a reading.
      */
     fun selectLocation(location: LocationResultData) {
-        val method = "selectLocation"
-        logInfo(method, "Selecting location: ${location.displayName}")
-
-        _selectedLocation.value = location
+        if (_savingPlace.value) return
+        locationSearchJob?.cancel()
+        _savingPlace.value = true
+        _placeNotSaved.value = null
+        _placesOpen.value = false
         _locationSearchQuery.value = location.displayName
-        _locationSearchResults.value = emptyList()
 
         viewModelScope.launch {
-            try {
-                val result = apiClient.updateUserLocation(location)
-                if (result.success) {
-                    _currentLocationDisplay.value = result.locationDisplay
-                    logInfo(method, "Location saved successfully: ${result.locationDisplay}")
-                } else {
-                    logError(method, "Failed to save location: ${result.message}")
-                    _errorMessage.value = "Failed to save location: ${result.message}"
-                }
+            _placeNotSaved.value = try {
+                if (apiClient.updateUserLocation(location).success) null else PlaceNotSaved(location.displayName, known = true)
+            } catch (e: CancellationException) {
+                if (!currentCoroutineContext().isActive) throw e
+                PlaceNotSaved(location.displayName, known = false)
             } catch (e: Exception) {
-                logError(method, "Location update failed: ${e.message}")
-                _errorMessage.value = "Failed to update location: ${e.message}"
+                PlaceNotSaved(location.displayName, known = AssistantSaid.of(e) is AssistantSaid.Declined)
             }
+            _savingPlace.value = false
+            readPlace()
         }
     }
 
     /**
-     * Clear the location search results.
+     * Clear the location search: the text and what it found.
      */
     fun clearLocationSearch() {
         locationSearchJob?.cancel()
         _locationSearchQuery.value = ""
-        _locationSearchResults.value = emptyList()
-        _locationSearchLoading.value = false
-    }
-
-    /**
-     * Load the current location display from backend API (.env file).
-     */
-    fun loadCurrentLocation() {
-        val method = "loadCurrentLocation"
-        viewModelScope.launch {
-            try {
-                val location = apiClient.getCurrentLocation()
-                if (location.configured && location.displayName != null) {
-                    _currentLocationDisplay.value = location.displayName
-                    logDebug(method, "Loaded current location: ${location.displayName}")
-                } else {
-                    _currentLocationDisplay.value = null
-                    logDebug(method, "No location configured")
-                }
-            } catch (e: Exception) {
-                logWarn(method, "Failed to load current location: ${e.message}")
-                _currentLocationDisplay.value = null
-            }
-        }
+        _places.value = LlmRead.Idle
+        _placesOpen.value = false
     }
 }

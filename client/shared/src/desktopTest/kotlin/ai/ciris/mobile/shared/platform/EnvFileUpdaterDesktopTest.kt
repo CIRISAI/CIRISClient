@@ -60,6 +60,20 @@ class EnvFileUpdaterDesktopTest {
     }
 
     @Test
+    fun a_file_that_can_not_be_deleted_is_a_failure() {
+        val home = home()
+        // `File.delete()` says no by its result: a directory that holds something is one it can't delete.
+        File(home, ".env/kept").apply { parentFile.mkdirs(); writeText("x") }
+        assertTrue(kotlinx.coroutines.runBlocking { EnvFileUpdater(home).deleteEnvFile() }.isFailure)
+        assertTrue(File(home, ".env/kept").exists())
+
+        val other = home()
+        File(other, ".env").writeText("LLM_PROVIDER=\"openai\"\n")
+        assertTrue(kotlinx.coroutines.runBlocking { EnvFileUpdater(other).deleteEnvFile() }.getOrThrow())
+        assertFalse(File(other, ".env").exists())
+    }
+
+    @Test
     fun the_token_write_adds_the_line_when_env_has_none_and_trips_reload() {
         val home = home()
         File(home, ".env").writeText("OPENAI_API_KEY=\"byok\"\n")

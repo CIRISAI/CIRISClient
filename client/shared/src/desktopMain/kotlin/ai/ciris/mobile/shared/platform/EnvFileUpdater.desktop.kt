@@ -126,22 +126,13 @@ actual class EnvFileUpdater(home: File? = null) {
     }
 
     actual suspend fun deleteEnvFile(): Result<Boolean> = runCatching {
-        // Delete primary .env location (~/ciris/.env or CIRIS_HOME/.env)
-        if (envFile.exists()) {
-            envFile.delete()
-            println("[EnvFileUpdater.desktop] Deleted: ${envFile.absolutePath}")
-        }
-        // Also delete legacy .env in CWD and CWD/ciris/ (Python first_run checks both)
+        // The legacy .env in CWD and CWD/ciris/ (Python first_run checks both), then the primary one (~/ciris/.env or
+        // CIRIS_HOME/.env). The primary last: one that can't be deleted leaves the settings in use as they were.
         val cwd = File(System.getProperty("user.dir") ?: ".")
-        val legacyEnv = File(cwd, ".env")
-        if (legacyEnv.exists()) {
-            legacyEnv.delete()
-            println("[EnvFileUpdater.desktop] Deleted legacy: ${legacyEnv.absolutePath}")
-        }
-        val cirisSubdirEnv = File(cwd, "ciris/.env")
-        if (cirisSubdirEnv.exists()) {
-            cirisSubdirEnv.delete()
-            println("[EnvFileUpdater.desktop] Deleted ciris subdir: ${cirisSubdirEnv.absolutePath}")
+        listOf(File(cwd, ".env"), File(cwd, "ciris/.env"), envFile).filter { it.exists() }.forEach { file ->
+            // `delete()` says no by its result. A file that is still there means that setup doesn't open.
+            if (!file.delete()) error("not deleted: ${file.absolutePath}")
+            println("[EnvFileUpdater.desktop] Deleted: ${file.absolutePath}")
         }
         true
     }

@@ -1419,7 +1419,8 @@ class CIRISApiClient internal constructor(
     /**
      * Attempt to switch the global [AgentMode]. Handles the 400
      * INSUFFICIENT_DISK case as a typed [AgentModeChangeResult.InsufficientDisk]
-     * so the UI can render an actionable inline message.
+     * so the UI can render an actionable inline message. Every other no is thrown with
+     * its status, and no answer as what it was, so the two are never one (CSD-022).
      */
     suspend fun setAgentMode(mode: AgentMode): AgentModeChangeResult {
         val method = "setAgentMode"
@@ -1438,6 +1439,7 @@ class CIRISApiClient internal constructor(
                 setBody(buildJsonObject { put("mode", mode.wire) })
             }
             val body = response.bodyAsText()
+            val refused = if (response.status.value == 400) runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull() else null
             when {
                 response.status.isSuccess() -> {
                     val root = Json.parseToJsonElement(body).jsonObject
@@ -1445,22 +1447,16 @@ class CIRISApiClient internal constructor(
                     val requiresRestart = root["requires_restart"]?.jsonPrimitive?.booleanOrNull ?: true
                     AgentModeChangeResult.Success(status, requiresRestart)
                 }
-                response.status.value == 400 -> {
-                    val root = Json.parseToJsonElement(body).jsonObject
-                    val error = root["error"]?.jsonPrimitive?.contentOrNull
-                    if (error == "INSUFFICIENT_DISK") {
-                        val available = root["available_bytes"]?.jsonPrimitive?.longOrNull ?: 0L
-                        val required = root["required_bytes"]?.jsonPrimitive?.longOrNull ?: 0L
-                        AgentModeChangeResult.InsufficientDisk(available, required)
-                    } else {
-                        AgentModeChangeResult.Failure("Bad request: ${error ?: body.take(200)}")
-                    }
+                (refused?.get("error") as? JsonPrimitive)?.contentOrNull == "INSUFFICIENT_DISK" -> {
+                    val available = refused?.get("available_bytes")?.jsonPrimitive?.longOrNull ?: 0L
+                    val required = refused?.get("required_bytes")?.jsonPrimitive?.longOrNull ?: 0L
+                    AgentModeChangeResult.InsufficientDisk(available, required)
                 }
-                else -> AgentModeChangeResult.Failure("HTTP ${response.status.value}: ${body.take(200)}")
+                else -> throw answered(response, "Agent-mode change failed: ${response.status}")
             }
         } catch (e: Exception) {
             logException(method, e, "mode=${mode.wire}")
-            AgentModeChangeResult.Failure(e.message ?: e::class.simpleName ?: "unknown error")
+            throw e
         } finally {
             client.close()
         }
@@ -1470,6 +1466,7 @@ class CIRISApiClient internal constructor(
      * Decode an [AgentModeStatus] from a `{"data": {...}}`-wrapped response.
      * Used by both GET (envelope = SuccessResponse) and PUT (envelope adds
      * `requires_restart`). Tolerates an unwrapped `{...}` body for resilience.
+     * An answer that names none of the three modes is no reading: no mode stands in for it.
      */
     private fun parseAgentModeStatus(rawBody: String): AgentModeStatus {
         val root = Json.parseToJsonElement(rawBody).jsonObject
@@ -1480,7 +1477,7 @@ class CIRISApiClient internal constructor(
         val eligible = data["server_eligible"]?.jsonPrimitive?.booleanOrNull ?: false
         val dataDir = data["data_dir"]?.jsonPrimitive?.contentOrNull ?: ""
         return AgentModeStatus(
-            mode = AgentMode.fromWire(modeStr),
+            mode = AgentMode.fromWire(modeStr) ?: throw IllegalStateException("The answer names no mode"),
             availableDiskBytes = available,
             serverMinimumDiskBytes = minimum,
             serverEligible = eligible,
@@ -16692,7 +16689,8 @@ class CIRISApiClient internal constructor(
         limit: Int
     ): LocationSearchResponse {
         val method = "searchLocations"
-        logInfo(method, "Searching locations: query=$query, countryCode=$countryCode, limit=$limit")
+        // What a person types here is where they are: no log carries it.
+        logInfo(method, "Searching locations: ${query.length} characters, countryCode=$countryCode, limit=$limit")
 
         val client = agentHttpClient {
             install(ContentNegotiation) { json(jsonConfig) }
@@ -16710,14 +16708,10 @@ class CIRISApiClient internal constructor(
             urlBuilder.append("&limit=$limit")
 
             val response = client.get(urlBuilder.toString())
-
-            if (!response.status.isSuccess()) {
-                logError(method, "API returned error: ${response.status}")
-                return LocationSearchResponse(results = emptyList(), query = query, count = 0)
-            }
+            if (!response.status.isSuccess()) throw answered(response, "Location search failed: ${response.status}")
 
             val body = response.body<LocationSearchApiResponse>()
-            logDebug(method, "Found ${body.count} results for query: $query")
+            logDebug(method, "Found ${body.count} results")
 
             LocationSearchResponse(
                 results = body.results.map { result ->
@@ -16737,8 +16731,12 @@ class CIRISApiClient internal constructor(
                 count = body.count
             )
         } catch (e: Exception) {
-            logException(method, e, "query=$query")
-            LocationSearchResponse(results = emptyList(), query = query, count = 0)
+            // The address of the request carries the search, so only the kind of failure is logged. Typing on lets the
+            // older search go, which is no failure.
+            if (e !is kotlinx.coroutines.CancellationException) logError(method, "Location search failed: ${e::class.simpleName}")
+            throw e
+        } finally {
+            client.close()
         }
     }
 
@@ -16787,11 +16785,12 @@ class CIRISApiClient internal constructor(
     }
 
     /**
-     * Update user's location in the .env file.
+     * Update user's location in the .env file. `success = false` is the AI assistant's own no; any other no is
+     * thrown with its status, and no answer as what it was (CSD-022).
      */
     override suspend fun updateUserLocation(location: LocationResultData): UpdateLocationResult {
         val method = "updateUserLocation"
-        logInfo(method, "Updating user location to: ${location.displayName}")
+        logInfo(method, "Updating user location")
 
         val client = agentHttpClient {
             install(ContentNegotiation) { json(jsonConfig) }
@@ -16831,14 +16830,7 @@ class CIRISApiClient internal constructor(
                 setBody(requestBody)
             }
 
-            if (!response.status.isSuccess()) {
-                logError(method, "API returned error: ${response.status}")
-                return UpdateLocationResult(
-                    success = false,
-                    message = "API error: ${response.status}",
-                    locationDisplay = ""
-                )
-            }
+            if (!response.status.isSuccess()) throw answered(response, "Location update failed: ${response.status}")
 
             @Serializable
             data class LocationUpdateResponse(
@@ -16848,7 +16840,7 @@ class CIRISApiClient internal constructor(
             )
 
             val body = response.body<LocationUpdateResponse>()
-            logInfo(method, "Location updated: ${body.locationDisplay}")
+            logInfo(method, "Location updated: ${body.success}")
 
             UpdateLocationResult(
                 success = body.success,
@@ -16857,16 +16849,14 @@ class CIRISApiClient internal constructor(
             )
         } catch (e: Exception) {
             logException(method, e)
-            UpdateLocationResult(
-                success = false,
-                message = "Failed to update location: ${e.message}",
-                locationDisplay = ""
-            )
+            throw e
+        } finally {
+            client.close()
         }
     }
 
     /**
-     * Get current location from .env file.
+     * Get current location from .env file. A failed read is thrown: it is not "no place set".
      */
     override suspend fun getCurrentLocation(): CurrentLocationData {
         val method = "getCurrentLocation"
@@ -16885,10 +16875,7 @@ class CIRISApiClient internal constructor(
                 header("Authorization", authHeader())
             }
 
-            if (!response.status.isSuccess()) {
-                logWarn(method, "API returned error: ${response.status}")
-                return CurrentLocationData(configured = false)
-            }
+            if (!response.status.isSuccess()) throw answered(response, "Location read failed: ${response.status}")
 
             @Serializable
             data class CurrentLocationResponse(
@@ -16903,7 +16890,7 @@ class CIRISApiClient internal constructor(
             )
 
             val body = response.body<CurrentLocationResponse>()
-            logDebug(method, "Location configured=${body.configured}, display=${body.displayName}")
+            logDebug(method, "Location configured=${body.configured}")
 
             CurrentLocationData(
                 configured = body.configured,
@@ -16917,7 +16904,9 @@ class CIRISApiClient internal constructor(
             )
         } catch (e: Exception) {
             logException(method, e)
-            CurrentLocationData(configured = false)
+            throw e
+        } finally {
+            client.close()
         }
     }
 
