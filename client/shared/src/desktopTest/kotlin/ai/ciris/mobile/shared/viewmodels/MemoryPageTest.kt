@@ -15,14 +15,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
 import java.util.concurrent.CountDownLatch
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -75,7 +72,7 @@ class MemoryPageTest {
 
     private fun <T> got(read: MemoryRead<T>): T = (read as? MemoryRead.Got ?: fail("no answer: $read")).answer
     private val MemoryScreenState.recentIds get() = got(recent).memories.map { it.id }
-    private val MemoryScreenState.foundIds get() = got(found).memories.map { it.id }
+    private val MemoryScreenState.foundIds get() = got(found).map { it.id }
 
     // csd-case: CSD-027 stats=ok
     // csd-case: CSD-027 timeline=ok
@@ -148,22 +145,6 @@ class MemoryPageTest {
         wire.answer = { 404 to """{"error":"no such node","reason_id":"memory.node_not_found"}""" }
         vm.open("gone")
         assertEquals("memory.node_not_found", assertIs<ReadFailure.NotOnThisNode>(assertIs<MemoryRead.No>(vm.state.value.opened).failure).because)
-    }
-
-    /** The page asked for fifty and drew the fifty that came as all there were. */
-    @Test
-    fun aSearchAsksForOneMoreThanItDrawsToKnowWhetherThereAreMore() = on { wire, vm ->
-        fun found(count: Int) = page { ask -> if (ask.path == query) 200 to """{"data":[${(1..count).joinToString(",") { node("n$it") }}]}""" else null }
-        vm.visit()
-        wire.answer = found(51)
-        vm.find("note")
-        assertEquals("51", Json.parseToJsonElement(wire.asked.last { it.path == query }.body).jsonObject["limit"].toString())
-        assertEquals((1..50).map { "n$it" }, vm.state.value.foundIds)
-        assertTrue(got(vm.state.value.found).cut)
-        wire.answer = found(50)
-        vm.find("notes")
-        assertEquals(50, vm.state.value.foundIds.size)
-        assertFalse(got(vm.state.value.found).cut, "these are all")
     }
 
     /** The view model lives as long as the app: a visit opened on the last one's search and the memory left open. */

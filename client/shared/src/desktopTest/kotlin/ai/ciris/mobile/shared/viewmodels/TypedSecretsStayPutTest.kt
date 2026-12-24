@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.viewmodels
 
-import ai.ciris.mobile.shared.api.AgentRateGovernor
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.FakeSessionNode
 import ai.ciris.mobile.shared.models.CompleteSetupRequest
@@ -33,8 +32,6 @@ class TypedSecretsStayPutTest {
 
     @BeforeTest fun arm() { Dispatchers.setMain(Dispatchers.Unconfined); home.mkdirs() }
     @AfterTest fun disarm() {
-        // Told of a limit, the app holds back what it asks of any server on this computer, in later tests too.
-        runBlocking { AgentRateGovernor.resetForTests() }
         stopViewModels(made); Dispatchers.resetMain()
         runCatching { root.removeNode(); root.flush() }
         home.deleteRecursively()

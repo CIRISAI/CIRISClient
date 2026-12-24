@@ -954,16 +954,14 @@ class InteractViewModel(
 
     /**
      * An AI assistant is known to be here and no answer of its is held: ask now rather than in 15 minutes (CSD-004's
-     * `entry`, and the person's `retry`). The round that ran before the mode was known may have asked a device with none,
-     * or one still starting; and after a switch what is held is the last device's.
+     * `entry`). The round that ran before the mode was known may have asked a device with none, or one still starting;
+     * and after a switch what is held is the last device's.
      */
     fun askCapacityUnlessHeld() {
         if (capacityAskedOf != apiClient.baseUrl) _capacity.value = CapacityReading.Idle
         if (!pollingStarted || _capacity.value is CapacityReading.Answered) return
         capacityRefreshJob?.cancel()
         capacityRefreshJob = null
-        // Why the last read gave none is not this one's answer: while it is out the page says that it is out.
-        _capacity.value = CapacityReading.Idle
         startCapacityRefresh()
     }
 

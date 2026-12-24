@@ -1,4 +1,14 @@
 {
- "state": "rel08n",
- "tests": []
+ "state": "x7",
+ "tests": [
+  "*LayerHubDrawnTest*",
+  "*CommunitiesHubDrawnTest*",
+  "*ConfirmSheetDrawnTest*",
+  "*ConfirmFactsCountTest*",
+  "*LogSecretsScanTest*",
+  "*ShellPlacementTest*",
+  "*ShellDestinationTest*",
+  "*DestinationsShellTest*",
+  "*ScreenResumeTest*"
+ ]
 }

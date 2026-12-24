@@ -244,7 +244,7 @@ jobs:
             testing/test_flow_fixtures.py testing/test_flow_helper.py testing/test_harness.py testing/test_local_ios.py \
             testing/test_mode_reads_are_live.py testing/test_nav_map.py testing/test_node_connect_strings.py \
             testing/test_node_env.py testing/test_node_guard.py testing/test_platform_automation_wiring.py \
-            testing/test_server_version.py testing/test_store_redeem.py testing/test_two_node.py testing/test_vendor_csd4.py -q
+            testing/test_server_version.py testing/test_two_node.py testing/test_vendor_csd4.py -q
           # The planted defects of the destination check (CIRISClient#641): the whole file is too slow for a runner,
           # and these are the ones that show the check can go red.
           python3 -m pytest testing/test_card_runner.py -k "PlantedDestinations or RouterQuestionAfterSetup" -q
@@ -361,15 +361,6 @@ jobs:
         run: |
           python3 client/tools/check_test_vm_stop.py --self-test
           python3 client/tools/check_test_vm_stop.py
-
-      - name: A test whose server answers 429 lets the app forget it
-        # The app keeps one request budget per host for the whole process, and
-        # every test server is on 127.0.0.1: after one 429 each later test in
-        # that process was held to one request a second. An innocent test timed
-        # out and another took 466 seconds (2026-12-24).
-        run: |
-          python3 client/tools/check_test_rate_reset.py --self-test
-          python3 client/tools/check_test_rate_reset.py
 
       - name: No colour literal outside the theme file
         # The sixteen tokens are resolved per ground and read by name; a

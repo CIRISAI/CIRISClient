@@ -55,9 +55,8 @@ import androidx.compose.ui.unit.dp
  * Billing (CSD-056): what is left to spend on the AI assistant, and what the platform's store sells.
  *
  * Every line is an answer somebody gave. The balance is the paid credits as the AI assistant sent them, with the free uses on
- * lines of their own; the packages and their prices are the store's; what a purchase came to is a line that says whether the
- * person was charged and whether the credits were added. The next Buy takes it away, and a later answer takes its place, also
- * one about an earlier payment.
+ * lines of their own; the packages and their prices are the store's; a purchase that was not paid and credited is a line that
+ * says whether the person was charged, and stays until the next Buy.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -146,10 +145,9 @@ fun BillingScreen(
             AccountBlock(state.account)
 
             state.purchase?.let { result ->
-                val added = (result as? PurchaseResultType.Success)?.creditsAdded ?: 0
                 result.lineKey()?.let {
                     OutcomeLine(
-                        localizedString(it, mapOf("provider" to billingProvider, "count" to added.toString())),
+                        localizedString(it, "provider", billingProvider),
                         tag = "txt_billing_purchase_outcome",
                         // Paid, and no credits for it.
                         urgent = result is PurchaseResultType.NotCredited || result == PurchaseResultType.CreditUnknown,
