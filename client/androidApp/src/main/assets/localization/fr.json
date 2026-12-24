@@ -4444,6 +4444,7 @@
     "self_standing_not_on_this_node": "Cet appareil ne conserve pas encore d'enregistrement de son propre état, de sorte que rien ne peut être déclaré ici. Cela n'équivaut pas à « rien en vigueur ».",
     "state_read_failed": "Impossible de lire ceci",
     "state_read_failed_body": "Rien ici n'est une lecture valide jusqu'à ce que cela fonctionne. Essayez d'actualiser.",
+    "state_too_many_requests": "Trop de requêtes à l'instant. Patientez un instant, puis réessayez.",
     "runtime_not_on_this_node": "Cet appareil n'a pas d'environnement d'exécution d'assistant IA à contrôler.",
     "telemetry_not_on_this_node": "Cet appareil ne rapporte pas la télémétrie de l'assistant IA.",
     "services_not_on_this_node": "Cet appareil ne liste pas de services d'assistant IA.",

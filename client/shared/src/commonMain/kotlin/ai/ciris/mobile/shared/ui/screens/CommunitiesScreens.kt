@@ -249,10 +249,11 @@ private fun roomsOrState(
     }
 }
 
-/** A failed read in one word. Without an id a refusal can't be told from no answer here, so it is the failure (`error`). */
+/** A failed read in one word. */
 private fun communityFailureState(failure: CommunityReadFailure): String = when (failure) {
     CommunityReadFailure.NotOnThisNode -> "not_on_this_node"
-    is CommunityReadFailure.Refused -> if (failure.reasonId != null) "refused" else "error"
+    is CommunityReadFailure.Refused -> "refused"
+    CommunityReadFailure.Failed -> "error"
 }
 
 /** What [roomsOrState] draws of a list read, in one word (CSD-102). [rooms] picks the ones shown here, as it does there. */
@@ -301,9 +302,13 @@ private fun CommunityFailureBlock(failure: CommunityReadFailure, errorTag: Strin
                     "chat.store_unavailable" -> s("community_list_store_unavailable")
                     else -> localizedString(id)
                 },
-                body = s("community_read_failed_body"),
                 detail = failure.detail,
             ),
+            tag = errorTag,
+            inline = true,
+        )
+        CommunityReadFailure.Failed -> StateBlock(
+            ListState.Error(title = s("community_read_failed"), body = s("community_read_failed_body")),
             tag = errorTag,
             inline = true,
         )

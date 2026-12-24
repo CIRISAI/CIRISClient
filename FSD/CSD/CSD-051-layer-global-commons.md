@@ -106,7 +106,7 @@ still draws "Identity initializing…" for a refusal or a failure of that read
 populated: {tag: screen_network_hub, renders: "the transport hub with its tiles"}
 empty:     {tag: "proposed:layer_global_commons_empty", renders: "unreachable — the transport hub is never empty, it is configuration"}
 loading:   {tag: "proposed:network_hub_loading", renders: "the hub frame with a progress affordance"}
-error:     {tag: network_identity_error, renders: "the signer-key read failed — said below the Identity card (below the Federation ID card too, with an AI assistant) by ReadFailureBlock, never as the '—' alone. The Kotlin draws network_identity_not_on_this_node for a 404, which no v0.7.5 node sends at this route (§2.2, gap not-reported-on-404)"}
+error:     {tag: network_identity_error, renders: "the signer-key read failed — said below the Identity card (below the Federation ID card too, with an AI assistant) by ReadFailureBlock, never as the '—' alone. A 404, which no v0.7.5 node sends at this route, is a read that failed like the others"}
 ```
 
 The `empty` row is the tell. A Rules card can be empty — "No rules set for this
@@ -165,7 +165,7 @@ reads:
   #   unnamed:  signer_key_id is null: the node's key cannot be read and no mesh runs (:130-139). The client's decode
   #             refuses it too (same gap).
   # `failed`: no answer, a body that does not decode, and any non-2xx; the client throws on each and ReadFailure.of
-  # sorts it. The route is served on every v0.7.5 node, so a 404 is a read that failed (gap not-reported-on-404).
+  # sorts it. The route is served on every v0.7.5 node, so a 404 is a read that failed.
   identity:
     via: {verb: GET, path: /v1/federation/identity}
     of: []
@@ -224,8 +224,7 @@ instances:
       unknown:   "identity = ok and identity.kind = unnamed"
       populated: keyed
     was:
-      error: [network_identity_error, network_identity_not_on_this_node]
-    was_why: "ReadFailureBlock draws network_identity_not_on_this_node for a 404, which the node never sends at this route (served unconditionally, compose.rs:1533); a 404 here is a read that failed (gap not-reported-on-404)"
+      error: network_identity_error
   # The Federation ID card (FederationIdCard.kt), with an AI assistant only, and only beside its answer: the keys for
   # `held`, "Identity initializing…" for the 503.
   - {id: federation_id, primitive: CardShell, of: aggregate, present: "mode = agent and aggregate_said", was: federation_id_card}
@@ -315,12 +314,6 @@ in the same commit.
   issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/FederationIdentity.kt
   open_while: '(?s)val signerKeyId: String,.*val peerCountTotal: Int,'
-- id: not-reported-on-404
-  card: 'GET /v1/federation/identity is the node''s and always served (CIRISServer src/federation_surface.rs:112, compose.rs:1533), so a 404 is a read that failed, drawn as the error block'
-  code: 'ReadFailure.of reads the 404 in "Federation identity fetch failed: 404 Not Found" as not on this node, and the hub draws mobile.state_not_on_this_node under the dash, "This isn''t available here. It belongs to an AI assistant, and this device runs without one.", which is false of a route the node serves itself'
-  issue: 'CIRISClient#717'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkScreen.kt
-  open_while: 'ReadFailureBlock\(it, tagPrefix = "network_identity", inline = true\)'
 - id: copy-without-key
   card: 'Copy is drawn only beside a key the node named'
   code: 'the copy button is drawn in every state and copies what the row shows, so before an answer, while one is out and after a failure it puts the not-read dash on the clipboard'

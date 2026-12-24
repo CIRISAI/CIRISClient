@@ -138,7 +138,7 @@ empty:     {tag: adapters_empty, renders: "'No Adapters' and 'Tap + to add your 
 loading:   {tag: adapters_loading, renders: "a spinner in place of the list, no sentence. The card draws it for every read that is out; the Kotlin only while no rows are held (gap refresh-keeps-rows)"}
 error:     {tag: adapters_error, renders: "'Couldn't read this' and 'Nothing here is a reading until this works. Try refreshing.' (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock: no answer, or a status with no reason id. With rows held the same failure is a line over them (adapters_refresh_error), and the rows stay (gap failed-reread-keeps-rows)"}
 not_on_this_node: {tag: adapters_not_on_this_node, renders: "'This isn't available here. It belongs to an AI assistant, and this device runs without one.' (mobile.state_not_on_this_node): a 404 from a host with no such route, or a host the client knows runs without an AI assistant, which it does not ask. The + is not drawn"}
-refused:   {tag: "proposed:state_adapters_list__refused", renders: "the AI assistant is stopped by its owner: a 423 whose detail.kind says so, drawn with notice.stop.text. Not built: drawn today as the error block (gap owners-stop-drawn-as-failed)"}
+refused:   {tag: state_adapters_list__refused, renders: "the AI assistant is stopped by its owner: a 423 whose detail.kind says so, drawn with notice.stop.text. An ended session, an account below admin and the rate limiter are said the same way, each with its own sentence"}
 ```
 
 **`error` and `empty` are different pixels.** A failed
@@ -1174,12 +1174,6 @@ entry in the same commit.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: 'pace\.pause\(POLL_INTERVAL_MS\)\s*\n\s*try \{\s*\n\s*fetchAdaptersInternal\(\)'
   blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
-- id: owners-stop-drawn-as-failed
-  card: 'the owner''s stop is the list''s `refused`, a 423 whose detail.kind says so, drawn with notice.stop.text (state_adapters_list__refused); on the detail and the catalog it is their `refused`, and on a write its decline'
-  code: 'listAdapters throws RuntimeException("API error: HTTP <status>") for every status that is not a success, and ReadFailure.of reads that as Failed unless it says 404: a 423 draws "Couldn''t read this". getAdapterDetails, getLoadableAdapters and the wizard''s calls throw a sentence with the status the same way, and the connectors read a 423 as Failed (gap connector-answers-misread)'
-  issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: '(?s)override suspend fun listAdapters\(\): AdaptersListData \{.{0,900}?throw RuntimeException\("API error: HTTP \$\{response\.status\}"\)'
 - id: header-drawn-unread
   card: 'the header''s count (stat_adapters_count) is drawn only from a list that was read, and is an em dash before that and after a read that failed (L4); whether the read worked is the list''s block, and the header has no word of its own for it'
   code: 'AdapterStatusHeader draws "<n> adapters" from the held rows, so "0 adapters" before the first answer and the old count after a failed read, and "Connected" or "Disconnected" from isConnected, which starts false, so "Disconnected" is drawn before anything was asked'
@@ -1229,11 +1223,11 @@ entry in the same commit.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
   open_while: '"Re-auth needed"|\} msgs"|\} errors"'
 - id: connector-answers-misread
-  card: 'the owner''s stop (a 423 with detail.kind) is the connectors read''s `refused`, and a test''s or a removal''s decline; a test''s or a removal''s 404 "Connector <id> not found" is its decline (the connector left the list)'
-  code: 'agentReadOf reads every 404 as NotOnThisNode and every status but 2xx and 403 as Failed: a 423 draws "Couldn''t read this" on the section or under the row, and a test or a removal of a connector that left draws "This isn''t available here"'
+  card: 'a test''s or a removal''s 404 "Connector <id> not found" is its decline (the connector left the list)'
+  code: 'agentReadOf reads every 404 as NotOnThisNode: a test or a removal of a connector that left draws "This isn''t available here"'
   issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/AgentRead.kt
-  open_while: 'status == 404 -> AgentRead\.Failed\(ReadFailure\.NotOnThisNode\("HTTP 404"\)\)|\A(?!(?s:.*)\b423\b)'
+  open_while: 'status == 404 -> AgentRead\.Failed\(ReadFailure\.NotOnThisNode\("HTTP 404"\)\)'
 - id: connector-removal-words
   card: 'a removal the AI assistant declined is one line under the row, saying it was not removed (txt_adapters_connector_remove_declined)'
   code: 'a 403 on a removal draws adapters.connectors_admin_only, "Only this AI assistant''s administrators can see its connectors.", which is about seeing them and does not say the connector is still there; any other failure draws "Couldn''t read this" with the failure''s English detail'
@@ -1447,9 +1441,6 @@ expect:
   absent: [adapters_empty, adapters_error]
 ```
 
-**That step fails today**: the 423 is drawn as `adapters_error` (gap
-`owners-stop-drawn-as-failed`).
-
 On a device with no AI assistant, More does not list Adapters. Reached there
 anyway (the test server's `/navigate`), the list is never asked for
 (`nodeSkip`, `CIRISApiClient.kt:10983`) and the screen says the surface is not
@@ -1487,7 +1478,7 @@ reproducible without expiring a real token.
    device with no AI assistant instead of answering `[]`
    (`CIRISApiClient.kt:10983`).
 3. **No error state — closed.** `listFailure` and `adaptersBody()` (§2). The
-   owner's stop is still drawn as the error (gap `owners-stop-drawn-as-failed`).
+   owner's stop is drawn as `refused`, with its own sentence.
 4. **Undrivable — closed for the list, open below it.** The list, the rows,
    the empty, loading and error states, every row control and the removal
    sheet carry tags (§2). What is still untagged is in §2.2

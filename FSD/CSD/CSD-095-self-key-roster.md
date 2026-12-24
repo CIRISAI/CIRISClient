@@ -255,11 +255,10 @@ whether the card holds a change that left the open set (`history`). Which of
 only the words of the path line, not which controls are drawn, so the model does
 not split them.
 
-**What the model says the code does not do.** It says a failed read is its own
-state, `error`; the code draws it as the refusal block
-(`failure-drawn-as-refusal`). Under a refusal or a failed read no change and no
-history are drawn; the card keeps its history for the next good read. The model
-also blanks the rows while a re-read is out (§5, what the model leaves out).
+**What the model says the code does not do.** It blanks the rows while a re-read
+is out (§5, what the model leaves out). Under a refusal or a failed read no
+change and no history are drawn; the card keeps its history for the next good
+read.
 
 ```yaml csd:inputs
 terminal: "proposals = ok and proposals.kind in [not_mounted, unavailable]"
@@ -406,12 +405,6 @@ acts:
 ```
 
 ```yaml csd:code_gaps
-- id: failure-drawn-as-refusal
-  card: 'a read that got no readable answer is the error state; a refusal (the node answered no) is refused (CSD/5 L3)'
-  code: 'read() folds an exception into RosterRefusal(null, message, 0), so both draw self_roster_refusal and the exception text is the title'
-  issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SelfRosterViewModel.kt
-  open_while: 'loading = false, refusal = RosterRefusal\(null, e\.message, 0\)'
 - id: buttons-disabled-without-reason
   card: 'Agree and Object are off while an answer is being signed, and say why (mobile.roster_signing; CSD/5 L5)'
   code: 'both buttons are CirisButton / CirisTextButton with enabled = state.canAnswer(s), which is false while working is set, and draw no reason'

@@ -200,6 +200,7 @@ fun NetworkTrustGraphScreen(
                     ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
                         failure = readFailure!!,
                         tagPrefix = "federation_trust_graph",
+                        refusedTag = "state_federation_trust_graph_peers__refused",
                         modifier = Modifier.padding(32.dp),
                     )
                 }

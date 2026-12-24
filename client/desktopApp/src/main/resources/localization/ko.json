@@ -4525,6 +4525,7 @@
     "self_standing_not_on_this_node": "이 기기는 아직 자신의 상태에 대한 기록을 보유하고 있지 않아, 여기서는 아무것도 선언할 수 없습니다. 이는 '적용 중인 것 없음'과 같지 않습니다.",
     "state_read_failed": "읽어올 수 없습니다",
     "state_read_failed_body": "이것이 정상 작동하기 전까지 여기 있는 어떤 것도 판독값이 아닙니다. 새로고침해 보세요.",
+    "state_too_many_requests": "방금 요청이 너무 많았습니다. 잠시 기다렸다가 다시 시도하세요.",
     "runtime_not_on_this_node": "이 기기에는 제어할 AI 어시스턴트 런타임이 없습니다.",
     "telemetry_not_on_this_node": "이 기기는 AI 어시스턴트 원격 측정을 보고하지 않습니다.",
     "services_not_on_this_node": "이 기기는 AI 어시스턴트 서비스 목록을 제공하지 않습니다.",

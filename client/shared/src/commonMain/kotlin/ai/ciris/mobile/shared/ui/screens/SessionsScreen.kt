@@ -109,6 +109,7 @@ fun SessionsScreen(
                 ReadFailureBlock(
                     failure = failure,
                     tagPrefix = "sessions",
+                    refusedTag = null,
                     notOnThisNode = localizedString("mobile.sessions_not_on_this_node"),
                 )
             }

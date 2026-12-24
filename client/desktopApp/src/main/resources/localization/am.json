@@ -4152,6 +4152,7 @@
     "self_standing_not_on_this_node": "ይህ መሣሪያ እስካሁን የራሱን ሁኔታ መዝገብ አይይዝም፣ ስለዚህ እዚህ ምንም ሊገለጽ አይችልም። ይህ ‘ምንም በሥራ ላይ የለም’ ከሚለው ጋር ተመሳሳይ አይደለም።",
     "state_read_failed": "ይህን ማንበብ አልተቻለም",
     "state_read_failed_body": "ይህ እስኪሠራ ድረስ እዚህ ያለው ምንም ንባብ አይደለም። እንደገና ለማድስ ይሞክሩ።",
+    "state_too_many_requests": "አሁን በጣም ብዙ ጥያቄዎች ነበሩ። ትንሽ ይጠብቁ፣ ከዚያ እንደገና ይሞክሩ።",
     "runtime_not_on_this_node": "ይህ መሣሪያ የሚቆጣጠረው የAI ረዳት ማስኬጃ የለውም።",
     "telemetry_not_on_this_node": "ይህ መሣሪያ የAI ረዳት ቴሌሜትሪ ሪፖርት አያደርግም።",
     "services_not_on_this_node": "ይህ መሣሪያ የAI ረዳት አገልግሎቶችን አይዘረዝርም።",

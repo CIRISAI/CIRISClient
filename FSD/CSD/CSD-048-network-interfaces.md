@@ -462,12 +462,6 @@ deleted in the commit that closes it.
   issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkInterfacesScreen.kt
   open_while: 'network\.interfaces\.not_measured'
-- id: gate-refusal-drawn-as-failed-read
-  card: 'the operator gate''s 401 or 403 is an answer and draws the refused state, state_federation_interfaces_list__refused'
-  code: 'getFederationMetrics throws a RuntimeException for every status that is not 2xx and drops the body, so a refusal draws federation_interfaces_error, Couldn''t read this, with Try refreshing under it and, as its detail line, the exception''s English: Federation metrics fetch failed: 401 Unauthorized'
-  issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkInterfacesScreen.kt
-  open_until: 'state_federation_interfaces_list__refused'
 - id: bare-404-drawn-as-not-on-this-node
   card: 'a 404 with no reason id on this route is a failed read and draws the error state: every supported node serves the route'
   code: 'ReadFailureBlock draws a 404 as federation_interfaces_not_on_this_node with mobile.state_not_on_this_node, which says the thing belongs to an AI assistant and this device runs without one; that is not true of a route the node serves'

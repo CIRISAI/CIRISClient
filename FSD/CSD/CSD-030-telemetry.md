@@ -588,12 +588,6 @@ entry in the same commit.
   issue: 'CIRISClient#701'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TelemetryViewModel.kt
   open_until: '_telemetryData\.value = TelemetryData\(\)'
-- id: refusals-drawn-as-failed
-  card: 'the AI assistant''s no is each block''s refused state, with its own sentence: the owner''s stop (423, detail.kind stopped_by_owner) with notice.stop.text; a 401 with auth.not_signed_in or auth.session_expired; a 403 on the destinations (a role below ADMIN) with a sentence the bundle does not hold; the rate limiter''s 429 (error: rate_limit_exceeded)'
-  code: 'getTelemetry and getExportDestinations throw on every status but 2xx with the status alone in the message and never read the body, so each is drawn as a read that failed ("Couldn''t read this", with "API error: HTTP 403" or the like under it)'
-  issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: '(?s)\A(?=.*getTelemetryOverviewV1TelemetryOverviewGet\(authHeader\(\)\).{0,500}?throw RuntimeException\("API error: HTTP \$\{response\.status\}"\))(?=.*client\.get\("\$baseUrl/v1/telemetry/export/destinations"\).{0,400}?throw RuntimeException\("API error: HTTP \$\{response\.status\}"\))'
 - id: destinations-loading-not-drawn
   card: 'the destinations block is idle before its read and loading while it is out; "No export destinations configured" is drawn only when the AI assistant answered with none (CSD/5 L3)'
   code: 'TelemetryScreen is not given destinationsLoading, so before the first answer, and while any re-read is out, the empty line is drawn from the view model''s starting empty list: the screen says nothing is configured before it has asked'

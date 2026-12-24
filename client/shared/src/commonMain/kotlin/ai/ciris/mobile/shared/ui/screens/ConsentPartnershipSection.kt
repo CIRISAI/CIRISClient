@@ -105,6 +105,7 @@ fun ConsentPartnershipSection(
                     is AgentRead.Failed -> ReadFailureBlock(
                         failure = options.failure,
                         tagPrefix = "partnership_options",
+                        refusedTag = "state_consent_options__refused",
                         notOnThisNode = localizedString("partnership_queue.not_on_this_node"),
                         inline = true,
                     )
@@ -142,6 +143,7 @@ fun ConsentPartnershipSection(
                 is PartnershipQueue.Failed -> ReadFailureBlock(
                     failure = queue.failure,
                     tagPrefix = PartnershipTags.FAILURE_PREFIX,
+                    refusedTag = "state_consent_queue__refused",
                     notOnThisNode = localizedString("partnership_queue.not_on_this_node"),
                     inline = true,
                 )
@@ -179,29 +181,26 @@ fun ConsentPartnershipSection(
     }
 }
 
-private fun failureState(failure: ReadFailure): String =
-    if (failure is ReadFailure.NotOnThisNode) "not_on_this_node" else "error"
-
 /** The options read's state, as CSD-054 names it. It is asked and answered with the queue, so a queue still out means this one is too. */
 private fun optionsState(options: AgentRead<PartnershipOptionsDto>?, queue: PartnershipQueue): String =
     if (queue is PartnershipQueue.Loading) "loading" else when (options) {
         null -> "loading"
         AgentRead.AdminOnly -> "refused"
-        is AgentRead.Failed -> failureState(options.failure)
+        is AgentRead.Failed -> options.failure.stateWord()
         is AgentRead.Ok -> "populated"
     }
 
 private fun queueState(queue: PartnershipQueue): String = when (queue) {
     PartnershipQueue.Loading -> "loading"
     PartnershipQueue.AdminOnly -> "refused"
-    is PartnershipQueue.Failed -> failureState(queue.failure)
+    is PartnershipQueue.Failed -> queue.failure.stateWord()
     is PartnershipQueue.Ready -> if (queue.requests.isEmpty()) "empty" else "populated"
 }
 
 private fun historyState(read: AgentRead<PartnershipHistoryDto>?): String = when (read) {
     null -> "loading"
     AgentRead.AdminOnly -> "refused"
-    is AgentRead.Failed -> failureState(read.failure)
+    is AgentRead.Failed -> read.failure.stateWord()
     is AgentRead.Ok -> if (read.value.outcomes.isEmpty()) "empty" else "populated"
 }
 
@@ -252,7 +251,7 @@ private fun PartnershipHistoryBlock(i: Int, taskId: String, read: AgentRead<Part
                 ListState.Empty(localizedString("partnership_queue.admin_only"), glyph = GlyphName.LOCK),
                 tag = "state_consent_history__refused.$taskId", inline = true,
             )
-            is AgentRead.Failed -> ReadFailureBlock(read.failure, tagPrefix = tag, inline = true)
+            is AgentRead.Failed -> ReadFailureBlock(read.failure, tagPrefix = tag, refusedTag = "state_consent_history__refused.$taskId", inline = true)
             is AgentRead.Ok -> Column(
                 Modifier.fillMaxWidth().padding(start = 48.dp).then(
                     if (read.value.outcomes.isEmpty()) Modifier.testable("state_consent_history__empty.$taskId") else Modifier.testable(tag),

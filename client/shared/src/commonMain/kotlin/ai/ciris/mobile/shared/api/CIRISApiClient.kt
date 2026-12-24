@@ -874,6 +874,19 @@ class CIRISApiClient internal constructor(
         logInfo(method, "=========================")
     }
 
+    /**
+     * What an answer that is not a success is thrown as: the text callers have matched so far, and the answer itself
+     * beside it, so a page can say why it was refused ([AnsweredError], [refusedBecause]).
+     */
+    private suspend fun answered(response: io.ktor.client.statement.HttpResponse, message: String): AnsweredError = AnsweredError.of(
+        message, response.status.value, runCatching { response.bodyAsText() }.getOrDefault(""),
+        carriedSession = response.request.headers[HttpHeaders.Authorization] != null,
+        retryAfterSeconds = NodeRefusal.retryAfterSeconds(response.headers["Retry-After"]),
+    )
+
+    private suspend fun answered(response: ai.ciris.api.infrastructure.HttpResponse<*>, message: String): AnsweredError =
+        answered(response.response, message)
+
     private fun authHeader(): String? {
         if (accessToken != null && !sessionMayGoTo(baseUrl)) {
             logDebug("authHeader", "Session kept with the node that issued it; not sent to $baseUrl")
@@ -937,7 +950,7 @@ class CIRISApiClient internal constructor(
                     throw ai.ciris.mobile.shared.api.AgentHeldException(kind)
                 }
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             // Read the raw body: the generated model has no `attachments`, and
@@ -1395,7 +1408,7 @@ class CIRISApiClient internal constructor(
                 authHeader()?.let { header("Authorization", it) }
             }
             if (!response.status.isSuccess()) {
-                throw RuntimeException("Agent-mode fetch failed: ${response.status}")
+                throw answered(response, "Agent-mode fetch failed: ${response.status}")
             }
             parseAgentModeStatus(response.bodyAsText())
         } catch (e: Exception) {
@@ -1706,7 +1719,7 @@ class CIRISApiClient internal constructor(
             val raw = response.bodyAsText()
             if (response.status == HttpStatusCode.NotFound) throw RouteNotOnThisHost("/v1/vocabulary")
             if (!response.status.isSuccess()) {
-                throw RuntimeException("vocabulary read failed: ${response.status}")
+                throw answered(response, "vocabulary read failed: ${response.status}")
             }
             ai.ciris.mobile.shared.models.NodeVocabulary(
                 jsonConfig.decodeFromString<Map<String, Map<String, List<String>>>>(raw),
@@ -1730,7 +1743,7 @@ class CIRISApiClient internal constructor(
             val raw = response.bodyAsText()
             if (response.status == HttpStatusCode.NotFound) throw RouteNotOnThisHost("/v1/operations")
             if (!response.status.isSuccess()) {
-                throw RuntimeException("operations read failed: ${response.status}")
+                throw answered(response, "operations read failed: ${response.status}")
             }
             jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.OperationsCatalogue.serializer(), raw)
         } catch (e: Exception) {
@@ -1756,7 +1769,7 @@ class CIRISApiClient internal constructor(
                 authHeader()?.let { header("Authorization", it) }
             }
             if (!response.status.isSuccess()) {
-                throw RuntimeException("Federation identity fetch failed: ${response.status}")
+                throw answered(response, "Federation identity fetch failed: ${response.status}")
             }
             decodeFederationEnvelope(response.bodyAsText(), FederationIdentity.serializer())
         } catch (e: Exception) {
@@ -1797,7 +1810,7 @@ class CIRISApiClient internal constructor(
                 authHeader()?.let { header("Authorization", it) }
             }
             if (!response.status.isSuccess()) {
-                throw RuntimeException("Federation peer list failed: ${response.status}")
+                throw answered(response, "Federation peer list failed: ${response.status}")
             }
             decodeFederationEnvelope(response.bodyAsText(), FederationPeerListResponse.serializer()).peers
         } catch (e: Exception) {
@@ -1829,7 +1842,7 @@ class CIRISApiClient internal constructor(
                 authHeader()?.let { header("Authorization", it) }
             }
             if (!response.status.isSuccess()) {
-                throw RuntimeException("Federation peer fetch failed: ${response.status} for $keyId")
+                throw answered(response, "Federation peer fetch failed: ${response.status} for $keyId")
             }
             decodeFederationEnvelope(response.bodyAsText(), FederationPeerDetailResponse.serializer())
         } catch (e: Exception) {
@@ -1930,7 +1943,7 @@ class CIRISApiClient internal constructor(
                 ))
             }
             if (!response.status.isSuccess()) {
-                throw RuntimeException("Federation peer appearance update failed: ${response.status} for $keyId")
+                throw answered(response, "Federation peer appearance update failed: ${response.status} for $keyId")
             }
             decodeFederationEnvelope(response.bodyAsText(), LocalPeerState.serializer())
         } catch (e: Exception) {
@@ -3542,7 +3555,7 @@ class CIRISApiClient internal constructor(
                 authHeader()?.let { header("Authorization", it) }
             }
             if (!response.status.isSuccess()) {
-                throw RuntimeException("Federation metrics fetch failed: ${response.status}")
+                throw answered(response, "Federation metrics fetch failed: ${response.status}")
             }
             decodeFederationEnvelope(response.bodyAsText(), FederationMetricsResponse.serializer())
         } catch (e: Exception) {
@@ -3574,7 +3587,7 @@ class CIRISApiClient internal constructor(
                 authHeader()?.let { header("Authorization", it) }
             }
             if (!response.status.isSuccess()) {
-                throw RuntimeException("Fabric versions fetch failed: ${response.status}")
+                throw answered(response, "Fabric versions fetch failed: ${response.status}")
             }
             val root = Json.parseToJsonElement(response.bodyAsText()).jsonObject
             val data = root["data"] ?: throw RuntimeException("Fabric response missing 'data'")
@@ -3625,7 +3638,7 @@ class CIRISApiClient internal constructor(
                 ))
             }
             if (!response.status.isSuccess()) {
-                throw RuntimeException("Federation content fetch failed: ${response.status} for $contentId")
+                throw answered(response, "Federation content fetch failed: ${response.status} for $contentId")
             }
             decodeFederationEnvelope(response.bodyAsText(), FederationContentResponse.serializer())
         } catch (e: Exception) {
@@ -3700,7 +3713,7 @@ class CIRISApiClient internal constructor(
                 throw RouteNotOnThisHost("/v1/safety/reports")
             }
             if (!response.status.isSuccess()) {
-                throw RuntimeException("Moderation proposal failed: ${response.status}")
+                throw answered(response, "Moderation proposal failed: ${response.status}")
             }
             // Tolerant parse — the window/contribution id may or may not be
             // echoed (the route is not yet live). Absence is not an error:
@@ -3751,7 +3764,7 @@ class CIRISApiClient internal constructor(
                 if (aliasHint != null) parameter("alias_hint", aliasHint)
             }
             if (!response.status.isSuccess()) {
-                throw RuntimeException("NodeCode share failed: ${response.status}")
+                throw answered(response, "NodeCode share failed: ${response.status}")
             }
             decodeFederationEnvelope(response.bodyAsText(), NodeCodeShareResponse.serializer())
         } catch (e: Exception) {
@@ -3788,7 +3801,7 @@ class CIRISApiClient internal constructor(
                 logDebug(method, "federation identity not yet available (503)")
                 null
             } else if (!response.status.isSuccess()) {
-                throw RuntimeException("Federation identity aggregate fetch failed: ${response.status}")
+                throw answered(response, "Federation identity aggregate fetch failed: ${response.status}")
             } else {
                 decodeFederationEnvelope(response.bodyAsText(), FederationIdentityResponse.serializer())
             }
@@ -3823,7 +3836,7 @@ class CIRISApiClient internal constructor(
                 ))
             }
             if (!response.status.isSuccess()) {
-                throw RuntimeException("NodeCode add failed: ${response.status}")
+                throw answered(response, "NodeCode add failed: ${response.status}")
             }
             decodeFederationEnvelope(response.bodyAsText(), NodeCodeAddResponse.serializer())
         } catch (e: Exception) {
@@ -3863,7 +3876,7 @@ class CIRISApiClient internal constructor(
                 setBody(bodyText)
             }
             if (!response.status.isSuccess()) {
-                throw RuntimeException("Self-login failed: ${response.status}")
+                throw answered(response, "Self-login failed: ${response.status}")
             }
             val parsed = decodeFederationEnvelope(response.bodyAsText(), SelfLoginResponse.serializer())
             parsed.accessToken?.let { setAccessToken(it) }
@@ -3907,7 +3920,7 @@ class CIRISApiClient internal constructor(
                 token?.let { header("Authorization", "Bearer $it") }
             }
             if (!response.status.isSuccess()) {
-                throw RuntimeException("self-key-record fetch failed: ${response.status} for $nodeUrl")
+                throw answered(response, "self-key-record fetch failed: ${response.status} for $nodeUrl")
             }
             // ciris-server returns the CANONICAL persist SignedKeyRecord, which nests
             // the fields under `record` ({"record":{"key_id":…,"pubkey_ed25519_base64":…}}).
@@ -4331,7 +4344,7 @@ class CIRISApiClient internal constructor(
                 setBody(jsonConfig.encodeToString(PeeringRequest.serializer(), request))
             }
             if (!response.status.isSuccess()) {
-                throw RuntimeException("peering failed: ${response.status} for $nodeUrl")
+                throw answered(response, "peering failed: ${response.status} for $nodeUrl")
             }
             decodeFederationEnvelope(response.bodyAsText(), PeeringResponse.serializer())
         } catch (e: Exception) {
@@ -4373,7 +4386,7 @@ class CIRISApiClient internal constructor(
         return try {
             val response = client.get("$nodeUrl/v1/federation/node-code")
             if (!response.status.isSuccess()) {
-                throw RuntimeException("node-code fetch failed: ${response.status} for $nodeUrl")
+                throw answered(response, "node-code fetch failed: ${response.status} for $nodeUrl")
             }
             decodeFederationEnvelope(response.bodyAsText(), NodeCodeShareResponse.serializer())
         } catch (e: Exception) {
@@ -6163,7 +6176,7 @@ class CIRISApiClient internal constructor(
         return try {
             val response = client.get("$baseUrl/v1/agent/conditions") { authHeader()?.let { header("Authorization", it) } }
             val raw = response.bodyAsText()
-            if (!response.status.isSuccess()) throw RuntimeException("get agent conditions failed: ${response.status}")
+            if (!response.status.isSuccess()) throw answered(response, "get agent conditions failed: ${response.status}")
             jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.AgentConditions.serializer(), raw)
         } catch (e: Exception) {
             logException(method, e, "baseUrl=$baseUrl")
@@ -8992,7 +9005,7 @@ class CIRISApiClient internal constructor(
                 token?.let { header("Authorization", "Bearer $it") }
             }
             if (!response.status.isSuccess()) {
-                throw RuntimeException("get age-assurance failed: ${response.status} for $keyId")
+                throw answered(response, "get age-assurance failed: ${response.status} for $keyId")
             }
             decodeFederationEnvelope(response.bodyAsText(), AgeStatusResponse.serializer())
         } catch (e: Exception) {
@@ -9022,7 +9035,7 @@ class CIRISApiClient internal constructor(
                 token?.let { header("Authorization", "Bearer $it") }
             }
             if (!response.status.isSuccess()) {
-                throw RuntimeException("get safety status failed: ${response.status} for $keyId")
+                throw answered(response, "get safety status failed: ${response.status} for $keyId")
             }
             decodeFederationEnvelope(response.bodyAsText(), SafetyStatusResponse.serializer())
         } catch (e: Exception) {
@@ -9145,7 +9158,7 @@ class CIRISApiClient internal constructor(
                 token?.let { header("Authorization", "Bearer $it") }
             }
             if (!response.status.isSuccess()) {
-                throw RuntimeException("named-moderator fetch failed: ${response.status} for $communityKeyId")
+                throw answered(response, "named-moderator fetch failed: ${response.status} for $communityKeyId")
             }
             decodeFederationEnvelope(response.bodyAsText(), NamedModeratorResponse.serializer())
         } catch (e: Exception) {
@@ -9176,7 +9189,7 @@ class CIRISApiClient internal constructor(
                 token?.let { header("Authorization", "Bearer $it") }
             }
             if (!response.status.isSuccess()) {
-                throw RuntimeException("watchlist fetch failed: ${response.status} for $groupKeyId")
+                throw answered(response, "watchlist fetch failed: ${response.status} for $groupKeyId")
             }
             decodeFederationEnvelope(response.bodyAsText(), WatchlistListResponse.serializer())
         } catch (e: Exception) {
@@ -9260,7 +9273,7 @@ class CIRISApiClient internal constructor(
             }
 
             if (!response.status.isSuccess()) {
-                throw RuntimeException("Health check failed: ${response.status}")
+                throw answered(response, "Health check failed: ${response.status}")
             }
 
             val body = response.bodyAsText()
@@ -9342,7 +9355,7 @@ class CIRISApiClient internal constructor(
             }
 
             if (!response.status.isSuccess()) {
-                throw RuntimeException("Node health failed: ${response.status}")
+                throw answered(response, "Node health failed: ${response.status}")
             }
 
             parseNodeHealth(response.bodyAsText())
@@ -9362,7 +9375,7 @@ class CIRISApiClient internal constructor(
             // Say the status. Without this a node's 404 surfaced as a body
             // decode failure, which a screen cannot tell from a broken agent.
             if (!response.success) {
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -9595,7 +9608,7 @@ class CIRISApiClient internal constructor(
             if (response.status.value !in 200..299) {
                 val errorBody = response.body<String>()
                 logError(method, "Apple auth failed: ${response.status} - $errorBody")
-                throw Exception("Apple auth failed: ${response.status}")
+                throw answered(response, "Apple auth failed: ${response.status}")
             }
 
             val rawApple = response.body<String>()
@@ -9723,7 +9736,7 @@ class CIRISApiClient internal constructor(
             // the error body as a transition used to fail first, so the view
             // model's status branches could never fire (CSD-011).
             if (!response.success) {
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -9877,7 +9890,7 @@ class CIRISApiClient internal constructor(
                 authHeader()?.let { header("Authorization", it) }
             }
             if (!response.status.isSuccess()) {
-                throw RuntimeException("Consent disclosure fetch failed: ${response.status}")
+                throw answered(response, "Consent disclosure fetch failed: ${response.status}")
             }
             val root = Json.parseToJsonElement(response.bodyAsText()).jsonObject
             val data = root["data"] ?: throw RuntimeException("Consent disclosure response has no data")
@@ -9914,7 +9927,7 @@ class CIRISApiClient internal constructor(
                 authHeader()?.let { header("Authorization", it) }
             }
             if (!response.status.isSuccess()) {
-                throw RuntimeException("Tool disclosure fetch failed: ${response.status}")
+                throw answered(response, "Tool disclosure fetch failed: ${response.status}")
             }
             val root = Json.parseToJsonElement(response.bodyAsText()).jsonObject
             val data = root["data"] ?: throw RuntimeException("Tool disclosure response has no data")
@@ -10932,7 +10945,7 @@ class CIRISApiClient internal constructor(
 
             if (response.status.value !in 200..299) {
                 logError(method, "API returned error status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status.value}")
+                throw answered(response, "API error: HTTP ${response.status.value}")
             }
 
             val body = response.body<SetupConfigApiResponse>()
@@ -11082,7 +11095,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -11129,7 +11142,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -11163,7 +11176,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -11213,7 +11226,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -11244,7 +11257,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -11278,7 +11291,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -11339,7 +11352,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -11394,7 +11407,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -11453,7 +11466,7 @@ class CIRISApiClient internal constructor(
                 val errorBody = response.body<String>()
                 logError(method, "FAILED ${response.status} | url=$url | auth=${auth != null} | body=$errorBody")
                 client.close()
-                throw Exception("Failed to fetch loadable adapters: ${response.status}")
+                throw answered(response, "Failed to fetch loadable adapters: ${response.status}")
             }
 
             // Parse the response
@@ -11605,7 +11618,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -11689,7 +11702,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -11817,7 +11830,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -11869,7 +11882,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -11922,7 +11935,7 @@ class CIRISApiClient internal constructor(
             if (response.status != HttpStatusCode.OK) {
                 logError(method, "API returned non-success status: ${response.status}")
                 client.close()
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val jsonString = response.bodyAsText()
@@ -12031,7 +12044,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             // It answered — so say so next time it stops.
@@ -12095,7 +12108,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -12259,7 +12272,7 @@ class CIRISApiClient internal constructor(
             val response = send(client)
             if (!response.status.isSuccess()) {
                 logError(method, "API returned non-success status: ${response.status.value}")
-                throw RuntimeException("API error: HTTP ${response.status.value}")
+                throw answered(response, "API error: HTTP ${response.status.value}")
             }
             val data = parseConfigListBody(response.bodyAsText())
             logInfo(method, "Configs: total=${data.total}")
@@ -12292,7 +12305,7 @@ class CIRISApiClient internal constructor(
             }
             if (!response.status.isSuccess()) {
                 logError(method, "API returned non-success status: ${response.status.value}")
-                throw RuntimeException("API error: HTTP ${response.status.value}")
+                throw answered(response, "API error: HTTP ${response.status.value}")
             }
             val item = parseConfigItemBody(key, response.bodyAsText())
             logInfo(method, "Config retrieved: key=${item.key}")
@@ -12358,7 +12371,7 @@ class CIRISApiClient internal constructor(
             val response = send(client, body)
             if (!response.status.isSuccess()) {
                 logError(method, "API returned non-success status: ${response.status.value}")
-                throw RuntimeException("API error: HTTP ${response.status.value}")
+                throw answered(response, "API error: HTTP ${response.status.value}")
             }
             val item = parseConfigItemBody(key, response.bodyAsText())
             logInfo(method, "Config updated: key=${item.key}")
@@ -12384,7 +12397,7 @@ class CIRISApiClient internal constructor(
             }
             if (!response.status.isSuccess()) {
                 logError(method, "API returned non-success status: ${response.status.value}")
-                throw RuntimeException("API error: HTTP ${response.status.value}")
+                throw answered(response, "API error: HTTP ${response.status.value}")
             }
             logInfo(method, "Config deleted: key=$key")
         } catch (e: Exception) {
@@ -12407,7 +12420,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -12441,7 +12454,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -12495,7 +12508,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -12523,7 +12536,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -12552,7 +12565,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -12585,7 +12598,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -12620,7 +12633,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             logInfo(method, "Partnership request submitted")
@@ -12894,7 +12907,7 @@ class CIRISApiClient internal constructor(
             }
 
             if (response.status != HttpStatusCode.OK) {
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val jsonText = response.bodyAsText()
@@ -12953,7 +12966,7 @@ class CIRISApiClient internal constructor(
             if (response.status != HttpStatusCode.OK) {
                 logError(method, "API returned non-success status: ${response.status}")
                 client.close()
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val jsonString = response.bodyAsText()
@@ -13011,7 +13024,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -13095,7 +13108,7 @@ class CIRISApiClient internal constructor(
         val response = agentApi.getChannelsV1AgentChannelsGet(authHeaderValue)
         if (!response.success) {
             logWarn(method, "channels read failed: HTTP ${response.status}")
-            throw RuntimeException("API error: HTTP ${response.status}")
+            throw answered(response, "API error: HTTP ${response.status}")
         }
         val body = response.body()
         val channels = body.data?.channels?.map { channel ->
@@ -13147,7 +13160,7 @@ class CIRISApiClient internal constructor(
                 authHeader()?.let { header("Authorization", it) }
             }
             if (!response.status.isSuccess()) {
-                throw RuntimeException("Bus telemetry failed: ${response.status}")
+                throw answered(response, "Bus telemetry failed: ${response.status}")
             }
             val body = response.bodyAsText()
             val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
@@ -13202,7 +13215,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.status.isSuccess()) {
                 client.close()
-                throw RuntimeException("LLM Bus status failed: ${response.status}")
+                throw answered(response, "LLM Bus status failed: ${response.status}")
             }
 
             val body = response.bodyAsText()
@@ -13268,7 +13281,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.status.isSuccess()) {
                 client.close()
-                throw RuntimeException("LLM providers failed: ${response.status}")
+                throw answered(response, "LLM providers failed: ${response.status}")
             }
 
             val body = response.bodyAsText()
@@ -13374,7 +13387,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.status.isSuccess()) {
                 client.close()
-                throw RuntimeException("Update distribution strategy failed: ${response.status}")
+                throw answered(response, "Update distribution strategy failed: ${response.status}")
             }
 
             val body = response.bodyAsText()
@@ -13429,7 +13442,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.status.isSuccess()) {
                 client.close()
-                throw RuntimeException("Reset circuit breaker failed: ${response.status}")
+                throw answered(response, "Reset circuit breaker failed: ${response.status}")
             }
 
             val body = response.bodyAsText()
@@ -13494,7 +13507,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.status.isSuccess()) {
                 client.close()
-                throw RuntimeException("Update circuit breaker config failed: ${response.status}")
+                throw answered(response, "Update circuit breaker config failed: ${response.status}")
             }
 
             val body = response.bodyAsText()
@@ -13569,7 +13582,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.status.isSuccess()) {
                 client.close()
-                throw RuntimeException("Update provider priority failed: ${response.status}")
+                throw answered(response, "Update provider priority failed: ${response.status}")
             }
 
             val body = response.bodyAsText()
@@ -13625,7 +13638,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.status.isSuccess()) {
                 client.close()
-                throw RuntimeException("Delete provider failed: ${response.status}")
+                throw answered(response, "Delete provider failed: ${response.status}")
             }
 
             val body = response.bodyAsText()
@@ -13949,7 +13962,7 @@ class CIRISApiClient internal constructor(
 
         if (response.status.value !in 200..299) {
             val body = response.bodyAsText()
-            throw RuntimeException("Failed to delete provider: ${response.status.value} - $body")
+            throw answered(response, "Failed to delete provider: ${response.status.value} - $body")
         }
     }
 
@@ -13991,7 +14004,7 @@ class CIRISApiClient internal constructor(
 
                 if (!response.success) {
                     logError(method, "API returned non-success status: ${response.status}")
-                    throw RuntimeException("API error: HTTP ${response.status}")
+                    throw answered(response, "API error: HTTP ${response.status}")
                 }
 
                 val body = response.body()
@@ -14094,7 +14107,7 @@ class CIRISApiClient internal constructor(
 
                 if (!response.success) {
                     logError(method, "API returned non-success status: ${response.status}")
-                    throw RuntimeException("API error: HTTP ${response.status}")
+                    throw answered(response, "API error: HTTP ${response.status}")
                 }
 
                 val body = response.body()
@@ -14142,7 +14155,7 @@ class CIRISApiClient internal constructor(
 
                 if (!response.success) {
                     logError(method, "API returned non-success status: ${response.status}")
-                    throw RuntimeException("API error: HTTP ${response.status}")
+                    throw answered(response, "API error: HTTP ${response.status}")
                 }
 
                 val body = response.body()
@@ -14185,7 +14198,7 @@ class CIRISApiClient internal constructor(
 
                 if (!response.success) {
                     logError(method, "API returned non-success status: ${response.status}")
-                    throw RuntimeException("API error: HTTP ${response.status}")
+                    throw answered(response, "API error: HTTP ${response.status}")
                 }
 
                 val body = response.body()
@@ -14238,7 +14251,7 @@ class CIRISApiClient internal constructor(
 
                 if (!response.success) {
                     logError(method, "API returned non-success status: ${response.status}")
-                    throw RuntimeException("API error: HTTP ${response.status}")
+                    throw answered(response, "API error: HTTP ${response.status}")
                 }
 
                 val body = response.body()
@@ -14280,7 +14293,7 @@ class CIRISApiClient internal constructor(
 
                 if (!response.success) {
                     logError(method, "API returned non-success status: ${response.status}")
-                    throw RuntimeException("API error: HTTP ${response.status}")
+                    throw answered(response, "API error: HTTP ${response.status}")
                 }
 
                 val body = response.body()
@@ -14322,7 +14335,7 @@ class CIRISApiClient internal constructor(
 
                 if (!response.success) {
                     logError(method, "API returned non-success status: ${response.status}")
-                    throw RuntimeException("API error: HTTP ${response.status}")
+                    throw answered(response, "API error: HTTP ${response.status}")
                 }
 
                 val body = response.body()
@@ -14375,7 +14388,7 @@ class CIRISApiClient internal constructor(
 
                 if (!timelineResponse.status.isSuccess()) {
                     logError(method, "API returned non-success status: ${timelineResponse.status}")
-                    throw RuntimeException("API error: HTTP ${timelineResponse.status}")
+                    throw answered(timelineResponse, "API error: HTTP ${timelineResponse.status}")
                 }
 
                 val timelineBody: ai.ciris.api.models.SuccessResponseTimelineResponse = timelineResponse.body()
@@ -14423,7 +14436,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -14479,7 +14492,7 @@ class CIRISApiClient internal constructor(
             if (response.status != HttpStatusCode.OK) {
                 logError(method, "API returned non-success status: ${response.status}")
                 client.close()
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val jsonString = response.bodyAsText()
@@ -14541,7 +14554,7 @@ class CIRISApiClient internal constructor(
             if (response.status != HttpStatusCode.OK) {
                 logError(method, "API returned non-success status: ${response.status}")
                 client.close()
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val jsonString = response.bodyAsText()
@@ -14628,7 +14641,7 @@ class CIRISApiClient internal constructor(
             if (response.status != HttpStatusCode.OK) {
                 logError(method, "API returned non-success status: ${response.status}")
                 client.close()
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             client.close()
@@ -14700,7 +14713,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -14736,7 +14749,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -14772,7 +14785,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -14811,7 +14824,7 @@ class CIRISApiClient internal constructor(
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
                 logError(method, "API returned non-success status: ${response.status.value}")
-                throw RuntimeException("API error: HTTP ${response.status.value}")
+                throw answered(response, "API error: HTTP ${response.status.value}")
             }
             val step = parseRuntimeStepBody(raw)
             logInfo(method, "Single step completed: stepPoint=${step.stepPoint}, ms=${step.processingTimeMs}")
@@ -14856,7 +14869,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -14882,7 +14895,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -14922,7 +14935,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val tickets = response.body()
@@ -14965,7 +14978,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val ticket = response.body()
@@ -15204,7 +15217,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val sops = response.body().filterNotNull()
@@ -15230,7 +15243,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val metadata = response.body()
@@ -15279,7 +15292,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val ticket = response.body()
@@ -15569,7 +15582,7 @@ class CIRISApiClient internal constructor(
             } else {
                 val errorBody = response.bodyAsText()
                 logError(method, "HTTP ${response.status}: $errorBody")
-                throw Exception("Failed to fetch scheduled tasks: HTTP ${response.status}")
+                throw answered(response, "Failed to fetch scheduled tasks: HTTP ${response.status}")
             }
         } catch (e: Exception) {
             logException(method, e)
@@ -15622,7 +15635,7 @@ class CIRISApiClient internal constructor(
             } else {
                 val errorBody = response.bodyAsText()
                 logError(method, "HTTP ${response.status}: $errorBody")
-                throw Exception("Failed to fetch scheduler stats: HTTP ${response.status}")
+                throw answered(response, "Failed to fetch scheduler stats: HTTP ${response.status}")
             }
         } catch (e: Exception) {
             logException(method, e)
@@ -15759,7 +15772,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.status.isSuccess()) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val apiResponse: DestinationsListApiResponse = response.body()
@@ -15799,7 +15812,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.status.isSuccess()) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val apiResponse: ExportDestinationResponse = response.body()
@@ -15839,7 +15852,7 @@ class CIRISApiClient internal constructor(
             if (!response.status.isSuccess()) {
                 val errorBody = response.bodyAsText()
                 logError(method, "API returned non-success status: ${response.status}, body=$errorBody")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val apiResponse: ExportDestinationResponse = response.body()
@@ -15882,7 +15895,7 @@ class CIRISApiClient internal constructor(
             if (!response.status.isSuccess()) {
                 val errorBody = response.bodyAsText()
                 logError(method, "API returned non-success status: ${response.status}, body=$errorBody")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val apiResponse: ExportDestinationResponse = response.body()
@@ -16215,7 +16228,7 @@ class CIRISApiClient internal constructor(
             if (!response.status.isSuccess()) {
                 val errorBody = response.bodyAsText()
                 logError(method, "API returned non-success: ${response.status} body=${errorBody.take(200)}")
-                throw RuntimeException("API error: HTTP ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val apiResponse: CapacityApiResponse = response.body()
@@ -17111,7 +17124,7 @@ class CIRISApiClient internal constructor(
 
             if (response.status.value !in 200..299) {
                 client.close()
-                throw Exception("Failed to list imported skills: ${response.status}")
+                throw answered(response, "Failed to list imported skills: ${response.status}")
             }
 
             val responseText = response.body<String>()

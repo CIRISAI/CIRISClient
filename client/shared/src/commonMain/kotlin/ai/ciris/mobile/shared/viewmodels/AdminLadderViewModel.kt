@@ -295,7 +295,7 @@ class AdminLadderViewModel(
                 _state.value = _state.value.copy(
                     catalogueSource = when (val f = ReadFailure.of(e)) {
                         is ReadFailure.NotOnThisNode -> CatalogueSource.NotOnThisNode(f.detail)
-                        is ReadFailure.Failed -> CatalogueSource.Unreadable(f.detail)
+                        is ReadFailure.Refused, is ReadFailure.Failed -> CatalogueSource.Unreadable(f.detail)
                     },
                 )
             }

@@ -172,6 +172,7 @@ fun NetworkPeersScreen(
                     ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
                         failure = readFailure!!,
                         tagPrefix = "federation_peers",
+                        refusedTag = "state_network_peers_list__refused",
                         modifier = Modifier.padding(16.dp),
                     )
                 } else if (loading && peers.isEmpty()) {

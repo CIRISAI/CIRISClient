@@ -203,6 +203,7 @@ private fun PeerPickerStep(vm: NetworkContentViewModel, loading: Boolean) {
             listUnread && !loading -> ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
                 failure = readFailure!!,
                 tagPrefix = "federation_content_peers",
+                refusedTag = "state_federation_content_peer_list__refused",
                 modifier = Modifier.padding(16.dp),
             )
             peers.isEmpty() && loading -> {

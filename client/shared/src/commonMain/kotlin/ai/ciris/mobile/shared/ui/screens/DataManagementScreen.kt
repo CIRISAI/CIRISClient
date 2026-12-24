@@ -350,7 +350,7 @@ fun DataManagementScreen(
  */
 private fun pageState(loading: Boolean, errorLine: Boolean, settings: Boolean, accordFailure: ReadFailure?): String = when {
     loading -> "loading"
-    errorLine && !settings && accordFailure is ReadFailure.Failed -> "error"
+    errorLine && !settings && accordFailure != null && accordFailure !is ReadFailure.NotOnThisNode -> "error"
     else -> "populated"
 }
 
@@ -598,7 +598,7 @@ private fun DeleteTracesCard(
             ) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                 if (offer is ai.ciris.mobile.shared.viewmodels.AccordOffer.Failure) {
-                    ReadFailureBlock(failure = offer.failure, tagPrefix = "data_accord", inline = true)
+                    ReadFailureBlock(failure = offer.failure, tagPrefix = "data_accord", refusedTag = null, inline = true)
                 } else {
                     Button(
                         onClick = onEnableAdapter,

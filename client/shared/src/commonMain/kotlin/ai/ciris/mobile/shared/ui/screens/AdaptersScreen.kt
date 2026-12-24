@@ -161,7 +161,7 @@ fun AdaptersScreen(
             // Adapter list — four bodies, and a failed read is never the empty one.
             when (adaptersBody(adapters.size, isLoading, listFailure)) {
                 AdaptersBody.FAILED -> {
-                    ReadFailureBlock(listFailure!!, tagPrefix = "adapters", modifier = Modifier.fillMaxWidth())
+                    ReadFailureBlock(listFailure!!, tagPrefix = "adapters", refusedTag = "state_adapters_list__refused", modifier = Modifier.fillMaxWidth())
                     connectorsSection?.invoke()
                 }
                 AdaptersBody.EMPTY -> {
@@ -206,7 +206,7 @@ fun AdaptersScreen(
                 AdaptersBody.LIST -> {
                     // A poll that failed after a good read: the list stays, and
                     // the failure is said above it rather than hidden.
-                    listFailure?.let { ReadFailureBlock(it, tagPrefix = "adapters_refresh", inline = true) }
+                    listFailure?.let { ReadFailureBlock(it, tagPrefix = "adapters_refresh", refusedTag = "state_adapters_list__refused", inline = true) }
                     LazyColumn(
                         // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
                         state = rememberTestableLazyListState(name = "adapters_list"),
@@ -877,8 +877,7 @@ fun adaptersBody(adapterCount: Int, isLoading: Boolean, failure: ReadFailure?): 
 /** What the list's own tag says: how its last read stands, whatever rows are still drawn (CSD-020's names). */
 private fun adaptersListState(adapterCount: Int, isLoading: Boolean, failure: ReadFailure?): String = when {
     isLoading -> "loading"
-    failure is ReadFailure.NotOnThisNode -> "not_on_this_node"
-    failure != null -> "error"
+    failure != null -> failure.stateWord()
     adapterCount > 0 -> "populated"
     else -> "empty"
 }

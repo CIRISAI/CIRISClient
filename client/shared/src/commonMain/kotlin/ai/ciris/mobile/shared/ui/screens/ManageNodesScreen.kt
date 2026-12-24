@@ -345,6 +345,7 @@ private fun NodesListView(
                 ReadFailureBlock(
                     failure = failed.failure,
                     tagPrefix = "nodes",
+                    refusedTag = "state_nodes_owned__refused",
                     notOnThisNode = localizedString("mobile.manage_nodes_owned_not_on_this_node"),
                     inline = true,
                 )

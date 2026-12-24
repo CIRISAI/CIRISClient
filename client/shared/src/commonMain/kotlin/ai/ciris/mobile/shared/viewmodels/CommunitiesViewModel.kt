@@ -721,7 +721,7 @@ class CommunitiesViewModel(
             e is RouteNotOnThisHost -> CommunityReadFailure.NotOnThisNode
             e is NodeRefusal && e.statusCode == 404 && e.reasonId == null -> CommunityReadFailure.NotOnThisNode
             e is NodeRefusal -> CommunityReadFailure.Refused(e.reasonId, e.detail)
-            else -> CommunityReadFailure.Refused(null, null)
+            else -> CommunityReadFailure.Failed
         }
 
         fun detailFailure(e: Throwable): CommunityDetailRead =
@@ -890,8 +890,10 @@ sealed interface CommunityDetailRead {
 sealed interface CommunityReadFailure {
     /** This node does not serve `/v1/communities` (it predates 0.5.216). A fact about the node. */
     data object NotOnThisNode : CommunityReadFailure
-    /** The node was asked and refused or failed; [reasonId] is its typed id when it sent one. */
+    /** The node answered, and the answer is not the list; [reasonId] is its typed id when it sent one. */
     data class Refused(val reasonId: String?, val detail: String?) : CommunityReadFailure
+    /** Nothing readable came back. */
+    data object Failed : CommunityReadFailure
 }
 
 /** A refused act, kept with the op that asked, so the screen can say which. */

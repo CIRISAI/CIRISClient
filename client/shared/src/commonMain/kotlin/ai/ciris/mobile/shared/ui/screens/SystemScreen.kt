@@ -195,6 +195,7 @@ fun SystemScreen(
                     ReadFailureBlock(
                         failure = agentFailure,
                         tagPrefix = "system_agent",
+                        refusedTag = "state_system_agent__refused",
                         notOnThisNode = localizedString("mobile.state_not_on_this_node"),
                     )
                 }
@@ -277,6 +278,7 @@ fun SystemScreen(
                         ReadFailureBlock(
                             failure = failure,
                             tagPrefix = "system_channels",
+                            refusedTag = "state_system_channels__refused",
                             inline = true,
                         )
                     }
@@ -1807,14 +1809,12 @@ private fun systemStateTags(data: SystemScreenData, isLoading: Boolean, nodeStat
     }
     val agent = when {
         isLoading -> "loading"
-        data.agentReadFailure is ReadFailure.NotOnThisNode -> "not_on_this_node"
-        data.agentReadFailure != null -> "error"
+        data.agentReadFailure != null -> data.agentReadFailure.stateWord()
         data.uptime != null -> "populated"
         else -> "idle"
     }
     val channels = when {
-        data.channelsFailure is ReadFailure.NotOnThisNode -> "not_on_this_node"
-        data.channelsFailure != null -> "error"
+        data.channelsFailure != null -> data.channelsFailure.stateWord()
         else -> "populated"
     }
     val tags = Modifier.testable("state_system_node_state", node).testable("state_system_health", health)

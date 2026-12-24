@@ -68,7 +68,7 @@ populated: {tag: canvas_trust_graph, renders: "the canvas with one vertex per pe
 empty:     {tag: empty_trust_graph, renders: "'No peers to visualize.' (network.trust_graph.empty), over the canvas with only this device at its centre: a 200 whose list is empty. Today it is also drawn on the first frame, before the read is asked (gap empty-drawn-before-the-first-read)"}
 loading:   {tag: state_federation_trust_graph_peers__loading, renders: "a spinner over the empty canvas. Today drawn only while no peers are held (gap refresh-keeps-rows)"}
 error:     {tag: federation_trust_graph_error, renders: "'Couldn't read this' (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock: no answer, a 5xx, a 404, or a body that does not decode. Never 'No peers to visualize.' with a red line under it. The code draws a 404 in a second block, federation_trust_graph_not_on_this_node (gap bare-404-drawn-as-not-on-this-node)"}
-refused:   {tag: "proposed:state_federation_trust_graph_peers__refused", renders: "the operator gate's 401 or 403, to a caller off the node's host with no owner session: auth.not_signed_in, auth.session_expired or auth.not_the_owner. Not built: drawn today as the error block (gap gate-refusal-drawn-as-failed-read)"}
+refused:   {tag: state_federation_trust_graph_peers__refused, renders: "the operator gate's 401 or 403, to a caller off the node's host with no owner session: auth.not_signed_in, auth.session_expired or auth.not_the_owner."}
 idle:      {tag: "proposed:state_federation_trust_graph_peers__idle", renders: "before the screen's first ask. The read is asked as the screen opens, so nothing rests here"}
 ```
 
@@ -281,12 +281,6 @@ its entry in the same commit.
   issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkTrustGraphScreen.kt
   open_until: 'txt_federation_trust_graph_centre'
-- id: gate-refusal-drawn-as-failed-read
-  card: 'the operator gate''s 401 or 403 is an answer and draws the refused state, state_federation_trust_graph_peers__refused, with auth.not_signed_in, auth.session_expired or auth.not_the_owner'
-  code: 'listFederationPeers throws a RuntimeException for every status that is not 2xx and drops the body, so a refusal draws federation_trust_graph_error, Couldn''t read this, with the exception''s English under it: Federation peer list failed: 401 Unauthorized'
-  issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkTrustGraphScreen.kt
-  open_until: 'state_federation_trust_graph_peers__refused'
 - id: bare-404-drawn-as-not-on-this-node
   card: 'a 404 on this route is a failed read and draws the error state: every v0.7.5 node mounts it as its own (src/compose.rs:1530)'
   code: 'ReadFailure.of reads any message holding 404 as NotOnThisNode, and ReadFailureBlock draws it as federation_trust_graph_not_on_this_node, an empty state with an info glyph rather than an error, with mobile.state_not_on_this_node, which says the thing belongs to an AI assistant and this device runs without one; that is not true of a route the node serves'
@@ -356,8 +350,7 @@ caller who asked to read. CSD-048 §6.4 asks CIRISServer for ids on these
 answers, filed as CIRISServer#1053, which names this route and the per-peer
 one among the reads the gate fronts; with them `denied` becomes a refusal
 keyed on `reason_id`. Until then the client can still tell the three apart by
-status and by whether it sent a bearer, so the `refused` state is not blocked
-on that ask (§2.2 `gate-refusal-drawn-as-failed-read`). The app on
+status and by whether it sent a bearer, and draws `refused`. The app on
 a phone, and a desktop running its own node, reach the node on loopback and
 never meet the gate.
 

@@ -4533,6 +4533,7 @@
     "self_standing_not_on_this_node": "Dieses Gerät hat noch keinen Datensatz über seinen eigenen Stand, daher kann hier nichts erklärt werden. Das ist nicht dasselbe wie nichts in Kraft.",
     "state_read_failed": "Dies konnte nicht gelesen werden",
     "state_read_failed_body": "Hier ist nichts eine Ablesung, solange das nicht funktioniert. Versuchen Sie es mit Aktualisieren.",
+    "state_too_many_requests": "Gerade zu viele Anfragen. Warten Sie einen Moment, und versuchen Sie es dann erneut.",
     "runtime_not_on_this_node": "Dieses Gerät hat keine Laufzeitumgebung eines KI-Assistenten zum Steuern.",
     "telemetry_not_on_this_node": "Dieses Gerät meldet keine Telemetrie eines KI-Assistenten.",
     "services_not_on_this_node": "Dieses Gerät listet keine KI-Assistent-Dienste auf.",

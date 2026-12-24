@@ -122,6 +122,7 @@ fun AuditScreen(
                 ReadFailureBlock(
                     failure = readFailure,
                     tagPrefix = "audit",
+                    refusedTag = "state_audit_list__refused",
                     notOnThisNode = localizedString("mobile.audit_not_on_this_node"),
                     modifier = Modifier.padding(16.dp),
                 )
@@ -279,8 +280,8 @@ private fun nextPageAsked(state: AuditScreenState): Boolean = state.filter.offse
 private fun auditListState(state: AuditScreenState): String = when {
     nextPageAsked(state) -> "populated"
     state.isLoading -> "loading"
-    state.readFailure is ReadFailure.NotOnThisNode -> "not_on_this_node"
-    state.readFailure != null || state.error != null -> "error"
+    state.readFailure != null -> state.readFailure.stateWord()
+    state.error != null -> "error"
     state.entries.isNotEmpty() -> "populated"
     else -> "empty"
 }
@@ -289,8 +290,8 @@ private fun auditListState(state: AuditScreenState): String = when {
 private fun auditNextPageState(state: AuditScreenState): String = when {
     !nextPageAsked(state) -> "idle"
     state.isLoading -> "loading"
-    state.readFailure is ReadFailure.NotOnThisNode -> "not_on_this_node"
-    state.readFailure != null || state.error != null -> "error"
+    state.readFailure != null -> state.readFailure.stateWord()
+    state.error != null -> "error"
     else -> "populated"
 }
 

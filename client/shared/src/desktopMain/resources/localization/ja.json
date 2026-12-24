@@ -4090,6 +4090,7 @@
     "self_standing_not_on_this_node": "このデバイスはまだ自身の状態の記録を保持していないため、ここでは何も宣言できません。これは「何も効力を持っていない」ということとは異なります。",
     "state_read_failed": "これを読み取れませんでした",
     "state_read_failed_body": "これが機能するまで、ここに示されるものは有効な読み取り結果ではありません。更新を試してください。",
+    "state_too_many_requests": "リクエストが多すぎます。しばらく待ってから、もう一度お試しください。",
     "runtime_not_on_this_node": "このデバイスには制御対象となるAIアシスタントのランタイムがありません。",
     "telemetry_not_on_this_node": "このデバイスはAIアシスタントのテレメトリを報告しません。",
     "services_not_on_this_node": "このデバイスはAIアシスタントのサービスを一覧表示しません。",

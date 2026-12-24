@@ -627,12 +627,6 @@ another act (§2.3.1).
   issue: 'CIRISClient#693'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
   open_until: 'accord_halt'
-- id: pause-refusal-says-a-number
-  card: 'a pause or resume the AI assistant declines is drawn with its own reason'
-  code: 'for every answer from 400 up but a 403, pauseRuntime and resumeRuntime throw the status and drop the body, so the reason a person reads is "API error: HTTP 423" where the AI assistant said why (its owner''s stop, a rate limit)'
-  issue: 'CIRISClient#703'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: '(?s)override suspend fun pauseRuntime\(\).{0,900}?throw RuntimeException\("API error: HTTP \$\{response\.status\}"\)'
 - id: pause-step-not-drawn
   card: 'a pause draws what it acts on: the step the agent is held at (current_step in the pause answer)'
   code: 'runtimeAct keeps only processor_state from the answer; the paused note says nothing of the step'

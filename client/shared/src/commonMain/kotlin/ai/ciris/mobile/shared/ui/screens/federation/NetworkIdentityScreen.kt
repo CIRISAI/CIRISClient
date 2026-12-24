@@ -172,6 +172,7 @@ fun NetworkIdentityScreen(
                     ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
                         failure = readFailure!!,
                         tagPrefix = "federation_identity",
+                        refusedTag = null,
                     )
                 } else {
                     IdentityHeaderCard(identity = identity, ownerKeyId = ownerKeyId)
@@ -186,6 +187,7 @@ fun NetworkIdentityScreen(
                         ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
                             failure = ai.ciris.mobile.shared.ui.screens.ReadFailure.NotOnThisNode(),
                             tagPrefix = "federation_id_card",
+                            refusedTag = "state_network_identity_federation_id__refused",
                             inline = true,
                         )
                     } else {

@@ -160,6 +160,7 @@ fun StorageScreen(
                     ReadFailureBlock(
                         failure = it,
                         tagPrefix = "storage_disk",
+                        refusedTag = "state_storage_disk_read__refused",
                         notOnThisNode = localizedString("mobile.storage_disk_not_on_this_node"),
                         inline = true,
                     )
@@ -186,8 +187,7 @@ private fun storeState(stats: MemoryStatsApiData?, error: String?): String = whe
 /** The state the disk facts' block is in, as CSD-040 names it. */
 private fun diskState(mode: AgentModeStatus?, failure: ReadFailure?): String = when {
     mode != null -> "populated"
-    failure is ReadFailure.NotOnThisNode -> "not_on_this_node"
-    failure != null -> "error"
+    failure != null -> failure.stateWord()
     else -> "loading"
 }
 

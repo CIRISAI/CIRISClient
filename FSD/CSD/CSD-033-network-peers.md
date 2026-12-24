@@ -102,8 +102,7 @@ CSD-051's instance (`open_tile`); this card models only `NetworkPeersScreen.kt`.
   `federation_peers::router` outside any condition), and the oldest node this
   client serves is 0.5.168 (`compat/matrix.json`, `node_min`). So a 404 is
   `failed`, with a 503 (the store, or a node that cannot resolve its own key), a
-  timeout and a body that does not decode. Today the client draws a 401 or 403
-  as a failed read (gap `peer-list-refusal-drawn-as-failed`), and a 404 as an
+  timeout and a body that does not decode. Today the client draws a 404 as an
   empty block with a sentence about an AI assistant that this route does not
   belong to (gap `bare-404-drawn-as-not-on-this-node`). CSD-046 reads the same
   route and draws its answers the same way.
@@ -353,12 +352,6 @@ fails when an entry's pattern stops holding, so closing a gap means deleting its
 entry in the same commit.
 
 ```yaml csd:code_gaps
-- id: peer-list-refusal-drawn-as-failed
-  card: 'a 401 or 403 from the operator gate is an answer (peers.answer = declined): the list block is refused, with auth.not_signed_in, auth.session_expired or auth.not_the_owner'
-  code: 'listFederationPeers throws "Federation peer list failed: <status>" for every non-2xx without reading the body, and ReadFailure.of makes it Failed, so a 401 or 403 draws federation_peers_error, "Couldn''t read this … Try refreshing", which refreshing does not fix'
-  issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'throw RuntimeException\("Federation peer list failed: \$\{response\.status\}"\)'
 - id: bare-404-drawn-as-not-on-this-node
   card: 'a 404 on this route is a failed read and draws the error state: every node this client serves mounts it as its own (src/compose.rs:1530; since CIRISServer v0.5.35, below node_min 0.5.168)'
   code: 'ReadFailure.of reads any message holding 404 as NotOnThisNode, and ReadFailureBlock draws it as federation_peers_not_on_this_node, an empty state with an info glyph rather than an error, with mobile.state_not_on_this_node: "It belongs to an AI assistant, and this device runs without one", which is not true of a route the node serves'

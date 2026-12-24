@@ -160,6 +160,7 @@ fun TelemetryScreen(
                     ReadFailureBlock(
                         failure = failure,
                         tagPrefix = "telemetry",
+                        refusedTag = "state_telemetry_reading__refused",
                         notOnThisNode = localizedString("mobile.telemetry_not_on_this_node"),
                     )
                 }
@@ -261,6 +262,7 @@ fun TelemetryScreen(
                     ReadFailureBlock(
                         failure = destinationsFailure,
                         tagPrefix = "telemetry_destinations",
+                        refusedTag = "state_telemetry_destinations__refused",
                         notOnThisNode = localizedString("mobile.telemetry_not_on_this_node"),
                         inline = true,
                     )
@@ -1018,13 +1020,11 @@ private fun ExportDestinationDialog(
 // Helper functions
 
 /**
- * What `state_telemetry_reading` says (CSD-030): the overview's read, by what is held of it. An AI assistant's no is not
- * told from a failure (ReadFailure), so it is `error`.
+ * What `state_telemetry_reading` says (CSD-030): the overview's read, by what is held of it.
  */
 private fun telemetryReadingState(data: TelemetryData, isLoading: Boolean): String = when {
     isLoading -> "loading"
-    data.readFailure is ReadFailure.NotOnThisNode -> "not_on_this_node"
-    data.readFailure != null -> "error"
+    data.readFailure != null -> data.readFailure.stateWord()
     data.hasReading -> "populated"
     else -> "loading"
 }
@@ -1035,8 +1035,7 @@ private fun telemetryReadingState(data: TelemetryData, isLoading: Boolean): Stri
  */
 private fun telemetryDestinationsState(data: TelemetryData, isLoading: Boolean, destinations: List<ExportDestination>): String = when {
     isLoading -> "loading"
-    data.destinationsFailure is ReadFailure.NotOnThisNode -> "not_on_this_node"
-    data.destinationsFailure != null -> "error"
+    data.destinationsFailure != null -> data.destinationsFailure.stateWord()
     destinations.isNotEmpty() -> "populated"
     !data.hasReading && data.readFailure == null -> "loading"
     else -> "empty"

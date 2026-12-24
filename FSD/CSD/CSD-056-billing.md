@@ -530,10 +530,10 @@ a gap means deleting its entry in the same commit.
   open_while: 'val totalCredits = creditStatus\.creditsRemaining \+'
 - id: refusals-drawn-as-failed
   card: 'the AI assistant''s no is the balance block''s refused state, each with its own sentence: the outage (503, detail.error billing_unavailable: the balance is unchanged), the owner''s stop (423, detail.kind stopped_by_owner), the rate limiter (429, error rate_limit_exceeded)'
-  code: 'getCredits throws on every status but 2xx with the status alone in the message and never reads the body, so each is drawn as a read that failed: the balance card''s "Sign in with " and a snackbar "Failed to load balance: API error: HTTP 503" (or 423, or 429), in English'
+  code: 'the client keeps status, body and reason of the answer now (AnsweredError), but the view model makes an English sentence of its message, so each is drawn as a read that failed: the balance card''s "Sign in with " and a snackbar "Failed to load balance: API error: HTTP 503" (or 423, or 429)'
   issue: 'CIRISClient#679'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'getCreditsV1ApiBillingCreditsGet\(authHeader\(\)\)\s*logDebug\(method, "Response: status=\$\{response\.status\}"\)\s*if \(!response\.success\) \{\s*logError\(method, "API returned non-success status: \$\{response\.status\}"\)\s*throw RuntimeException\("API error: HTTP \$\{response\.status\}"\)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/BillingViewModel.kt
+  open_while: 'handleBalanceError\("Failed to load balance: '
 - id: any-401-is-billing
   card: 'only a 401 whose detail.error is billing_auth_expired is the billing credential (the credits banner); a 401 for the SESSION (detail "Invalid session token" and the like) is the refused block, and the session''s own door is the session banner'
   code: 'isAuthFailure takes any message with "401" in it for the billing credential, so a session the AI assistant refused is answered with a billing renewal, a second ask and the credits banner'

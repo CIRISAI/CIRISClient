@@ -94,7 +94,7 @@ fun NetworkOpsScreen(
                 "row_netops_signer_key",
                 mono = true,
             )
-            identityFailure?.let { ReadFailureBlock(it, tagPrefix = "netops_identity", inline = true) }
+            identityFailure?.let { ReadFailureBlock(it, tagPrefix = "netops_identity", refusedTag = null, inline = true) }
         }
 
         FederationIdCard(federationId = federationId)
@@ -116,6 +116,7 @@ fun NetworkOpsScreen(
                 failure != null -> ReadFailureBlock(
                     failure,
                     tagPrefix = "netops",
+                    refusedTag = null,
                     inline = true,
                     notOnThisNode = localizedString("network_ops.mode_not_on_this_node").let {
                         if (it.isBlank() || it == "network_ops.mode_not_on_this_node") {

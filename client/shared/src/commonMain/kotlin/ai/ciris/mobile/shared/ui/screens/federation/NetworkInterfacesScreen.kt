@@ -128,6 +128,7 @@ fun NetworkInterfacesScreen(
                         ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
                             failure = readFailure!!,
                             tagPrefix = "federation_interfaces",
+                            refusedTag = "state_federation_interfaces_list__refused",
                             modifier = Modifier.padding(32.dp),
                         )
                     }

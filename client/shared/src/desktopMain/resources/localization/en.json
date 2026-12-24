@@ -3763,6 +3763,7 @@
     "self_standing_not_on_this_node": "This device doesn't keep a record of its own standing yet, so nothing can be declared here. That is not the same as nothing in force.",
     "state_read_failed": "Couldn't read this",
     "state_read_failed_body": "Nothing here is a reading until this works. Try refreshing.",
+    "state_too_many_requests": "Too many requests just now. Wait a moment, then try again.",
     "runtime_not_on_this_node": "This device doesn't have an AI assistant runtime to control.",
     "telemetry_not_on_this_node": "This device doesn't report AI assistant telemetry.",
     "services_not_on_this_node": "This device doesn't list AI assistant services.",

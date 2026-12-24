@@ -557,18 +557,12 @@ entry in the same commit.
   issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'val cpuPercent = data\.cpuPercent \?: 0\.0\s*val memoryMb = data\.memoryMb \?: 0\.0\s*val diskUsedMb = data\.diskUsedMb \?: 0\.0|isActive = channel\.isActive \?: true'
-- id: agent-refusals-drawn-as-failed
-  card: 'the AI assistant''s no is the block''s refused state, each with its own sentence: the owner''s stop (423, detail.kind stopped_by_owner) with notice.stop.text; a 401 with auth.not_signed_in or auth.session_expired; the rate limiter''s 429 (error: rate_limit_exceeded) with a sentence the bundle does not hold yet'
-  code: 'getUnifiedTelemetry and getChannelsOrThrow throw on every status but 2xx with the status alone in the message and never read the body, so each is drawn as a read that failed (system_agent_error, system_channels_error): "Couldn''t read this", with "API error: HTTP 423" (or 401, or 429) under it'
-  issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'getTelemetryOverviewV1TelemetryOverviewGet\(authHeader\(\)\)\s*logDebug\(method, "Response: status=\$\{response\.status\}"\)\s*if \(!response\.success\) \{\s*logError\(method, "API returned non-success status: \$\{response\.status\}"\)\s*throw RuntimeException|channels read failed: HTTP \$\{response\.status\}"\)\s*throw RuntimeException'
 - id: not-here-says-no-assistant
-  card: 'on an install with an AI assistant, a bare 404 says this AI assistant does not report it: mobile.telemetry_not_on_this_node for the overview, a sentence the bundle does not hold yet for the channels'
-  code: 'both draw mobile.state_not_on_this_node, "It belongs to an AI assistant, and this device runs without one", on a device whose AI assistant the screen has just asked: the agent half names it, and the channels take it as ReadFailureBlock''s default'
+  card: 'on an install with an AI assistant, a bare 404 on the channels says that this AI assistant does not list them, in a sentence the bundle does not hold yet'
+  code: 'the channels draw mobile.state_not_on_this_node, "It belongs to an AI assistant, and this device runs without one", on a device whose AI assistant the screen has just asked: they take it as ReadFailureBlock''s default'
   issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SystemScreen.kt
-  open_while: 'tagPrefix = "system_agent",\s*notOnThisNode = localizedString\("mobile\.state_not_on_this_node"\)|tagPrefix = "system_channels",\s*inline = true,\s*\)'
+  open_while: 'tagPrefix = "system_channels",\s*refusedTag = "state_system_channels__refused",\s*inline = true,\s*\)'
 - id: refresh-reason
   card: 'Refresh, disabled while a read is out, says why (mobile.state_loading)'
   code: 'the refresh glyph is disabled while loadSystemData runs, with no words'

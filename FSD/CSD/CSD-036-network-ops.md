@@ -538,7 +538,7 @@ Measured against the 0.6 server source at `eb88049b` and the agent's 0.6 branch
   code: 'ReadFailureBlock for netops_identity passes no notOnThisNode text, so mobile.state_not_on_this_node is drawn: "It belongs to an agent, and this node runs without one."'
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkOpsScreen.kt
-  open_while: 'tagPrefix = "netops_identity", inline = true\)'
+  open_while: 'tagPrefix = "netops_identity", refusedTag = null, inline = true\)'
 - id: labels-hard-coded-english
   card: 'every label on the card is a bundle key, as in the 29 locales'
   code: 'NetworkOpsScreen draws "Federation identity", "Signer key", "Agent mode", "Current", "SERVER-eligible", "yes", "no", "Disk budget", "Available", "SERVER minimum", "Data directory" and "CIRISEdge · this node" as English literals'

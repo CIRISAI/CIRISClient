@@ -81,6 +81,8 @@ data class SelfRosterUiState(
     /** A bare 404 on the list: the node predates CIRISServer#794. The card says so and offers nothing. */
     val nodeTooOld: Boolean = false,
     val refusal: RosterRefusal? = null,
+    /** The list was asked and nothing readable came back. Never a [refusal]: the node said nothing. */
+    val readFailed: Boolean = false,
     val identityKeyId: String = "",
     val roster: List<String> = emptyList(),
     val wSelfSecs: Long = ROSTER_W_SELF_DEFAULT_SECS,
@@ -207,6 +209,7 @@ class SelfRosterViewModel(
                     loading = false,
                     nodeTooOld = false,
                     refusal = null,
+                    readFailed = false,
                     identityKeyId = r.identityKeyId,
                     roster = r.roster,
                     wSelfSecs = r.wSelfSecs,
@@ -231,11 +234,12 @@ class SelfRosterViewModel(
                     loading = false,
                     nodeTooOld = tooOld,
                     refusal = if (tooOld) null else RosterRefusal(e.reasonId, e.detail, e.statusCode),
+                    readFailed = false,
                 )
             }
         } catch (e: Exception) {
             PlatformLogger.w(TAG, "list failed: ${e.message}");
-            { s -> s.copy(loaded = true, loading = false, refusal = RosterRefusal(null, e.message, 0)) }
+            { s -> s.copy(loaded = true, loading = false, refusal = null, readFailed = true) }
         }
         _state.value = if (epoch == started) apply(_state.value) else _state.value.copy(loading = false)
     }

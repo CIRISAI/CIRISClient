@@ -123,6 +123,7 @@ fun RuntimeScreen(
                     ReadFailureBlock(
                         failure = failure,
                         tagPrefix = "runtime",
+                        refusedTag = "state_runtime_processor__refused",
                         notOnThisNode = localizedString("mobile.runtime_not_on_this_node"),
                     )
                 }
@@ -875,8 +876,7 @@ data class StepResult(
  */
 private fun runtimeReadState(data: RuntimeData, isLoading: Boolean, isAdmin: Boolean, adminRefused: Boolean): String = when {
     isLoading -> "loading"
-    data.readFailure is ReadFailure.NotOnThisNode -> "not_on_this_node"
-    data.readFailure != null -> "error"
+    data.readFailure != null -> data.readFailure.stateWord()
     adminRefused -> "refused"
     isAdmin -> "populated"
     else -> "loading"

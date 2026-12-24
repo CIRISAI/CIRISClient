@@ -677,7 +677,7 @@ internal fun YubiKeyStatusBanner(probe: YubiKeyProbe, onRefresh: () -> Unit) {
     val ready = status?.ready == true
     val bg = when {
         ready -> MaterialTheme.colorScheme.primaryContainer
-        detected || failure is ReadFailure.Failed -> MaterialTheme.colorScheme.errorContainer
+        detected || (failure != null && failure !is ReadFailure.NotOnThisNode) -> MaterialTheme.colorScheme.errorContainer
         else -> MaterialTheme.colorScheme.surfaceVariant
     }
     Surface(shape = RoundedCornerShape(10.dp), color = bg, modifier = Modifier.fillMaxWidth().testable("yubikey_status_banner")) {

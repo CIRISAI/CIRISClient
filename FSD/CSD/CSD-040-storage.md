@@ -317,11 +317,11 @@ entry in the same commit.
 
 ```yaml csd:code_gaps
 - id: refusals-drawn-as-failed
-  card: 'the node''s no to the graph read is the block''s refused state, with its own sentence per id (memory.no_graph_backend and memory.graph_unreadable, both in the bundle) and, for the operator gate''s prose answers, auth.not_the_owner for the 403 and auth.session_expired for a 401; the AI assistant''s no to the disk read is the disk block''s refused state: the owner''s stop (423, detail.kind stopped_by_owner) with notice.stop.text, a 401 with auth.session_expired, the rate limiter''s 429 (no sentence in the bundle yet)'
-  code: 'getMemoryStats and getAgentMode throw on every status but 2xx with the status alone in the message and never read the body, so each refusal is drawn as a read that failed: the graph read''s error card (storage_error), and for the disk read "Couldn''t read this" (storage_disk_error); only a 404 is told apart (ReadFailure.of matches "404" in the message)'
+  card: 'the node''s no to the graph read is the block''s refused state, with its own sentence per id (memory.no_graph_backend and memory.graph_unreadable, both in the bundle) and, for the operator gate''s prose answers, auth.not_the_owner for the 403 and auth.session_expired for a 401'
+  code: 'the page keeps only the exception''s message, so each refusal of the graph read is drawn in the graph''s error card (storage_error), in English, and the block''s tag says error; the client keeps status, reason id and body now (AnsweredError), and the disk block reads them'
   issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: '(?s)\A(?=.*memoryApi\.getStatsV1MemoryStatsGet\(authHeader\(\)\)\s*logDebug\(method, "Response: status=\$\{response\.status\}"\)\s*if \(!response\.success\) \{\s*logError\(method, "API returned non-success status: \$\{response\.status\}"\)\s*throw RuntimeException\("API error: HTTP \$\{response\.status\}"\))(?=.*throw RuntimeException\("Agent-mode fetch failed: \$\{response\.status\}"\))'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StorageScreen.kt
+  open_while: 'error = e\.message \?: "failed to load graph stats"'
 - id: error-is-exception-text
   card: 'a graph read that failed draws mobile.state_read_failed, in the person''s language, as the disk block does, with a body that is true on this screen (read-failed-says-refresh)'
   code: 'the error card''s only text is the exception''s message ("API error: HTTP 503", a transport error, or "failed to load graph stats"), English and from no bundle'

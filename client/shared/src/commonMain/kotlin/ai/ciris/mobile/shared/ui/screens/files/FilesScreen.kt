@@ -382,7 +382,7 @@ fun FilesScreen(
                 // failure is the households' failure, not "no files".
                 val householdsFailed = householdsLoad as? HouseholdsLoad.Failed
                 if (family && householdsFailed != null) {
-                    ReadFailureBlock(householdsFailed.failure, tagPrefix = FilesTags.HOUSEHOLDS_PREFIX)
+                    ReadFailureBlock(householdsFailed.failure, tagPrefix = FilesTags.HOUSEHOLDS_PREFIX, refusedTag = "state_files_household__refused")
                     return@Box
                 }
                 if (family && householdsLoad is HouseholdsLoad.Loading) {

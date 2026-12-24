@@ -207,6 +207,10 @@ fun NetworkPeerDetailScreen(
                             ),
                             tag = "peer_detail_error",
                         )
+                        is PeerDetailFailure.Refused -> StateBlock(
+                            state = ListState.Empty(localizedString(f.textKey), glyph = GlyphName.LOCK),
+                            tag = "state_peer_detail_peer__refused",
+                        )
                         else -> StateBlock(
                             state = ListState.Empty(localizedString("network.peer_detail.not_in_directory"), glyph = GlyphName.INFO),
                             tag = "peer_detail_not_found",
@@ -272,11 +276,12 @@ fun NetworkPeerDetailScreen(
     }
 }
 
-/** What the peer read came to, in one word (CSD-104). A refusal is read as a failure here, so it is `error` too. */
+/** What the peer read came to, in one word (CSD-104). */
 private fun peerReadState(loading: Boolean, hasPeer: Boolean, failure: PeerDetailFailure?): String = when {
     loading -> "loading"
     hasPeer -> "populated"
     failure is PeerDetailFailure.Failed -> "error"
+    failure is PeerDetailFailure.Refused -> "refused"
     failure != null -> "empty"
     else -> "idle"
 }

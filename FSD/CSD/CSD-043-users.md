@@ -431,10 +431,10 @@ entry in the same commit.
   open_while: '\.testable\("users_error", error\)'
 - id: refusals-drawn-as-failed
   card: 'the AI assistant''s no is the refused state of the list and of the sheet: the owner''s stop (423, detail.kind stopped_by_owner) with notice.stop.text, an account without users.read (403) and the rate limiter (429, error rate_limit_exceeded) each with its own sentence; a bare 404 on the list is not_on_this_node (mobile.state_not_on_this_node), and a 404 for one account is gone'
-  code: 'listUsers and getUser throw on every status but 2xx with the status alone in the message and never read the body, so each is drawn as the error card ("Failed to load users: API error: HTTP 403")'
+  code: 'the client keeps status, reason id and body of the answer now (AnsweredError), but the view model makes an English sentence of its message ("Failed to load users: API error: HTTP 403", "Failed to load user: ..."), so each is drawn as the error card'
   issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'listUsersV1UsersGet\([^@]*?authorization = authHeader\(\)\s*\)\s*logDebug\(method, "Response: status=\$\{response\.status\}"\)\s*if \(!response\.success\) \{\s*logError\(method, "API returned non-success status: \$\{response\.status\}"\)\s*throw RuntimeException\("API error: HTTP \$\{response\.status\}"\)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/UsersViewModel.kt
+  open_while: 'error = "Failed to load users: \$\{e\.message\}"'
 - id: detail-drawn-only-when-found
   card: 'a press of a row opens the sheet at once, loading while the account is read; a refusal, a 404 or a failure is drawn in the sheet'
   code: 'the sheet is drawn only once getUser answered 200 (state.selectedUser); while the read is out nothing changes, so the sheet''s own spinner is never drawn, and a refusal, a 404 or a failure sets the page''s error card ("Failed to load user: ...") over the list and opens no sheet. The two reads share one error: a row''s press clears the list''s error card when its read starts (selectUser sets error = null), so a failed list read drawn over kept rows stops saying so'

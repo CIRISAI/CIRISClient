@@ -118,7 +118,7 @@ fun NetworkScreen(
 
         // Why the key reads "—": the node was asked and did not answer, or has
         // no such route. Never a blank that reads as "no identity".
-        identityFailure?.let { ReadFailureBlock(it, tagPrefix = "network_identity", inline = true) }
+        identityFailure?.let { ReadFailureBlock(it.servedEverywhere(), tagPrefix = "network_identity", refusedTag = null, inline = true) }
 
         // ── Network mode: set in Settings (CSD-051 §3) ───────────────────────
         if (hasAgent) onOpenModeSettings?.let { ModeSettingsLink(onOpen = it) }

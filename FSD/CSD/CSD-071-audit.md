@@ -123,7 +123,7 @@ empty:     {tag: audit_empty, renders: "Nothing has happened here yet. (Not: try
 loading:   {tag: spinner_audit, renders: "a progress affordance in place of the list; the stats bar is not drawn. The Kotlin draws it only while the first page is out and no row is held, and draws the stats bar over it (gaps rows-kept-under-a-reread, drawn-before-the-first-read)"}
 error:     {tag: audit_error, renders: "Could not read the record. This is NOT a report that nothing happened. The Kotlin draws 'Couldn't read this' and its second line (mobile.state_read_failed, mobile.state_read_failed_body) from ReadFailureBlock, with the failure's own English text under them"}
 not_on_this_node: {tag: audit_not_on_this_node, renders: "'This device doesn't keep an AI assistant audit log. Nothing was filtered out.' (mobile.audit_not_on_this_node): a device with no AI assistant, where the client does not ask, or a bare 404"}
-refused:   {tag: "proposed:state_audit_list__refused", renders: "the AI assistant answered no: the owner's stop (notice.stop.text), a 401 (auth.not_signed_in, auth.session_expired), or its rate limiter's 429. Not built: each is drawn today as the error block (gap refusals-drawn-as-failed)"}
+refused:   {tag: state_audit_list__refused, renders: "the AI assistant answered no: the owner's stop (notice.stop.text), a 401 (auth.not_signed_in, auth.session_expired), or its rate limiter's 429 (mobile.state_too_many_requests)"}
 idle:      {tag: "proposed:state_audit_list__idle", renders: "before the screen's first ask. The read is asked as the screen opens, so nothing rests here"}
 ```
 
@@ -415,10 +415,9 @@ to every source the AI assistant reads alike at v3.0.13 (`_entry_matches`,
 sentence, as CSD-016 §2.1 has them: the owner's stop is keyed on the 423's
 `detail.kind` (`notice.stop.text`); a 401 has no id, and what the screen says
 follows from whether this device sent a session (`auth.not_signed_in`,
-`auth.session_expired`); the 429 carries `error: rate_limit_exceeded` and has no
-sentence in the bundle yet. Today every one of them is drawn as the error block
-(gap `refusals-drawn-as-failed`). A bare 404 is drawn right: `ReadFailure.of`
-reads the status in the thrown message as a route this host does not have.
+`auth.session_expired`); the 429 carries `error: rate_limit_exceeded`
+(`mobile.state_too_many_requests`). Each is the refused state. A bare 404 is a
+route this host does not have.
 
 *The Integrity line.* It is the client's reading of two members the AI
 assistant sends, the entry's `integrity_valid` and the answer's
@@ -509,12 +508,6 @@ entry in the same commit.
   issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AuditScreen.kt
   open_while: 'localizedString\("audit_try_filters"\)'
-- id: refusals-drawn-as-failed
-  card: 'the AI assistant''s no is the list''s refused state, each with its own sentence: the owner''s stop (423, detail.kind stopped_by_owner) with notice.stop.text; a 401 with auth.not_signed_in or auth.session_expired; the rate limiter''s 429 with a sentence the bundle does not hold yet'
-  code: 'getAuditEntries throws on every status but 2xx with the status alone in the message and never reads the body, so each of them is drawn as a read that failed: "Couldn''t read this", with "API error: HTTP 423" (or 401, or 429) under it'
-  issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'queryAuditEntriesV1AuditEntriesGet\((?s:.*?)throw RuntimeException\("API error: HTTP \$\{response\.status\}"\)'
 - id: refresh-off-without-reason
   card: 'Refresh is off while a read is out, and says why (mobile.state_loading)'
   code: 'the refresh IconButton is disabled while isLoading and draws no reason, and its testableClickable is not given enabled, so a driven press of btn_audit_refresh asks again while a read is out'
@@ -677,9 +670,7 @@ are what a flow claims; none is covered yet.
   draws, and `POST /v1/audit/verify/{entry_id}`, which the client does not call (gap
   `chain-shown-without-verification`); and a filter no route takes (§2.4). The
   Integrity line's four readings are held by `AuditIntegrityTest`, not by a
-  flow. Acceptance 1 can run on the three tags it needs;
-  the refusals are drawn as "could not read" until gap
-  `refusals-drawn-as-failed` closes.
+  flow. Acceptance 1 can run on the three tags it needs.
 * **Load-more pagination** beyond the model (§2.3, the `next` read). How far
   the AI assistant's pages can be trusted is §7, Open.
 

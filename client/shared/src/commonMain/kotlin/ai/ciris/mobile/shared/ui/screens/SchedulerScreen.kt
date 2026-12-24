@@ -205,6 +205,7 @@ fun SchedulerScreen(
                     ReadFailureBlock(
                         failure = tasksFailure,
                         tagPrefix = "scheduler",
+                        refusedTag = "state_scheduler_list__refused",
                         notOnThisNode = localizedString("mobile.scheduler_not_on_this_node"),
                     )
                 }
@@ -287,8 +288,7 @@ private fun countsValue(state: SchedulerScreenState): String = when {
 
 private fun taskListValue(state: SchedulerScreenState): String = when {
     state.isLoading || state.isRefreshing -> "loading"
-    state.tasksFailure is ReadFailure.NotOnThisNode -> "not_on_this_node"
-    state.tasksFailure != null -> "error"
+    state.tasksFailure != null -> state.tasksFailure.stateWord()
     !state.hasTasksReading -> "idle"
     state.tasks.isEmpty() -> "empty"
     else -> "populated"

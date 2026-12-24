@@ -158,6 +158,7 @@ fun BillingScreen(
                     ReadFailureBlock(
                         failure = ReadFailure.NotOnThisNode(),
                         tagPrefix = "billing",
+                        refusedTag = "state_billing_account__refused",
                         notOnThisNode = localizedString("mobile.billing_not_on_this_node"),
                     )
                 } else {

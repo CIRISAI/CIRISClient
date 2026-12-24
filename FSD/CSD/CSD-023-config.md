@@ -94,7 +94,7 @@ edit a config key without showing which of those it is cannot warn them.
 populated: {tag: "proposed:config_sections"}
 empty:     {tag: "proposed:config_empty", renders: "ConfigScreen.kt:230-245 — 'No configurations found': an answered list with no setting, or a search or category that matches none of the settings answered (the narrowing is this device's own; §2.1)"}
 loading:   {tag: "proposed:config_loading", renders: "ConfigScreen.kt:136-145 — a progress affordance while `configData.sections` is empty; no sentence"}
-error:     {tag: "proposed:config_error", renders: "ConfigScreen.kt:219-229 — `ReadFailureBlock` ('Couldn't read this'), carried in `ConfigScreenData.readFailure`, so a failed read no longer lands on the search-miss sentence. Every non-2xx is drawn here too, refusals included (§2.1, gap `list-answers-one-error`)"}
+error:     {tag: "proposed:config_error", renders: "ConfigScreen.kt:219-229 — `ReadFailureBlock` ('Couldn't read this'), carried in `ConfigScreenData.readFailure`, so a failed read no longer lands on the search-miss sentence. An answer that is no draws state_config_settings__refused with its own sentence, and a store the device says it could not read draws state_config_settings__unknown"}
 ```
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
@@ -161,7 +161,7 @@ reads:
   #     (:138, :166-172), or 500 config.read_failed when the config plane cannot be listed (:267-270). Both are
   #     answers with an id: the node says its own store did not read.
   #   not_served: a 404 with no reason id, from a node that does not mount /v1/config. v0.7.5 mounts it, so this is a
-  #     node older than the route (gap `not-served-words`).
+  #     node older than the route: "This isn't available on this device yet."
   # A 401 (config.missing_bearer, config.invalid_session) is the session layer's (SessionRetry, installed on
   # agentHttpClient). A body that cannot be read is `failed`.
   list:
@@ -465,18 +465,6 @@ source today, not observed on a node.
   issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
   open_while: 'testableClickable\("btn_config_back"\)'
-- id: list-answers-one-error
-  card: 'each answer that is not a list is its own state: a refusal by its reason id (refused: config.not_owner, config.node_unowned), the node''s own store not read (unknown: config.store_unavailable, config.read_failed); only a reply that cannot be read is error'
-  code: 'listConfigs sends through configList, which throws "API error: HTTP <status>" for every non-2xx without reading the body, so ReadFailure.of makes each one but a 404 Failed (a 404 is NotOnThisNode by the status in the message, whatever its body) and the screen draws "Couldn''t read this" for a refusal as for no answer'
-  issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'private suspend fun configList\([\s\S]{0,500}if \(!response\.status\.isSuccess\(\)\) \{\s*\n[^\n]*\n\s*throw RuntimeException\("API error: HTTP \$\{response\.status\.value\}"\)'
-- id: not-served-words
-  card: 'a bare 404 on the list (the read `list` carries kind = not_served: a node without the route) is drawn as not on this device, in words that say this device does not have the setting list yet'
-  code: 'ConfigScreen passes no notOnThisNode to ReadFailureBlock, so the default mobile.state_not_on_this_node is drawn: it says the screen belongs to an AI assistant and this device runs without one, which is false of the node''s own config'
-  issue: 'CIRISClient#711'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
-  open_while: 'tagPrefix = "config",\s*\n\s*\)'
 - id: reread-keeps-list
   card: 'a read in flight draws loading and nothing of the previous answer (L3)'
   code: 'the progress affordance is drawn only while sections is empty, so Refresh, a write''s re-read and every opening after the first keep the previous list drawn, with no loading, until the answer; a masked value Show revealed stays revealed through the re-read (ConfigItemRow''s remember(item.key) stays with the row)'
@@ -644,12 +632,10 @@ fold (CC 3.1.9.2) needs two, which the gate does not stand up.
    (twenty of them, including the dry-run and the confirm). The self plane had
    five and no row tag; its sections and settings now carry their own
    (`row_config_section`, `row_config_setting`).
-2. **The self plane's error state is drawn; its refusals and its writes'
-   outcomes are not.** A failed list read is now `ReadFailureBlock`
-   (`config_error`), no longer the search-miss sentence. But every non-2xx is
-   drawn as that same failure, a refusal by its id included
-   (`list-answers-one-error`), and a refused or failed change or delete draws
-   nothing at all (`write-outcome-not-drawn`, §2.1). The node's list marks no
+2. **The self plane's error state and its refusals are drawn; its writes'
+   outcomes are not.** A failed list read is `ReadFailureBlock`
+   (`config_error`), a refusal is drawn by its id, and a refused or failed
+   change or delete draws nothing at all (`write-outcome-not-drawn`, §2.1). The node's list marks no
    value sensitive (v0.7.5 `ConfigEntry` has no `is_sensitive`), so the screen
    masks by the key's name (`configMasked`; `auth.admin_key_ids` is masked by
    it) and draws Show beside a masked value. **Ask (CIRISServer):** whether to
@@ -718,7 +704,7 @@ Transport into Config would lose the typing.
   `/v1/agent/config` (pending (CIRISAgent 3.1)), and this device's
   `/v1/config` when the AI assistant answers 404 there (remembered until the
   mode or the address changes) or there is none. `ConfigSourceTest`.
-- Error bodies differ (`{detail}` agent, `{error}` + `reason_id` node). On the node, which is all this screen reads, the list draws every refusal as a failed read and the writes draw none (§2.1 gaps `list-answers-one-error`, `write-outcome-not-drawn`).
+- Error bodies differ (`{detail}` agent, `{error}` + `reason_id` node). On the node, which is all this screen reads, the list draws a refusal by its id and the writes draw none (§2.1 gap `write-outcome-not-drawn`).
 - **Host rule: This node › Config always edits THE NODE's
   config**, at the node URL, whatever the app is attached to. The agent's
   `GraphConfigService` is a separate store: `ConfigNode`s in the agent's own

@@ -166,6 +166,7 @@ fun ChildSafetyScreen(
                             ReadFailureBlock(
                                 failure = state.subjectFailure!!,
                                 tagPrefix = "posture_subject",
+                                refusedTag = null,
                                 inline = true,
                             )
                         }
@@ -178,6 +179,7 @@ fun ChildSafetyScreen(
                                 state.statusFailure != null -> ReadFailureBlock(
                                     failure = state.statusFailure!!,
                                     tagPrefix = "posture",
+                                    refusedTag = null,
                                     notOnThisNode = localizedString("mobile.child_safety_posture_not_on_this_node"),
                                     inline = true,
                                 )
@@ -490,6 +492,7 @@ private fun WatchlistReadBlock(read: WatchlistRead) {
             ReadFailureBlock(
                 failure = read.failure,
                 tagPrefix = "watchlist",
+                refusedTag = null,
                 notOnThisNode = localizedString("mobile.child_safety_watchlist_not_on_this_node"),
                 inline = true,
             )

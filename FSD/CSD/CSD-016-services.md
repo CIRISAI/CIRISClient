@@ -121,7 +121,7 @@ empty:     {tag: services_empty, renders: "'No Services Found' (mobile.services_
 loading:   {tag: services_loading, renders: "a spinner in place of the page. Drawn today only while a press of Refresh is out and nothing was read or failed before it: the first read of a visit draws an empty page, and a refresh keeps the last answer drawn (gap loading-not-drawn)"}
 error:     {tag: services_error, renders: "'Couldn't read this' and its second line (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock: no answer, a 5xx, the node's 502, or a body that does not decode. Under them, in muted type, the failure's own English text ('API error: HTTP 502'), which the shared StateBlock draws for every read failure (StateBlock.kt:159-160)"}
 not_on_this_node: {tag: services_not_on_this_node, renders: "'This device doesn't list AI assistant services.' (mobile.services_not_on_this_node): a bare 404, from a node with no AI assistant or a brain that does not serve the route"}
-refused:   {tag: "proposed:state_services_list__refused", renders: "the AI assistant answered no: the owner's stop (notice.stop.text), a 401 (auth.not_signed_in when no session was sent, auth.session_expired when one was and the node refused it too; one the node still holds live has no sentence yet), or its rate limiter's 429 (a sentence the bundle does not hold yet). Not built: each is drawn today as the error block (gap refusals-drawn-as-failed)"}
+refused:   {tag: state_services_list__refused, renders: "the AI assistant answered no: the owner's stop (notice.stop.text), a 401 (auth.not_signed_in when no session was sent, auth.session_expired when one was), a 403 (auth.not_the_owner), or its rate limiter's 429 (mobile.state_too_many_requests)"}
 idle:      {tag: "proposed:state_services_list__idle", renders: "before the screen's first ask. The read is asked as the screen opens, so nothing rests here"}
 ```
 
@@ -313,12 +313,6 @@ entry in the same commit.
   issue: 'CIRISClient#701'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServicesViewModel.kt
   open_until: '_servicesData\.value = ServicesData\(\)'
-- id: refusals-drawn-as-failed
-  card: 'the AI assistant''s no is the list''s refused state, each with its own sentence: the owner''s stop (423, detail.kind stopped_by_owner) with notice.stop.text; a 401 with auth.not_signed_in when the read carried no session and auth.session_expired when it carried one; the rate limiter''s 429 (error: rate_limit_exceeded) with a sentence the bundle does not hold yet'
-  code: 'getServices throws on every status but 2xx with the status alone in the message and never reads the body, so each of them is drawn as a read that failed: "Couldn''t read this", with "API error: HTTP 423" (or 401, or 429) under it'
-  issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'getServicesStatusV1SystemServicesGet\(authHeader\(\)\)\s*logDebug\(method, "Response: status=\$\{response\.status\}"\)\s*if \(!response\.success\) \{\s*logError\(method, "API returned non-success status: \$\{response\.status\}"\)\s*throw RuntimeException\("API error: HTTP \$\{response\.status\}"\)'
 - id: overview-verdict-invented
   card: 'the overview draws the three counts of what the AI assistant listed (stat_services_total, stat_services_healthy, stat_services_unhealthy) and no verdict of this device''s own (CC 3.4.5)'
   code: 'ServiceHealthOverviewCard draws a fourth figure, the view model''s overallHealth upper-cased: HEALTHY, DEGRADED while fewer than half are unhealthy, CRITICAL otherwise, UNKNOWN for an empty list. The thresholds are this device''s, the word is English in every language, and its label is status.all_operational ("All systems operational") whatever it says. The agent''s own verdict is overall_health on GET /v1/system/services/health, which this screen does not call'
@@ -388,9 +382,9 @@ the agent does not send (§3).
 |---|---|---|---|
 | 200 with services | the agent read its registry | `listed`, with rows | the overview, the types, the rows |
 | 200 with an empty list | no service listed, **or** the agent has no runtime control service, **or** reading it threw (`services.py:89-97, 121-127`) | `listed`, no rows | the overview's zeros and "No Services Found" |
-| 423 `{detail: {kind: stopped_by_owner, …}}` | the owner's stop stands and the caller has a valid session | `refused` | the error block (gap `refusals-drawn-as-failed`) |
-| 401 `{detail: "<sentence>"}` | no session, a malformed header, or a session the node judged invalid | `declined` | the error block |
-| 429 `{detail, error: rate_limit_exceeded, retry_after}` | the agent's rate limiter | `limited` | the error block |
+| 423 `{detail: {kind: stopped_by_owner, …}}` | the owner's stop stands and the caller has a valid session | `refused` | the refused block, `notice.stop.text` |
+| 401 `{detail: "<sentence>"}` | no session, a malformed header, or a session the node judged invalid | `declined` | the refused block, `auth.not_signed_in` or `auth.session_expired` |
+| 429 `{detail, error: rate_limit_exceeded, retry_after}` | the agent's rate limiter | `limited` | the refused block, `mobile.state_too_many_requests` |
 | 404, no body or "no such route on this node or its brain" | a node with no AI assistant, or a brain without the route | `not_here` | `services_not_on_this_node` |
 | 5xx, the node's 502 `upstream …: …`, a timeout | no answer about the services | `failed` | the error block |
 
@@ -425,12 +419,9 @@ With the owner's stop standing (CSD-145), open the screen.
 ```yaml
 expect:
   state: refused
-  visible: ["proposed:state_services_list__refused"]
+  visible: [state_services_list__refused]
   absent: [services_error, services_empty]
 ```
-
-**That step fails today**: the 423 is drawn as `services_error` (gap
-`refusals-drawn-as-failed`).
 
 On a device with no AI assistant, More does not list Services (§2). Reached
 there anyway (the test server's `/navigate`), the read is a bare 404 and the

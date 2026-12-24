@@ -289,12 +289,6 @@ when an entry's pattern stops holding, so closing a gap means deleting its
 entry in the same commit.
 
 ```yaml csd:code_gaps
-- id: gate-refusal-drawn-as-failed-read
-  card: 'the operator gate''s 401 or 403 is an answer and draws the refused state, state_federation_queue_snapshot__refused, with the sentence its status names (section 3.3)'
-  code: 'getFederationMetrics throws a RuntimeException for every status that is not 2xx and drops the body, so a refusal draws federation_queue_error, Couldn''t read this, with Try refreshing under it and, as its detail line, the exception''s English: Federation metrics fetch failed: 401 Unauthorized'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkQueueScreen.kt
-  open_until: 'state_federation_queue_snapshot__refused'
-  blocked_on: 'CIRISServer#1053: the operator gate''s refusals carry no reason id'
 - id: bare-404-drawn-as-not-on-this-node
   card: 'a 404 with no reason id on this route is a failed read and draws the error state: every supported node serves the route'
   code: 'ReadFailure.of reads the 404 in the exception''s message as an absent route, and ReadFailureBlock draws federation_queue_not_on_this_node with mobile.state_not_on_this_node, which says the thing belongs to an AI assistant and this device runs without one; that is not true of a route the node serves'

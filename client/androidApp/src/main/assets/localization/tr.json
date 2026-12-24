@@ -4082,6 +4082,7 @@
     "self_standing_not_on_this_node": "Bu cihaz henüz kendi durumuna ilişkin bir kayıt tutmuyor, bu nedenle burada hiçbir şey beyan edilemez. Bu, 'yürürlükte bir şey yok' ile aynı şey değildir.",
     "state_read_failed": "Bu okunamadı",
     "state_read_failed_body": "Bu çalışana kadar buradaki hiçbir şey bir okuma değildir. Yenilemeyi deneyin.",
+    "state_too_many_requests": "Az önce çok fazla istek oldu. Biraz bekleyin, ardından tekrar deneyin.",
     "runtime_not_on_this_node": "Bu cihazda kontrol edilecek bir yapay zeka asistanı çalışma zamanı yok.",
     "telemetry_not_on_this_node": "Bu cihaz yapay zeka asistanı telemetrisi bildirmiyor.",
     "services_not_on_this_node": "Bu cihaz yapay zeka asistanı hizmetlerini listelemiyor.",

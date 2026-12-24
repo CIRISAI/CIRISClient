@@ -122,6 +122,7 @@ fun NetworkQueueScreen(
                 ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
                     failure = readFailure!!,
                     tagPrefix = "federation_queue",
+                    refusedTag = "state_federation_queue_snapshot__refused",
                     modifier = Modifier.padding(16.dp),
                 )
             }

@@ -208,7 +208,7 @@ and the answers (0.5 only, except the not-offered sentence):
 | state | tag | renders |
 |---|---|---|
 | peer not readable | `peer_detail_error` vs `peer_detail_not_found` | a failed peer read and a 404 never render the same "Peer not found" sentence |
-| peer read refused | `peer_detail_refused` (**not built**, gap `peer-refusal-not-drawn`) | the node answered 401 or 403: "Only this node's owner can see its peers. Sign in as the owner and try again." It is an answer and is never drawn as a failed read |
+| peer read refused | `state_peer_detail_peer__refused` | the node answered 401 or 403: `auth.not_signed_in`, `auth.session_expired` or `auth.not_the_owner`. It is an answer and is never drawn as a failed read |
 | not offered | `sas_not_on_this_node` | a bare 404 on the code read, which is a 0.6 node (the route is retired) or a 0.5 node older than 0.5.115: "This node does not offer a key check, so there is nothing to compare here." The sentence names no version, because on 0.6 an upgrade does not bring the check back |
 | **mismatch recorded** | `sas_result_mismatch` | danger tone, above the card, until the screen is left or a later **recorded match** supersedes it: "The codes did not match. Don't share anything private with this key. Someone may be between your nodes, or this is not their key. Compare again in person, or on a call you placed yourself." It is kept apart from the last outcome (`recordedMismatch`), so a later *refused* answer, which landed nothing corrective, does not make it vanish; a withdrawal keeps it too, because withdrawing a check says nothing about the key. The sentence "Your node has stopped trusting it." is its own line (`txt_peer_detail_mismatch_untrusted`) and is drawn only while the node's last answer for the key's trust is `untrusted` or `blocked`: the person can set the key trusted again from the trust control on this same screen, and the line is then not drawn |
 | write refused | `sas_write_error` | the reason by remedy on EITHER step: not the owner (401/403), key not in the directory (404 `PEER_NOT_FOUND`), route absent (bare 404), failed. The trust step keeps its status and body as a `NodeRefusal` for this, like the SAS step. If a mismatch's untrust landed but its record did not, it says the untrust landed, and only while the key's trust is `untrusted` or `blocked` |
@@ -472,18 +472,6 @@ different screen. Left open (§3.2, question 3).
   issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
   open_while: '^\s*else -> StateBlock\(\s*$'
-- id: peer-read-refusal-flattened
-  card: 'a refused peer read keeps its status and the node''s words (NodeRefusal), so 401 and 403 are told from a 404 and from a failure by the status and not by text'
-  code: 'getFederationPeer throws a RuntimeException that carries the status in its message with the key id, and peerDetailFailureOf looks for the word 404 anywhere in that text, key id included'
-  issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'throw RuntimeException\("Federation peer fetch failed'
-- id: peer-refusal-not-drawn
-  card: 'a 401 or 403 on the peer read is an answer: it draws its own state, peer_detail_refused, "Only this node''s owner can see its peers. Sign in as the owner and try again."'
-  code: 'every read failure that is not a 404 draws peer_detail_error, "Could not read", with the exception text'
-  issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
-  open_until: 'peer_detail_refused'
 - id: answers-no-reason
   card: 'while a sideband write is in flight the three answers are off and a sentence says why ("Saving…", mobile.settings_saving), drawn only then (CSD/5 L5)'
   code: 'the answers are disabled while the flag is set, and a progress bar is the only sign'
@@ -514,12 +502,6 @@ different screen. Left open (§3.2, question 3).
   issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NetworkPeerDetailViewModel.kt
   open_while: '^\s*_error\.value = msg\s*$'
-- id: appearance-refusal-flattened
-  card: 'a refused appearance save keeps its status and body (NodeRefusal), as the trust and answer writes do'
-  code: 'setFederationPeerAppearance throws a RuntimeException with the status in its text'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'throw RuntimeException\("Federation peer appearance update failed'
 ```
 
 ## 3. Contracts (who)
@@ -636,12 +618,11 @@ today and serve as the two reasons.
    not in the directory, route absent, or failed. Each has its own tag.
 5. **A failed peer read is not "Peer not found".** A 404 renders
    `peer_detail_not_found`, which explains announced-but-unadmitted keys, and
-   anything else renders `peer_detail_error` in the danger tone (a refusal gets
-   its own state: gap `peer-refusal-not-drawn`).
+   anything else renders `peer_detail_error` in the danger tone. A refusal has
+   its own state (`state_peer_detail_peer__refused`), told by the answer's status.
 6. **The node's refusal is kept.** `getFederationPeerSAS` throws `NodeRefusal`, so
-   `PEER_SAS_UNAVAILABLE` is distinct from a missing route. The peer read and the
-   appearance write do not yet (gaps `peer-read-refusal-flattened`,
-   `appearance-refusal-flattened`).
+   `PEER_SAS_UNAVAILABLE` is distinct from a missing route; the peer read and the
+   appearance write keep theirs in `AnsweredError`.
 7. **The API client's federation header lists the routes.** `peers/{key_id}/sas`,
    `/trust`, `/appearance`, `identity`, `metrics`, `content` and `events` are
    served on 0.5 since 0.5.115 (CIRISServer#261). On 0.6 `identity` and `metrics`
@@ -764,8 +745,7 @@ harness, as the build carries no Ktor mock engine.
   depends on them.
 * The People entry, which is blocked on CIRISServer#683 (0.5) and has no code to
   show on 0.6.
-* The 0.6 refusals of §3.1 and the peer read's refused state (`peer_detail_refused`),
-  which the code does not draw yet.
+* The 0.6 refusals of §3.1, which the code does not draw yet.
 
 **What this does not guarantee, every time**: that the person on the call is
 who you think they are (the ceremony moves trust onto the channel you compared

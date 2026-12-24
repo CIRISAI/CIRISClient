@@ -228,6 +228,11 @@ fun ConfigScreen(
                             ReadFailureBlock(
                                 failure = readFailure,
                                 tagPrefix = "config",
+                                refusedTag = "state_config_settings__refused",
+                                // The device's own store could not be read, and it says so (config.store_unavailable).
+                                namedTag = "state_config_settings__unknown",
+                                // The list is this device's own, with an AI assistant or without one.
+                                notOnThisNode = localizedString("mobile.chat_moderation_not_on_this_node"),
                             )
                         }
                     } else if (filteredSections.isEmpty()) {
@@ -679,8 +684,8 @@ val CONFIG_CATEGORIES = listOf(
 /** What the list's own tag says: how its read stands, by CSD-023's names. `isLoading` is a write's too. */
 private fun configSettingsState(isLoading: Boolean, failure: ReadFailure?, shown: List<ConfigSection>): String = when {
     isLoading -> "loading"
-    failure is ReadFailure.NotOnThisNode -> "not_on_this_node"
-    failure != null -> "error"
+    failure is ReadFailure.Failed && failure.because != null -> "unknown"
+    failure != null -> failure.stateWord()
     shown.isEmpty() -> "empty"
     else -> "populated"
 }

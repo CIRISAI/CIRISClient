@@ -56,10 +56,11 @@ fun SkillsHeldSection(
             fontWeight = FontWeight.Bold,
         )
         when (state) {
+            ImportedSkillsState.Idle -> Unit
             ImportedSkillsState.Loading ->
                 StateBlock(ListState.Loading, tag = "skills_held_loading", inline = true)
             is ImportedSkillsState.Failed ->
-                ReadFailureBlock(state.failure, tagPrefix = "skills_held", inline = true)
+                ReadFailureBlock(state.failure, tagPrefix = "skills_held", refusedTag = "state_skills_held_list__refused", inline = true)
             is ImportedSkillsState.Loaded ->
                 if (state.skills.isEmpty()) {
                     StateBlock(
@@ -86,10 +87,11 @@ fun SkillsHeldSection(
     }
 }
 
-/** Which state the held list is in (CSD-015). [ImportedSkillsState] says neither that nothing was asked yet nor that the owner stopped the AI assistant. */
+/** Which state the held list is in (CSD-015). */
 private fun heldListState(state: ImportedSkillsState): String = when (state) {
+    ImportedSkillsState.Idle -> "idle"
     ImportedSkillsState.Loading -> "loading"
-    is ImportedSkillsState.Failed -> if (state.failure is ReadFailure.NotOnThisNode) "not_on_this_node" else "error"
+    is ImportedSkillsState.Failed -> state.failure.stateWord()
     is ImportedSkillsState.Loaded -> if (state.skills.isEmpty()) "empty" else "populated"
 }
 

@@ -619,12 +619,6 @@ observed on a running node.** The exact shapes are §3.2.
   issue: 'CIRISClient#719'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
   open_while: 'CommunityListRead\.NotAsked, CommunityListRead\.Loading ->'
-- id: roster-failure-drawn-as-refusal
-  card: 'a refusal (the node answered no, with a reason id) and a failure (nothing readable arrived) are two states, refused and error'
-  code: 'classify folds a transport failure into CommunityReadFailure.Refused(null, message), so both draw community_roster_error'
-  issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
-  open_while: 'else -> CommunityReadFailure\.Refused\(null'
 - id: roster-reread-keeps-rooms
   card: 'asking again drops the last answer first (CSD5.md section 6): Refresh draws the loading state until the node answers'
   code: 'refresh keeps the rooms already read and draws loading only when none are held, so the old sections stay on screen under a re-read'

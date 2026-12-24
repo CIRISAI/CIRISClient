@@ -715,12 +715,6 @@ the right behaviour. When a gap closes, its entry is deleted in the same commit.
   issue: 'CIRISClient#719'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
   open_while: 'CommunityListRead\.NotAsked, CommunityListRead\.Loading ->'
-- id: communities-failure-drawn-as-refusal
-  card: 'a refusal (the node answered no) and a failure (nothing readable arrived) are two states, refused and error'
-  code: 'classify folds a transport failure into CommunityReadFailure.Refused(null, message), so both draw the same block'
-  issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
-  open_while: 'else -> CommunityReadFailure\.Refused\(null'
 - id: refused-read-says-no-answer
   card: 'a read the node refused draws its reason id and no "did not answer" sentence; only a read nothing came back for says that'
   code: 'the refused block always carries community_read_failed_body ("The node was asked and did not answer")'

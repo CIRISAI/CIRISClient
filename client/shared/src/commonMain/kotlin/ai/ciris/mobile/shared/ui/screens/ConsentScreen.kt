@@ -140,6 +140,7 @@ fun ConsentScreen(
                         ReadFailureBlock(
                             failure = failure,
                             tagPrefix = "consent",
+                            refusedTag = "state_consent_record__refused",
                             notOnThisNode = localizedString("mobile.consent_not_on_this_node"),
                         )
                     }
@@ -305,8 +306,7 @@ fun ConsentScreen(
  */
 private fun recordState(data: ConsentScreenData, isLoading: Boolean): String = when {
     isLoading -> "loading"
-    data.readFailure is ReadFailure.NotOnThisNode -> "not_on_this_node"
-    data.readFailure != null -> "error"
+    data.readFailure != null -> data.readFailure.stateWord()
     data.hasConsent -> "populated"
     data.availableStreams.isEmpty() -> "idle"
     else -> "empty"

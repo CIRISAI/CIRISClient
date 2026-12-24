@@ -142,6 +142,7 @@ fun ServicesScreen(
                         ReadFailureBlock(
                             failure = failure,
                             tagPrefix = "services",
+                            refusedTag = "state_services_list__refused",
                             notOnThisNode = localizedString("mobile.services_not_on_this_node"),
                         )
                     }
@@ -236,8 +237,7 @@ fun ServicesScreen(
  */
 private fun servicesListState(data: ServicesData, isLoading: Boolean): String = when {
     isLoading || (!data.hasReading && data.readFailure == null) -> "loading"
-    data.readFailure is ReadFailure.NotOnThisNode -> "not_on_this_node"
-    data.readFailure != null -> "error"
+    data.readFailure != null -> data.readFailure.stateWord()
     data.globalServices.isEmpty() && data.handlerServices.isEmpty() -> "empty"
     else -> "populated"
 }

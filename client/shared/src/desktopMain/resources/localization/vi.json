@@ -3742,6 +3742,7 @@
     "self_standing_not_on_this_node": "Thiết bị này chưa lưu bản ghi về trạng thái của chính mình, nên không thể khai báo gì ở đây. Điều đó không giống với việc không có gì đang có hiệu lực.",
     "state_read_failed": "Không thể đọc trạng thái này",
     "state_read_failed_body": "Không có gì ở đây là một lần đọc cho đến khi việc này hoạt động được. Hãy thử làm mới.",
+    "state_too_many_requests": "Vừa có quá nhiều yêu cầu. Hãy đợi một lát, rồi thử lại.",
     "runtime_not_on_this_node": "Thiết bị này không có môi trường chạy nào của trợ lý AI để điều khiển.",
     "identity_enroll_qr_desc": "Mã QR của fedcode thiết bị này, để thiết bị chính của bạn quét",
     "qr_too_long": "Mã này quá dài để hiển thị dưới dạng mã QR. Hãy sao chép văn bản thay vào đó.",

@@ -163,12 +163,20 @@ fun SelfRosterCard(viewModel: SelfRosterViewModel, labels: Map<String, String>, 
         state.refusal?.let { r ->
             RosterRefusalBlock(r.reasonId, r.detail, localizedString("mobile.roster_refused"), RosterTags.REFUSAL)
         }
-        if (state.loaded && state.proposals.isEmpty() && state.refusal == null) {
+        if (state.readFailed) {
+            StateBlock(
+                ListState.Error(localizedString("mobile.state_read_failed"), localizedString("mobile.state_read_failed_body")),
+                tag = "state_identity_management_roster_list__error",
+                inline = true,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        if (state.loaded && state.proposals.isEmpty() && state.refusal == null && !state.readFailed) {
             StateBlock(ListState.Empty(localizedString("mobile.roster_empty")), tag = RosterTags.EMPTY, inline = true)
         }
         // Under a refused or failed read the rows would state who agreed and
         // what is waiting as of a read that is no longer true; the VM keeps them.
-        if (state.refusal == null) state.proposals.forEach { s -> ProposalRow(s, state, labels, viewModel) }
+        if (state.refusal == null && !state.readFailed) state.proposals.forEach { s -> ProposalRow(s, state, labels, viewModel) }
 
         state.answerRefusal?.let { r ->
             RosterRefusalBlock(r.reasonId, r.detail, localizedString("mobile.roster_answer_refused"), RosterTags.ANSWER_REFUSAL)
@@ -201,7 +209,7 @@ fun SelfRosterCard(viewModel: SelfRosterViewModel, labels: Map<String, String>, 
                 )
             }
         }
-        if (state.history.isNotEmpty() && state.refusal == null) {
+        if (state.history.isNotEmpty() && state.refusal == null && !state.readFailed) {
             Spacer(Modifier.height(10.dp))
             Column(modifier = Modifier.fillMaxWidth().testable(RosterTags.HISTORY)) {
                 Text(localizedString("mobile.roster_history_title"), style = type.label, color = t.mute)
@@ -237,8 +245,8 @@ private fun rosterListState(state: SelfRosterUiState, notOnV62: Boolean): String
     notOnV62 -> "not_on_this_node"
     state.loading -> "loading"
     state.nodeTooOld -> "not_on_this_node"
-    // A refusal has the node's id; without one the read got no readable answer.
-    state.refusal != null -> if (state.refusal.reasonId != null) "refused" else "error"
+    state.refusal != null -> "refused"
+    state.readFailed -> "error"
     !state.loaded -> "idle"
     state.proposals.isEmpty() -> "empty"
     else -> "populated"

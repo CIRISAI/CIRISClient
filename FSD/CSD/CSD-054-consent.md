@@ -380,8 +380,7 @@ kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConsentPartnershipSection.kt
 instances:
   # The record's one block (ConsentScreen.kt:114-165). A failed read and an absent route are drawn ALONE by
-  # ReadFailureBlock (tagPrefix consent); the AI assistant's refusals are drawn as a failed read today
-  # (gap refusals-drawn-as-failed).
+  # ReadFailureBlock (tagPrefix consent); the AI assistant's refusals are its refused state.
   - id: record
     primitive: StateBlock
     of: record
@@ -668,18 +667,6 @@ in the same commit.
   issue: 'CIRISClient#629'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConsentScreen.kt
   open_while: 'testableClickable\("btn_stream_\$\{stream\.id\}"\) \{ onSelect\(\) \}|testableClickable\("btn_consent_refresh"\) \{ onRefresh\(\) \}'
-- id: refusals-drawn-as-failed
-  card: 'the AI assistant''s no to the record read is the block''s refused state: the owner''s stop (423, detail.kind stopped_by_owner) with notice.stop.text, a 401 and a 429 each with its own sentence'
-  code: 'getConsentStatus throws on every status but 2xx with the status alone in the message and never reads the body, so each is drawn as a read that failed (consent_error)'
-  issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'getConsentStatusV1ConsentStatusGet\(authHeader\(\)\)\s*logDebug\(method, "Response: status=\$\{response\.status\}"\)\s*if \(!response\.success\) \{\s*logError\(method, "API returned non-success status: \$\{response\.status\}"\)\s*throw RuntimeException\("API error: HTTP'
-- id: agent-refusals-drawn-as-failed
-  card: 'on the partnership reads the AI assistant''s 423, 401 and 429 are each block''s refused state with their own sentence, as the 403 already is'
-  code: 'agentReadOf maps every status but 2xx, 403 and 404 to a failed read, so the owner''s stop, a 401 and a 429 are drawn as partnership_error, partnership_options_error or the history''s error'
-  issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/AgentRead.kt
-  open_while: 'else -> AgentRead\.Failed\(ReadFailure\.Failed\("HTTP \$status'
 - id: reread-keeps-the-last-answer
   card: 'a read asked again drops its old answer, and the block is loading until the AI assistant answers (CSD5 L3): after a refresh, a stream change or the poll, the record and everything drawn from it go'
   code: 'consent_loading is drawn only while no record and no failure is held: a re-read keeps the last record, its stream cards, the impact card, the history and the partnership section drawn until the answer lands, and loadPartnershipQueue keeps the last options answer while the queue is read again'

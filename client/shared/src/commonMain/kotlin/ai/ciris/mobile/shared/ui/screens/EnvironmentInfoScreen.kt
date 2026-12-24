@@ -200,7 +200,7 @@ fun EnvironmentInfoScreen(
             val itemsFailure = state.itemsFailure
             if (itemsFailure != null) {
                 item {
-                    ReadFailureBlock(failure = itemsFailure, tagPrefix = "environment_items", inline = true)
+                    ReadFailureBlock(failure = itemsFailure, tagPrefix = "environment_items", refusedTag = "state_environment_graph_list__refused", inline = true)
                 }
             } else if (state.filteredItems.isEmpty() && !state.isLoading) {
                 item {

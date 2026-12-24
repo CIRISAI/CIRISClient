@@ -226,6 +226,7 @@ class CommunitiesLogicTest {
         )
         assertEquals("community.not_found", refused.reasonId)
         assertIs<CommunityReadFailure.Refused>(CommunitiesViewModel.classify(NodeRefusal(null, "boom", 500)))
+        assertEquals(CommunityReadFailure.Failed, CommunitiesViewModel.classify(RuntimeException("connection reset")), "silence is no refusal")
     }
 
     @Test

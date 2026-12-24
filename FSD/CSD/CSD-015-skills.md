@@ -136,7 +136,7 @@ empty:     {tag: skills_held_empty, renders: "This AI assistant has no imported 
 loading:   {tag: skills_held_loading, renders: "the held list's spinner, in place of the rows (SkillsHeld.kt:57). The view model starts in this state, so it is drawn before the list is asked as well"}
 error:     {tag: skills_held_error, renders: "Couldn't read this and its second line (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock (SkillsHeld.kt:59): no answer, or a status with no reason id, never the empty sentence. Under them, in muted type, the exception's English message, such as Failed to list imported skills: 503 Service Unavailable. The second line says to refresh, and this screen has no refresh"}
 not_on_this_node: {tag: skills_held_not_on_this_node, renders: "This isn't available here. It belongs to an AI assistant, and this device runs without one. (mobile.state_not_on_this_node): a 404 from a host with no such route"}
-refused:   {tag: "proposed:state_skills_held_list__refused", renders: "the AI assistant is stopped by its owner: a 423 whose detail.kind says so, drawn with notice.stop.text. Not built: drawn today as the error block (gap held-list-state-not-said)"}
+refused:   {tag: state_skills_held_list__refused, renders: "the AI assistant is stopped by its owner: a 423 whose detail.kind says so, drawn with notice.stop.text. An ended session, an account below admin and the rate limiter are said the same way, each with its own sentence"}
 ```
 
 The held list's built states are on distinct tags, and its error is never
@@ -620,7 +620,7 @@ prints the same):
 |---|---|
 | `card_skills_studio` | `skill_editing`: the editor's Scaffold (`SkillStudioScreen.kt:227`) |
 | `card_skills_held_section` | `card_skills_held`: the section's column (`SkillsHeld.kt:47`) |
-| `state_skills_held_list` (value: the state) | the same name, on the section's column (`SkillsHeld.kt:50`); it says `loading` before the first ask and `error` for the owner's stop (gap `held-list-state-not-said`) |
+| `state_skills_held_list` (value: the state) | the same name, on the section's column (`SkillsHeld.kt:50`) |
 | `state_skills_held_list__loading`, `__empty`, `__error`, `__not_on_this_node` | `skills_held_loading`, `skills_held_empty`, `skills_held_error`, `skills_held_not_on_this_node` (`SkillsHeld.kt:56-66`, the last two from `ReadFailureBlock(tagPrefix = "skills_held")`) |
 | `state_skills_held_list__idle`, `__refused`, `__populated` | none |
 | `row_skills_skill.<skill>`, `btn_skills_remove_open.<skill>` | `item_imported_skill_{module}` (`SkillsHeld.kt:72`), `btn_delete_skill_{module}` (`SkillImportDialog.kt:727`) |
@@ -694,12 +694,6 @@ Each entry is a place where the Kotlin does something other than what §2 and
 holding, so closing a gap means deleting its entry in the same commit.
 
 ```yaml csd:code_gaps
-- id: held-list-state-not-said
-  card: 'the held list is in exactly one state and says which (state_skills_held_list, whose value is the state): idle before the first ask, loading, error, refused while the owner''s stop stands (notice.stop.text), not_on_this_node, empty or populated'
-  code: 'the view model starts in Loading (SkillImportViewModel.kt:42), so before anything is asked the spinner is drawn and the block''s tag says loading; the owner''s stop is drawn as skills_held_error, and the tag says error, because listImportedSkills throws the status alone for every status but 2xx and ReadFailure.of calls everything but a 404 a failed read'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SkillsHeld.kt
-  open_until: 'state_skills_held_list__refused'
 - id: scan-state-not-said
   card: 'the paste door''s scan says its state (state_skills_scan_state): idle before Analyze, loading while the preview is out, error when it got no answer or a status with no id, refused while the owner''s stop stands, not_on_this_node for a host with no such route, populated when the agent answered with a preview'
   code: 'every status but 2xx draws one card with "Preview failed: Preview failed: " and the body as received, in English, and no answer draws the same card with the exception''s text (SkillImportViewModel.kt:141, previewSkillImport), so the owner''s stop, a host with no such route and text the agent cannot parse look alike, and the block''s tag says error for each. The door''s one isLoading is also true while a removal is out, so a door opened then says loading, and Analyzing on its button, with no scan out'

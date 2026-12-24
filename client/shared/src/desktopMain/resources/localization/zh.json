@@ -3489,6 +3489,7 @@
     "self_standing_not_on_this_node": "本设备尚未保存自身状态的记录，因此此处无法声明任何内容。这与没有任何项处于生效中并不相同。",
     "state_read_failed": "无法读取此项",
     "state_read_failed_body": "在此项恢复正常之前，这里的一切都不是有效读数。请尝试刷新。",
+    "state_too_many_requests": "刚才的请求次数过多。请稍等片刻，然后重试。",
     "runtime_not_on_this_node": "此设备没有可控制的 AI 助手运行时。",
     "telemetry_not_on_this_node": "此设备不报告 AI 助手遥测。",
     "services_not_on_this_node": "此设备不列出 AI 助手服务。",

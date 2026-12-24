@@ -59,7 +59,7 @@ object ConnectorTags {
 private fun connectorsState(list: ConnectorsList): String = when (list) {
     ConnectorsList.Loading -> "loading"
     ConnectorsList.AdminOnly -> "refused"
-    is ConnectorsList.Failed -> if (list.failure is ReadFailure.NotOnThisNode) "not_on_this_node" else "error"
+    is ConnectorsList.Failed -> list.failure.stateWord()
     is ConnectorsList.Ready -> if (list.connectors.isEmpty()) "empty" else "populated"
 }
 
@@ -97,6 +97,7 @@ fun AdapterConnectorsSection(
             is ConnectorsList.Failed -> ReadFailureBlock(
                 failure = list.failure,
                 tagPrefix = ConnectorTags.FAILURE_PREFIX,
+                refusedTag = "state_adapters_connectors__refused",
                 notOnThisNode = localizedString("adapters.connectors_not_on_this_node"),
                 inline = true,
             )
@@ -182,7 +183,7 @@ private fun ConnectorCard(
                 AgentRead.AdminOnly -> Text(localizedString("adapters.connectors_admin_only"), style = type.body, color = t.danger,
                     modifier = Modifier.testable(ConnectorTags.removeDeclined(c.connectorId)))
                 is AgentRead.Failed -> ReadFailureBlock(
-                    r.failure, tagPrefix = "adapters_connector_remove_$i",
+                    r.failure, tagPrefix = "adapters_connector_remove_$i", refusedTag = null,
                     modifier = Modifier.testable(ConnectorTags.removeUnknown(c.connectorId)), inline = true,
                 )
                 is AgentRead.Ok -> Unit
@@ -202,7 +203,7 @@ private fun ConnectorTestLine(i: Int, read: AgentRead<ConnectorTestOutcome>) {
         AgentRead.AdminOnly -> StateBlock(
             ListState.Empty(localizedString("adapters.connectors_admin_only"), glyph = GlyphName.LOCK), tag = tag, inline = true,
         )
-        is AgentRead.Failed -> ReadFailureBlock(read.failure, tagPrefix = tag, inline = true)
+        is AgentRead.Failed -> ReadFailureBlock(read.failure, tagPrefix = tag, refusedTag = null, inline = true)
         is AgentRead.Ok -> {
             val (text, tone) = when (val o = read.value) {
                 is ConnectorTestOutcome.Passed -> localizedString(

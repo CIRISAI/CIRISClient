@@ -301,10 +301,10 @@ a gap means deleting its entry in the same commit.
   open_while: '"404" in raw -> localizedString\("network\.content\.error\.not_found"\)'
 - id: fetch-answers-from-exception-text
   card: 'the fetch''s answers are told apart by what the node sent: refused keyed on `error` (CONTENT_MISS: the peer does not hold these bytes; FETCH_FAILED: the peer did not answer or could not be reached), declined (the owner gate''s 401 or 403: this device''s session is not the owner''s), failed (mobile.state_read_failed)'
-  code: 'fetchFederationContent throws on every status but 2xx with the status and the digest in the message and never reads the body; mapError substring-matches "404" and "503" over that message, so a 64-hex digest that contains either draws not_found or edge_unavailable whatever the status. A 503 draws "Edge unavailable." (network.content.error.edge_unavailable, the name of an internal part), and a 401, a 403, a timeout or no answer draws the raw English exception text'
+  code: 'the page is given only the exception''s message; mapError substring-matches "404" and "503" over it, so a 64-hex digest that contains either draws not_found or edge_unavailable whatever the status. A 503 draws "Edge unavailable." (network.content.error.edge_unavailable, the name of an internal part), and a 401, a 403, a timeout or no answer draws the raw English exception text. The client keeps status, `error` and body now (AnsweredError); the page does not read them'
   issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'throw RuntimeException\("Federation content fetch failed: \$\{response\.status\} for \$contentId"\)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkContentScreen.kt
+  open_while: '"404" in raw'
 - id: content-answer-outlives-its-question
   card: 'the fetch''s answer is about the digest and the peer it was asked for: editing the digest or picking a peer lets go of the result, the error and a fetch still out, whose answer is then not drawn (CSD/5 L11)'
   code: 'setContentId keeps _result and _error; selectPeer clears _result but not _error, so the last peer''s failure is drawn under the new peer; and nothing cancels a fetch in flight, whose answer lands under the digest or peer that replaced it'
@@ -329,12 +329,6 @@ a gap means deleting its entry in the same commit.
   issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkContentScreen.kt
   open_while: 'val listUnread = peers\.isEmpty\(\) && readFailure != null'
-- id: peers-refusal-drawn-as-failed
-  card: 'the operator gate''s 401 or 403 to the peer list is the block''s refused state, with a sentence saying this device''s session is not the owner''s'
-  code: 'listFederationPeers throws on every status but 2xx with the status alone and never reads the body, so the gate''s answer is drawn as a read that failed (federation_content_peers_error)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'throw RuntimeException\("Federation peer list failed: \$\{response\.status\}"\)'
-  blocked_on: 'CIRISServer#1053 (the gate refuses with no reason_id)'
 - id: fetch-reason
   card: 'Fetch, while disabled, says why: the digest line (network.content.fetch.invalid_id) while the field does not hold 64 hex characters, blank included, and a line of its own while a fetch is out (a sentence the bundle does not hold; the model carries one reason key, the digest line, which is not true of a fetch in flight)'
   code: 'the line is drawn only under a digest that is filled and malformed; with the field blank the disabled button says nothing, and while a fetch is out it shows a spinner and no words (the bundle has no sentence of this screen''s for a fetch in flight)'

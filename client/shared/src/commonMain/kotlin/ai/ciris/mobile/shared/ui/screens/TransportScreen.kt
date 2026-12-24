@@ -106,6 +106,7 @@ fun TransportScreen(
                         ReadFailureBlock(
                             failure = failure,
                             tagPrefix = "transport",
+                            refusedTag = null,
                             notOnThisNode = localizedString("mobile.transport_not_on_this_node"),
                             inline = true,
                         )
