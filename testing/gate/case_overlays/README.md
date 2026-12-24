@@ -28,6 +28,7 @@ given:                                          # the card's own name -> a thing
 tags:                                           # only where a shared building block makes the tag: a card's `was:` needs a Kotlin
   receipt: ["btn_receipt_$keyId"]               # file of its own that holds it, and comes first
   join: {"true": [toggle_announce]}             # a Choice the app draws otherwise: what is pressed for a value of it, here a switch
+  holder: {picked: {from: dd_holder, press: ["mi_holder_.+"]}}     # and here a row of the menu that `from` opens
 merge:
   inputs:
     reads:
@@ -59,16 +60,19 @@ merge:
         takes: 210                              # how many seconds the app goes on asking before it says that no answer came
         after: mint                             # the app sends it by itself once `mint` was answered `done:`: the press is mint's, and the
                                                 # proxy says yes to every write before and after the one the case is about
+        once: propose                           # its own control can be pressed only once `propose` was answered `done:`: that one goes first
         here: "to the address the app is set to"   # a `via: local` write the run may really press: only its `done` is run
         done: {status: 200, body: {...}}        # what the server says for `done`, said by the proxy, where a run can't have the node's own yes
         route: "POST /v1/system/runtime/pause"  # where several members share one `via:` with a name in it
     local:
       add_key: {example: "..."}                 # a value the real node takes
       group_key: {filled_by: group}             # on a home that holds one, the way in has filled the field already
+      pin: {untyped: "a touch policy needs none"}   # the write goes without it, and no run types it
 opened_by: {press: [btn_contact_code_open], close: [btn_contact_code_close]}   # the presses that open this part of the page
 words: {status: {idle: DISCONNECTED, error: ERROR}}     # a StateBlock whose one old tag says its state as a text: the text per state
 never: {"GET /v1/auth/oauth/google/login": "it leads to a provider's own page"}   # a route no run lets through, whatever is armed
 leads_to: {finish: [ManageNodes]}               # an act by which the app itself leaves the page, and where it goes: such a case is run too
+by_itself: [roster_full]                        # what the card models as an act and the app does by itself: no control is looked for
 shares_tag: {prep: {runtime: [loading_known]}}  # in this state the page draws the tag for something else: that it is there says nothing then
 ```
 

@@ -100,8 +100,14 @@ owner: CIRISClient
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
   open_until: 'sheet_accord_cosign__confirm'
+- id: menu-items-disabled-no-reason
+  card: 'found_accord and confer_duty are absent unless their condition holds (L5: an act that is not the reader''s is absent, a disabled one says why)'
+  code: 'both are drawn disabled in a [+ New] menu, with no reason, when family is null or non-null respectively'
+  issue: 'CIRISClient#732'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
+  open_while: 'enabled = family (==|!=) null'
 - id: edition1-retired-acts
-  card: 'admit, add-canonical, bless-CI, re-mint, re-scrub and co-scrub paste are removed on v62'
+  card: 'admit, add-canonical, bless-CI, re-mint, re-scrub, co-scrub paste, found-accord and confer-duty are removed on v62'
   code: 'they are removed for edition-2 and unknown nodes (AccordEditionGate) and still offered to edition-1 (0.5.x) nodes, which serve them'
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/AccordEditionGate.kt
@@ -207,9 +213,9 @@ and has no count.
 **What v62 removes from this card.** The co-scrub, the canonical add / propose /
 cosign / withdraw / supersede doors (withdraw and supersede are **deleted**,
 Eric's ruling: only a later bundle un-seats or replaces a canonical), admit-node,
-the family rows, the 0.5.x re-mint, the amend and CI-key blessing (deferred to
-v62.1, held). Duties come from the trust root, not from the accord (CC 4.2.1
-line 108).
+the family rows, the 0.5.x re-mint, the amend, CI-key blessing (deferred to
+v62.1, held) and duty conferral (duties come from the trust root, not the
+accord; CC 4.2.1 line 108).
 
 **What v62 adds.** The fifth kind `lifecycle:confirmed` and the fuse (§2.2);
 halt coverage before publish, signed dial hints per seat, the recovery-key
@@ -221,10 +227,10 @@ ceremony*).
 observed on the running 0.6 candidate where §3 says so. 0.6 serves, on the read API,
 `GET /v1/accord/halt-status` and `POST /v1/accord/rows`, both open by design. It also
 mounts, on the loopback router and loopback only (stays mounted for 0.6.0), the 0.5
-canonical, CI-key, admit-node, family cosign, genesis and yubikey-status
+canonical, CI-key, admit-node, family cosign, genesis, duty and yubikey-status
 routes, and the peer-to-peer `canonical/gossip-partial` open: the lists answer 200
-empty, the withdraw, supersede and cosign doors answer 501 `..._awaits_persist`, and the
-re-mint answers 410 `accord.remint_retired`. It
+empty, the withdraw, supersede and cosign doors answer 501 `..._awaits_persist`, the
+re-mint answers 410 `accord.remint_retired`, and the duty routes run the 0.5 code. It
 does not mount the family, announce, concur or any `final-genesis` route, and it mounts
 the invocations list and the events list from 0.7.7 on (`src/accord_waiting.rs:552-553`). Halt and drill are served on the
 loopback router with the contract in §3 (the server owner's word, next wheel: not in
@@ -238,7 +244,7 @@ still calls them (`check_csd_routes.py`); removing those calls is client work.
 | # | Question | Decides |
 |---|---|---|
 | O1 | Every v62 server route shape (ceremony, import, bundle, halt, holders, seats, re-bind, later bundle, recovery) | CIRISServer (0.6 ceremony crate) |
-| O2 | Whether the app ever hosts the v62 ceremony, and on which card (CIRISClient#736) | Eric / CIRISClient |
+| O2 | Which card hosts the v62 ceremony: this card's `FinalGenesisSheet` or CSD-069 | Eric / CIRISClient |
 | O3 | Who signs a trust-root duty grant and a steward purge, and at what count | CIRISConstitution (+ persist reader) |
 | O5 | Transparency-service charter members and the receipt shape (SCITT, rc22) | CIRISConstitution |
 | O6 | What `GET /v1/trust-root` lists first | CIRISServer |
@@ -277,29 +283,6 @@ The badge, the card tone and the binding sentence under the card are each
 exhaustive over the five kinds (`InvocationKind` has `LIFECYCLE_CONFIRMED`),
 and §2.2 records the one deviation that remains.
 
-### 1.1 What a holder holds
-
-A holder is one key in one person's custody. The app makes none: on v62 that is done
-offline, with the ceremony tool (CEREMONY step 1). This card shows who holds a seat.
-
-* **One composite key**: the Ed25519 half on a FIPS YubiKey, the ML-DSA-65 half
-  `removable_offline` on separate media.
-* **One record.** The key's self-signed `key:record` {`accord_holder`}, with no
-  `valid_until`, carries its own evidence: `attestation_evidence` =
-  `{hardware_class: "YubiKey_5_FIPS", pq_custody: "removable_offline", chain: [9c
-  leaf, f9, PIV Attestation B 1, Attestation Intermediate B 1]}` (DER, leaf first),
-  from a fresh attestation that the holder exported from their own token before the
-  record was made. There is no custody envelope beside it (CEREMONY step 1;
-  CEREMONY-READINESS §3).
-* **The class is checked, not claimed**, when a bundle seats the holder: the chain to
-  Yubico Attestation Root 1, touch-always, FIPS, and a leaf SPKI that is the
-  composite's Ed25519 half (Verify `edition2/genesis.rs:2202` `custody_gate`).
-* **One device per holder**, judged by the leaf serial (`holder_device_shared`, CC
-  4.2.3). The same f9 attestation certificate over distinct device serials is valid.
-* **No registration.** A holder is seated only by a genesis or a later bundle that
-  names this record (CEREMONY steps 1, 3).
-* **A recovery key of their own**, held offline and apart (§4).
-
 ## 2. Surface (what)
 
 ```yaml csd:surface
@@ -310,7 +293,7 @@ screen: Accord
 `nav_map` derives `destination_more -> nav_more_rules -> nav_epistemic_accord`
 — More › rules (CSD-149 §2.7; the deleted grid's Everyone › Safety, until
 CIRISClient#547). The accord lives in exactly one
-place, with the trust root and the `accord:*` attestations,
+place, with the trust root, the holder flow and the `accord:*` attestations,
 "because in an emergency a person should not have to know which of three tabs we
 filed it under" (`docs/FSD-ui-language.md:287`). That is the right placement and
 this CSD proposes no change to it.
@@ -563,7 +546,9 @@ count of a voice from the invocations read; while that one hasn't answered the c
 file): on edition one the canonical, co-scrub and history sections and the failed-list reads
 (`canonical-empty-while-asking`, `coscrub-empty-unanswered`, `history-absent-drawn-as-none`,
 `list-failure-drawn-as-empty`, `events-failure-keeps-last-lists`); the holder dialogs send
-at one button with no confirm sheet (`holder-sheet-no-confirm-*`).
+at one button with no confirm sheet (`holder-sheet-no-confirm-*`); `found_accord` and
+`confer_duty` are drawn disabled with no reason (`menu-items-disabled-no-reason`), where the
+blocks have them absent.
 
 ```yaml csd:inputs
 context: []
@@ -963,6 +948,10 @@ acts:
   - {id: open_remint,        prefix: mi, present: "menu and edition_one", effect: [{set: {dialog: earlier, menu: false}}]}
   - {id: open_rescrub,       prefix: mi, present: "menu and edition_one", effect: [{set: {dialog: earlier, menu: false}}]}
   - {id: open_cosign_paste,  prefix: mi, present: "menu and edition_one", effect: [{set: {dialog: earlier, menu: false}}]}
+  # Drawn disabled with no reason today when its condition fails (gap menu-items-disabled-no-reason);
+  # the card means each absent.
+  - {id: open_found,  prefix: mi, present: "menu and edition_one and not (family = ok and family.kind = live)", effect: [{set: {menu: false}}, {leave: true}]}
+  - {id: open_confer, prefix: mi, present: "menu and edition_one and family = ok and family.kind = live", effect: [{set: {menu: false}}, {leave: true}]}
   # Inside the holder dialogs: the one button, disabled until a holder is chosen, the USB folder and the PIN are filled
   # and what the act itself needs is there. One reason at a time stands over it: a write in flight
   # (`mobile.change_being_sent`), a roster with nobody to choose (the picker's own sentence: still asking, not read, not
@@ -1004,6 +993,18 @@ acts:
   - {id: details_close, present: "dialog = details", effect: [{set: {dialog: none}}], was: "btn_details_close_${att.id}"}
 ```
 
+The second composable in `AccordScreen.kt`, `AccordEditionNoticeScreen`, is a different
+screen: it is drawn in place of the duty-conferral, genesis-ceremony and holder-provisioning
+screens when the node is not edition 1, never over this one. It is held as a draft because this
+card's screen is not in that state; CSD-068, CSD-069 and the duty card own what reaches it.
+
+```yaml csd5-draft
+instances:
+  - {id: edition_screen, primitive: FieldRow, was: note_accord_edition_screen}
+acts:
+  - {id: edition_back, effect: [{leave: true}], was: btn_accord_edition_back}
+```
+
 ### 2.6 What each write puts down, and the tags the blocks name
 
 Each write, as the blocks declare it. The row is the family and verb CC's
@@ -1027,7 +1028,7 @@ them today keeps the code's name until the rename lands with the flows
 | derived | the code's tag today |
 |---|---|
 | `mi_accord_open_drill`, `mi_accord_open_announce`, `mi_accord_open_halt` | `mi_new_drill`, `mi_new_announce`, `mi_new_halt` |
-| `mi_accord_open_admit`, `_open_add_canonical`, `_open_bless_ci`, `_open_remint`, `_open_rescrub`, `_open_cosign_paste` | `mi_new_admit_node`, `mi_new_add_canonical`, `mi_new_bless_ci_workers`, `mi_new_remint_trust_root`, `mi_new_rescrub_trust_root`, `mi_new_cosign_paste` |
+| `mi_accord_open_admit`, `_open_add_canonical`, `_open_bless_ci`, `_open_remint`, `_open_rescrub`, `_open_cosign_paste`, `_open_found`, `_open_confer` | `mi_new_admit_node`, `mi_new_add_canonical`, `mi_new_bless_ci_workers`, `mi_new_remint_trust_root`, `mi_new_rescrub_trust_root`, `mi_new_cosign_paste`, `mi_new_found_accord`, `mi_new_confer_duty` |
 | the `holder_pick` and `usb_folder` instances (derived tags), in the concurrence dialog | `dd_scrub_holder_cosign_<id>`, `input_scrub_usb_cosign_<id>` (the PIN field, `input_scrub_pin_*`, is not modelled) |
 | `btn_accord_cosign_submit` and its `__reason`, in the concurrence dialog | `btn_scrub_submit_cosign_<id>`, `btn_scrub_submit_cosign_<id>__reason` |
 | `sheet_accord_drill` (and `_announce`, `_halt_sheet`, `_cosign`), with `__confirm` and `__cancel` | none: the code has no confirm sheet (gap `holder-sheet-no-confirm`) |
@@ -1097,6 +1098,7 @@ answer 200 with an empty list; `GET /v1/accord/yubikey-status` answers 200
 | the owner's nodes, for the target pickers | `GET /v1/setup/owned-nodes` | CIRISServer (`src/setup*.rs`) | **live, loopback-only, called** — `getOwnedNodes` from `AccordViewModel.kt:110`; admit / propose pick a target here. Off-host it 403s and the picker says `accord_canonical_no_owned`, which reads as "none of your devices" rather than "could not ask" — open |
 | the picked node's hybrid pubkeys | `GET /v1/federation/peers/{key_id}` | CIRISServer `src/federation*.rs` | **live, called** — `getFederationPeer` from `AccordViewModel.kt:360` (`resolveTargetNode`) and `:590` (`resolveCanonicalTarget`); a row missing its ML-DSA half is refused in words before any touch |
 | (peer leg) receive a gossiped partial | `POST /v1/accord/canonical/gossip-partial` | `src/accord_provision.rs:3776` | **v62: retired.** **0.6: unmounted (404; server owner's word, next wheel).** live; the OPEN peer→peer counterpart of co-scrub, deliberately not loopback-gated — not a card act |
+| confer a moderation duty | `POST /v1/accord/duty/{propose,cosign}` | `src/accord_duty.rs:648,649` | **v62: retired from the accord.** Duties come from the trust root's `trust:confers:v1` on the delegation plane (Eric's ruling; CC 4.2.1 line 108); **0.6: mounted, loopback, 0.5 code** (501 `accord.duty.pkcs11_required` on a build without pkcs11); who signs it is OPEN (O3). **live** — called from `DutyConferralViewModel.kt:335,375`, not from this screen's view model; `Screen.DutyConferral` maps to `NavSurface.Accord` (`CIRISApp.kt:5941`) and is reached from `[+ New]` (`CIRISApp.kt:4193`) |
 | a holder's hardware custody class | **missing on the roster** — `list_holders` builds `HolderSummary {key_id, pubkey_ed25519_base64, pubkey_ml_dsa_65_base64}` (`src/accord.rs:664-668`) and `AccordHolderDto` (`models/federation/Accord.kt:53-60`) mirrors it exactly. **Served elsewhere for the charter's holders:** `GET /v1/trust-root` → `roots[].verdict.holders_hardware[]` `{key_id, class, layer_a, layer_b, refusal}` (verdict passed through verbatim, `src/trust_root_api.rs:76-79`; shape CIRISPersist v48.0.0 `federation/trust_root.rs:372`, the pin at `Cargo.toml:138`), loopback-only | CIRISServer | **v62:** the class is verified at seating (chain to Yubico Root 1, touch-always, FIPS, leaf SPKI = the composite's Ed25519 half; Verify `edition2/genesis.rs:2202` `custody_gate`). Whether `holders_hardware` keeps Layer A/B naming is OPEN (O7, persist / CIRISServer). blocks `txt_holder_custody` on the roster; **called** on this node's own machine and drawn per holder in the trust-root detail (`row_trust_root_holder_<root>_<holder>`, `TrustRootScreen.kt`); **remote reach** `blocked_by: CIRISServer#652` |
 | **a `lifecycle:active` row to render** | `GET /v1/accord/invocations` | CIRISServer | **v62:** lifecycle rows (`confirmed` and `active`) are counted (§3.1). **0.6: served since 0.7.7** (`invocation_kind` `lifecycle:confirmed` and `lifecycle:active`, `src/accord_waiting.rs:126-134`). **live — the route serves it** (§2.2) |
 | admit a node | `POST /v1/accord/admit-node` | `src/accord_provision.rs:3704` | **v62: retired** — no one signs another's record. **0.6: mounted, loopback; per-route status pending the server's run (read from source: refused)** (see the admit row above: 501 `accord.coscrub_awaits_persist`). **live**, loopback-only — called from `AccordViewModel.kt:402` (`[+ New]` → admit) |
@@ -1165,8 +1167,8 @@ refusal to supersede the family names the path the card lacks: *"run the
 ceremony again … and adopt the bundle it produces: … POST /v1/trust-root/import on
 each node"* (`src/accord.rs:2311-2313`). This card mints that bundle — by the
 genesis ceremony (CEREMONY §3), which every holder signs; later by a later
-bundle at a strict majority of the standing roster (constants row 24; whether
-the app hosts the v62 ceremony is O2) — and its trust-root detail adopts one
+bundle at a strict majority of the standing roster (constants row 24; which
+card hosts the v62 ceremony is O2) — and its trust-root detail adopts one
 (`card_trust_root_import`). The node offers no preview of a seed before
 installing it (the CIRISServer#404 comment), so the import confirm says so
 (`trust_root_import_note`) instead of pretending to a fingerprint check.
@@ -1259,7 +1261,8 @@ once the node serves them (halt and drill are served on 0.6, §3; announce is
 0.6: pending (CIRISServer));
 confirm or resume a halt (a counted voice); a later bundle (a roster change, adding or
 removing a seat); recovery; and re-binding a seat's transit key. **Removed on
-v62:** admit, add-canonical, bless-CI (deferred to v62.1, held) and re-mint. **Built:** the
+v62:** admit, add-canonical, bless-CI (deferred to v62.1, held), re-mint and
+confer-duty (the trust root confers duties, not the accord). **Built:** the
 menu is gated on the node's edition (`/v1/federation/conformance` → `edition`,
 `AccordEditionGate`): an edition-1 (0.5.x) node is offered every act as before;
 an edition-2 node is offered drill and halt; a node whose edition is not read is
@@ -1287,12 +1290,16 @@ but a lifecycle row reaches the list only when a holder app opens one through
 `POST /v1/accord/invocation`, which this client never calls (§3). The binding
 note's tag is `txt_invocation_binding_<id>` when a fixture can put one there.
 
-**The v62 genesis ceremony.** It is held offline, with the ceremony tool; whether
-the app ever hosts it is **OPEN (O2, CIRISClient#736)**. Its route shapes are
-**0.6: pending (CIRISServer)** (O1). A card that hosts it must show, from CEREMONY
-§3 steps 1–5 and §5:
+**The v62 genesis ceremony.** Which card hosts it — this card's
+`FinalGenesisSheet` or CSD-069 — is **OPEN (O2, Eric / CIRISClient)**; today two
+cards claim the genesis. Its route shapes are **0.6: pending (CIRISServer)**
+(O1). What it must show, from CEREMONY §3 steps 1–5 and §5:
 
-1. **Each holder signs its own `key:record`**, the one of §1.1.
+1. **Each holder signs its own `key:record`** — one composite key (Ed25519 half
+   on a FIPS YubiKey, ML-DSA-65 half `removable_offline`), from a fresh
+   attestation exported from that holder's own token. One device per holder,
+   judged by the leaf serial (`holder_device_shared`, CC 4.2.3); the same f9
+   attestation certificate over distinct device serials is valid.
 2. **Each seat signs its own `key:record` and binding, offline.** The binding
    carries the seat's signed, ordered `dial_hints`: at most 8 (CC rc22 `3004759`), at least one
    `tcp`, hostnames allowed. The card shows the list per seat and that it is a

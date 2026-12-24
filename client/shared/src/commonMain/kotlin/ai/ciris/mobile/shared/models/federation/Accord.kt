@@ -339,6 +339,27 @@ data class AccordConcurResponse(
 )
 
 /**
+ * ``POST /v1/accord/provision-holder`` response — the two artifacts a portable
+ * accord holder mints on their device (CIRISServer#41, src/accord_provision.rs).
+ * The node did all the crypto from the holder's already-FIPS-approved YubiKey +
+ * the chosen ML-DSA USB path; the app holds NO keys. The holder then asks the
+ * node owner to register them (``POST /v1/accord/holder``).
+ *
+ * [holderRecord] + [custodyAttestation] are opaque signed JSON objects (the
+ * verify-core ``SignedKeyRecord`` + ``SignedCegObject``); the app never inspects
+ * their internals, so they ride as raw [kotlinx.serialization.json.JsonElement].
+ */
+@Serializable
+data class AccordProvisionResponse(
+    @SerialName("key_id")
+    val keyId: String,
+    @SerialName("holder_record")
+    val holderRecord: kotlinx.serialization.json.JsonElement? = null,
+    @SerialName("custody_attestation")
+    val custodyAttestation: kotlinx.serialization.json.JsonElement? = null,
+)
+
+/**
  * ``POST /v1/accord/admit-node`` response (CIRISServer#140 / CIRISVerify#162) — the
  * accord holder (A1) scrub-signed a node's registration and emitted their own
  * `steward,accord_holder` anchor. Both are the **admission records**, saved to a
@@ -612,6 +633,51 @@ data class CiKeyProposeResponse(
 @Serializable
 data class CiKeyCosignResponse(
     val results: List<CosignCanonicalResponse> = emptyList(),
+)
+
+// ─── Genesis ceremony (CIRISServer #41) ──────────────────────────────────────
+//
+// The guided HUMANITY_ACCORD genesis ceremony stands up a NEW mesh's 2-of-3
+// human kill-switch: 3 humans, each a PRIMARY seat + a cold SPARE. After all 6
+// keys are provisioned + registered, the 3 primaries co-sign a family envelope
+// and the node assembles the 2/3-founder-signed genesis (the cold-start bake
+// artifact). The app holds NO keys — every signature comes from a re-inserted
+// YubiKey via the loopback endpoints.
+
+/**
+ * ``POST /v1/accord/genesis/envelope`` response — the canonical, JCS-significant
+ * family envelope the primary holders co-sign byte-for-byte. Carried verbatim;
+ * the app never rebuilds it (it would break the signing bytes).
+ */
+@Serializable
+data class GenesisEnvelopeResponse(
+    val envelope: kotlinx.serialization.json.JsonElement,
+)
+
+/**
+ * ``POST /v1/accord/family/cosign`` response — one primary holder's genesis
+ * cosignature, produced on their re-inserted YubiKey by the loopback endpoint.
+ * Both [signature] (the ``ThresholdSignature``) and [member] (the founder
+ * ``ThresholdMember``) ride as opaque signed JSON; the app collects them and
+ * relays them verbatim to ``…/genesis/assemble`` (``signatures`` + ``founders``).
+ */
+@Serializable
+data class CosignFamilyResponse(
+    @SerialName("key_id")
+    val keyId: String,
+    val signature: kotlinx.serialization.json.JsonElement,
+    val member: kotlinx.serialization.json.JsonElement,
+)
+
+/**
+ * ``POST /v1/accord/genesis/assemble`` response — the assembled, 2/3-founder-
+ * signed genesis (the cold-start recognition root / bake artifact, CIRISVerify
+ * #107). [genesis] is the opaque signed CEG object the operator MUST SAVE.
+ */
+@Serializable
+data class GenesisAssembleResponse(
+    val genesis: kotlinx.serialization.json.JsonElement,
+    val message: String? = null,
 )
 
 // ─── Re-mint existing trust root → portable genesis (FSD/MESH_GENESIS.md) ─────
@@ -917,6 +983,45 @@ fun genesisSeedDisplay(
         fingerprint = fingerprint?.trim()?.takeIf { it.isNotEmpty() },
         authorizedKeyIds = authorized,
     )
+}
+
+/**
+ * ``GET /v1/accord/yubikey-status`` — the inserted YubiKey's readiness for accord
+ * provisioning, so the ceremony UI can show a clear banner + the PIN/PUK tries.
+ * `detected=false` (token/`ykman` absent) carries a [hint] instead of the rest.
+ * `ready` == detected && fips_approved && slot 9C has BOTH a key and a certificate
+ * (the cert is what ykcs11 needs to enumerate the key).
+ */
+@Serializable
+data class YubiKeyStatus(
+    val detected: Boolean = false,
+    val ready: Boolean = false,
+    @SerialName("piv_version") val pivVersion: String? = null,
+    @SerialName("fips_approved") val fipsApproved: Boolean = false,
+    @SerialName("pin_tries_remaining") val pinTriesRemaining: String? = null,
+    @SerialName("puk_tries_remaining") val pukTriesRemaining: String? = null,
+    @SerialName("slot_9c_key") val slot9cKey: Boolean = false,
+    @SerialName("slot_9c_key_type") val slot9cKeyType: String? = null,
+    @SerialName("slot_9c_cert") val slot9cCert: Boolean = false,
+    // null = couldn't verify (pkcs11-tool absent); true = host ykcs11 exposes the
+    // Ed25519 signing key; false = host ykcs11 too old (< 2.5.0) — the slot is fine
+    // but the HOST library must be upgraded. Drives the "stale host" alert.
+    @SerialName("pkcs11_ed25519_ok") val pkcs11Ed25519Ok: Boolean? = null,
+    val hint: String? = null,
+)
+
+/**
+ * The YubiKey probe as the banner renders it. Three answers that must not look
+ * alike: still asking, the node's answer, and a probe that did not answer —
+ * which used to be stored as null and drawn as "CHECKING YUBIKEY…" forever
+ * (Codex, PR #126), or faked by the client as `detected=false`, which says
+ * "no token" about a question nobody got answered.
+ */
+sealed interface YubiKeyProbe {
+    data object Loading : YubiKeyProbe
+    data class Loaded(val status: YubiKeyStatus) : YubiKeyProbe
+    /** [failure] is `NotOnThisNode` when the node has no probe route, `Failed` otherwise. */
+    data class Failed(val failure: ai.ciris.mobile.shared.ui.screens.ReadFailure) : YubiKeyProbe
 }
 
 // ========== POST /v1/self/identity/inspect (CIRISServer#404) ==========

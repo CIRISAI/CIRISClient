@@ -70,8 +70,8 @@ def test_an_off_screen_click_is_scrolled_into_view_and_retried():
 
 def test_an_off_screen_input_is_scrolled_into_view_and_retried():
     d = _Drv(off_screen_until=1)
-    assert asyncio.run(SyncFlowHelper(d).input_text("input_claim_node_pin", "000000")) is True
-    assert d.scrolls and d.inputs[-1] == ("input_claim_node_pin", "000000")
+    assert asyncio.run(SyncFlowHelper(d).input_text("input_provision_holder_pin", "000000")) is True
+    assert d.scrolls and d.inputs[-1] == ("input_provision_holder_pin", "000000")
 
 
 def test_a_refusals_reason_is_kept_for_the_verdict():

@@ -74,12 +74,26 @@ Press_refresh ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_halt(Ask_holders(Ask_family(Ask_edition(st))))}}
 
+Press_open_ceremony ==
+    /\ st.sheet = "none"
+    /\ ((st.r_edition = "ok") /\ (st.c_edition_kind = "one"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_open_provision ==
+    /\ st.sheet = "none"
+    /\ ((st.r_edition = "ok") /\ (st.c_edition_kind = "one"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
 Next ==
     \/ Answer_edition
     \/ Answer_family
     \/ Answer_holders
     \/ Answer_halt
     \/ Press_refresh
+    \/ Press_open_ceremony
+    \/ Press_open_provision
 Spec == Init /\ [][Next]_st
 
 Inv_L11_answer_is_about_its_question ==

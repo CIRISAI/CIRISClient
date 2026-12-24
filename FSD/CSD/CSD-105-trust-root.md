@@ -829,8 +829,8 @@ moving the field to `proposed:` where it would read as a client gap.
 
 ## 4. Flow (how)
 
-Real tags only. The screen is flow-only, so `testing/gate/nav_map.py` derives no hop
-to it; the entry is asserted by CSD-067 §4 (`btn_accord_open_trust_root`)
+Real tags only. The runner cannot walk the hop (flow-only, CSD-069 §2.3's
+open ask); the entry is asserted by CSD-067 §4 (`btn_accord_open_trust_root`)
 and the draft flow states the precondition rather than encoding it.
 
 On the node's own machine, against an entrenched node (since 0.6 the lines of

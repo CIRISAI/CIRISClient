@@ -23,11 +23,29 @@ ServerConnection:
   press: [btn_server_status]
   back: [btn_server_back]
   answered: {GET /v1/system/health: {status: 200, body: {data: {status: ok, role: fabric-node, agent: {folded: false, reachable: false}}}}}
-# Add a CIRIS ID is there only over such an answer: the owner of this device has no CIRIS ID yet. Manage nodes opens on its graph; the
-# button stands over the list.
+# Pages that are there only over such an answer.
+# Add a CIRIS ID: the owner of this device has no CIRIS ID yet. Manage nodes opens on its graph; the button stands over the list.
 AddFederationId:
   from: ManageNodes
   press: [btn_nodes_view_list, btn_add_federation_id]
   answered: {GET /v1/setup/owned-nodes: {status: 200, body: {owner: null, nodes: []}}}
+# The accord's two older pages. The app offers them only on a node of the edition before the present one, which it knows by the missing
+# `edition` in GET /v1/federation/conformance (NodeEdition.kt), and a conferral only where that node has an accord family. No release that
+# still runs beside this app has them, so everything they ask that is not the present node's own is said by the proxy, in ciris-server
+# 0.5.255's words as the cards quote them, with made-up keys.
+DutyConferral:
+  from: Accord
+  press: [btn_accord_new, mi_new_confer_duty]
+  back: [btn_duty_back]
+  answered:
+    GET /v1/federation/conformance: &edition_one {status: 200, body: {capabilities: [], features: []}}
+    GET /v1/accord/family:
+      status: 200
+      body: {family_key_id: csd-case-family, family_name: Case family, consensus_protocol: "quorum:2/3", entrenched: true, founded_at: "2026-01-01T00:00:00Z",
+             members: [{key_id: csd-case-holder-1, role: founder}, {key_id: csd-case-holder-2, role: founder}, {key_id: csd-case-holder-3, role: founder}]}
+    GET /v1/accord-holders:
+      status: 200
+      body: {threshold: 2, family_established: true, seat_count: 3, holders: [{key_id: csd-case-holder-1}, {key_id: csd-case-holder-2}, {key_id: csd-case-holder-3}], registered_total: 3, registered: []}
+AccordCeremony: {from: Accord, press: [btn_accord_new, mi_new_found_accord], back: [btn_accord_ceremony_back], answered: {GET /v1/federation/conformance: *edition_one}}
 # The page every start passes through: the app is closed, the answers are armed, and it is started.
 Startup: {start: true}

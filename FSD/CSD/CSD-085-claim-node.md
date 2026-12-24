@@ -91,7 +91,7 @@ and applies it four times:
 Screen.SkillStudio, Screen.SkillImport -> NavSurface.Skills      // CIRISApp.kt:5910
 is Screen.NetworkPeerDetail            -> NavSurface.LayerGlobalCommons  // :5926
 is Screen.UserChat                     -> NavSurface.Contacts    // :5937
-Screen.TrustRoot                       -> NavSurface.Accord      // `screenToSurface`
+Screen.DutyConferral                   -> NavSurface.Accord      // :5941
 ```
 
 So `-> null` would not break a pattern, it would contradict a documented one.

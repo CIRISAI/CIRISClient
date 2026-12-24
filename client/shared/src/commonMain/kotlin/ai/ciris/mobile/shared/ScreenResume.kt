@@ -75,7 +75,7 @@ internal fun resumeTarget(held: Screen?, backendAlreadyServing: Boolean): Screen
 
 /**
  * The shell lists this card (CSD-149 §2.11): an entry of Me or More holds it, or it is on the lists of Chats, People
- * or Files. A card on none of them is not returned to.
+ * or Files. A screen that only follows the card it opens from (a ceremony) is not listed, and is not returned to.
  */
 private fun shellOffers(surface: ai.ciris.mobile.shared.ui.nav.NavSurface): Boolean =
     ShellEntry.holding(surface) != null || when (destinationOf(surfaceToScreen(surface))) {

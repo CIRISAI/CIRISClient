@@ -795,8 +795,8 @@ saw a restart. **Ask (CIRISHarness#96)**: that step, on Android.
   it.
 
 **What is still open, and it is not in this document.** `flow_only:` has a
-second source that disagrees with it. `FLOW_ONLY_SURFACES` (`ui/nav/EpistemicNav.kt`) lists four ids —
-`startup`, `login`, `setup`, `server-connection` — and its
+second source that disagrees with it. `ui/nav/EpistemicNav.kt:431` lists five ids —
+`startup`, `login`, `setup`, `server-connection`, `accord-ceremony` — and its
 KDoc calls it "a single authoritative inventory for the no-orphans test in
 `ShellDestinationTest`" (`CirclesNavTest` before CIRISClient#547). It is not: `ClaimNode`, `AddFederationId` and `VerifyAgent`
 have **no `NavSurface` id at all**, so they are a third category the list cannot

@@ -490,6 +490,39 @@ class CommunitiesViewModelTest {
         } finally { node.stop(0) }
     }
 
+    @Test
+    fun edition_two_and_unread_send_nothing_to_the_duty_routes_and_edition_one_does() {
+        val hits = CopyOnWriteArrayList<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/") { ex -> hits += ex.requestURI.rawPath; ex.requestBody.readBytes(); ex.sendResponseHeaders(404, -1); ex.close() }
+            start()
+        }
+        val url = "http://127.0.0.1:${server.address.port}"
+        val before = CIRISApiClient.LOCAL_NODE_URL
+        CIRISApiClient.setLocalNodeUrl(url)
+        try {
+            runBlocking {
+                val api = CIRISApiClient(url)
+                fun ready(e: ai.ciris.mobile.shared.models.capability.NodeEdition) =
+                    DutyConferralViewModel(api) { e }.also {
+                        made += it
+                        it.setSubjectKeyId("k"); it.setHolderKeyId("h"); it.setUsbPath("/u")
+                        it.setPartial(kotlinx.serialization.json.JsonObject(emptyMap()))
+                    }
+                for (e in listOf(ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2, ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN)) {
+                    val vm = ready(e)
+                    vm.load(); vm.propose(); vm.cosign()
+                    delay(400)
+                    if (e == ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN) assertEquals(DutyConferralViewModel.ERROR_EDITION_UNREAD, vm.error.value, "an unread edition says so")
+                }
+                assertTrue(hits.none { it.contains("/accord") }, "no accord or duty request on edition 2 or unread: $hits")
+                val one = ready(ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1)
+                one.load(); one.propose(); one.cosign()
+                awaitThat("edition 1 asks the accord routes") { hits.any { it.contains("/accord") } }
+            }
+        } finally { CIRISApiClient.setLocalNodeUrl(before); server.stop(0) }
+    }
+
     // ── 0.6.0 does not carry these doors: nothing is sent, and the named 501 is "not on this node" ──
 
     private val ROOM = "chat:room:v1:abc"

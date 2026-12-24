@@ -9,14 +9,15 @@ directory runs on the matrix. That is the whole mechanism.
 Until #97 the one reason for staging was that the runner did not navigate. It
 does now — before a flow's first step it walks the hop `testing/gate/nav_map.py`
 derives for the flow's first `requires: screen:` — so on the 0.5.225 run
-(2026-09-29) the drafts named below moved up to `testing/flows/`. What holds each
+(2026-09-29) eight drafts moved up to `testing/flows/`. What holds each
 remaining file back is per-file, in the table at the end.
 
 ## The 0.5.225 run (2026-09-29)
 
-**Moved to `testing/flows/`:** `csd-005-people`, `csd-006-receipt`,
+**Moved to `testing/flows/` (8):** `csd-005-people`, `csd-006-receipt`,
 `csd-008-notes-to-self`, `csd-047-network-content`, `csd-057-wallet`,
-`csd-092-share-contact-code`, `csd-101-household-members`. Each floor that was `unreleased` flipped to
+`csd-068-provision-accord-holder`, `csd-092-share-contact-code`,
+`csd-101-household-members`. Each floor that was `unreleased` flipped to
 `>=0.5.225` after every tag the flow drives was found in `client/shared/src` by
 `testing/test_flows.py`'s rule; each first screen has a hop (or is Contacts,
 where sign-in lands). Three drafts were edited on the way so an ordinary run
@@ -33,8 +34,9 @@ They are real in 0.5.225 and the flow tag check cannot see them (below), so a
 promoted flow naming them goes red at the keyboard. The CSD's §5 line names the
 tags.
 
-**Not moved — first screen is flow-only (5):** `csd-033`, `csd-046`, `csd-048`,
-`csd-049` (the transport-hub leaves), `csd-081` (Login). `nav_map` derives no hop to these screens;
+**Not moved — first screen is flow-only (7):** `csd-033`, `csd-046`, `csd-048`,
+`csd-049` (the transport-hub leaves), `csd-069` (AccordCeremony), `csd-081`
+(Login), `csd-090` (DutyConferral). `nav_map` derives no hop to these screens;
 the runner only waits for one after sign-in lands on Contacts, so each would be
 `cannot-start` — red — on every leg. The fix is in the flow's entry: start on a
 screen that has a hop and tap into the leaf, as `csd-047` does from
@@ -131,11 +133,13 @@ so a fixture flow costs nothing more than `git mv`.
 | `csd-054-partnership-queue.yaml` | CSD-054 | Consent | CSD at `building`: `consent:{kind}` proposed, `x_private:partnership_signed_by` unconfirmed |
 | `csd-066-child-safety.yaml` | CSD-066 | ChildSafety | CSD at `building`: `hard_case:{kind}` proposed |
 | `csd-066-child-safety-states.yaml` | CSD-066 | ChildSafety | same; and step `a_refresh_is_never_nothing` has a `do:` entry with no verb, so it does not load |
+| `csd-069-accord-ceremony.yaml` | CSD-069 | AccordCeremony | flow-only first screen; floor `>=0.5.224`; enter from Accord, then move |
 | `csd-081-login.yaml` | CSD-081 | Login | the runner signs in before any flow; needs `--no-sign-in` or its own sign-out |
 | `csd-082-setup-with-ai.yaml` | CSD-082 | Setup | flow incomplete: the Finish step cannot be gated (CSD-082 §5) |
 | `csd-083-setup-without-ai.yaml` | CSD-083 | Setup | CSD at `building`: `x_private:backend_endpoint` proposed; needs an unclaimed node |
 | `csd-085-claim-node.yaml` | CSD-085 | ClaimNode | CSD at `building`: proposed tags; text fields not drivable |
 | `csd-087-verify-agent.yaml` | CSD-087 | VerifyAgent | CSD at `building`: proposed tags; `input_verify_hash` not drivable |
+| `csd-090-duty-conferral.yaml` | CSD-090 | DutyConferral | flow-only first screen; floor `>=0.5.224`; enter from the conferring screen, then move |
 | `csd-091-user-chat.yaml` | CSD-091 | Contacts → UserChat | known red on released nodes (CIRISServer#698) |
 | `csd-100-household.yaml` | CSD-100 | LayerFamily | the ConfirmSheet's tags are interpolation-built (above) |
 | `csd-102-communities.yaml` | CSD-102 | LayerLocalCommunity | CSD at `building`: `x_private:affiliations_declared_record` unconfirmed |

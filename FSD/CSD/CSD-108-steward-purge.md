@@ -6,7 +6,7 @@ extended to generic rows under global trust root moderation (CIRISPersist#1046)
 **CC reading**: CIRISConstitution#165 (proposed rc8 text)
 **Extends**: CSD-065's tier 3 (Descend), the key purge that exists today, and
 CSD-067's co-scrub, the quorum cosign of 0.5.x that v62 deleted (§1.1). **Placed as** a leaf
-of the Accord card (CSD-067), beside CSD-105
+of the Accord card (CSD-067), beside CSD-105 and CSD-090
 **Flow**: unwritten. Every tag below is `proposed:`; there is no route to drive
 
 ```yaml csd:stage
@@ -141,7 +141,7 @@ not by its name.
 * **The quorum cosign is CSD-067's co-scrub.** The pattern is propose, hand the
   byte-identical partial to the next holder, cosign until quorum, and read the
   partials still below quorum. On 0.5.x it carried the canonical-server propose,
-  cosign and withdraw ops (`withdraw_canonical_role`'s door) and the accord's duty
+  cosign and withdraw ops (`withdraw_canonical_role`'s door) and CSD-090's duty
   conferral. **None of these exists on v62:** the co-scrub is gone, the withdraw
   door is deleted, and duties come from the trust root (see the note under the
   stage block).
@@ -190,13 +190,13 @@ What carries over from the parents:
 No `csd:surface` block yet. The screen does not exist, and the checker refuses a
 `flow_only` screen that `sealed class Screen` does not declare. The design is
 **`Screen.StewardPurge`**, flow-only, a leaf of Accord in the same shape as
-`Screen.TrustRoot`:
+`Screen.TrustRoot` and `Screen.DutyConferral`:
 
 * **entry:** `proposed:btn_accord_open_steward_purge` on the Accord card
   (Everyone › Safety › Accord), shown when the node answers the dry-run route at
   all;
 * **exit:** back to `Screen.Accord`. `screenToSurface` keeps `NavSurface.Accord`
-  lit, as it does for that one.
+  lit, as it does for the other two leaves.
 
 When the screen is declared, this section gains the block below, and the stage
 can then be checked against it:
