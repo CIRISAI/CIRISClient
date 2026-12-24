@@ -67,7 +67,7 @@ data class BubbleEmoji(
  */
 data class TimelineEvent(
     val emoji: String,
-    val eventType: String, // action name for display
+    val eventType: String, // the stream's word for the step; the page has its name
     val timestamp: Long // epoch millis
 )
 
@@ -415,9 +415,6 @@ class InteractViewModel(
     private var runtimeActPauses = false
 
     /** The agent's own words for a pause or resume it declined; null when there is none to show. */
-    /** What each local bubble put on the wire, when that differs from what it shows (files-only sends). */
-    private val wireTextOf = mutableMapOf<String, String>()
-
     /** Local bubbles whose send never brought the agent's id: the agent's own copy, once the history holds it, takes their place. */
     private val ownCopyDue = mutableSetOf<String>()
 
@@ -1233,7 +1230,8 @@ class InteractViewModel(
             return
         }
 
-        logInfo(method, "Sending message: '${text.take(50)}...' with ${files.size} attachments")
+        // Never the words: a bug report carries this log.
+        logInfo(method, "Sending message: ${text.length} characters with ${files.size} attachments")
 
         val localMessageId = generateMessageId()
         viewModelScope.launch {
@@ -1267,11 +1265,12 @@ class InteractViewModel(
                 // content+timestamp-window fallback at line ~1254 can't rescue
                 // us when the agent's retry cascade takes longer than the dedup
                 // window (we've seen 300-600s retries in live Tiananmen runs).
-                val displayText = if (text.isNotEmpty()) text else "Sent ${files.size} file${if (files.size > 1) "s" else ""}"
-                if (text.isEmpty()) wireTextOf[localMessageId] = "Please review the attached file(s)."
+                // Files without words go out with some. The bubble says the same ones, in the person's language, as the
+                // agent's own copy of the message will.
+                val words = text.ifEmpty { LocalizationHelper.getString("mobile.interact_files_only") }
                 val userMessage = ChatMessage(
                     id = localMessageId,
-                    text = displayText,
+                    text = words,
                     type = MessageType.USER,
                     timestamp = Clock.System.now(),
                     attachmentCount = files.size,
@@ -1304,7 +1303,7 @@ class InteractViewModel(
                         sleep = shedSleep,
                     ) {
                         apiClient.sendMessage(
-                            message = if (text.isNotEmpty()) text else "Please review the attached file(s).",
+                            message = words,
                             images = imagePayloads,
                             documents = documentPayloads
                         )
@@ -1339,7 +1338,7 @@ class InteractViewModel(
                 // Add agent response to chat
                 val agentResponse = response.response
                 if (!agentResponse.isNullOrBlank()) {
-                    logInfo(method, "Agent response: '${agentResponse.take(100)}...'")
+                    logInfo(method, "Agent response: ${agentResponse.length} characters")
                     val agentMessage = ChatMessage(
                         // "<message_id>_response", NOT the bare message_id.
                         //
@@ -1922,7 +1921,7 @@ class InteractViewModel(
                     val kept = _messages.value.filterNot { local ->
                         if (local.id !in ownCopyDue) return@filterNot false
                         val i = arrived.indexOfFirst {
-                            (it.text == local.text || it.text == wireTextOf[local.id]) &&
+                            it.text == local.text &&
                                 it.timestamp.toEpochMilliseconds() >= local.timestamp.toEpochMilliseconds() - 30_000
                         }
                         if (i >= 0) { arrived.removeAt(i); ownCopyDue -= local.id; true } else false
@@ -2491,8 +2490,9 @@ class InteractViewModel(
                                 // Add to timeline (persists for bubble net)
                                 addTimelineEvent(event.emoji, event.eventType)
 
-                                // Check if this is one of the 10 CIRIS action symbols
-                                val actionType = ActionType.fromSymbol(event.emoji)
+                                // Check if this is one of the 10 CIRIS action symbols. Only an action's: a thought that starts
+                                // carries the sign of a recall, and a snapshot the sign of a reply.
+                                val actionType = if (event.eventType == "action_result") ActionType.fromSymbol(event.emoji) else null
                                 if (actionType != null) {
                                     fetchAndAddLatestAction(actionType)
                                     // Tier-1 event: route the action to its bus.
@@ -2664,22 +2664,10 @@ class InteractViewModel(
     private fun addTimelineEvent(emoji: String, eventType: String) {
         val event = TimelineEvent(
             emoji = emoji,
-            eventType = formatEventTypeName(eventType),
+            eventType = eventType,
             timestamp = Clock.System.now().toEpochMilliseconds()
         )
         _timelineEvents.value = (_timelineEvents.value + event).takeLast(MAX_TIMELINE_EVENTS)
-    }
-
-    /**
-     * Format event type for display (e.g., "action_result" -> "Action Result")
-     */
-    private fun formatEventTypeName(eventType: String): String {
-        return eventType
-            .replace("_", " ")
-            .split(" ")
-            .joinToString(" ") { word ->
-                word.replaceFirstChar { it.uppercase() }
-            }
     }
 
     /**
@@ -2719,7 +2707,8 @@ class InteractViewModel(
             val adapterId: String,
             val adapterType: String,
             val isRunning: Boolean,
-            val messagesProcessed: Int,
+            /** Null when the device sent no count: a number it did not send is not drawn as 0. */
+            val messagesProcessed: Int?,
             val errorsCount: Int,
             val lastError: String?,
             val lastActivity: String?,
@@ -2730,10 +2719,11 @@ class InteractViewModel(
         data class BusArc(
             override val summaryLine: String,
             val bus: ai.ciris.mobile.shared.ui.screens.graph.CellBus,
-            val messagesSent: Long,
-            val averageLatencyMs: Double,
-            val errorsLastHour: Int,
-            val queueDepth: Int,
+            /** Each null when the device did not send it. */
+            val messagesSent: Long?,
+            val averageLatencyMs: Double?,
+            val errorsLastHour: Int?,
+            val queueDepth: Int?,
             /** LLM bus only: per-provider detail. Empty for other buses. */
             val llmProviders: List<LLMProviderRow> = emptyList(),
         ) : SelectionDetail
@@ -2841,8 +2831,11 @@ class InteractViewModel(
                     // since rotated out of the window returns 404 when
                     // the user taps. Never the status, nor the error's own text.
                     val answer = e as? AnsweredError
+                    val one = kind !is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.BusArc &&
+                        kind !is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.GratitudeMote
                     val key = when {
-                        answer?.status == 404 -> "mobile.interact_selection_gone"
+                        // Only of a thing that has an id of its own: for the others a 404 is a route this host doesn't have.
+                        answer?.status == 404 && one -> "mobile.interact_selection_gone"
                         else -> answer?.let { refusedBecause(it.refusal, it.heldKind, it.carriedSession) } ?: "mobile.state_read_failed"
                     }
                     _selectionDetail.value = SelectionDetail.Error(summaryLine = LocalizationHelper.getString(key))
@@ -2886,7 +2879,7 @@ class InteractViewModel(
                 adapterId = kind.adapterId,
                 adapterType = kind.adapterType,
                 isRunning = details.isRunning,
-                messagesProcessed = details.metrics?.messagesProcessed ?: 0,
+                messagesProcessed = details.metrics?.messagesProcessed,
                 errorsCount = details.metrics?.errorsCount ?: 0,
                 lastError = details.metrics?.lastError,
                 lastActivity = details.lastActivity,
@@ -2900,8 +2893,10 @@ class InteractViewModel(
             // Other buses fall back to the bus-name summary until a
             // per-bus telemetry endpoint is wired.
             if (kind.bus == ai.ciris.mobile.shared.ui.screens.graph.CellBus.LLM) {
-                val status = try { apiClient.getLlmBusStatus() } catch (_: Exception) { null }
-                val providers = try { apiClient.getLlmProviders() } catch (_: Exception) { emptyList() }
+                // A read that fails is said by the caller (CSD-010 section 3): it was drawn as no providers and as zeros.
+                val providers = apiClient.getLlmProviders()
+                // The bus's own numbers are drawn only where there is no provider to draw.
+                val status = if (providers.isEmpty()) apiClient.getLlmBusStatus() else null
                 val providerRows = providers.map { p ->
                     SelectionDetail.LLMProviderRow(
                         name = p.name,
@@ -2918,17 +2913,18 @@ class InteractViewModel(
                             "${status.totalRequests} req -${status.circuitBreakersSummary}"
                     } else "LLM bus",
                     bus = kind.bus,
-                    messagesSent = status?.totalRequests?.toLong() ?: 0L,
-                    averageLatencyMs = status?.averageLatencyMs?.toDouble() ?: 0.0,
-                    errorsLastHour = status?.failedRequests ?: 0,
-                    queueDepth = status?.providersRateLimited ?: 0,
+                    messagesSent = status?.totalRequests?.toLong(),
+                    averageLatencyMs = status?.averageLatencyMs?.toDouble(),
+                    errorsLastHour = status?.failedRequests,
+                    // The status names no queue.
+                    queueDepth = null,
                     llmProviders = providerRows,
                 )
             } else {
                 // Non-LLM buses — pull per-bus operational telemetry from
                 // /v1/telemetry/unified?category=buses. Keyed by backend
                 // bus name (``memory_bus``, ``communication_bus``, ...).
-                val telem = try { apiClient.getBusTelemetry() } catch (_: Exception) { emptyMap() }
+                val telem = apiClient.getBusTelemetry()
                 val key = when (kind.bus) {
                     ai.ciris.mobile.shared.ui.screens.graph.CellBus.COMM -> "communication_bus"
                     ai.ciris.mobile.shared.ui.screens.graph.CellBus.MEMORY -> "memory_bus"
@@ -2941,13 +2937,13 @@ class InteractViewModel(
                 SelectionDetail.BusArc(
                     summaryLine = if (t != null) {
                         val health = if (t.healthy) "healthy" else "degraded"
-                        "${kind.bus.name} -$health -${t.messagesSent} msg"
+                        "${kind.bus.name} -$health -${t.messagesSent ?: "?"} msg"
                     } else "${kind.bus.name} bus",
                     bus = kind.bus,
-                    messagesSent = t?.messagesSent ?: 0L,
-                    averageLatencyMs = t?.averageLatencyMs ?: 0.0,
-                    errorsLastHour = t?.errorsLastHour ?: 0,
-                    queueDepth = t?.queueDepth ?: 0,
+                    messagesSent = t?.messagesSent,
+                    averageLatencyMs = t?.averageLatencyMs,
+                    errorsLastHour = t?.errorsLastHour,
+                    queueDepth = t?.queueDepth,
                 )
             }
         }
@@ -2999,17 +2995,16 @@ class InteractViewModel(
             // event_type=handler_action_task_complete (see
             // HANDLER_ACTION_TASK_COMPLETE in audit/core.py) and pull
             // only the most recent 5 — this is the "signalled gratitude"
-            // surface, not a full history view.
-            val audits = try {
-                apiClient.getAuditEntries(
-                    eventType = "handler_action_task_complete",
-                    limit = 5,
-                )
-            } catch (_: Exception) { null }
-            val rows = audits?.entries.orEmpty().map { e ->
+            // surface, not a full history view. A read that fails is said by the caller, not drawn as "no recent
+            // task completions" (CSD-010 section 3).
+            val audits = apiClient.getAuditEntries(
+                eventType = "handler_action_task_complete",
+                limit = 5,
+            )
+            val rows = audits.entries.map { e ->
                 val desc = e.context?.description ?: e.context?.entityId ?: e.id
-                val ts = e.timestamp.take(19).replace('T', ' ')
-                "$ts -$desc"
+                // In the person's own time: the answer's is UTC, and it was drawn as it came.
+                "${ai.ciris.mobile.shared.ceg.messageTime(e.timestamp)} -$desc"
             }
             SelectionDetail.Gratitude(
                 summaryLine = if (rows.isEmpty()) {

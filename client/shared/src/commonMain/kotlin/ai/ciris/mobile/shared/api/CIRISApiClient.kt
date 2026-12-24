@@ -907,7 +907,7 @@ class CIRISApiClient internal constructor(
         documents: List<DocumentPayload>?
     ): InteractResponse {
         val method = "sendMessage"
-        logInfo(method, "Sending message: '${message.take(50)}...' to channel=$channelId, images=${images?.size ?: 0}, docs=${documents?.size ?: 0}")
+        logInfo(method, "Sending message: ${message.length} characters to channel=$channelId, images=${images?.size ?: 0}, docs=${documents?.size ?: 0}")
         logDebug(method, "Auth token present: ${accessToken != null}, token: ${maskToken(accessToken)}")
 
         // A person pressed Send: never queued behind the background polls.
@@ -965,7 +965,7 @@ class CIRISApiClient internal constructor(
         } catch (e: AgentShedException) {
             throw e
         } catch (e: Exception) {
-            logException(method, e, "message='${message.take(30)}...', channelId=$channelId, hasToken=${accessToken != null}")
+            logException(method, e, "message of ${message.length} characters, channelId=$channelId, hasToken=${accessToken != null}")
             throw e
         } }
     }
@@ -13204,20 +13204,21 @@ class CIRISApiClient internal constructor(
             svcMap.entries.mapNotNull { (key, value) ->
                 if (!key.endsWith("_bus")) return@mapNotNull null
                 val obj = value.jsonObject
-                val custom = obj["custom_metrics"]?.jsonObject
+                // Null for a bus the AI assistant has no numbers of: the others' numbers stand all the same.
+                val custom = obj["custom_metrics"] as? kotlinx.serialization.json.JsonObject
                 key to ai.ciris.mobile.shared.models.BusTelemetrySnapshot(
                     healthy = obj["healthy"]?.jsonPrimitive?.booleanOrNull ?: true,
                     messagesSent = custom?.get("messages_sent")?.jsonPrimitive?.longOrNull
-                        ?: obj["requests_handled"]?.jsonPrimitive?.longOrNull ?: 0L,
-                    averageLatencyMs = custom?.get("average_latency_ms")?.jsonPrimitive?.doubleOrNull ?: 0.0,
-                    queueDepth = custom?.get("queue_depth")?.jsonPrimitive?.intOrNull ?: 0,
+                        ?: obj["requests_handled"]?.jsonPrimitive?.longOrNull,
+                    averageLatencyMs = custom?.get("average_latency_ms")?.jsonPrimitive?.doubleOrNull,
+                    queueDepth = custom?.get("queue_depth")?.jsonPrimitive?.intOrNull,
                     errorsLastHour = custom?.get("errors_last_hour")?.jsonPrimitive?.intOrNull
-                        ?: obj["error_count"]?.jsonPrimitive?.intOrNull ?: 0,
+                        ?: obj["error_count"]?.jsonPrimitive?.intOrNull,
                 )
             }.toMap()
         } catch (e: Exception) {
             logException(method, e, "url=$url")
-            emptyMap()
+            throw e
         } finally {
             client.close()
         }

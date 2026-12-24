@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.api.AgentHeldException
 import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.MessageType
+import ai.ciris.mobile.shared.platform.DebugLogBuffer
 import androidx.lifecycle.ViewModel
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.Dispatchers
@@ -129,6 +130,24 @@ class InteractSendOutcomeTest {
                 assertEquals(1, vm.messages.value.count { it.type == MessageType.SYSTEM }, "$code: one system row")
                 Thread.sleep(300)
                 assertEquals(1, agent.sends.get(), "$code: nothing is sent again by itself")
+            } finally {
+                agent.server.stop(0)
+            }
+        }
+    }
+
+    /** The log's last lines go into a bug report a person hands over: what was said in the chat is not in them. */
+    @Test
+    fun whatIsSaidInTheChatStaysOutOfTheLog() = runBlocking {
+        for (code in listOf(200, 500)) {
+            val agent = Agent(interactStatus = code)
+            try {
+                val vm = vm(agent)
+                DebugLogBuffer.clear()
+                send(vm, "my sister's birthday")
+                val log = DebugLogBuffer.entries.value.map { it.message }
+                assertTrue(log.any { "Sending message" in it }, "$code: the send is in the log: $log")
+                assertEquals(emptyList(), log.filter { "sister" in it || "'hi" in it }, "$code")
             } finally {
                 agent.server.stop(0)
             }

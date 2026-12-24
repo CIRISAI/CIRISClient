@@ -791,7 +791,11 @@ fun InteractScreen(
 
         // Emoji legend dialog
         if (showLegend) {
-            EmojiLegendDialog(onDismiss = { viewModel.toggleLegend() }, modifier = Modifier.testable("card_interact_legend"))
+            EmojiLegendDialog(
+                onDismiss = { viewModel.toggleLegend() },
+                modifier = Modifier.testable("card_interact_legend"),
+                spins = effectiveLiveBackground && apiClient != null,
+            )
         }
 
         // Bubble overlay - floats up from bottom-left over the entire screen.
@@ -1471,12 +1475,12 @@ private fun CreditsIndicator(
             // Priority: paid credits > free uses > daily free uses > 0 with renewal time
             val creditsText = when {
                 credits.creditsRemaining > 0 -> "${credits.creditsRemaining}"
-                credits.freeUsesRemaining > 0 -> "Free: ${credits.freeUsesRemaining}"
-                credits.dailyFreeUsesRemaining > 0 -> "Daily: ${credits.dailyFreeUsesRemaining}"
+                credits.freeUsesRemaining > 0 -> localizedString("mobile.interact_credits_free", mapOf("count" to credits.freeUsesRemaining.toString()))
+                credits.dailyFreeUsesRemaining > 0 -> localizedString("mobile.interact_credits_today", mapOf("count" to credits.dailyFreeUsesRemaining.toString()))
                 else -> {
                     // Show renewal time when out of credits
                     val hoursUntil = credits.hoursUntilRenewal()
-                    if (hoursUntil > 0) "[t]${hoursUntil}h" else "0"
+                    if (hoursUntil > 0) localizedString("mobile.interact_credits_renew", mapOf("hours" to hoursUntil.toString())) else "0"
                 }
             }
             val creditsColor = when {
@@ -1862,7 +1866,7 @@ private fun EmptyStateView(
         // Icon placeholder (from fragment_interact.xml:153-158)
         Icon(
             imageVector = CIRISIcons.welcome,
-            contentDescription = "CIRIS Agent",
+            contentDescription = null, // the welcome under it says it
             modifier = Modifier.size(64.dp).padding(bottom = 24.dp),
             tint = titleColor
         )
@@ -2901,12 +2905,15 @@ private fun MessageAttachmentRow(
             tint = tintColor,
             modifier = Modifier.size(12.dp)
         )
-        val typeLabel = when {
-            hasImages && hasDocs -> "$attachmentCount file${if (attachmentCount > 1) "s" else ""}"
-            hasImages -> "$attachmentCount image${if (attachmentCount > 1) "s" else ""}"
-            hasDocs -> "$attachmentCount document${if (attachmentCount > 1) "s" else ""}"
-            else -> "$attachmentCount file${if (attachmentCount > 1) "s" else ""}"
-        }
+        val one = attachmentCount == 1
+        val typeLabel = localizedString(
+            when {
+                hasImages && !hasDocs -> if (one) "mobile.interact_image_count" else "mobile.interact_images_count"
+                hasDocs && !hasImages -> if (one) "mobile.interact_document_count" else "mobile.interact_documents_count"
+                else -> if (one) "mobile.interact_file_count" else "mobile.interact_files_count"
+            },
+            mapOf("count" to attachmentCount.toString()),
+        )
         Text(
             text = typeLabel,
             fontSize = 10.sp,
@@ -2989,6 +2996,9 @@ private fun localizedCognitiveState(state: String): String {
         "DREAM" -> localizedString("mobile.interact_state_dream")
         "WAKEUP" -> localizedString("mobile.interact_state_wakeup")
         "SHUTDOWN" -> localizedString("mobile.interact_state_shutdown")
+        // The app's own two: before the AI assistant has said its state, and while it doesn't answer.
+        "INITIALIZING..." -> localizedString("mobile.status_initializing")
+        "DISCONNECTED" -> localizedString("mobile.interact_disconnected")
         else -> state  // Fallback to original if unknown
     }
 }
@@ -3177,7 +3187,7 @@ private fun CaughtBubblesPanel(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Caught (${bubbles.size})",
+                    text = localizedString("mobile.interact_kept", mapOf("count" to bubbles.size.toString())),
                     fontSize = 11.sp,
                     color = theme.textSecondary
                 )
@@ -3185,7 +3195,7 @@ private fun CaughtBubblesPanel(
                     onClick = onClearAll,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                 ) {
-                    Text(text = "Clear", fontSize = 10.sp, color = theme.textMuted)
+                    Text(text = localizedString("mobile.interact_clear"), fontSize = 10.sp, color = theme.textMuted)
                 }
             }
             bubbles.takeLast(6).reversed().forEach { b ->
@@ -3353,11 +3363,30 @@ private fun TimelineRow(
 
         // Action name - use theme color for readability
         Text(
-            text = event.eventType,
+            text = stepName(event),
             fontSize = 11.sp,
             color = theme.timelineText
         )
     }
+}
+
+/**
+ * A step by the name the legend gives it, an action by the action's own. A step the legend doesn't know keeps the
+ * device's word: none is made up for it.
+ */
+@Composable
+private fun stepName(event: TimelineEvent): String = when (event.eventType) {
+    "thought_start" -> localizedString("mobile.interact_legend_thought_start")
+    "snapshot_and_context" -> localizedString("mobile.interact_legend_snapshot")
+    "dma_results" -> localizedString("mobile.interact_legend_dma")
+    "idma_result" -> localizedString("mobile.interact_legend_idma")
+    "aspdma_result" -> localizedString("mobile.interact_legend_action_selection")
+    "tsaspdma_result" -> localizedString("mobile.interact_legend_tsaspdma")
+    "verb_second_pass_result" -> localizedString("mobile.interact_step_second_pass")
+    "conscience_result" -> localizedString("mobile.interact_legend_conscience")
+    "llm_call" -> localizedString("mobile.interact_step_llm_call")
+    "action_result" -> getActionTitle(ActionType.fromSymbol(event.emoji)?.let { ActionDetails(it) })
+    else -> event.eventType.split("_").joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
 }
 
 /**
@@ -3379,7 +3408,9 @@ private fun formatTimelineTimestamp(epochMillis: Long): String {
 @Composable
 private fun EmojiLegendDialog(
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** There is a picture behind the chat, so a swipe turns it. */
+    spins: Boolean = false,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -3472,18 +3503,18 @@ private fun EmojiLegendDialog(
                 LegendRow(CIRISIcons.processing, localizedString("mobile.interact_legend_processing_icon"))
                 LegendRow(CIRISIcons.disconnected, localizedString("mobile.interact_legend_disconnected"))
 
-                Spacer(modifier = Modifier.height(8.dp))
-
                 // Gestures — kept in the legend so the interact surface itself
                 // stays clean of nagging hint overlays.
-                Text(
-                    text = "Gestures",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                LegendRow(CIRISIcons.processing, "Swipe the background to spin the visualization")
-                LegendRow(CIRISIcons.play, "Tap the VIZ toggle to expand the scene to full screen")
+                if (spins) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = localizedString("mobile.interact_legend_gestures"),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    LegendRow(CIRISIcons.processing, localizedString("mobile.interact_legend_swipe"))
+                }
             }
         },
         confirmButton = {
@@ -3574,7 +3605,7 @@ private fun VisualizationLegendButton(
                         // Same block as the login and startup screens, so a bundle from here
                         // is comparable with a bundle from there.
                         Text(
-                            text = "Diagnostics",
+                            text = localizedString("network.diagnostics.title"),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = theme.textPrimary
@@ -3803,7 +3834,7 @@ private fun AdapterPortBody(
             value = if (detail.isRunning) "running" else "stopped",
             theme = theme,
         )
-        DetailRow(label = "messages", value = "${detail.messagesProcessed}", theme = theme)
+        detail.messagesProcessed?.let { DetailRow(label = "messages", value = "$it", theme = theme) }
         if (detail.errorsCount > 0) {
             DetailRow(
                 label = "errors",
@@ -3868,14 +3899,20 @@ private fun BusArcBody(
                 }
             }
         } else {
-            DetailRow(label = "messages sent", value = "${detail.messagesSent}", theme = theme)
-            DetailRow(
-                label = "avg latency",
-                value = "${detail.averageLatencyMs.toInt()} ms",
-                theme = theme,
-            )
-            DetailRow(label = "queue", value = "${detail.queueDepth}", theme = theme)
-            if (detail.errorsLastHour > 0) {
+            // Only what the device sent: it says so where it sent no number at all.
+            if (listOf(detail.messagesSent, detail.averageLatencyMs, detail.queueDepth, detail.errorsLastHour).all { it == null }) {
+                Text(localizedString("mobile.trust_not_reported"), fontSize = 12.sp, color = theme.textSecondary)
+            }
+            detail.messagesSent?.let { DetailRow(label = "messages sent", value = "$it", theme = theme) }
+            detail.averageLatencyMs?.let {
+                DetailRow(
+                    label = "avg latency",
+                    value = "${it.toInt()} ms",
+                    theme = theme,
+                )
+            }
+            detail.queueDepth?.let { DetailRow(label = "queue", value = "$it", theme = theme) }
+            if ((detail.errorsLastHour ?: 0) > 0) {
                 DetailRow(
                     label = "errors/h",
                     value = "${detail.errorsLastHour}",

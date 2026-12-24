@@ -413,6 +413,23 @@ class InteractScreenDrawnTest {
         assertTrue(drawn("state_interact_history__empty"))
     }
 
+    /** A screen reader reads the bundle's words over the empty chat, not an English label written in code. */
+    @Test
+    fun theWelcomeIsReadOutInTheBundlesWords() {
+        val vm = InteractViewModel(CIRISApiClient(assistant.url, "tok")).also { made += it }
+        FirstRunKit.registered.clear()
+        SkillsScene(420, 900) { FirstRunKit.Themed { InteractScreen(vm, onNavigateBack = {}) } }.use { page ->
+            vm.startPolling()
+            val end = System.nanoTime() + 20_000_000_000
+            while ("Welcome to Ally" !in page.words()) {
+                assertTrue(System.nanoTime() < end, "the welcome is not drawn: ${page.words()}")
+                page.frames(2)
+                Thread.sleep(20)
+            }
+            assertFalse("CIRIS Agent" in page.words(), "${page.words()}")
+        }
+    }
+
     // ── why a control of the composer is off ──
 
     @Test

@@ -17,14 +17,14 @@ import kotlinx.serialization.Serializable
  * TOOL / WISE / RUNTIME_CONTROL buses. LLM has a richer endpoint
  * ([LlmBusStatus] + [LlmProviderStatus]); this is for the others.
  *
- * Sourced from `/v1/telemetry/unified?category=buses&view=operational`.
+ * Sourced from `/v1/telemetry/unified?category=buses&view=operational`. A number that was not in the answer is null.
  */
 data class BusTelemetrySnapshot(
     val healthy: Boolean = true,
-    val messagesSent: Long = 0L,
-    val averageLatencyMs: Double = 0.0,
-    val queueDepth: Int = 0,
-    val errorsLastHour: Int = 0,
+    val messagesSent: Long? = null,
+    val averageLatencyMs: Double? = null,
+    val queueDepth: Int? = null,
+    val errorsLastHour: Int? = null,
 )
 
 // ============================================================================
