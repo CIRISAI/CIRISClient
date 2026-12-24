@@ -2,6 +2,8 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.LocationResultData
+import ai.ciris.mobile.shared.backend.Ownership
+import ai.ciris.mobile.shared.backend.ownershipOf
 import ai.ciris.mobile.shared.models.AgentMode
 import ai.ciris.mobile.shared.models.CLIENT_VERSION
 import ai.ciris.mobile.shared.ui.components.AgentModeSelector
@@ -23,6 +25,8 @@ import ai.ciris.mobile.shared.viewmodels.SettingsViewModel
 import ai.ciris.mobile.shared.viewmodels.answer
 import ai.ciris.mobile.shared.viewmodels.stateWord
 import ai.ciris.mobile.shared.viewmodels.SUPPORTED_LANGUAGES
+import ai.ciris.mobile.shared.platform.Platform
+import ai.ciris.mobile.shared.platform.getPlatform
 import ai.ciris.mobile.shared.platform.isDesktop
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
@@ -98,6 +102,8 @@ fun SettingsScreen(
     // The probed ClientMode (CIRISServer#479: there is no build flavor). Gates
     // the agent's plane so a node build is not offered doors the rail closed.
     hasAgent: Boolean = true,
+    /** Setup opens by itself when the app starts again: this device has no owner yet ([SettingsPlanes.offersSetUpAgain]). */
+    setupOpensAtStart: Boolean = false,
     /** "Require sign-in every time" (CIRISClient#387), drawn in the sign-in section; CIRISApp binds it. */
     securityRow: @Composable () -> Unit = {},
     modifier: Modifier = Modifier
@@ -418,7 +424,7 @@ fun SettingsScreen(
 
             // Set up the AI assistant again: clears its settings and keeps all data. Not Start over and not Erase
             // everything (CSD-039 section 1.1). With no AI assistant there is nothing to set up again (CSD-022).
-            if (hasAgent) {
+            if (SettingsPlanes.offersSetUpAgain(hasAgent, apiClient.baseUrl, setupOpensAtStart)) {
                 SetUpAgainCard(viewModel = viewModel, onAsk = {
                     viewModel.forgetResetFailure()
                     showResetConfirmDialog = true
@@ -1014,7 +1020,7 @@ private fun ColorThemeChip(
 
             // Theme name
             Text(
-                text = theme.name.lowercase().replaceFirstChar { it.uppercase() },
+                text = theme.displayName,
                 fontSize = 10.sp,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                 color = if (isSelected) MaterialTheme.colorScheme.primary
@@ -1356,6 +1362,19 @@ private fun PreferencesSection() {
 internal object SettingsPlanes {
     fun showsAgentPlane(hasAgent: Boolean): Boolean = hasAgent
     fun showsGroundSearch(hasAgent: Boolean): Boolean = hasAgent
+
+    /**
+     * "Set up the AI assistant again" clears a file in this device's own home. So it is offered for this device's own
+     * AI assistant only ([deviceUrl]: the device this page reads), and not in a browser, which has no such file. And only
+     * where setup opens at the next start: on a device with an owner it doesn't, and the wizard sets up no assistant
+     * there, so the act would take the assistant away for good (CSD-022, gap `setup-again-with-an-owner`).
+     */
+    fun offersSetUpAgain(
+        hasAgent: Boolean,
+        deviceUrl: String,
+        setupOpensAtStart: Boolean,
+        platform: Platform = getPlatform(),
+    ): Boolean = hasAgent && setupOpensAtStart && platform != Platform.WEB && ownershipOf(deviceUrl) == Ownership.OURS
 }
 
 /**

@@ -27,6 +27,12 @@ import ai.ciris.mobile.shared.viewmodels.ModelInfo
  * A model is then picked from that list, and from nothing else.
  */
 
+/** How long the AI assistant gives a provider for its list of models, and the person's own server for a check (`setup/llm_validation.py`). */
+internal const val AGENT_PROVIDER_WAIT_MS = 30_000L
+
+/** How long the client holds such a request open: past the AI assistant's wait, or an answer that still comes is called a failure. */
+internal const val PROVIDER_CHECK_TIMEOUT_MS = AGENT_PROVIDER_WAIT_MS + 10_000L
+
 /** State of one checkable fact, for rendering as an icon next to its field. */
 enum class CheckState {
     /** Not checked yet — no key entered, or nothing asked for. */

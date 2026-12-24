@@ -89,9 +89,11 @@ val StorePackages.word: String?
         StorePackages.NoStore -> null
     }
 
-/** The line a purchase leaves on the page, or null where it leaves none: paid and credited, or closed by the person. */
+/** The line a purchase leaves on the page, or null where it leaves none: closed by the person. */
 fun PurchaseResultType.lineKey(): String? = when (this) {
-    is PurchaseResultType.Success, PurchaseResultType.Cancelled -> null
+    // A redeem that had been done before names no number.
+    is PurchaseResultType.Success -> if (creditsAdded > 0) "mobile.billing_purchase_credited_count" else "mobile.billing_purchase_credited"
+    PurchaseResultType.Cancelled -> null
     PurchaseResultType.NotTaken -> "mobile.billing_purchase_not_taken"
     PurchaseResultType.SignInFirst -> "mobile.billing_purchase_sign_in_first"
     PurchaseResultType.StoreSilent -> "mobile.billing_purchase_store_silent"
@@ -125,7 +127,10 @@ data class BillingState(
     val renewLine: String? = null,
     /** A purchase is out: from the press until the store and the redeem have answered. */
     val buying: Boolean = false,
-    /** What the last purchase came to, when it was not paid and credited. Kept until the next Buy, over visits too: it is about money. */
+    /**
+     * What the store or the redeem answered last, about the purchase just made or an earlier one that was redeemed again.
+     * Kept until the next Buy or the next answer, over visits too, because it is about money ([BillingViewModel.enter]).
+     */
     val purchase: PurchaseResultType? = null,
 ) {
     /** The credits banner: the token layer says so, or the balance read did. */

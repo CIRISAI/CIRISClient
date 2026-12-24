@@ -31,7 +31,7 @@
   "CSD-032": 17,
   "CSD-033": 5,
   "CSD-035": 15,
-  "CSD-036": 20,
+  "CSD-036": 26,
   "CSD-037": 9,
   "CSD-039": 36,
   "CSD-040": 12,
@@ -44,15 +44,16 @@
   "CSD-047": 10,
   "CSD-048": 2,
   "CSD-049": 2,
+  "CSD-050": 0,
   "CSD-051": 9,
   "CSD-052": 9,
   "CSD-053": 16,
   "CSD-054": 38,
   "CSD-055": 21,
-  "CSD-056": 24,
+  "CSD-056": 25,
   "CSD-065": 31,
   "CSD-066": 12,
-  "CSD-067": 31,
+  "CSD-067": 34,
   "CSD-068": 5,
   "CSD-069": 15,
   "CSD-070": 13,
@@ -76,7 +77,7 @@
   "CSD-102": 41,
   "CSD-103": 26,
   "CSD-104": 22,
-  "CSD-105": 18,
+  "CSD-105": 23,
   "CSD-106": 30,
   "CSD-107": 7,
   "CSD-109": 37,
@@ -410,7 +411,8 @@
    "outcome": "ok",
    "confirm_before": false,
    "view_tags": [
-    "btn_health_reputation_poll"
+    "btn_health_reputation_poll",
+    "btn_health_reputation_retry"
    ]
   },
   {
@@ -421,7 +423,8 @@
    "outcome": "failed",
    "confirm_before": false,
    "view_tags": [
-    "btn_health_reputation_poll"
+    "btn_health_reputation_poll",
+    "btn_health_reputation_retry"
    ]
   },
   {
@@ -2331,7 +2334,9 @@
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "btn_skills_held_refresh"
+   ]
   },
   {
    "id": "CSD-015 scan=ok",
@@ -3542,6 +3547,7 @@
    "confirm_before": false,
    "view_tags": [
     "txt_llm_settings_hosted_card_state",
+    "txt_llm_settings_mode_line",
     "txt_llm_settings_switch_state"
    ]
   },
@@ -3600,7 +3606,9 @@
    "kind": "read",
    "outcome": "ok",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "txt_llm_settings_proxy_line"
+   ]
   },
   {
    "id": "CSD-021 providers=failed",
@@ -5978,7 +5986,7 @@
    "outcome": "ok",
    "confirm_before": false,
    "view_tags": [
-    "card_network_ops_federation_id"
+    "card_network_ops_federation_id_card"
    ]
   },
   {
@@ -6028,6 +6036,64 @@
    "member": "fold",
    "kind": "read",
    "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-036 aggregate.kind=held",
+   "card": "CSD-036",
+   "member": "aggregate.kind",
+   "kind": "read",
+   "outcome": "held",
+   "confirm_before": false,
+   "view_tags": [
+    "card_network_ops_federation_id_card"
+   ]
+  },
+  {
+   "id": "CSD-036 aggregate.kind=initializing",
+   "card": "CSD-036",
+   "member": "aggregate.kind",
+   "kind": "read",
+   "outcome": "initializing",
+   "confirm_before": false,
+   "view_tags": [
+    "card_network_ops_federation_id_card"
+   ]
+  },
+  {
+   "id": "CSD-036 aggregate.kind=refused",
+   "card": "CSD-036",
+   "member": "aggregate.kind",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-036 aggregate.kind=declined",
+   "card": "CSD-036",
+   "member": "aggregate.kind",
+   "kind": "read",
+   "outcome": "declined",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-036 aggregate.kind=limited",
+   "card": "CSD-036",
+   "member": "aggregate.kind",
+   "kind": "read",
+   "outcome": "limited",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-036 aggregate.kind=not_here",
+   "card": "CSD-036",
+   "member": "aggregate.kind",
+   "kind": "read",
+   "outcome": "not_here",
    "confirm_before": false,
    "view_tags": []
   },
@@ -8562,6 +8628,18 @@
    "view_tags": []
   },
   {
+   "id": "CSD-056 purchase_result=credited",
+   "card": "CSD-056",
+   "member": "purchase_result",
+   "kind": "write",
+   "outcome": "credited",
+   "confirm_before": true,
+   "view_tags": [
+    "btn_billing_balance_again",
+    "txt_billing_purchase_outcome"
+   ]
+  },
+  {
    "id": "CSD-056 purchase_result=declined",
    "card": "CSD-056",
    "member": "purchase_result",
@@ -8580,6 +8658,7 @@
    "outcome": "unknown",
    "confirm_before": true,
    "view_tags": [
+    "btn_billing_balance_again",
     "txt_billing_purchase_outcome"
    ]
   },
@@ -8612,7 +8691,9 @@
    "kind": "read",
    "outcome": "ok",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "btn_billing_balance_again"
+   ]
   },
   {
    "id": "CSD-056 credits=failed",
@@ -8621,7 +8702,9 @@
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "btn_billing_balance_again"
+   ]
   },
   {
    "id": "CSD-056 tokens=ok",
@@ -9096,6 +9179,7 @@
    "confirm_before": false,
    "view_tags": [
     "btn_child_safety_enable",
+    "btn_child_safety_enable__reason",
     "btn_child_safety_enable_refused",
     "state_child_safety_status",
     "state_child_safety_status__empty",
@@ -9365,6 +9449,33 @@
    "id": "CSD-067 invocations.kind=refused",
    "card": "CSD-067",
    "member": "invocations.kind",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-067 lists.kind=listed",
+   "card": "CSD-067",
+   "member": "lists.kind",
+   "kind": "read",
+   "outcome": "listed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-067 lists.kind=not_mounted",
+   "card": "CSD-067",
+   "member": "lists.kind",
+   "kind": "read",
+   "outcome": "not_mounted",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-067 lists.kind=refused",
+   "card": "CSD-067",
+   "member": "lists.kind",
    "kind": "read",
    "outcome": "refused",
    "confirm_before": false,
@@ -11206,6 +11317,7 @@
    "outcome": "unknown",
    "confirm_before": null,
    "view_tags": [
+    "txt_fedid_notice",
     "txt_fedid_unknown"
    ]
   },
@@ -14795,7 +14907,8 @@
    "view_tags": [
     "card_trust_root_served_bundle",
     "txt_trust_root_bundle_charter_root",
-    "txt_trust_root_bundle_fingerprint"
+    "txt_trust_root_bundle_fingerprint",
+    "txt_trust_root_bundle_head"
    ]
   },
   {
@@ -14816,6 +14929,24 @@
    "kind": "read",
    "outcome": "not_here",
    "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-105 adopt_seed=done:placed",
+   "card": "CSD-105",
+   "member": "adopt_seed",
+   "kind": "write",
+   "outcome": "done:placed",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-105 adopt_seed=done:waiting",
+   "card": "CSD-105",
+   "member": "adopt_seed",
+   "kind": "write",
+   "outcome": "done:waiting",
+   "confirm_before": true,
    "view_tags": []
   },
   {
@@ -14885,6 +15016,33 @@
    "id": "CSD-105 withdraw=failed",
    "card": "CSD-105",
    "member": "withdraw",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-105 accept=done",
+   "card": "CSD-105",
+   "member": "accept",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-105 accept=refused",
+   "card": "CSD-105",
+   "member": "accept",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-105 accept=failed",
+   "card": "CSD-105",
+   "member": "accept",
    "kind": "write",
    "outcome": "failed",
    "confirm_before": false,
@@ -16122,7 +16280,6 @@
    "outcome": "ok",
    "confirm_before": false,
    "view_tags": [
-    "btn_call_rejoin",
     "btn_call_to_chat",
     "txt_call_no_answer"
    ]
@@ -16135,7 +16292,8 @@
    "outcome": "failed",
    "confirm_before": false,
    "view_tags": [
-    "btn_call_to_chat"
+    "btn_call_to_chat",
+    "txt_call_not_started"
    ]
   },
   {
@@ -16189,7 +16347,7 @@
    "outcome": "left",
    "confirm_before": false,
    "view_tags": [
-    "btn_call_rejoin"
+    "txt_call_no_answer"
    ]
   },
   {
@@ -16587,7 +16745,8 @@
    "confirm_before": false,
    "view_tags": [
     "btn_setup_retry_claim",
-    "btn_setup_retry_join"
+    "btn_setup_retry_join",
+    "btn_setup_review_back"
    ],
    "for_card": "CSD-083",
    "context": {
@@ -16603,7 +16762,8 @@
    "confirm_before": false,
    "view_tags": [
     "btn_setup_retry_claim",
-    "btn_setup_retry_join"
+    "btn_setup_retry_join",
+    "btn_setup_review_back"
    ],
    "for_card": "CSD-083",
    "context": {
@@ -16619,7 +16779,8 @@
    "confirm_before": false,
    "view_tags": [
     "btn_setup_retry_claim",
-    "btn_setup_retry_join"
+    "btn_setup_retry_join",
+    "btn_setup_review_back"
    ],
    "for_card": "CSD-083",
    "context": {
@@ -16635,7 +16796,8 @@
    "confirm_before": false,
    "view_tags": [
     "btn_setup_retry_claim",
-    "btn_setup_retry_join"
+    "btn_setup_retry_join",
+    "btn_setup_review_back"
    ],
    "for_card": "CSD-083",
    "context": {

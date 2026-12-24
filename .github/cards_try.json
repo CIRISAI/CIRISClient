@@ -1,18 +1,17 @@
 {
- "state": "x4mut",
+ "state": "xc",
  "tests": [
-  "*TopBarDrawnTest*",
-  "*LookSettingsDrawnTest*",
-  "*StatusOnAPhoneTest*",
-  "*NetworkTrustGraphPageTest*",
-  "*IconsDrawnTest*",
-  "*OnePressTest*",
-  "*EnvironmentInfoDrawnTest*",
-  "*CardHeaderDrawnTest*",
-  "*GraphMemoryDrawnTest*",
-  "*InteractWordsTest*",
-  "*StorageDrawnTest*",
-  "*TicketsScreenDrawnTest*",
-  "*NetworkContentPageTest*"
+  "*Call*Test",
+  "*Stage*Test",
+  "*Ring*Test",
+  "*Relay*Test",
+  "*Shell*Test",
+  "*OverPicture*Test",
+  "*UserChat*Test",
+  "*BottomBar*Test",
+  "*ChatComposer*Test",
+  "*InputSink*Test",
+  "*VideoSize*Test",
+  "*MediaPath*Test"
  ]
 }

@@ -29,7 +29,8 @@ import kotlin.coroutines.resume
  * AI assistant's, a price is the store's, and a purchase says whose answer it was.
  *
  * The page's visit is [enter]. The view model lives as long as the app, so nothing the last visit read is drawn in the
- * next one; what a purchase came to is, because a payment that was taken and not credited stays so.
+ * next one; what a purchase came to is, because a payment that was taken and not credited stays so. Only that credits were
+ * added goes with the visit, once the balance can't be the old one any more.
  */
 class BillingViewModel(
     private val apiClient: CIRISApiClientProtocol,
@@ -43,6 +44,11 @@ class BillingViewModel(
         private const val TAG = "BillingViewModel"
         /** How long the platform's store may take to list its packages before the page says it did not answer. */
         const val STORE_ANSWER_MS = 30_000L
+        /**
+         * How long after a purchase a balance from before it can still come: the AI assistant answers from its copy for 15 s,
+         * also after a redeem that added credits, and a read that was out when they were added may take 5 s.
+         */
+        const val KEPT_BALANCE_MS = 20_000L
     }
 
     private val _state = MutableStateFlow(BillingState())
@@ -51,12 +57,19 @@ class BillingViewModel(
     /** The platform's store, as this visit was given it; null on a platform without one. */
     private var store: PurchaseLauncher? = null
     private var balanceJob: Job? = null
+    /** After a purchase: waits until no balance from before it is kept, and asks once more. Neither Refresh nor a new visit ends it. */
+    private var laterBalanceJob: Job? = null
     private var packagesJob: Job? = null
 
     /** The page opens: it has asked nothing yet, and asks. A purchase or a renewal that is still out goes on. */
     fun enter(store: PurchaseLauncher?) {
         this.store = store
-        _state.update { it.copy(account = BillingAccount.Idle, packages = StorePackages.Idle, renewLine = null) }
+        _state.update {
+            it.copy(
+                account = BillingAccount.Idle, packages = StorePackages.Idle, renewLine = null,
+                purchase = it.purchase.takeUnless { last -> last is PurchaseResultType.Success && laterBalanceJob?.isActive != true },
+            )
+        }
         refresh()
     }
 
@@ -158,24 +171,28 @@ class BillingViewModel(
 
     /**
      * What a purchase came to: the one just made, or an earlier one that was redeemed again. Only the balance shows
-     * whether credits arrived, so it is asked again where they did or may have. No number is taken from here.
+     * whether credits arrived, so it is asked again where they did or may have: at once, and once more when the AI assistant
+     * no longer answers from a copy that is older than they are. The redeem's own balance is never drawn.
      */
     fun handlePurchaseResult(result: PurchaseResultType) {
         PlatformLogger.i(TAG, "[handlePurchaseResult] ${result::class.simpleName}")
         _state.update {
             it.copy(
                 buying = false,
-                purchase = when (result) {
-                    is PurchaseResultType.Success -> null
-                    // Closing the store's sheet says nothing about an earlier payment, whose redeem may have answered meanwhile.
-                    PurchaseResultType.Cancelled -> it.purchase
-                    else -> result
-                },
+                // Closing the store's sheet says nothing about an earlier payment, whose redeem may have answered meanwhile.
+                purchase = if (result == PurchaseResultType.Cancelled) it.purchase else result,
             )
         }
         when (result) {
             is PurchaseResultType.Success, PurchaseResultType.CreditUnknown,
-            PurchaseResultType.StoreSilent, PurchaseResultType.Pending -> loadBalance()
+            PurchaseResultType.StoreSilent, PurchaseResultType.Pending -> {
+                loadBalance()
+                laterBalanceJob?.cancel()
+                laterBalanceJob = viewModelScope.launch {
+                    delay(KEPT_BALANCE_MS)
+                    loadBalance()
+                }
+            }
             // The credits' door, so that a fresh sign-in can redeem what was paid.
             is PurchaseResultType.NotCredited -> if (result.credentialLapsed) credentialRejected()
             PurchaseResultType.Cancelled, PurchaseResultType.NotTaken, PurchaseResultType.SignInFirst -> Unit

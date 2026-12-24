@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.util.DecodedNodeCode
 import ai.ciris.mobile.shared.platform.util.NodeCodeCodec
 import ai.ciris.mobile.shared.ui.screens.ClaimNodeScreen
@@ -118,10 +119,12 @@ class ClaimWithoutAnAnswerTest {
         until("a device that can sign") { canPress("btn_claim_node_submit") }
         asked.clear()
         press("btn_claim_node_submit")
-        until("what came of the claim") {
-            val now = vm.bootstrap.value
-            !now.inProgress && !now.claimInProgress && now.claimNoAnswer != ClaimAfterNoAnswer.READING && "txt_claim_node_claim_error" in this
-        }
+        untilSaid(vm)
+    }
+
+    private fun TaggedPage.untilSaid(vm: NodeSwitcherViewModel) = until("what came of the claim") {
+        val now = vm.bootstrap.value
+        !now.inProgress && !now.claimInProgress && now.claimNoAnswer != ClaimAfterNoAnswer.READING && "txt_claim_node_claim_error" in this
     }
 
     /** What the page says after a claim that wasn't answered, with the owner's list answering [list]. */
@@ -166,9 +169,57 @@ class ClaimWithoutAnAnswerTest {
             val vm = viewModel()
             return page(vm) { claimIt(vm); assertEquals(0, count("GET /v1/setup/owned-nodes"), "a no needs no list"); tags["txt_claim_node_claim_error"] }
         }
-        assertEquals("claim.target_unreachable", refused(502, """{"error":"english","reason_id":"claim.target_unreachable"}"""))
+        // The code named no address, so nothing was sent.
+        assertEquals("claim.target_unreachable", refused(400, """{"error":"english","reason_id":"claim.no_route"}"""))
         assertEquals("claim.node_code_invalid", refused(400, """{"error":"english","reason_id":"claim.node_code_invalid"}"""))
         assertEquals("mobile.claim_node_err_already_claimed", refused(409, """{"error":"english","reason_id":"auth.claim.already_claimed"}"""))
+    }
+
+    /**
+     * This device answers [LOST] too when the other one took the claim and its answer was lost between the two (CIRISServer
+     * 0.7.8, `src/claim_remote.rs`): what it says stands, with what the list holds beside it.
+     */
+    // csd-case: CSD-085 claim=failed
+    // csd-case: CSD-085 claim_result=failed
+    @Test
+    fun anotherDeviceThatWasNotReachedMayHaveTakenTheClaimAllTheSame() {
+        assertEquals("claim.target_unreachable mobile.claim_node_no_answer_not_listed", said(200 to listing("another-device"), answer = LOST))
+        assertEquals("claim.target_unreachable mobile.claim_node_no_answer_not_known", said(503 to "", answer = LOST))
+        assertEquals("mobile.claim_node_no_answer_yours", said(200 to listing(TARGET), answer = LOST), "it is theirs: nothing to try again")
+    }
+
+    /** After a claim that got no answer, "it has an owner" can mean this person, and the page doesn't leave them with somebody else. */
+    @Test
+    fun anOwnerFoundAfterALostAnswerMayBeThisPerson() {
+        for (first in listOf(null, LOST)) {
+            claim = first
+            val vm = viewModel()
+            page(vm) {
+                claimIt(vm)
+                claim = 409 to """{"error":"english","reason_id":"auth.claim.already_claimed"}"""
+                claimIt(vm)
+                assertEquals("mobile.claim_node_err_already_claimed mobile.claim_node_no_answer_not_known", tags["txt_claim_node_claim_error"])
+                assertEquals(1, count("POST /v1/setup/claim-remote"), "one press, one claim: $asked")
+            }
+        }
+    }
+
+    /** A second press at the same device leaves the phase and the device as they were: it claims all the same, and once. */
+    @Test
+    fun aSecondPressClaimsWhenTheDeviceIsReachedBeforeTheNextFrame() {
+        claim = 409 to """{"error":"english","reason_id":"auth.claim.pin_invalid"}"""
+        val vm = viewModel()
+        page(vm) {
+            claimIt(vm)
+            asked.clear()
+            assertTrue(TestAutomation.triggerClick("btn_claim_node_submit"))
+            // No frame is drawn until the device stands pinned again.
+            repeat(1200) { if (vm.bootstrap.value.phase != BootstrapPhase.PINNED) Thread.sleep(50) }
+            assertEquals(BootstrapPhase.PINNED, vm.bootstrap.value.phase, vm.bootstrap.value.error)
+            untilSaid(vm)
+            assertEquals(1, count("POST /v1/setup/claim-remote"), "the press is not lost, and claims once: $asked")
+            assertEquals("mobile.claim_node_err_pin_rejected", tags["txt_claim_node_claim_error"])
+        }
     }
 
     // csd-case: CSD-085 signer=ok
@@ -224,5 +275,6 @@ class ClaimWithoutAnAnswerTest {
 
     private companion object {
         const val TARGET = "study-device"
+        val LOST = 502 to """{"error":"claim-remote failed: english","reason_id":"claim.target_unreachable"}"""
     }
 }

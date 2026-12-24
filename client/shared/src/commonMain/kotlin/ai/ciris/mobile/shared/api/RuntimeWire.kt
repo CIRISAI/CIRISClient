@@ -24,8 +24,11 @@ import kotlinx.serialization.json.jsonObject
  * code: the one screen that walks the H3ERE pipeline never showed where it was.
  */
 
-/** A runtime action the agent answered with `success: false` — said, not drawn as done. */
-class RuntimeActionDeclined(message: String) : RuntimeException(message)
+/**
+ * A runtime action the agent answered with `success: false` — said, not drawn as done. [because] is the bundle's sentence
+ * for the reason, where this app knows it.
+ */
+class RuntimeActionDeclined(message: String, val because: String? = null) : RuntimeException(message)
 
 /**
  * A 423: the agent is held (`detail.kind`, e.g. `stopped_by_owner`). Its own answer, so a refusal, never "no answer".

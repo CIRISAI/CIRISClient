@@ -21,6 +21,8 @@ class ActiveCallsTest {
         override val state: StateFlow<CallState> = flow
         val left = mutableListOf<LeaveReason>()
         var closed = false
+        override val leaveUnconfirmed = MutableStateFlow(false)
+        override var windowHidden = false
         override fun leave(reason: LeaveReason) {
             left += reason
             flow.value = CallState.Left(reason)
@@ -53,7 +55,7 @@ class ActiveCallsTest {
     }
 
     @Test fun aCallNeverJoinedOrEndedIsLetGoWithItsScreen() {
-        for (state in listOf(CallState.Idle, CallState.Left(LeaveReason.LEFT), CallState.Refused("call.full"))) {
+        for (state in listOf(CallState.Idle, CallState.Left(LeaveReason.LEFT), CallState.Refused("call.full"), CallState.NotConnected)) {
             val calls = ActiveCalls<Fake>()
             val call = Fake(state)
             calls.hold("room-a", "http://node", "Ada", call)
@@ -122,6 +124,46 @@ class ActiveCallsTest {
         assertEquals(listOf(LeaveReason.LEFT), call.left)
         assertTrue(call.closed)
         assertNull(calls.active.value)
+    }
+
+    /** The person is on another page when the node's no, or no answer, comes: the app has to know which call it was about. */
+    @Test fun theCallThatWasLeftStaysKnownUntilItIsPutAwayOrTheNextCall() {
+        val calls = ActiveCalls<Fake>()
+        val call = Fake(inCall)
+        assertNull(calls.lastLeft.value)
+        calls.hold("room-a", "http://node", "Ada", call)
+        assertNull(calls.lastLeft.value, "a call that goes on was not left")
+        calls.leave()
+        assertSame(call, calls.lastLeft.value)
+        calls.leftSeen()
+        assertNull(calls.lastLeft.value, "put away, and still said")
+
+        calls.hold("room-a", "http://node", "Ada", Fake(inCall))
+        calls.leave()
+        calls.hold("room-b", "http://node", "Bea", Fake(CallState.Idle))
+        assertNull(calls.lastLeft.value, "the next call's page says nothing of the last one")
+    }
+
+    /** What the person did not do is not theirs to be told about: a call let go because the node changed, or that ended by itself. */
+    @Test fun aCallThePersonDidNotLeaveIsNotTheOneTheyLeft() {
+        val calls = ActiveCalls<Fake>()
+        calls.hold("room-a", "http://node", "Ada", Fake(inCall))
+        calls.nodeChanged("http://other")
+        assertNull(calls.lastLeft.value)
+    }
+
+    @Test fun aWindowOutOfSightSaysSoToTheCallAndOnAPhoneLeavesIt() {
+        for (phone in listOf(false, true)) {
+            val calls = ActiveCalls<Fake>(leavesOnBackground = phone)
+            val call = Fake(inCall)
+            calls.inSight(false) // no call: nothing to tell
+            calls.hold("room-a", "http://node", "Ada", call)
+            calls.inSight(false)
+            assertTrue(call.windowHidden, "phone=$phone: a hidden window went on decoding pictures")
+            assertEquals(if (phone) listOf(LeaveReason.BACKGROUNDED) else emptyList(), call.left, "phone=$phone")
+            calls.inSight(true)
+            assertFalse(call.windowHidden, "phone=$phone: the window is back and no picture came")
+        }
     }
 
     @Test fun aCallThatEndsWhileAwayIsLetGoButNotUnderItsOwnScreen() {

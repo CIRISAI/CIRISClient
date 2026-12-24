@@ -683,6 +683,7 @@ class CallMatrixTest {
     private fun refusedOr(s: Client): Boolean {
         val st = s.session.state.value
         if (st is CallState.Refused) throw Failed("${s.name}'s join was refused: ${st.reasonId}")
+        if (st is CallState.NotConnected) throw Failed("${s.name}'s join got no answer, or its frames socket did not open")
         if (st is CallState.Left) throw Failed("${s.name} left the call as it joined: ${st.reason}")
         return st is CallState.InCall
     }

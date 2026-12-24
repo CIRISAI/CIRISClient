@@ -83,7 +83,8 @@ private fun keysState(read: RosterRead, noRows: Boolean): String = when (read) {
 
 /**
  * Why no keys are listed (CSD-037 `load_error`), in the reader's words, or null: the owner could not be read, this
- * device has none, or the roster did not come. While a read is out there is nothing to say yet.
+ * device names none (which is not that it has none), or the roster did not come. While a read is out there is nothing
+ * to say yet.
  */
 @Composable
 private fun loadErrorText(loading: Boolean, identityKeyId: String?, owned: OwnedNodesRead?, roster: RosterRead): String? {
@@ -1143,14 +1144,14 @@ internal fun truncMid(s: String, head: Int = 12, tail: Int = 8): String =
 @Composable
 private fun ThisDeviceSignIn(
     identityKeyId: String?,
-    /** The owner is being read: who is signed in is not known yet, which is not "not resolved". */
+    /** The owner is being read: who is signed in is not known yet, which is not that this device names nobody. */
     reading: Boolean,
     signInMethod: ai.ciris.mobile.shared.models.SignInMethod?,
     onLogout: () -> Unit,
 ) {
-    val who = identityKeyId?.let { truncMid(it) } ?: localizedString("mobile.identity_self_unresolved")
-    // How, only when the login flow recorded it — never the platform's guess.
-    val line = ai.ciris.mobile.shared.models.signedInLine(who, signInMethod)
+    // How, only when the login flow recorded it — never the platform's guess. With no known ID that is all there is to say.
+    val line = identityKeyId?.let { ai.ciris.mobile.shared.models.signedInLine(truncMid(it), signInMethod) }
+        ?: ai.ciris.mobile.shared.models.signedInWithoutIdLine(signInMethod)
     Spacer(Modifier.height(12.dp))
     Surface(
         shape = RoundedCornerShape(12.dp),

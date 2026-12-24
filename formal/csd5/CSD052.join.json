@@ -7,7 +7,7 @@
  "card": "CSD-052",
  "surface": "trust",
  "registry_draft": 7,
- "distinct_states": 46114,
+ "distinct_states": 64546,
  "context": [
   "mode"
  ],
@@ -25,6 +25,10 @@
   "verify": {
    "of": [],
    "carries": {
+    "assistants": {
+     "type": "bool",
+     "facet": "data"
+    },
     "manifest": {
      "type": "enum",
      "values": [
@@ -102,7 +106,7 @@
  "previews": {},
  "defs": {
   "answered": "verify = ok",
-  "levelled": "verify = ok and mode = agent",
+  "levelled": "verify = ok and mode = agent and verify.assistants",
   "fabric_listed": "verify = ok and fabric = ok and fabric.answer = listed"
  },
  "writes": {},

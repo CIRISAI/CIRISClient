@@ -97,7 +97,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -348,10 +347,7 @@ fun ChatScreen(
             ScreenTopBar(
                 title = {
                     Column {
-                        Text(
-                            (pairName ?: liveRoomName ?: contactLabel).ifBlank { localizedString("mobile.chat_title_fallback") },
-                            maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        )
+                        Text((pairName ?: liveRoomName ?: contactLabel).ifBlank { localizedString("mobile.chat_title_fallback") })
                         val rosterCount = community?.memberKeyIds?.distinct()?.size ?: 0
                         // Who is in it is the room's own row's to say (CSD-110 section 2.3). Until that is read, a pair where
                         // two or more others have written is not called one-to-one. Only a 0.5 node, whose row this app
@@ -411,7 +407,7 @@ fun ChatScreen(
                 },
                 actions = {
                     val callRoom = community?.communityId.orEmpty()
-                    if (onCall != null && community != null) {
+                    if (onCall != null && community != null && chatCallOffered(isRoom, rosterRead)) {
                         TextButton(
                             onClick = { onCall(callRoom) },
                             modifier = Modifier.testableClickable("btn_chat_call") { onCall(callRoom) },
@@ -1690,3 +1686,14 @@ internal fun inlineFileSize(bytes: Long): String = when {
  */
 internal fun chatLeaveOffered(canLeave: Boolean, roomResolved: Boolean, roomGone: String?): Boolean =
     canLeave && roomResolved && roomGone == null
+
+/**
+ * Whether Call is drawn on the chat of a room on a node with calls (CSD-134 section 3): a public room has none, and the
+ * room's own row says which it is. A room of more than two has its Call once that row is read; where it could not be
+ * read, or the node has no such row, Call is there and the call's page says what the node answers.
+ */
+internal fun chatCallOffered(isRoom: Boolean, roster: RoomRosterRead): Boolean = when (roster) {
+    is RoomRosterRead.Known -> roster.room.isPrivate != false
+    RoomRosterRead.Loading -> !isRoom
+    RoomRosterRead.NotAsked, RoomRosterRead.Failed -> true
+}
