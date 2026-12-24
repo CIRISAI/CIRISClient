@@ -5351,18 +5351,23 @@
       "back": "返回",
       "error": {
         "edge_unavailable": "Edge 不可用。",
-        "not_found": "在此对等节点未找到内容。请尝试其他对等节点。"
+        "not_found": "在此对等节点未找到内容。请尝试其他对等节点。",
+        "not_answered": "对等节点未能及时应答，或无法连接。请重试，或选择其他对等节点。",
+        "not_fetched": "未获取到任何内容。请按“获取”重试。",
+        "not_on_this_device": "本设备无法通过内容 ID 获取内容。"
       },
       "fetch": {
         "button": "获取",
         "content_id_label": "内容 ID (SHA-256)",
         "content_id_placeholder": "64 字符 hex 摘要",
         "invalid_id": "内容 ID 必须为 64 个十六进制字符。",
+        "waiting": "正在询问对等节点。请等待其应答。",
         "timeout_label": "超时"
       },
       "peer": {
         "change": "更换对等节点",
         "empty": "无可用对等节点。请先添加对等节点。",
+        "no_match": "没有与“{query}”匹配的对等节点",
         "search": "搜索对等节点"
       },
       "refresh": "刷新",
@@ -5411,12 +5416,16 @@
       "qr_label": "QR · 棘轮 / 轮换",
       "qr_placeholder_label": "QR 码",
       "signer_key_label": "签名者密钥",
+      "key_unreadable": "本设备目前无法读取自己的密钥。请稍后重新打开此页面。",
+      "read_failed_body": "在此项恢复正常之前，没有可显示的内容。请离开此页面再重新打开，以便再试一次。",
       "title": "联邦身份",
       "device_code_title": "此设备的代码",
       "device_code_hint": "使用此代码将此设备添加到您自己的设备中，或认领此设备。这不是联系人代码：如果要让他人添加您，请使用“联系人 → 分享我的代码”。"
     },
     "interfaces": {
       "empty": "未配置传输。",
+      "not_counted": "本设备不会按传输方式分别统计流量。",
+      "none_reported": "本设备没有报告任何传输方式。",
       "not_measured": "尚未测量",
       "peers": "对等节点",
       "refresh": "刷新",

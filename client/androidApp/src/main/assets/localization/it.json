@@ -5351,18 +5351,23 @@
       "back": "Indietro",
       "error": {
         "edge_unavailable": "Edge non disponibile.",
-        "not_found": "Contenuto non trovato presso questo peer. Prova un altro peer."
+        "not_found": "Contenuto non trovato presso questo peer. Prova un altro peer.",
+        "not_answered": "Il peer non ha risposto in tempo o non è stato possibile raggiungerlo. Riprova o scegli un altro peer.",
+        "not_fetched": "Non è stato recuperato nulla. Premi Recupera per riprovare.",
+        "not_on_this_device": "Questo dispositivo non può recuperare un contenuto tramite il suo ID."
       },
       "fetch": {
         "button": "Recupera",
         "content_id_label": "ID contenuto (SHA-256)",
         "content_id_placeholder": "Digest hex di 64 caratteri",
         "invalid_id": "L'ID contenuto deve essere di 64 caratteri esadecimali.",
+        "waiting": "Richiesta al peer in corso. Attendi la sua risposta.",
         "timeout_label": "Timeout"
       },
       "peer": {
         "change": "Cambia peer",
         "empty": "Nessun peer disponibile. Aggiungi prima dei peer.",
+        "no_match": "Nessun peer corrisponde a “{query}”",
         "search": "Cerca peer"
       },
       "refresh": "Aggiorna",
@@ -5411,12 +5416,16 @@
       "qr_label": "QR · ratchet / rotazione",
       "qr_placeholder_label": "Codice QR",
       "signer_key_label": "Chiave del firmatario",
+      "key_unreadable": "Questo dispositivo non riesce a leggere la propria chiave in questo momento. Riapri questa pagina tra poco.",
+      "read_failed_body": "Non c'è nulla da mostrare finché questo non funziona. Esci da questa pagina e riaprila per riprovare.",
       "title": "Identità federazione",
       "device_code_title": "Il codice di questo dispositivo",
       "device_code_hint": "Usa questo codice per aggiungere questo dispositivo ai tuoi dispositivi, oppure per rivendicarlo. Non è un codice di contatto: per permettere a qualcuno di aggiungerti, usa Persone → Condividi il mio codice."
     },
     "interfaces": {
       "empty": "Nessun trasporto configurato.",
+      "not_counted": "Questo dispositivo non conteggia il traffico di ogni singolo trasporto.",
+      "none_reported": "Questo dispositivo non ha riportato alcun trasporto.",
       "not_measured": "Non ancora misurato",
       "peers": "peer",
       "refresh": "Aggiorna",

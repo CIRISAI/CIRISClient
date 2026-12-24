@@ -5351,18 +5351,23 @@
       "back": "Geri",
       "error": {
         "edge_unavailable": "Edge kullanılamıyor.",
-        "not_found": "Bu eşte içerik bulunamadı. Başka bir eşi deneyin."
+        "not_found": "Bu eşte içerik bulunamadı. Başka bir eşi deneyin.",
+        "not_answered": "Eş zamanında yanıt vermedi veya ona erişilemedi. Tekrar deneyin veya başka bir eş seçin.",
+        "not_fetched": "Hiçbir şey getirilmedi. Tekrar denemek için Getir'e basın.",
+        "not_on_this_device": "Bu cihaz içeriği kimliğine göre getiremiyor."
       },
       "fetch": {
         "button": "Getir",
         "content_id_label": "İçerik kimliği (SHA-256)",
         "content_id_placeholder": "64 karakter hex özet",
         "invalid_id": "İçerik kimliği 64 onaltılık karakter olmalıdır.",
+        "waiting": "Eşe soruluyor. Yanıtını bekleyin.",
         "timeout_label": "Zaman aşımı"
       },
       "peer": {
         "change": "Eşi değiştir",
         "empty": "Kullanılabilir eş yok. Önce eş ekleyin.",
+        "no_match": "“{query}” ile eşleşen eş yok",
         "search": "Eş ara"
       },
       "refresh": "Yenile",
@@ -5411,12 +5416,16 @@
       "qr_label": "QR · ratchet / rotasyon",
       "qr_placeholder_label": "QR kodu",
       "signer_key_label": "İmzalayan anahtarı",
+      "key_unreadable": "Bu cihaz şu anda kendi anahtarını okuyamıyor. Birazdan bu sayfayı yeniden açın.",
+      "read_failed_body": "Bu çalışana kadar gösterilecek bir şey yok. Tekrar denemek için bu sayfadan çıkıp yeniden açın.",
       "title": "Federasyon kimliği",
       "device_code_title": "Bu cihazın kodu",
       "device_code_hint": "Bu kodu, bu cihazı kendi cihazlarınıza eklemek veya onu talep etmek için kullanın. Bu bir iletişim kodu değildir: birinin sizi eklemesine izin vermek için Kişiler → Kodumu paylaş'ı kullanın."
     },
     "interfaces": {
       "empty": "Yapılandırılmış taşıyıcı yok.",
+      "not_counted": "Bu cihaz trafiği her taşıyıcı için ayrı ayrı saymıyor.",
+      "none_reported": "Bu cihaz hiçbir taşıyıcı bildirmedi.",
       "not_measured": "Henüz ölçülmedi",
       "peers": "eş",
       "refresh": "Yenile",

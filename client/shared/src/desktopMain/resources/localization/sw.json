@@ -5351,18 +5351,23 @@
       "back": "Rudi",
       "error": {
         "edge_unavailable": "Edge haipatikani.",
-        "not_found": "Maudhui hayajapatikana kwa mwenza huyu. Jaribu mwenza mwingine."
+        "not_found": "Maudhui hayajapatikana kwa mwenza huyu. Jaribu mwenza mwingine.",
+        "not_answered": "Mwenza hakujibu kwa wakati, au hakuweza kufikiwa. Jaribu tena, au chagua mwenza mwingine.",
+        "not_fetched": "Hakuna kilicholetwa. Bonyeza Leta ili kujaribu tena.",
+        "not_on_this_device": "Kifaa hiki hakiwezi kuleta maudhui kwa kutumia kitambulisho cha maudhui."
       },
       "fetch": {
         "button": "Leta",
         "content_id_label": "Kitambulisho cha maudhui (SHA-256)",
         "content_id_placeholder": "Digesti ya hex ya herufi 64",
         "invalid_id": "Kitambulisho cha maudhui lazima kiwe na herufi 64 za heksadesimali.",
+        "waiting": "Inauliza mwenza. Subiri jibu lake.",
         "timeout_label": "Muda wa kusubiri"
       },
       "peer": {
         "change": "Badilisha mwenza",
         "empty": "Hakuna wenza wanaopatikana. Ongeza wenza kwanza.",
+        "no_match": "Hakuna wenza wanaolingana na “{query}”",
         "search": "Tafuta wenza"
       },
       "refresh": "Onyesha upya",
@@ -5411,12 +5416,16 @@
       "qr_label": "QR · ratchet / mzunguko",
       "qr_placeholder_label": "Msimbo wa QR",
       "signer_key_label": "Funguo ya mtia saini",
+      "key_unreadable": "Kifaa hiki hakiwezi kusoma ufunguo wake kwa sasa. Fungua ukurasa huu tena baada ya muda mfupi.",
+      "read_failed_body": "Hakuna cha kuonyesha hadi hii itakapofanya kazi. Ondoka kwenye ukurasa huu na uufungue tena ili kujaribu mara nyingine.",
       "title": "Utambulisho wa shirikisho",
       "device_code_title": "Msimbo wa kifaa hiki",
       "device_code_hint": "Tumia msimbo huu kuongeza kifaa hiki kwenye vifaa vyako mwenyewe, au kukidai. Huu si msimbo wa mawasiliano: ili kumruhusu mtu akuongeze, tumia Watu → Shiriki msimbo wangu."
     },
     "interfaces": {
       "empty": "Hakuna usafirishaji uliosanidiwa.",
+      "not_counted": "Kifaa hiki hakihesabu trafiki ya kila njia ya usafirishaji kivyake.",
+      "none_reported": "Kifaa hiki hakikuripoti njia yoyote ya usafirishaji.",
       "not_measured": "Bado haijapimwa",
       "peers": "wenza",
       "refresh": "Onyesha upya",
