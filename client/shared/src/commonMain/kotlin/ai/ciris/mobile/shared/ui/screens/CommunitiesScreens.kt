@@ -258,10 +258,10 @@ private fun roomsOrState(
     }
 }
 
-/** A failed read in one word. */
+/** A failed read in one word: "refused" only where the node said no. One that broke while answering refused nothing. */
 private fun communityFailureState(failure: CommunityReadFailure): String = when (failure) {
     CommunityReadFailure.NotOnThisNode -> "not_on_this_node"
-    is CommunityReadFailure.Refused -> "refused"
+    is CommunityReadFailure.Refused -> groupReadFailure(failure).stateWord()
     CommunityReadFailure.Failed -> "error"
 }
 
@@ -326,7 +326,8 @@ private fun CommunityFailureBlock(failure: CommunityReadFailure, errorTag: Strin
                     null -> s("community_read_failed")
                     // The generic sentence blames a key record; this read is the room list.
                     "chat.store_unavailable" -> s("community_list_store_unavailable")
-                    else -> localizedString(id)
+                    // An id newer than this app has no sentence here: what is known is that the read failed.
+                    else -> if (bundleHas(id)) localizedString(id) else s("community_read_failed")
                 },
                 detail = failure.detail,
             ),
@@ -409,6 +410,8 @@ internal fun appliedLineKey(op: String, onItsPage: Boolean = false): String = wh
     "remove" -> "households.notice_removed"
     "role" -> "households.notice_role_changed"
     "leave" -> if (onItsPage) "households.notice_applied" else CommunitiesViewModel.LEFT
+    CommunitiesViewModel.LEFT_HERE -> "mobile.community_left_here"
+    CommunitiesViewModel.OWN_NOTES -> "mobile.community_own_notes"
     else -> "households.notice_applied"
 }
 
@@ -848,8 +851,9 @@ private fun CommunityDetailCard(
                         }),
                     )
                 }
-                if (!governedServed) {
-                    // Said once, in place of the doors: this node does not change a role or dissolve a room.
+                if (!governedServed && editionTwo) {
+                    // Said once, in place of the doors: this node does not change a role or dissolve a room. While the
+                    // node's edition isn't known, nothing is said of what it does.
                     Text(s("community_governed_pending"), style = type.body, color = t.dim, modifier = Modifier.testable("txt_community_governed_pending"))
                 }
                 roleFor?.takeIf { governedServed }?.let { key ->
@@ -906,6 +910,7 @@ private fun CommunityDetailCard(
                 }
                 // Leaving is the person's own act and a way out: one press, no sheet in front of it (CC 4.5.13). What it means,
                 // and that only a member can add them back, stands beside it before it is pressed.
+                Text(s("community_leave_means"), style = type.label, color = t.mute)
                 val leaving = s("community_confirm_leave_what")
                 Text(leaving, style = type.body, color = t.dim, modifier = Modifier.testable(CommunityTags.LEAVE_NOTE, leaving))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1192,8 +1197,11 @@ fun CommunityRosterScreen(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             CirisTextButton(localizedString("common_refresh"), tag = CommunityTags.ROSTER_REFRESH, onClick = { viewModel.openGroup(group) })
         }
-        // The two standing notes: plain sentences that name no repository and no issue.
-        Text(s("group_page_late_note"), style = type.body, color = t.dim, modifier = Modifier.testable(CommunityTags.LIMIT_WIDENED))
+        // The two standing notes: plain sentences that name no repository and no issue. The first only where somebody was
+        // added after the founding and can't read yet: a node from 0.6 on dates no member, and lets a new one read.
+        if ((read as? CommunityDetailRead.Loaded)?.room?.let { r -> r.members.any { CommunitiesViewModel.addedAfterFounding(it, r) == true } } == true) {
+            Text(s("group_page_late_note"), style = type.body, color = t.dim, modifier = Modifier.testable(CommunityTags.LIMIT_WIDENED))
+        }
         Text(s("group_page_history_note"), style = type.body, color = t.mute, modifier = Modifier.testable(CommunityTags.GROUP_BOOK))
         // What an act came to, and only an act done to this group.
         val said = outcomeOf == group
@@ -1280,7 +1288,8 @@ fun CommunityRosterScreen(
                                 tag = CommunityTags.memberRemove(room.communityId, m.keyId),
                                 kind = ChipKind.CHOICE,
                                 tone = Tone.DANGER,
-                                onClick = { removing = room to m },
+                                // One act at a time, as every other control of the page: what comes back is said of the act it answers.
+                                onClick = if (busy) null else ({ removing = room to m }),
                             ))
                         }),
                     )

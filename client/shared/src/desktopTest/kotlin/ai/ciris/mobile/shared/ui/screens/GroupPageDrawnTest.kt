@@ -73,7 +73,6 @@ class GroupPageDrawnTest {
     // csd-case: CSD-103 group=ok
     // csd-case: CSD-103 group.kind=shown
     // csd-case: CSD-103 invites=ok
-    // csd-case: CSD-103 seats=ok
     // csd-case: CSD-106 roster=ok
     // csd-case: CSD-106 roster.kind=listed
     @Test
@@ -150,7 +149,7 @@ class GroupPageDrawnTest {
         val node = GroupNode()
         node[GroupNode.GROUP] = GroupNode.no(403, "community.delegation_denied", "this session may not read the chat")
         onPage(node, state = "refused") {
-            assertEquals(english("community.delegation_denied"), words("community_roster_error").first())
+            assertEquals(english("community.delegation_denied"), said("community_roster_error").first())
             assertFalse(drawn("community_roster_list") || drawn("community_roster_empty"))
         }
     }
@@ -168,10 +167,9 @@ class GroupPageDrawnTest {
             val node = GroupNode()
             node[GroupNode.GROUP] = says
             onPage(node, state = "error") {
-                val said = words("community_roster_error")
-                assertEquals(english("mobile.state_read_failed"), said.first(), case)
+                val why = if (case == "it broke and says what") "mobile.community_list_store_unavailable" else "mobile.state_read_failed"
+                assertEquals(english(why), said("community_roster_error").first(), case)
                 assertFalse(drawn("community_roster_empty") || drawn("community_roster_not_on_this_node"), "$case: ${tags()}")
-                if (case == "it broke and says what") assertTrue(english("mobile.community_list_store_unavailable") in said, "$case: $said")
                 // Refresh is the way on.
                 node[GroupNode.GROUP] = Says(body = GroupNode.group())
                 press("btn_community_roster_refresh")
@@ -203,7 +201,7 @@ class GroupPageDrawnTest {
         val other = "b2c3d4e5f6071829"
         val answer = CountDownLatch(1)
         node["GET /v1/communities/$other"] = Says(body = GroupNode.group(GroupNode.ME, GroupNode.member("room-di", "di", "Di"), id = other, name = "Choir"), until = answer)
-        node["DELETE /v1/communities/$ID/members/room-bo"] = GroupNode.no(403, "community.not_a_contact")
+        node[GroupNode.remove("room-bo")] = GroupNode.no(404, "community.not_a_member", "room-bo")
         val vm = node.viewModel()
         var group by mutableStateOf(ID)
         PageOnNode { CommunityRosterScreen(vm, group) }.use { page ->
@@ -263,14 +261,29 @@ class GroupPageDrawnTest {
     // csd-case: CSD-103 result=refused
     @Test
     fun aRefusedRemovalIsSaidInTheNodesWordsAndTheRowStays() = onPage { node ->
-        node[GroupNode.remove("room-bo")] = GroupNode.no(409, "community.pair_room_fixed", "a chat of two is fixed")
+        node[GroupNode.remove("room-bo")] = GroupNode.no(404, "community.not_a_member", "room-bo")
         press(remove("room-bo"))
         confirm("community_remove")
         until("the refusal is said") { drawn(CommunityTags.REFUSAL) }
-        assertEquals(listOf(english("community.pair_room_fixed"), "a chat of two is fixed"), words(CommunityTags.REFUSAL))
+        assertEquals(listOf(english("community.not_a_member"), "room-bo"), said(CommunityTags.REFUSAL))
         assertTrue(drawn(member("room-bo")))
         assertFalse(drawn(CommunityTags.APPLIED) || drawn(CommunityTags.WRITE_UNKNOWN))
+        settled(node)
         assertEquals(1, node.asked(GroupNode.GROUP), "a no changed nothing: nothing is read again")
+    }
+
+    /** One act at a time: while the node still thinks about one, no other can be started and take its answer for its own. */
+    @Test
+    fun nothingElseIsStartedWhileAnActIsOut() = onPage { node ->
+        val answer = CountDownLatch(1)
+        node[GroupNode.remove("room-bo")] = Says(body = GroupNode.removed("room-bo"), until = answer)
+        press(remove("room-bo"))
+        confirm("community_remove")
+        until("it is sent") { node.asked(GroupNode.remove("room-bo")) == 1 }
+        until("the sheet is gone") { !drawn("sheet_community_remove") }
+        assertFalse(pressable(remove("room-someone-7f3a")) || pressable(remove("room-bo")) || pressable(CommunityTags.LEAVE), "the first one is still out")
+        answer.countDown()
+        until("and then they take a press again") { pressable(remove("room-someone-7f3a")) && pressable(CommunityTags.LEAVE) }
     }
 
     // csd-case: CSD-103 remove=failed
@@ -291,7 +304,8 @@ class GroupPageDrawnTest {
     /** The node holds a removal until enough members have signed: it isn't made, and nothing here is to be signed. */
     @Test
     fun aRemovalTheNodeHoldsIsNotSaidToBeMade() = onPage { node ->
-        node[GroupNode.remove("room-bo")] = Says(409, """{"error":"1 of 2","reason_id":"community.quorum_pending","valid":1,"required":2,"consensus_protocol":"majority"}""", then = {
+        // The node says no more than that: who signed and how many must stands in the group's list of what waits.
+        node[GroupNode.remove("room-bo")] = Says(409, """{"error":"removal row-1 of room-bo is not counted yet","reason_id":"community.quorum_pending"}""", then = {
             node[GroupNode.HELD] = Says(body = GroupNode.held(GroupNode.heldRow("row-1", "removal", "room-bo", listOf("room-me"), voiced = true, mayVoice = false)))
         })
         press(remove("room-bo"))
@@ -301,6 +315,11 @@ class GroupPageDrawnTest {
         assertFalse(drawn(CommunityTags.APPLIED) || drawn(CommunityTags.REFUSAL), "${tags()}")
         assertFalse(english("mobile.community_detail_pending_note") in words(), "there is nothing below to sign: the node holds it")
         assertTrue(drawn(member("room-bo")), "they are still in the group")
+        // Somebody else signs it: the next look at the page finds them gone, and nothing waiting.
+        node[GroupNode.HELD] = Says(body = GroupNode.held())
+        node[GroupNode.GROUP] = Says(body = GroupNode.group(GroupNode.ME, GroupNode.SOMEONE))
+        press("btn_community_roster_refresh")
+        until("nothing is said to wait any more") { !drawn("txt_community_removal_held") && !drawn(member("room-bo")) && drawn(member("room-me")) }
     }
 
     // ── Inviting ─────────────────────────────────────────────────────────────────────────────────
@@ -326,20 +345,21 @@ class GroupPageDrawnTest {
         assertTrue(node.sent(GroupNode.INVITE).single().contains(""""key_id":"cy""""), "${node.sent(GroupNode.INVITE)}")
         stays("the control closed before the node had answered", ms = 150) { drawn("input_community_add_member") && !drawn("sheet_community_invite") }
         answer.countDown()
-        says("txt_community_roster_invited", "mobile.invites_notice_invited")
+        until("it is said") { drawn("txt_community_roster_invited") }
+        // The node says how long it carries an invitation: told with that time, never with a lifetime of the app's own.
+        val until = Regex.fromLiteral("{time}").replace(FirstRunKit.english.getString("mobile.invites_notice_invited_until"), """\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d""")
+        assertTrue(Regex(until).matches(text("txt_community_roster_invited").orEmpty()), "${text("txt_community_roster_invited")}")
         until("the control closed with the answer") { !drawn("input_community_add_member") && drawn(ADD_OPEN) }
         assertFalse(drawn(member("cy")), "somebody invited is no member yet")
     }
 
-    /** An invitation that says how long it is carried is told with that time, never with a lifetime of the app's own. */
+    /** A node that names no time has none told for it. */
     @Test
-    fun theTimeAnInvitationIsCarriedComesFromTheNode() = onPage { node ->
-        node[GroupNode.INVITE] = Says(202, GroupNode.invited("cy").dropLast(1) + ""","carry_expires_at":"2026-12-25T10:00:00Z"}""")
+    fun anInvitationWithoutATimeIsToldWithoutOne() = onPage { node ->
+        node[GroupNode.INVITE] = Says(202, GroupNode.invited("cy").replace(""","expires_at":"2026-12-25T10:00:00Z"""", ""))
         ask("cy")
         confirm("community_invite")
-        until("it is said") { drawn("txt_community_roster_invited") }
-        val until = Regex.fromLiteral("{time}").replace(FirstRunKit.english.getString("mobile.invites_notice_invited_until"), """\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d""")
-        assertTrue(Regex(until).matches(text("txt_community_roster_invited").orEmpty()), "${text("txt_community_roster_invited")}")
+        says("txt_community_roster_invited", "mobile.invites_notice_invited")
     }
 
     // csd-case: CSD-103 invite=refused
@@ -395,7 +415,7 @@ class GroupPageDrawnTest {
         ask("cy")
         confirm("community_invite")
         until("the invitation is said") { drawn("txt_community_roster_invited") }
-        node[GroupNode.remove("room-bo")] = GroupNode.no(409, "community.pair_room_fixed")
+        node[GroupNode.remove("room-bo")] = GroupNode.no(404, "community.not_a_member", "room-bo")
         press(remove("room-bo"))
         confirm("community_remove")
         until("the refusal is said") { drawn(CommunityTags.REFUSAL) }
@@ -425,13 +445,13 @@ class GroupPageDrawnTest {
     // csd-case: CSD-106 roster.kind=refused
     @Test
     fun invitationsThatCouldNotBeReadAreNeverNone() {
-        for ((says, word) in listOf(Says(503) to "error", Says(cut = true) to "error", GroupNode.no(403, "membership.owner_session_required") to "refused")) {
+        for ((says, word) in listOf(Says(503) to "error", Says(cut = true) to "error", GroupNode.NOT_THE_OWNER to "refused")) {
             val node = GroupNode()
             node[GroupNode.INVITES] = says
             onPage(node) {
                 state(InviteTags.ROSTER_STATE, word)
-                assertEquals(english("mobile.invites_roster_read_failed"), words(InviteTags.ROSTER_INVITES_ERROR).first())
-                if (word == "refused") assertTrue(english("membership.owner_session_required") in words(InviteTags.ROSTER_INVITES_ERROR))
+                assertEquals(english("mobile.invites_roster_read_failed"), said(InviteTags.ROSTER_INVITES_ERROR).first())
+                if (word == "refused") assertTrue(english("auth.owner_gate.not_owner") in words(InviteTags.ROSTER_INVITES_ERROR), "${words(InviteTags.ROSTER_INVITES_ERROR)}")
                 assertFalse(drawn(InviteTags.ROSTER_EMPTY), "it isn't known that nobody is invited")
                 assertTrue(pressable(ADD_OPEN), "inviting goes on: the node says no for itself")
             }
@@ -503,10 +523,10 @@ class GroupPageDrawnTest {
     // csd-case: CSD-106 approve_seat=refused
     @Test
     fun aRefusedVoiceSaysWhyAndTheRowsAreReadAgain() = onPage(waiting()) { node ->
-        node[VOICE] = GroupNode.no(409, "community.already_member")
+        node[VOICE] = GroupNode.no(409, "community.already_voiced", "row-7 already holds the voice of room-me")
         press(APPROVE)
         confirm(InviteTags.CONFIRM_SEAT)
-        says(CommunityTags.REFUSAL, "community.already_member")
+        says(CommunityTags.REFUSAL, "community.already_voiced")
         until("what waits is read again") { node.asked(GroupNode.HELD) == 2 && drawn(APPROVE) }
     }
 
@@ -520,7 +540,6 @@ class GroupPageDrawnTest {
         until("what waits is read again") { node.asked(GroupNode.HELD) >= 2 && drawn(APPROVE) }
     }
 
-    // csd-case: CSD-103 seats=failed
     // csd-case: CSD-106 seats=failed
     // csd-case: CSD-106 seats.kind=refused
     @Test
@@ -567,6 +586,7 @@ class GroupPageDrawnTest {
         state(InviteTags.ROSTER_STATE, "populated")
         assertEquals("Cy", words(InviteTags.pending("p-cy")).first())
         assertTrue(drawn("txt_community_roster_member_late.${ID}_bo"), "who joined later is flagged: ${tags()}")
+        says(CommunityTags.LIMIT_WIDENED, "mobile.group_page_late_note")
         node[WITHDRAW] = Says(body = "{}", then = { node[GroupNode.INVITES] = Says(body = """{"viewer_key_id":"ada","invites":[]}""") })
         press(InviteTags.withdraw("p-cy"))
         confirm(InviteTags.COMMUNITY_CONFIRM_WITHDRAW)
@@ -593,6 +613,25 @@ class GroupPageDrawnTest {
         }
     }
 
+    // csd-case: CSD-103 seats=failed
+    @Test
+    fun anOlderNodesQueueThatDidntComeSaysSoWithAWayToAskAgain() {
+        val decision = """{"decision_id":"quorum_cosign:p-cy","kind":"quorum_cosign","circle":"$ID","subject":"cy","required":2,"signed":1,"my_answer":null}"""
+        for (says in listOf(Says(503), Says(cut = true), GroupNode.no(403, "community.delegation_denied"))) {
+            val node = older("accepted", decision)
+            node[GroupNode.SEATS] = says
+            onPage(node) {
+                says(InviteTags.SEAT_READ_FAILED, "mobile.invites_seat_read_failed")
+                assertFalse(drawn(InviteTags.seatApprove("p-cy")), "nothing is approved from a queue nobody has read")
+                node[GroupNode.SEATS] = Says(body = """{"decisions":[$decision]}""")
+                press(InviteTags.seatReload(ID))
+                until("the queue is here") { drawn(InviteTags.seatApprove("p-cy")) }
+                assertFalse(drawn(InviteTags.SEAT_READ_FAILED))
+            }
+        }
+    }
+
+    // csd-case: CSD-103 seats=ok
     /** The queue of a 0.5 node says who may decide and how many it takes; the page counts nothing for itself. */
     @Test
     fun anOlderNodesQueueLetsSomeoneInByItsOwnCount() {
@@ -616,6 +655,7 @@ class GroupPageDrawnTest {
     @Test
     fun leavingIsOnePressAndThePageSaysItOnce() = onPage { node ->
         says(CommunityTags.LEAVE_NOTE, "mobile.community_confirm_leave_what")
+        assertTrue(english("mobile.community_leave_means") in words(), "a heading says what the note is about: nobody has left yet")
         node[GroupNode.LEAVE] = Says(body = GroupNode.LEFT, then = {
             node[GroupNode.GROUP] = GroupNode.no(404, CommunitiesViewModel.LEFT)
             node[GroupNode.ROOMS] = Says(body = GroupNode.rooms())
@@ -627,6 +667,24 @@ class GroupPageDrawnTest {
         says(CommunityTags.APPLIED, "households.notice_applied")
         assertEquals(listOf(GroupNode.LEAVE), node.writes, "one press, and nothing asked in between")
         assertFalse(drawn("community_roster_list"))
+    }
+
+    /** Out of reach of the others, the leave is made here: the page doesn't say more than that. */
+    @Test
+    fun aLeaveTheOthersDontKnowYetSaysSo() = onPage { node ->
+        node[GroupNode.LEAVE] = Says(body = GroupNode.left("left_here"), then = { node[GroupNode.GROUP] = GroupNode.no(404, CommunitiesViewModel.LEFT) })
+        press(CommunityTags.LEAVE)
+        state(GROUP_STATE, "gone")
+        says(CommunityTags.APPLIED, "mobile.community_left_here")
+    }
+
+    // ── Older messages ───────────────────────────────────────────────────────────────────────────
+
+    /** From 0.6 on a new member is given what is needed to read what was written before; nothing here says otherwise. */
+    @Test
+    fun nothingIsSaidOfOldMessagesWhereNobodyIsFlagged() = onPage {
+        assertFalse(drawn(CommunityTags.LIMIT_WIDENED), "${tags()}")
+        assertFalse(tags().any { it.startsWith("txt_community_roster_member_late.") })
     }
 
     private companion object {

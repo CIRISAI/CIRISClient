@@ -137,7 +137,7 @@ Press_seat ==
 
 Press_seat_reload ==
     /\ st.sheet = "none"
-    /\ (((st.x_circle \in {"community", "affiliations"}) /\ ((((st.x_circle \in {"family", "community", "affiliations"}) /\ (st.r_roster = "ok")) /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_state # "none"))) /\ (st.r_seats = "failed"))
+    /\ ((st.x_circle \in {"community", "affiliations"}) /\ ((st.r_seats = "failed") \/ ((st.r_seats = "ok") /\ (st.c_seats_kind = "refused"))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_seats(st)}}
 

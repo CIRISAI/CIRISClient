@@ -2348,6 +2348,8 @@ mobile.community_found_signs	client	client	dynamic	-	-	-	-
 mobile.community_governed_pending	client	client	dynamic	-	-	-	-
 mobile.community_group_book_unavailable	client	client	dynamic	-	-	-	-
 mobile.community_leave	client	client	literal	-	92	differs:13	-
+mobile.community_leave_means	client	client	dynamic	-	-	-	-
+mobile.community_left_here	client	client	literal	-	-	-	-
 mobile.community_limit_widened_reads	client	client	dynamic	-	-	-	-
 mobile.community_list_store_unavailable	client	client	literal	-	-	-	-
 mobile.community_member_late	client	client	dynamic	-	-	-	-
@@ -2362,6 +2364,7 @@ mobile.community_moderators_not_sent	client	client	dynamic	-	-	-	-
 mobile.community_moderators_unreadable	client	client	dynamic	-	-	-	-
 mobile.community_not_on_this_node	client	client	literal	-	-	-	-
 mobile.community_open_moderation	client	client	dynamic	-	-	-	-
+mobile.community_own_notes	client	client	literal	-	-	-	-
 mobile.community_paste_malformed	client	client	literal	-	-	-	-
 mobile.community_pending_add_signature	client	client	dynamic	-	-	-	-
 mobile.community_pending_assemble	client	client	dynamic	-	-	-	-

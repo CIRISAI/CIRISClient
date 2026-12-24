@@ -79,12 +79,15 @@ Rules hub went with the grid (phase 2 of CIRISClient#547).
 * **One title (CSD-149 §2.1, 1).** The shell's top bar reads the group's name,
   once. The page draws no heading of its own: no "Members", and no second copy
   of the group's name on its section.
-* **No issue numbers in what a person reads.** The two standing notes are plain
-  sentences: "Someone added later can't read earlier messages yet."
-  (`mobile.group_page_late_note`, `txt_community_limit_widened_reads`) and "Who
-  added whom isn't shown yet." (`mobile.group_page_history_note`,
-  `txt_community_group_book_unavailable`). Why each is so is below and in §2
-  (CIRISPersist#907, CIRISServer#650); the page does not name them.
+* **No issue numbers in what a person reads.** The standing note is a plain
+  sentence: "Who added whom isn't shown yet." (`mobile.group_page_history_note`,
+  `txt_community_group_book_unavailable`). Why it is so is in §2 (CIRISServer#650);
+  the page does not name it. A second one, "Someone added later can't read earlier
+  messages yet." (`mobile.group_page_late_note`, `txt_community_limit_widened_reads`),
+  stands only where a member's row is flagged as added later. Only a 0.5 node dates
+  its members, and it kept the earlier messages from those who came later. From 0.6
+  on a new member is given the key each member writes with now, and reads what is
+  there; what was written before somebody left or was removed stays closed to them.
 * **A member's row shows a name, not a key.** The fragment of the key stays on
   a row only where it tells rows apart: the member has no name this device
   knows, or another member of the group has the same name
@@ -177,7 +180,7 @@ fields:
     type: unconfirmed
     blocked_by: CIRISPersist#907
     example: false
-    renders: "'Someone added later can't read earlier messages yet.' — always on the card, because the node lists and seals to a widened member that persist's read gate still refuses. #907 is fixed in persist v49; the server markers (the ignored `a_widened_member_reads_the_rooms_messages_cirispersist_907`, the module doc 'What a widened member cannot do yet') are still on `integ/0.5.218` and clear with CIRISServer#700, and this sentence goes when a release carries that"
+    renders: "'Someone added later can't read earlier messages yet.' — only where a member's row is flagged as added later, which only a 0.5 node's answer can say: it listed and sealed to a widened member whom its store refused the read. A node from 0.6 on dates nobody and lets a new member read what is there (0.7.8 `src/rooms.rs` `grant_current_to`; its tests `a_late_joiner_reads_an_earlier_row_public` and `_private`), so nothing is said"
     tag: txt_community_limit_widened_reads
   - ceg: x_private:community_group_book
     use: display-only
@@ -245,7 +248,9 @@ offered on that member again. CSD-121 has no act that adds a voice to a held rem
 so nothing is offered in Remove's place, whether or not the reader has signed; a voice
 act comes with a card that names it. Nothing on these lines is typed by the client:
 each is the node's row. The list is read when the page opens and again after every
-answer to Remove. In a room too small to meet the
+answer to Remove, and it is what ends the waiting too: a change this device held for
+the group and the list no longer names (the others said yes, or the person left)
+takes its card away. In a room too small to meet the
 community floor it says so every time: a removal there needs voices the room
 does not have, so the exit is leaving. Each 0.6 room row carries `removal:
 {voices_needed: n or null, floor, counted_over}`, the kernel's own count, asked
@@ -401,7 +406,8 @@ reads:
   # `leaf: removal` names this member, with the voices it has so far (never none: the one who started it signed first,
   # src/rooms.rs `remove`). Whether the reader is one of them (`voiced`) draws nothing different: no act adds a voice
   # here (CSD-121), so the row waits for the others either way. A node without the route (0.5) answers a bare 404,
-  # which draws nothing here, as a failed read does.
+  # which draws nothing here. One that failed or was refused is said with Reload, as the seat queue's is: which of the
+  # two lists a node keeps is its edition's, and the page asks the one it keeps.
   pending:
     via: {verb: GET, path: "/v1/chat/{community_id}/pending"}
     of: []
@@ -415,7 +421,7 @@ defs:
   shown:   "group = ok and group.kind = shown"
   legacy:  "invites = ok and invites.not_mounted"
   open_ok: "shown and not group.full"
-  seat_unread: "shown and (seats = failed or (seats = ok and seats.refused))"
+  seat_unread: "shown and (seats = failed or (seats = ok and seats.refused) or pending = failed)"
   # A removal of this member is held (the client lead's ruling, CIRISClient#605).
   removal_held: "shown and pending = ok and pending.removal"
 ```
@@ -440,7 +446,8 @@ instances:
     was: {loading: community_roster_loading, error: [community_roster_error, community_roster_not_on_this_node], refused: community_roster_error, gone: community_roster_empty, populated: community_roster_list}
     was_why: "ReadFailureBlock has a second tag for a bare 404 (community_roster_not_on_this_node), which this page never hands it (groupReadFailure): every node it meets serves the route, so a bare 404 is a read that failed"
   - {id: screen, primitive: CardShell, was: screen_community_roster}
-  - {id: limit_widened, primitive: FieldRow, was: txt_community_limit_widened_reads}
+  # Only where somebody is flagged as added later: a 0.5 node's roster (§1).
+  - {id: limit_widened, primitive: FieldRow, of: group, present: "shown and group.late", was: txt_community_limit_widened_reads}
   - {id: group_book, primitive: FieldRow, was: txt_community_group_book_unavailable}
   - {id: refusal, primitive: FieldRow, present: "result = refused", was: txt_community_refusal}
   - {id: write_unknown, primitive: FieldRow, present: "result = failed"}
@@ -511,11 +518,11 @@ acts:
   - {id: add_contacts_retry, present: "open_ok and adding and contacts = failed", effect: [{ask: contacts}], was: btn_community_add_contacts_retry}
   - {id: add_submit_invite, present: "open_ok and adding and not legacy", enabled: "add_key != blank or picked = contact", reason: mobile.community_add_key_needed, effect: [{open: invite}], was: btn_community_add_member_submit}
   - {id: add_submit_add, present: "open_ok and adding and legacy", enabled: "add_key != blank or picked = contact", reason: mobile.community_add_key_needed, effect: [{open: add}], was: btn_community_add_member_submit}
-  - {id: seat_reload, per: group, present: seat_unread, effect: [{ask: seats}], was: "btn_invitation_seat_reload_$communityId"}
+  - {id: seat_reload, per: group, present: seat_unread, effect: [{ask: seats}, {ask: pending}], was: "btn_invitation_seat_reload_$communityId"}
 ```
 
 The checked blocks are as large as the screen's independent reads make them
-(247,745 states, `formal/csd5/CSD103.tla` must reach the same count). Five reads
+(289,729 states, `formal/csd5/CSD103.tla` must reach the same count). Five reads
 and four locals multiply; none can be merged without saying two different
 things were one.
 
@@ -548,7 +555,8 @@ observed on a running node.** The exact shapes are §3.2.
   `roles` and `duty_holders` are sent beside it (the client reads `roles`).
 * **Affiliations is empty.** Every row says `tier: community`, and `POST
   /v1/communities` with another tier is refused 400 `community.tier_unknown`, so
-  the Affiliations roster draws its empty state on 0.6. Affiliations are not in
+  no group of that circle exists on 0.6 and this page is never opened for one.
+  Affiliations are not in
   0.6.0 (the owner's ruling of 2026-12-02 on CIRISServer#919). What they wait
   for: CIRISServer#752 (the write doors), CIRISServer#663 (the roles read),
   CIRISServer#649 (the declared record on the room read) and CIRISServer#650
@@ -638,7 +646,7 @@ draws what §2.2 says.
 | remove | `DELETE /v1/communities/{id}/members/{key_id}` | `remove_member` :1556. Naming yourself is leaving (:1569). There is no last-founder refusal: a person can always leave a room (the owner's ruling, CIRISServer#1071) | **different shape**, §3.2 A3: 200 `{community_id, op, key_id, attestation_id}`; 409 `community.quorum_pending` with no envelope |
 | the group itself, on one group's page (CSD-102's, drawn under the members in the destinations shell; CIRISClient#547) | `POST /v1/communities/{id}/leave`, `POST /v1/communities/{id}/members/{key_id}/role`, `DELETE /v1/communities/{id}`, `POST /v1/communities/{id}/changes/cosign`, `POST /v1/communities/{id}/changes/assemble` | CSD-102 §3: the same requests and answers, the same detail card (`CommunityDetailCard`) the Rules hub draws for the room picked there. Not this card's model (§2.1, "Not modelled") | CSD-102 §3: role, dissolve and the held change are not in 0.6.0 (`community.changes_not_in_0_6`), and the card hides them there; Leave is served |
 | a pair room | `kind: pair` on a list row | `kind_of` :202; `community.pair_room_fixed` (409) for any roster change on it, :291 | served: `kind` is always `room`; `is_pair_room` and `chat_with` mark it; 409 `community.pair_room_fixed` on an invitation (§2.0); a removal on it is not stated (open question 1) |
-| widened reads | — | module doc, "What a widened member cannot do yet": listed, shown and sealed to; refused by the message read gate (`chat.not_a_member`) until CIRISPersist#907. #907 is **fixed in persist v49**; the server markers (the module doc and the ignored `…_cirispersist_907` test, both still on `integ/0.5.218`) clear with CIRISServer#700 | no widened plane in the list: a member is seated or not. The sentence stays until a release carries #700 |
+| widened reads | — | a member added after the founding is listed, shown and sealed to, and refused by the message read gate (`chat.not_a_member`, CIRISPersist#907): `joined_at` flags the row, and the sentence stands under the list | a member is seated or not, and nobody is dated. A new one is granted the key each voice writes with now and reads what is there (`src/rooms.rs` `grant_current_to`); a key is closed only when somebody leaves or is removed. The sentence is not drawn |
 | the room's rule at creation | `POST /v1/communities` `consensus_protocol` | **at the persist 61.0.2 pin (0.5.245), not built yet**: persist refuses `founder_only` for a room (`founder_only_above_family`), so the node defaults to `majority` and the client drops the "The founder" chip. `quorum:` is refused at create, so the "A set number" chip and its M field go too. They come back when persist v62 lets a quorum room grow (CIRISPersist#1173). "Everyone" (`unanimous`) stays: from persist 61.0.2 (#1192) a removal needs every other member, and those voices must be a strict majority of the roster, so at two members nobody can be removed and leaving is the exit. The removed member's own signature never counts. Admissions still need every member. A stored `founder_only` room is frozen until its founder's node moves it to `majority` (no route; a per-founder loop), and reads as frozen: only leaving works. A household keeps `founder_only` | the request has no rule member; every 0.6 room is `majority` (`CONSENSUS`, `rooms.rs`). CSD-102's |
 | who moderates a `majority` room | the duty reads (`is_named_moderator`, `moderators_of`) | CIRISPersist 61.0.2 (#1195): active founders and the people they delegate to, in every room. Being a member grants nothing. From 61.0.3 a moderator alone cannot remove a member in any protocol (`RosterAuthorityUnauthorized`, #1200): removal takes the room's protocol signatures, and a founder or delegate may take down chat content (#1199). Until the pin no client may badge a non-founder as a moderator | `duty_holders` is sent (`{duty: [key_id]}`); not read by this screen |
 | the invite window and the approval floor | none | **not built** (CIRISServer#796) | same |
@@ -775,7 +783,7 @@ The draft is `testing/flows/drafts/csd-103-community-roster.yaml`. Land on
 
 ```yaml
 expect:
-  visible: [screen_community_roster, txt_community_limit_widened_reads, txt_community_group_book_unavailable]
+  visible: [screen_community_roster, txt_community_group_book_unavailable]
 ```
 
 Opened for a group just founded, the page shows its one member and the add
@@ -789,8 +797,8 @@ expect:
 
 *Cannot assert on one node:* an add or an invitation (the target must be a
 person this node has met), a remove, a late member's flag, or a pair room.
-On a 0.6 node the one member is the viewer's own, titled by a short room key,
-with no Remove.
+On a 0.6 node the one member is the viewer's own, named by the person as every
+member is, with no Remove.
 
 ## 5. QA plan
 
@@ -810,7 +818,7 @@ with no Remove.
 5. A change the node did not answer is never drawn as a refusal, and a removal
    the node held for signatures is never drawn as a failure (`GroupPageTest`, `GroupPageDrawnTest`, `RemovalWaitTest`).
 
-**The CSD/5 model (§2.1).** `check_csd5.py` reaches **247,745 states** and finds
+**The CSD/5 model (§2.1).** `check_csd5.py` reaches **289,729 states** and finds
 no law broken (the two L5 debts are the Add button's, §2.1). TLC on
 `formal/csd5/CSD103.tla` must reach the same count and no violated invariant
 (CI runs it). The model has no write in flight, so no Stop. **Read from source,

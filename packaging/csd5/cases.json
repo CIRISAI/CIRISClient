@@ -14428,10 +14428,7 @@
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,
-   "view_tags": [
-    "btn_layer_family_seat_reload",
-    "txt_layer_family_seat_read_failed"
-   ]
+   "view_tags": []
   },
   {
    "id": "CSD-106 inbox.kind=listed",

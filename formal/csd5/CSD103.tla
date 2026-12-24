@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 247745 distinct states with this model; TLC
+   The Python explorer reaches 289729 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -198,9 +198,9 @@ Press_add_submit_add ==
 
 Press_seat_reload ==
     /\ st.sheet = "none"
-    /\ (((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ ((st.r_seats = "failed") \/ ((st.r_seats = "ok") /\ (st.c_seats_refused = "true"))))
+    /\ (((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (((st.r_seats = "failed") \/ ((st.r_seats = "ok") /\ (st.c_seats_refused = "true"))) \/ (st.r_pending = "failed")))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_seats(st)}}
+    /\ st' \in {Norm(t) : t \in {Ask_pending(Ask_seats(st))}}
 
 Next ==
     \/ Answer_group
@@ -261,7 +261,8 @@ Inv_L3_group_honest_zero ==
     /\ (((st.r_group = "ok") /\ (st.c_group_kind = "gone")) => st.r_group = "ok")
     /\ (((st.r_group = "ok") /\ (st.c_group_kind = "shown")) => st.r_group = "ok")
 Inv_L3_drawn_only_when_answered ==
-    (((st.r_group = "ok") /\ (st.c_group_kind = "shown")) => st.r_group = "ok")
+    ((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (st.c_group_late = "true")) => st.r_group = "ok")
+    /\ (((st.r_group = "ok") /\ (st.c_group_kind = "shown")) => st.r_group = "ok")
     /\ (((st.r_group = "ok") /\ (st.c_group_kind = "shown")) => st.r_group = "ok")
     /\ ((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (st.c_group_late = "true")) => st.r_group = "ok")
     /\ (((((st.r_group = "ok") /\ (st.c_group_kind = "shown")) /\ (st.r_pending = "ok")) /\ (st.c_pending_removal = "true")) => st.r_pending = "ok")

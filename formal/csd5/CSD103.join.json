@@ -7,7 +7,7 @@
  "card": "CSD-103",
  "surface": "community_roster",
  "registry_draft": 7,
- "distinct_states": 247745,
+ "distinct_states": 289729,
  "context": [],
  "locals": {
   "adding": {
@@ -135,7 +135,7 @@
   "shown": "group = ok and group.kind = shown",
   "legacy": "invites = ok and invites.not_mounted",
   "open_ok": "shown and not group.full",
-  "seat_unread": "shown and (seats = failed or (seats = ok and seats.refused))",
+  "seat_unread": "shown and (seats = failed or (seats = ok and seats.refused) or pending = failed)",
   "removal_held": "shown and pending = ok and pending.removal"
  },
  "writes": {
@@ -333,9 +333,11 @@
   {
    "id": "limit_widened",
    "primitive": "FieldRow",
-   "bound_to": null,
+   "bound_to": {
+    "read": "group"
+   },
    "per": null,
-   "present": null,
+   "present": "shown and group.late",
    "tags": {
     "root": "txt_community_roster_limit_widened"
    }

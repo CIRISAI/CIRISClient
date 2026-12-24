@@ -115,7 +115,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-100](CSD-100-household.md) | The household (the Family hub, on Family › Rules) | `building` | yes | 400,068 | 60 | 0 | **16** | `testing/flows/drafts/csd-100-household.yaml` |
 | [CSD-101](CSD-101-household-members.md) | Household members (the roster, on Family › People) | `testable` | yes | 9,372 | 47 | 0 | **13** | `testing/flows/drafts/csd-101-household-members.yaml` |
 | [CSD-102](CSD-102-communities.md) | Communities and affiliations: the community itself (Rules) | `building` | yes | 2,002,367 | 41 | 40 | **1** | `testing/flows/drafts/csd-102-communities.yaml` |
-| [CSD-103](CSD-103-community-roster-and-rooms.md) | A group's page: who is in it, and its invitations (every kind of group) | `building` | yes | 247,745 | 26 | 23 | **3** | `testing/flows/drafts/csd-103-community-roster.yaml` |
+| [CSD-103](CSD-103-community-roster-and-rooms.md) | A group's page: who is in it, and its invitations (every kind of group) | `building` | yes | 289,729 | 26 | 23 | **3** | `testing/flows/drafts/csd-103-community-roster.yaml` |
 | [CSD-104](CSD-104-key-verification.md) | Verify someone's key (the peer detail's short-code ceremony) | `building` | yes | 5,185 | 22 | 0 | **9** | `testing/flows/drafts/csd-104-key-verification.yaml` |
 | [CSD-105](CSD-105-trust-root.md) | This device's trust root (the Accord card's detail: posture, adopt a seed, un-trust) | `building` | yes | 881,336 | 18 | 0 | **14** | `testing/flows/drafts/csd-105-trust-root.yaml` |
 | [CSD-106](CSD-106-membership-invites.md) | Invitations to a household or a community (nobody joins without saying yes) | `building` | yes | 24,382 | 30 | 27 | **5** | `testing/flows/drafts/csd-106-membership-invites.yaml` |

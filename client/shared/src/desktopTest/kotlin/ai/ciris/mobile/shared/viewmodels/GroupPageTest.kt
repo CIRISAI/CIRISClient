@@ -7,6 +7,7 @@ import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.appliedLineKey
 import ai.ciris.mobile.shared.ui.screens.communityGroupState
 import ai.ciris.mobile.shared.ui.screens.groupReadFailure
+import ai.ciris.mobile.shared.ui.screens.stateWord
 import ai.ciris.mobile.shared.viewmodels.GroupNode.Companion.ID
 import ai.ciris.mobile.shared.viewmodels.GroupNode.Says
 import androidx.lifecycle.ViewModel
@@ -48,13 +49,13 @@ class GroupPageTest {
     @Test
     fun anOutcomeBelongsToItsGroupAndItsVisit() = withNode { node ->
         openPage()
-        node[GroupNode.remove("room-bo")] = GroupNode.no(409, "community.pair_room_fixed")
+        node[GroupNode.remove("room-bo")] = GroupNode.no(404, "community.not_a_member", "room-bo")
         removeMember(ID, "room-bo")
         awaitThat("the refusal") { refusal.value != null && !busy.value }
         assertEquals(ID, outcomeOf.value)
 
         openGroup(ID)
-        assertEquals("community.pair_room_fixed", refusal.value?.reasonId, "a Refresh is the same visit")
+        assertEquals("community.not_a_member", refusal.value?.reasonId, "a Refresh is the same visit")
         closeGroup(ID)
         assertNull(refusal.value, "the next visit starts without it")
         assertNull(selected.value)
@@ -103,15 +104,14 @@ class GroupPageTest {
         val slow = CountDownLatch(1)
         fun list(vararg who: String) = """{"viewer_key_id":"ada","invites":[${who.joinToString(",") { """{"proposal_id":"p-$it","invitee_key_id":"$it","state":"pending"}""" }}]}"""
         node[GroupNode.INVITES] = Says(body = list("cy", "di"), until = slow)
-        loadInvites(ID)
+        val first = loadInvites(ID)
         awaitThat("the first ask is out") { node.asked(GroupNode.INVITES) == 1 }
         node[GroupNode.INVITES] = Says(body = list("di"))
         loadInvites(ID)
         fun shown() = (invites.value[ID] as? GroupInvitesRead.Loaded)?.invites?.map(GroupInvite::inviteeKeyId)
         awaitThat("the second is answered") { shown() == listOf("di") }
         slow.countDown()
-        awaitThat("the first is answered") { node.idle }
-        kotlinx.coroutines.delay(150)
+        first.join()
         assertEquals(listOf("di"), shown(), "an invitation taken back came back with an older answer")
     }
 
@@ -120,23 +120,71 @@ class GroupPageTest {
         openPage()
         val slow = CountDownLatch(1)
         node[GroupNode.HELD] = Says(body = GroupNode.held(GroupNode.heldRow("row-7", "widening", "room-cy", emptyList())), until = slow)
-        loadRoomPending(ID)
+        val first = loadRoomPending(ID)
         awaitThat("the first ask is out") { node.asked(GroupNode.HELD) == 1 }
         node[GroupNode.HELD] = Says(body = GroupNode.held())
         loadRoomPending(ID)
         fun shown() = (roomPending.value[ID] as? RoomPendingRead.Loaded)?.rows?.size
         awaitThat("the second is answered") { shown() == 0 }
         slow.countDown()
-        awaitThat("the first is answered") { node.idle }
-        kotlinx.coroutines.delay(150)
+        first.join()
         assertEquals(0, shown(), "a voice given is asked for again by an older answer")
+    }
+
+    /** A removal the node holds waits only as long as the group's own list says so: once made, nothing is said to wait. */
+    @Test
+    fun aHeldRemovalThatWasMadeNoLongerWaits() = withNode { node ->
+        openPage()
+        val waits = GroupNode.held(GroupNode.heldRow("row-1", "removal", "room-bo", listOf("room-me"), voiced = true, mayVoice = false))
+        node[GroupNode.remove("room-bo")] = GroupNode.no(409, "community.quorum_pending", "removal row-1 of room-bo is not counted yet")
+        node[GroupNode.HELD] = Says(body = waits)
+        removeMember(ID, "room-bo")
+        awaitThat("it is held") { pending.value[ID] != null && !busy.value }
+        loadRoomPending(ID).join()
+        assertTrue(pending.value[ID] != null, "the list still names it")
+        node[GroupNode.HELD] = Says(503)
+        loadRoomPending(ID).join()
+        assertTrue(pending.value[ID] != null, "a list that didn't come says nothing about it")
+        node[GroupNode.HELD] = Says(body = GroupNode.held())
+        loadRoomPending(ID).join()
+        assertNull(pending.value[ID], "made or taken back, it waits no longer")
+    }
+
+    /** What a leave came to: everywhere, on this device so far, or nothing at all for the person's own notes. */
+    @Test
+    fun aLeaveIsToldByWhatTheNodeSaysOfIt() = withNode { node ->
+        for ((state, said) in listOf("left" to "leave", "left_here" to CommunitiesViewModel.LEFT_HERE, "own_notes" to CommunitiesViewModel.OWN_NOTES)) {
+            node[GroupNode.LEAVE] = Says(body = GroupNode.left(state))
+            leave(ID)
+            awaitThat("$state is answered") { applied.value != null && !busy.value }
+            assertEquals(said, applied.value, state)
+        }
+    }
+
+    /** The person's own notes are a room of one to the node, and no group of theirs. Only the notes' answer tells them apart. */
+    @Test
+    fun theNotesRoomIsNoGroup() = withNode { node ->
+        val notes = GroupNode.group(GroupNode.ME, id = "0e0e", name = "self", needs = null)
+        val alone = GroupNode.group(GroupNode.ME, id = "e5f6", name = "Choir", needs = null)
+        fun listed() = (rooms.value as? CommunityListRead.Loaded)?.rooms?.map { it.communityId }?.toSet()
+        node[GroupNode.ROOMS] = Says(body = GroupNode.rooms(GroupNode.group(), notes, alone))
+        node[GroupNode.NOTES] = Says(body = GroupNode.notes("0e0e"))
+        refresh().join()
+        assertEquals(setOf(ID, "e5f6"), listed())
+        node[GroupNode.NOTES] = Says(503)
+        refresh().join()
+        assertEquals(setOf(ID, "e5f6", "0e0e"), listed(), "it can't be told: nothing is left out on a guess")
+        val before = node.asked(GroupNode.NOTES)
+        node[GroupNode.ROOMS] = Says(body = GroupNode.rooms(GroupNode.group()))
+        refresh().join()
+        assertEquals(before, node.asked(GroupNode.NOTES), "no group of one, nothing to tell apart")
     }
 
     /** Signing out ends the visit: the next person's page starts from nothing. */
     @Test
     fun nothingOfItOutlivesTheSession() = withNode { node ->
         openPage()
-        node[GroupNode.remove("room-bo")] = GroupNode.no(409, "community.pair_room_fixed")
+        node[GroupNode.remove("room-bo")] = GroupNode.no(404, "community.not_a_member", "room-bo")
         removeMember(ID, "room-bo")
         awaitThat("the refusal") { refusal.value != null }
         clearSessionState()
@@ -152,6 +200,8 @@ class GroupPageTest {
     fun aChangeIsSaidByWhatItDid() {
         assertEquals("households.notice_removed", appliedLineKey("remove"))
         assertEquals(CommunitiesViewModel.LEFT, appliedLineKey("leave"))
+        assertEquals("mobile.community_left_here", appliedLineKey(CommunitiesViewModel.LEFT_HERE))
+        assertEquals("mobile.community_left_here", appliedLineKey(CommunitiesViewModel.LEFT_HERE, onItsPage = true), "the others don't know it yet: that is news on every page")
         // The group's own page says by itself that they left; the line there says that the change is made.
         assertEquals("households.notice_applied", appliedLineKey("leave", onItsPage = true))
         // A word of the node's this app doesn't know is never drawn.

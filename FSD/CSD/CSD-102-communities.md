@@ -151,7 +151,7 @@ fields:
     use: display-only
     type: "list[string]"
     example: ["wa-mem-9b02"]
-    renders: "'Moderators' — appointed `moderate` duty holders (founder-rooted delegates_to); or 'No appointed moderator is on record.' when the node read the chain and found none; or, in the danger tone, 'This node could not read who holds the moderation duty here. That is not a report that nobody does.' when it says it could not (`moderators_readable: false`, CIRISServer#688); or 'This node did not send who holds the moderation duty here.' when the list is absent. On a 0.6 node the holders are the keys of the room's `duty_holders.moderate`, and a private room's keys are named by short key. Then 'Open Moderation', which goes to CSD-065 with this room picked"
+    renders: "'Moderators' — appointed `moderate` duty holders (founder-rooted delegates_to); or 'No appointed moderator is on record.' when the node read the chain and found none; or, in the danger tone, 'This node could not read who holds the moderation duty here. That is not a report that nobody does.' when it says it could not (`moderators_readable: false`, CIRISServer#688); or 'This node did not send who holds the moderation duty here.' when the list is absent. On a 0.6 node the holders are the keys of the room's `duty_holders.moderate`, each named by the person behind it, as the members are. Then 'Open Moderation', which goes to CSD-065 with this room picked"
     tag: "row_community_moderator_*"
   - ceg: x_private:community_pending_change
     use: emit
@@ -214,9 +214,12 @@ on a 0.5 node the rule chosen, in its own sentence), and *who signs* (dissolve:
 until they are collected"; found: "You, with your own key"). Leaving (stage
 `resignation`, `confirm: false`) is one step with no sheet: it is always the
 person's own act and never waits on the rule, and once it is done the room
-leaves the list. What leaving means stands above its button before it is pressed
-(`leave_note`): what the person received stays with them, nothing new comes, and
-only a member can add them back. A role change is one step too (`confirm: false`).
+leaves the list. What leaving means stands above its button before it is pressed,
+under a heading that says so (`leave_note`): what the person received stays with
+them, nothing new comes, and only a member can add them back. The line after it
+says what the node said (§3): they left; they left on this device and the others
+see it once this device can reach them; or, for the person's own notes, that there
+is nobody to leave. A role change is one step too (`confirm: false`).
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
@@ -267,8 +270,8 @@ closed).
 * **The last act's result is two lines and a third, never one.** A refusal is
   an answer and says what the node said by its reason id (`refusal`); no answer
   at all, or a 5xx (the node failed part way, so the change may have been made),
-  is `unknown_result`, which says it is not known whether the change was made,
-  with the node's reason id under it when it sent one; a change that did apply
+  is `unknown_result`, which says it is not known whether the change was made
+  and names no reason; a change that did apply
   says `applied`, in the person's words for the act and never the wire's
   (`appliedLineKey`). One of them is said at a time: the next act starts without
   the last one's line. A bare empty 404 on a write is not a refusal and not an
@@ -305,8 +308,12 @@ reads:
     carries:
       two: {type: bool}
   # GET /v1/communities at the node URL (src/communities.rs list_communities :1418 on 0.5, :280 on 0.6).
-  # listed: 200. refused: a non-2xx with a reason id, or another non-2xx. not_mounted: a bare 404
+  # listed: 200. refused: a 4xx that is no bare 404. A 5xx is a failed read, with or without a reason
+  # id: the device broke, and refused nothing. not_mounted: a bare 404
   # (every refusal communities.rs authors carries a reason id, so an id-less 404 is no route).
+  # The person's own notes are a room of one to the node and no community: the notes' answer names that
+  # room (`GET /v1/notes`, `self_rooms`, CSD-008 §3; asked with the list where it holds a room of one), and
+  # it is left out. Not answered, it can't be told from a room nobody has joined yet, and stays listed.
   # `any` is a room at this tier that is not a chat between two people (roomsFor, includePairs = false:
   # not a pair room, and not a room the node counts exactly two people in).
   rooms:
@@ -751,13 +758,13 @@ Join button (`mobile.invites_ask_member_to_invite`).
 
 **Who can be invited, and how the person picks.** The invite card lists the
 person's contacts (`GET /v1/contacts`, CSD-005) not already in the room and not
-already asked, each by name with its short key under it. A name is the contact's
-own alias when the person set one, else the short key alone (a 0.6 contact row
-carries a key and a node, no name). Typing a full key stays as a fallback beneath
+already asked, each by name with its short key under it. A name is the one this
+device knows the contact by, else "Someone you haven't named yet". Typing a full key stays as a fallback beneath
 the list, for someone who is not yet a contact. A contacts read that failed says
 so on the card; it never leaves a bare text field that reads as "type it". A pair
-room has no invite (its roster is fixed). The invite action is on each room's
-People list (CSD-103); the founding card says so.
+room has no invite (its roster is fixed). The invite action is on each group's
+own page (CSD-103); the founding card says that the others are invited once the
+group exists.
 
 Two shapes, one screen. **The client picks by `edition` on
 `GET /v1/federation/conformance`** (`"edition": 2` is a 0.6 node, no `edition`
@@ -784,13 +791,13 @@ pins it.
 | found | `POST /v1/communities` `{name, members?, tier?, consensus_protocol?}` | `create_community` :1220 → 201 + `room_json`; `community.name_empty`, `.bad_tier`, `.bad_consensus_protocol` (a quorum's N must equal the founding roster, :1276), `.not_a_contact`; `membership.founding_member_unsigned` 409 for a `members` naming anyone but the founder (§3.3) | served, **different shape** (`create_community` :245): request `{name, members?, tier?, private?}`; `private` defaults true, so a room is private unless asked. The request has no rule and no `cohort_subkind` member: **the node founds every room under its own rule, `majority`** (`rooms.rs` `CONSENSUS`). 201 + `room_json`. Refusals: 400 `community.malformed`, `community.name_empty` (1 to 200 characters), `community.tier_unknown` (a `tier` other than `community`: **nothing can be founded at `affiliations`**); 409 `membership.founding_member_unsigned`; 403 `community.delegate_may_not_author`, `community.author_signer_unavailable`; 409 `rooms.person_record_not_held`; 502 `chat.write_failed`; 503 `chat.store_unavailable` |
 | role | `POST /v1/communities/{id}/members/{key_id}/role` `{role}` | `change_role` :1584 → `applied()` :1114 `{community_id, op, applied, members}` or `community.quorum_pending` | 0.6: not in 0.6.0 (CIRISServer, 2026-12-05): no role change; the next wheel answers 501 `community.changes_not_in_0_6` |
 | dissolve | `DELETE /v1/communities/{id}` | `dissolve_community` :1673 → the same two outcomes | 0.6: not in 0.6.0 (CIRISServer, 2026-12-05): no dissolve. **0.7.5 mounts no `DELETE /v1/communities/{id}`, not even as a 501 door: a bare 404** (`src/communities.rs:1762-1781`, `src/compose.rs:1384-1394`); CIRISAgent 3.0.13 serves no `/v1/communities`, so a with-AI node 404s too. 0.6: pending (CIRISServer) |
-| leave | `POST /v1/communities/{id}/leave` | `leave_community` :1616 → `leave_room` :1632 → `{community_id, op: "leave", applied, key_id}`; `.pair_room_fixed`. No last-founder refusal: a person can always leave a room (the owner's ruling, CIRISServer#1071), so the client keys on none | served, **different shape** (`leave_community` :431): 200 `{community_id, op: "leave", attestation_id}`, no `applied`, no `key_id`. 404 `community.not_found`; 403 `community.author_signer_unavailable`; 502 `chat.write_failed`. There is no last-founder or pair-room check |
+| leave | `POST /v1/communities/{id}/leave` | `leave_community` :1616 → `leave_room` :1632 → `{community_id, op: "leave", applied, key_id}`; `.pair_room_fixed`. No last-founder refusal: a person can always leave a room (the owner's ruling, CIRISServer#1071), so the client keys on none | served, **different shape** (`leave_community` :431): 200 `{community_id, op: "leave", state, attestation_id, everywhere, message, waiting_on}` (`leave_as`; before 0.7.7 only the first two and `attestation_id`), no `applied`, no `key_id`. `state`: `left` (also a repeated leave); `left_here` with `everywhere: false`, where the resignation is owed and the others see it once this device reaches the room; `declined` or `invitation_dropped` for a room the person was only invited to; `own_notes` for the room of their own notes, which nobody leaves and where nothing changed. The app reads `state` and `everywhere`, never the English `message`. Never refused for the room's state or the person's key: besides the owner gate the one refusal is 404 `community.not_found`, nothing of the room held here for them. There is no last-founder or pair-room check |
 | held change | any governed write | `quorum_pending` :1180 → **409** `{error, reason_id: "community.quorum_pending", change_envelope, signing_bytes_base64, signatures, valid, required, eligible_signers, consensus_protocol}` | a removal under the room's rule (CSD-103's) answers 409 `community.quorum_pending` with `{error, reason_id}` and **no envelope** (`rooms.rs` `remove`); this card sends no write that can be held on 0.6, but the held removal still shows on its hub (`held_removal`: the signature was sent and the removal waits for the room's rule, with no count, rule or signer row and nothing to copy, sign or apply, because the node sent none of them) |
 | envelope | `POST /v1/communities/{id}/changes/envelope` `{op, key_id?, role?}` | `change_envelope` :1693 → the same body at 200. **Not called**: every direct write already returns it when held (below) | 0.6: not in 0.6.0 (CIRISServer, 2026-12-05): replaced; 501 `community.changes_not_in_0_6` on the next wheel (not called) |
 | cosign | `POST /v1/communities/{id}/changes/cosign` `{change_envelope}` | `change_cosign` :1764 → `{community_id, op, signature}` — stateless | 0.6: not in 0.6.0 (CIRISServer, 2026-12-05): replaced: others voice a removal through `POST /v1/chat/{room}/pending/{attestation_id}/voice`; 501 `community.changes_not_in_0_6` on the next wheel |
 | assemble | `POST /v1/communities/{id}/changes/assemble` `{change_envelope, signatures}` | `change_assemble` :1815 → `applied()`, or `quorum_pending` again with the count | 0.6: not in 0.6.0 (CIRISServer, 2026-12-05): replaced: removing a member is `DELETE /v1/communities/{id}/members/{key_id}` (the first voice) and the room JSON's `removal` {voices_needed, floor, counted_over} says how many; leaving is `POST /v1/communities/{id}/leave`; 501 `community.changes_not_in_0_6` on the next wheel |
 | a room's invitations | `GET /v1/communities/{id}/invites` | `list_invites` :1808 (read after a governed write that came back as an invitation, and by the roster, CSD-103) | served, **always empty** (`list_invites` :378): `{community_id, invites: []}`. CSD-106's R4 |
-| names, and who can be founded with | `GET /v1/contacts` | `list_contacts`, `src/contacts_chat.rs` (CSD-005): the founding card's member chips are the caller's contacts (a room member must be a contact whose grant covers `chat:`), and every key on the card is titled by the contact's alias when this node has one. Best effort: a failed contacts read hides nothing the node said about the room | served (CSD-005 §3.1 has its 0.6 rows); on 0.6 a room member is a room key, which no contact carries, so a private room's members are named by short key |
+| names, and who can be founded with | `GET /v1/contacts` | `list_contacts`, `src/contacts_chat.rs` (CSD-005): the founding card's member chips are the caller's contacts (a room member must be a contact whose grant covers `chat:`), and every key on the card is titled by the contact's alias when this node has one. Best effort: a failed contacts read hides nothing the node said about the room | served (CSD-005 §3.1 has its 0.6 rows); on 0.6 a room member is a room key; a member's `person`, sent where the node knows it, is the key a contact is found by, and `display_name` their name where no contact is |
 | whether this node carries invitations | `GET /v1/self/invites` | answers from 0.5.218; the founding card drops its member chips on it (§3.3) | served (CSD-106 R1) |
 | a public room's door | `POST /v1/communities/{id}/join` | not called | served, **never joins**: a public room answers 409 `membership.join_by_vouch_only`, a private room 403 `community.private_room`, an unknown room 404 `community.not_found`. **No control on this card** (owner's ruling: no self-join of a public room on 1.0; "Join" is a request to a member to vouch, CSD-106). Read at CIRISServer e06b8e71 (`communities.rs::join_community` → `rooms.rs::join_public`): any owner session with the write pen may call it; it writes nothing: a private room 403, an unknown one 404, and `join_public` refuses every public room 409 `membership.join_by_vouch_only` by design ("no self-admit path is built", rev 8). The handler's doc comment ("asks a founder's node to seat them") is stale. It matches the ruling and is not a vouch request or its acceptance, so the client builds nothing for it, and the route goes on the "not a client route" list for that reason (it exists so an older client gets a named answer). |
 | appointing a moderator | `POST /v1/accord/duty/propose` | **not called by this screen.** Persist's appointed set is a founder-rooted `delegates_to` scoped `moderate`; the accord's route confers no room duty (§3.1) | 0.7.5 mounts neither `…/duty/propose` nor `…/duty/cosign` (not in its `routes.tsv`; the 2026-12-04 word that the loopback router still mounted them no longer holds). Not a screen of this card |
@@ -835,8 +842,8 @@ envelope route returns. Calling both would sign the same change twice.
   no `moderators`. A room read on 0.6 says who holds the duty, so the card says
   it: one row per key in `duty_holders.moderate`, or the "none on record" line
   when the map has no such entry. In a private room
-  those keys are room keys, so they are named by short key, never by a
-  contact's alias. Whether the node's `duty_holders` is the whole appointed set
+  those keys are room keys: each is named by the person the same answer's
+  `members` put behind it, as the members are. Whether the node's `duty_holders` is the whole appointed set
   or only the founding one is not stated in the source (open question for
   CIRISServer).
 * **Appointing a moderator is not on this card.** Persist's appointed set is
@@ -862,11 +869,10 @@ envelope route returns. Calling both would sign the same change twice.
   (a removal is counted over the other members, never the person it is about,
   and there is a floor of voices besides), so the card gives no count for it:
   the detail card says it in a sentence (`community_protocol_majority_node_body`,
-  `txt_community_rule_node_body`), founding says the rule is the node's own
-  (`community_found_node_rule`, `txt_community_found_node_rule`), and a dissolve
-  fact on edition 2 says who signs without a rule or a number
-  (`community_confirm_signs_node`). The edition read is unknown until it
-  answers, and no rule choice is offered then. A write answered by a bare empty
+  `txt_community_rule_node_body`), and founding says the rule is the node's own
+  (`community_found_node_rule`, `txt_community_found_node_rule`). The edition
+  read is unknown until it answers: no rule choice is offered then, and nothing
+  is said of what this node does not change (`governed_pending`). A write answered by a bare empty
   404 says this node does not serve it (`community_write_not_served`); Found it,
   disabled while the name is blank, says why (`community.name_empty`).
 * **The affiliations record** (CC 4.4.3.2.8) has no route — CIRISServer#649.
@@ -887,14 +893,16 @@ envelope route returns. Calling both would sign the same change twice.
   when that is larger; never the name). A room of three or more is listed. A
   room of one is listed: a community just founded has only its founder. What
   this costs: a community of exactly two is drawn with the chats until a third
-  person joins, and the room a node founds for notes to self is listed here,
-  since nothing on the row tells either apart. Open for CIRISServer#1027: a
-  member that says what the room is.
+  person joins. The room a node founds for notes to self is a row like any other
+  and is left out by the notes' own answer, which names it (`self_rooms`); while
+  that answer can't be had it is listed as a room of one. Open for
+  CIRISServer#1027: a member that says what the room is.
 * **A private room's roster is room keys.** In a private room the node's
   `members[].key_id` are room keys held by each person's node, not the
   people's keys (`REV6` §3), and `private` defaults true on 0.6. A role row, a
-  moderator row and a member count are what the node sent; the names they get
-  are the short key.
+  moderator row and a member count are what the node sent. Each is named by the
+  person behind the key where the node sends one (`person`), else "Someone you
+  haven't named yet" with the short key under it.
 
 ### 3.2 Moderation takes the room (CSD-065)
 
@@ -928,8 +936,8 @@ CSD-070's commons brake.
 `membership.consent_required` of CIRISServer#700. On this card (CSD-106):
 
 * **the invitee's inbox** for community invitations is drawn at the top of the
-  section (`GET /v1/self/invites`, Accept / Decline behind a three-fact
-  confirm). A row's `tier` (sent from 0.5.219) places it on this tier's hub
+  section (`GET /v1/self/invites`). Accept asks first, with three facts; Decline
+  is one press, and what it means stands above the rows. A row's `tier` (sent from 0.5.219) places it on this tier's hub
   only; an untiered community invitation (0.5.218 sends none) is shown on
   **both** community hubs (CSD-106 §3.1, §6).
 * **found with members**: a create naming anyone but the founder is refused

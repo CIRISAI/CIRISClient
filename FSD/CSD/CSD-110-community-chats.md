@@ -121,8 +121,8 @@ A chat whose contact was removed is one person's too, by `chat_with`.
 **A chat that never came to anything is offered for removal, and never removed by itself**
 (CIRISClient#646). A node marks the rooms left over from lost attempts to start a chat
 `unfinished_chat: true` (since server 0.7.7). Such a row says "This chat was never finished. You can remove
-it." and has Remove: `POST /v1/communities/{id}/leave`. The code asks first, in the sheet every room's Leave
-has (gap `unfinished-remove-confirmed`). It does not open, because its contact's chat is another room; New
+it." and has Remove: `POST /v1/communities/{id}/leave`. The code asks first, in a sheet of its own: which
+room, what changes, who signs (gap `unfinished-remove-confirmed`). It does not open, because its contact's chat is another room; New
 chat does not take it for that chat, and it is no group on People. A refusal is said by its id above the
 rows, no answer says it isn't known, and the rooms are read again either way.
 
@@ -1042,7 +1042,7 @@ the circle alone, because the row's title is the group's name. Both are proposed
   open_while: 'pairRoster\(community\?\.memberKeyIds'
 - id: unfinished-remove-confirmed
   card: 'removing an unfinished chat is a leave, a way out: one step with no confirm (CC 4.5.13; transitions.json confirm false at stage resignation)'
-  code: 'Remove opens the sheet a room''s Leave has (which room, what changes, who signs), and only its confirm leaves'
+  code: 'Remove opens a sheet of its own (which room, what changes, who signs), and only its confirm leaves'
   issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatsScreen.kt
   open_while: 'tagPrefix = "community_chats_leave_unfinished"'

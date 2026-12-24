@@ -23,6 +23,8 @@ internal class PageOnNode(content: @Composable () -> Unit) : AutoCloseable {
     fun text(tag: String): String? = FirstRunKit.registered[tag]?.text
     /** Every text drawn inside [tag], or on the whole page. */
     fun words(tag: String? = null): List<String> = scene.words(tag)
+    /** What a state's block says, title first; the label every failure wears ("Something went wrong") left out. */
+    fun said(tag: String): List<String> = words(tag).filterNot { it == english("mobile.state_error").uppercase() }
     /** Drawn, and it takes a press: a disabled control has no handler. */
     fun pressable(tag: String): Boolean = drawn(tag) && TestAutomation.hasClickHandler(tag)
 

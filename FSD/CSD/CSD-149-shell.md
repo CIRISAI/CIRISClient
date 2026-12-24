@@ -963,7 +963,7 @@ CSD-110's. The registry is vendored byte for byte and is not edited here.
 10. **The group rows on People: decided** (the client lead, 2026-12-18, as
     recommended). People opens on contacts and groups (§2.2), and a group's row
     opens its page. CSD-005 draws a "Groups" section above the contacts, one
-    row per group, from the same read CSD-103 makes (`GET /v1/communities`),
+    row per group, from `GET /v1/communities`,
     each an `ItemRow` that leaves for CSD-103 (CSD-005 §2, its model's `groups`
     part). §2.11's row tag is the one that `ItemRow` derives, and it is drawn
     (CIRISClient#383).

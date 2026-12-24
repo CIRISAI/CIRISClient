@@ -52,6 +52,7 @@ internal class GroupNode(edition: Int = 2) : AutoCloseable {
         this[ROOMS] = Says(body = rooms(group()))
         this[INVITES] = Says(body = """{"community_id":"$ID","invites":[]}""")
         this[INBOX] = Says(body = inbox())
+        this[NOTES] = Says(body = notes())
         if (edition == 2) this[HELD] = Says(body = held()) else this[SEATS] = Says(body = """{"decisions":[]}""")
     }
 
@@ -102,6 +103,7 @@ internal class GroupNode(edition: Int = 2) : AutoCloseable {
         /** The seats this person may decide (0.5). */
         const val SEATS = "GET /v1/self/decisions"
         const val INBOX = "GET /v1/self/invites"
+        const val NOTES = "GET /v1/notes"
         const val FOUND = "POST /v1/communities"
         const val INVITE = "POST /v1/communities/$ID/invites"
         const val ADD = "POST /v1/communities/$ID/members"
@@ -139,20 +141,33 @@ internal class GroupNode(edition: Int = 2) : AutoCloseable {
         fun heldRow(row: String, leaf: String, member: String?, voices: List<String>, voiced: Boolean = false, mayVoice: Boolean = true) =
             """{"row":"$row","leaf":"$leaf","member":${member.json()},"voices":[${voices.joinToString(",") { "\"$it\"" }}],"voiced":$voiced,"may_voice":$mayVoice}"""
 
+        /** The person's notes, and the rooms that hold them. */
+        fun notes(vararg rooms: String) = """{"self_rooms":[${rooms.joinToString(",") { "\"$it\"" }}],"notes":[],"total":0}"""
+
         fun inbox(vararg invites: String) = """{"invitee_key_id":"ada","invites":[${invites.joinToString(",")}],"contact_requests":[]}"""
         fun invitation(id: String, group: String, from: String = "bo", expires: String? = "2026-12-31T10:00:00Z") =
             """{"proposal_id":"$id","group_kind":"community","group_id":"$id","group_name":"$group","is_pair_room":false,"chat_with":null,
             "claims_to_be":null,"inviter_proven":true,"superseded":false,"private":true,"role":null,"proposer_key_id":"$from",
             "proposed_at":"2026-12-24T10:00:00Z","expires_at":${expires.json()}}"""
 
-        /** A no with its reason id, as `refuse` writes one. */
-        fun no(status: Int, id: String, detail: String? = null, retryAfter: Int? = null) =
-            Says(status, """{"error":"${detail ?: id}","reason_id":"$id"${detail?.let { ""","detail":"$it"""" }.orEmpty()}}""", retryAfter)
+        /** A no with its reason id, as `refuse` writes one: [said] in `error`, for whoever looks into it. */
+        fun no(status: Int, id: String, said: String = id, retryAfter: Int? = null) =
+            Says(status, """{"error":"$said","reason_id":"$id"}""", retryAfter)
 
-        val LEFT = """{"community_id":"$ID","op":"leave","state":"left","attestation_id":"aa","everywhere":true,"message":"You left this room.","waiting_on":null}"""
+        /** The one no a leave is ever answered with: nothing of the group is held here for the person. */
+        val NOT_IN_IT = no(404, "community.not_found", "no room $ID that you are a member of on this node")
+
+        /** This device's session is not the owner's: what each read and write of an invitation is refused with. */
+        val NOT_THE_OWNER = no(403, "auth.owner_gate.not_owner", "not the owner")
+
+        /** What a leave came to: `left`; `left_here` where the others can't be told yet; `own_notes`, where nobody is left. */
+        fun left(state: String = "left") =
+            """{"community_id":"$ID","op":"leave","state":"$state","attestation_id":${if (state == "left") "\"aa\"" else "null"},"everywhere":${state != "left_here"},
+            "message":"","waiting_on":${if (state == "left_here") "\"no route\"" else "null"}}"""
+        val LEFT = left()
         fun removed(key: String) = """{"community_id":"$ID","op":"remove","key_id":"$key","attestation_id":"bb"}"""
         fun invited(key: String) =
-            """{"state":"invited","proposal_id":"p-$key","group_kind":"community","group_id":"$ID","invitee_key_id":"$key","role":null}"""
+            """{"state":"invited","proposal_id":"p-$key","group_kind":"community","group_id":"$ID","invitee_key_id":"$key","role":null,"expires_at":"2026-12-25T10:00:00Z"}"""
 
         private fun String?.json() = this?.let { "\"$it\"" } ?: "null"
     }

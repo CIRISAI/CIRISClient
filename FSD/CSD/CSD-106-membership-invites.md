@@ -373,6 +373,7 @@ defs:
   rows:          "hub and roster = ok and roster.kind = listed and roster.state != none"
   accepted_row:  "rows and roster.state in [accepted, accepted_quorum]"
   seat_known:    "community_hub and accepted_row and seats = ok and seats.kind = listed"
+  seat_unread:   "community_hub and (seats = failed or (seats = ok and seats.kind = refused))"
 ```
 
 ```yaml csd:view
@@ -427,8 +428,9 @@ instances:
   - {id: pending_until, primitive: FieldRow, of: roster, per: invite, present: "rows and roster.state = pending and roster.until", was: "invitation_expires_$proposalId"}
   - {id: seat_line, primitive: FieldRow, of: seats, per: invite, present: "seat_known and seats.entry in [can_approve_counted, approved, declined]", was: "txt_invitation_seat_approved_$proposalId"}
   - {id: seat_waiting, primitive: FieldRow, of: seats, per: invite, present: "seat_known and seats.entry = none", was: "txt_invitation_seat_waiting_$proposalId"}
-  # A failed read of the room's queue says so, with Reload (drawn by CommunitiesScreens.kt, CSD-103).
-  - {id: seat_read_failed, primitive: FieldRow, present: "community_hub and rows and seats = failed", was: txt_invitation_seat_read_failed}
+  # A failed or refused read of the room's queue says so, with Reload, whether or not a row waits: a node from 0.6 on
+  # lists no sent invitation, so there may be none (drawn by CommunitiesScreens.kt, CSD-103).
+  - {id: seat_read_failed, primitive: FieldRow, present: seat_unread, was: txt_invitation_seat_read_failed}
   - id: seat_approve
     primitive: ConfirmSheet
     while: hub
@@ -484,7 +486,7 @@ acts:
         on_refused: []
         on_fail:    [{ask: roster}]
     was: "btn_invitation_seat_$proposalId"
-  - {id: seat_reload, present: "community_hub and rows and seats = failed", effect: [{ask: seats}], was: "btn_invitation_seat_reload_$communityId"}
+  - {id: seat_reload, present: seat_unread, effect: [{ask: seats}], was: "btn_invitation_seat_reload_$communityId"}
   - {id: approve, per: invite, present: "seat_known and seats.entry in [can_approve, can_approve_counted]", effect: [{open: seat_approve}], was: "btn_invitation_seat_approve_$proposalId"}
 ```
 
@@ -592,7 +594,8 @@ node.** The exact shapes are §3.2.
   `tier`, so a row is drawn on both community hubs; the household hub never
   has one. `proposal_id` is the room's id, and `proposer_key_id` is the inviting
   voice: in a private room (the default) a room key, not the person, so "Who
-  invites you" names a short key unless a contact holds that key. A pair room's
+  invites you" can only say "Someone you haven't named yet", with the short key
+  under it, also where the person is a contact. A pair room's
   row also carries `chat_with` (the opener's person key), `superseded` and
   `private`, and `contact_requests` lists the people waiting for an answer
   (empty before 0.6.5). **Open (CIRISServer):**
@@ -603,8 +606,8 @@ node.** The exact shapes are §3.2.
   `expires_at` = now + 7200 s, how long the SEALED invitation is carried to the
   invitee's device; the inbox row's `expires_at` is the held proposal's own
   expiry, else arrival + 7 days, how long they have to accept once it reaches
-  them. The old "14 days" is a client display default
-  (`DEFAULT_INVITE_DAYS`, which the inbox no longer sends) and is on neither.
+  them. No sentence of the app names a number of days: the old "14 days" was the
+  client's own and stood on neither.
   On the next wheel (not in a wheel we hold; CIRISServer, 2026-12-05) the 202
   renames its member `carry_expires_at` and adds `proposal_expires_at`; the
   client reads either name, never a fixed lifetime, and draws no date for a
@@ -614,8 +617,8 @@ node.** The exact shapes are §3.2.
   some days once it reaches their device, and if their device is not reached
   soon it can be sent again. The numbers come AFTER the send, from the 202: the
   notice says "Sent. If their device isn't reached by {time}, send it again."
-  (`carry_expires_at`, else `expires_at`), and the pending row says "They can
-  accept until {date}" from `proposal_expires_at` only when it was sent.
+  (`carry_expires_at`, else `expires_at`), and a pending row says "expires {date}"
+  (`mobile.invites_expires`) where the node sent a date.
 * **A delegated session cannot read the inbox.** Every route of this card passes
   the node's `pen` check, which refuses a delegate `403
   membership.delegate_may_not_answer`, reads included. 0.5.218 let a delegate read.
@@ -769,7 +772,7 @@ marked) answers: 401 `auth.owner_gate.missing_bearer`, 401 `auth.owner_gate.inva
 * **R4 `GET /v1/communities/{id}/invites`.** 200 `{community_id, invites: []}`, always empty: an invitation is an envelope the inviter's node does not keep. Refusals: the owner gate, 403 `community.delegation_denied`, 404 `community.not_found`.
 * **R5 `GET /v1/families/{id}/invites`** (at `eb88049b`; v0.7.5 answers 501 `families.not_in_0_6`, CIRISServer#908). 200 `{family_id, invites: [{proposal_id, voices}], total}`: the household's held widenings, each with the keys that have voiced it. No `state`, `invitee_key_id`, `proposer_key_id`, `expires_at`, `seated_now`, `viewer_key_id`. Refusals: 503 `family.store_unavailable`, 404 `family.not_found` for a non-member; the household routes' own gate (CSD-100). `POST …/invites`, `POST …/members`, `DELETE …/invites/{id}`, `POST …/changes/cosign`, `POST …/changes/assemble`: 501 `families.awaits_persist_family_scope`.
 * **R6 `GET /v1/self/device-rows`.** 200 `{key_id, rows_hex: [hex]}`: the signed rows that introduce this person's device to another node. Refusals: the owner gate, `membership.delegate_may_not_answer`, `membership.author_signer_unavailable`, 503 with the rooms layer's reason id ("No device rows.").
-* **R7 `GET /v1/chat/{id}/pending`.** 200 `{community_id, pending: [{row, leaf, member, voices, voiced, may_voice}], waiting_on_you}`; `leaf` is `widening` or `removal` (the invitation screen draws `widening` only), `member` the key it names (nullable; in a private room it is the person's room key, so the row names a short key unless a contact holds it), `may_voice` is true when this person has not voiced it and is not its subject. Refusals: the owner gate, `community.delegate_may_not_author`, `community.author_signer_unavailable`, 404 `community.not_found`, 404 `community.not_a_member`, 503 `community.undecided`.
+* **R7 `GET /v1/chat/{id}/pending`.** 200 `{community_id, pending: [{row, leaf, member, voices, voiced, may_voice}], waiting_on_you}`; `leaf` is `widening` or `removal` (the invitation screen draws `widening` only), `member` the key it names (nullable; in a private room it is the person's room key, so the row says "Someone you haven't named yet" with the short key under it), `may_voice` is true when this person has not voiced it and is not its subject. Refusals: the owner gate, `community.delegate_may_not_author`, `community.author_signer_unavailable`, 404 `community.not_found`, 404 `community.not_a_member`, 503 `community.undecided`.
 * **R8 `POST /v1/chat/{id}/pending/{row}/voice`.** No body. 200 `{community_id, attestation_id, leaf, concluded, voices}`: `concluded` true seats (or removes) the person, and the client then reads the room (`GET /v1/communities/{id}`) and the pending list again. Refusals: R7's, 409 `community.not_pending`, 409 `community.already_voiced`, 409 `community.subject_may_not_voice`.
 * **R9 `POST /v1/chat`** (CSD-091 draws it). Request `{key_id, introduction?: [hex], dry_run?: bool}`. 200: opened `{community_id, community_name, member_key_ids, cohort_scope, freshly_created, already_member, invitation_id, invitation_refused}` where `invitation_refused` is null or `{reason_id, error}` (the invitation did not leave); the other person had already asked `{state: "accepted", community_id, community_name, reply_id, awaiting, …}`; `dry_run` `{dry_run: true, state: would_found|would_invite|would_accept|already_member, community_id, …}`. Refusals: the writer set of R3 and 400 `chat.with_self`.
 

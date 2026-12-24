@@ -194,7 +194,7 @@ class CommunitiesViewModel(
         val roomsRead = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             if (_rooms.value !is CommunityListRead.Loaded) _rooms.value = CommunityListRead.Loading
             val next = try {
-                CommunityListRead.Loaded(apiClient.listCommunities(nodeUrl()).communities)
+                CommunityListRead.Loaded(withoutOwnNotes(apiClient.listCommunities(nodeUrl()).communities))
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 PlatformLogger.w(tag, "[listCommunities] ${e.message}")
@@ -210,6 +210,23 @@ class CommunitiesViewModel(
         readEdition(epoch)
         loadContacts(epoch)
         return roomsRead
+    }
+
+    /**
+     * The node lists the person's own notes as a room of one. The notes' answer names it, and only that tells it from a
+     * group nobody has joined yet, so it is asked where the list holds a room of one. Not answered, the room stays listed.
+     */
+    private suspend fun withoutOwnNotes(rooms: List<CommunityRoom>): List<CommunityRoom> {
+        if (rooms.none { it.peopleCount == 1 }) return rooms
+        val notes = try {
+            apiClient.readNotes(nodeUrl()).selfRooms.toSet()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            PlatformLogger.w(tag, "[readNotes] the notes room isn't known: ${(e as? NodeRefusal)?.reasonId ?: e::class.simpleName}")
+            return rooms
+        }
+        return rooms.filter { it.communityId !in notes }
     }
 
     /** The node's edition, asked until it is known: it doesn't change while the app runs. */
@@ -362,11 +379,11 @@ class CommunitiesViewModel(
      * keeps today's direct add. What was read before goes at once: a row just answered or withdrawn never offers itself
      * again while the node is asked (CSD-106).
      */
-    fun loadInvites(communityId: String) {
+    fun loadInvites(communityId: String): kotlinx.coroutines.Job {
         val epoch = sessionEpoch
         val request = (invitesRequest[communityId] ?: 0) + 1
         invitesRequest[communityId] = request
-        viewModelScope.launch {
+        return viewModelScope.launch {
             _invites.value = _invites.value + (communityId to GroupInvitesRead.Loading)
             val next = try {
                 val list = apiClient.listCommunityInvites(communityId, nodeUrl())
@@ -464,11 +481,11 @@ class CommunitiesViewModel(
      * Edition 2: read one room's held widenings and removals. A failure is its own state, never "nothing waiting". What was
      * read before goes at once, as with the invitations: nobody is asked twice for a voice already given (CSD-106).
      */
-    fun loadRoomPending(communityId: String) {
+    fun loadRoomPending(communityId: String): kotlinx.coroutines.Job {
         val epoch = sessionEpoch
         val generation = (pendingGeneration[communityId] ?: 0) + 1
         pendingGeneration[communityId] = generation
-        viewModelScope.launch {
+        return viewModelScope.launch {
             _roomPending.value = _roomPending.value + (communityId to RoomPendingRead.Loading)
             val next = try {
                 RoomPendingRead.Loaded(apiClient.listRoomPending(communityId, nodeUrl()).pending)
@@ -481,6 +498,11 @@ class CommunitiesViewModel(
             if (epoch != sessionEpoch) return@launch
             if (generation != (pendingGeneration[communityId] ?: 0)) return@launch
             _roomPending.value = _roomPending.value + (communityId to next)
+            // A change the node holds itself waits only as long as the room's own list says so: made, or withdrawn, it goes.
+            val held = _pending.value[communityId]
+            if (held != null && !heldHere(held) && next is RoomPendingRead.Loaded && next.removals.isEmpty()) {
+                _pending.value = _pending.value - communityId
+            }
         }
     }
 
@@ -603,8 +625,12 @@ class CommunitiesViewModel(
     /** Leave: always your own act, never held for a quorum. */
     fun leave(communityId: String) {
         act("leave", communityId) {
-            apiClient.leaveCommunity(communityId, nodeUrl())
-            _applied.value = "leave"
+            val left = apiClient.leaveCommunity(communityId, nodeUrl())
+            _applied.value = when {
+                left.state == OWN_NOTES -> OWN_NOTES
+                left.everywhere -> "leave"
+                else -> LEFT_HERE
+            }
             _pending.value = _pending.value - communityId
             afterLeaving(communityId)
             refresh()
@@ -613,10 +639,10 @@ class CommunitiesViewModel(
 
     /**
      * The person is out of the group, or it is dissolved: its own page asks once more and says so in the node's words
-     * (CSD-103 `gone`); the hub's open card closes.
+     * (CSD-103 `gone`); the hub's open card closes. Another group's page, open by the time the node answers, stays.
      */
     private fun afterLeaving(communityId: String) {
-        if (pageOf == communityId) loadDetail(communityId) else clearSelection()
+        if (pageOf == communityId) loadDetail(communityId) else if (_selected.value == communityId) clearSelection()
     }
 
     /**
@@ -666,16 +692,21 @@ class CommunitiesViewModel(
         _pending.value = _pending.value - communityId
     }
 
-    /** ONE OUTCOME IS SAID AT A TIME (CSD-102 and CSD-103 `result`): whatever the last act came to is no longer said. */
-    fun clearOutcome() = startOutcome(null)
-
-    /** The next act starts, done to the group [of]: what the last one came to goes, whichever line said it. */
-    private fun startOutcome(of: String?) {
-        _outcomeOf.value = of
+    /**
+     * ONE OUTCOME IS SAID AT A TIME (CSD-102 and CSD-103 `result`): whatever the last act came to is no longer said. One
+     * that is still under way keeps its group ([outcomeOf]) and says its own when the node answers.
+     */
+    fun clearOutcome() {
         _refusal.value = null
         _applied.value = null
         _inviteNotice.value = null
         _inviteCarryUntil.value = null
+    }
+
+    /** The next act starts, done to the group [of]: what the last one came to goes, whichever line said it. */
+    private fun startOutcome(of: String?) {
+        clearOutcome()
+        _outcomeOf.value = of
     }
 
     fun clearCosignature() { _cosignature.value = null }
@@ -752,7 +783,7 @@ class CommunitiesViewModel(
         _detail.value = CommunityDetailRead.NotAsked
         pageOf = null
         _busy.value = false
-        clearOutcome()
+        startOutcome(null)
         _pending.value = emptyMap()
         _cosignature.value = null
         _invites.value = emptyMap()
@@ -777,6 +808,10 @@ class CommunitiesViewModel(
         const val NOT_FOUND = "community.not_found"
         /** Server 0.6.10 on: the room is one the person left, or was removed from. */
         const val LEFT = "community.left"
+        /** [applied]: the person left, and the others don't know it yet. */
+        const val LEFT_HERE = "left_here"
+        /** [applied]: the group is the person's own notes, which nobody leaves. The node changed nothing. */
+        const val OWN_NOTES = "own_notes"
         const val REMOVED = "community.removed"
         /** 409 with `Retry-After` (server 0.6.7 on): the invitation is accepted and the room has not seated the person yet. */
         const val SEATING = "community.seating"

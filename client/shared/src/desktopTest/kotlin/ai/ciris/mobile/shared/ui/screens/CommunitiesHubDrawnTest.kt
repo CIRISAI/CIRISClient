@@ -119,7 +119,7 @@ class CommunitiesHubDrawnTest {
             val node = GroupNode()
             node[GroupNode.ROOMS] = says
             onHub(node, state = word) {
-                assertEquals(english(sentence), words(CommunityTags.ROOMS_STATE).first(), word)
+                assertEquals(english(sentence), said(CommunityTags.ROOMS_STATE).first(), word)
                 assertFalse(drawn(CommunityTags.EMPTY) || drawn(CommunityTags.LIST), "$word: ${tags()}")
             }
         }
@@ -162,7 +162,7 @@ class CommunitiesHubDrawnTest {
             node[GroupNode.GROUP] = says as Says
             onHub(node) {
                 openGroup(word as String)
-                assertEquals(english(sentence as String), words(tag as String).first(), word)
+                assertEquals(english(sentence as String), said(tag as String).first(), word)
                 assertFalse(drawn(CommunityTags.LEAVE), "$word: nothing is offered for a group that isn't here")
                 assertTrue(pressable(CommunityTags.DETAIL_CLOSE))
             }
@@ -175,6 +175,7 @@ class CommunitiesHubDrawnTest {
     fun leavingIsOnePressAndTheCardCloses() = onHub { node ->
         openGroup()
         says(CommunityTags.LEAVE_NOTE, "mobile.community_confirm_leave_what")
+        assertTrue(english("mobile.community_leave_means") in words(CommunityTags.DETAIL), "a heading says what the note is about: nobody has left yet")
         node[GroupNode.LEAVE] = Says(body = GroupNode.LEFT, then = { node[GroupNode.ROOMS] = Says(body = GroupNode.rooms()) })
         press(CommunityTags.LEAVE)
         says(CommunityTags.APPLIED, CommunitiesViewModel.LEFT)
@@ -184,14 +185,25 @@ class CommunitiesHubDrawnTest {
         assertEquals(1, node.asked(GroupNode.GROUP), "the card is closed: the group is not asked for again")
     }
 
+    /** Out of reach of the others, the leave is made on this device; the person's own notes are left by nobody. */
+    @Test
+    fun aLeaveIsToldByWhatItCameTo() {
+        for ((state, sentence) in listOf("left_here" to "mobile.community_left_here", "own_notes" to "mobile.community_own_notes")) onHub { node ->
+            openGroup()
+            node[GroupNode.LEAVE] = Says(body = GroupNode.left(state))
+            press(CommunityTags.LEAVE)
+            says(CommunityTags.APPLIED, sentence)
+        }
+    }
+
     // csd-case: CSD-102 leave=refused
     // csd-case: CSD-102 result=refused
     @Test
     fun aRefusedLeaveSaysWhyAndTheCardStays() = onHub { node ->
         openGroup()
-        node[GroupNode.LEAVE] = GroupNode.no(409, "community.pair_room_fixed", "a chat of two is fixed")
+        node[GroupNode.LEAVE] = GroupNode.NOT_IN_IT
         press(CommunityTags.LEAVE)
-        says(CommunityTags.REFUSAL, "community.pair_room_fixed")
+        says(CommunityTags.REFUSAL, "community.not_found")
         assertEquals("populated", text(CommunityTags.DETAIL_STATE))
         assertFalse(drawn(CommunityTags.APPLIED))
     }
@@ -221,7 +233,6 @@ class CommunitiesHubDrawnTest {
     }
 
     // csd-case: CSD-102 found_node=done
-    // csd-case: CSD-102 support=ok
     @Test
     fun foundingAsksFirstAndOpensWhatWasFounded() = onHub { node ->
         found()
@@ -301,6 +312,7 @@ class CommunitiesHubDrawnTest {
 
     // csd-case: CSD-102 found=refused
     // csd-case: CSD-102 found=failed
+    // csd-case: CSD-102 support=ok
     @Test
     fun anOlderNodeThatFoundsNothingSaysSoOrThatItIsNotKnown() {
         for ((says, tag) in listOf(GroupNode.no(409, "membership.founding_member_unsigned") to CommunityTags.REFUSAL, Says(503) to CommunityTags.WRITE_UNKNOWN)) onHub(older()) { node ->
@@ -334,6 +346,7 @@ class CommunitiesHubDrawnTest {
         onHub(node) {
             openGroup()
             assertFalse(drawn(CommunityTags.DISSOLVE) || drawn(CommunityTags.roleEdit("bo")) || drawn(CommunityTags.COSIGN), "${tags()}")
+            assertFalse(drawn("txt_community_governed_pending"), "what this node doesn't do isn't known either")
             assertTrue(pressable(CommunityTags.LEAVE), "leaving is always the person's own")
             press(CommunityTags.CREATE_OPEN)
             assertFalse(tags().any { it.startsWith("opt_community_protocol_") || it.startsWith("chip_community_create_member_") })
@@ -479,7 +492,7 @@ class CommunitiesHubDrawnTest {
     fun invitationsThatDidntComeSayWhy() {
         val answers = listOf(
             Triple("error", Says(cut = true), InviteTags.INBOX_ERROR), Triple("error", Says(500), InviteTags.INBOX_ERROR),
-            Triple("refused", GroupNode.no(403, "membership.owner_session_required"), InviteTags.INBOX_ERROR),
+            Triple("refused", GroupNode.NOT_THE_OWNER, InviteTags.INBOX_ERROR),
             Triple("not_on_this_node", Says(404), InviteTags.INBOX_NOT_ON_THIS_NODE),
         )
         for ((word, says, tag) in answers) {
@@ -487,9 +500,9 @@ class CommunitiesHubDrawnTest {
             node[GroupNode.INBOX] = says
             onHub(node) {
                 state(InviteTags.INBOX_STATE, word)
-                val said = words(tag)
+                val said = said(tag)
                 assertEquals(english(if (tag == InviteTags.INBOX_ERROR) "mobile.invites_read_failed" else "mobile.invites_not_on_this_node"), said.first(), word)
-                if (word == "refused") assertTrue(english("membership.owner_session_required") in said, "$said")
+                if (word == "refused") assertTrue(english("auth.owner_gate.not_owner") in said, "$said")
                 assertFalse(drawn(InviteTags.INBOX_EMPTY))
             }
         }
@@ -525,7 +538,7 @@ class CommunitiesHubDrawnTest {
     @Test
     fun anAnswerThatWasNotTakenSaysWhyAndTheInvitationIsReadAgain() {
         for (act in listOf("accept", "decline")) for ((says, sentence) in listOf(
-            GroupNode.no(403, "membership.owner_session_required") to "membership.owner_session_required",
+            GroupNode.NOT_THE_OWNER to "auth.owner_gate.not_owner",
             Says(cut = true) to "mobile.invites_no_answer",
             Says(503) to "mobile.invites_no_answer",
         )) onHub(invited()) { node ->

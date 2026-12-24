@@ -4,9 +4,8 @@ title: One group's page, who is in it, and what the page does not claim
 description: >-
   CSD-103 §4, driven. The page is for the one group whose row on People was
   pressed, and draws it from the group's own read: its members as the fold has
-  them now, its invitations, its rule and Leave. It says on every visit that a
-  late member cannot read yet (CIRISPersist#907) and that the group book is not
-  served (CIRISServer#650). Needs a home whose owner is in one group.
+  them now, its invitations, its rule and Leave. It says on every visit that
+  the group book is not served (CIRISServer#650). Needs a home whose owner is in one group.
 # Floor: no release carries this page yet. Every tag below is a literal or a
 # prefix in CommunityTags (ui/screens/CommunitiesScreens.kt). The walk to the
 # page presses the group's row (`row_contacts_group.<group>`), so the leg's
@@ -20,7 +19,7 @@ steps:
       screen: CommunityRoster
     expect:
       state: populated
-      visible: [screen_community_roster, txt_community_limit_widened_reads, txt_community_group_book_unavailable, btn_community_roster_refresh, community_roster_list]
+      visible: [screen_community_roster, txt_community_group_book_unavailable, btn_community_roster_refresh, community_roster_list]
       absent: [community_roster_empty, community_roster_error]
 
   - step_id: its_members_are_rows

@@ -50,7 +50,7 @@ this (CIRISClient#383, `PeopleDestination.kt`; the destinations shell is the
 app's only shell since CIRISClient#547).
 
 **Groups: one row per group the person is in, each opening that group's page.**
-The section is the same read CSD-103 makes, `GET /v1/communities`, and a row
+The section is `GET /v1/communities` (its contract: CSD-103 §3.2 A1), and a row
 opens CSD-103 for that group (`row_contacts_group.<group>`, the tag CSD-149
 §2.11 plans through). A row draws the group's name as the node serves it and
 its circle as a `ScopePill` (CSD-149 §2.3: this list spans circles). The pill
@@ -571,7 +571,7 @@ reads:
     of: []
     carries:
       waiting: {type: bool, facet: data}
-  # GET /v1/communities at the node URL, the read CSD-103 makes: the Groups section above the contacts (§2; the client
+  # GET /v1/communities at the node URL (its contract: CSD-103 §3.2 A1): the Groups section above the contacts (§2; the client
   # lead, 2026-12-18). `listed` is a 2xx, `refused` a non-2xx with a reason id. Every node this card meets serves the
   # route, so an answer with no reason id (a bare 404, a 5xx) is `failed`, never a fact about the node. `any`: at least
   # one room the node does not call a pair (`peopleGroups`, §2), a room of two included.
@@ -1339,8 +1339,8 @@ commit that closes it.
    of what the add addressed (`contacts:remove-ends-contact`), which is what the model has. Who
    decides: CIRISConstitution.
 11. **Groups on People: decided** (the client lead, 2026-12-18, CSD-149 §6.3, 10, as
-   recommended): a Groups section above the contacts, one row per group, from the read
-   CSD-103 makes, each opening that group's page (§2). **The notes room: decided** (the
+   recommended): a Groups section above the contacts, one row per group, from
+   `GET /v1/communities`, each opening that group's page (§2). **The notes room: decided** (the
    client lead, 2026-12-18): People leaves it out by the same rule as CSD-110. A room
    whose id the notes answer names in `self_rooms` is never a group row while the notes
    read is answered; where the notes read did not answer it is drawn as a group of one,
