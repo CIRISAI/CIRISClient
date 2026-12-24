@@ -2,45 +2,19 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.ui.screens.CognitiveStateReading
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
-import ai.ciris.mobile.shared.ui.screens.SESSION_STATES
-import ai.ciris.mobile.shared.ui.screens.servedEverywhere
-import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.CIRISApiClient
-import ai.ciris.mobile.shared.api.refusedBecause
+import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PollPace
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-
-/** What the last request to change the state came to, when the AI assistant did not take it (CSD-011 `transition_result`). */
-sealed interface TransitionOutcome {
-    /** It answered and did not move. [textKey]: the sentence that says why, never its own English. */
-    data class Declined(val textKey: String) : TransitionOutcome
-
-    /** No answer, or one that doesn't say whether it moved: the state read again says what holds. */
-    data object Unknown : TransitionOutcome
-}
-
-/**
- * A 4xx is a no, except a bare 404: that is a device with no AI assistant to pass the request to. Anything else that was
- * thrown leaves open whether the state moved.
- */
-internal fun transitionOutcome(e: Throwable): TransitionOutcome {
-    val no = e as? AnsweredError ?: return TransitionOutcome.Unknown
-    if (no.status !in 400..499 || (no.status == 404 && no.refusal.reasonId == null)) return TransitionOutcome.Unknown
-    // Only an administrator of the AI assistant may do this, and that has a sentence of its own.
-    val key = if (no.status == 403) "mobile.sessions_error_forbidden" else refusedBecause(no.refusal, no.heldKind, no.carriedSession)
-    return TransitionOutcome.Declined(key ?: NOTHING_CHANGED)
-}
-
-private const val NOTHING_CHANGED = "mobile.telemetry_declined"
 
 /**
  * SessionsViewModel - Cognitive Session Management
@@ -87,20 +61,18 @@ class SessionsViewModel(
 
     private fun recordRead(state: String?) {
         if (readState != state && readState != null) _previousState.value = readState
-        _currentState.value = CognitiveStateReading(state = state, answered = true)
+        _currentState.value = CognitiveStateReading(state = state)
     }
 
-    // Every device serves the route itself, with an AI assistant and without: a 404 is a read that failed.
     private fun recordFailure(e: Exception) {
-        _currentState.value = CognitiveStateReading(state = null, failure = ReadFailure.of(e).servedEverywhere())
+        _currentState.value = CognitiveStateReading(state = null, failure = ReadFailure.of(e))
     }
 
     // Previous cognitive state (after transitions)
     private val _previousState = MutableStateFlow<String?>(null)
     val previousState: StateFlow<String?> = _previousState.asStateFlow()
 
-    // The read the screen's opening, a press of Refresh or a request asked for is out. A timed read keeps the last
-    // answer and is not one.
+    // Loading/processing state
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
@@ -108,11 +80,15 @@ class SessionsViewModel(
     private val _isTransitioning = MutableStateFlow(false)
     val isTransitioning: StateFlow<Boolean> = _isTransitioning.asStateFlow()
 
-    // What the last request came to, until the next one, a press of Refresh or the next visit
-    private val _transition = MutableStateFlow<TransitionOutcome?>(null)
-    val transition: StateFlow<TransitionOutcome?> = _transition.asStateFlow()
+    // Status message for UI feedback
+    private val _statusMessage = MutableStateFlow<String?>(null)
+    val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
-    // The reads: the one that was asked for, and the timed ones after it
+    // Error message
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    // Polling job
     private var pollingJob: Job? = null
     private var pollingStarted = false
 
@@ -123,46 +99,35 @@ class SessionsViewModel(
     }
 
     /**
-     * The person asks for the state again; what the last request came to is no longer said.
+     * Refresh current cognitive state from API
      */
     fun refresh() {
-        logInfo("refresh", "Fetching current cognitive state")
-        _transition.value = null
-        ask()
-    }
-
-    /**
-     * The opening's read, a press of Refresh and the read after a request: it is loading until the answer lands, and no
-     * state of the last visit or the last round stands as this one's (CIRISClient#701, #704). While the screen is open
-     * the state is read again every [POLL_INTERVAL_MS], with the last answer kept.
-     */
-    private fun ask() {
-        pollingJob?.cancel()
-        _currentState.value = CognitiveStateReading()
+        val method = "refresh"
+        logInfo(method, "Fetching current cognitive state")
         _isLoading.value = true
-        pollingJob = viewModelScope.launch {
-            readCurrentState()
-            _isLoading.value = false
-            val pace = PollPace()
-            while (isActive && pollingStarted) {
-                pace.pause(POLL_INTERVAL_MS)
-                readCurrentState()
-            }
-        }
-    }
+        _errorMessage.value = null
 
-    private suspend fun readCurrentState() {
-        val method = "readCurrentState"
-        try {
-            val cognitiveState = apiClient.getSystemStatus().cognitive_state?.uppercase()
-            if (readState != cognitiveState) logInfo(method, "State: $readState -> $cognitiveState")
-            recordRead(cognitiveState)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logWarn(method, "Failed to fetch cognitive state: ${e::class.simpleName}: ${e.message}")
-            // A failed read is not the last state still holding.
-            recordFailure(e)
+        viewModelScope.launch {
+            try {
+                logDebug(method, "Calling apiClient.getSystemStatus()")
+                val status = apiClient.getSystemStatus()
+                val cognitiveState = status.cognitive_state?.uppercase()
+
+                logInfo(method, "Got cognitive state: $cognitiveState (status: ${status.status})")
+
+                if (readState != cognitiveState) {
+                    logInfo(method, "State changed: $readState -> $cognitiveState")
+                }
+                recordRead(cognitiveState)
+
+            } catch (e: Exception) {
+                logError(method, "Failed to fetch cognitive state: ${e::class.simpleName}: ${e.message}")
+                logError(method, "Stack trace: ${e.stackTraceToString().take(500)}")
+                _errorMessage.value = LocalizationHelper.getString("mobile.sessions_error_fetch_failed", mapOf("error" to (e.message ?: "Unknown error")))
+                recordFailure(e)
+            } finally {
+                _isLoading.value = false
+            }
         }
     }
 
@@ -178,8 +143,32 @@ class SessionsViewModel(
         }
         pollingStarted = true
         logInfo(method, "Starting state polling (interval=${POLL_INTERVAL_MS}ms)")
-        _transition.value = null
-        ask()
+
+        pollingJob = viewModelScope.launch {
+            var pollCount = 0
+            val pace = PollPace()
+            while (isActive) {
+                pace.pause(POLL_INTERVAL_MS)
+                pollCount++
+                try {
+                    val status = apiClient.getSystemStatus()
+                    val cognitiveState = status.cognitive_state?.uppercase()
+
+                    if (readState != cognitiveState || _currentState.value.failure != null) {
+                        logInfo(method, "Poll #$pollCount: State changed $readState -> $cognitiveState")
+                        recordRead(cognitiveState)
+                    } else if (pollCount % 10 == 0) {
+                        logDebug(method, "Poll #$pollCount: State unchanged ($cognitiveState)")
+                    }
+                } catch (e: Exception) {
+                    if (pollCount % 10 == 0) {
+                        logWarn(method, "Poll #$pollCount failed: ${e.message}")
+                    }
+                    // A failed poll is not the last state still holding.
+                    recordFailure(e)
+                }
+            }
+        }
     }
 
     /**
@@ -207,10 +196,11 @@ class SessionsViewModel(
         }
 
         _isTransitioning.value = true
-        _transition.value = null
+        _errorMessage.value = null
+        _statusMessage.value = LocalizationHelper.getString("mobile.sessions_transitioning", mapOf("state" to targetState))
 
         viewModelScope.launch {
-            val outcome = try {
+            try {
                 val reason = "Requested via KMP Sessions UI"
                 logDebug(method, "Calling apiClient.transitionCognitiveState: targetState=$targetState, reason=$reason")
                 val response = apiClient.transitionCognitiveState(targetState, reason)
@@ -224,21 +214,55 @@ class SessionsViewModel(
                     // CIRISAgent main), so it is not written as the reading —
                     // the next health read is (CSD-011).
                     _previousState.value = response.previousState?.uppercase()
-                    null
+                    val successMessage = LocalizationHelper.getString("mobile.sessions_transitioning", mapOf("state" to targetState.uppercase()))
+                    _statusMessage.value = successMessage
+                    logInfo(method, "Transition to $targetState accepted; re-reading the state")
+                    refresh()
+
+                    // Clear status message after delay
+                    delay(3000)
+                    if (_statusMessage.value == successMessage) {
+                        _statusMessage.value = null
+                    }
                 } else {
-                    TransitionOutcome.Declined(NOTHING_CHANGED)
+                    logWarn(method, "Transition not initiated: ${response.message}")
+                    _statusMessage.value = response.message
+                    _errorMessage.value = response.message
                 }
-            } catch (e: CancellationException) {
-                throw e
+
             } catch (e: Exception) {
                 logError(method, "Transition failed: ${e::class.simpleName}: ${e.message}")
-                transitionOutcome(e)
+                logError(method, "Stack trace: ${e.stackTraceToString().take(500)}")
+
+                val errorMsg = when (transitionStatus(e)) {
+                    400 -> LocalizationHelper.getString("mobile.sessions_error_invalid_state")
+                    401 -> LocalizationHelper.getString("mobile.sessions_error_auth_required")
+                    403 -> LocalizationHelper.getString("mobile.sessions_error_forbidden")
+                    503 -> LocalizationHelper.getString("mobile.sessions_error_not_supported")
+                    else -> LocalizationHelper.getString("mobile.sessions_error_failed", mapOf("error" to (e.message ?: "Unknown error")))
+                }
+                _errorMessage.value = errorMsg
+                _statusMessage.value = errorMsg
+            } finally {
+                _isTransitioning.value = false
             }
-            _transition.value = outcome
-            // Whatever came of it, what holds is what is read now.
-            ask()
-            _isTransitioning.value = false
         }
+    }
+
+    /**
+     * Clear error message
+     */
+    fun clearError() {
+        logDebug("clearError", "Clearing error message")
+        _errorMessage.value = null
+    }
+
+    /**
+     * Clear status message
+     */
+    fun clearStatus() {
+        logDebug("clearStatus", "Clearing status message")
+        _statusMessage.value = null
     }
 
     /**
@@ -260,11 +284,14 @@ class SessionsViewModel(
 
     /**
      * Check if return to work is available
-     * Available in the three sessions it brings the AI assistant back from
+     * Available when not in WORK, WAKEUP, or SHUTDOWN states
      */
     fun canReturnToWork(): Boolean {
         val current = readState
-        val canReturn = current in SESSION_STATES
+        // SETUP and WAKEUP_ERROR are states the agent reports (helpers.py:66,
+        // health.py:853) and neither accepts WORK as a target.
+        val canReturn = current != null &&
+            current !in listOf("WORK", "WAKEUP", "SHUTDOWN", "UNKNOWN", "SETUP", "WAKEUP_ERROR")
         logDebug("canReturnToWork", "Current: $current, CanReturn: $canReturn")
         return canReturn
     }
@@ -275,6 +302,10 @@ class SessionsViewModel(
         stopPolling()
     }
 }
+
+/** The HTTP status a failed transition carried, if its message names one. */
+internal fun transitionStatus(e: Throwable): Int? =
+    Regex("""\bHTTP (\d{3})\b""").find(e.message ?: "")?.groupValues?.get(1)?.toIntOrNull()
 
 /**
  * Data class for state transition response

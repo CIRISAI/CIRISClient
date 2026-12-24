@@ -3,24 +3,18 @@ package ai.ciris.mobile.shared.ui.components
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.ImportedSkillData
 import ai.ciris.mobile.shared.models.SkillImportResult
+import ai.ciris.mobile.shared.models.SkillPreviewData
 import ai.ciris.mobile.shared.models.importAllowed
 import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
-import ai.ciris.mobile.shared.ui.screens.ReadFailure
-import ai.ciris.mobile.shared.ui.screens.ReadFailureBlock
 import ai.ciris.mobile.shared.ui.screens.SecurityFindingCard
 import ai.ciris.mobile.shared.ui.screens.SecuritySummaryCard
-import ai.ciris.mobile.shared.ui.screens.SkillSaidLine
-import ai.ciris.mobile.shared.ui.screens.SkillScanFailed
-import ai.ciris.mobile.shared.ui.screens.skillDeclinedText
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.rememberInputSinks
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableWithHandler
-import ai.ciris.mobile.shared.viewmodels.AssistantSaid
-import ai.ciris.mobile.shared.viewmodels.SkillScan
-import ai.ciris.mobile.shared.viewmodels.stateWord
+import ai.ciris.mobile.shared.viewmodels.SkillImportViewModel.ImportPhase
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -70,12 +64,13 @@ import ai.ciris.mobile.shared.platform.testableVerticalScroll
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SkillImportDialog(
+    phase: ImportPhase,
     skillMdContent: String,
     sourceUrl: String,
-    scan: SkillScan,
-    importing: Boolean,
-    importResult: AssistantSaid?,
-    imported: SkillImportResult?,
+    preview: SkillPreviewData?,
+    importResult: SkillImportResult?,
+    isLoading: Boolean,
+    error: String?,
     onContentChanged: (String) -> Unit,
     onSourceUrlChanged: (String) -> Unit,
     onPreview: () -> Unit,
@@ -131,15 +126,15 @@ fun SkillImportDialog(
                     TopAppBar(
                         title = {
                             Text(
-                                when {
-                                    imported?.autoLoaded == true -> localizedString("mobile.skill_build_success")
-                                    imported == null && scan is SkillScan.Answered -> localizedString("mobile.skill_import_review")
-                                    else -> localizedString("mobile.skill_import")
+                                when (phase) {
+                                    ImportPhase.PASTE -> localizedString("mobile.skill_import")
+                                    ImportPhase.PREVIEW -> localizedString("mobile.skill_import_review")
+                                    ImportPhase.RESULT -> localizedString("mobile.skill_build_success")
                                 }
                             )
                         },
                         navigationIcon = {
-                            if (imported != null || scan is SkillScan.Answered) {
+                            if (phase != ImportPhase.PASTE) {
                                 IconButton(onClick = onDismiss) {
                                     Icon(CIRISIcons.arrowBack, localizedString("mobile.common_back"))
                                 }
@@ -164,33 +159,47 @@ fun SkillImportDialog(
                         .testableVerticalScroll()
                         // The scan's state, while the door is open for one; the result is not a state of it (CSD-015).
                         .then(
-                            if (imported != null) Modifier
-                            else Modifier.testable("state_skills_scan_state", scan.stateWord())
+                            if (phase == ImportPhase.RESULT) Modifier
+                            else Modifier.testable("state_skills_scan_state", scanState(phase, preview, isLoading, error))
                         ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (imported != null) {
-                        ResultContent(
-                            result = imported,
-                            onDismiss = onDismiss
-                        )
-                    } else if (scan is SkillScan.Answered) {
-                        PreviewAsCards(
-                            scanned = scan,
-                            importing = importing,
-                            importResult = importResult,
-                            onImport = onImport,
-                            onDismiss = onDismiss
-                        )
-                    } else {
-                        PasteContent(
+                    // Error display
+                    if (error != null) {
+                        Card(
+                            // Before a review it is the scan's failure; an import's has no tag of its own yet (CSD-015).
+                            modifier = if (phase == ImportPhase.PASTE) Modifier.testable("state_skills_scan_state__error", error) else Modifier,
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer
+                            )
+                        ) {
+                            Text(
+                                text = error,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+                    }
+
+                    when (phase) {
+                        ImportPhase.PASTE -> PasteContent(
                             content = skillMdContent,
                             sourceUrl = sourceUrl,
-                            scan = scan,
-                            importResult = importResult,
+                            isLoading = isLoading,
                             onContentChanged = onContentChanged,
                             onSourceUrlChanged = onSourceUrlChanged,
                             onPreview = onPreview
+                        )
+                        ImportPhase.PREVIEW -> PreviewAsCards(
+                            preview = preview,
+                            isLoading = isLoading,
+                            onImport = onImport,
+                            onDismiss = onDismiss
+                        )
+                        ImportPhase.RESULT -> ResultContent(
+                            result = importResult,
+                            onDismiss = onDismiss
                         )
                     }
                 }
@@ -199,15 +208,12 @@ fun SkillImportDialog(
     }
 }
 
-/** What the door's last import came to when it was not done, above the button it can be asked for again with. */
-@Composable
-private fun ImportResultLine(importResult: AssistantSaid?) {
-    when (importResult) {
-        is AssistantSaid.Declined ->
-            SkillSaidLine(skillDeclinedText("mobile.skill_import_declined", importResult), tag = "txt_skills_import_declined")
-        AssistantSaid.Unknown -> SkillSaidLine(localizedString("mobile.skill_import_unknown"), tag = "txt_skills_import_unknown")
-        null -> Unit
-    }
+/** Which state the scan of the pasted text is in (CSD-015). What this holds of a failure is a sentence, so a refusal says `error` too. */
+private fun scanState(phase: ImportPhase, preview: SkillPreviewData?, isLoading: Boolean, error: String?): String = when {
+    phase == ImportPhase.PREVIEW -> if (preview == null) "loading" else "populated"
+    isLoading -> "loading"
+    error != null -> "error"
+    else -> "idle"
 }
 
 // ============================================================================
@@ -218,8 +224,7 @@ private fun ImportResultLine(importResult: AssistantSaid?) {
 private fun PasteContent(
     content: String,
     sourceUrl: String,
-    scan: SkillScan,
-    importResult: AssistantSaid?,
+    isLoading: Boolean,
     onContentChanged: (String) -> Unit,
     onSourceUrlChanged: (String) -> Unit,
     onPreview: () -> Unit
@@ -252,7 +257,7 @@ private fun PasteContent(
         label = { Text(localizedString("mobile.skill_import_paste")) },
         placeholder = {
             Text(
-                "---\nname: my-skill\ndescription: …\n---\n\n…",
+                "---\nname: my-skill\ndescription: Does something useful\n---\n\nTell the agent what to do...",
                 fontFamily = FontFamily.Monospace,
                 style = MaterialTheme.typography.bodySmall
             )
@@ -290,29 +295,15 @@ private fun PasteContent(
         )
     }
 
-    // Why there is no review: the scan was refused, broke, got no answer, or this device has no AI assistant to scan
-    when (val failure = (scan as? SkillScan.Failed)?.failure) {
-        null -> Unit
-        is ReadFailure.Failed -> SkillScanFailed(failure, tag = "state_skills_scan_state__error")
-        else -> ReadFailureBlock(
-            failure,
-            tagPrefix = "state_skills_scan_state_",
-            refusedTag = "state_skills_scan_state__refused",
-            inline = true
-        )
-    }
-    ImportResultLine(importResult)
-
     // Analyze button
-    val scanning = scan == SkillScan.Pending
     Button(
         onClick = onPreview,
-        enabled = content.isNotBlank() && !scanning,
+        enabled = content.isNotBlank() && !isLoading,
         modifier = Modifier
             .fillMaxWidth()
-            .testableClickable("btn_skill_analyze", enabled = content.isNotBlank() && !scanning) { onPreview() }
+            .testableClickable("btn_skill_analyze", enabled = content.isNotBlank() && !isLoading) { onPreview() }
     ) {
-        if (scanning) {
+        if (isLoading) {
             CircularProgressIndicator(
                 modifier = Modifier.size(16.dp),
                 strokeWidth = 2.dp,
@@ -332,13 +323,17 @@ private fun PasteContent(
 
 @Composable
 private fun PreviewAsCards(
-    scanned: SkillScan.Answered,
-    importing: Boolean,
-    importResult: AssistantSaid?,
+    preview: SkillPreviewData?,
+    isLoading: Boolean,
     onImport: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val preview = scanned.preview
+    if (preview == null) {
+        Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
 
     // Review hint
     Text(
@@ -377,7 +372,7 @@ private fun PreviewAsCards(
             }
         } else {
             Text(
-                localizedString("mobile.tool_disclosure_no_tools"),
+                "No tools defined",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -426,6 +421,31 @@ private fun PreviewAsCards(
         }
     }
 
+    // Card 4: Instructions preview (collapsed - for review)
+    if (preview.instructionsPreview.isNotBlank()) {
+        WorkshopCard(
+            title = localizedString("mobile.skill_card_instruct"),
+            hint = localizedString("mobile.skill_card_instruct_hint"),
+            emoji = "\u2261",  // ≡ instructions
+            initiallyExpanded = false
+        ) {
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            ) {
+                Text(
+                    text = preview.instructionsPreview,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.padding(12.dp),
+                    maxLines = 15,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+
     // The scan (CSD-015). It runs on the agent (`SkillSecurityScanner`), not
     // on a verifier, and no attester is shown because none exists yet
     // (CIRISAgent#1203). A preview with no report is NOT a clear report:
@@ -451,10 +471,22 @@ private fun PreviewAsCards(
         }
     }
 
-    // Card 4: what Import sends (CSD/5 L12): the whole text that was scanned, and the address the person gave
-    SkillFileCard(scanned.text, tag = "txt_skills_sent_text", address = scanned.address)
-
-    ImportResultLine(importResult)
+    // Card 5: Safety (collapsed - auto-set for imports)
+    WorkshopCard(
+        title = localizedString("mobile.skill_card_behavior"),
+        hint = localizedString("mobile.skill_card_behavior_hint"),
+        emoji = "\u25C6",  // ◆ safety
+        initiallyExpanded = false
+    ) {
+        SimpleField(
+            localizedString("mobile.skill_behavior_approval"),
+            "Yes — imported skills always ask permission first"
+        )
+        SimpleField(
+            localizedString("mobile.skill_behavior_confidence"),
+            "70% — agent needs to be fairly sure"
+        )
+    }
 
     Spacer(Modifier.height(8.dp))
 
@@ -472,12 +504,12 @@ private fun PreviewAsCards(
         val allowed = preview.importAllowed()
         Button(
             onClick = onImport,
-            enabled = !importing && allowed,
+            enabled = !isLoading && allowed,
             modifier = Modifier
                 .weight(1f)
-                .testableClickable("btn_skill_import_confirm", enabled = !importing && allowed) { onImport() }
+                .testableClickable("btn_skill_import_confirm", enabled = !isLoading && allowed) { onImport() }
         ) {
-            if (importing) {
+            if (isLoading) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(16.dp),
                     strokeWidth = 2.dp,
@@ -494,52 +526,52 @@ private fun PreviewAsCards(
     }
 }
 
-/** The whole text of a skill as it is sent, and the [address] the person gave with it (CSD-015, both doors; CSD/5 L12). */
-@Composable
-internal fun SkillFileCard(text: String, tag: String, address: String = "") {
-    WorkshopCard(
-        title = localizedString("mobile.skill_whole_file"),
-        hint = localizedString("mobile.skill_whole_file_hint"),
-        emoji = "\u2261",  // ≡ the text
-        initiallyExpanded = true
-    ) {
-        if (address.isNotBlank()) {
-            Box(Modifier.testable("txt_skills_sent_address", address)) { SimpleField(localizedString("mobile.skill_found_at"), address) }
-        }
-        Card(
-            modifier = Modifier.testable(tag, text),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            )
-        ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                modifier = Modifier.padding(12.dp)
-            )
-        }
-    }
-}
-
 // ============================================================================
 // Phase 3: Result
 // ============================================================================
 
 @Composable
 private fun ResultContent(
-    result: SkillImportResult,
+    result: SkillImportResult?,
     onDismiss: () -> Unit
 ) {
+    if (result == null) return
+
     Spacer(Modifier.height(16.dp))
 
-    if (result.autoLoaded) SkillMadeLine(loaded = true, tag = "txt_skills_door_loaded")
-    else SkillMadeLine(loaded = false, tag = "txt_skills_door_not_loaded")
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = if (result.success)
+                MaterialTheme.colorScheme.primaryContainer
+            else
+                MaterialTheme.colorScheme.errorContainer
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = if (result.success)
+                    localizedString("mobile.skill_import_success")
+                else
+                    localizedString("mobile.skill_build_failed"),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = result.message,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+    }
 
-    if (result.toolsCreated.isNotEmpty()) {
+    if (result.success && result.toolsCreated.isNotEmpty()) {
         WorkshopCard(
             title = localizedString("mobile.skill_card_tools"),
-            hint = localizedString("mobile.skill_card_tools_hint"),
+            hint = localizedString("mobile.skill_build_success_hint"),
             emoji = "\u2692",  // ⚒ tools
             initiallyExpanded = true
         ) {
@@ -561,38 +593,6 @@ private fun ResultContent(
             .testableClickable("btn_skill_import_done") { onDismiss() }
     ) {
         Text(localizedString("mobile.common_close"))
-    }
-}
-
-/**
- * The AI assistant made the skill: whether it loaded it too, so that it can use it now, or not (CSD-015). Why it did not is
- * only in its English message, which is not drawn.
- */
-@Composable
-internal fun SkillMadeLine(loaded: Boolean, tag: String) {
-    val title = localizedString("mobile.skill_import_success")
-    val line = localizedString(if (loaded) "mobile.skill_build_success_hint" else "mobile.skill_not_loaded")
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = if (loaded) MaterialTheme.colorScheme.primaryContainer
-            else MaterialTheme.colorScheme.tertiaryContainer
-        ),
-        modifier = Modifier.fillMaxWidth().testable(tag, if (loaded) "$title\n$line" else line)
-    ) {
-        Column(modifier = Modifier.padding(24.dp)) {
-            if (loaded) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(8.dp))
-            }
-            Text(
-                text = line,
-                style = MaterialTheme.typography.bodyMedium
-            )
-        }
     }
 }
 
@@ -648,7 +648,7 @@ fun WorkshopCard(
                 }
                 Icon(
                     CIRISIcons.arrowDown,
-                    contentDescription = localizedString(if (expanded) "mobile.common_collapse" else "mobile.common_expand"),
+                    contentDescription = if (expanded) "Collapse" else "Expand",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -676,7 +676,7 @@ fun WorkshopCard(
 // ============================================================================
 
 @Composable
-internal fun SimpleField(label: String, value: String) {
+private fun SimpleField(label: String, value: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween

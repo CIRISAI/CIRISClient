@@ -119,9 +119,9 @@ so a rendering that averages misstates the Constitution rather than merely
 looking wrong. The examples are chosen so that such a rendering is visibly wrong
 against this table, and §4 asserts it rather than trusting the reader.
 
-**Nothing on either side enforces the minimum.** The screen renders the
-composite straight from the wire (`CapacityReading.Scored`) and computes
-nothing; the assistant's field is documented as *"Aggregate fleet
+**Nothing on either side enforces the minimum.** The screen renders
+`state.compositeScore` straight from the wire (`HealthReputationScreen.kt:212`)
+and computes nothing; the assistant's field is documented as *"Aggregate fleet
 CIRIS score in `[0, 1]`"* (`routes/my_data.py:165`) with no min claim, and it
 relays the lens's number. So the `relation` above is a claim about the
 **vocabulary** that no implementation checks — which is exactly what CSD/3 §3
@@ -135,9 +135,9 @@ the factors are "polarity-`signed` over [−1, 1]", and the composite's
 says a factor is "in [0, 1]" (`routes/my_data.py:129`). The model and another
 source disagree, so this card cites CC and records the assistant's bound for
 the CIRISConstitution owner (§6.2) rather than pick one into the table. The
-client draws every value as it was sent, a negative one too, the half CC says
-carries the warning (`scoreWord`, `CapacityReading.kt`); only the chat's cell
-drawing clamps its own copy (`CellVizState.sanitized()`).
+client clamps every value into `[0,1]` (`fmt`, `HealthReputationScreen.kt:476-477`;
+`CellVizState.sanitized()`), which turns a negative factor, the half CC says
+carries the warning, into 0.00 (gap `negative-factor-drawn-as-zero`).
 
 **`attesting_key_id` is `x_private:` and required, not decorative.** All six
 `capacity:*` families carry `no-self-emit (attesting_key_id != attested_key_id)`
@@ -155,28 +155,34 @@ names no attester at all. `text_capacity_attested_by` is 0.6: pending
 
 ```yaml csd:states
 idle:      {tag: "proposed:state_health_reputation_reading__idle", renders: "nothing asked yet: with an AI assistant the first read goes out at once, so this is the frame before it"}
-loading:   {tag: state_health_reputation_reading__loading, renders: "the card frame with a progress affordance: asked, no answer yet — NOT the empty sentence, and not a claim that any detector is warming up"}
-error:     {tag: federation_capacity_error, renders: "No answer arrived: the assistant did not answer, or its answer could not be read. Never a number in the hero, never a category"}
+loading:   {tag: federation_capacity_warming_up, renders: "the card frame with a progress affordance: asked, no answer yet — NOT the empty sentence, and not a claim that any detector is warming up"}
+error:     {tag: federation_capacity_local_only, renders: "No answer arrived: the assistant did not answer, or its answer could not be read. Never a number in the hero, never a category"}
 populated: {tag: federation_capacity_live, renders: "the lens's reading for this assistant's template: the composite, its category and the five factors, each as sent"}
-unknown:   {tag: state_health_reputation_reading__unknown, renders: "the assistant answered that the lens did not: no composite, no factors, no category; only this assistant's own score (CSD-044)"}
-refused:   {tag: state_health_reputation_reading__refused, renders: "the assistant would not answer without a valid session: the sign-in sentence (auth.not_signed_in, or auth.session_expired when a session was sent)"}
+unknown:   {tag: "proposed:state_health_reputation_reading__unknown", renders: "the assistant answered that the lens did not: no composite, no factors, no category; only this assistant's own score (CSD-044)"}
+refused:   {tag: "proposed:state_health_reputation_reading__refused", renders: "the assistant would not answer without a valid session: the sign-in sentence (auth.not_signed_in, or auth.session_expired when a session was sent)"}
 empty:     {renders: "not a state of this card: the assistant has no 'not scored' answer. When the lens does not answer it sends its own score (unknown), and when the lens omits a number it sends a default (section 3.1)"}
 ```
 
-**"We could not ask" is not "the lens did not answer".** `error` is the app's one
-sentence for a read that got no answer, `refused` its sentence for a no, and
-`unknown` says that the scoring service was silent and the assistant sent only
-its own score. In none of the three does the hero hold a number, and the page
-works none out: until this was mended the client drew its own blend of the
-assistant's service health there. `loading` is "asked, no answer yet" and says
-nothing about any detector. `idle` draws no body; the block's root carries the
-word.
+**`error` is not `proposed:`.** The mission's own distinction — "we could not
+ask" versus "nothing has happened" — is `federation_capacity_local_only`
+(`HealthReputationScreen.kt:424`): a distinct tag on a distinct sentence. The
+sentence says more than the state does: that "the score above is a local
+service-health estimate", which is true of the code (the hero draws the
+client's own blend) and is what this card says the hero must not do (gap
+`composite-after-failure`).
 
-**With no AI assistant nothing is asked** (`refreshCapacity` returns in node
-mode), so the page draws one line instead of the hero, the factors and the
-block: this device has no AI assistant, so there is nothing to score
-(`txt_health_reputation_no_assistant`). While the mode is not probed it draws
-the block, because "not known" is not "none".
+**`federation_capacity_warming_up` is `loading`, not `empty`.** The code draws
+it while `isPreFetch` holds (`:391-407`), and `refreshCapacity` clears that on
+an answer and on a failure alike, so it is "asked, no answer yet". It used to
+be read as "the node exists and nothing has attested it yet"; nothing in the
+answer says that.
+
+**In node mode that state is a lie for good.** With no AI assistant the view
+model never asks (`refreshCapacity`, `InteractViewModel.kt:873-876`), so the
+screen says WARMING UP, and that readings "will appear once initial metrics
+settle", for as long as the app runs — "not yet" where the truth is "not on
+this node". The model draws one line instead (gap
+`node-mode-warms-up-forever`).
 
 ### 2.1 The reading as a function of its inputs (CSD/5)
 
@@ -241,8 +247,8 @@ defs:
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
 instances:
-  # With no AI assistant there is nothing to score: one line says so, where the reading would be
-  # (surfaces.health_reputation.no_assistant).
+  # With no AI assistant there is nothing to score: one line says so, where the reading would be (gap
+  # node-mode-warms-up-forever; no string of the bundle says it yet).
   - {id: no_assistant, primitive: FieldRow, present: "mode = node"}
   # The hero: the composite the lens sent, and its category.
   - {id: hero, primitive: CardShell, present: with_assistant, was: card_capacity_composite}
@@ -267,15 +273,13 @@ instances:
       populated: fleet_read
       unknown:   "capacity = ok and capacity.kind = local"
       refused:   "capacity = ok and capacity.kind = denied"
-    was: {populated: federation_capacity_live, error: [federation_capacity_error, federation_capacity_not_on_this_node]}
-    was_why: "ReadFailureBlock has a second tag, for a route the device does not serve. The assistant serves this one, so a 404 is a read that failed (ReadFailure.servedEverywhere) and the second tag is never drawn"
+    was: {loading: federation_capacity_warming_up, error: federation_capacity_local_only, populated: federation_capacity_live}
 ```
 
 ```yaml csd:acts
 acts:
-  # The app asks when polling starts, when the probe finds an AI assistant and no answer is held
-  # (askCapacityUnlessHeld), and again every 15 min (InteractViewModel.startCapacityRefresh); none is a control, and no
-  # tag is drawn for any. CSD-044 writes the same two asks as provenance_load and
+  # The app asks when polling starts and again every 15 min (InteractViewModel.startCapacityRefresh, :814-826); neither
+  # is a control, and no tag is drawn for either. CSD-044 writes the same two asks as provenance_load and
   # provenance_poll; the names differ only so that the two cards derive no tag in common.
   - {id: entry, present: "with_assistant and capacity = idle", effect: [{ask: capacity}]}
   - {id: poll, present: "capacity in [ok, failed]", effect: [{ask: capacity}]}
@@ -299,13 +303,12 @@ the lens's reading; nothing on this card stands in for one.
 **What the model does not follow** (`CSD5.md` §6). Time: the 15 minutes between
 two reads. The read is the app's, not the page's: the view model starts it when
 polling starts after sign-in (`InteractViewModel.startPolling`, `:791-805`) and
-keeps it while the app runs, so the page can open on any of its states. An answer
-belongs to its device and its session: a switch to another device and a sign-out
-let go of it. Asking again drops the answer first, so between two answers the
-model draws loading; the code keeps the last answer, and for a timed read the
-code is right (gap `poll-keeps-answer`; §6.2). More than one factor: a `per:`
-instance is checked for one, and the key in the tag keeps the five apart. The
-numbers themselves, their format and the words.
+keeps it while the app runs, so the page can open on any of its states. Asking
+again drops the answer first, so between two answers the model draws loading;
+the code keeps the last answer, and for a timed read the code is right (gap
+`poll-keeps-answer`; §6.2). More than one factor: a `per:` instance is checked
+for one, and the key in the tag keeps the five apart. The numbers themselves,
+their format and the words.
 
 **Tags.** This card renames nothing in the Kotlin; `was:` records what the
 screen has today.
@@ -318,17 +321,20 @@ screen has today.
 | `factor_value_c`, `factor_value_i_int`, `factor_value_r`, `factor_value_i_inc`, `factor_value_s` | `stat_health_reputation_factor_value.<factor>` |
 | `card_capacity_maturity` | `card_health_reputation_maturity` |
 | `card_federation_capacity_attestations` | `card_health_reputation_attestations` |
-| `federation_capacity_error` | `state_health_reputation_reading__error` |
+| `federation_capacity_warming_up` | `state_health_reputation_reading__loading` |
+| `federation_capacity_local_only` | `state_health_reputation_reading__error` |
 | `federation_capacity_live` | `state_health_reputation_reading__populated` |
 | `btn_capacity_full_spec` | `btn_health_reputation_spec` |
 
 Drawn under their derived names: the block's root
-`state_health_reputation_reading`, with the state as its text, and its
-`__loading`, `__unknown` and `__refused` bodies;
-`stat_health_reputation_composite` (the hero's number, an em dash unless the
-lens's reading is held); `chip_health_reputation_category` (the header pill, drawn
-only with that reading); and `txt_health_reputation_no_assistant`. Not in the
-Kotlin: a body for `idle`. `entry` and `poll` are not controls and draw nothing. The
+`state_health_reputation_reading`, `stat_health_reputation_composite` (the
+hero's number) and `chip_health_reputation_category` (the header pill, drawn in
+every state, WARMING UP before the first answer). The root says `loading` until
+the first answer or failure, and so with no AI assistant for good; `error` for a
+refusal as for no answer; and `populated` for the lens's fallback as for its
+reading (the gaps below). Not in the Kotlin today:
+`txt_health_reputation_no_assistant` and the block's `__idle`, `__unknown` and
+`__refused` bodies. `entry` and `poll` are not controls and draw nothing. The
 other four tags of the file, `screen_health_reputation`,
 `txt_capacity_not_per_circle`, `chip_health_reputation_provenance` and
 `stat_health_reputation_local`, are CSD-044's. A rename touches CIRISAgent's
@@ -352,12 +358,66 @@ instances:
 ```
 
 ```yaml csd:code_gaps
+- id: node-mode-warms-up-forever
+  card: 'with no AI assistant (mode node) nothing is asked: one line, txt_health_reputation_no_assistant, says that no AI assistant is loaded on this device so nothing here is scored, and the hero, the factors and the attestations section are not drawn'
+  code: 'refreshCapacity returns at once in node mode, so the state stays CellVizState.DEFAULT for as long as the app runs: the header pill and the attestations chip say WARMING UP, the sentence says node capacity detectors are warming up and readings will appear once initial metrics settle, and the hero and the five rows draw em dashes. No string of the bundle says there is no assistant. While the mode is not probed isNodeMode() is false (CIRISApiClient.kt:284-292), and the gate can still be unprobed when sign-in succeeds (ClientMode.kt, CIRISClient#48), so a read sent then reaches a bare node, whose 404 is drawn as LOCAL ONLY, did not answer'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
+  open_until: 'txt_health_reputation_no_assistant'
+- id: denied-drawn-as-no-answer
+  card: 'the assistant''s 401 is an answer and draws the refused state, state_health_reputation_reading__refused, with the sign-in sentence (auth.not_signed_in when no bearer was sent, auth.session_expired when one was)'
+  code: 'getCapacity throws a RuntimeException naming only the status for every status that is not 2xx, and refreshCapacity''s catch-all draws a 401 as it draws no answer: LOCAL ONLY, /v1/my-data/capacity did not answer, with the client''s own blend as the composite'
+  issue: 'CIRISClient#699'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
+  open_until: 'state_health_reputation_reading__refused'
+- id: fallback-drawn-as-fleet
+  card: 'an answer whose metadata.scope is local_fallback says the lens did not answer: the block draws unknown, state_health_reputation_reading__unknown, the composite and the five factors show no value, and there is no category chip'
+  code: 'CapacityApiResponse drops the envelope''s metadata, so the fallback is parsed as a fleet reading and drawn LIVE (federation_capacity_live) with the sentence Active federation capacity standing: the assistant''s one local scalar as the composite and as all five factors, and its local category in the header pill'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
+  open_until: 'state_health_reputation_reading__unknown'
+- id: composite-after-failure
+  card: 'the composite shows a value only while the lens''s reading is held (CSD/5 L4): after a failed read, a refusal or the fallback it is an em dash, and there is no progress bar'
+  code: 'refreshCapacity''s failure branch writes the client''s own blend into compositeScore, or 0 when no blend is held, and the hero draws it as COMPOSITE SCORE with its progress bar: 0.00 for a read nobody answered'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
+  open_while: 'compositeScore = localScore,'
+- id: category-without-a-reading
+  card: 'the category chip draws the token the lens sent, and only while that reading is held'
+  code: 'refreshCapacity''s failure branch derives a category from the client''s blend (healthy at 0.85 and above, moderate at 0.6, high_fragility below) and the header pill draws it; with no blend held that is HIGH FRAGILITY, from no reading at all'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
+  open_while: 'localScore >= 0\.85f -> "healthy"'
+- id: fragility-outlives-its-answer
+  card: 'the fragility line is drawn only while the lens''s reading that sent the index is held (CSD/5 L3)'
+  code: 'the failure branch copies the earlier state, so an index over 1.2 from an earlier answer stays drawn under LOCAL ONLY after a later read failed: the line keys on isPreFetch, not on whether a reading is held'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
+  open_while: 'if \(!state\.isPreFetch && state\.fragilityIndex > 1\.2f\) \{'
+- id: negative-factor-drawn-as-zero
+  card: 'a factor and the composite are drawn as sent; CC 3.1.8.1 makes them signed over [-1, 1], and the negative half is the half that carries the warning'
+  code: 'fmt coerces every value into [0, 1] before it is drawn, and refreshCapacity''s sanitized() does the same before it is stored, so a negative factor or composite is drawn as 0.00'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
+  open_while: 'val hundredths = \(v\.coerceIn\(0f, 1f\) \* 100f \+ 0\.5f\)\.toInt\(\)'
+- id: sentences-claim-detectors
+  card: 'a body says what the answer is and nothing more: loading, that it was asked and no answer has come; populated, that it is the lens''s reading for this assistant''s template'
+  code: 'the loading sentence says node capacity detectors are warming up and that sustained coherence and manifold conformity readings will appear once initial metrics settle; the live sentence names capacity:sustained_coherence:v1 and says the coherence ratchet, manifold conformity and distributive access detectors are running in node core. No answer of this route says any of it'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
+  open_while: 'detectors running in node core'
 - id: poll-keeps-answer
   card: 'the 15 min read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the block is loading and the numbers are em dashes on every timed read'
   code: 'the timed read keeps the last answer while it is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, asked in CIRISConstitution#284). Build the code''s behaviour, not the flicker'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
   open_while: 'refreshCapacity\(\)\s+delay\(15 \* 60_000L\)'
+- id: words-not-localized
+  card: 'every label and sentence is a string of the bundle, in the person''s language'
+  code: 'every word of the reading but the not-per-circle sentence is an English literal in the Kotlin: the section titles, the factor names and their lines, COMPOSITE SCORE, the pill words, the three chips and their sentences, the maturity note (which says the agent) and Read the full spec. The LOCAL ONLY sentence also prints the route''s path, /v1/my-data/capacity, to the person'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
+  open_while: 'text = "Five-factor breakdown",'
 ```
 
 ## 3. Contracts (who)
@@ -384,8 +444,8 @@ assistant's, and with none the read is not asked.
 `data.factors.C.score`, `data.composite_score`, `data.fragility_index`,
 `data.local_score`. **The parse raises on a payload it does not recognise**
 (`CapacityPayloadUnrecognised`, CIRISServer#659) rather than defaulting five
-factors and a composite to zero. A missing fragility index or category stays
-missing, and the page draws no line and no chip for it; the assistant's
+factors and a composite to zero. It still reads a missing fragility index as
+0.0 and a missing category as "moderate" (`:15981-15982`); the assistant's
 schema makes both required, so its answers always carry them. CSD/3 §3 states
 the rule in one line:
 *"`number` refuses a non-numeric text rather than reading 0. Reading a missing
@@ -406,10 +466,9 @@ assistant sends its own score in every slot (`routes/my_data.py:1380-1412`),
 the shape its own comment on the local answer gives a reason for: "The factor
 slots carry the same scalar for client-shape compatibility" (`:1318-1322`).
 Five factors of one scalar, the composite the same scalar. Only the envelope says so,
-`metadata.scope: "local_fallback"` (`:1408`), and the client reads it there
-(`capacityReading`, `CapacityReading.kt`): the fallback is `unknown`, with no
-composite, no factor and no category. An answer that names neither scope is no
-reading at all (`error`).
+`metadata.scope: "local_fallback"` (`:1408`), and the client does not parse the
+envelope's metadata (`CapacityApiResponse`, `CIRISApiClient.kt:18841-18845`), so
+it draws the fallback as a live fleet reading (gap `fallback-drawn-as-fleet`).
 
 **The refusal has no id.** The assistant's 401 is FastAPI's
 `{"detail": "<sentence>"}` (`auth.py:24-25`, `:173-174`, `:183-184`): no reason
@@ -452,10 +511,11 @@ live marker is not. A gate placeholder would satisfy the card tag alone; this
 flow distinguishes a rendered card from live data. (Recorded from an earlier
 run; not run for this pass.)
 
-Against an assistant whose lens does not answer the flow is red too, and that is
-right: the block is `unknown`, the live marker is not drawn, and the hero and
-the five rows hold em dashes. Drawn as the fleet's, the fallback would pass: five
-rows of one scalar, which is trivially the minimum of itself.
+**Where it cannot tell.** Against an assistant whose lens does not answer, the
+flow goes **green** today: the fallback is drawn as `federation_capacity_live`
+with five factor rows of one scalar, and that scalar is trivially the minimum
+of itself (gap `fallback-drawn-as-fleet`). The block's `unknown` state is what
+makes that run red.
 
 **Why no step asserts against zeroes.** A screen of zeroes would go
 **green**: five `factor_row_*` elements, five numbers in
@@ -479,14 +539,17 @@ assertion this needs is on the parse, not on the pixels** (§3.1).
 5. With no AI assistant the page says there is none, and draws no score.
 
 **Untested and must be established**
-* **The numbers themselves, on a device.** `HealthReputationPageTest` compares
-  what is drawn with the read for the assistant's two bodies; no run against a
-  real lens does.
+* **The numbers themselves.** No fixture compares what is shown against the
+  read — and §3.1 is what that gap costs.
 * **The range** (§2). Until CIRISLensCore states it, the `each: number` bounds
   above are a placeholder and no assertion may depend on them.
 * **Acceptance 2.** Nothing computes the minimum on either side (§2), so the
   `relation` predicate has never had a true implementation to check.
+* **Acceptance 3.** Only two of the four are told apart: `federation_capacity_warming_up`
+  and `federation_capacity_local_only` are two tags on two sentences; the
+  fallback is drawn as live and a refusal as no answer (§2.1).
 * **Acceptance 4.** No route serves an attester at v0.7.5 (§2).
+* **Acceptance 5.** Not built (gap `node-mode-warms-up-forever`).
 * **The min relationship, on the current client.** Expressible in CSD/3 §3 and
   implemented in this repo's runner; not in CIRISAgent's, which is where the
   canonical flow runs.
@@ -497,8 +560,8 @@ assertion this needs is on the parse, not on the pixels** (§3.1).
   correct for the screen, wrong for the card: the numbers come from
   `InteractViewModel.refreshCapacity` → `getCapacity` → `GET $baseUrl/v1/my-data/capacity?scope=both`
   (the assistant's route, `routes/my_data.py:1246-1254`), run on a 15-minute
-  loop and skipped in node mode, and read here through `capacity` collected
-  outside the arm (`capacityForCard`, `CIRISApp.kt`). The checker cannot see
+  loop and skipped in node mode, and read here through `cellVizState` collected
+  outside the arm (`capacityForCard`, `CIRISApp.kt:2600`). The checker cannot see
   a flow collected outside a screen's arm; this card's routes are cited in §3
   and the closure's blind spot is recorded, not papered over.
 * Never fetched, and now gone: the node's own `/v1/my-data/capacity` with
@@ -509,15 +572,18 @@ assertion this needs is on the parse, not on the pixels** (§3.1).
 
 ### 6.1 What the code does today
 
-What this card says, but for one thing: a timed read keeps the last answer drawn,
-which the model cannot say (gap `poll-keeps-answer`). The page draws a number, a
-category or a fragility line only from the lens's reading that is held, and the
-assistant's own score only from an answer.
+The gaps in §2.1, in short: with no assistant the page says WARMING UP for good;
+a refusal is drawn as no answer; the lens fallback is drawn as a live fleet
+reading; after a failure the hero and the header draw a number and a category
+the client made up; a fragility line can outlive its answer; a negative factor
+is drawn as 0.00; two sentences claim detectors no answer reports; and every
+word but one is an English literal. The pre-fetch factor rows CSD-044 asserted
+are fixed (`factorReading`, `HealthReputationScreen.kt:472-473`).
 
 ### 6.2 Open questions
 
 1. **The range.** CC 3.1.8.1 says signed over [−1, 1]; the assistant's schema
-   says [0, 1]; the client draws what was sent. Who decides: the CIRISConstitution
+   says [0, 1]; the client clamps to [0, 1]. Who decides: the CIRISConstitution
    owner, told of the assistant's bound; until CC moves the card cites CC.
 2. **The fragility line.** The screen draws the index only over 1.2, a line no
    source names; the assistant calls the index unbounded. Should the index be

@@ -12,9 +12,10 @@ description: >-
 # node_state_ingest, node_state_signals, node_state_absent_sources,
 # btn_system_refresh, btn_system_back and the runtime dialog pair are `testable*`
 # literals in ui/screens/SystemScreen.kt at v0.5.224.
-# NOT asserted: node_state_loading, which is gone once the node answers, and
-# state_system_node_state__error, which needs a node that does not answer, or
-# answers with something else.
+# NOT asserted: node_state_loading, node_state_not_offered and
+# node_state_unreachable are named in CSD-025 §2 but are NOT `testable*` literals
+# on that screen — CSD-025's own §2 over-claims three tags, and this flow does not
+# inherit the over-claim.
 client: ">=0.5.224"
 
 steps:

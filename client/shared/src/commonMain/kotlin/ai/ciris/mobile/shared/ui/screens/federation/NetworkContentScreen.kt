@@ -2,7 +2,6 @@ package ai.ciris.mobile.shared.ui.screens.federation
 
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.api.CIRISApiClient
-import ai.ciris.mobile.shared.ceg.shortKey
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.FederationContentResponse
 import ai.ciris.mobile.shared.models.federation.LocalPeerState
@@ -11,18 +10,8 @@ import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.glyphs.GlyphName
-import ai.ciris.mobile.shared.ui.primitives.ListState
-import ai.ciris.mobile.shared.ui.primitives.StateBlock
-import ai.ciris.mobile.shared.ui.screens.NOT_READ
-import ai.ciris.mobile.shared.ui.screens.ReadFailure
-import ai.ciris.mobile.shared.ui.screens.ReadFailureBlock
-import ai.ciris.mobile.shared.viewmodels.Reading
 import ai.ciris.mobile.shared.viewmodels.federation.ContentStep
 import ai.ciris.mobile.shared.viewmodels.federation.NetworkContentViewModel
-import ai.ciris.mobile.shared.viewmodels.federation.SAID_OF_THE_PEER
-import ai.ciris.mobile.shared.viewmodels.federation.peersMatching
-import ai.ciris.mobile.shared.viewmodels.stateWord
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -68,7 +58,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -93,9 +82,11 @@ import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 fun NetworkContentScreen(
     apiClient: CIRISApiClient,
     onIssueClick: (String) -> Unit = {},
-    vm: NetworkContentViewModel = remember { NetworkContentViewModel(apiClient) },
 ) {
+    val vm = remember { NetworkContentViewModel(apiClient) }
     val step by vm.step.collectAsState()
+    val loading by vm.loading.collectAsState()
+    val peersLoading by vm.peersLoading.collectAsState()
 
     LaunchedEffect(vm) { vm.loadPeers() }
 
@@ -146,12 +137,8 @@ fun NetworkContentScreen(
                 .testable("screen_federation_content"),
         ) {
             when (step) {
-                ContentStep.PICK_PEER -> {
-                    val peers by vm.peers.collectAsState()
-                    val search by vm.peerSearch.collectAsState()
-                    PeerPickerStep(peers = peers, search = search, onSearch = { vm.setPeerSearch(it) }, onPick = { vm.selectPeer(it) })
-                }
-                ContentStep.FETCH -> FetchStep(vm = vm)
+                ContentStep.PICK_PEER -> PeerPickerStep(vm = vm, loading = peersLoading)
+                ContentStep.FETCH -> FetchStep(vm = vm, loading = loading)
             }
         }
     }
@@ -159,23 +146,31 @@ fun NetworkContentScreen(
 
 // ─── Step 1: Peer picker ─────────────────────────────────────────────────
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PeerPickerStep(
-    peers: Reading<List<LocalPeerState>>,
-    search: String,
-    onSearch: (String) -> Unit,
-    onPick: (LocalPeerState) -> Unit,
-) {
-    // The peer read's state (CSD-047 `peer_list`).
-    val peerListState = peers.stateWord { if (it.isEmpty()) "empty" else "populated" }
+private fun PeerPickerStep(vm: NetworkContentViewModel, loading: Boolean) {
+    val peers by vm.peers.collectAsState()
+    val search by vm.peerSearch.collectAsState()
+    val error by vm.error.collectAsState()
+    val readFailure by vm.readFailure.collectAsState()
+    val filtered = remember(peers, search) { vm.filteredPeers() }
+    val listUnread = peers.isEmpty() && readFailure != null
+    // The peer read's state (CSD-047 `peer_list`). First frame and an empty answer read the same here: `empty`.
+    val peerListState = when {
+        loading -> "loading"
+        readFailure != null -> "error"
+        peers.isEmpty() -> "empty"
+        else -> "populated"
+    }
+
     Column(modifier = Modifier.fillMaxSize().testable("state_federation_content_peer_list", peerListState)) {
         // Search box
         ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver(
-            tag = "input_peer_search", value = search, onValueChange = onSearch,
+            tag = "input_peer_search", value = search, onValueChange = { vm.setPeerSearch(it) },
         )
         OutlinedTextField(
             value = search,
-            onValueChange = onSearch,
+            onValueChange = { vm.setPeerSearch(it) },
             label = { Text(localizedString("network.content.peer.search")) },
             singleLine = true,
             modifier = Modifier
@@ -184,58 +179,67 @@ internal fun PeerPickerStep(
                 .testable("input_peer_search", search),
         )
 
-        when (peers) {
-            Reading.Idle -> Box(Modifier.fillMaxSize().testable("state_federation_content_peer_list__idle"))
-            Reading.Pending -> Box(
-                modifier = Modifier.fillMaxSize().testable("state_federation_content_peer_list__loading"),
-                contentAlignment = Alignment.Center,
+        error?.takeUnless { listUnread }?.let { msg ->
+            ElevatedCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                colors = CardDefaults.elevatedCardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                ),
             ) {
-                CircularProgressIndicator()
+                Text(
+                    text = msg,
+                    modifier = Modifier.padding(12.dp),
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
+        }
+
+        when {
             // Could not read the peer list: say which failure, never the
             // "no peers" sentence (CSD-047).
-            is Reading.NotAnswered -> ReadFailureBlock(
-                failure = peers.failure,
+            listUnread && !loading -> ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
+                failure = readFailure!!,
                 tagPrefix = "federation_content_peers",
                 refusedTag = "state_federation_content_peer_list__refused",
                 modifier = Modifier.padding(16.dp),
             )
-            is Reading.Answered -> {
-                val filtered = remember(peers, search) { peersMatching(peers.value, search) }
-                when {
-                    peers.value.isEmpty() -> NobodyToPick("empty_content_peers", localizedString("network.content.peer.empty"))
-                    // The device knows peers, and the search leaves none of them.
-                    filtered.isEmpty() -> NobodyToPick(
-                        "txt_federation_content_no_match",
-                        localizedString("network.content.peer.no_match", "query", search.trim()),
+            peers.isEmpty() && loading -> {
+                Box(
+                    modifier = Modifier.fillMaxSize().testable("state_federation_content_peer_list__loading"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+            peers.isEmpty() -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = localizedString("network.content.peer.empty"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testable("empty_content_peers"),
                     )
-                    else -> LazyColumn(
-                        // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
-                        state = rememberTestableLazyListState(name = "peer_picker_step_list"),
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(filtered, key = { it.keyId }) { peer ->
-                            PeerRow(peer = peer, onClick = { onPick(peer) })
-                        }
+                }
+            }
+            else -> {
+                LazyColumn(
+                    // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                    state = rememberTestableLazyListState(name = "peer_picker_step_list"),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(filtered, key = { it.keyId }) { peer ->
+                        PeerRow(peer = peer, onClick = { vm.selectPeer(peer) })
                     }
                 }
             }
         }
-    }
-}
-
-/** Why there is no row to pick, in place of the rows. */
-@Composable
-private fun NobodyToPick(tag: String, why: String) {
-    Box(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-        Text(
-            text = why,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.testable(tag, why),
-        )
     }
 }
 
@@ -304,18 +308,28 @@ private fun TrustGlyph(trust: PeerTrustState) {
     }
 }
 
+private fun shortKey(keyId: String): String =
+    if (keyId.length <= 16) keyId else "${keyId.take(8)}…${keyId.takeLast(6)}"
+
 // ─── Step 2: Content fetch ───────────────────────────────────────────────
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FetchStep(vm: NetworkContentViewModel) {
+private fun FetchStep(vm: NetworkContentViewModel, loading: Boolean) {
     val peer = vm.selectedPeer.collectAsState().value ?: return
     val contentId by vm.contentIdInput.collectAsState()
     val timeoutMs by vm.timeoutMs.collectAsState()
-    val content by vm.content.collectAsState()
-    val fetching = content == Reading.Pending
-    val contentIdValid = vm.validateContentId(contentId)
-    // The fetch's state (CSD-047 `result`), by what is drawn under the form.
-    val resultState = content.stateWord { "populated" }
+    val fetching by vm.fetching.collectAsState()
+    val result by vm.result.collectAsState()
+    val cidError by vm.contentIdError.collectAsState()
+    val vmError by vm.error.collectAsState()
+    // The fetch's state (CSD-047 `result`), by what is drawn under the form. A refusal reads as `error` here.
+    val resultState = when {
+        fetching -> "loading"
+        vmError != null -> "error"
+        result != null -> "populated"
+        else -> "idle"
+    }
 
     Column(
         modifier = Modifier
@@ -369,8 +383,12 @@ private fun FetchStep(vm: NetworkContentViewModel) {
             onValueChange = { vm.setContentId(it) },
             label = { Text(localizedString("network.content.fetch.content_id_label")) },
             placeholder = { Text(localizedString("network.content.fetch.content_id_placeholder")) },
-            // Fetch says what is wrong with it, below (CSD/5 L5).
-            isError = contentId.isNotEmpty() && !contentIdValid,
+            isError = cidError != null,
+            supportingText = {
+                if (cidError != null) {
+                    Text(localizedString("network.content.fetch.invalid_id"))
+                }
+            },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
             modifier = Modifier.fillMaxWidth().testable("input_content_id", contentId),
@@ -396,7 +414,7 @@ private fun FetchStep(vm: NetworkContentViewModel) {
             )
         }
 
-        val canFetch = !fetching && contentIdValid
+        val canFetch = !fetching && vm.validateContentId(contentId)
         Button(
             onClick = { vm.fetch() },
             enabled = canFetch,
@@ -411,50 +429,28 @@ private fun FetchStep(vm: NetworkContentViewModel) {
             }
             Text(localizedString("network.content.fetch.button"))
         }
-        // Why Fetch is off (CSD/5 L5): no content id to ask for yet, or a fetch that is out.
-        if (!canFetch) {
-            val why = localizedString(if (fetching) "network.content.fetch.waiting" else "network.content.fetch.invalid_id")
-            Text(
-                text = why,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testable("btn_content_fetch__reason", why),
-            )
-        }
 
-        FetchOutcome(content)
+        // Error / result panel
+        if (vmError != null) {
+            ErrorPanel(message = mapError(vmError ?: ""))
+        }
+        result?.let { ResultPanel(it) }
     }
 }
 
-/** What the fetch came to: the bytes, or why there are none, and never both. The button above says that one is out. */
 @Composable
-internal fun FetchOutcome(content: Reading<FederationContentResponse>) {
-    when (content) {
-        Reading.Idle, Reading.Pending -> Unit
-        is Reading.NotAnswered -> when (content.failure) {
-            // A fact about this device, not a miss at the peer it was to ask.
-            is ReadFailure.NotOnThisNode -> StateBlock(
-                state = ListState.Empty(localizedString("network.content.error.not_on_this_device"), glyph = GlyphName.INFO),
-                tag = "state_federation_content_result__not_on_this_node",
-                inline = true,
-            )
-            is ReadFailure.Refused -> StateBlock(
-                state = ListState.Empty(
-                    localizedString(content.failure.textKey),
-                    // A lock is for what this session may not do, not for a peer without the bytes.
-                    glyph = if (content.failure.textKey in SAID_OF_THE_PEER.values) GlyphName.INFO else GlyphName.LOCK,
-                ),
-                tag = "state_federation_content_result__refused",
-                inline = true,
-            )
-            // Fetch, above, is what asks again.
-            is ReadFailure.Failed -> ReadFailureWithoutRefresh(
-                failure = content.failure,
-                tag = "text_content_fetch_error",
-                again = localizedString("network.content.error.not_fetched"),
-            )
-        }
-        is Reading.Answered -> ResultPanel(content.value)
+private fun ErrorPanel(message: String) {
+    ElevatedCard(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+        ),
+    ) {
+        Text(
+            text = message,
+            modifier = Modifier.padding(16.dp).testable("text_content_fetch_error", message),
+            color = MaterialTheme.colorScheme.onErrorContainer,
+        )
     }
 }
 
@@ -496,7 +492,7 @@ private fun ResultPanel(res: FederationContentResponse) {
                     .padding(8.dp),
             ) {
                 Text(
-                    text = payloadPreview ?: NOT_READ,
+                    text = payloadPreview,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -529,10 +525,10 @@ private fun ResultRow(key: String, value: String) {
 /**
  * Decode the first 200 bytes of a base64 payload — render as ASCII when
  * printable, otherwise hex. We intentionally cap the visible window so a
- * multi-MB asset doesn't blow up composition. Null for a payload that is none.
+ * multi-MB asset doesn't blow up composition.
  */
 @OptIn(ExperimentalEncodingApi::class)
-internal fun decodePreview(payloadBase64: String): String? {
+internal fun decodePreview(payloadBase64: String): String {
     return try {
         val bytes = Base64.decode(payloadBase64)
         val window = bytes.take(200).toByteArray()
@@ -545,6 +541,20 @@ internal fun decodePreview(payloadBase64: String): String? {
             }
         }
     } catch (_: Throwable) {
-        null
+        "(invalid base64)"
     }
+}
+
+/**
+ * Map a backend error string to a user-facing message. The backend
+ * surfaces 404 / 503 as exception messages containing the status code;
+ * we substring-match rather than parse the status object because the
+ * [CIRISApiClient.fetchFederationContent] surface only gives us the
+ * exception message.
+ */
+@Composable
+private fun mapError(raw: String): String = when {
+    "404" in raw -> localizedString("network.content.error.not_found")
+    "503" in raw -> localizedString("network.content.error.edge_unavailable")
+    else -> raw
 }

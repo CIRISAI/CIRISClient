@@ -30,10 +30,6 @@ data class AgentCondition(
     }
 }
 
-/**
- * The owner's resume, refused or unanswered: what the notice draws as "not resumed" (CSD-146 §2.2). [step] is `compose`
- * (this device signs it) or `resume` (the AI assistant is given it); [status] is null when nothing answered, and
- * [reasonId] is what the answer said, when it said it.
- */
-class OwnerResumeRefused(val step: String, val status: Int?, detail: String, val reasonId: String? = null) :
+/** The owner's resume, refused or unanswered: what the notice draws as "not resumed" (CSD-146 §2.2). */
+class OwnerResumeRefused(val step: String, val status: Int?, detail: String) :
     Exception("$step: ${status ?: "no answer"}: $detail")

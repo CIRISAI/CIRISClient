@@ -51,17 +51,15 @@ enum class ClaimFailure {
         get() = this == PIN_REJECTED || this == UNREACHABLE || this == BAD_NODE_CODE
 
     /**
-     * The bundle key that explains this failure (CIRISClient#184: the PIN is
-     * the node's claim_pin FILE, never a console). Null for a refusal this
-     * client does not tell apart: that one is said by its own id.
+     * The bundle key that explains this failure, where the client owns the
+     * sentence (CIRISClient#184: the PIN is the node's claim_pin FILE, never a
+     * console). Null where the screen still renders the view model's text.
      */
     val messageKey: String?
         get() = when (this) {
             PIN_REJECTED -> "mobile.claim_node_err_pin_rejected"
             ALREADY_CLAIMED -> "mobile.claim_node_err_already_claimed"
-            UNREACHABLE -> "claim.target_unreachable"
-            BAD_NODE_CODE -> "claim.node_code_invalid"
-            UNKNOWN -> null
+            else -> null
         }
 }
 

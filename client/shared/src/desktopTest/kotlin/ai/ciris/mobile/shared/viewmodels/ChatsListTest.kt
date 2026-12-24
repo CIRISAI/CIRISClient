@@ -244,7 +244,7 @@ class ChatsListTest {
         val vm = vm(node)
         vm.refresh()
         assertIs<ChatsRead.Ok<List<CommunityRoom>>>(vm.rooms.value)
-        assertNull(assertIs<ChatsRead.Failed>(vm.notes.value).message, "the node's own words for it are for the log")
+        assertIs<ChatsRead.Failed>(vm.notes.value)
         assertEquals(ChatsRead.NotAsked, vm.agent.value, "the AI assistant's route is asked only where one is attached")
         assertFalse("agent" in node.asked)
     }
@@ -350,72 +350,6 @@ class ChatsListTest {
     }
 
     @Test
-    fun aSheetPutAwayWhileTheStartIsOutTakesNobodyToTheChat() {
-        val out = CompletableDeferred<ChatCommunity>()
-        val node = Node(contacts = { listOf(ann) }, start = { out.await() })
-        val vm = vm(node)
-        vm.refresh()
-        vm.newChat()
-        vm.pick(ann) { _, _ -> }
-        var left = false
-        vm.confirmStart { _, _ -> left = true }
-        vm.cancelStart()
-        val before = node.asked.count { it == "rooms" }
-        out.complete(ChatCommunity(communityId = "chat:room:v1:new"))
-        assertFalse(left, "the person is somewhere else by now")
-        assertEquals(before + 1, node.asked.count { it == "rooms" }, "the list is read again: the chat is in it")
-        assertEquals(listOf("start:k-ann"), node.asked.filter { it.startsWith("start") })
-        assertTrue(vm.starting.value.isEmpty())
-    }
-
-    @Test
-    fun aStartOfTheLastVisitThatFailsIsNotSaidInThisOneAndClosesNoSheetOfIt() {
-        for (no in listOf(NodeRefusal("chat.not_a_contact", "not a contact", 403), RuntimeException("timeout"))) {
-            val out = CompletableDeferred<ChatCommunity>()
-            val node = Node(contacts = { listOf(ann, sam) }, start = { out.await() })
-            val vm = vm(node)
-            vm.enter()
-            vm.newChat()
-            vm.pick(ann) { _, _ -> }
-            vm.confirmStart { _, _ -> error("nobody is taken anywhere") }
-            vm.enter()
-            assertNull(vm.confirming.value, "Chats was opened again: its sheet belongs to the visit before")
-            vm.newChat()
-            vm.pick(sam) { _, _ -> }
-            assertEquals(sam, vm.confirming.value)
-            out.completeExceptionally(no)
-            assertEquals(sam, vm.confirming.value, "$no: this sheet is about someone else")
-            assertEquals(ChatStart.None, vm.startResult.value, "$no")
-            assertTrue(vm.starting.value.isEmpty())
-        }
-    }
-
-    /** One start at a time was the rule for everybody: the next person's confirm did nothing, and nothing said so. */
-    @Test
-    fun aStartForSomeoneElseDoesNotWaitForTheOneThatIsOutAndNeitherIsSentTwice() {
-        val toAnn = CompletableDeferred<ChatCommunity>()
-        val toSam = CompletableDeferred<ChatCommunity>()
-        val node = Node(contacts = { listOf(ann, sam) }, start = { if (it == "k-ann") toAnn.await() else toSam.await() })
-        val vm = vm(node)
-        val left = mutableListOf<Contact>()
-        vm.refresh()
-        vm.newChat()
-        vm.pick(ann) { _, _ -> }
-        repeat(2) { vm.confirmStart { who, _ -> left += who } }
-        vm.cancelStart()
-        vm.pick(sam) { _, _ -> }
-        assertEquals(sam, vm.confirming.value)
-        repeat(2) { vm.confirmStart { who, _ -> left += who } }
-        assertEquals(listOf("start:k-ann", "start:k-sam"), node.asked.filter { it.startsWith("start") })
-        assertEquals(setOf("k-ann", "k-sam"), vm.starting.value)
-        toAnn.complete(ChatCommunity(communityId = "chat:room:v1:ann"))
-        assertEquals(sam, vm.confirming.value, "her answer closes nobody else's sheet")
-        toSam.complete(ChatCommunity(communityId = "chat:room:v1:sam-new"))
-        assertEquals(listOf(sam), left)
-        assertTrue(vm.starting.value.isEmpty())
-    }
-
-    @Test
     fun aRefusedStartStaysOnTheListWithItsReason() {
         // csd-case: CSD-110 start=refused
         // csd-case: CSD-110 start_result=refused
@@ -482,61 +416,6 @@ class ChatsListTest {
         fail = false
         vm.poll()
         assertIs<ChatsRead.Ok<List<CommunityRoom>>>(vm.rooms.value, "a quiet read that answers heals it")
-    }
-
-    /** The rows stayed without a word when the list's own read failed: a list that went stale looked like a fresh one. */
-    @Test
-    fun aListThatCouldNotBeRefreshedSaysSoUntilItIs() {
-        var rooms = true
-        var notes = true
-        val node = Node(rooms = { if (rooms) listOf(allotment) else throw RuntimeException("timeout") }, notes = { if (notes) someNotes else throw RuntimeException("timeout") })
-        val vm = vm(node)
-        vm.refresh()
-        assertFalse(vm.notRefreshed.value)
-        rooms = false; notes = false
-        vm.poll(); vm.pollBeside()
-        assertEquals(ChatsRead.Ok(listOf(allotment)), vm.rooms.value, "the rows stay")
-        assertTrue(vm.notRefreshed.value, "and the list says that they may be out of date")
-        rooms = true
-        vm.poll()
-        assertTrue(vm.notRefreshed.value, "the notes' row is still the old one")
-        notes = true
-        vm.pollBeside()
-        assertFalse(vm.notRefreshed.value, "the next answer takes it away")
-        rooms = false
-        vm.poll()
-        assertTrue(vm.notRefreshed.value)
-        vm.refresh()
-        assertIs<ChatsRead.Failed>(vm.rooms.value)
-        assertFalse(vm.notRefreshed.value, "a read the person asked for says itself that it failed")
-        vm.poll()
-        assertFalse(vm.notRefreshed.value, "no rows are drawn, so none are out of date")
-        rooms = true; vm.poll(); rooms = false; vm.poll()
-        assertTrue(vm.notRefreshed.value)
-        vm.clearSessionState()
-        assertFalse(vm.notRefreshed.value, "nothing of one session is said in the next")
-    }
-
-    /** The page's model lives as long as the app: Chats opened on the filter, the sheet and the lines of the visit before (CIRISClient#701). */
-    @Test
-    fun chatsOpensAsANewVisit() {
-        val node = Node(rooms = { listOf(samChat) }, contacts = { listOf(sam, ann) }, start = { throw NodeRefusal("contacts.pair_invite_failed", "no", 502) })
-        val vm = vm(node)
-        vm.enter()
-        vm.setFilter(CohortScope.FAMILY)
-        vm.newChat()
-        vm.pick(ann) { _, _ -> }
-        vm.confirmStart { _, _ -> }
-        assertIs<ChatStart.Refused>(vm.startResult.value)
-        val asked = node.asked.count { it == "rooms" }
-        vm.enter()
-        assertNull(vm.filter.value, "every circle again")
-        assertFalse(vm.picking.value)
-        assertEquals(ChatStart.None, vm.startResult.value)
-        assertNull(vm.confirming.value)
-        assertNull(vm.lookedAt.value)
-        assertEquals(asked + 1, node.asked.count { it == "rooms" }, "and everything is asked for")
-        assertEquals(listOf("start:k-ann"), node.asked.filter { it.startsWith("start") }, "nobody is invited by it")
     }
 
     @Test

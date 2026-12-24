@@ -6,7 +6,6 @@ import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,19 +36,6 @@ class ClientOwnIdentityApi(private val client: CIRISApiClient) : OwnIdentityApi 
     override suspend fun code(nodeUrl: String, nodes: String?): String = client.getContactCode(nodes, nodeUrl = nodeUrl).code
 }
 
-/** What the last read of the name came to. Each has its own line on the block (CSD-092). */
-sealed interface OwnNameRead {
-    /** Nothing was asked. */
-    data object Idle : OwnNameRead
-    data object Loading : OwnNameRead
-    /** The node answered: [OwnIdentity.name], or none is stated. */
-    data object Read : OwnNameRead
-    /** The node said no, by its id. */
-    data class Refused(val reasonId: String) : OwnNameRead
-    /** No answer, or one that names no reason. */
-    data object Failed : OwnNameRead
-}
-
 /** The person's own federation ID, as the identity block draws it. */
 data class OwnIdentity(
     /** The full key id (`urn:ietf:params:oauth:ckt:sha-256:…`), or null before the node said. */
@@ -60,7 +46,9 @@ data class OwnIdentity(
     val longCode: String? = null,
     /** The short code (the federation ID alone, `nodes=none`), when read. */
     val shortCode: String? = null,
-    val read: OwnNameRead = OwnNameRead.Idle,
+    val loading: Boolean = false,
+    /** The name could not be read (no answer, or the node's refusal id). */
+    val readFailed: Boolean = false,
 )
 
 /** The rename, from the field to the node's answer. */
@@ -71,10 +59,8 @@ sealed interface OwnRename {
     data object Saving : OwnRename
     /** The node took it. */
     data class Done(val name: String) : OwnRename
-    /** The node said no: by id (`names.not_a_name`, `names.store_unavailable`), or without one (null). */
+    /** Refused by id (`names.not_a_name`, `names.store_unavailable`), or no answer (null). */
     data class Refused(val reasonId: String?, val draft: String) : OwnRename
-    /** No answer: not known. The name is read again and drawn beside the line that says so. */
-    data class NotKnown(val draft: String) : OwnRename
 }
 
 class OwnIdentityViewModel(
@@ -87,43 +73,24 @@ class OwnIdentityViewModel(
     private val _rename = MutableStateFlow<OwnRename>(OwnRename.Closed)
     val rename: StateFlow<OwnRename> = _rename.asStateFlow()
 
-    private var nameRead: Job? = null
-    private var codeReads: Job? = null
-
-    /**
-     * The block is drawn, on Share my contact code or on Devices & keys: the name and both codes are read afresh, and
-     * nothing of the last visit stands while they are out or after one fails (CIRISClient#701). A rename left open is
-     * closed and its last outcome put away; one whose answer is still out is waited for. Each read is on its own: one
-     * that fails leaves the others drawn.
-     */
+    /** Read the name and both codes. Each read is on its own: one that fails leaves the others drawn. */
     fun load() {
         val url = nodeUrl()
-        codeReads?.cancel()
-        _identity.value = OwnIdentity()
-        if (_rename.value != OwnRename.Saving) _rename.value = OwnRename.Closed
-        readName(url)
-        codeReads = viewModelScope.launch {
-            launch { readCode(url, null) }
-            launch { readCode(url, "none") }
-        }
-    }
-
-    private fun readName(url: String) {
-        nameRead?.cancel()
-        _identity.update { it.copy(keyId = null, name = null, read = OwnNameRead.Loading) }
-        nameRead = viewModelScope.launch {
+        _identity.update { it.copy(loading = true, readFailed = false) }
+        viewModelScope.launch {
             try {
                 val (of, name) = api.readName(url)
-                _identity.update { it.copy(keyId = of, name = name?.takeIf { n -> n.isNotBlank() }, read = OwnNameRead.Read) }
+                _identity.update { it.copy(keyId = of ?: it.keyId, name = name?.takeIf { n -> n.isNotBlank() }, loading = false) }
                 if (of != null && name != null) ai.ciris.mobile.shared.ceg.PersonNames.learnOwn(of, name)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val reason = (e as? NodeRefusal)?.reasonId
-                PlatformLogger.w(TAG, "own name not read: ${reason ?: e::class.simpleName}")
-                _identity.update { it.copy(read = reason?.let { id -> OwnNameRead.Refused(id) } ?: OwnNameRead.Failed) }
+                PlatformLogger.w(TAG, "own name not read: ${(e as? NodeRefusal)?.reasonId ?: e::class.simpleName}")
+                _identity.update { it.copy(loading = false, readFailed = true) }
             }
         }
+        viewModelScope.launch { readCode(url, null) }
+        viewModelScope.launch { readCode(url, "none") }
     }
 
     private suspend fun readCode(url: String, nodes: String?) {
@@ -172,15 +139,10 @@ class OwnIdentityViewModel(
                 _rename.value = OwnRename.Done(draft)
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: NodeRefusal) {
+                _rename.value = OwnRename.Refused(e.reasonId, draft)
             } catch (e: Exception) {
-                val refusal = (e as? NodeRefusal)?.takeUnless { it.isNoAnswer() }
-                if (refusal != null) {
-                    _rename.value = OwnRename.Refused(refusal.reasonId, draft)
-                } else {
-                    // Not known: the name the node holds now is read and drawn. Nothing is sent again.
-                    _rename.value = OwnRename.NotKnown(draft)
-                    readName(url)
-                }
+                _rename.value = OwnRename.Refused(null, draft)
             }
         }
     }

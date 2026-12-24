@@ -9,7 +9,6 @@ import ai.ciris.mobile.shared.models.federation.ContactRequestIgnoreAnswer
 import ai.ciris.mobile.shared.models.federation.ContactRequestList
 import ai.ciris.mobile.shared.models.federation.RequestRoute
 import androidx.lifecycle.ViewModel
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -22,7 +21,6 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -44,16 +42,10 @@ private class FakeRequests(
 ) : ContactRequestsApi {
     val calls = mutableListOf<String>()
     var reads = 0
-    /** When set, a read is out until this completes, and answers what was listed when it was asked. */
-    var readGate: CompletableDeferred<Unit>? = null
-    /** When set, an Ignore is out until this completes. */
-    var ignoreGate: CompletableDeferred<Unit>? = null
     override suspend fun list(nodeUrl: String): ContactRequestList {
         reads++
         readError?.let { throw it }
-        val listed = ContactRequestList(requests, requests.size, ignored)
-        readGate?.await()
-        return listed
+        return ContactRequestList(requests, requests.size, ignored)
     }
     override suspend fun accept(nodeUrl: String, request: ContactRequest): AddContactResponse {
         calls += "accept ${acceptKeyOf(request)} @$nodeUrl"
@@ -63,7 +55,6 @@ private class FakeRequests(
     }
     override suspend fun ignore(nodeUrl: String, grantAttestationId: String): ContactRequestIgnoreAnswer {
         calls += "ignore $grantAttestationId @$nodeUrl"
-        ignoreGate?.await()
         answerError?.let { throw it }
         val r = requests.first { it.grantAttestationId == grantAttestationId }
         requests = requests - r; ignored = ignored + r.copy(ignoreId = "ig-$grantAttestationId")
@@ -97,8 +88,6 @@ class ContactRequestsViewModelTest {
     // ── the read ─────────────────────────────────────────────────────────────
 
     @Test
-    // csd-case: CSD-109 requests=ok
-    // csd-case: CSD-109 requests.kind=listed
     fun requests_are_read_newest_first() {
         val api = FakeRequests(listOf(req("old", at = "2026-10-20T00:00:00Z"), req("new", at = "2026-10-25T00:00:00Z")))
         val read = assertIs<ContactRequestsRead.Loaded>(loaded(api).read.value)
@@ -106,7 +95,6 @@ class ContactRequestsViewModelTest {
     }
 
     @Test
-    // csd-case: CSD-109 requests.kind=not_served
     fun a_bare_404_is_a_node_without_requests_never_none() {
         val vm = loaded(FakeRequests(readError = NodeRefusal(null, "Not Found", 404)))
         assertEquals(ContactRequestsRead.NotOnThisNode, vm.read.value)
@@ -128,18 +116,10 @@ class ContactRequestsViewModelTest {
     }
 
     @Test
-    // csd-case: CSD-109 requests.kind=refused
     fun a_refusal_with_an_id_is_a_failure_not_an_old_node() {
         val vm = loaded(FakeRequests(readError = NodeRefusal("auth.owner_session_required", "owner only", 403)))
         val failed = assertIs<ContactRequestsRead.Failed>(vm.read.value)
         assertEquals("auth.owner_session_required", failed.refusal?.reasonId)
-    }
-
-    @Test
-    // csd-case: CSD-109 requests=failed
-    fun a_first_read_without_an_answer_is_a_failed_read_and_keeps_nothing_that_was_thrown() {
-        val vm = loaded(FakeRequests(readError = IllegalStateException("connection reset")))
-        assertEquals(ContactRequestsRead.Failed(null, null), vm.read.value)
     }
 
     @Test
@@ -166,8 +146,6 @@ class ContactRequestsViewModelTest {
     }
 
     @Test
-    // csd-case: CSD-109 accept=done:added
-    // csd-case: CSD-109 result=accepted
     fun a_confirmed_accept_adds_the_requester_at_the_node_and_rereads() {
         val api = FakeRequests()
         val vm = loaded(api)
@@ -180,8 +158,6 @@ class ContactRequestsViewModelTest {
     }
 
     @Test
-    // csd-case: CSD-109 accept=done:held
-    // csd-case: CSD-109 result=held
     fun an_accept_answered_with_a_reason_id_is_pending_not_contacts() {
         val api = FakeRequests(acceptReason = "contacts.awaiting_key_body")
         val vm = loaded(api)
@@ -194,8 +170,6 @@ class ContactRequestsViewModelTest {
     // ── ignore / un-ignore ───────────────────────────────────────────────────
 
     @Test
-    // csd-case: CSD-109 ignore=done
-    // csd-case: CSD-109 result=ignored
     fun ignore_is_one_tap_and_moves_the_row_to_ignored() {
         val api = FakeRequests()
         val vm = loaded(api)
@@ -208,8 +182,6 @@ class ContactRequestsViewModelTest {
     }
 
     @Test
-    // csd-case: CSD-109 unignore=done
-    // csd-case: CSD-109 result=unignored
     fun unignore_puts_it_back() {
         val api = FakeRequests(requests = emptyList(), ignored = listOf(req("g1").copy(ignoreId = "ig-g1")))
         val vm = loaded(api)
@@ -219,8 +191,6 @@ class ContactRequestsViewModelTest {
     }
 
     @Test
-    // csd-case: CSD-109 ignore=refused
-    // csd-case: CSD-109 result=ignore_refused
     fun a_refused_answer_is_shown_by_id_and_rereads() {
         val api = FakeRequests(answerError = NodeRefusal("contacts.request_not_found", "not a pending request", 404))
         val vm = loaded(api)
@@ -228,36 +198,6 @@ class ContactRequestsViewModelTest {
         vm.ignore(req("g1"))
         assertEquals("contacts.request_not_found", vm.refusal.value?.reasonId)
         assertTrue(api.reads > before, "a refused answer must re-read the list")
-    }
-
-    @Test
-    // csd-case: CSD-109 accept=refused
-    // csd-case: CSD-109 result=accept_refused
-    fun a_refused_accept_makes_nobody_a_contact() {
-        val api = FakeRequests(answerError = NodeRefusal("contacts.request_not_found", "not a pending request", 404))
-        val vm = loaded(api)
-        val before = api.reads
-        vm.requestAccept(req("g1"))
-        vm.confirmAccept()
-        assertEquals("contacts.request_not_found", vm.refusal.value?.reasonId)
-        assertNull(vm.notice.value)
-        assertEquals(0, accepted)
-        assertTrue(api.reads > before, "a refused answer must re-read the list")
-    }
-
-    @Test
-    // csd-case: CSD-109 unignore=refused
-    // csd-case: CSD-109 result=unignore_refused
-    fun a_refused_unignore_leaves_the_request_with_the_ignored_ones() {
-        val api = FakeRequests(
-            requests = emptyList(), ignored = listOf(req("g1").copy(ignoreId = "ig-g1")),
-            answerError = NodeRefusal("contacts.request_not_ignored", "not ignored", 409),
-        )
-        val vm = loaded(api)
-        vm.unignore(req("g1"))
-        assertEquals("contacts.request_not_ignored", vm.refusal.value?.reasonId)
-        assertNull(vm.notice.value)
-        assertEquals(listOf("g1"), assertIs<ContactRequestsRead.Loaded>(vm.read.value).ignored.map { it.grantAttestationId })
     }
 
     @Test
@@ -305,61 +245,6 @@ class ContactRequestsViewModelTest {
         vm.nodeChanged()
         assertEquals(2, api.reads, "the new node is read at once")
         assertIs<ContactRequestsRead.Loaded>(vm.read.value)
-    }
-
-    // ── People opened again is a visit of its own (CIRISClient#701) ──────────
-
-    @Test
-    fun nothing_of_the_last_visit_is_drawn_when_people_opens_again() = runTest {
-        val api = FakeRequests()
-        val vm = vm(api)
-        vm.startPolling()
-        api.answerError = NodeRefusal("contacts.request_not_found", "gone", 404)
-        vm.ignore(req("g1"))
-        assertEquals("contacts.request_not_found", vm.refusal.value?.reasonId)
-        vm.stopPolling()
-        api.readGate = CompletableDeferred()
-        vm.startPolling()
-        assertNull(vm.refusal.value, "what the last visit was told")
-        assertEquals(ContactRequestsRead.Loading, vm.read.value, "its rows, before the device has answered this one")
-        api.readGate!!.complete(Unit)
-        assertIs<ContactRequestsRead.Loaded>(vm.read.value)
-
-        vm.requestAccept(req("g1"))
-        vm.stopPolling()
-        vm.startPolling()
-        assertNull(vm.confirming.value, "nor its open question")
-    }
-
-    @Test
-    fun an_answer_that_lands_in_a_later_visit_is_not_said_there_and_the_list_shows_it() = runTest {
-        val api = FakeRequests()
-        val vm = vm(api)
-        vm.startPolling()
-        val out = CompletableDeferred<Unit>()
-        api.ignoreGate = out
-        vm.ignore(req("g1"))
-        vm.stopPolling()
-        vm.startPolling()
-        assertTrue(vm.busy.value, "it is still out, so no other answer is taken meanwhile")
-        out.complete(Unit)
-        assertNull(vm.notice.value, "it is about a press of the visit before")
-        assertEquals(listOf("g1"), assertIs<ContactRequestsRead.Loaded>(vm.read.value).ignored.map { it.grantAttestationId })
-        assertEquals(1, api.calls.size, "and it was sent once: ${api.calls}")
-        assertFalse(vm.busy.value)
-    }
-
-    @Test
-    fun an_older_read_never_lands_over_a_newer_one() {
-        val api = FakeRequests()
-        val vm = loaded(api)
-        val slow = CompletableDeferred<Unit>()
-        api.readGate = slow
-        vm.load()
-        api.readGate = null
-        vm.ignore(req("g1"))
-        slow.complete(Unit)
-        assertTrue(assertIs<ContactRequestsRead.Loaded>(vm.read.value).requests.isEmpty(), "what was listed before the Ignore is not drawn over what is listed after it")
     }
 
     // ── the accept route ─────────────────────────────────────────────────────

@@ -286,7 +286,8 @@ Inv_L3_deferrals_honest_zero ==
     /\ ((((st.r_deferrals = "ok") /\ (st.c_deferrals_answer = "listed")) /\ (~(st.c_deferrals_rows = "true"))) => st.r_deferrals = "ok")
     /\ ((((st.r_deferrals = "ok") /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) => st.r_deferrals = "ok")
 Inv_L3_drawn_only_when_answered ==
-    ((((st.r_deferrals = "ok") /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_unanchored = "true")) => st.r_deferrals = "ok")
+    (((((((st.r_deferrals = "ok") /\ (st.r_proposals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ ((st.c_deferrals_rows = "true") \/ ((st.c_proposals_answer = "listed") /\ (st.c_proposals_rows = "true")))) /\ (((st.r_proposals = "ok") /\ (st.c_proposals_answer = "listed")) /\ (st.c_proposals_rows = "true"))) /\ ((st.c_proposals_asks = "true") \/ (st.c_proposals_issued = "true"))) => st.r_proposals = "ok")
+    /\ ((((st.r_deferrals = "ok") /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_unanchored = "true")) => st.r_deferrals = "ok")
     /\ ((((st.r_deferrals = "ok") /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) => st.r_deferrals = "ok")
     /\ ((((st.r_deferrals = "ok") /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) => st.r_deferrals = "ok")
     /\ ((((st.r_deferrals = "ok") /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) => st.r_deferrals = "ok")

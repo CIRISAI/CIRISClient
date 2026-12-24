@@ -256,14 +256,6 @@ def signin(a, user=None):
     if a.has("btn_local_login"): a.tap("btn_local_login")
     until("form", lambda: a.has("input_username"), 20); a.d.input("input_username", user or a.user); a.d.input("input_password", PASSWORD); a.tap("btn_login_submit")
     until("signed in", lambda: a.d.screen() != "Login", 60, soft=True); time.sleep(3); s = a.d.screen(); a.say(f"signed in -> {s}"); return s
-def sign_in_again(a):
-    """From a page before sign-in (the sign-in screen, its form, Server connection) back to the shell, for real; None, or why not."""
-    try:
-        if a.has("btn_server_back") and not a.has("destination_me"): a.tap("btn_server_back")
-        until("the sign-in screen", lambda: a.has("destination_me|btn_local_login|input_username"), 60, .5)
-        if not a.has("destination_me"): signin(a)
-        return None if until("the shell", lambda: a.has("destination_me"), 20, .5, soft=True) else f"signing in again ended on {a.d.screen()!r}"
-    except (SystemExit, DriverError) as e: return f"signing in again: {str(e)[:200]}"
 def reopen(a, **kw):
     a.app_up(**kw); until("first screen", lambda: a.d.screen() not in ("Startup", "", "unknown"), 120); time.sleep(2)
     s = a.d.screen(); a.say(f"app opened on {s}"); return signin(a) if s == "Login" else s

@@ -1,6 +1,6 @@
 # CSD-095 (held changes of the person's roster): the members the prototype proposes; nothing the card says is changed.
-# On a server of edition two the app asks none of the three routes and draws one line (SelfRosterViewModel.kt:169-203, 297;
-# SelfRosterCard.kt:132-151), so nothing of this card is asked or pressed there.
+# On a server of edition two the app asks none of the three routes and draws one line (SelfRosterViewModel.kt:153-187, 277;
+# SelfRosterCard.kt:131-150), so nothing of this card is asked or pressed there.
 merge:
   inputs:
     reads:

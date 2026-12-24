@@ -1,14 +1,17 @@
 package ai.ciris.mobile.shared.ui.screens
 
-import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.NodeProfile
+import ai.ciris.mobile.shared.models.federation.DelegationDto
 import ai.ciris.mobile.shared.platform.DirectoryPickerDialog
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
+import ai.ciris.mobile.shared.ui.primitives.ListState
+import ai.ciris.mobile.shared.ui.primitives.OffReason
+import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.screens.graph.NodeGraphView
 import ai.ciris.mobile.shared.viewmodels.BootstrapPhase
@@ -19,16 +22,22 @@ import ai.ciris.mobile.shared.viewmodels.NodeBootstrapState
 import ai.ciris.mobile.shared.viewmodels.NodeSwitcherViewModel
 import ai.ciris.mobile.shared.viewmodels.NodesListBody
 import ai.ciris.mobile.shared.viewmodels.OwnedNodesRead
+import ai.ciris.mobile.shared.viewmodels.PinProblem
+import ai.ciris.mobile.shared.viewmodels.nodesDrawn
 import ai.ciris.mobile.shared.viewmodels.nodesListBody
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,7 +47,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -63,29 +71,131 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ai.ciris.mobile.shared.platform.rememberTestableScrollState
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
 /**
  * The owned-nodes read's state, as CSD-035 names it, whichever view is open. Null is the read the view model asked
- * when it was made; whether an answer is `empty` is what [nodesListBody] says of the rows.
+ * when it was made. An answer is `empty` when it lists no node, also where a node added this session is drawn beside it,
+ * and when the person took every row away.
  */
-private fun ownedState(read: OwnedNodesRead?, rows: List<NodeProfile>): String = when (read) {
+private fun ownedState(read: OwnedNodesRead?, listed: Boolean, rows: List<NodeProfile>): String = when (read) {
     null, OwnedNodesRead.Loading -> "loading"
     is OwnedNodesRead.Failed -> "error"
     is OwnedNodesRead.Refused -> "refused"
-    OwnedNodesRead.Read -> if (nodesListBody(read, rows) == NodesListBody.EMPTY) "empty" else "populated"
+    OwnedNodesRead.Read -> if (!listed || rows.isEmpty()) "empty" else "populated"
 }
 
 /**
- * The pin's state, as CSD-035 names it. A code this device turns down by itself is `refused`; a node that serves
- * another key and one that did not answer leave a sentence and nothing to tell them apart, so both are `error`.
+ * The pin's state, as CSD-035 names it. `refused` is this device declining to add the node, for a reason it can name: the
+ * code can't be read, it says no address, or the device at the address is another one. No answer to go by is `error`.
  */
 private fun pinState(pin: NodeBootstrapState): String = when {
     pin.inProgress -> "loading"
-    pin.error != null -> if (pin.decoded == null || pin.phase == BootstrapPhase.NEED_URL) "refused" else "error"
+    pin.pinProblem == PinProblem.NO_ANSWER -> "error"
+    pin.pinProblem != null -> "refused"
     pin.pinnedProfile != null -> "populated"
     else -> "idle"
+}
+
+/** The bundle's sentence for the reason the device gave, when it gave one it knows. */
+@Composable
+private fun ReadFailure.sentence(): String? = when (this) {
+    is ReadFailure.Refused -> localizedString(textKey)
+    is ReadFailure.Failed -> because?.let { localizedString(it) }
+    is ReadFailure.NotOnThisNode -> null
+}
+
+/**
+ * CSD-035 §2.1: what the owned-nodes read came to, drawn whichever view is open. The screen opens on the graph, and a graph
+ * of one vertex after a read that did not answer would be the picture of a list nobody checked. [empty] is the sentence for
+ * an answer that lists no node.
+ */
+@Composable
+private fun OwnedNodesBlock(read: OwnedNodesRead?, empty: String?) {
+    when (read) {
+        null, OwnedNodesRead.Loading -> StateBlock(ListState.Loading, tag = "nodes_loading", inline = true)
+        // No detail and no "Try refreshing": the device's English is not this page's, and there is no Refresh here.
+        is OwnedNodesRead.Failed -> StateBlock(
+            ListState.Error(title = localizedString("mobile.state_read_failed"), body = read.failure.sentence()),
+            tag = "nodes_error",
+            inline = true,
+        )
+        is OwnedNodesRead.Refused -> StateBlock(
+            ListState.Error(
+                title = localizedString("mobile.owned_nodes_read_refused"),
+                body = ReadFailure.of(read.refusal).sentence(),
+            ),
+            tag = "state_nodes_owned__refused",
+            inline = true,
+        )
+        OwnedNodesRead.Read -> if (empty != null) {
+            Text(
+                text = empty,
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testable("nodes_empty", empty),
+            )
+        }
+    }
+    if (read is OwnedNodesRead.Failed || read is OwnedNodesRead.Refused) {
+        Text(
+            text = localizedString("mobile.manage_nodes_unverified"),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testable("text_nodes_unverified"),
+        )
+    }
+}
+
+/**
+ * The two lines the view model keeps: what went wrong last, and what went right. In both views: Set active is pressed in
+ * the graph too, and its answer belongs beside the press.
+ */
+@Composable
+private fun NodesLines(viewModel: NodeSwitcherViewModel) {
+    val error by viewModel.error.collectAsState()
+    val notice by viewModel.notice.collectAsState()
+    error?.let { msg ->
+        NodesLine(
+            msg,
+            tag = "card_nodes_banner",
+            closeTag = "btn_nodes_banner_close",
+            container = MaterialTheme.colorScheme.errorContainer,
+            ink = MaterialTheme.colorScheme.onErrorContainer,
+            onClose = { viewModel.clearError() },
+        )
+    }
+    notice?.let { msg ->
+        NodesLine(
+            msg,
+            tag = "card_nodes_notice",
+            closeTag = "btn_nodes_notice_close",
+            container = MaterialTheme.colorScheme.tertiaryContainer,
+            ink = MaterialTheme.colorScheme.onTertiaryContainer,
+            onClose = { viewModel.clearNotice() },
+        )
+    }
+}
+
+@Composable
+private fun NodesLine(text: String, tag: String, closeTag: String, container: Color, ink: Color, onClose: () -> Unit) {
+    Surface(
+        color = container,
+        shape = RoundedCornerShape(6.dp),
+        modifier = Modifier.fillMaxWidth().testable(tag, text),
+    ) {
+        Row(
+            modifier = Modifier.padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text = text, fontSize = 12.sp, color = ink, modifier = Modifier.weight(1f))
+            TextButton(onClick = onClose, modifier = Modifier.testableWithHandler(closeTag) { onClose() }) {
+                Text(localizedString("mobile.common_close"))
+            }
+        }
+    }
 }
 
 /**
@@ -126,13 +236,15 @@ fun ManageNodesScreen(
     delegationsViewModel: DelegationsViewModel? = null,
     /** consent:replication peering (node ↔ node) — drives the graph's consent edges. */
     consentObjectsViewModel: ConsentObjectsViewModel? = null,
-    /** Shared API client — powers the live neural background behind the graph. */
-    apiClient: CIRISApiClient? = null,
 ) {
     // graph ⇄ list toggle — defaults to GRAPH (the headline node-mesh view).
     var view by remember { mutableStateOf("graph") }
     val ownedRead by viewModel.ownedNodesRead.collectAsState()
-    val rows by viewModel.profiles.collectAsState()
+    val answer by viewModel.ownedAnswer.collectAsState()
+    val profiles by viewModel.profiles.collectAsState()
+    val listed = !answer?.nodes.isNullOrEmpty()
+    val rows = nodesDrawn(ownedRead, listed, profiles)
+    val state = ownedState(ownedRead, listed, rows)
 
     Scaffold(
         topBar = {
@@ -158,55 +270,115 @@ fun ManageNodesScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .testable("state_nodes_owned", ownedState(ownedRead, rows)),
+                .testable("state_nodes_owned", state),
         ) {
             // ── Graph / List segmented selector ──────────────────────────────
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                ViewTab("Graph", view == "graph", "btn_nodes_view_graph") { view = "graph" }
-                ViewTab("List", view == "list", "btn_nodes_view_list") { view = "list" }
+                ViewTab(localizedString("mobile.manage_nodes_view_graph"), view == "graph", "btn_nodes_view_graph") { view = "graph" }
+                ViewTab(localizedString("mobile.manage_nodes_view_list"), view == "list", "btn_nodes_view_list") { view = "list" }
             }
 
-            if (view == "graph") {
-                val profiles by viewModel.profiles.collectAsState()
-                val activeId by viewModel.activeProfileId.collectAsState()
-                val delegations = if (delegationsViewModel != null) {
-                    delegationsViewModel.delegations.collectAsState().value
-                } else {
-                    emptyList()
+            // Whichever view is open: an answer that lists no node says so, and beside a node added this session it says
+            // what becomes of that one.
+            val empty = when {
+                state != "empty" -> null
+                rows.isNotEmpty() -> localizedString("mobile.manage_nodes_empty_added")
+                view == "graph" -> localizedString("mobile.manage_nodes_empty_graph")
+                else -> localizedString("mobile.manage_nodes_empty")
+            }
+
+            val delegations = if (view == "graph") delegationsViewModel?.answered() else null
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                // What is said stands above the graph and above the list, never at the end of what scrolls: Save to USB is
+                // pressed at the end of the list, Set active on any row, and an answer out of sight reads as none. It scrolls
+                // on its own and takes at most half of the room, so in a small window or in large text it doesn't push the
+                // graph or the list out of reach.
+                val most = maxHeight / 2
+                val said = rememberTestableScrollState(name = "nodes_lines")
+                val banner by viewModel.error.collectAsState()
+                val notice by viewModel.notice.collectAsState()
+                // The outcome of a press stands at its top: a new one brings that back into sight.
+                LaunchedEffect(banner, notice) { said.scrollTo(0) }
+                Column(Modifier.fillMaxSize()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = most)
+                            .verticalScroll(said)
+                            .padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        NodesLines(viewModel)
+                        if (view == "graph") {
+                            OwnedNodesBlock(ownedRead, empty)
+                            // A line that is not there is no "no": this page asks for none of these, so it says which are
+                            // missing.
+                            val unread = localizedString(
+                                if (delegations == null) "mobile.manage_nodes_graph_unread" else "mobile.manage_nodes_graph_unread_consent",
+                            )
+                            Text(
+                                text = unread,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).testable("txt_nodes_links_unread", unread),
+                            )
+                        }
+                    }
+                    if (view == "graph") {
+                        val activeId by viewModel.activeProfileId.collectAsState()
+                        val isSwitching by viewModel.isSwitching.collectAsState()
+                        val consent = if (consentObjectsViewModel != null) {
+                            consentObjectsViewModel.state.collectAsState().value
+                        } else {
+                            ConsentObjectsState()
+                        }
+                        NodeGraphView(
+                            profiles = rows,
+                            activeProfileId = activeId,
+                            ownerKeyId = answer?.owner?.takeIf { ownedRead == OwnedNodesRead.Read },
+                            delegations = delegations,
+                            consent = consent,
+                            switching = isSwitching,
+                            onSwitchNode = { viewModel.switchTo(it) },
+                            onRemoveNode = { viewModel.removeProfile(it.id) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = 8.dp),
+                        )
+                    } else {
+                        NodesListView(
+                            viewModel = viewModel,
+                            ownedNodesRead = ownedRead,
+                            rows = rows,
+                            empty = empty,
+                            onClaimNode = onClaimNode,
+                            onVerifyAgent = onVerifyAgent,
+                            onAddFederationId = onAddFederationId,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
-                val consent = if (consentObjectsViewModel != null) {
-                    consentObjectsViewModel.state.collectAsState().value
-                } else {
-                    ConsentObjectsState()
-                }
-                NodeGraphView(
-                    profiles = profiles,
-                    activeProfileId = activeId,
-                    delegations = delegations,
-                    consent = consent,
-                    apiClient = apiClient,
-                    onSwitchNode = { viewModel.switchTo(it) },
-                    onRemoveNode = { viewModel.removeProfile(it.id) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(bottom = 16.dp),
-                )
-            } else {
-                NodesListView(
-                    viewModel = viewModel,
-                    onClaimNode = onClaimNode,
-                    onVerifyAgent = onVerifyAgent,
-                    onAddFederationId = onAddFederationId,
-                    modifier = Modifier.weight(1f),
-                )
             }
         }
     }
+}
+
+/**
+ * What the read of the delegations answered (AI assistants the person handed a duty to), or null while it has not: that read
+ * belongs to its own page, and this one only draws what is known of it.
+ */
+@Composable
+private fun DelegationsViewModel.answered(): List<DelegationDto>? {
+    val answer by this.delegations.collectAsState()
+    val asked by this.loaded.collectAsState()
+    val reading by this.loading.collectAsState()
+    val failure by this.listError.collectAsState()
+    return answer.takeIf { asked && !reading && failure == null }
 }
 
 /** One segmented selector button. Selected = filled-tonal, unselected = outlined. */
@@ -220,14 +392,14 @@ private fun RowScope.ViewTab(
     if (selected) {
         FilledTonalButton(
             onClick = onClick,
-            modifier = Modifier.weight(1f).testableClickable(testTag) { onClick() },
+            modifier = Modifier.weight(1f).testableWithHandler(testTag) { onClick() },
         ) {
             Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
     } else {
         OutlinedButton(
             onClick = onClick,
-            modifier = Modifier.weight(1f).testableClickable(testTag) { onClick() },
+            modifier = Modifier.weight(1f).testableWithHandler(testTag) { onClick() },
         ) {
             Text(label, fontSize = 12.sp)
         }
@@ -237,21 +409,21 @@ private fun RowScope.ViewTab(
 /**
  * The LIST half of the toggle — the original Manage Nodes CRUD surface, intact.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NodesListView(
     viewModel: NodeSwitcherViewModel,
+    ownedNodesRead: OwnedNodesRead?,
+    rows: List<NodeProfile>,
+    empty: String?,
     onClaimNode: () -> Unit,
     onVerifyAgent: () -> Unit = {},
     onAddFederationId: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val profiles by viewModel.profiles.collectAsState()
     val activeId by viewModel.activeProfileId.collectAsState()
     val isSwitching by viewModel.isSwitching.collectAsState()
-    val error by viewModel.error.collectAsState()
-    val notice by viewModel.notice.collectAsState()
     val bootstrap by viewModel.bootstrap.collectAsState()
-    val ownedNodesRead by viewModel.ownedNodesRead.collectAsState()
 
     // USB node-list save/restore folder pickers (private/offline sneakernet).
     var showSaveUsbPicker by remember { mutableStateOf(false) }
@@ -282,93 +454,17 @@ private fun NodesListView(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        error?.let { msg ->
-                Surface(
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.fillMaxWidth().testable("card_nodes_banner", msg),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = msg,
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(
-                            onClick = { viewModel.clearError() },
-                            modifier = Modifier.testableWithHandler("btn_nodes_banner_close") { viewModel.clearError() },
-                        ) {
-                            Text(localizedString("mobile.common_close"))
-                        }
-                    }
-                }
-            }
-
-        notice?.let { msg ->
-            Surface(
-                color = MaterialTheme.colorScheme.tertiaryContainer,
-                shape = RoundedCornerShape(6.dp),
-                modifier = Modifier.fillMaxWidth().testable("card_nodes_notice", msg),
-            ) {
-                Row(
-                    modifier = Modifier.padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = msg,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(
-                        onClick = { viewModel.clearNotice() },
-                        modifier = Modifier.testableWithHandler("btn_nodes_notice_close") { viewModel.clearNotice() },
-                    ) {
-                        Text(localizedString("mobile.common_close"))
-                    }
-                }
-            }
-        }
-
             // ── Node list ────────────────────────────────────────────────────
             // CSD-035 §2.2: loading, empty, a read list and an UNVERIFIED list
             // (the owned-nodes read failed; the rows are the local fallback)
             // are four different screens, never one.
-            val body = nodesListBody(ownedNodesRead, profiles)
-            if (body == NodesListBody.LOADING) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp).testable("nodes_loading"))
-            }
-            (ownedNodesRead as? OwnedNodesRead.Failed)?.let { failed ->
-                ReadFailureBlock(
-                    failure = failed.failure,
-                    tagPrefix = "nodes",
-                    refusedTag = "state_nodes_owned__refused",
-                    notOnThisNode = localizedString("mobile.manage_nodes_owned_not_on_this_node"),
-                    inline = true,
-                )
-                Text(
-                    text = localizedString("mobile.manage_nodes_unverified"),
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("text_nodes_unverified"),
-                )
-            }
-            if (body == NodesListBody.EMPTY) {
-                Text(
-                    text = localizedString("mobile.manage_nodes_empty"),
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("nodes_empty"),
-                )
-            } else if (body != NodesListBody.LOADING) Column(
+            OwnedNodesBlock(ownedNodesRead, empty)
+            val body = nodesListBody(ownedNodesRead, rows)
+            if (body == NodesListBody.LIST || body == NodesListBody.LIST_UNVERIFIED) Column(
                 modifier = Modifier.fillMaxWidth().testable("nodes_list", body.name.lowercase()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                profiles.forEach { profile ->
+                rows.forEach { profile ->
                     NodeRow(
                         profile = profile,
                         isActive = profile.id == activeId,
@@ -394,10 +490,11 @@ private fun NodesListView(
             Spacer(Modifier.height(4.dp))
 
             // ── Add actions ──────────────────────────────────────────────────
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val toggleByCode = {
                     showAddByCode = !showAddByCode
                     showAddByUrl = false
+                    codeUrlOverride = ""
                     viewModel.clearBootstrap()
                 }
                 val toggleByUrl = {
@@ -435,16 +532,26 @@ private fun NodesListView(
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 13.sp,
                         )
-                        rememberTextInputDriver("input_add_node_code", codeInput) { codeInput = it }
+                        // An answer belongs to the code it was asked for: another code lets it go, and the address
+                        // that was typed for the first one with it.
+                        val editCode = { typed: String ->
+                            if (typed != codeInput) {
+                                codeUrlOverride = ""
+                                viewModel.clearBootstrap()
+                            }
+                            codeInput = typed
+                        }
+                        rememberTextInputDriver("input_add_node_code", codeInput, onValueChange = editCode)
                         OutlinedTextField(
                             value = codeInput,
-                            onValueChange = { codeInput = it },
+                            onValueChange = editCode,
                             label = { Text(localizedString("mobile.manage_nodes_node_code")) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth().testable("input_add_node_code"),
                         )
-                        // Shown when the code carries no transport hint.
-                        if (bootstrap.phase == BootstrapPhase.NEED_URL) {
+                        // Shown when the code carries no transport hint, and sent only while it is.
+                        val asksAddress = bootstrap.phase == BootstrapPhase.NEED_URL
+                        if (asksAddress) {
                             rememberTextInputDriver("input_add_node_code_url", codeUrlOverride) { codeUrlOverride = it }
                             OutlinedTextField(
                                 value = codeUrlOverride,
@@ -454,38 +561,54 @@ private fun NodesListView(
                                 modifier = Modifier.fillMaxWidth().testable("input_add_node_code_url"),
                             )
                         }
-                        bootstrap.error?.let {
-                            Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                        bootstrap.pinProblem?.let { problem ->
+                            val why = localizedString(problem.messageKey, "address", bootstrap.pinAddress.orEmpty())
+                            Text(
+                                why,
+                                color = MaterialTheme.colorScheme.error,
+                                fontSize = 12.sp,
+                                modifier = if (problem == PinProblem.NO_ANSWER) {
+                                    Modifier.testable("state_nodes_pin__error", why)
+                                } else {
+                                    Modifier.testable("state_nodes_pin__refused", why)
+                                },
+                            )
                         }
                         bootstrap.pinnedProfile?.let { pinned ->
+                            val done = localizedString("mobile.manage_nodes_pinned_ok") + " ${pinned.shownName()}"
                             Text(
-                                localizedString("mobile.manage_nodes_pinned_ok") + " ${pinned.shownName()}",
+                                done,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontSize = 12.sp,
+                                modifier = Modifier.testable("state_nodes_pin__populated", done),
                             )
                         }
                         val connect = {
                             viewModel.connectByNodeCode(
                                 code = codeInput.trim(),
-                                overrideUrl = codeUrlOverride.trim().takeIf { it.isNotBlank() },
+                                overrideUrl = codeUrlOverride.trim().takeIf { asksAddress && it.isNotBlank() },
                             )
                         }
-                        Button(
-                            onClick = connect,
-                            enabled = codeInput.isNotBlank() && !bootstrap.inProgress,
-                            modifier = Modifier.testableWithHandler(
-                                "btn_add_node_code_connect",
-                                enabled = codeInput.isNotBlank() && !bootstrap.inProgress,
-                            ) { connect() },
-                        ) {
-                            if (bootstrap.inProgress) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp,
-                                )
-                            } else {
+                        // While a pin is out its loading stands where the button was, so the one reason the button
+                        // carries is true whenever it is drawn.
+                        if (bootstrap.inProgress) {
+                            StateBlock(ListState.Loading, tag = "state_nodes_pin__loading", inline = true)
+                        } else {
+                            Button(
+                                onClick = connect,
+                                enabled = codeInput.isNotBlank(),
+                                modifier = Modifier.testableWithHandler(
+                                    "btn_add_node_code_connect",
+                                    enabled = codeInput.isNotBlank(),
+                                ) { connect() },
+                            ) {
                                 Text(localizedString("mobile.manage_nodes_connect_pin"))
                             }
+                            OffReason(
+                                "btn_add_node_code_connect",
+                                off = codeInput.isBlank(),
+                                reason = localizedString("mobile.common_required"),
+                            )
                         }
                     }
                 }
@@ -537,6 +660,11 @@ private fun NodesListView(
                         ) {
                             Text(localizedString("mobile.manage_nodes_save"))
                         }
+                        OffReason(
+                            "btn_add_node_url_save",
+                            off = urlInput.isBlank(),
+                            reason = localizedString("mobile.common_required"),
+                        )
                     }
                 }
             }
@@ -576,9 +704,9 @@ private fun NodesListView(
             // route to the GUIDED AddFederationIdScreen (name → announce decision →
             // confirm) instead of a bare one-tap mint. Shown ONLY when the logged-in
             // owner has no fed-ID (ownerHasFedId == false); hidden once they have one
-            // (true) or when it can't be determined (null — fail-closed).
+            // (true) or when it can't be determined (null, or the read is out again — fail-closed).
             val ownerHasFedId by viewModel.ownerHasFedId.collectAsState()
-            if (ownerHasFedId == false) {
+            if (ownedNodesRead == OwnedNodesRead.Read && ownerHasFedId == false) {
                 OutlinedButton(
                     onClick = onAddFederationId,
                     modifier = Modifier.fillMaxWidth().testableClickable("btn_add_federation_id") { onAddFederationId() },
@@ -647,6 +775,7 @@ private fun NodesListView(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NodeRow(
     profile: NodeProfile,
@@ -700,12 +829,13 @@ private fun NodeRow(
             Text(profile.baseUrl, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             // key_id + pinned/auth status line.
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 profile.pinnedKeyId?.let {
                     Text(
-                        text = "key_id: ${it.take(20)}…",
+                        text = localizedString("mobile.accord_ceremony_key_id_label") + ": ${it.take(20)}…",
                         fontSize = 10.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.CenterVertically),
                     )
                 }
                 StatusChip(
@@ -720,8 +850,8 @@ private fun NodeRow(
                 )
             }
 
-            // Action row.
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Action row. It wraps, as the line above it: on a phone the last button had no room left to be seen.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (isEditing) {
                     Button(onClick = onSaveEdit, modifier = Modifier.testableWithHandler("btn_node_save_${profile.id}") { onSaveEdit() }) {
                         Text(localizedString("mobile.manage_nodes_save"))
@@ -760,6 +890,7 @@ private fun NodeRow(
                     }
                 }
             }
+            OffReason("btn_node_switch_${profile.id}", off = isSwitching && !isActive && !isEditing)
         }
     }
 }

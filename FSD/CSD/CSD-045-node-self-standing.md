@@ -360,6 +360,12 @@ node serves **none** of this card's routes.
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
   open_while: 'ConfirmSheet\('
+- id: idle-drawn-as-loading
+  card: 'before the standings are asked for, the card is in its own idle state; loading is only while a read is in flight (CSD/5 L3)'
+  code: 'loading starts true, so the card draws its progress bar from the first frame'
+  issue: 'CIRISClient#713'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
+  open_while: 'var loading by remember \{ mutableStateOf\(true\) \}'
 - id: refresh-keeps-old-answer
   card: 'a re-read drops the old answer first and draws loading until the node answers (CSD/5 L3); Re-read is disabled with a reason while it runs'
   code: 'reloadStandings keeps the previous outcome on screen under the new read, and the progress bar is drawn only on the first read, so a disabled Re-read draws no reason'
@@ -446,7 +452,7 @@ than CIRISServer#345 (404 with no id → `not_on_this_node`),
 and a node that reads no owner delegation (`text_self_no_owner_delegation`, the
 act unsendable).
 
-**The CSD/5 model (§2.1).** `check_csd5.py` reaches 6,937 states and finds no law
+**The CSD/5 model (§2.1).** `check_csd5.py` reaches 8,937 states and finds no law
 broken. Read from source, not observed on a node: every `where:` clause and the
 0.6 404. What it does not tie: the wording, the sheet staying open while the node
 answers, and three differences the card records as code gaps.

@@ -34,8 +34,7 @@ steward request. This client is stricter than the constitutional floor here by E
 text lets a person with no age row own a node, and this client does not let first run finish without
 an answer. A person who arrives with no age row some other way (an identity made before the
 question was asked, another client) is prompted to declare where an adult is asked for
-(CIRISClient#418), and is never shown the refusal. A device that is added to a CIRIS ID asks no
-age: the answer is the person's and is on record with that ID, and it is read there (§2.5).
+(CIRISClient#418), and is never shown the refusal.
 
 ## 2. Surface (what)
 
@@ -199,6 +198,12 @@ Tests: `SetupPreviousNameTest`, `NameBeforeLineTest`.
 `packaging/check_csd_code_gaps.py`. Closing one means deleting its entry in the same commit.
 
 ```yaml csd:code_gaps
+- id: joined-id-age-row-not-read
+  card: 'a device joined to a CIRIS ID is covered by that ID''s age row (the row is about the person): where the row places them in a minor band, this device''s node is not bound to them, and the wizard says so'
+  code: 'the add-a-device path asks no age and reads none: the band of the joined ID is not read before or after the join, and nothing is drawn for it'
+  issue: 'CIRISClient#684'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
+  open_until: 'joinedAgeBand'
 - id: held-signin-lapse
   card: 'the model holds no clock: a held sign-in stays held until Apply'
   code: 'Apply does not start on a held sign-in with under five minutes of its thirty left (the node forgets it then); it returns to step 1, lets the sign-in go and says "sign in again" (`HOLD_APPLY_MARGIN_MS`)'
@@ -223,6 +228,12 @@ Tests: `SetupPreviousNameTest`, `NameBeforeLineTest`.
   issue: 'CIRISClient#615'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/AgentStep.kt
   open_while: '"openai", "anthropic", "google", "openrouter"'
+- id: on-device-test-sends-nothing
+  card: 'Test asks the agent to check the provider (`test`, POST /v1/setup/validate-llm) for every provider that can be tested, the model on this device included, and the answer may be a failure'
+  code: 'for the model on this device the app answers the test itself: no request is sent and the line always reads that it works (`validateLlmConfiguration`: there is no remote endpoint to check)'
+  issue: 'CIRISClient#724'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
+  open_while: 'no remote endpoint to validate'
 # The two below moved here from CSD-148 (retired) with the privacy step.
 - id: phone-networks-not-drawn
   card: 'on a phone, Wi-Fi and mobile data are separate choices under "Hide when I''m active", and "Always hide" is one setting for both'
@@ -585,7 +596,7 @@ acts:
   - {id: agent_next_missing, present: "mode = agent and step = agent and not agent_ready", effect: []}
   # The check Next asked said `valid`: the step goes on by itself. Not a control.
   - {id: agent_go_on, present: "mode = agent and step = agent and next_asked and agent_ready and needs_check and checked", effect: [{set: {step: review}}, {drop: [disclosure, adapters, test, device]}]}
-  # Test is drawn for every answer that names one provider, the model on this device included.
+  # Test is drawn for every answer that names one provider, the model on this device included (gap `on-device-test-sends-nothing`).
   # Listed after Next on purpose: a person presses Next, and the planner takes the first of two equally short paths, so the
   # with-AI first run goes Next -> the check -> `agent_go_on` and never presses Test (CIRISAgent run 50953197024).
   - id: agent_test
@@ -609,7 +620,7 @@ destinations check passes with no entry for any of them in `other_ends`.
 | the with-AI pass never handed a minor to the chain (CSD-082's steward Next left the wizard) | **gone with the path.** Since 2026-12-11 a person who answers Under 18 is refused on step 1 on both builds (§2.5): there is no steward request and nothing is handed to CSD-147. That state is the wizard's own, reached with and without Your agent, and left by answering again |
 | Finish could hand over an unanswered age (CSD-083's Finish did not require it) | **impossible by construction.** Age is a missing answer of step 1 (`need_age`), and Next does not leave the step while anything is missing; Apply also refuses and returns to the step with the gap (`SetupViewModel.apply`) |
 | Continue was offered while writes were still pending on an agent build | **impossible by construction**, in CSD-147: Open is drawn only once every listed item has settled (`finished`), and nothing leaves while an item is in flight or can start (`running`). The model then found the opposite defect, a dead end: after the assistant's setup failed, the base link waited for it forever with nothing to press. **Fixed in the code** (`SetupApplyRunner`: the item leaves the list, as it does when there is nothing to approve) and modelled as `drop_anchor`; `SetupWizardTest.aBaseLinkThatCanNoLongerBeApprovedLeavesTheListAndApplyFinishes` covers it |
-| `not_served` was declared on the age, the grant and the capture and never set | **impossible by construction.** A bare 404 is a defect of the node, never a state of the model (`CSD5.md` §5.1), so CSD-147 has no `not_served` outcome, and the code draws one as a refusal like any other, with a retry |
+| `not_served` was declared on the age, the grant and the capture and never set | **impossible by construction.** A bare 404 is a defect of the node, never a state of the model (`CSD5.md` §5.1), so CSD-147 has no `not_served` outcome; the code's "not on this node yet" line is a declared gap on each (`age-not-served`, `grant-not-served`, `capture-not-served`) |
 | name, username and password were not modelled | **fixed in this model.** `name`, `username`, `password` and `confirm` are text locals, each a missing answer of step 1 in the screen's order, and each a Field the runner types into |
 
 ### 2.3 Where the model is coarser than the screen
@@ -653,9 +664,8 @@ destinations check passes with no entry for any of them in `other_ends`.
   local, so the model lets go of the answer the device does not offer (`provider`'s `lives_while`)
   in place of not offering it. On a phone a server the person runs is still reachable, as a chip
   under "Another provider" with its address and model; the model does not follow the chips.
-* Test and Next ask the agent about the model on this device as about any provider, and draw what it
-  answers. Agent 3.1.1 answers `valid` without a call of its own, because there is no endpoint to
-  check (`llm_validation.py`); a no, and no answer, are drawn like any other.
+* Test for the model on this device sends nothing and always reads that it works (gap
+  `on-device-test-sends-nothing`); the model asks `test` for it as for any provider.
 * **The check Next runs** (CIRISClient#600). The model holds what the answer says (`test.kind`:
   `valid`, or `refused` keyed on the answer's `reason`) and not the reason itself: each of the six
   reasons is the same state, `agent_check_refused`, drawing its own line (`mobile.setup_agent_check_<reason>`),
@@ -747,22 +757,6 @@ here, with and without Your agent (the with-AI setup is where a person becomes a
 and this refusal covers it); at Apply (CSD-147, which does not start); and at claim by code
 (CSD-085). The third answer, "Prefer not to say", is removed by the same day's ruling: it wrote no
 row, and CIRISConstitution reads its removal as consistent with the text.
-
-**A device added to a CIRIS ID** (CIRISClient#684). The row is about the person, so it holds on this
-device too, and it is read, not asked again (`GET /v1/self/age`, which answers only the person's own
-session). Two checks stand on it:
-
-* the person's other device reads it before it sends the approval, and under 18 sends none and says
-  why (CSD-094): this device is not bound;
-* an older app on that device approves all the same, so this device reads the band as soon as it has
-  the person's session. Under 18, Apply keeps no session, writes nothing more and sets up no AI
-  assistant, and says that the person responsible for a device has to be an adult and that this one
-  is to be removed in My devices on the other (CSD-147 §2.2).
-
-No age on record, and a read that got no answer, say nothing against the person (CC 3.2: an owner
-with no band on record counts). A device that gets no session at the join cannot ask, so there the
-first check is the only one. The server holds no such rule itself: 0.7.8 reads no age at the join
-or at the claim.
 
 **What the refusal is.** `ownership_result = adult_required`, set by the app as the answer is given
 (`refuse_minor`), with nothing asked of the node. While it stands the sign-in, the held browser

@@ -239,37 +239,16 @@ class ApproveDeviceViewModel(
         _state.value = _state.value.copy(confirming = null)
     }
 
-    /**
-     * Send the confirm the sheet asked for. The list is read again after every answer.
-     *
-     * The confirm signs this person as the new device's owner, so their own age on record is read first, as the claim by
-     * code reads it (CC 3.2, CIRISClient#684): under 18, nothing is sent and the card says why.
-     */
+    /** Send the confirm the sheet asked for. The list is read again after every answer. */
     fun confirm() {
         val c = _state.value.confirming ?: return
         if (_state.value.working != null) return
         val link = c.row.link
         _state.value = _state.value.copy(confirming = null, working = link, refusal = null, outcome = null)
-        viewModelScope.launch {
-            if (recordedAsMinor()) {
-                // Not in the log: it is the person's own answer.
-                _state.value = _state.value.copy(working = null, refusal = DeviceRequestRefusal(ADULT_REQUIRED, null, 0))
-                return@launch
-            }
-            decide(link, "confirm") {
-                api.confirm(link)
-                DeviceRequestOutcome.Confirmed(link)
-            }
+        decide(link, "confirm") {
+            api.confirm(link)
+            DeviceRequestOutcome.Confirmed(link)
         }
-    }
-
-    /** Only an age under 18 on record says no: none on record, or a read without an answer, says nothing against the person. */
-    private suspend fun recordedAsMinor(): Boolean = try {
-        api.ageOnRecord()?.let { claimAgeGate(it) } == ClaimAgeGate.ADULT_REQUIRED
-    } catch (e: kotlinx.coroutines.CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        false
     }
 
     /** Deny the code on [row]. One step, no sheet: it writes nothing about the device (CC 4.5.13). */
@@ -321,10 +300,5 @@ class ApproveDeviceViewModel(
 
     fun clearOutcome() {
         _state.value = _state.value.copy(outcome = null, refusal = null)
-    }
-
-    companion object {
-        /** The app's own no to a confirm: the age on record is under 18. It names its sentence, as a node's id does. */
-        const val ADULT_REQUIRED = "mobile.approve_device_adult_required"
     }
 }

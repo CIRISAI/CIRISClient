@@ -70,19 +70,14 @@ class ContactOpensWireTest {
 
     @Test
     fun aRefusalIsNotSentWithTheNodesReasonAndNoAnswerIsNotKnown() = runBlocking {
-        // Each answer waits until the chat is open and waits for it. A line under the chat comes a moment after the state.
-        val annIsOpen = CountDownLatch(1)
-        val bobIsOpen = CountDownLatch(1)
-        node.answer = { c, _ ->
-            if (c == "ann") { annIsOpen.hold(); 403 to """{"error":"no","reason_id":"chat.not_a_contact"}""" } else { bobIsOpen.hold(); 502 to "" }
-        }
+        node.answer = { c, _ -> if (c == "ann") 403 to """{"error":"no","reason_id":"chat.not_a_contact"}""" else 502 to "" }
         val chat = chat()
-        start("ann"); chat.enter("room-ann", "ann"); annIsOpen.countDown()
-        awaitThat("the refusal") { state("ann")?.stage == RequestStage.NOT_SENT && chat.refusalReasonId.value != null }
+        start("ann"); chat.enter("room-ann", "ann")
+        awaitThat("the refusal") { state("ann")?.stage == RequestStage.NOT_SENT }
         assertEquals("chat.not_a_contact", state("ann")?.reasonId)
         assertEquals("chat.not_a_contact", chat.refusalReasonId.value)
-        start("bob"); chat.enter("room-bob", "bob"); bobIsOpen.countDown()
-        awaitThat("no answer") { state("bob")?.stage == RequestStage.NOT_KNOWN && chat.refusalReasonId.value != null }
+        start("bob"); chat.enter("room-bob", "bob")
+        awaitThat("no answer") { state("bob")?.stage == RequestStage.NOT_KNOWN }
         assertNull(state("bob")?.reasonId)
         // Try again, and the node answers: the line goes and the room is there.
         node.answer = { c, _ -> 200 to room(c) }

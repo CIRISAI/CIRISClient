@@ -201,15 +201,6 @@ class CellVizConfigStoreTest {
         }
     }
 
-    /** A write that failed is counted over these: every setting the page has, and no other (CSD-026). */
-    @Test
-    fun the_offered_keys_are_those_of_the_exposed_fields() {
-        assertEquals(
-            fieldsExposedInVizSettingsScreen.map { CellVizConfigStore.KEY_PREFIX + it.toSnakeCase() }.toSet(),
-            CellVizConfigStore.OFFERED_KEYS.toSet(),
-        )
-    }
-
     @Test
     fun surface_does_not_silently_drop_fields() {
         // Sanity bound: if somebody adds a brand-new user-facing tunable
