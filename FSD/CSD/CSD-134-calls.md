@@ -1366,10 +1366,11 @@ the node means by it, as the server's session read it from the code on 2026-12-2
 reach and a link to none of them, once that has lasted 5,000 ms (`STRANDED_AFTER_MS`).
 Once per spell. It has nothing to do with the room's keys: `epoch` and `reason` were an
 older edge's members, the node sends neither, and this client reads past them
-(`CallStrandedTest`, and the older shape in `call_frames_v1.json`). Nothing on the socket
-takes it back. Inside edge the spell ends when a leg comes up, and what a client is told
-then is the ordinary `leg_up`: edge confirmed that a `leg_up` always follows the end of a
-spell, and plans no event of its own for it.
+(`CallStrandedTest`, and the older shape in `call_frames_v1.json`). Up to 0.7.6 nothing
+on the socket takes it back; since 0.7.7 `stranded_over` does (below). Inside edge the
+spell ends when a leg comes up, and what a client is told then is the ordinary `leg_up`:
+edge confirmed that a `leg_up` always follows the end of a spell, and plans no event of
+its own for it.
 
 | What the socket says | What the screen shows |
 |---|---|
@@ -1378,7 +1379,7 @@ spell, and plans no event of its own for it.
 | then `call_started`, and still no link | The line and Rejoin appear, at once: this client waits no time of its own |
 | `stranded` while a link is up | Nothing, and it is not kept. By the node's rule a link that comes up ends the spell, so a `stranded` read while one is up is already over |
 | `leg_up` or `leg_path_changed` for someone else's node | The line and Rejoin go, and a kept `stranded` is forgotten |
-| `stranded_over` | The same. **0.7.7: pending (CIRISServer)**; read today, so that node needs no new client |
+| `stranded_over` | The same. A node sends it since 0.7.7, with the `leg_up` that ends the spell |
 | someone's sound or picture arrives | The same: their media reaching this device is this device reaching them |
 | the last other person leaves (`attendee_left` with any word but `lost`) | The same: the node's meaning is "has attendees to reach", and with nobody else in the call there is nobody to reach. Someone joining later does not bring the line back; the node says `stranded` again after five seconds if it is so |
 
@@ -1393,7 +1394,8 @@ adds no wait of its own. In a join that takes more than five seconds to be let i
 device that opened the call has someone to reach and no link from its own `stranded` until
 the leg comes up: about 1.4 s by the times of the call below. The device that joined keeps
 its `stranded` while it waits, and draws it only if `call_started` is read before the first
-`leg_up`, for as long as that lasts. Either way the line goes when the link comes up.
+`leg_up`, for as long as that lasts; a node since 0.7.7 sends it none before it has been
+let in (below). Either way the line goes when the link comes up.
 
 **What it was, and the call that showed it.** Until CIRISClient#633 the line was drawn at
 every `stranded`, said the call had lost track of the room's keys, and nothing took it
@@ -1406,15 +1408,15 @@ live-call bar is not drawn for it). Why that join took 6.8 s is open with CIRISS
 CIRISEdge. With a join let in as usual (both legs up 2.6 s after the join) a v0.7.6 node
 sends no `stranded` at all (the server's `call_rejoin` run of 2026-12-22, two nodes).
 
-**Pending, and whose.** Three things would make a `stranded` rarer or shorter. None is in
-a release yet, and this client's rule does not wait for them.
+**What makes a `stranded` rarer or shorter.** Three things. The first two are in server
+0.7.7 (`src/call_routes.rs:670-731`), the third is in no release yet, and this client's
+rule waits for none of them.
 
-* `stranded_over`, sent when a leg comes up after a `stranded` was put: **0.7.7: pending
-  (CIRISServer)**.
-* The node holding a `stranded` that falls due before it has been let in, and sending it
-  only if the call is let in and still has no leg 5 s later: **0.7.7: pending
-  (CIRISServer)**. With such a node its rule and this client's agree; with an older one
-  this client's rule covers it alone.
+* `stranded_over`, sent when a leg comes up after a `stranded` was put: since 0.7.7.
+* The node holding a `stranded` that falls due before it has been let in, or less than
+  5 s after, and sending it only if it still has no leg 5 s after it was let in: since
+  0.7.7. With such a node its rule and this client's agree; with an older one this
+  client's rule covers it alone.
 * The clock's start. Edge's five seconds run from the first tick the node has other
   attendees and no link, whether or not it holds the call's group yet, so a join let in
   after 5 s raises `stranded` with nothing wrong. Edge plans to start the clock only once
