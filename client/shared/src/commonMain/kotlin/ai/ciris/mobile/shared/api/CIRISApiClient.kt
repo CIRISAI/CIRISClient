@@ -61,6 +61,7 @@ import ai.ciris.mobile.shared.models.federation.NodeCodeAddRequest
 import ai.ciris.mobile.shared.models.federation.NodeCodeAddResponse
 import ai.ciris.mobile.shared.models.federation.NodeCodeShareResponse
 import ai.ciris.mobile.shared.models.federation.PeerAppearance
+import ai.ciris.mobile.shared.models.federation.PeerTrustAnswer
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
 import ai.ciris.mobile.shared.models.federation.PeeringRequest
 import ai.ciris.mobile.shared.models.federation.PeeringResponse
@@ -1889,11 +1890,14 @@ class CIRISApiClient internal constructor(
      * Hits ``PUT /v1/federation/peers/{keyId}/trust`` on the LOCAL NODE (:4243) — served natively since ciris-server 0.5.115 (CIRISServer#261/#920)
      * (owner-gated like /v1/config writes; sideband persists as signed
      * config:v1 CEG rows, so it replicates like all config).
+     *
+     * A 200 can say that the word was not kept: `block.label_kept: false`, for a person's id (server 0.7.8). It says no
+     * only where it is sent.
      */
     suspend fun setFederationPeerTrust(
         keyId: String,
         trust: PeerTrustState,
-    ): LocalPeerState {
+    ): PeerTrustAnswer {
         val method = "setFederationPeerTrust"
         logInfo(method, "PUT $LOCAL_NODE_URL/v1/federation/peers/$keyId/trust → ${trust.wire}")
         val client = federationHttpClient()
@@ -1912,7 +1916,12 @@ class CIRISApiClient internal constructor(
                 // body survive — a flattened message renders as a generic failure.
                 throw NodeRefusal.fromBody(response.status.value, response.bodyAsText())
             }
-            decodeFederationEnvelope(response.bodyAsText(), LocalPeerState.serializer())
+            val body = response.bodyAsText()
+            val block = (jsonConfig.parseToJsonElement(body) as? JsonObject)?.get("block") as? JsonObject
+            PeerTrustAnswer(
+                peer = decodeFederationEnvelope(body, LocalPeerState.serializer()),
+                labelKept = (block?.get("label_kept") as? JsonPrimitive)?.booleanOrNull != false,
+            )
         } catch (e: Exception) {
             logException(method, e, "keyId=$keyId, trust=${trust.wire}")
             throw e
