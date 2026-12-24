@@ -437,13 +437,13 @@ class MainActivity : ComponentActivity() {
             // Check if we have a cached account first
             val cachedAccount = GoogleSignIn.getLastSignedInAccount(this@MainActivity)
             if (cachedAccount != null) {
-                Log.i(TAG, "Found cached account: ${cachedAccount.email}")
+                Log.i(TAG, "Found a cached account")
             }
 
             // Attempt silent sign-in to get fresh token
             googleSignInClient.silentSignIn()
                 .addOnSuccessListener { account ->
-                    Log.i(TAG, "Silent Sign-In successful: ${account.email}")
+                    Log.i(TAG, "Silent Sign-In successful")
                     val token = account.idToken
                     if (token != null) {
                         onResult(NativeSignInResult.Success(
@@ -484,7 +484,7 @@ class MainActivity : ComponentActivity() {
                 val task = GoogleSignIn.getSignedInAccountFromIntent(data)
                 val account = task.getResult(ApiException::class.java)
 
-                Log.i(TAG, "Google Sign-In successful: ${account.email}")
+                Log.i(TAG, "Google Sign-In successful")
 
                 val result = NativeSignInResult.Success(
                     idToken = account.idToken ?: "",

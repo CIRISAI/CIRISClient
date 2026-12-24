@@ -131,7 +131,7 @@ class UsersViewModel(
      */
     fun updateFilter(newFilter: UsersFilter) {
         val method = "updateFilter"
-        logInfo(method, "Filter changed: search=${newFilter.search}, authType=${newFilter.authType}, " +
+        logInfo(method, "Filter changed: search=${newFilter.search.length} characters, authType=${newFilter.authType}, " +
                 "apiRole=${newFilter.apiRole}, waRole=${newFilter.waRole}, isActive=${newFilter.isActive}")
         _state.update { it.copy(filter = newFilter) }
         fetchUsers(page = 1)
@@ -156,7 +156,7 @@ class UsersViewModel(
      */
     fun updateSearch(query: String) {
         val method = "updateSearch"
-        logDebug(method, "Search: $query")
+        logDebug(method, "Search: ${query.length} characters")
         _state.update { it.copy(query = query) }
         fetchUsers(page = 1)
     }
@@ -207,7 +207,7 @@ class UsersViewModel(
         detailJob = viewModelScope.launch {
             try {
                 val user = apiClient.getUser(userId)
-                logInfo(method, "Loaded user details: id=${user.userId}, username=${user.username}")
+                logInfo(method, "Loaded user details: id=${user.userId}")
                 _state.update { it.copy(selectedUser = user) }
             } catch (e: CancellationException) {
                 throw e
@@ -246,7 +246,7 @@ class UsersViewModel(
         val pagination = _state.value.pagination
         listJob = viewModelScope.launch {
             logDebug(method, "Fetching users: page=${pagination.page}, " +
-                    "search=${filter.search}, authType=${filter.authType}, apiRole=${filter.apiRole}")
+                    "search=${filter.search.length} characters, authType=${filter.authType}, apiRole=${filter.apiRole}")
 
             try {
                 val response = apiClient.listUsers(

@@ -3063,11 +3063,11 @@ private fun CIRISAppSession(
                             adaptersViewModel.submitWizardStep(stepData)
                         },
                         onSelectDiscoveredItem = { item ->
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Selected discovered item: ${item.label}")
+                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Selected a discovered item")
                             adaptersViewModel.selectDiscoveredItem(item)
                         },
                         onSubmitManualUrl = { url ->
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Submitting manual URL: $url")
+                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Submitting a typed address")
                             adaptersViewModel.submitManualUrl(url)
                         },
                         onRetryDiscovery = {
@@ -4171,7 +4171,7 @@ private fun CIRISAppSession(
                         telemetryViewModel.testDestination(id)
                     },
                     onSaveDestination = { dest ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Saving destination: ${dest.name}")
+                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Saving a destination")
                         telemetryViewModel.saveDestination(dest)
                     },
                     onClearWriteOutcome = { telemetryViewModel.clearWriteOutcome() },
@@ -4305,7 +4305,7 @@ private fun CIRISAppSession(
                         auditViewModel.loadMore()
                     },
                     onFilterChange = { filter ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Audit] Filter changed: $filter")
+                        PlatformLogger.i("CIRISApp", "[Screen.Audit] Filter changed")
                         auditViewModel.updateFilter(filter)
                     }
                 )
@@ -4352,7 +4352,7 @@ private fun CIRISAppSession(
                         logsViewModel.updateFilter(filter)
                     },
                     onSearchChange = { query ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Logs] Search changed: $query")
+                        PlatformLogger.i("CIRISApp", "[Screen.Logs] Search changed (${query.length} characters)")
                         logsViewModel.updateSearch(query)
                     },
                     onToggleAutoScroll = {
@@ -4534,7 +4534,7 @@ private fun CIRISAppSession(
                     selectedCategory = configSelectedCategory,
                     expandedSections = configExpandedSections,
                     onSearchQueryChange = { query ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Config] Search changed: $query")
+                        PlatformLogger.i("CIRISApp", "[Screen.Config] Search changed (${query.length} characters)")
                         configViewModel.updateSearchQuery(query)
                     },
                     onCategorySelect = { category ->
@@ -4839,7 +4839,7 @@ private fun CIRISAppSession(
                     },
                     onQueryChange = { usersViewModel.editSearch(it) },
                     onSearch = { query ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Users] Search: $query")
+                        PlatformLogger.i("CIRISApp", "[Screen.Users] Search (${query.length} characters)")
                         usersViewModel.updateSearch(query)
                     },
                     onFilterChange = { filter ->
@@ -4937,7 +4937,7 @@ private fun CIRISAppSession(
                         schedulerViewModel.hideCreateTaskDialog()
                     },
                     onCreateTask = { name, goalDescription, triggerPrompt, deferUntil, scheduleCron ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Create task: name=$name, recurring=${scheduleCron != null}")
+                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Create task: recurring=${scheduleCron != null}")
                         schedulerViewModel.createTask(name, goalDescription, triggerPrompt, deferUntil, scheduleCron)
                     },
                     onCancelTask = { task ->
@@ -5299,7 +5299,7 @@ private fun CIRISAppSession(
                                 platformLog(TAG, "[DEBUG][onGoogleSignIn] Processing result: $result")
                                 when (result) {
                                     is NativeSignInResult.Success -> {
-                                        platformLog(TAG, "[INFO] Sign-in success: userId=${result.userId}, email=${result.email}")
+                                        platformLog(TAG, "[INFO] Sign-in success: userId=${result.userId}")
 
                                         // Check if setup is already complete
                                         coroutineScope.launch {
@@ -5637,7 +5637,7 @@ private fun CIRISAppSession(
                     },
                     onLocalLoginSubmit = { username, password ->
                         // Handle local login form submission
-                        platformLog(TAG, "[INFO][onLocalLoginSubmit] Logging in with username: $username")
+                        platformLog(TAG, "[INFO][onLocalLoginSubmit] Signing in with a name and a password")
                         isLoginLoading = true
                         loginStatusMessage = LocalizationHelper.getString("mobile.status_logging_in")
                         loginErrorMessage = null

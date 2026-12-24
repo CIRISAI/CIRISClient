@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.api
 
+import ai.ciris.mobile.shared.platform.answerForLog
 import ai.ciris.mobile.shared.models.federation.withServedName
 import ai.ciris.mobile.shared.models.federation.memberNames
 import io.ktor.client.plugins.timeout
@@ -916,7 +917,7 @@ class CIRISApiClient internal constructor(
         documents: List<DocumentPayload>?
     ): InteractResponse {
         val method = "sendMessage"
-        logInfo(method, "Sending message: '${message.take(50)}...' to channel=$channelId, images=${images?.size ?: 0}, docs=${documents?.size ?: 0}")
+        logInfo(method, "Sending a message of ${message.length} characters to channel=$channelId, images=${images?.size ?: 0}, docs=${documents?.size ?: 0}")
         logDebug(method, "Auth token present: ${accessToken != null}, token: ${maskToken(accessToken)}")
 
         // A person pressed Send: never queued behind the background polls.
@@ -974,7 +975,7 @@ class CIRISApiClient internal constructor(
         } catch (e: AgentShedException) {
             throw e
         } catch (e: Exception) {
-            logException(method, e, "message='${message.take(30)}...', channelId=$channelId, hasToken=${accessToken != null}")
+            logException(method, e, "message=${message.length} characters, channelId=$channelId, hasToken=${accessToken != null}")
             throw e
         } }
     }
@@ -2037,7 +2038,7 @@ class CIRISApiClient internal constructor(
     ): NodeRefusal {
         val refusal = NodeRefusal.fromBody(status.value, raw, NodeRefusal.retryAfterSeconds(retryAfter))
         // A holder act's refusal detail can name the holder's token label: status and id only.
-        logError(method, "status=$status reason_id=${refusal.reasonId ?: "<none>"}" + if (logBody) " body=${raw.take(200)}" else "")
+        logError(method, "status=$status reason_id=${refusal.reasonId ?: "<none>"}" + if (logBody) " answer=${answerForLog(raw)}" else "")
         return refusal
     }
 
@@ -2119,16 +2120,16 @@ class CIRISApiClient internal constructor(
         require(roomId == null || cohort == "family" || cohort == "community") {
             "a drive room needs its cohort (family | community); cohort=$cohort would ignore room_id=$roomId"
         }
-        val query = buildList {
+        val page = buildList {
             cohort?.let { add("cohort=${it.encodeURLParameter()}") }
             roomId?.let { add("room_id=${it.encodeURLParameter()}") }
             add("limit=$limit")
             after?.let { add("after=${it.encodeURLParameter()}") }
         }.joinToString("&")
-        logInfo(method, "GET $nodeUrl/v1/drive?$query")
+        logInfo(method, "GET $nodeUrl/v1/drive?$page")
         val client = federationHttpClient()
         return try {
-            val response = client.get("$nodeUrl/v1/drive?$query") {
+            val response = client.get("$nodeUrl/v1/drive?$page") {
                 authHeader()?.let { header("Authorization", it) }
             }
             val raw = response.bodyAsText()
@@ -2261,7 +2262,7 @@ class CIRISApiClient internal constructor(
     ): ai.ciris.mobile.shared.models.drive.V62FileWritten {
         val method = "writeRoomFileV62"
         val url = if (roomId == null) "$nodeUrl/v1/files" else "$nodeUrl/v1/chat/${roomId.encodeURLPathPart()}/files"
-        logInfo(method, "POST $url name=${name.take(40)} format=$format b64=${dataBase64.length}")
+        logInfo(method, "POST $url format=$format b64=${dataBase64.length}")
         val client = federationHttpClient()
         return try {
             val response = client.post(url) {
@@ -3699,7 +3700,7 @@ class CIRISApiClient internal constructor(
         nodeUrl: String = LOCAL_NODE_URL,
     ): ModerationProposalResult {
         val method = "proposeModeration"
-        logInfo(method, "POST $nodeUrl/v1/safety/reports target=$targetId action=$action reason=${reason?.take(40)}")
+        logInfo(method, "POST $nodeUrl/v1/safety/reports target=$targetId action=$action reason=${reason?.length ?: 0} characters")
         val client = federationHttpClient()
         return try {
             val response = client.post("$nodeUrl/v1/safety/reports") {
@@ -3766,7 +3767,7 @@ class CIRISApiClient internal constructor(
         // The AGENT's route (CIRISAgent routes/system/peers.py); a bare node
         // has no /v1/system/peers/* (CSD-032). Raise, never 404 into a banner.
         if (nodeSkip(method)) throw RouteNotOnThisHost("/v1/system/peers/my-node-code")
-        logDebug(method, "GET /v1/system/peers/my-node-code aliasHint=$aliasHint")
+        logDebug(method, "GET /v1/system/peers/my-node-code aliasHint=${aliasHint != null}")
         val client = federationHttpClient()
         return try {
             val response = client.get("$baseUrl/v1/system/peers/my-node-code") {
@@ -3835,7 +3836,7 @@ class CIRISApiClient internal constructor(
         // Agent-only (routes/system/peers.py, SYSTEM_ADMIN); a bare node has no
         // add-from-code, so say so instead of a raw 404 (CSD-033).
         if (nodeSkip(method)) throw RouteNotOnThisHost("/v1/system/peers/add-from-code")
-        logInfo(method, "POST /v1/system/peers/add-from-code code='${code.take(20)}...'")
+        logInfo(method, "POST /v1/system/peers/add-from-code code=${code.length} characters")
         val client = federationHttpClient()
         return try {
             val response = client.post("$baseUrl/v1/system/peers/add-from-code") {
@@ -3851,7 +3852,7 @@ class CIRISApiClient internal constructor(
             }
             decodeFederationEnvelope(response.bodyAsText(), NodeCodeAddResponse.serializer())
         } catch (e: Exception) {
-            logException(method, e, "code='${code.take(20)}...'")
+            logException(method, e, "code=${code.length} characters")
             throw e
         } finally {
             client.close()
@@ -4228,7 +4229,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): MintedIdentity {
         val method = "mintUserIdentity"
-        logInfo(method, "POST $localNodeUrl/v1/self/identity backend=${backend ?: "(default)"} label=${label ?: "(none)"}")
+        logInfo(method, "POST $localNodeUrl/v1/self/identity backend=${backend ?: "(default)"} label=${label != null}")
         val client = federationHttpClient()
         return try {
             val request = MintIdentityRequest(
@@ -4317,7 +4318,7 @@ class CIRISApiClient internal constructor(
                 val detail = obj?.get("error")?.jsonPrimitive?.contentOrNull
                     ?: obj?.get("detail")?.jsonPrimitive?.contentOrNull
                 throw RuntimeException(detail ?: "Could not link $provider (${response.status})", null).also {
-                    logError(method, "status=${response.status} reason_id=${reason ?: "<none>"} body=${raw.take(200)}")
+                    logError(method, "status=${response.status} reason_id=${reason ?: "<none>"} answer=${answerForLog(raw)}")
                 }
             }
             OAuthLinkResult(
@@ -4843,7 +4844,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                logException(method, RuntimeException("status=${response.status} body=${raw.take(300)}"), "localNodeUrl=$localNodeUrl")
+                logException(method, RuntimeException("status=${response.status} answer=${answerForLog(raw)}"), "localNodeUrl=$localNodeUrl")
                 throw RuntimeException("upgrade-owner failed: ${response.status}: ${raw.take(200)}")
             }
             raw
@@ -4992,7 +4993,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                logException(method, RuntimeException("status=${response.status} body=${raw.take(300)}"), "localNodeUrl=$localNodeUrl")
+                logException(method, RuntimeException("status=${response.status} answer=${answerForLog(raw)}"), "localNodeUrl=$localNodeUrl")
                 // A NodeRefusal so the wizard can keep the node's reason id (or "not
                 // served" on a bare 404) instead of an exception sentence.
                 throw NodeRefusal.fromBody(response.status.value, raw)
@@ -5057,7 +5058,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.federation.CreateDelegationResponse {
         val method = "createDelegation"
-        logInfo(method, "POST $nodeUrl/v1/auth/device/delegate mode=$mode label=$label")
+        logInfo(method, "POST $nodeUrl/v1/auth/device/delegate mode=$mode")
         val client = federationHttpClient()
         return try {
             val body = DelegationBodies.delegate(label, mode, existingKeyId, scope, constraints)
@@ -5517,7 +5518,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.federation.PortableOccurrenceResponse {
         val method = "createPortableOccurrence"
-        logInfo(method, "POST $nodeUrl/v1/self/occurrence/portable target=$targetDir label=${label ?: "(none)"}")
+        logInfo(method, "POST $nodeUrl/v1/self/occurrence/portable target=$targetDir label=${label != null}")
         val client = federationHttpClient()
         return try {
             val bodyText = jsonConfig.encodeToString(
@@ -5633,7 +5634,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                logWarn(method, "inspect refused: ${response.status}: ${raw.take(200)}")
+                logWarn(method, "inspect refused: ${response.status}: ${answerForLog(raw)}")
                 null
             } else {
                 jsonConfig.decodeFromString(
@@ -5689,7 +5690,7 @@ class CIRISApiClient internal constructor(
         return try {
             jsonConfig.decodeFromString(serializer, raw)
         } catch (e: Exception) {
-            logException(method, e, "status=$status, body=${raw.take(200)}")
+            logException(method, e, "status=$status, answer=${answerForLog(raw)}")
             throw RuntimeException("$method failed: $status: ${raw.take(200)}")
         }
     }
@@ -8518,7 +8519,7 @@ class CIRISApiClient internal constructor(
         localNodeUrl: String = LOCAL_NODE_URL,
     ): String {
         val method = "loginToNode"
-        logInfo(method, "POST $localNodeUrl/v1/auth/login user=$username")
+        logInfo(method, "POST $localNodeUrl/v1/auth/login")
         val client = federationHttpClient()
         return try {
             val response = client.post("$localNodeUrl/v1/auth/login") {
@@ -8532,7 +8533,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                logException(method, RuntimeException("status=${response.status} body=${raw.take(300)}"), "localNodeUrl=$localNodeUrl")
+                logException(method, RuntimeException("status=${response.status} answer=${answerForLog(raw)}"), "localNodeUrl=$localNodeUrl")
                 throw RuntimeException("node login failed: ${response.status}: ${raw.take(200)}")
             }
             val obj = Json.parseToJsonElement(raw).jsonObject
@@ -8547,7 +8548,7 @@ class CIRISApiClient internal constructor(
             )
             tokenValue
         } catch (e: Exception) {
-            logException(method, e, "localNodeUrl=$localNodeUrl user=$username")
+            logException(method, e, "localNodeUrl=$localNodeUrl")
             throw e
         } finally {
             client.close()
@@ -8624,7 +8625,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                logException(method, RuntimeException("status=${response.status} body=${raw.take(300)}"), "localNodeUrl=$localNodeUrl")
+                logException(method, RuntimeException("status=${response.status} answer=${answerForLog(raw)}"), "localNodeUrl=$localNodeUrl")
                 // A NodeRefusal, so setup keeps the node's reason id for the trace answer.
                 throw NodeRefusal.fromBody(response.status.value, raw)
             }
@@ -9288,7 +9289,7 @@ class CIRISApiClient internal constructor(
             }
 
             val body = response.bodyAsText()
-            logDebug(method, "Response body: ${body.take(200)}...")
+            logDebug(method, "Response body: ${body.length} characters")
 
             // Parse JSON response
             val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
@@ -9422,7 +9423,7 @@ class CIRISApiClient internal constructor(
     // Authentication
     override suspend fun login(username: String, password: String): AuthResponse {
         val method = "login"
-        logInfo(method, "Attempting login for user: $username")
+        logInfo(method, "Signing in with a name and a password")
 
         return try {
             val request = SdkLoginRequest(username = username, password = password)
@@ -9455,7 +9456,7 @@ class CIRISApiClient internal constructor(
                 )
             )
         } catch (e: Exception) {
-            logException(method, e, "username=$username")
+            logException(method, e)
             throw e
         }
     }
@@ -9523,7 +9524,7 @@ class CIRISApiClient internal constructor(
                 val errorBody = try {
                     response.response.bodyAsText()
                 } catch (_: Exception) { "Unknown error" }
-                logError(method, "Server returned ${response.status}: $errorBody")
+                logError(method, "Server returned ${response.status}: ${answerForLog(errorBody)}")
                 throw Exception("Token exchange failed (${response.status}): $errorBody")
             }
 
@@ -9553,11 +9554,11 @@ class CIRISApiClient internal constructor(
                 logError(
                     method,
                     "Token exchange returned ${response.status} but the body could not be decoded as " +
-                        "NativeTokenResponse. content-type=$contentType body=$raw",
+                        "NativeTokenResponse. content-type=$contentType answer=${answerForLog(raw)}",
                 )
                 throw Exception(
                     "Token exchange returned ${response.status} with a body this client cannot read " +
-                        "(content-type=$contentType). First bytes: $raw",
+                        "(content-type=$contentType, ${answerForLog(raw)})",
                 )
             }
             logInfo(method, "Google auth successful: userId=${body.userId}, role=${body.role}")
@@ -9612,7 +9613,7 @@ class CIRISApiClient internal constructor(
 
             if (response.status.value !in 200..299) {
                 val errorBody = response.body<String>()
-                logError(method, "Apple auth failed: ${response.status} - $errorBody")
+                logError(method, "Apple auth failed: ${response.status} - ${answerForLog(errorBody)}")
                 throw answered(response, "Apple auth failed: ${response.status}")
             }
 
@@ -9969,7 +9970,7 @@ class CIRISApiClient internal constructor(
         model: String? = null
     ): LlmValidationResult {
         val method = "validateLlmConfiguration"
-        logInfo(method, "Validating LLM config: provider=$provider, baseUrl=${baseUrl ?: "default"}, model=${model ?: "default"}")
+        logInfo(method, "Validating LLM config: provider=$provider, address=${if (baseUrl == null) "default" else "given"}, model=${model ?: "default"}")
 
         // A raw request, as listModels makes: the generated model has no `reason`, `detail` or `host` (CIRISClient#600),
         // and dropping them would read every refusal as a general one. Unknown members are ignored.
@@ -10054,7 +10055,7 @@ class CIRISApiClient internal constructor(
         baseUrl: String? = null
     ): ModelListResult {
         val method = "listModels"
-        logInfo(method, "Listing models: provider=$provider, baseUrl=${baseUrl ?: "default"}")
+        logInfo(method, "Listing models: provider=$provider, address=${if (baseUrl == null) "default" else "given"}")
 
         return try {
             // Use manual HTTP request to ensure auth header is sent
@@ -10760,7 +10761,7 @@ class CIRISApiClient internal constructor(
 
     override suspend fun completeSetup(request: CompleteSetupRequest): SetupCompletionResult {
         val method = "completeSetup"
-        logInfo(method, "Completing setup: provider=${request.llm_provider}, template=${request.template_id}, username=${request.admin_username}")
+        logInfo(method, "Completing setup: provider=${request.llm_provider}, template=${request.template_id}")
 
         return try {
             // OUR MODEL IS THE WIRE. See SetupCompleteWire.kt for why it is not
@@ -10798,7 +10799,7 @@ class CIRISApiClient internal constructor(
                 val statusCode = httpResponse.status.value
                 val responseBody = httpResponse.bodyAsText()
                 // A 409/423 body can carry the claim PIN file's path: status only, never the body.
-                logDebug(method, if (statusCode == 409 || statusCode == 423) "Response: status=$statusCode" else "Response: status=$statusCode, body=${responseBody.take(500)}")
+                logDebug(method, if (statusCode == 409 || statusCode == 423) "Response: status=$statusCode" else "Response: status=$statusCode, answer=${answerForLog(responseBody)}")
 
                 when {
                     statusCode == 409 || statusCode == 423 -> {
@@ -10821,10 +10822,10 @@ class CIRISApiClient internal constructor(
                     }
                     statusCode == 422 -> {
                         // FastAPI validation error
-                        logError(method, "FastAPI validation failure (422): $responseBody")
+                        logError(method, "The form was refused (422): ${answerForLog(responseBody)}")
                         val detail = try {
                             val detailMatch = Regex(""""detail"\s*:\s*"([^"]+)"""").find(responseBody)
-                            detailMatch?.groupValues?.get(1) ?: responseBody
+                            detailMatch?.groupValues?.get(1) ?: answerForLog(responseBody)
                         } catch (_: Exception) {
                             responseBody
                         }
@@ -10835,15 +10836,15 @@ class CIRISApiClient internal constructor(
                         )
                     }
                     statusCode in 400..499 -> {
-                        logError(method, "Client error (HTTP $statusCode): $responseBody")
+                        logError(method, "Client error (HTTP $statusCode): ${answerForLog(responseBody)}")
                         SetupCompletionResult(
                             success = false,
                             message = "Setup failed",
-                            error = "HTTP $statusCode: $responseBody"
+                            error = "HTTP $statusCode: ${answerForLog(responseBody)}"
                         )
                     }
                     statusCode in 500..599 -> {
-                        logError(method, "Server error (HTTP $statusCode): $responseBody")
+                        logError(method, "Server error (HTTP $statusCode): ${answerForLog(responseBody)}")
                         // Try to extract detailed error from response body
                         val errorDetail = try {
                             val errorJson = Json.decodeFromString<Map<String, kotlinx.serialization.json.JsonElement>>(responseBody)
@@ -10890,7 +10891,7 @@ class CIRISApiClient internal constructor(
                         )
                     }
                     else -> {
-                        logError(method, "Unexpected status code $statusCode: $responseBody")
+                        logError(method, "Unexpected status code $statusCode: ${answerForLog(responseBody)}")
                         SetupCompletionResult(
                             success = false,
                             message = "Setup failed",
@@ -11033,7 +11034,7 @@ class CIRISApiClient internal constructor(
         model: String?
     ): Result<String> {
         val method = "updateLlmConfig"
-        logInfo(method, "Updating LLM config: provider=$provider, baseUrl=${baseUrl ?: "default"}, model=${model ?: "unchanged"}")
+        logInfo(method, "Updating LLM config: provider=$provider, address=${if (baseUrl == null) "default" else "given"}, model=${model ?: "unchanged"}")
 
         return try {
             val client = agentHttpClient {
@@ -11466,14 +11467,14 @@ class CIRISApiClient internal constructor(
 
             if (response.status.value !in 200..299) {
                 val errorBody = response.body<String>()
-                logError(method, "FAILED ${response.status} | url=$url | auth=${auth != null} | body=$errorBody")
+                logError(method, "FAILED ${response.status} | url=$url | auth=${auth != null} | answer=${answerForLog(errorBody)}")
                 client.close()
                 throw answered(response, "Failed to fetch loadable adapters: ${response.status}")
             }
 
             // Parse the response
             val responseText = response.body<String>()
-            logDebug(method, "Response body: $responseText")
+            logDebug(method, "Response body: ${responseText.length} characters")
             client.close()
 
             val json = Json { ignoreUnknownKeys = true }
@@ -13087,7 +13088,7 @@ class CIRISApiClient internal constructor(
 
             val body = response.bodyAsText()
             client.close()
-            logDebug(method, "Response body: ${body.take(200)}...")
+            logDebug(method, "Response body: ${body.length} characters")
 
             val json = Json { ignoreUnknownKeys = true }
             val parsed = json.parseToJsonElement(body).jsonObject
@@ -13153,7 +13154,7 @@ class CIRISApiClient internal constructor(
 
             val body = response.bodyAsText()
             client.close()
-            logDebug(method, "Response body: ${body.take(500)}...")
+            logDebug(method, "Response body: ${body.length} characters")
 
             val json = Json { ignoreUnknownKeys = true }
             val parsed = json.parseToJsonElement(body).jsonObject
@@ -13259,7 +13260,7 @@ class CIRISApiClient internal constructor(
 
             val body = response.bodyAsText()
             client.close()
-            logDebug(method, "Response body: $body")
+            logDebug(method, "Response body: ${body.length} characters")
 
             val json = Json { ignoreUnknownKeys = true }
             val parsed = json.parseToJsonElement(body).jsonObject
@@ -13314,7 +13315,7 @@ class CIRISApiClient internal constructor(
 
             val body = response.bodyAsText()
             client.close()
-            logDebug(method, "Response body: $body")
+            logDebug(method, "Response body: ${body.length} characters")
 
             val json = Json { ignoreUnknownKeys = true }
             val parsed = json.parseToJsonElement(body).jsonObject
@@ -13379,7 +13380,7 @@ class CIRISApiClient internal constructor(
 
             val body = response.bodyAsText()
             client.close()
-            logDebug(method, "Response body: $body")
+            logDebug(method, "Response body: ${body.length} characters")
 
             val json = Json { ignoreUnknownKeys = true }
             val parsed = json.parseToJsonElement(body).jsonObject
@@ -13454,7 +13455,7 @@ class CIRISApiClient internal constructor(
 
             val body = response.bodyAsText()
             client.close()
-            logDebug(method, "Response body: $body")
+            logDebug(method, "Response body: ${body.length} characters")
 
             val json = Json { ignoreUnknownKeys = true }
             val parsed = json.parseToJsonElement(body).jsonObject
@@ -13510,7 +13511,7 @@ class CIRISApiClient internal constructor(
 
             val body = response.bodyAsText()
             client.close()
-            logDebug(method, "Response body: $body")
+            logDebug(method, "Response body: ${body.length} characters")
 
             val json = Json { ignoreUnknownKeys = true }
             val parsed = json.parseToJsonElement(body).jsonObject
@@ -13599,7 +13600,7 @@ class CIRISApiClient internal constructor(
 
             val body = response.bodyAsText()
             client.close()
-            logDebug(method, "Response body: $body")
+            logDebug(method, "Response body: ${body.length} characters")
 
             val json = Json { ignoreUnknownKeys = true }
             val parsed = json.parseToJsonElement(body).jsonObject
@@ -13660,7 +13661,7 @@ class CIRISApiClient internal constructor(
             }
 
             val responseBody = response.bodyAsText()
-            logInfo(method, "Response ${response.status}: $responseBody")
+            logInfo(method, "Response ${response.status}: ${answerForLog(responseBody)}")
 
             if (response.status.isSuccess()) {
                 // Parse response to get message
@@ -13722,7 +13723,7 @@ class CIRISApiClient internal constructor(
             }
 
             val responseBody = response.bodyAsText()
-            logInfo(method, "Response ${response.status}: $responseBody")
+            logInfo(method, "Response ${response.status}: ${answerForLog(responseBody)}")
 
             if (response.status.isSuccess()) {
                 // Parse response to get message
@@ -13780,7 +13781,7 @@ class CIRISApiClient internal constructor(
             }
 
             val responseBody = response.bodyAsText()
-            logInfo(method, "Response ${response.status}: $responseBody")
+            logInfo(method, "Response ${response.status}: ${answerForLog(responseBody)}")
             client.close()
 
             if (response.status.isSuccess()) {
@@ -14678,7 +14679,7 @@ class CIRISApiClient internal constructor(
         isActive: Boolean? = null
     ): ai.ciris.api.models.PaginatedResponseUserSummary {
         val method = "listUsers"
-        logInfo(method, "Listing users: page=$page, pageSize=$pageSize, search=$search, authType=$authType, apiRole=$apiRole")
+        logInfo(method, "Listing users: page=$page, pageSize=$pageSize, search=${search?.length ?: 0} characters, authType=$authType, apiRole=$apiRole")
 
         return try {
             val response = usersApi.listUsersV1UsersGet(
@@ -14725,7 +14726,7 @@ class CIRISApiClient internal constructor(
             }
 
             val body = response.body()
-            logInfo(method, "User fetched: userId=${body.userId}, username=${body.username}, role=${body.apiRole}")
+            logInfo(method, "User fetched: userId=${body.userId}, role=${body.apiRole}")
 
             body
         } catch (e: Exception) {
@@ -15224,7 +15225,7 @@ class CIRISApiClient internal constructor(
 
             if (response.status.isSuccess()) {
                 val body = response.bodyAsText()
-                logDebug(method, "Response body: $body")
+                logDebug(method, "Response body: ${body.length} characters")
 
                 // Parse response - expect {"data": {"nonce": "..."}}
                 val json = Json { ignoreUnknownKeys = true }
@@ -15240,7 +15241,7 @@ class CIRISApiClient internal constructor(
                 }
             } else {
                 val errorBody = response.bodyAsText()
-                logError(method, "HTTP ${response.status}: $errorBody")
+                logError(method, "HTTP ${response.status}: ${answerForLog(errorBody)}")
                 PlayIntegrityNonceResult(error = "HTTP ${response.status}: $errorBody")
             }
         } catch (e: Exception) {
@@ -15281,7 +15282,7 @@ class CIRISApiClient internal constructor(
 
             if (response.status.isSuccess()) {
                 val body = response.bodyAsText()
-                logDebug(method, "Response body: $body")
+                logDebug(method, "Response body: ${body.length} characters")
 
                 val json = Json { ignoreUnknownKeys = true }
                 val parsed = json.decodeFromString<PlayIntegrityVerifyApiResponse>(body)
@@ -15302,7 +15303,7 @@ class CIRISApiClient internal constructor(
                 }
             } else {
                 val errorBody = response.bodyAsText()
-                logError(method, "HTTP ${response.status}: $errorBody")
+                logError(method, "HTTP ${response.status}: ${answerForLog(errorBody)}")
                 PlayIntegrityVerifyResult(error = "HTTP ${response.status}: $errorBody")
             }
         } catch (e: Exception) {
@@ -15356,7 +15357,7 @@ class CIRISApiClient internal constructor(
                 true
             } else {
                 val errorBody = response.bodyAsText()
-                logError(method, "Failed to report: HTTP ${response.status}: $errorBody")
+                logError(method, "Failed to report: HTTP ${response.status}: ${answerForLog(errorBody)}")
                 false
             }
         } catch (e: Exception) {
@@ -15404,7 +15405,7 @@ class CIRISApiClient internal constructor(
 
             if (response.status.isSuccess()) {
                 val body = response.bodyAsText()
-                logDebug(method, "Response body: $body")
+                logDebug(method, "Response body: ${body.length} characters")
 
                 val json = Json { ignoreUnknownKeys = true }
                 val parsed = json.decodeFromString<ScheduledTasksApiResponse>(body)
@@ -15419,7 +15420,7 @@ class CIRISApiClient internal constructor(
                 }
             } else {
                 val errorBody = response.bodyAsText()
-                logError(method, "HTTP ${response.status}: $errorBody")
+                logError(method, "HTTP ${response.status}: ${answerForLog(errorBody)}")
                 throw answered(response, "Failed to fetch scheduled tasks: HTTP ${response.status}")
             }
         } catch (e: Exception) {
@@ -15457,7 +15458,7 @@ class CIRISApiClient internal constructor(
 
             if (response.status.isSuccess()) {
                 val body = response.bodyAsText()
-                logDebug(method, "Response body: $body")
+                logDebug(method, "Response body: ${body.length} characters")
 
                 val json = Json { ignoreUnknownKeys = true }
                 val parsed = json.decodeFromString<SchedulerStatsApiResponse>(body)
@@ -15472,7 +15473,7 @@ class CIRISApiClient internal constructor(
                 }
             } else {
                 val errorBody = response.bodyAsText()
-                logError(method, "HTTP ${response.status}: $errorBody")
+                logError(method, "HTTP ${response.status}: ${answerForLog(errorBody)}")
                 throw answered(response, "Failed to fetch scheduler stats: HTTP ${response.status}")
             }
         } catch (e: Exception) {
@@ -15492,7 +15493,7 @@ class CIRISApiClient internal constructor(
         scheduleCron: String? = null
     ): ScheduledTaskData {
         val method = "createScheduledTask"
-        logInfo(method, "Creating scheduled task: $name")
+        logInfo(method, "Creating a scheduled task")
 
         return try {
             val client = agentHttpClient {
@@ -15520,7 +15521,7 @@ class CIRISApiClient internal constructor(
 
             if (response.status.isSuccess()) {
                 val body = response.bodyAsText()
-                logDebug(method, "Response body: $body")
+                logDebug(method, "Response body: ${body.length} characters")
 
                 val json = Json { ignoreUnknownKeys = true }
                 val parsed = json.decodeFromString<ScheduledTaskApiResponse>(body)
@@ -15534,7 +15535,7 @@ class CIRISApiClient internal constructor(
                 }
             } else {
                 val errorBody = response.bodyAsText()
-                logError(method, "HTTP ${response.status}: $errorBody")
+                logError(method, "HTTP ${response.status}: ${answerForLog(errorBody)}")
                 throw answered(response, "Failed to create task: HTTP ${response.status}")
             }
         } catch (e: Exception) {
@@ -15574,7 +15575,7 @@ class CIRISApiClient internal constructor(
                 logInfo(method, "Task cancelled successfully")
             } else {
                 val errorBody = response.bodyAsText()
-                logError(method, "HTTP ${response.status}: $errorBody")
+                logError(method, "HTTP ${response.status}: ${answerForLog(errorBody)}")
                 throw answered(response, "Failed to cancel task: HTTP ${response.status}")
             }
         } catch (e: Exception) {
@@ -15667,7 +15668,7 @@ class CIRISApiClient internal constructor(
      */
     suspend fun createExportDestination(destination: ExportDestinationCreate): ExportDestination {
         val method = "createExportDestination"
-        logInfo(method, "Creating export destination: ${destination.name}")
+        logInfo(method, "Creating an export destination")
 
         val client = agentHttpClient {
             install(ContentNegotiation) { json(jsonConfig) }
@@ -15980,7 +15981,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.status.isSuccess()) {
                 val errorBody = response.bodyAsText()
-                logError(method, "API returned non-success status: ${response.status}, body: $errorBody")
+                logError(method, "API returned non-success status: ${response.status}, answer: ${answerForLog(errorBody)}")
                 // 404 means adapter not loaded from API's perspective
                 if (response.status.value == 404) {
                     logWarn(method, "Accord adapter not found by API - may not be registered with RuntimeAdapterManager")
@@ -15990,13 +15991,13 @@ class CIRISApiClient internal constructor(
 
             // Log raw response for debugging
             val rawBody = response.bodyAsText()
-            logDebug(method, "Raw response body: ${rawBody.take(500)}")
+            logDebug(method, "Raw response body: ${rawBody.length} characters")
 
             // Re-parse since we consumed the body
             val apiResponse: AccordSettingsApiResponse = jsonConfig.decodeFromString(rawBody)
             val data = apiResponse.data
             if (data == null) {
-                logError(method, "API returned success but data is null. Full response: $rawBody")
+                logError(method, "API returned success but data is null: ${answerForLog(rawBody)}")
                 throw RuntimeException("API returned null data")
             }
             logInfo(method, "Accord settings: consent=${data.consentGiven}, level=${data.traceLevel}, " +
@@ -16057,7 +16058,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.status.isSuccess()) {
                 val errorBody = response.bodyAsText()
-                logError(method, "API returned non-success: ${response.status} body=${errorBody.take(200)}")
+                logError(method, "API returned non-success: ${response.status} answer=${answerForLog(errorBody)}")
                 throw answered(response, "API error: HTTP ${response.status}")
             }
 
@@ -16534,7 +16535,7 @@ class CIRISApiClient internal constructor(
         limit: Int
     ): LocationSearchResponse {
         val method = "searchLocations"
-        logInfo(method, "Searching locations: query=$query, countryCode=$countryCode, limit=$limit")
+        logInfo(method, "Searching locations: query=${query.length} characters, countryCode=$countryCode, limit=$limit")
 
         val client = agentHttpClient {
             install(ContentNegotiation) { json(jsonConfig) }
@@ -16559,7 +16560,7 @@ class CIRISApiClient internal constructor(
             }
 
             val body = response.body<LocationSearchApiResponse>()
-            logDebug(method, "Found ${body.count} results for query: $query")
+            logDebug(method, "Found ${body.count} places")
 
             LocationSearchResponse(
                 results = body.results.map { result ->
@@ -16579,7 +16580,7 @@ class CIRISApiClient internal constructor(
                 count = body.count
             )
         } catch (e: Exception) {
-            logException(method, e, "query=$query")
+            logException(method, e, "query=${query.length} characters")
             LocationSearchResponse(results = emptyList(), query = query, count = 0)
         }
     }
@@ -16633,7 +16634,7 @@ class CIRISApiClient internal constructor(
      */
     override suspend fun updateUserLocation(location: LocationResultData): UpdateLocationResult {
         val method = "updateUserLocation"
-        logInfo(method, "Updating user location to: ${location.displayName}")
+        logInfo(method, "Saving the picked place")
 
         val client = agentHttpClient {
             install(ContentNegotiation) { json(jsonConfig) }
@@ -16690,7 +16691,7 @@ class CIRISApiClient internal constructor(
             )
 
             val body = response.body<LocationUpdateResponse>()
-            logInfo(method, "Location updated: ${body.locationDisplay}")
+            logInfo(method, "The picked place is saved")
 
             UpdateLocationResult(
                 success = body.success,
@@ -16745,7 +16746,7 @@ class CIRISApiClient internal constructor(
             )
 
             val body = response.body<CurrentLocationResponse>()
-            logDebug(method, "Location configured=${body.configured}, display=${body.displayName}")
+            logDebug(method, "Location configured=${body.configured}")
 
             CurrentLocationData(
                 configured = body.configured,

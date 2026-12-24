@@ -99,6 +99,7 @@ class ConsentOutcomesTest {
         Dispatchers.setMain(main)
     }
 
+    // lint: test-scheduler-main -- Main is a StandardTestDispatcher: the cancelled view models are run to their end here, and stopViewModels() would wait forever.
     @AfterTest
     fun tearDown() {
         made.forEach { it.viewModelScope.cancel() }

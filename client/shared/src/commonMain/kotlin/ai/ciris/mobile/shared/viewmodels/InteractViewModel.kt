@@ -559,7 +559,7 @@ class InteractViewModel(
 
     /** The picker refused [refusal] before reading it; say so in the chat. */
     fun refuseAttachment(refusal: ai.ciris.mobile.shared.platform.PickTooLarge) {
-        logWarn("refuseAttachment", "${refusal.name} is ${refusal.sizeBytes} bytes (limit ${refusal.limitBytes})")
+        logWarn("refuseAttachment", "a file is ${refusal.sizeBytes} bytes (limit ${refusal.limitBytes})")
         _attachmentRefused.value = AttachmentRefusal.TooLarge(refusal)
     }
 
@@ -934,13 +934,13 @@ class InteractViewModel(
         val policy = _attachmentPolicy.value
         // Type first: a type the agent cannot read has no kind to count against.
         if (!policy.accepts(file.mediaType)) {
-            logWarn(method, "File ${file.name} is ${file.mediaType}, outside the policy's types; refusing")
+            logWarn(method, "a file is ${file.mediaType}, outside the policy's types; refusing")
             _attachmentRefused.value = AttachmentRefusal.UnsupportedType(file.name, file.mediaType)
             return
         }
         val total = policy.maxTotal
         if (total != null && current.size >= total) {
-            logWarn(method, "Max attachments ($total) reached, refusing ${file.name}")
+            logWarn(method, "Max attachments ($total) reached, refusing one more")
             _attachmentRefused.value = AttachmentRefusal.TooMany(file.name, total)
             return
         }
@@ -948,18 +948,18 @@ class InteractViewModel(
         val sameKind = current.count { policy.isImageType(it.mediaType) == isImage }
         val maxCount = policy.maxCountFor(file.mediaType)
         if (sameKind >= maxCount) {
-            logWarn(method, "Max ${if (isImage) "images" else "documents"} ($maxCount) reached, refusing ${file.name}")
+            logWarn(method, "Max ${if (isImage) "images" else "documents"} ($maxCount) reached, refusing one more")
             _attachmentRefused.value = AttachmentRefusal.TooMany(file.name, maxCount)
             return
         }
         val maxBytes = policy.maxBytesFor(file.mediaType)
         if (file.sizeBytes > maxBytes) {
-            logWarn(method, "File ${file.name} exceeds max size (${file.sizeBytes} > $maxBytes)")
+            logWarn(method, "a file exceeds max size (${file.sizeBytes} > $maxBytes)")
             _attachmentRefused.value =
                 AttachmentRefusal.TooLarge(ai.ciris.mobile.shared.platform.PickTooLarge(file.name, file.sizeBytes, maxBytes))
             return
         }
-        logInfo(method, "Adding attachment: ${file.name} (${file.mediaType}, ${file.sizeBytes} bytes)")
+        logInfo(method, "Adding attachment: ${file.mediaType}, ${file.sizeBytes} bytes")
         _attachedFiles.value = current + file
     }
 
@@ -978,7 +978,7 @@ class InteractViewModel(
             val (kind, index) = if (f.isImage) "image" to images++ else "document" to documents++
             val outcome = outcomes.firstOrNull { it.kind == kind && it.index == index }
             if (outcome?.refused == true) {
-                logWarn("sendMessage", "agent refused ${f.name}: ${outcome.reason}")
+                logWarn("sendMessage", "agent refused a file: ${outcome.reason}")
             }
             SentAttachment(f.name, f.mediaType, outcome)
         }
@@ -987,7 +987,7 @@ class InteractViewModel(
     fun removeAttachment(index: Int) {
         val current = _attachedFiles.value
         if (index in current.indices) {
-            logInfo("removeAttachment", "Removing attachment at index $index: ${current[index].name}")
+            logInfo("removeAttachment", "Removing attachment at index $index")
             _attachedFiles.value = current.filterIndexed { i, _ -> i != index }
         }
     }
@@ -1008,7 +1008,7 @@ class InteractViewModel(
         viewModelScope.launch {
             TestAutomation.fileInjectionRequests.collect { file ->
                 if (file != null) {
-                    logInfo(method, "Test automation injected file: ${file.name} (${file.mediaType})")
+                    logInfo(method, "Test automation injected a file (${file.mediaType})")
                     addAttachment(file)
                     TestAutomation.clearFileInjectionRequest()
                 }
@@ -1078,7 +1078,7 @@ class InteractViewModel(
             return
         }
 
-        logInfo(method, "Sending message: '${text.take(50)}...' with ${files.size} attachments")
+        logInfo(method, "Sending a message of ${text.length} characters with ${files.size} attachments")
 
         val localMessageId = generateMessageId()
         viewModelScope.launch {
@@ -1184,7 +1184,7 @@ class InteractViewModel(
                 // Add agent response to chat
                 val agentResponse = response.response
                 if (!agentResponse.isNullOrBlank()) {
-                    logInfo(method, "Agent response: '${agentResponse.take(100)}...'")
+                    logInfo(method, "The assistant answered with ${agentResponse.length} characters")
                     val agentMessage = ChatMessage(
                         // "<message_id>_response", NOT the bare message_id.
                         //

@@ -563,7 +563,7 @@ class AdaptersViewModel(
     fun selectDiscoveredItem(item: DiscoveredItemData) {
         val method = "selectDiscoveredItem"
         val session = _wizardSession.value ?: return
-        logInfo(method, "Selected discovered item: ${item.label}")
+        logInfo(method, "Selected a discovered item")
         // Submit selection with the item's value (typically the URL)
         viewModelScope.launch {
             _wizardLoading.value = true
@@ -589,7 +589,7 @@ class AdaptersViewModel(
     fun submitManualUrl(url: String) {
         val method = "submitManualUrl"
         val session = _wizardSession.value ?: return
-        logInfo(method, "Submitting manual URL: $url")
+        logInfo(method, "Submitting a typed address")
         viewModelScope.launch {
             _wizardLoading.value = true
             try {

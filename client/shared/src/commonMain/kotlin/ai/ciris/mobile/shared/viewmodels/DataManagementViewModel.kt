@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.platform.answerForLog
 import ai.ciris.mobile.shared.models.federation.FederationConsentScopes
 
 import ai.ciris.mobile.shared.api.AccordSettingsData
@@ -908,7 +909,7 @@ class DataManagementViewModel(
                     } else try {
                         val consentRaw = apiClient.authorFederationConsent()
                         logInfo(method, "[ORDER] federation_consent authored via data card (scope=" +
-                            "${FederationConsentScopes.describe(FederationConsentScopes.TO_CANONICAL)} analyze=true): ${consentRaw.take(160)}")
+                            "${FederationConsentScopes.describe(FederationConsentScopes.TO_CANONICAL)} analyze=true): ${answerForLog(consentRaw)}")
                     } catch (e: Exception) {
                         logError(method, "[ORDER] federation_consent FAILED via data card (non-fatal): ${e.message} — traces will not replicate until consent is authored")
                     }
