@@ -5300,6 +5300,7 @@ private fun CIRISAppSession(
                     destination = ShellDestination.MORE,
                     entry = ShellEntry.byId(ShellDestination.MORE, (currentScreen as Screen.MorePage).row),
                     hasAgent = clientMode?.isAgent ?: false,
+                    edition = nodeCapabilities.edition,
                     onOpen = { target -> currentScreen = target },
                     // CSD-150: this device's router, so only while the app is on this device's own node.
                     deviceSetting = {

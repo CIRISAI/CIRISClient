@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.ui.shell
 import ai.ciris.mobile.shared.Screen
 import ai.ciris.mobile.shared.ShellDestination
 import ai.ciris.mobile.shared.ShellEntry
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.ASSISTANT_TAG
 import ai.ciris.mobile.shared.destinationOf
 import ai.ciris.mobile.shared.firstPage
@@ -505,12 +506,14 @@ internal fun DestinationPage(
     entry: ShellEntry?,
     hasAgent: Boolean,
     onOpen: (Screen) -> Unit,
+    /** Which edition the device is; a card whose routes it doesn't serve is no row here ([ShellEntry.cards]). */
+    edition: NodeEdition = NodeEdition.UNKNOWN,
     /** This device's own setting, under its rows on More › this device: the router switch (CSD-150). */
     deviceSetting: @Composable () -> Unit = {},
 ) {
     if (entry != null) {
         SurfaceList(
-            entry.cards(hasAgent), tag = "screen_${destination.id}_${entry.id}", onOpen = { onOpen(surfaceToScreen(it)) },
+            entry.cards(hasAgent, edition), tag = "screen_${destination.id}_${entry.id}", onOpen = { onOpen(surfaceToScreen(it)) },
             footer = if (entry == ShellEntry.MORE_DEVICE) ({ deviceSetting(); AppVersionLine() }) else null,
         )
         return
