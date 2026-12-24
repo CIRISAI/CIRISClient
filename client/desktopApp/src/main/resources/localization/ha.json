@@ -5571,18 +5571,23 @@
       "back": "Komawa",
       "error": {
         "edge_unavailable": "Edge baya samuwa.",
-        "not_found": "Ba a samu abun ciki ba a wannan abokin. Gwada wani abokin daban."
+        "not_found": "Ba a samu abun ciki ba a wannan abokin. Gwada wani abokin daban.",
+        "not_answered": "Abokin bai amsa a kan lokaci ba, ko kuma ba a iya isa gare shi ba. Ku sake gwadawa, ko ku zaɓi wani abokin dabam.",
+        "not_fetched": "Ba a ɗauko komai ba. Ku danna Dauko don sake gwadawa.",
+        "not_on_this_device": "Wannan na'urar ba za ta iya ɗauko abun ciki ta lambarsa ba."
       },
       "fetch": {
         "button": "Dauko",
         "content_id_label": "Lambar abun ciki (SHA-256)",
         "content_id_placeholder": "Hex digest na haruffa 64",
         "invalid_id": "Lambar abun ciki dole ne ta zama haruffa hexadecimal 64.",
+        "waiting": "Ana tambayar abokin. Ku jira amsarsa.",
         "timeout_label": "Lokacin jiran"
       },
       "peer": {
         "change": "Canza abokin",
         "empty": "Babu abokai. Ƙara abokai da farko.",
+        "no_match": "Babu abokin da ya dace da “{query}”",
         "search": "Bincika abokai"
       },
       "refresh": "Sabunta",
@@ -5631,12 +5636,16 @@
       "qr_label": "QR · ratchet / juyawa",
       "qr_placeholder_label": "Lambar QR",
       "signer_key_label": "Maɓallin sa hannu",
+      "key_unreadable": "Wannan na'urar ba za ta iya karanta maɓallinta a yanzu ba. Ku sake buɗe wannan shafi bayan ɗan lokaci.",
+      "read_failed_body": "Babu abin da za a nuna har sai wannan ya yi aiki. Ku bar wannan shafi ku sake buɗe shi don sake gwadawa.",
       "title": "Asalin Federation",
       "device_code_title": "Lambar wannan na'ura",
       "device_code_hint": "Ku yi amfani da wannan lamba don ƙara wannan na'ura zuwa na'urorinku na kanku, ko don yin da'awarta. Ba lambar sadarwa ba ce: don barin wani ya ƙara ku, ku yi amfani da Mutane → Raba lambata."
     },
     "interfaces": {
       "empty": "Ba a saita kowane sufuri ba.",
+      "not_counted": "Wannan na'urar ba ta ƙidaya zirga-zirgar kowane sufuri daban.",
+      "none_reported": "Wannan na'urar ba ta ba da rahoton kowane sufuri ba.",
       "not_measured": "Ba a auna ba tukuna",
       "peers": "abokai",
       "refresh": "Sabunta",

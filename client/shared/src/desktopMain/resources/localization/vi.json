@@ -5571,18 +5571,23 @@
       "back": "Quay lại",
       "error": {
         "edge_unavailable": "Edge không khả dụng.",
-        "not_found": "Không tìm thấy nội dung tại đồng đẳng này. Hãy thử đồng đẳng khác."
+        "not_found": "Không tìm thấy nội dung tại đồng đẳng này. Hãy thử đồng đẳng khác.",
+        "not_answered": "Đồng đẳng không trả lời kịp thời gian, hoặc không thể kết nối tới. Hãy thử lại, hoặc chọn đồng đẳng khác.",
+        "not_fetched": "Không lấy được gì. Nhấn Lấy để thử lại.",
+        "not_on_this_device": "Thiết bị này không thể lấy nội dung theo ID của nội dung."
       },
       "fetch": {
         "button": "Lấy",
         "content_id_label": "ID nội dung (SHA-256)",
         "content_id_placeholder": "Bản tóm tắt hex 64 ký tự",
         "invalid_id": "ID nội dung phải là 64 ký tự thập lục phân.",
+        "waiting": "Đang hỏi đồng đẳng. Hãy đợi câu trả lời.",
         "timeout_label": "Hết thời gian"
       },
       "peer": {
         "change": "Đổi đồng đẳng",
         "empty": "Không có đồng đẳng nào. Thêm đồng đẳng trước.",
+        "no_match": "Không có đồng đẳng nào khớp với “{query}”",
         "search": "Tìm kiếm đồng đẳng"
       },
       "refresh": "Làm mới",
@@ -5631,12 +5636,16 @@
       "qr_label": "QR · ratchet / xoay",
       "qr_placeholder_label": "Mã QR",
       "signer_key_label": "Khóa người ký",
+      "key_unreadable": "Thiết bị này hiện không thể đọc khóa của chính nó. Hãy mở lại trang này sau một lát.",
+      "read_failed_body": "Chưa có gì để hiển thị cho đến khi việc này hoạt động được. Hãy rời trang này rồi mở lại để thử thêm lần nữa.",
       "title": "Danh tính liên bang",
       "device_code_title": "Mã của thiết bị này",
       "device_code_hint": "Hãy dùng mã này để thêm thiết bị này vào các thiết bị của riêng bạn, hoặc để xác nhận quyền sở hữu nó. Đây không phải là mã liên hệ: để cho ai đó thêm bạn, hãy dùng Mọi người → Chia sẻ mã của tôi."
     },
     "interfaces": {
       "empty": "Chưa cấu hình vận chuyển.",
+      "not_counted": "Thiết bị này không đếm lưu lượng riêng cho từng phương thức truyền tải.",
+      "none_reported": "Thiết bị này không báo cáo phương thức truyền tải nào.",
       "not_measured": "Chưa đo",
       "peers": "đồng đẳng",
       "refresh": "Làm mới",

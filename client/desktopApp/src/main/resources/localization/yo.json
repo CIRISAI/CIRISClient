@@ -5571,18 +5571,23 @@
       "back": "Padà",
       "error": {
         "edge_unavailable": "Edge kò sí.",
-        "not_found": "Ohun-èlò kò sí ní ẹlẹ́gbẹ́ yìí. Gbìyànjú ẹlẹ́gbẹ́ mìíràn."
+        "not_found": "Ohun-èlò kò sí ní ẹlẹ́gbẹ́ yìí. Gbìyànjú ẹlẹ́gbẹ́ mìíràn.",
+        "not_answered": "Ẹlẹ́gbẹ́ náà kò dáhùn ní àkókò, tàbí a kò lè dé ọ̀dọ̀ rẹ̀. Gbìyànjú lẹ́ẹ̀kan sí i, tàbí yan ẹlẹ́gbẹ́ mìíràn.",
+        "not_fetched": "A kò rí nǹkankan gbà. Tẹ Gba láti gbìyànjú lẹ́ẹ̀kan sí i.",
+        "not_on_this_device": "Ẹ̀rọ yìí kò lè gba ohun-èlò nípasẹ̀ ID rẹ̀."
       },
       "fetch": {
         "button": "Gba",
         "content_id_label": "ID ohun-èlò (SHA-256)",
         "content_id_placeholder": "Hex digest tí ó ní lẹ́tà 64",
         "invalid_id": "ID ohun-èlò gbọ́dọ̀ jẹ́ lẹ́tà hexadecimal 64.",
+        "waiting": "Ń béèrè lọ́wọ́ ẹlẹ́gbẹ́ náà. Dúró de ìdáhùn rẹ̀.",
         "timeout_label": "Àkókò pípé"
       },
       "peer": {
         "change": "Yí ẹlẹ́gbẹ́ padà",
         "empty": "Kò sí ẹlẹ́gbẹ́ tó wà. Fi àwọn ẹlẹ́gbẹ́ kún ní àkọ́kọ́.",
+        "no_match": "Kò sí ẹlẹ́gbẹ́ tó bá “{query}” mu",
         "search": "Wá àwọn ẹlẹ́gbẹ́"
       },
       "refresh": "Tún ṣe",
@@ -5631,12 +5636,16 @@
       "qr_label": "QR · ratchet / iyiyi",
       "qr_placeholder_label": "Koodu QR",
       "signer_key_label": "Bọtìnì agbátẹ́nu",
+      "key_unreadable": "Ẹ̀rọ yìí kò lè ka kọ́kọ́rọ́ ti ara rẹ̀ ní báyìí. Tún ojú-ìwé yìí ṣí láìpẹ́.",
+      "read_failed_body": "Kò sí ohun tí a lè fi hàn títí èyí yóò fi ṣiṣẹ́. Kúrò ní ojú-ìwé yìí kí o sì tún un ṣí láti gbìyànjú lẹ́ẹ̀kan sí i.",
       "title": "Idanimọ federation",
       "device_code_title": "Kóòdù ẹ̀rọ yìí",
       "device_code_hint": "Lo kóòdù yìí láti fi ẹ̀rọ yìí kún àwọn ẹ̀rọ tirẹ, tàbí láti sọ ọ́ di tirẹ. Kì í ṣe kóòdù olùbásọ̀rọ̀: láti jẹ́ kí ẹnikẹ́ni fi ọ́ kún un, lo Àwọn Ènìyàn → Pín kóòdù mi."
     },
     "interfaces": {
       "empty": "Kò sí transport tí a ṣètò.",
+      "not_counted": "Ẹ̀rọ yìí kì í ka ìṣàn ìbánisọ̀rọ̀ fún ìrìnnà kọ̀ọ̀kan lọ́tọ̀ọ̀tọ̀.",
+      "none_reported": "Ẹ̀rọ yìí kò ṣe ìròyìn ìrìnnà kankan.",
       "not_measured": "Kò tíì wọ́n",
       "peers": "ẹlẹ́gbẹ́",
       "refresh": "Tún ṣe",

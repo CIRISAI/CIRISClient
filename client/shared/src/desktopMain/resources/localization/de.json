@@ -5571,18 +5571,23 @@
       "back": "Zurück",
       "error": {
         "edge_unavailable": "Edge nicht verfügbar.",
-        "not_found": "Inhalt bei diesem Peer nicht gefunden. Versuche einen anderen Peer."
+        "not_found": "Inhalt bei diesem Peer nicht gefunden. Versuche einen anderen Peer.",
+        "not_answered": "Der Peer hat nicht rechtzeitig geantwortet oder war nicht erreichbar. Versuchen Sie es erneut, oder wählen Sie einen anderen Peer.",
+        "not_fetched": "Es wurde nichts abgerufen. Drücken Sie „Abrufen“, um es erneut zu versuchen.",
+        "not_on_this_device": "Dieses Gerät kann Inhalte nicht über ihre ID abrufen."
       },
       "fetch": {
         "button": "Abrufen",
         "content_id_label": "Inhalts-ID (SHA-256)",
         "content_id_placeholder": "64-stellige Hex-Prüfsumme",
         "invalid_id": "Inhalts-ID muss 64 hexadezimale Zeichen lang sein.",
+        "waiting": "Der Peer wird gefragt. Warten Sie auf seine Antwort.",
         "timeout_label": "Zeitüberschreitung"
       },
       "peer": {
         "change": "Peer wechseln",
         "empty": "Keine Peers verfügbar. Füge zuerst Peers hinzu.",
+        "no_match": "Keine Peers entsprechen „{query}“",
         "search": "Peers suchen"
       },
       "refresh": "Aktualisieren",
@@ -5631,12 +5636,16 @@
       "qr_label": "QR · Ratchet / Rotation",
       "qr_placeholder_label": "QR-Code",
       "signer_key_label": "Signierschlüssel",
+      "key_unreadable": "Dieses Gerät kann seinen eigenen Schlüssel gerade nicht lesen. Öffnen Sie diese Seite in Kürze erneut.",
+      "read_failed_body": "Solange das nicht funktioniert, gibt es hier nichts anzuzeigen. Verlassen Sie diese Seite und öffnen Sie sie erneut, um es noch einmal zu versuchen.",
       "title": "Föderationsidentität",
       "device_code_title": "Der Code dieses Geräts",
       "device_code_hint": "Verwenden Sie diesen Code, um dieses Gerät zu Ihren eigenen Geräten hinzuzufügen oder es zu beanspruchen. Dies ist kein Kontaktcode: Damit jemand Sie hinzufügen kann, verwenden Sie Personen → Meinen Code teilen."
     },
     "interfaces": {
       "empty": "Keine Transporte konfiguriert.",
+      "not_counted": "Dieses Gerät zählt den Datenverkehr nicht getrennt nach Transport.",
+      "none_reported": "Dieses Gerät hat keine Transporte gemeldet.",
       "not_measured": "Noch nicht gemessen",
       "peers": "Peers",
       "refresh": "Aktualisieren",

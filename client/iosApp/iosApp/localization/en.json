@@ -5719,18 +5719,23 @@
       "back": "Back",
       "error": {
         "edge_unavailable": "Edge unavailable.",
-        "not_found": "Content not found at this peer. Try a different peer."
+        "not_found": "Content not found at this peer. Try a different peer.",
+        "not_answered": "The peer didn't answer in time, or couldn't be reached. Try again, or choose another peer.",
+        "not_fetched": "Nothing was fetched. Press Fetch to try again.",
+        "not_on_this_device": "This device can't fetch content by its ID."
       },
       "fetch": {
         "button": "Fetch",
         "content_id_label": "Content ID (SHA-256)",
         "content_id_placeholder": "64-character hex digest",
         "invalid_id": "Content ID must be 64 hexadecimal characters.",
+        "waiting": "Asking the peer. Wait for its answer.",
         "timeout_label": "Timeout"
       },
       "peer": {
         "change": "Change peer",
         "empty": "No peers available. Add peers first.",
+        "no_match": "No peers match “{query}”",
         "search": "Search peers"
       },
       "refresh": "Refresh",
@@ -5779,12 +5784,16 @@
       "qr_label": "QR · ratchet / rotation",
       "qr_placeholder_label": "QR code",
       "signer_key_label": "Signer key",
+      "key_unreadable": "This device can't read its own key right now. Open this page again in a moment.",
+      "read_failed_body": "There is nothing to show until this works. Leave this page and open it again to try once more.",
       "title": "Federation identity",
       "device_code_title": "This device's code",
       "device_code_hint": "Use this code to add this device to your own devices, or to claim it. It is not a contact code: to let someone add you, use People → Share my code."
     },
     "interfaces": {
       "empty": "No transports configured.",
+      "not_counted": "This device doesn't count traffic for each transport.",
+      "none_reported": "This device reported no transports.",
       "not_measured": "Not yet measured",
       "peers": "peers",
       "refresh": "Refresh",

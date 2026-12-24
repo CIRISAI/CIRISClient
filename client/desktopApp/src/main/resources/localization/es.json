@@ -5571,18 +5571,23 @@
       "back": "Atrás",
       "error": {
         "edge_unavailable": "Edge no disponible.",
-        "not_found": "Contenido no encontrado en este par. Prueba con otro par."
+        "not_found": "Contenido no encontrado en este par. Prueba con otro par.",
+        "not_answered": "El par no respondió a tiempo o no se pudo contactar con él. Inténtalo de nuevo o elige otro par.",
+        "not_fetched": "No se obtuvo nada. Presiona Obtener para intentarlo de nuevo.",
+        "not_on_this_device": "Este dispositivo no puede obtener contenido por su ID."
       },
       "fetch": {
         "button": "Obtener",
         "content_id_label": "ID de contenido (SHA-256)",
         "content_id_placeholder": "Resumen hex de 64 caracteres",
         "invalid_id": "El ID de contenido debe tener 64 caracteres hexadecimales.",
+        "waiting": "Preguntando al par. Espera su respuesta.",
         "timeout_label": "Tiempo de espera"
       },
       "peer": {
         "change": "Cambiar par",
         "empty": "No hay pares disponibles. Agrega pares primero.",
+        "no_match": "Ningún par coincide con “{query}”",
         "search": "Buscar pares"
       },
       "refresh": "Actualizar",
@@ -5631,12 +5636,16 @@
       "qr_label": "QR · ratchet / rotación",
       "qr_placeholder_label": "Código QR",
       "signer_key_label": "Clave de firma",
+      "key_unreadable": "Este dispositivo no puede leer su propia clave en este momento. Vuelve a abrir esta página en un momento.",
+      "read_failed_body": "No hay nada que mostrar hasta que esto funcione. Sal de esta página y vuelve a abrirla para intentarlo otra vez.",
       "title": "Identidad de federación",
       "device_code_title": "El código de este dispositivo",
       "device_code_hint": "Usa este código para añadir este dispositivo a tus propios dispositivos, o para reclamarlo. No es un código de contacto: para que alguien te añada, usa Personas → Compartir mi código."
     },
     "interfaces": {
       "empty": "No hay transportes configurados.",
+      "not_counted": "Este dispositivo no cuenta el tráfico de cada transporte por separado.",
+      "none_reported": "Este dispositivo no reportó ningún transporte.",
       "not_measured": "Aún no medido",
       "peers": "pares",
       "refresh": "Actualizar",

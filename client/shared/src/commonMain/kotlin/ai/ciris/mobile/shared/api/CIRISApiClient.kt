@@ -1795,6 +1795,32 @@ class CIRISApiClient internal constructor(
     }
 
     /**
+     * This device's own key id, as ``GET /v1/federation/identity`` names it; null when the answer says that the device has
+     * none it can read. Nothing else of the answer is asked for, so one without the peer counts, which only the device's
+     * operator is sent, names the key like any other (CSD-046, CSD-051).
+     */
+    suspend fun getFederationSignerKeyId(): String? {
+        val method = "getFederationSignerKeyId"
+        logDebug(method, "GET $LOCAL_NODE_URL/v1/federation/identity")
+        val client = federationHttpClient()
+        return try {
+            val response = client.get("$LOCAL_NODE_URL/v1/federation/identity") {
+                authHeader()?.let { header("Authorization", it) }
+            }
+            if (!response.status.isSuccess()) {
+                throw answered(response, "Federation identity fetch failed: ${response.status}")
+            }
+            val named = decodeFederationEnvelope(response.bodyAsText(), JsonObject.serializer()).getValue("signer_key_id")
+            named.jsonPrimitive.contentOrNull?.takeIf { it.isNotBlank() }
+        } catch (e: Exception) {
+            logException(method, e, "url=$LOCAL_NODE_URL")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
      * List local peers (canonical + organic). Optional filters:
      *  - [canonicalOnly]: restrict to canonical (rock-solid) peers.
      *  - [trust]: restrict to one [PeerTrustState] vocabulary value.
@@ -3798,8 +3824,9 @@ class CIRISApiClient internal constructor(
      * OBSERVER+ readable.
      *
      * Hits ``GET /v1/system/peers/federation-identity``. Returns null
-     * on 503 (persist identity not yet initialized) so the caller can
-     * render an "initializing" state instead of an error banner.
+     * on the assistant's own 503 for it (persist identity not yet
+     * initialized) so the caller can render an "initializing" state instead
+     * of an error banner. Any other 503 is a read that failed.
      */
     suspend fun getFederationIdentityAggregate(): FederationIdentityResponse? {
         val method = "getFederationIdentityAggregate"
@@ -3811,11 +3838,12 @@ class CIRISApiClient internal constructor(
             val response = client.get("$baseUrl/v1/system/peers/federation-identity") {
                 authHeader()?.let { header("Authorization", it) }
             }
-            if (response.status == HttpStatusCode.ServiceUnavailable) {
+            if (!response.status.isSuccess()) {
+                val no = answered(response, "Federation identity aggregate fetch failed: ${response.status}")
+                // Its own word for "not ready yet". Any other 503 (it couldn't judge the session) is a read that failed (CSD-032).
+                if (no.status != 503 || no.refusal.detail != "FEDERATION_IDENTITY_UNAVAILABLE") throw no
                 logDebug(method, "federation identity not yet available (503)")
                 null
-            } else if (!response.status.isSuccess()) {
-                throw answered(response, "Federation identity aggregate fetch failed: ${response.status}")
             } else {
                 decodeFederationEnvelope(response.bodyAsText(), FederationIdentityResponse.serializer())
             }

@@ -5571,18 +5571,23 @@
       "back": "Kembali",
       "error": {
         "edge_unavailable": "Edge tidak tersedia.",
-        "not_found": "Konten tidak ditemukan pada peer ini. Coba peer lain."
+        "not_found": "Konten tidak ditemukan pada peer ini. Coba peer lain.",
+        "not_answered": "Peer tidak menjawab tepat waktu, atau tidak dapat dijangkau. Coba lagi, atau pilih peer lain.",
+        "not_fetched": "Tidak ada yang diambil. Tekan Ambil untuk mencoba lagi.",
+        "not_on_this_device": "Perangkat ini tidak dapat mengambil konten berdasarkan ID-nya."
       },
       "fetch": {
         "button": "Ambil",
         "content_id_label": "ID konten (SHA-256)",
         "content_id_placeholder": "Digest hex 64 karakter",
         "invalid_id": "ID konten harus 64 karakter heksadesimal.",
+        "waiting": "Menanyakan ke peer. Tunggu jawabannya.",
         "timeout_label": "Batas waktu"
       },
       "peer": {
         "change": "Ganti peer",
         "empty": "Tidak ada peer tersedia. Tambahkan peer terlebih dahulu.",
+        "no_match": "Tidak ada peer yang cocok dengan “{query}”",
         "search": "Cari peer"
       },
       "refresh": "Segarkan",
@@ -5631,12 +5636,16 @@
       "qr_label": "QR · ratchet / rotasi",
       "qr_placeholder_label": "Kode QR",
       "signer_key_label": "Kunci penanda tangan",
+      "key_unreadable": "Perangkat ini tidak dapat membaca kuncinya sendiri saat ini. Buka kembali halaman ini sesaat lagi.",
+      "read_failed_body": "Tidak ada yang bisa ditampilkan sampai ini berfungsi. Tinggalkan halaman ini, lalu buka lagi untuk mencoba sekali lagi.",
       "title": "Identitas federasi",
       "device_code_title": "Kode perangkat ini",
       "device_code_hint": "Gunakan kode ini untuk menambahkan perangkat ini ke perangkat Anda sendiri, atau untuk mengklaimnya. Ini bukan kode kontak: agar seseorang dapat menambahkan Anda, gunakan Orang → Bagikan kode saya."
     },
     "interfaces": {
       "empty": "Tidak ada transport yang dikonfigurasi.",
+      "not_counted": "Perangkat ini tidak menghitung lalu lintas setiap transport secara terpisah.",
+      "none_reported": "Perangkat ini tidak melaporkan transport apa pun.",
       "not_measured": "Belum diukur",
       "peers": "peer",
       "refresh": "Segarkan",
