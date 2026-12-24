@@ -64,7 +64,8 @@ class HonestEmptyVsErrorTest {
     @Test
     fun logs_a_failed_read_is_not_no_matching_logs() {
         assertFalse(logsShowsEmpty(LogsScreenState(error = "Failed to load logs: 500")))
-        assertTrue(logsShowsEmpty(LogsScreenState()))
+        assertTrue(logsShowsEmpty(LogsScreenState(answered = mapOf(ai.ciris.mobile.shared.api.LogOrigin.DEVICE to 0))))
+        assertFalse(logsShowsEmpty(LogsScreenState()), "nothing was read yet")
     }
 
     // ── Transport (CSD-031) ──────────────────────────────────────────────────

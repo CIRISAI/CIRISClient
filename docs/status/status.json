@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "05d8250f5373bb0a262584c114565a923a99be2e",
+  "commit": "bfab56c7894446ee57a4f44142b29552718f074a",
   "date": "2026-12-24",
   "client_version": "0.7.1"
  },
@@ -108,11 +108,11 @@
    "verified": 0,
    "shipped": 0
   },
-  "model_checked": 86,
+  "model_checked": 87,
   "model_draft": 18,
-  "cases": 1890,
-  "cases_tested": 333,
-  "gaps": 1039,
+  "cases": 1903,
+  "cases_tested": 344,
+  "gaps": 1043,
   "cards_with_gaps": 103,
   "flows_running": 11,
   "flows_agent": 3,
@@ -1264,6 +1264,12 @@
      "card": "the screen reads the accord halt and keys on it: a halt is drawn as held by an accord halt, with no resume, and with the invocation_id and lapses_at where present. On 0.5 the read is accord_halt on GET /v1/agent/status; on 0.6 it is unverified (CIRISAgent, provisional: the agent lists a halt in its conditions, reported only) and the node serves GET /v1/accord/halt-status in the open",
      "code": "InteractViewModel reads only POST /v1/system/runtime/state, so a halt is not drawn; a resume the agent refuses under a halt shows the agent's refusal text and the Resume button stays",
      "issue": "CIRISClient#693"
+    },
+    {
+     "id": "pause-refusal-says-a-number",
+     "card": "a pause or resume the AI assistant declines is drawn with its own reason",
+     "code": "for every answer from 400 up but a 403, pauseRuntime and resumeRuntime throw the status and drop the body, so the reason a person reads is \"API error: HTTP 423\" where the AI assistant said why (its owner's stop, a rate limit)",
+     "issue": "CIRISClient#703"
     },
     {
      "id": "pause-step-not-drawn",
@@ -3173,6 +3179,12 @@
      "issue": "CIRISClient#708"
     },
     {
+     "id": "search-kept-across-visits",
+     "card": "the search, the open memory and the filter panel start empty, closed and shut each time the screen opens",
+     "code": "the words searched, what they found, the open memory and the filter live in the app's view model, and stopPolling() resets nothing but its start flag: a second visit opens on the last visit's search, memory and filter",
+     "issue": "CIRISClient#701"
+    },
+    {
      "id": "edit-keeps-results",
      "card": "editing the search text lets go of the last search's answer (L11): it answered another question",
      "code": "the field's onValueChange only sets searchQuery; the results of the earlier text stay drawn under the new text until Search or clear is pressed",
@@ -3256,7 +3268,7 @@
     {
      "id": "graph-cut-unsaid",
      "card": "where the node listed more memories than the picture keeps, the screen says the picture is not the whole range (cut)",
-     "code": "getGraphData keeps the first 1,000 memories (take(limit)) and drops the links to the rest, and nothing on the screen says so; the count drawn is the count kept",
+     "code": "getGraphData keeps the first 1,000 memories (take(limit)) and drops the links to the rest, and nothing on the screen says so; the count drawn is the count kept. The node's own cut is in its answer since CIRISServer 0.7.7 (truncated: true) and is not read either",
      "issue": "CIRISClient#627"
     },
     {
@@ -3313,21 +3325,38 @@
    "where": "More › this device",
    "stage": "building",
    "model": {
-    "kind": "none"
+    "kind": "checked",
+    "states": 48640,
+    "parts": 0
    },
-   "cases": null,
+   "cases": {
+    "total": 13,
+    "tested": 11
+   },
    "gaps": [
-    {
-     "id": "read-failure-in-english",
-     "card": "a failed read is said in the person's language",
-     "code": "the view model builds the sentence in English (\"Failed to load logs: \" and the exception's message) and the screen draws it as is",
-     "issue": "CIRISClient#713"
-    },
     {
      "id": "ios-saved-copy-not-reachable",
      "card": "the result line names a place the person can reach (§2.3)",
      "code": "on iOS the downloaded file is written to the app's Documents, which Files does not show, and the result line prints that path. Share (§2.4) is the way out",
      "issue": "CIRISClient#713"
+    },
+    {
+     "id": "refusals-drawn-as-failed",
+     "card": "a no is the block's refused state, with its own sentence: the owner's stop (423, detail.kind stopped_by_owner), the AI assistant's 429, and the device route's 403 to a caller on another computer without the owner's session",
+     "code": "getSystemLogs and getNodeOwnLogs throw on every status but 2xx, and the view model keeps the message alone, so each is drawn as a read that failed: whose lines are missing, or \"Couldn't read this\" with the status under it",
+     "issue": "CIRISClient#699"
+    },
+    {
+     "id": "poll-keeps-answer",
+     "card": "the 10 s read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the lines go and the blocks are loading on every timed read",
+     "code": "load(isAutoRefresh = true) keeps the lines, or the last failure, drawn while the read is out, and the answer replaces them. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005, CSD-016 and CSD-020 have it)",
+     "issue": "CIRISClient#735"
+    },
+    {
+     "id": "refresh-keeps-lines",
+     "card": "while a pressed Refresh is out no line is drawn, and after a failed one the error stands alone: the model's `ask` drops the old answer first, and a failed read holds none (CSD/5 L3)",
+     "code": "the lines stay drawn until the new answer lands, and a failed Refresh leaves them under logs_error: they answered the same question, and what was logged before a failure is what a person came for. The blocks themselves say loading, then error. The model cannot say so, as for the timed read; a changed filter does let go of them at the press",
+     "issue": "CIRISClient#735"
     }
    ],
    "flows": [],

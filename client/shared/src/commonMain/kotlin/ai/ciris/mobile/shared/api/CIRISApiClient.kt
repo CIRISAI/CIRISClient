@@ -14104,13 +14104,16 @@ class CIRISApiClient internal constructor(
                             service = log.service,
                             message = log.message,
                             context = log.context?.let { ctx ->
-                                mapOf(
-                                    "traceId" to (ctx.traceId ?: ""),
-                                    "userId" to (ctx.userId ?: ""),
-                                    "entityId" to (ctx.entityId ?: "")
-                                ).filterValues { v -> v.isNotEmpty() }
+                                logDetails(
+                                    trace = log.traceId ?: ctx.traceId,
+                                    correlation = ctx.correlationId,
+                                    user = ctx.userId,
+                                    entity = ctx.entityId,
+                                    error = ctx.errorDetails.orEmpty().mapValues { it.value.value },
+                                    rest = ctx.metadata.orEmpty().mapValues { it.value.value },
+                                )
                             },
-                            traceId = log.traceId
+                            traceId = log.traceId ?: log.context?.traceId
                         )
                     },
                     total = data.total,

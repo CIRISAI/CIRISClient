@@ -25,6 +25,7 @@
   "CSD-026": 8,
   "CSD-027": 13,
   "CSD-028": 2,
+  "CSD-029": 13,
   "CSD-030": 34,
   "CSD-031": 9,
   "CSD-032": 17,
@@ -4682,6 +4683,137 @@
    "card": "CSD-028",
    "member": "graph",
    "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-029 download_result=saved",
+   "card": "CSD-029",
+   "member": "download_result",
+   "kind": "write",
+   "outcome": "saved",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_logs_saved"
+   ]
+  },
+  {
+   "id": "CSD-029 download_result=own_only",
+   "card": "CSD-029",
+   "member": "download_result",
+   "kind": "write",
+   "outcome": "own_only",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_logs_saved_own_only"
+   ]
+  },
+  {
+   "id": "CSD-029 download_result=unanswered",
+   "card": "CSD-029",
+   "member": "download_result",
+   "kind": "write",
+   "outcome": "unanswered",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_logs_saved_unanswered"
+   ]
+  },
+  {
+   "id": "CSD-029 device=ok",
+   "card": "CSD-029",
+   "member": "device",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_logs_unread_agent"
+   ]
+  },
+  {
+   "id": "CSD-029 device=failed",
+   "card": "CSD-029",
+   "member": "device",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_logs_unread_device"
+   ]
+  },
+  {
+   "id": "CSD-029 agent=ok",
+   "card": "CSD-029",
+   "member": "agent",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_logs_unread_device"
+   ]
+  },
+  {
+   "id": "CSD-029 agent=failed",
+   "card": "CSD-029",
+   "member": "agent",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_logs_unread_agent"
+   ]
+  },
+  {
+   "id": "CSD-029 agent.answer=listed",
+   "card": "CSD-029",
+   "member": "agent.answer",
+   "kind": "read",
+   "outcome": "listed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-029 agent.answer=refused",
+   "card": "CSD-029",
+   "member": "agent.answer",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-029 agent.answer=limited",
+   "card": "CSD-029",
+   "member": "agent.answer",
+   "kind": "read",
+   "outcome": "limited",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-029 download=done",
+   "card": "CSD-029",
+   "member": "download",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-029 download=refused",
+   "card": "CSD-029",
+   "member": "download",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-029 download=failed",
+   "card": "CSD-029",
+   "member": "download",
+   "kind": "write",
    "outcome": "failed",
    "confirm_before": false,
    "view_tags": []

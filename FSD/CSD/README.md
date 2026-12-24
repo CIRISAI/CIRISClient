@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **103 cards, 1039 gaps** today.
+ahead of, or behind, its code: **103 cards, 1043 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -32,13 +32,13 @@ reads is not stored (`FSD/CSD5.md` §7.4), and `check_csd5.py` prints both count
 **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**86 of 107 cards are modelled**, with **1890 cases, 333 covered**.
+**87 of 107 cards are modelled**, with **1903 cases, 344 covered**.
 
 `draft` in the CSD/5 column is a whole-card draft: the card's screen is not built, so the gate
 cannot read it (the gate's tie to the code is the tags the Kotlin draws), and its three blocks
 sit under `yaml csd5-draft:` fences. `packaging/check_csd5_drafts.py` walks them against the
 same laws with no baseline. A draft is not modelled: it has no TLA+ module and no cases.
-**18 cards are whole-card drafts**; 3 are neither.
+**18 cards are whole-card drafts**; 2 are neither.
 
 | CSD | Card | Stage | CSD/5 | States | Cases | Covered | Code gaps | Flow |
 |---|---|---|---|---|---|---|---|---|
@@ -49,7 +49,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-006](CSD-006-receipt.md) | The receipt (the template every CEG item asserts) | `testable` | yes | 5 | 2 | 0 | **3** | `testing/flows/csd-006-receipt.yaml` |
 | [CSD-007](CSD-007-files.md) | Files (the drive plane) | `building` | yes | 978,653 | 20 | 6 | **8** | `testing/flows/drafts/csd-007-files.yaml` |
 | [CSD-008](CSD-008-notes-to-self.md) | Notes to self (the chat of one, in Just me › Chats) | `testable` | yes | 1,636 | 41 | 41 | — | `testing/flows/csd-008-notes-to-self.yaml` |
-| [CSD-010](CSD-010-interact.md) | Interact (the agent conversation, in Just me › Chats) | `building` | yes | 150,528 | 13 | 0 | **6** | none yet |
+| [CSD-010](CSD-010-interact.md) | Interact (the agent conversation, in Just me › Chats) | `building` | yes | 150,528 | 13 | 0 | **7** | none yet |
 | [CSD-011](CSD-011-sessions.md) | Cognitive Sessions (the AI assistant's own state, under More › This AI assistant) | `building` | yes | 25 | 7 | 0 | **17** | none yet |
 | [CSD-012](CSD-012-scheduler.md) | Scheduler (what the AI assistant will do later, under This AI assistant) | `building` | yes | 4,036 | 21 | 0 | **19** | none yet |
 | [CSD-013](CSD-013-tickets.md) | Tickets (the duties other people's requests put on this node) | `building` | yes | 48,250 | 22 | 0 | **20** | none yet |
@@ -63,9 +63,9 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-024](CSD-024-runtime.md) | Runtime (the AI assistant's reasoning, stopped mid-thought) | `building` | yes | 105 | 22 | 0 | **16** | none yet |
 | [CSD-025](CSD-025-system.md) | System (is this node well, and how do I know) | `building` | yes | 30,326 | 18 | 0 | **21** | none yet |
 | [CSD-026](CSD-026-client-interface.md) | Interface (how this device draws the agent) | `building` | yes | 20 | 8 | 0 | **10** | none yet |
-| [CSD-027](CSD-027-memory.md) | Memory (what the node holds, as a list) | `building` | yes | 76,230 | 13 | 0 | **9** | none yet |
+| [CSD-027](CSD-027-memory.md) | Memory (what the node holds, as a list) | `building` | yes | 76,230 | 13 | 0 | **10** | none yet |
 | [CSD-028](CSD-028-graph-memory.md) | Graph (the same memory, drawn) | `building` | yes | 912 | 2 | 0 | **12** | none yet |
-| [CSD-029](CSD-029-logs.md) | Logs (one stream of what happened on this device) | `building` | — | — | — | — | **2** | none yet |
+| [CSD-029](CSD-029-logs.md) | Logs (one stream of what happened on this device) | `building` | yes | 48,640 | 13 | 11 | **4** | none yet |
 | [CSD-030](CSD-030-telemetry.md) | Telemetry (what the agent costs, and where that goes) | `envisioned` | yes | 378,736 | 34 | 0 | **21** | none yet |
 | [CSD-031](CSD-031-transport.md) | Transport (how this node is reachable, and over what radio) | `building` | yes | 15,614 | 9 | 0 | **18** | none yet |
 | [CSD-032](CSD-032-network-identity.md) | This node's federation identity (the Identity tile) | `building` | yes | 1,948 | 17 | 0 | **13** | `testing/flows/drafts/csd-032-network-identity.yaml` |
