@@ -374,7 +374,7 @@ instances:
 
 ```yaml csd:acts
 acts:
-  - {id: refresh, enabled: "peer != pending", reason: mobile.state_loading, was: btn_federation_peer_detail_refresh,
+  - {id: refresh, enabled: "peer != pending", reason: mobile.state_loading, slots: [reason], was: {root: btn_federation_peer_detail_refresh, reason: btn_federation_peer_detail_refresh__reason},
      effect: [{set: {banner: false}}, {ask: peer}, {ask: sas}]}
   - {id: copy_key, present: body, was: btn_copy_peer_key, effect: []}
   - id: sas_match

@@ -122,7 +122,8 @@
        "enabled": "code != blank",
        "per": null,
        "tags": {
-        "root": "btn_network_peers_add_submit"
+        "root": "btn_network_peers_add_submit",
+        "reason": "btn_network_peers_add_submit__reason"
        }
       }
      ]

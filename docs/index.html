@@ -157,7 +157,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
 </div></footer>
 <script id="status-data" type="application/json">{
  "built": {
-  "commit": "8d52aa741286e0403ee9ef3f1545a8ff07525e00",
+  "commit": "c3e9daef3fe0bbe264398799baf301e85abf27dc",
   "date": "2026-12-24",
   "client_version": "0.7.2"
  },
@@ -268,8 +268,8 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
   "model_checked": 88,
   "model_draft": 19,
   "cases": 1968,
-  "cases_tested": 1329,
-  "gaps": 298,
+  "cases_tested": 1331,
+  "gaps": 301,
   "cards_with_gaps": 90,
   "flows_running": 11,
   "flows_agent": 3,
@@ -624,13 +624,13 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
     {
      "id": "add-sends-request",
      "card": "the first open of the pair room is the confirmed step (membership:{stage} attest, confirm true, CC 4.5.13; CSD-091 section 2.3.1): the four-fact sheet comes before it, also where the add or Try again is what sends it",
-     "code": "an answered add, and Try again on the row, send POST /v1/chat with no sheet of their own; the press on Add contact is the only one. The line beside that button, \"Adding someone also sends them a request to chat.\" (txt_contacts_add_sends_request), stands in for the sheet until the sheet question is settled (CIRISClient#646)",
+     "code": "an answered add sends it with no four-fact sheet of its own: the add's own sheet (btn_contacts_add_confirm) is the only one, and says of the request that adding someone also sends them one. Try again on the row of a request that did not leave, or may not have (btn_contacts_request_retry), sends it again and asks nothing. Whether the four-fact sheet comes before these two is open (CIRISClient#646)",
      "issue": "CIRISClient#728"
     },
     {
      "id": "poll-keeps-answer",
      "card": "the 10 s read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the list empties on every quiet read, and a failed one would draw the list's error state. The model also polls only a list with rows; the code polls an answered empty list too",
-     "code": "ContactsViewModel.poll keeps the rows and the invitations, never sets loading, and a failed or refused quiet read changes nothing on screen. The code is right for a timed read; the model cannot say so (CSD5 §6, asked in CIRISConstitution#284)",
+     "code": "ContactsViewModel.poll keeps the rows and the invitations, never sets loading, and a failed or refused quiet read changes nothing on screen. The read after a removal or a new name keeps the rows too while it is out; one that fails is said, with no rows. The code is right for both; the model cannot say so (CSD5 §6, asked in CIRISConstitution#284)",
      "issue": "CIRISClient#735"
     },
     {
@@ -1410,12 +1410,12 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 94660,
+    "states": 128280,
     "parts": 4
    },
    "cases": {
     "total": 54,
-    "tested": 25
+    "tested": 26
    },
    "gaps": [
     {
@@ -1423,6 +1423,18 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "card": "turning hosted AI off takes one step from both doors (L6: it signs no row and Turn back on undoes it); the code's confirm is written under the draft fence below",
      "code": "the Advanced switch opens a confirm (btn_confirm_disable_ciris, btn_cancel_disable_ciris) and only its Disable sends; the Providers card's Disable sends at once",
      "issue": "CIRISClient#728"
+    },
+    {
+     "id": "priority-not-followed",
+     "card": "a provider's priority is the order the AI assistant asks its providers in: the next one only where the one before it fails",
+     "code": "the AI assistant (3.1.1, 3.1.2) saves the priority and its bus never finds it: it looks a provider up by `id(service)` (logic/buses/llm_bus.py:1643) and the registry keeps it under its `service_name` (logic/registries/base.py:136), so all count the same and the strategy picks among all of them. Hosted AI beside a person's own provider (`ciris_proxy_fallback`), or one meant as a spare, gets messages whenever it is picked. The page says so above the menus (txt_llm_settings_order_line) and draws no priority on a row; both go back once a version follows it",
+     "issue": "CIRISClient#706"
+    },
+    {
+     "id": "setup-provider-comes-back",
+     "card": "a provider that is removed is gone, with its key",
+     "code": "the AI assistant (3.1.1, 3.1.2) keeps the lines that setup wrote for its provider (`<provider>_primary`), the key among them, and has it again after its next start; for `local_primary` only where it has a key that a person typed. The question before the removal says that it comes back and that its key stays saved",
+     "issue": "CIRISClient#706"
     }
    ],
    "flows": [],
@@ -1867,7 +1879,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
     {
      "id": "code-and-its-uses",
      "card": "the code drawn beside the words is one those words are true of. A v0.7.5 node sends two (CIRISServer src/federation_nodecode.rs:87-112): the CIRIS-V4 code (contact_code, while its mesh is up), which POST /v1/contacts takes (:87-88) and the claim refuses (claim_remote.rs:587-595: nodecode::decode reads CIRIS-V1 only, nodecode.rs:46, :398-417; claim.node_code_invalid), and the CIRIS-V1 claim handle (code), which the claim takes and People refuses (contacts_chat.rs:1341-1348, contacts.code_without_pqc_commitment). Open, the client lead to decide: draw the V1 handle under the words it has, or both, each with its use",
-     "code": "one code is drawn and copied, shareCode (contact_code when the node sent one, else code), under one hint, \"Use this code to add this device to your own devices, or to claim it. It is not a contact code\". Both uses it names are the claim: a node code is taken only by ClaimNodeScreen and ManageNodesScreen, through NodeSwitcherViewModel.connectByNodeCode, whose NodeCodeCodec.decode reads CIRIS-V1 only (\"That is not a valid node code: unsupported NodeCode version\"), then POST /v1/setup/claim-remote, which reads CIRIS-V1 only. So with the mesh up, the usual case, the code drawn and copied is V4 and every use the words name refuses it; its one taker, adding it on People, is the use the words disclaim. Only with no mesh is the drawn code (V1) one the words are true of",
+     "code": "one code is drawn and copied, shareCode (contact_code when the node sent one, else code), under one hint, \"Use this code to add this device to your own devices, or to claim it. It is not a contact code\". Both uses it names are the claim: a node code is taken only by ClaimNodeScreen and ManageNodesScreen, through NodeSwitcherViewModel.connectByNodeCode, whose NodeCodeCodec.decode reads CIRIS-V1 only (\"The node code couldn't be read. Check it and try again.\"), then POST /v1/setup/claim-remote, which reads CIRIS-V1 only. So with the mesh up, the usual case, the code drawn and copied is V4 and every use the words name refuses it; its one taker, adding it on People, is the use the words disclaim. Only with no mesh is the drawn code (V1) one the words are true of",
      "issue": "CIRISClient#716"
     }
    ],
@@ -2848,6 +2860,12 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "card": "the row and the title name what the screen shows: this install's software attestation, attestation/provenance (CC 3.1.2, 3.4.5). Not \"Trust\", which CC keeps for trust:{job}:{version}, the root a node obeys (CC 3.1.1), and which a person reads as about people (licensure:*, capacity:*). What it is called instead is the owner's to choose (section 6, question 1)",
      "code": "the More row is labelled nav.surface.trust (\"Trust\") and the page's title is mobile.screen_trust_security (\"Trust & Security\")",
      "issue": "CIRISClient#722"
+    },
+    {
+     "id": "refusal-drawn-as-failed-read",
+     "card": "an answer that is a no says why, apart from a read that failed: the AI assistant's 429 that there were too many requests just now (mobile.state_too_many_requests), and its owner's stop that it is stopped (notice.stop.text)",
+     "code": "getVerifyStatus throws one plain exception for every status but 200 and returns loaded = false for it, so both are the error card: \"Couldn't read this\", and under it \"Try refreshing.\", which is wrong advice after a 429. The read sends no session, so while the owner's stop stands the AI assistant answers its ordinary 401 and does not say why; only a read with the session gets the 423 whose detail.kind is stopped_by_owner",
+     "issue": "CIRISClient#699"
     },
     {
      "id": "poll-keeps-answer",
@@ -4052,7 +4070,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    },
    "cases": {
     "total": 6,
-    "tested": 4
+    "tested": 5
    },
    "gaps": [
     {

@@ -1561,12 +1561,7 @@ private fun CIRISAppSession(
         if (currentScreen != homeTarget()) return@LaunchedEffect
         val authenticated = currentAccessToken != null || isHAAddonMode
         if (!authenticated || fedIdCatchupPrompted) return@LaunchedEffect
-        try {
-            nodeSwitcherViewModel.reload()
-        } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[fed-id-catchup] owned-nodes reload failed: ${e.message}")
-        }
-        if (nodeSwitcherViewModel.ownerHasFedId.value == false) {
+        if (homeOffersFederationId(nodeSwitcherViewModel)) {
             fedIdCatchupPrompted = true
             addFederationIdReturnScreen = homeTarget()
             PlatformLogger.i(TAG, "[fed-id-catchup] legacy owner has no fed-ID — auto-presenting Add Federation ID")
@@ -6930,6 +6925,22 @@ private fun signInSheetLine(e: Throwable): String =
  * is not placed" — the caller decides.
  */
 private fun placedBackTarget(screen: Screen, hasAgent: Boolean): Screen? = destinationsBack(screen, hasAgent)
+
+/**
+ * What a landing on the home screen asks (CSD-086): this device's owner again, and from that answer whether to offer Add
+ * Federation ID. A landing that is left before the answer offers nothing: what the view model holds then is an earlier one,
+ * and the person is on another page by now.
+ */
+internal suspend fun homeOffersFederationId(nodes: NodeSwitcherViewModel): Boolean {
+    try {
+        nodes.reload()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        PlatformLogger.w("CIRISApp", "[fed-id-catchup] owned-nodes reload failed: ${e.message}")
+    }
+    return nodes.ownerHasFedId.value == false
+}
 
 /**
  * The screens whose composer owns the bottom edge: Interact and a user/pair

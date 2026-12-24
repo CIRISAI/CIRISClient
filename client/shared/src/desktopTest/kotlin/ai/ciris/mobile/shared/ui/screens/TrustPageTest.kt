@@ -301,6 +301,22 @@ class TrustPageTest {
         assertEquals(emptyList(), written.findAll(page).map { it.groupValues[1] }.toList())
     }
 
+    /**
+     * An iPhone asks Apple's App Attest as an Android phone asks Play Integrity, and level 2 names both in every language.
+     * Level 5 checks that the audit trail is intact, not that there is one.
+     */
+    @Test
+    fun theExplanationsSayWhatIsChecked() {
+        val bundles = java.io.File("src/desktopMain/resources/localization").listFiles { f -> f.extension == "json" && f.name != "manifest.json" }.orEmpty()
+        assertTrue(bundles.size >= 29, "${bundles.size} bundles")
+        for (bundle in bundles) {
+            fun said(key: String) = Regex(""""$key": "([^"]*)"""").find(bundle.readText())?.groupValues?.get(1).orEmpty()
+            val how = said("trust_l2_how")
+            assertTrue("Play Integrity" in how && "App Attest" in how, "${bundle.name}: $how")
+            if (bundle.name == "en.json") assertTrue("audit trail is intact" in said("trust_l5_what"), said("trust_l5_what"))
+        }
+    }
+
     /** Copy is off while the answer has no log, and says why beside it. */
     @Test
     fun aCopyWithNothingToCopySaysWhy() {

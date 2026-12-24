@@ -335,6 +335,42 @@
    }
   },
   {
+   "id": "federation_key",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "aggregate"
+   },
+   "per": null,
+   "present": "aggregate = ok and aggregate.kind in [held, initializing]",
+   "tags": {
+    "root": "txt_network_ops_federation_key"
+   }
+  },
+  {
+   "id": "federation_key_id",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "aggregate"
+   },
+   "per": null,
+   "present": "aggregate = ok and aggregate.kind = held",
+   "tags": {
+    "root": "txt_network_ops_federation_key_id"
+   }
+  },
+  {
+   "id": "federation_key_use",
+   "primitive": "Chip",
+   "bound_to": {
+    "read": "aggregate"
+   },
+   "per": "use",
+   "present": "aggregate = ok and aggregate.kind = held",
+   "tags": {
+    "root": "chip_network_ops_federation_key_use.<use>"
+   }
+  },
+  {
    "id": "mode",
    "primitive": "StateBlock",
    "bound_to": {
