@@ -41,6 +41,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import java.io.File
 import java.nio.file.Files
 import java.util.prefs.Preferences
 import kotlin.test.AfterTest
@@ -97,6 +98,34 @@ class HelpDrawnTest {
         s.press("btn_help_back")
         assertFalse(drawn("help_sections"), "and gone again")
         assertEquals("2", text("txt_page_presses"), "the page is as it was left")
+    }
+
+    /** The start ended while a person read Help over it: the app opened, and Help was gone with the starting page. */
+    @Test
+    fun helpStaysWhenTheAppOpensBehindIt() {
+        val inShell = mutableStateOf(false)
+        page {
+            HelpDoor("0.7.8", offered = !inShell.value) {
+                if (inShell.value) Text("home", Modifier.testable("txt_page_home", "home"))
+                HelpLink()
+            }
+        }.use { s ->
+            s.press("btn_help_open")
+            s.press("item_help_limits")
+            inShell.value = true
+            s.frames()
+            assertTrue(drawn("help_sections"), "Help went with the starting page")
+            assertTrue(s.words("txt_help_answer.limits").isNotEmpty(), "and what was being read is still open")
+            s.press("btn_help_back")
+            assertFalse(drawn("help_sections"))
+            assertEquals("home", text("txt_page_home"), "closing it leads to the app")
+            assertFalse(drawn("btn_help_open"), "where Help is a row of More")
+        }
+        // CIRISApp has no Compose harness, so its source is read: one door stands around the pages without a shell and the shell.
+        val roots = listOf("src/commonMain/kotlin", "shared/src/commonMain/kotlin", "client/shared/src/commonMain/kotlin")
+        val app = roots.map { File(it, "ai/ciris/mobile/shared/CIRISApp.kt") }.first { it.exists() }.readText()
+        val behindTheDoor = app.substringAfter("HelpDoor(nodeVersion, offered = !showSidebar) {").substringBefore("SignOutConfirm(")
+        for (drawn in listOf("if (!showSidebar)", "DestinationsShell(")) assertTrue(drawn in behindTheDoor, "$drawn is not behind the door to Help")
     }
 
     /** The page behind Help is there and out of reach: a key meant for Help never comes to what lies under it. */
@@ -166,7 +195,7 @@ class HelpDrawnTest {
                     "the wait after setup" to { StartupScreen(afterSetup, afterSetup = true) },
                     "setup" to { SetupWizard(viewModel = setup.vm, sources = setup.sources, onFinished = {}, providerSignIn = null, claimPin = { null }, openBrowser = { false }) },
                 )
-                for ((name, content) in pages) page { HelpDoor("0.7.8", content) }.use { s ->
+                for ((name, content) in pages) page { HelpDoor("0.7.8", page = content) }.use { s ->
                     assertTrue(drawn("btn_help_open"), "$name has no way to Help; drawn: ${FirstRunKit.registered.keys.sorted()}")
                     s.press("btn_help_open")
                     assertEquals(english("mobile.help_version_device", mapOf("version" to "v0.7.8")), text("txt_help_device_version"), "$name opens Help")

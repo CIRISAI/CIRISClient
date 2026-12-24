@@ -6067,9 +6067,11 @@ private fun CIRISAppSession(
                 if (legacy != null) return@run legacy
                 destinationsBack(currentScreen, hasAgentNow)
             }
+            // Help opens over the pages without a shell, where there is no More to find it under yet (CSD-042). One door around
+            // both, so a start that ends while Help is read doesn't close it.
+            ai.ciris.mobile.shared.ui.screens.HelpDoor(nodeVersion, offered = !showSidebar) {
             if (!showSidebar) {
-                // Help opens over these pages: there is no More to find it under yet (CSD-042).
-                ai.ciris.mobile.shared.ui.screens.HelpDoor(nodeVersion) { mainScreenContent(androidx.compose.ui.Modifier.fillMaxSize()) }
+                mainScreenContent(androidx.compose.ui.Modifier.fillMaxSize())
             } else {
                 // ─── The destinations shell (CSD-149, CIRISClient#543): the app's one shell (CIRISClient#547) ───
                 // Five destinations, the stop in the top bar, today's screens placed by §2.7 (destinationOf).
@@ -6100,6 +6102,7 @@ private fun CIRISAppSession(
                         mainScreenContent(androidx.compose.ui.Modifier.fillMaxSize())
                     }
                 }
+            }
             }
             ai.ciris.mobile.shared.ui.shell.SignOutConfirm(signOut)
 
