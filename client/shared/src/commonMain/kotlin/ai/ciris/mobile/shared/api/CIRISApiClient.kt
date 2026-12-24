@@ -16932,9 +16932,8 @@ class CIRISApiClient internal constructor(
             }
 
             if (response.status.value !in 200..299) {
-                val errorBody = response.body<String>()
                 client.close()
-                throw Exception("Preview failed: $errorBody")
+                throw answered(response, "Skill preview failed: ${response.status}")
             }
 
             val responseText = response.body<String>()
@@ -16984,9 +16983,8 @@ class CIRISApiClient internal constructor(
             }
 
             if (response.status.value !in 200..299) {
-                val errorBody = response.body<String>()
                 client.close()
-                throw Exception("Validation failed: $errorBody")
+                throw answered(response, "Skill check failed: ${response.status}")
             }
 
             val responseText = response.body<String>()
@@ -16998,7 +16996,8 @@ class CIRISApiClient internal constructor(
             // Fails closed: a report with no verdict is not a pass (CSD-015).
             val security = SkillImportWire.securityReport(obj["security"]?.jsonObject)
                 ?: ai.ciris.mobile.shared.models.SecurityReport()
-            val preview = obj["preview"]?.jsonObject?.let { SkillImportWire.preview(it, security) }
+            // `null` for every skill it does not clear: that answer is a report, not a failure.
+            val preview = (obj["preview"] as? JsonObject)?.let { SkillImportWire.preview(it, security) }
 
             ai.ciris.mobile.shared.models.SkillValidateResult(
                 valid = obj["valid"]?.jsonPrimitive?.boolean ?: false,
@@ -17044,9 +17043,8 @@ class CIRISApiClient internal constructor(
             }
 
             if (response.status.value !in 200..299) {
-                val errorBody = response.body<String>()
                 client.close()
-                throw Exception("Import failed: $errorBody")
+                throw answered(response, "Skill import failed: ${response.status}")
             }
 
             val responseText = response.body<String>()
@@ -17055,7 +17053,7 @@ class CIRISApiClient internal constructor(
             val json = Json { ignoreUnknownKeys = true }
             val obj = json.parseToJsonElement(responseText).jsonObject
 
-            val preview = obj["preview"]?.jsonObject?.let { SkillImportWire.preview(it) }
+            val preview = (obj["preview"] as? JsonObject)?.let { SkillImportWire.preview(it) }
 
             ai.ciris.mobile.shared.models.SkillImportResult(
                 success = obj["success"]?.jsonPrimitive?.boolean ?: false,
@@ -17139,9 +17137,8 @@ class CIRISApiClient internal constructor(
             // imported skill; 500: rmtree failed). It used to return false and
             // the screen could only say "failed" (CSD-015).
             if (response.status.value !in 200..299) {
-                val errorBody = runCatching { response.body<String>() }.getOrDefault("")
                 client.close()
-                throw Exception("Remove failed (${response.status.value}): $errorBody")
+                throw answered(response, "Skill removal failed: ${response.status}")
             }
             client.close()
             true

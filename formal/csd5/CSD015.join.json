@@ -758,6 +758,18 @@
    }
   },
   {
+   "id": "checked_text",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "check"
+   },
+   "per": null,
+   "present": "checked",
+   "tags": {
+    "root": "txt_skills_checked_text"
+   }
+  },
+  {
    "id": "studio_loaded",
    "primitive": "FieldRow",
    "bound_to": null,
@@ -893,6 +905,30 @@
    "present": "reviewing and not scan.report",
    "tags": {
     "root": "txt_skills_scan_missing"
+   }
+  },
+  {
+   "id": "sent_text",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "scan"
+   },
+   "per": null,
+   "present": "reviewing",
+   "tags": {
+    "root": "txt_skills_sent_text"
+   }
+  },
+  {
+   "id": "sent_address",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "scan"
+   },
+   "per": null,
+   "present": "reviewing and source_url != blank",
+   "tags": {
+    "root": "txt_skills_sent_address"
    }
   },
   {
