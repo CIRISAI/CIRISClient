@@ -59,57 +59,57 @@ fields:
     type: string
     example: "Morning digest"
     renders: "the row's title, and the first field of the create form (mobile.scheduler_name)"
-    tag: "proposed:row_scheduler_task"
+    tag: "row_scheduler_task.*"
   - ceg: approach:{goal_id}
     bind: {goal_id: "morning-digest"}
     use: display-only
     type: unconfirmed
     example: "unconfirmed"
     renders: "WHY IT RUNS — today a free-text `goal_description` the person types (mobile.scheduler_goal). CC 3.1.9.7 wants an approach bound to a Goal object; the route carries a sentence."
-    tag: "proposed:txt_scheduler_task_goal"
+    tag: "txt_scheduler_task_goal.*"
     blocked_by: CIRISAgent#1208
   - ceg: x_private:schedule_cron
     use: emit
     type: string
     example: "0 9 * * *"
     renders: "the row's time line. cronToHumanReadable writes the expression back in English built in code (CIRISApiClient.kt:17986): 'Daily at 9:00'. A task that runs once draws 'One-time:' and the timestamp as sent (gap row-words-built-in-code). The form's own 'Every 2h' (0 */2 * * *) comes back as 'Daily at */2:00' (gap every-2h-drawn-as-daily)"
-    tag: "proposed:txt_scheduler_task_when"
+    tag: "txt_scheduler_task_when.*"
   - ceg: x_private:task_status
     use: display-only
     type: "enum[PENDING,ACTIVE,COMPLETE,FAILED,CANCELLED]"
     example: "PENDING"
     renders: "the status chip on the row. The wire names five values (routes/scheduler.py:34); a v3.0.13 list carries PENDING, ACTIVE and FAILED only, because a completed or cancelled task leaves the list. FAILED is a quarantined task"
-    tag: "proposed:chip_scheduler_task_status"
+    tag: "chip_scheduler_task_status.*"
   - ceg: x_private:deferral_count
     use: display-only
     type: int
     example: 3
     renders: "'Deferred 3x' (mobile.scheduler_deferred), drawn only above 0: the agent put this off, and how often is a fact about the agent"
-    tag: "proposed:txt_scheduler_task_deferred"
+    tag: "txt_scheduler_task_deferred.*"
   - ceg: x_private:task_count
     use: display-only
     type: int
     example: 4
     renders: "'4 tasks' beside the list's heading (mobile.scheduler_task_count): this device's count of the rows the answer listed, at most 50. Drawn today in every state, as '0 tasks' when nothing was read (gap task-count-drawn-unread)"
-    tag: "proposed:stat_scheduler_listed"
+    tag: stat_scheduler_listed
   - ceg: x_private:tasks_pending
     use: display-only
     type: int
     example: 2
     renders: "the Pending tile: every task the scheduler holds as active (service.py:957), whatever its status word"
-    tag: "proposed:stat_scheduler_pending"
+    tag: stat_scheduler_pending
   - ceg: x_private:recurring_tasks
     use: display-only
     type: int
     example: 1
     renders: "the Recurring tile: the active tasks that carry a cron expression"
-    tag: "proposed:stat_scheduler_recurring"
+    tag: stat_scheduler_recurring
   - ceg: x_private:tasks_completed_total
     use: display-only
     type: int
     example: 41
     renders: "the Completed tile: completions counted in memory since the agent started, so it returns to 0 when the agent restarts"
-    tag: "proposed:stat_scheduler_completed"
+    tag: stat_scheduler_completed
   - ceg: x_private:tasks_dead_lettered
     use: display-only
     type: int
@@ -121,7 +121,7 @@ fields:
     type: string
     example: "work"
     renders: "the state card above the tiles (mobile.scheduler_cognitive), read from telemetry and not from the scheduler. The wire's word is lowercase and is drawn as received, with one of the mobile.scheduler_state_*_desc lines under it (gap agent-state-word-as-received)"
-    tag: "proposed:state_scheduler_agent_state"
+    tag: state_scheduler_agent_state__populated
   - ceg: commitment_fulfillment:{prior_contribution_id}
     bind: {prior_contribution_id: "unconfirmed"}
     use: display-only
@@ -149,7 +149,7 @@ The rows below are the list's states. The tiles' read and the state card's read
 each have a block of their own in §2.1.
 
 ```yaml csd:states
-populated: {tag: "proposed:state_scheduler_list__populated", renders: "one card per task under the heading. Nothing marks this state today: scheduler_list is the scroll list of the whole page, drawn in every state (gap list-state-not-said)"}
+populated: {tag: state_scheduler_list, renders: "one card per task under the heading. The block's own tag says it by its value, `populated`; scheduler_list is the scroll list of the whole page, drawn in every state"}
 empty:     {tag: scheduler_empty, renders: "'No Scheduled Tasks' and 'Create a task to schedule automated actions' (SchedulerScreen.kt:208): drawn only after a list read that succeeded and listed no task"}
 loading:   {tag: scheduler_loading, renders: "a spinner (SchedulerScreen.kt:138). The card draws it in place of the rows; the Kotlin draws it at the top of the page and leaves the last answer under it"}
 error:     {tag: scheduler_error, renders: "'Couldn't read this' and its second line (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock (SchedulerScreen.kt:199): no answer, or a status with no reason id. Under them, in muted type, the exception's English message ('Failed to fetch scheduled tasks: HTTP 503 ...'), which the shared StateBlock draws for every read failure (StateBlock.kt:159-160)"}
@@ -277,18 +277,18 @@ prints the same):
 | derived (this model) | the Kotlin today |
 |---|---|
 | `card_scheduler_page` | `scheduler_list`: the page's scroll list, drawn in every state, holding the state card, the tiles and the list (`SchedulerScreen.kt:123-127`); `/scroll` reaches the page through it |
-| `state_scheduler_list` (value: the state) | none: no tag says which state the list is in |
+| `state_scheduler_list` (value: the state) | the same name, on the page's scroll list; it never says `refused` (gap `owners-stop-drawn-as-failed`) |
 | `state_scheduler_list__loading` | `scheduler_loading`: a spinner at the top of the page, above whatever was drawn before (`:132-144`) |
 | `state_scheduler_list__error`, `state_scheduler_list__not_on_this_node` | `scheduler_error`, `scheduler_not_on_this_node`, both from `ReadFailureBlock(tagPrefix = "scheduler")` (`:199-203`) |
 | `state_scheduler_list__empty` | `scheduler_empty` (`:208`) |
 | `state_scheduler_list__idle`, `state_scheduler_list__populated`, `state_scheduler_list__refused` | none |
 | `stat_scheduler_quarantined` | `scheduler_stat_dead_lettered`, with its value (`:358`) |
-| `stat_scheduler_pending`, `stat_scheduler_recurring`, `stat_scheduler_completed`, `stat_scheduler_listed` | none: three tiles and the heading's count, all untagged |
-| `state_scheduler_counts` and its states | none |
-| `state_scheduler_agent_state` and its states | none: `CognitiveStateCard` is untagged |
-| `row_scheduler_task.<task>`, `chip_scheduler_task_status.<task>`, `txt_scheduler_task_goal.<task>`, `txt_scheduler_task_when.<task>`, `txt_scheduler_task_deferred.<task>`, `btn_scheduler_cancel.<task>` | none: `ScheduledTaskCard` registers no tag |
+| `stat_scheduler_pending`, `stat_scheduler_recurring`, `stat_scheduler_completed`, `stat_scheduler_listed` | the same names, on three tiles and the heading's count |
+| `state_scheduler_counts` (value: the state) | the same name, on the page's scroll list; no state has a body of its own (gap `counts-state-not-drawn`) |
+| `state_scheduler_agent_state` (value: the state), `__unknown`, `__populated` | the same names: the first on the page's scroll list, the other two on `CognitiveStateCard`, with the word it draws (gap `agent-state-failure-drawn-as-unknown`) |
+| `row_scheduler_task.<task>`, `chip_scheduler_task_status.<task>`, `txt_scheduler_task_goal.<task>`, `txt_scheduler_task_when.<task>`, `txt_scheduler_task_deferred.<task>`, `btn_scheduler_cancel.<task>` | the same names, on `ScheduledTaskCard` and its parts |
 | `sheet_scheduler_cancel_task` and its slots, `txt_scheduler_cancel_declined`, `txt_scheduler_cancel_unknown` | none: not built |
-| `card_scheduler_create_form`, `btn_scheduler_create_close` | none: `CreateTaskDialog` registers no tag |
+| `card_scheduler_create_form`, `btn_scheduler_create_close`, and the draft fence's fields, switch, ready-made times and Create | the same names, in `CreateTaskDialog`; its one error line has no tag (gap `create-outcomes-collapsed`) |
 | `btn_scheduler_back`, `btn_scheduler_create`, `btn_scheduler_refresh` | the same names (`:68`, `:84`, `:94`) |
 
 ```yaml csd:inputs
@@ -417,11 +417,11 @@ instances:
       error: scheduler_error
       not_on_this_node: scheduler_not_on_this_node
       empty: scheduler_empty
-  - {id: task, primitive: ItemRow, of: tasks, per: task, present: has_rows}
-  - {id: task_status, primitive: Chip, of: tasks, per: task, present: has_rows}
-  - {id: task_goal, primitive: FieldRow, of: tasks, per: task, present: has_rows}
-  - {id: task_when, primitive: FieldRow, of: tasks, per: task, present: has_rows}
-  - {id: task_deferred, primitive: FieldRow, of: tasks, per: task, present: "has_rows and tasks.deferred"}
+  - {id: task, primitive: ItemRow, of: tasks, per: task, present: has_rows, was: "row_scheduler_task.$id"}
+  - {id: task_status, primitive: Chip, of: tasks, per: task, present: has_rows, was: "chip_scheduler_task_status.$id"}
+  - {id: task_goal, primitive: FieldRow, of: tasks, per: task, present: has_rows, was: "txt_scheduler_task_goal.$id"}
+  - {id: task_when, primitive: FieldRow, of: tasks, per: task, present: has_rows, was: "txt_scheduler_task_when.$id"}
+  - {id: task_deferred, primitive: FieldRow, of: tasks, per: task, present: "has_rows and tasks.deferred", was: "txt_scheduler_task_deferred.$id"}
   # What the last cancel came to.
   - {id: cancel_declined, primitive: FieldRow, present: "cancel_result = declined"}
   - {id: cancel_unknown, primitive: FieldRow, present: "cancel_result = unknown"}
@@ -447,7 +447,7 @@ acts:
   - {id: back, present: "window = wide and not creating", effect: [{leave: true}]}
   - {id: create, present: "not creating", effect: [{set: {creating: true}}]}
   - {id: create_close, present: creating, effect: [{set: {creating: false}}]}
-  - {id: cancel, per: task, present: "can_cancel and not creating", effect: [{set: {cancel_result: none}}, {open: cancel_task}]}
+  - {id: cancel, per: task, present: "can_cancel and not creating", effect: [{set: {cancel_result: none}}, {open: cancel_task}], was: "btn_scheduler_cancel.$id"}
 ```
 
 **Reading the blocks.** `refresh`, `back`, `create` and a row's `cancel` are
@@ -586,16 +586,16 @@ entry in the same commit.
 ```yaml csd:code_gaps
 - id: agent-state-failure-drawn-as-unknown
   card: 'the block for what the agent is doing says its state (state_scheduler_agent_state): loading while the read is out, error when it failed, refused while the owner''s stop stands, not_on_this_node for a host with no such route, and unknown only when the answer itself says UNKNOWN (CSD/5 L3)'
-  code: 'refresh() starts from the word UNKNOWN and keeps it when the telemetry read throws (the catch only logs), so before the first answer, and after a read that failed, was refused or found no route, the card draws UNKNOWN with "Unknown state" under it, as if the agent had answered so; while a read is out the last word stays drawn under the spinner; CognitiveStateCard carries no tag'
+  code: 'refresh() starts from the word UNKNOWN and keeps it when the telemetry read throws (the catch only logs), so before the first answer, and after a read that failed, was refused or found no route, the card draws UNKNOWN with "Unknown state" under it, as if the agent had answered so; while a read is out the last word stays drawn under the spinner. The block''s tag says unknown for a read that failed as well'
   issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SchedulerViewModel.kt
   open_while: 'var cognitiveState = "UNKNOWN"'
 - id: counts-state-not-drawn
   card: 'the read behind the four tiles says its state (state_scheduler_counts): loading, error, refused, not_on_this_node or populated'
-  code: 'nothing says which state the stats read is in: before the first answer the tiles are em dashes, while a read is out the last numbers stay drawn, and a read that failed, was refused or found no route draws em dashes (in Pending and Recurring the list''s counts instead when the list was read, gap tiles-fall-back-to-the-list); the failure is only logged'
+  code: 'the block''s tag says error for a refusal and for a host with no such route too, because the failure is only logged, and on the screen nothing says any state: before the first answer the tiles are em dashes, while a read is out the last numbers stay drawn, and a read that failed, was refused or found no route draws em dashes (in Pending and Recurring the list''s counts instead when the list was read, gap tiles-fall-back-to-the-list)'
   issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SchedulerScreen.kt
-  open_until: '"state_scheduler_counts"'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SchedulerViewModel.kt
+  open_while: 'catch \(e: Exception\) \{\s+logError\(method, "Scheduler stats read failed: \$\{e\.message\}"\)\s+\}'
 - id: tiles-fall-back-to-the-list
   card: 'Pending and Recurring are the stats answer''s own numbers (tasks_pending, recurring_tasks), or an em dash when the stats were not read (CSD/5 L4)'
   code: 'when the stats read failed and the list was read, the two tiles draw this device''s count over the rows listed: at most 50 rows, dream schedules included, and for Pending only the rows whose status is PENDING, where the agent''s tasks_pending counts every active task'
@@ -604,10 +604,10 @@ entry in the same commit.
   open_while: 'statsData\?\.(recurringTasks|tasksPending) \?: tasks'
 - id: list-state-not-said
   card: 'the list is in exactly one state and says which (state_scheduler_list, whose value is the state): idle before the first ask, loading in place of the rows while a read is out, then error, refused, not_on_this_node, empty or populated'
-  code: 'no tag carries the list''s state: scheduler_list is the scroll container of the whole page (card_scheduler_page here), drawn in every state with no value; the spinner (scheduler_loading) is drawn above the last answer, so old rows, old tiles and an old failure block stay drawn while a read is out, on a second visit as well; before the first answer, and for a list that has tasks, nothing marks the state'
+  code: 'the spinner (scheduler_loading) is drawn above the last answer, because a refresh keeps it: old rows, old tiles and an old failure block stay drawn while a read is out, on a second visit as well, with loading in the block''s tag only'
   issue: 'CIRISClient#705'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SchedulerScreen.kt
-  open_until: '"state_scheduler_list"'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SchedulerViewModel.kt
+  open_while: 'it\.copy\(isRefreshing = true, error = null\)'
 - id: task-count-drawn-unread
   card: 'the count beside the list''s heading is drawn only when the list was read (stat_scheduler_listed, CSD/5 L4); otherwise an em dash'
   code: 'the heading draws state.tasks.size in every state: "0 tasks" before the first answer, after a read that failed and on a host with no scheduler'
@@ -640,24 +640,6 @@ entry in the same commit.
   issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SchedulerViewModel.kt
   open_while: 'error = "Failed to cancel task"'
-- id: rows-untagged
-  card: 'a task is row_scheduler_task.<task>, with chip_scheduler_task_status, txt_scheduler_task_goal, txt_scheduler_task_when and txt_scheduler_task_deferred, and its Cancel is btn_scheduler_cancel.<task>'
-  code: 'ScheduledTaskCard registers no tag, so a flow can neither find a task nor press its Cancel'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SchedulerScreen.kt
-  open_until: '(?s)\A(?=.*row_scheduler_task)(?=.*chip_scheduler_task_status)(?=.*txt_scheduler_task_goal)(?=.*txt_scheduler_task_when)(?=.*txt_scheduler_task_deferred)(?=.*btn_scheduler_cancel)'
-- id: tiles-untagged
-  card: 'the tiles are stat_scheduler_pending, stat_scheduler_recurring, stat_scheduler_completed and stat_scheduler_quarantined, each with its value, and the heading''s count is stat_scheduler_listed'
-  code: 'only the fourth tile is tagged, as scheduler_stat_dead_lettered'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SchedulerScreen.kt
-  open_until: '(?s)\A(?=.*stat_scheduler_pending)(?=.*stat_scheduler_recurring)(?=.*stat_scheduler_completed)(?=.*stat_scheduler_quarantined)(?=.*stat_scheduler_listed)'
-- id: create-form-untagged
-  card: 'the form is card_scheduler_create_form and its close is btn_scheduler_create_close; its fields, switch, ready-made times and Create carry the tags the draft fence derives'
-  code: 'CreateTaskDialog registers no tag at all, and the floating + is a second drawing of btn_scheduler_create with no tag'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SchedulerScreen.kt
-  open_until: '(?s)\A(?=.*card_scheduler_create_form)(?=.*btn_scheduler_create_close)'
 - id: create-off-without-reason
   card: 'Create, disabled until the name, the goal, the trigger and the time are filled, draws the sentence that says so (mobile.scheduler_create_reason, a key the bundle does not hold yet; CSD/5 L5)'
   code: 'the button is disabled with no sentence'
@@ -729,7 +711,7 @@ Handlers are CIRISAgent v3.0.13's, under `ciris_engine/logic/adapters/api/`;
 | cancel a task | `DELETE /v1/scheduler/tasks/{task_id}` → 200 `{data: {success, task_id, message}}`; ADMIN | CIRISAgent (`routes/scheduler.py:373`) | live: `CIRISApiClient.kt:15391` (`cancelScheduledTask`). 404 `Task not found: <id>` for an id the scheduler does not hold, a dream schedule's included (`:388-391`). It also clears a quarantined task (`service.py:756-762`), which this screen draws no control for |
 | what the agent is doing | `GET /v1/telemetry/overview` → 200, read here for `cognitive_state` only; any session | CIRISAgent (`routes/telemetry.py:682`) | live: `CIRISApiClient.kt:12699` (`getUnifiedTelemetry`). The wire's values are lowercase (`schemas/processors/states.py:10-18`), or `"UNKNOWN"` |
 | whether a past run happened | **no route** — `commitment_fulfillment:*`, CC 3.1.9.2 | CIRISNodeCore | **missing**; blocks `building` for `proposed:txt_scheduler_task_outcome` |
-| a Goal object to bind the task to | **no route** — `goal:{scale}` / `approach:{goal_id}`, CC 3.1.9.7 | CIRISNodeCore | **missing**; blocks `building` for `proposed:txt_scheduler_task_goal` |
+| a Goal object to bind the task to | **no route** — `goal:{scale}` / `approach:{goal_id}`, CC 3.1.9.7 | CIRISNodeCore | **missing**; blocks `building` for `txt_scheduler_task_goal` |
 
 **Host.** All five live routes are the agent's. The client sends them to the
 node, and CIRISServer v0.7.5 passes them on: it serves no `/v1/scheduler` and no
@@ -792,15 +774,14 @@ nothing of any of this (gap `device-reminder-not-said`; §7, question 4).
 ## 4. Flow (how)
 
 More › This AI assistant › Scheduler, on a device whose agent holds at least
-one task. The tags marked `proposed:` are not drawn yet (§2.2), so no step below
-can be a flow today; `btn_scheduler_create` and `btn_scheduler_refresh` are
-real.
+one task. The cancel's sheet, marked `proposed:`, is not drawn yet (§2.2), so the
+steps that cancel cannot be a flow today; the other tags are real.
 
 ```yaml
 expect:
   state: populated
   visible: [btn_scheduler_create, btn_scheduler_refresh]
-  count: {of: "proposed:row_scheduler_task.*", min: 1}
+  count: {of: "row_scheduler_task.*", min: 1}
 ```
 
 Create a task that repeats: `btn_scheduler_create`, fill the name, the goal and
@@ -808,8 +789,8 @@ the trigger, turn the switch on, pick "Daily 9am", press Create.
 
 ```yaml
 expect:
-  count: {of: "proposed:row_scheduler_task.*", min: 2}
-  matches: {proposed:txt_scheduler_task_when: "Daily at 9:00"}
+  count: {of: "row_scheduler_task.*", min: 2}
+  matches: {"txt_scheduler_task_when.*": "Daily at 9:00"}
 ```
 
 Cancel it: the row's Cancel opens the sheet.
@@ -824,7 +805,7 @@ Then the sheet's confirm. The sheet goes, and the list is read again.
 ```yaml
 expect:
   absent: [proposed:sheet_scheduler_cancel_task]
-  count: {of: "proposed:row_scheduler_task.*", min: 1}
+  count: {of: "row_scheduler_task.*", min: 1}
 ```
 
 Point the client at an agent whose scheduler service is down (its 503) and

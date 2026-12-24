@@ -55,31 +55,31 @@ fields:
     type: string
     example: "DSAR_ACCESS"
     renders: "the process chip on the row: which standard operating procedure (SOP) this request rides, drawn as the agent's id"
-    tag: "proposed:chip_tickets_ticket_sop"
+    tag: "chip_tickets_ticket_sop.*"
   - ceg: x_private:subject_email
     use: display-only
     type: string
     example: "someone@example.org"
     renders: "WHO ASKED: another living person's contact address, in a list"
-    tag: "proposed:txt_tickets_ticket_email"
+    tag: "txt_tickets_ticket_email.*"
   - ceg: x_private:ticket_status
     use: display-only
     type: "enum[pending,assigned,in_progress,blocked,deferred,completed,cancelled,failed]"
     example: "pending"
     renders: "a coloured status chip (StatusBadge). Five of the agent's eight statuses have a word in the person's language; assigned, blocked and deferred are drawn as the wire word (gap status-words-missing)"
-    tag: "proposed:chip_tickets_ticket_status"
+    tag: "chip_tickets_ticket_status.*"
   - ceg: x_private:ticket_deadline
     use: display-only
     type: timestamp
     example: "2026-10-25T00:00:00Z"
     renders: "Deadline, in the open row: the date the duty is owed by. Not drawn when the agent sends none"
-    tag: "proposed:txt_tickets_ticket_deadline"
+    tag: "txt_tickets_ticket_deadline.*"
   - ceg: x_private:ticket_priority
     use: display-only
     type: int
     example: 9
     renders: "an URGENT chip at 8 and above (TicketData.isUrgent), whatever the status (§5.1 Q3); the number itself in the open row"
-    tag: "proposed:chip_tickets_ticket_urgent"
+    tag: "chip_tickets_ticket_urgent.*"
   - ceg: consent:deletion_complete
     use: display-only
     type: unconfirmed
@@ -92,7 +92,7 @@ fields:
     type: bool
     example: true
     renders: "Automated, in the open row: the agent filed the ticket itself (its own proposals, core_tool_service/service.py:792); a request made on this screen is false"
-    tag: "proposed:chip_tickets_ticket_automated"
+    tag: "chip_tickets_ticket_automated.*"
 ```
 
 **The deadline is `x_private:`, and no longer for want of a family.** The
@@ -117,7 +117,7 @@ The rows below are the list's states, `state_tickets_list` in §2.1. A state the
 Kotlin does not draw yet is written `proposed:` with its derived tag.
 
 ```yaml csd:states
-populated: {tag: "proposed:state_tickets_list__populated", renders: "one card per ticket the AI assistant listed, newest first, at most 50. Nothing marks this state today: tickets_list is the scroll list of the whole page, drawn in every state"}
+populated: {tag: state_tickets_list, renders: "one card per ticket the AI assistant listed, newest first, at most 50. The block's own tag says it by its value, `populated`; tickets_list is the scroll list of the whole page, drawn in every state"}
 empty:     {tag: tickets_empty, renders: "No tickets found (mobile.tickets_no_tickets): the AI assistant answered and listed no ticket. Also drawn today for the first frame, before anything is asked (gap empty-drawn-before-the-first-read)"}
 loading:   {tag: tickets_loading, renders: "a spinner in place of the rows. The Kotlin draws it there on a first visit only; over rows it already has it draws a small one under them (gap rows-kept-under-a-reread)"}
 error:     {tag: tickets_error, renders: "the read failed: no answer, or a status with a sentence and no id. The card draws mobile.state_read_failed and its second line; the Kotlin draws the view model's English sentence with the exception in it (gap error-drawn-as-exception-text)"}
@@ -266,10 +266,10 @@ instances:
       not_on_this_node: "sops = ok and sops.answer = not_here"
       empty:            "sops = ok and sops.answer = listed and not sops.rows"
       populated:        has_types
-  - {id: request_type, primitive: ItemRow, of: sops, per: sop, present: has_types}
+  - {id: request_type, primitive: ItemRow, of: sops, per: sop, present: has_types, was: "row_tickets_request_type.${metadata.sop}"}
   # The filters (TicketFiltersSection). Picking one asks the list again for it.
-  - {id: status_filter, primitive: Choice, var: status_filter, present: "filters_open and not creating", on_change: [{ask: tickets}]}
-  - {id: type_filter, primitive: Choice, var: type_filter, present: "filters_open and not creating", on_change: [{ask: tickets}]}
+  - {id: status_filter, primitive: Choice, var: status_filter, present: "filters_open and not creating", on_change: [{ask: tickets}], was: [opt_tickets_status_filter, "opt_tickets_status_filter.$status"]}
+  - {id: type_filter, primitive: Choice, var: type_filter, present: "filters_open and not creating", on_change: [{ask: tickets}], was: [opt_tickets_type_filter, "opt_tickets_type_filter.$type"]}
   # The list.
   - id: list
     primitive: StateBlock
@@ -287,19 +287,19 @@ instances:
       error: tickets_error
       empty: tickets_empty
   # One card per ticket (TicketCard): its id, the status, type and process chips, URGENT, who asked, when.
-  - {id: ticket, primitive: ItemRow, of: tickets, per: ticket, present: has_rows}
-  - {id: ticket_status, primitive: Chip, of: tickets, per: ticket, present: has_rows}
-  - {id: ticket_type, primitive: Chip, of: tickets, per: ticket, present: has_rows}
-  - {id: ticket_sop, primitive: Chip, of: tickets, per: ticket, present: has_rows}
-  - {id: ticket_urgent, primitive: Chip, of: tickets, per: ticket, present: "has_rows and tickets.urgent"}
-  - {id: ticket_email, primitive: FieldRow, of: tickets, per: ticket, present: has_rows}
-  - {id: ticket_submitted, primitive: FieldRow, of: tickets, per: ticket, present: has_rows}
+  - {id: ticket, primitive: ItemRow, of: tickets, per: ticket, present: has_rows, was: "row_tickets_ticket.$id"}
+  - {id: ticket_status, primitive: Chip, of: tickets, per: ticket, present: has_rows, was: "chip_tickets_ticket_status.$id"}
+  - {id: ticket_type, primitive: Chip, of: tickets, per: ticket, present: has_rows, was: "chip_tickets_ticket_type.$id"}
+  - {id: ticket_sop, primitive: Chip, of: tickets, per: ticket, present: has_rows, was: "chip_tickets_ticket_sop.$id"}
+  - {id: ticket_urgent, primitive: Chip, of: tickets, per: ticket, present: "has_rows and tickets.urgent", was: "chip_tickets_ticket_urgent.$id"}
+  - {id: ticket_email, primitive: FieldRow, of: tickets, per: ticket, present: has_rows, was: "txt_tickets_ticket_email.$id"}
+  - {id: ticket_submitted, primitive: FieldRow, of: tickets, per: ticket, present: has_rows, was: "txt_tickets_ticket_submitted.$id"}
   # The open row's detail.
-  - {id: ticket_priority, primitive: FieldRow, of: tickets, per: ticket, present: "has_rows and opened"}
-  - {id: ticket_deadline, primitive: FieldRow, of: tickets, per: ticket, present: "has_rows and opened and tickets.deadline"}
-  - {id: ticket_updated, primitive: FieldRow, of: tickets, per: ticket, present: "has_rows and opened"}
-  - {id: ticket_completed, primitive: FieldRow, of: tickets, per: ticket, present: "has_rows and opened and tickets.completed"}
-  - {id: ticket_automated, primitive: Chip, of: tickets, per: ticket, present: "has_rows and opened and tickets.automated"}
+  - {id: ticket_priority, primitive: FieldRow, of: tickets, per: ticket, present: "has_rows and opened", was: "txt_tickets_ticket_priority.$id"}
+  - {id: ticket_deadline, primitive: FieldRow, of: tickets, per: ticket, present: "has_rows and opened and tickets.deadline", was: "txt_tickets_ticket_deadline.$id"}
+  - {id: ticket_updated, primitive: FieldRow, of: tickets, per: ticket, present: "has_rows and opened", was: "txt_tickets_ticket_updated.$id"}
+  - {id: ticket_completed, primitive: FieldRow, of: tickets, per: ticket, present: "has_rows and opened and tickets.completed", was: "txt_tickets_ticket_completed.$id"}
+  - {id: ticket_automated, primitive: Chip, of: tickets, per: ticket, present: "has_rows and opened and tickets.automated", was: "chip_tickets_ticket_automated.$id"}
   # What the last create came to when it is not known: on the page, once the form has closed.
   - {id: create_unknown, primitive: FieldRow, present: "create_result = unknown"}
   # The create form, over the page (CreateTicketDialog).
@@ -328,10 +328,10 @@ acts:
   - {id: refresh, present: "not creating", enabled: "tickets != pending", reason: mobile.common_loading, effect: [{set: {create_result: none}}, {ask: tickets}, {ask: stats}, {ask: sops}]}
   - {id: toggle_filters, present: "not creating", effect: [{toggle: filters_open}]}
   # A row opens and closes on a press of the card; opening it asks for that ticket again.
-  - {id: expand, per: ticket, present: "has_rows and not opened and not creating", effect: [{set: {opened: true}}, {ask: ticket_detail}]}
-  - {id: collapse, per: ticket, present: "has_rows and opened and not creating", effect: [{set: {opened: false}}]}
+  - {id: expand, per: ticket, present: "has_rows and not opened and not creating", effect: [{set: {opened: true}}, {ask: ticket_detail}], was: "btn_tickets_expand.$id"}
+  - {id: collapse, per: ticket, present: "has_rows and opened and not creating", effect: [{set: {opened: false}}], was: "btn_tickets_collapse.$id"}
   # Create on a process's card opens the form for that process.
-  - {id: create, per: sop, present: "has_types and not creating", effect: [{set: {creating: true, create_result: none}}]}
+  - {id: create, per: sop, present: "has_types and not creating", effect: [{set: {creating: true, create_result: none}}], was: "btn_tickets_create.${metadata.sop}"}
   - {id: create_close, present: creating, effect: [{set: {creating: false, create_result: none}}]}
   # Create Request: the sheet before the request is sent. Off until an address is typed.
   - {id: submit, present: creating, enabled: "email != blank", reason: mobile.tickets_email_required, effect: [{set: {create_result: none}}, {open: create_sheet}]}
@@ -502,10 +502,10 @@ entry in the same commit.
   open_while: '// Don''t set error - stats are optional'
 - id: request-types-state-not-drawn
   card: 'the processes block says its state (state_tickets_request_types): loading, error, refused, not_on_this_node, empty or populated'
-  code: 'nothing is drawn for the processes until their reads answer; a failure is only logged and the last processes stay drawn, so a person whose processes did not load sees no Create and no reason'
+  code: 'the block''s tag says idle, loading, populated or error only: fetchSupportedSops logs a failure and keeps nothing of it, so a refusal, a node with no AI assistant and an answer that lists no process all read error, and a re-read that failed leaves the last processes drawn as populated. On the screen nothing is drawn for any of these, so a person whose processes did not load sees no Create and no reason'
   issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TicketsScreen.kt
-  open_until: '"state_tickets_request_types'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TicketsViewModel.kt
+  open_while: 'logError\(method, "Failed to fetch SOPs: \$\{e\.message\}"\)(\s+//[^\n]*)?\s+\}'
 - id: request-type-dropped-when-its-read-fails
   card: 'every process the agent lists is drawn with its Create; one whose own read failed is drawn by its id'
   code: 'fetchSopMetadata keeps only the processes whose own read answered and SOPProfilesSection draws those, so a process whose read failed has no card and cannot be chosen'
@@ -604,7 +604,7 @@ More › This AI assistant › Tickets, on an AI assistant that has handled a DS
 expect:
   state: populated
   visible: [btn_tickets_refresh, btn_tickets_toggle_filters]
-  count: {of: "proposed:row_tickets_ticket.*", min: 1}
+  count: {of: "row_tickets_ticket.*", min: 1}
 ```
 
 Open the filters and pick a status no ticket has.

@@ -98,9 +98,9 @@ this card does not ask for it.
 
 ```yaml csd:states
 idle:      {tag: "proposed:state_sessions_agent_state__idle", renders: "nothing read yet: only until the read the screen asks when it opens. Today nothing is asked for 3 s, and the em dash tagged sessions_state_unknown, or the last visit's state, stands there (gaps first-read-waits, last-visit-drawn)"}
-populated: {tag: "proposed:state_sessions_agent_state__populated", renders: "the banner names the state the AI assistant reported (txt_sessions_current_state); the session it names carries ACTIVE; Return to Work is drawn while the AI assistant is in DREAM, PLAY or SOLITUDE"}
+populated: {tag: state_sessions_agent_state, renders: "the banner names the state the AI assistant reported (txt_sessions_current_state); the session it names carries ACTIVE; Return to Work is drawn while the AI assistant is in DREAM, PLAY or SOLITUDE"}
 empty:     {tag: sessions_state_unknown, renders: "the node answered and named no state: no AI assistant is folded in, the node could not reach it, or the owner's stop stands. CSD/5 calls this the block's `unknown` (state_sessions_agent_state__unknown). The Kotlin draws an em dash tagged sessions_state_unknown, and draws it before anything is read and beside a failure too (gap unknown-drawn-unread)"}
-loading:   {tag: "proposed:state_sessions_agent_state__loading", renders: "a read is out, and the refresh says why it is off (mobile.state_loading). Not built: the Kotlin leaves the last state drawn and only disables the refresh glyph (gaps refresh-keeps-answer, refresh-reason)"}
+loading:   {tag: "proposed:state_sessions_agent_state__loading", renders: "a read is out, and the refresh says why it is off (mobile.state_loading). Not built: the Kotlin leaves the last state drawn and only disables the refresh glyph; the block's own tag says `loading` (gaps refresh-keeps-answer, refresh-reason)"}
 error:     {tag: sessions_error, renders: "'Couldn't read this' and its second line (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock (SessionsScreen.kt:107-113): no answer, or one that cannot be read. A failure whose message names 404 is drawn instead as sessions_not_on_this_node, 'This device doesn't have an AI assistant, so it has no cognitive state.' (gap failed-404-drawn-as-no-assistant)"}
 ```
 
@@ -394,17 +394,18 @@ prints the same):
 
 | derived (this model) | the Kotlin today |
 |---|---|
-| `state_sessions_agent_state` (value: the state), `__idle`, `__loading`, `__populated` | none: no tag says which state the block is in (gap `state-untagged`) |
+| `state_sessions_agent_state` (value: the state) | the same name, on the page's column (`:101`). It never says `idle`: what it says before anything is read is `unknown` (gap `unknown-drawn-unread`) |
+| `state_sessions_agent_state__idle`, `__loading`, `__populated` | none: nothing is drawn for the first two, and the banner is the third |
 | `state_sessions_agent_state__error` | `sessions_error`, and `sessions_not_on_this_node` for a failure whose message names 404, both from `ReadFailureBlock(tagPrefix = "sessions")` (`SessionsScreen.kt:107-113`) |
 | `state_sessions_agent_state__unknown` | `sessions_state_unknown`, the banner's em dash (`:257`), drawn whenever no state is held (gap `unknown-drawn-unread`) |
 | `txt_sessions_current_state` | the same name, on the banner (`:222`), drawn in every state (gap `banner-drawn-unread`) |
-| `card_sessions_dream`, `card_sessions_play`, `card_sessions_solitude` | none: `SessionCard` registers no tag (gap `cards-untagged`) |
-| `chip_sessions_dream_active`, `chip_sessions_play_active`, `chip_sessions_solitude_active` | none: the ACTIVE label is untagged text (gap `active-untagged`) |
+| `card_sessions_dream`, `card_sessions_play`, `card_sessions_solitude` | the same names, on `SessionCard`'s card |
+| `chip_sessions_dream_active`, `chip_sessions_play_active`, `chip_sessions_solitude_active` | the same names, on the ACTIVE label |
 | `txt_sessions_transition_declined`, `txt_sessions_transition_unknown` | none: not built (gap `transition-outcome-undrawn`) |
 | `btn_sessions_refresh` | the same name (`:82`) |
 | draft: `btn_sessions_back` | the same name (`:65`), passed on a wide window and dropped by `ScreenTopBar` inside the shell, which wraps this screen: never drawn (gap `back-never-drawn`) |
 | `btn_sessions_return_to_work` | `btn_return_to_work` (`:192`), which opens the dialog whose `btn_confirm_session` sends (gap `transition-behind-a-dialog`) |
-| draft: `btn_sessions_start_dream`, `btn_sessions_start_play`, `btn_sessions_start_solitude` | `btn_initiate_${title.lowercase()}` (`:343`), built from the translated title (gap `start-tag-from-title`) |
+| draft: `btn_sessions_start_dream`, `btn_sessions_start_play`, `btn_sessions_start_solitude` | the same names, on `SessionCard`'s Initiate (`:349`) |
 | no instance | `btn_confirm_session` and `btn_cancel_session` (`:380`, `:388`): the dialog the card does not have |
 
 ### 2.2 Where the code is behind the card
@@ -439,15 +440,9 @@ entry in the same commit.
   issue: 'CIRISClient#704'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SessionsViewModel.kt
   open_while: '_isLoading\.value = true\s+_errorMessage\.value = null\s+viewModelScope\.launch'
-- id: state-untagged
-  card: 'the block says which state it is in, in its root tag state_sessions_agent_state, with a body for each state, loading while a read is out (CSD/5 L2)'
-  code: 'no tag carries the block''s state, and nothing is drawn while a read is out'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SessionsScreen.kt
-  open_until: 'state_sessions_agent_state'
 - id: unknown-drawn-unread
   card: 'the block is unknown only for an answer that names no state; before the first answer it is idle or loading, and after a failure it is error alone (CSD/5 L2, L3)'
-  code: 'CurrentStateBanner tags its em dash sessions_state_unknown whenever no state is held: before anything is read, and beside sessions_error after a failure, because recordFailure empties the state; a failed read is drawn in two states at once'
+  code: 'CurrentStateBanner tags its em dash sessions_state_unknown whenever no state is held: before anything is read, and beside sessions_error after a failure, because recordFailure empties the state; a failed read is drawn in two states at once. The block''s own tag says error after a failure, and unknown before anything is read'
   issue: 'CIRISClient#704'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SessionsScreen.kt
   open_while: 'if \(currentState == null\) Modifier\.testable\("sessions_state_unknown"\)'
@@ -488,30 +483,12 @@ entry in the same commit.
   issue: 'CIRISClient#704'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SessionsScreen.kt
   open_until: 'txt_sessions_transition_declined'
-- id: cards-untagged
-  card: 'each session is a card with its own tag: card_sessions_dream, card_sessions_play, card_sessions_solitude'
-  code: 'SessionCard registers no tag on its card'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SessionsScreen.kt
-  open_until: 'card_sessions_dream'
-- id: active-untagged
-  card: 'ACTIVE on the session the state read names is a chip with its tag: chip_sessions_dream_active, chip_sessions_play_active, chip_sessions_solitude_active'
-  code: 'the ACTIVE label is untagged text inside SessionCard'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SessionsScreen.kt
-  open_until: 'chip_sessions_dream_active'
 - id: start-off-without-reason
   card: 'a start that is off says why, in a sentence the bundle does not have yet (mobile.sessions_start_needs_work, A session starts only while the AI assistant is in WORK.); the three starts are the draft fence of section 2.1'
   code: 'Initiate is disabled from every state but WORK, and on the session already active, with nothing that says why'
   issue: 'CIRISClient#704'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SessionsScreen.kt
   open_until: 'mobile\.sessions_start_needs_work'
-- id: start-tag-from-title
-  card: 'each start has one tag in every language: btn_sessions_start_dream, btn_sessions_start_play, btn_sessions_start_solitude'
-  code: 'the Initiate button''s tag is built from the translated title, btn_initiate_${title.lowercase()}: btn_initiate_dream in English, btn_initiate_sueño in Spanish, btn_initiate_夢 in Japanese, so a flow written to the card finds no start outside English'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SessionsScreen.kt
-  open_while: 'testableClickable\("btn_initiate_\$\{title\.lowercase\(\)\}"\)'
 - id: back-never-drawn
   card: 'the screen draws no back arrow of its own; the shell''s arrow (btn_nav_back) leaves it'
   code: 'SessionsScreen passes a back IconButton tagged btn_sessions_back as navigationIcon on a wide window, which ScreenTopBar drops inside the shell, and the shell wraps this screen: the button is never drawn'
@@ -571,10 +548,8 @@ expect:
   text: {txt_sessions_current_state: "WORK"}
 ```
 
-Today a start takes two presses: `btn_initiate_dream`, then `btn_confirm_session`
-(the card's one press is `btn_sessions_start_dream`, a draft). `btn_initiate_dream`
-is the English tag: it is built from the translated title (gap
-`start-tag-from-title`).
+Today a start takes two presses: `btn_sessions_start_dream`, then
+`btn_confirm_session` (the card's start, a draft, is the first press alone).
 
 ```yaml
 expect:

@@ -60,37 +60,37 @@ fields:
     type: bool
     example: true
     renders: "the chip on each service's row, from the answer's `healthy`: Healthy or Unhealthy (mobile.services_healthy, mobile.services_unhealthy). Drawn today as Online / Offline (gap health-drawn-as-online-offline)"
-    tag: "proposed:chip_services_health"
+    tag: "chip_services_health.*"
   - ceg: x_private:service_name
     use: display-only
     type: string
     example: "MemoryService"
     renders: "the row's title under its type's card: the `name` the AI assistant sent, made readable by DisplayNames (MemoryService is drawn Memory), in English in every language"
-    tag: "proposed:row_services_service"
+    tag: "row_services_service.*"
   - ceg: x_private:service_type
     use: display-only
     type: string
     example: "graph"
     renders: "a type's card and its title: the services are grouped by the `type` the AI assistant sent (`getServices`, CIRISApiClient.kt:14161). The title is an English label written in DisplayNames ('Graph Services'), and `unknown` is drawn as 'Adapter Services' (gap unknown-type-named-adapters)"
-    tag: "proposed:card_services_group"
+    tag: "card_services_group.*"
   - ceg: x_private:total_services
     use: display-only
     type: int
     example: 22
     renders: "the overview's first count (stat_services_total), labelled All: how many services the answer listed, which is the answer's own total_services (services.py:116)"
-    tag: "proposed:stat_services_total"
+    tag: stat_services_total
   - ceg: x_private:healthy_service_count
     use: display-only
     type: int
     example: 20
     renders: "the overview's healthy count (stat_services_healthy): the listed services whose `healthy` is true, which is the answer's own healthy_services (services.py:117). Labelled Online today (gap health-drawn-as-online-offline)"
-    tag: "proposed:stat_services_healthy"
+    tag: stat_services_healthy
   - ceg: x_private:unhealthy_service_count
     use: display-only
     type: int
     example: 2
     renders: "the overview's unhealthy count (stat_services_unhealthy): the listed services whose `healthy` is false. The answer has no member of its own for it. Labelled Offline today"
-    tag: "proposed:stat_services_unhealthy"
+    tag: stat_services_unhealthy
   - ceg: x_private:circuit_breaker_state
     use: display-only
     type: "enum[closed,open,half_open]"
@@ -116,7 +116,7 @@ health is not this screen's: it is CSD-025's (This device › System), read from
 the node's `GET /v1/system/health`.
 
 ```yaml csd:states
-populated: {tag: "proposed:state_services_list__populated", renders: "the overview's three counts, then one card per type the AI assistant sent, a row per service with its health chip. Nothing marks this state today: services_list is the scroll list of the whole page (gap list-state-not-said)"}
+populated: {tag: state_services_list, renders: "the overview's three counts, then one card per type the AI assistant sent, a row per service with its health chip. The block's own tag says it by its value, `populated`; services_list is the scroll list of the whole page"}
 empty:     {tag: services_empty, renders: "'No Services Found' (mobile.services_no_services), under the overview's zeros: a 200 whose list is empty. A v3.0.13 agent answers so also when it could not read its own registry (section 3), and the screen cannot tell the two apart"}
 loading:   {tag: services_loading, renders: "a spinner in place of the page. Drawn today only while a press of Refresh is out and nothing was read or failed before it: the first read of a visit draws an empty page, and a refresh keeps the last answer drawn (gap loading-not-drawn)"}
 error:     {tag: services_error, renders: "'Couldn't read this' and its second line (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock: no answer, a 5xx, the node's 502, or a body that does not decode. Under them, in muted type, the failure's own English text ('API error: HTTP 502'), which the shared StateBlock draws for every read failure (StateBlock.kt:159-160)"}
@@ -220,11 +220,11 @@ instances:
   - {id: healthy, primitive: Metric, of: services, present: listed, shown: listed}
   - {id: unhealthy, primitive: Metric, of: services, present: listed, shown: listed}
   # One card per type the answer names, with the number of services under it.
-  - {id: group, primitive: CardShell, of: services, per: service_type, present: has_rows}
-  - {id: providers, primitive: Metric, of: services, per: service_type, present: has_rows, shown: has_rows}
+  - {id: group, primitive: CardShell, of: services, per: service_type, present: has_rows, was: "card_services_group.$serviceType"}
+  - {id: providers, primitive: Metric, of: services, per: service_type, present: has_rows, shown: has_rows, was: "stat_services_providers.$serviceType"}
   # One row per service, its health, and what an opened row says.
-  - {id: service, primitive: ItemRow, of: services, per: service, present: has_rows}
-  - {id: health, primitive: Chip, of: services, per: service, present: has_rows}
+  - {id: service, primitive: ItemRow, of: services, per: service, present: has_rows, was: "row_services_service.$serviceId"}
+  - {id: health, primitive: Chip, of: services, per: service, present: has_rows, was: "chip_services_health.$serviceId"}
   - {id: details, primitive: FieldRow, of: services, per: service, present: "has_rows and expanded", was: services_details_not_reported}
 ```
 
@@ -238,7 +238,7 @@ acts:
   # The top bar's refresh. Disabled while the read is out, and it says why.
   - {id: refresh, enabled: "services != pending", reason: mobile.state_loading, effect: [{ask: services}]}
   # A row's tap opens or closes it.
-  - {id: toggle, per: service, present: has_rows, effect: [{toggle: expanded}]}
+  - {id: toggle, per: service, present: has_rows, effect: [{toggle: expanded}], was: "btn_services_toggle.$serviceId"}
 ```
 
 **Reading the blocks.** Nothing on this screen writes: it reads one route and
@@ -294,12 +294,6 @@ fails when an entry's pattern stops holding, so closing a gap means deleting its
 entry in the same commit.
 
 ```yaml csd:code_gaps
-- id: list-state-not-said
-  card: 'the list is in exactly one state and says which (state_services_list, whose value is the state): idle before the first ask, loading while a read is out, then error, refused, not_on_this_node, empty or populated'
-  code: 'no tag carries the list''s state: services_list is the scroll list of the whole page (card_services_page here), drawn in every state but the spinner, with no value, so a page that lists services, and the empty page before the first answer, have no tag of their own'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServicesScreen.kt
-  open_until: '"state_services_list"'
 - id: loading-not-drawn
   card: 'while a read the screen or the person asked is out the block is loading, and nothing of an earlier answer or failure is drawn as the answer (CSD/5 L3)'
   code: 'the spinner (services_loading) is drawn only while isLoading is set and nothing was read or failed before, and only a press of Refresh sets isLoading: the first read of the first visit draws an empty page under the top bar, and a refresh keeps the last list, or the last failure, drawn until it lands, with nothing but a greyed Refresh to say a read is out'
@@ -343,12 +337,6 @@ entry in the same commit.
   issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServicesScreen.kt
   open_until: 'mobile\.state_loading'
-- id: parts-untagged
-  card: 'the overview is card_services_overview with stat_services_total, stat_services_healthy and stat_services_unhealthy; a type''s card is card_services_group.<type> with stat_services_providers.<type>; a service is row_services_service.<service> with chip_services_health.<service>, and its tap is btn_services_toggle.<service>'
-  code: 'ServiceHealthOverviewCard, ServiceTypeCard and ServiceProviderRow register no tag, and a row''s tap is a bare clickable, so a flow can neither count the services nor open one'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServicesScreen.kt
-  open_until: '(?s)\A(?=.*card_services_overview)(?=.*stat_services_total)(?=.*stat_services_healthy)(?=.*stat_services_unhealthy)(?=.*card_services_group)(?=.*stat_services_providers)(?=.*row_services_service)(?=.*chip_services_health)(?=.*btn_services_toggle)'
 - id: words-built-in-code
   card: 'every word the screen draws or speaks is in the person''s language, from the bundle'
   code: 'a type''s count is English built in code ("1 provider", "3 providers"), the chevron''s spoken label is English ("Collapse", "Expand") though mobile.common_collapse and mobile.common_expand exist, and the opened row''s labels are English literals (Priority, Priority Group, Strategy, Circuit breaker; none is drawn today, as the route sends none of them)'
@@ -421,9 +409,10 @@ More › This AI assistant › Services, on a device with an AI assistant.
 ```yaml
 expect:
   state: populated
-  visible: [btn_services_refresh, "proposed:state_services_list__populated"]
+  visible: [btn_services_refresh]
+  text: {state_services_list: populated}
   absent: [btn_services_diagnose, btn_reset_all]
-  count: {of: "proposed:row_services_service.*", min: 1}
+  count: {of: "row_services_service.*", min: 1}
 ```
 
 No diagnostics and no breaker reset are offered (§3).
@@ -525,6 +514,6 @@ null and `metrics` always empty (`:809-810`). The mapper's constants are gone:
   /services/circuit-breakers/reset` exist and are not called (§6, questions 1
   and 3).
 - The gaps in §2.2: the refusals drawn as failures, the overview's verdict, the
-  health words, the loading state, the untagged parts.
+  health words, the loading state.
 
 **Stage:** building → building.

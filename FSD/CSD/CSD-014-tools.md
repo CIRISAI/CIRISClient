@@ -68,49 +68,49 @@ fields:
     type: string
     example: "SecretsToolService"
     renders: "WHO SUPPLIES IT, under the title: the provider's Python class name as the AI assistant sends it (routes/system/tools.py:78), or two such names joined by a comma where two providers offer a tool of the same name (:99). Also the second filter"
-    tag: "proposed:txt_tools_tool_provider"
+    tag: "txt_tools_tool_provider.*"
   - ceg: x_private:tool_category
     use: display-only
     type: string
     example: "secrets"
     renders: "the category chip on the row, the token as sent ('general' where the tool states none). Also the first filter"
-    tag: "proposed:chip_tools_tool_category"
+    tag: "chip_tools_tool_category.*"
   - ceg: x_private:tool_description
     use: display-only
     type: string
     example: "Read a file from the agent's working directory."
     renders: "under the title, two lines while the card is closed and all of it while it is open; nothing for an empty description"
-    tag: "proposed:txt_tools_tool_description"
+    tag: "txt_tools_tool_description.*"
   - ceg: x_private:tool_when_to_use
     use: display-only
     type: string
     example: "When the user asks about the contents of a file they named."
     renders: "in the open card, the guidance the AI assistant itself is given, shown to the person unchanged; absent where the tool states none"
-    tag: "proposed:txt_tools_tool_when_to_use"
+    tag: "txt_tools_tool_when_to_use.*"
   - ceg: x_private:tool_cost
     use: display-only
     type: float
     example: 1.0
     renders: "in the open card, 'Cost:' and the number, for a cost above 0 only. The AI assistant sends 0.0 for a tool that states no cost, so a 0 cannot be drawn as free and is not drawn. The wire names no unit; the Kotlin writes the English word 'credits' after the number (gap cost-unit-in-code)"
-    tag: "proposed:stat_tools_tool_cost"
+    tag: "stat_tools_tool_cost.*"
   - ceg: x_private:tool_parameters
     use: display-only
     type: "list[string]"
     example: ["path", "encoding"]
     renders: "in the open card, the tool's parameters by name, the required ones marked. Drawn today as the schema's top-level members with their raw JSON (gap parameters-drawn-raw)"
-    tag: "proposed:txt_tools_tool_parameters"
+    tag: "txt_tools_tool_parameters.*"
   - ceg: x_private:total_tools
     use: display-only
     type: int
     example: 12
     renders: "the Total tile above the list (mobile.tools_total): the tools the AI assistant listed, after it merged tools of the same name"
-    tag: "proposed:stat_tools_total"
+    tag: stat_tools_total
   - ceg: x_private:provider_count
     use: display-only
     type: int
     example: 4
     renders: "the Providers tile above the list (mobile.tools_providers). It counts a provider whose tools could not be listed (routes/system/tools.py:76-84)"
-    tag: "proposed:stat_tools_providers"
+    tag: stat_tools_providers
   - ceg: prohibited:{category}
     bind: {category: unconfirmed}
     use: display-only
@@ -133,8 +133,8 @@ as `"${tool.cost} credits"`, an English word the wire does not send (§6,
 question 1).
 
 ```yaml csd:states
-populated: {tag: "proposed:state_tools_list__populated", renders: "under the Total and Providers tiles, the search box, the two filters and the count, then one card per tool the filters leave. Nothing marks this state today: tools_list is the scroll list of the whole page, drawn in every state (gap list-state-not-said)"}
-empty:     {tag: tools_empty, renders: "No tools available (mobile.tools_no_tools), drawn only after an answer that listed no tool, whatever the filters say. The Kotlin also draws this card when the filters leave no row, with No tools match your filters (gap no-match-drawn-as-empty), and beside the spinner while an empty list is read again (gap empty-beside-the-spinner)"}
+populated: {tag: state_tools_list, renders: "under the Total and Providers tiles, the search box, the two filters and the count, then one card per tool the filters leave. The block's own tag says it by its value, `populated`; tools_list is the scroll list of the whole page, drawn in every state"}
+empty:     {tag: tools_empty, renders: "No tools available (mobile.tools_no_tools), drawn only after an answer that listed no tool, whatever the filters say. The Kotlin draws No tools match your filters in it while a search or a filter is set (gap no-match-drawn-as-empty), and draws it beside the spinner while an empty list is read again (gap empty-beside-the-spinner)"}
 loading:   {tag: tools_loading, renders: "a spinner in place of the list. The Kotlin draws it at the top of the page and leaves the last answer under it (gap stale-answer-kept)"}
 error:     {tag: tools_error, renders: "Couldn't read this and its second line (mobile.state_read_failed, mobile.state_read_failed_body): no answer, or a status with no reason id. The Kotlin draws the view model's English sentence with the exception's text, such as Failed to load tools: API error: HTTP 503 Service Unavailable (gap failure-drawn-raw)"}
 not_on_this_node: {tag: "proposed:state_tools_list__not_on_this_node", renders: "This isn't available here. It belongs to an AI assistant, and this device runs without one. (mobile.state_not_on_this_node): a 404 from a host with no such route. Drawn today as the error card (gap not-here-drawn-as-failure)"}
@@ -249,19 +249,19 @@ instances:
   # Search and the two filters, over the tools listed. The filters' choices are the listed tools' categories and the
   # providers the answer named (ToolsViewModel.getCategories, getProviders).
   - {id: query, primitive: Field, var: query, present: has_rows}
-  - {id: category, primitive: Choice, var: category, of: tools, present: has_rows}
-  - {id: provider, primitive: Choice, var: provider, of: tools, present: has_rows}
+  - {id: category, primitive: Choice, var: category, of: tools, present: has_rows, was: [opt_tools_category, "opt_tools_category.$category"]}
+  - {id: provider, primitive: Choice, var: provider, of: tools, present: has_rows, was: [opt_tools_provider, "opt_tools_provider.$provider"]}
   # How many listed tools the search and filters leave: this device's count of the rows it draws.
   - {id: count, primitive: Metric, of: tools, present: has_rows, shown: has_rows}
   # One card per tool. The whole card is the press that opens it (`expand`).
   - {id: tool, primitive: ItemRow, of: tools, per: tool, present: has_rows, was: "tool_${tool.name}"}
-  - {id: tool_provider, primitive: FieldRow, of: tools, per: tool, present: has_rows}
-  - {id: tool_category, primitive: Chip, of: tools, per: tool, present: has_rows}
-  - {id: tool_description, primitive: FieldRow, of: tools, per: tool, present: has_rows}
+  - {id: tool_provider, primitive: FieldRow, of: tools, per: tool, present: has_rows, was: "txt_tools_tool_provider.${tool.name}"}
+  - {id: tool_category, primitive: Chip, of: tools, per: tool, present: has_rows, was: "chip_tools_tool_category.${tool.name}"}
+  - {id: tool_description, primitive: FieldRow, of: tools, per: tool, present: has_rows, was: "txt_tools_tool_description.${tool.name}"}
   # Inside the open card: the cost, drawn only above 0; the guidance; the parameters.
-  - {id: tool_cost, primitive: Metric, of: tools, per: tool, present: "open_card and tools.priced", shown: "open_card and tools.priced", sent: tools.priced}
-  - {id: tool_when_to_use, primitive: FieldRow, of: tools, per: tool, present: "open_card and tools.guided"}
-  - {id: tool_parameters, primitive: FieldRow, of: tools, per: tool, present: "open_card and tools.parameterised"}
+  - {id: tool_cost, primitive: Metric, of: tools, per: tool, present: "open_card and tools.priced", shown: "open_card and tools.priced", sent: tools.priced, was: "stat_tools_tool_cost.${tool.name}"}
+  - {id: tool_when_to_use, primitive: FieldRow, of: tools, per: tool, present: "open_card and tools.guided", was: "txt_tools_tool_when_to_use.${tool.name}"}
+  - {id: tool_parameters, primitive: FieldRow, of: tools, per: tool, present: "open_card and tools.parameterised", was: "txt_tools_tool_parameters.${tool.name}"}
   # The AI assistant listed tools and the search and filters leave none of them (mobile.tools_no_match).
   - {id: no_match, primitive: FieldRow, of: tools, present: "has_rows and filtering"}
 ```
@@ -271,7 +271,7 @@ acts:
   # Not a press: the screen asks its read when it opens (CIRISApp.kt, Screen.Tools -> startPolling -> refresh).
   - {id: entry, present: "tools = idle", effect: [{ask: tools}]}
   - {id: refresh, enabled: "tools != pending", reason: mobile.common_loading, effect: [{ask: tools}]}
-  - {id: expand, per: tool, present: has_rows, effect: [{toggle: expanded}]}
+  - {id: expand, per: tool, present: has_rows, effect: [{toggle: expanded}], was: "btn_tools_expand.${tool.name}"}
 ```
 
 **Reading the blocks.** Refresh is always drawn and is off while the read is
@@ -332,16 +332,16 @@ prints the same):
 | derived (this model) | the Kotlin today |
 |---|---|
 | `card_tools_page` | `tools_list`: the page's scroll list, drawn in every state, holding the spinner, the error card, the tiles, the search and filters, the count, the list and the empty card (`ToolsScreen.kt:112-118`); `/scroll` reaches the page through it |
-| `state_tools_list` (value: the state) | none: no tag says which state the list is in |
+| `state_tools_list` (value: the state) | the same name, on the page's scroll list; it says `error` for a refusal and for a host with no such route too (gaps `owners-stop-drawn-as-failure`, `throttle-drawn-as-failure`, `not-here-drawn-as-failure`) |
 | `state_tools_list__loading` | `tools_loading`: a spinner at the top of the page, above whatever was drawn before (`:123-134`) |
 | `state_tools_list__error` | `tools_error`, the error card, its text the view model's sentence (`:138-153`) |
-| `state_tools_list__empty` | `tools_empty` (`:278-304`), which also draws the no-match words (`:293`) |
+| `state_tools_list__empty` | `tools_empty` (`:303-331`), with the no-match words while a search or a filter is set (`:305`) |
 | `state_tools_list__idle`, `state_tools_list__populated`, `state_tools_list__refused`, `state_tools_list__not_on_this_node` | none |
-| `stat_tools_total`, `stat_tools_providers` | none: `ToolsStatsCard` registers no tag (`:310-338`) |
-| `input_tools_query`, `opt_tools_category.all`, `opt_tools_category.one`, `opt_tools_provider.all`, `opt_tools_provider.one`, `stat_tools_count` | none: the search box, the two filter chips and their menus (`:162-255`), and the count (`:257-264`) register no tag |
+| `stat_tools_total`, `stat_tools_providers` | the same names, on the two columns of `ToolsStatsCard` (`:346-376`) |
+| `input_tools_query`, `opt_tools_category.all`, `opt_tools_category.one`, `opt_tools_provider.all`, `opt_tools_provider.one`, `stat_tools_count` | the same names, on the search box, the two filter chips' menus (`:165-279`) and the count (`:281-289`); a menu's other rows are `opt_tools_category.<category>` and `opt_tools_provider.<provider>`, and the chip that opens it is `opt_tools_category` or `opt_tools_provider` |
 | `row_tools_tool.<tool>` | `tool_${tool.name}`: the whole card, which is also the press that opens it (`:384`) |
-| `txt_tools_tool_provider.<tool>`, `chip_tools_tool_category.<tool>`, `txt_tools_tool_description.<tool>`, `stat_tools_tool_cost.<tool>`, `txt_tools_tool_when_to_use.<tool>`, `txt_tools_tool_parameters.<tool>`, `btn_tools_expand.<tool>` | none |
-| `txt_tools_no_match` | none: drawn as `tools_empty` (gap `no-match-drawn-as-empty`) |
+| `txt_tools_tool_provider.<tool>`, `chip_tools_tool_category.<tool>`, `txt_tools_tool_description.<tool>`, `stat_tools_tool_cost.<tool>`, `txt_tools_tool_when_to_use.<tool>`, `txt_tools_tool_parameters.<tool>`, `btn_tools_expand.<tool>` | the same names; `btn_tools_expand.<tool>` is on the whole card |
+| `txt_tools_no_match` | the same name, on the card that is `tools_empty` when no tool is listed |
 | `btn_tools_entry` | none (not a press) |
 | `btn_tools_refresh` | the same name (`:95`) |
 | `btn_tools_back` (the fence below) | the same name, never drawn (`:78`) |
@@ -381,10 +381,10 @@ entry in the same commit.
 ```yaml csd:code_gaps
 - id: list-state-not-said
   card: 'the list says its state on one tag (state_tools_list, its value the state: idle, loading, error, refused, not_on_this_node, empty or populated), and the search box, the two filters, the count and the rows are the populated body'
-  code: 'no tag says which state the list is in: tools_list is the scroll list of the whole page, drawn in every state; the spinner, the error card and the empty card are items of it with tags of their own; the search box, the two filters and the count are drawn in every state, the count as "0 tools" before any answer, while the first read is out and after it failed'
+  code: 'the search box, the two filters and the count are drawn in every state, the count as "0 tools" before any answer, while the first read is out and after it failed'
   issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ToolsScreen.kt
-  open_until: '"state_tools_list"'
+  open_while: '(?m)^ {12}item \{\n {16}Text\(\n\s+text = localizedString\("mobile\.tools_count"'
 - id: stale-answer-kept
   card: 'a read that is asked again lets go of the last answer first: while it is out the page holds the spinner and nothing drawn from the old answer, and after it failed the failure is drawn alone (L3)'
   code: 'refresh() sets isRefreshing and clears error, and keeps tools and metadata: the old rows, the two tiles and the filters stay drawn under the spinner, and under the error card after a failed re-read; the view model is the app''s, so a later visit opens on the last visit''s rows while its first read is out'
@@ -423,7 +423,7 @@ entry in the same commit.
   open_while: 'filteredTools\.isEmpty\(\) && !state\.isLoading && state\.error == null'
 - id: no-match-drawn-as-empty
   card: 'when the AI assistant listed tools and the search and filters leave none, a line of its own says so (txt_tools_no_match, mobile.tools_no_match); the empty state says No tools available whatever the filters are'
-  code: 'one card tagged tools_empty draws both and picks its words by whether a search or filter is set, so a flow cannot tell no tools from no match by tag, and an answer that listed no tool reads No tools match your filters while a search or filter from an earlier visit is still set'
+  code: 'the empty card picks its words by whether a search or filter is set, and not by what was listed, so an answer that listed no tool reads No tools match your filters while a search or filter from an earlier visit is still set'
   issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ToolsScreen.kt
   open_while: 'if \(state\.searchQuery\.isNotBlank\(\) \|\| state\.selectedCategory != null \|\| state\.selectedProvider != null\) \{'
@@ -497,20 +497,18 @@ expect:
   count: {of: "tool_*", min: 1}
 ```
 
-Type a string no tool matches into the search box. The card's line for this is
-not built (gap `no-match-drawn-as-empty`); the Kotlin draws `tools_empty` with
-the no-match words.
+Type a string no tool matches into the search box.
 
 ```yaml
 expect:
-  visible: [proposed:txt_tools_no_match]
+  visible: [txt_tools_no_match]
 ```
 
 Open a tool's card: click its `tool_<name>` row.
 
 ```yaml
 expect:
-  visible: [proposed:txt_tools_tool_parameters, proposed:txt_tools_tool_when_to_use]
+  visible: ["txt_tools_tool_parameters.*", "txt_tools_tool_when_to_use.*"]
 ```
 
 ## 5. QA plan

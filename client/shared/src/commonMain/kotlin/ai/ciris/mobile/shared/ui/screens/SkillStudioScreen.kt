@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.models.*
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.*
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.viewmodels.*
@@ -133,7 +134,11 @@ fun SkillStudioScreen(
     // Main content based on state
     when (state) {
         is SkillStudioScreenState.Loading -> {
-            LoadingScreen(message = "Loading...", tag = "skill_loading")
+            LoadingScreen(
+                message = "Loading...",
+                tag = "skill_loading",
+                modifier = Modifier.testable("state_skills_report", "loading")
+            )
         }
 
         is SkillStudioScreenState.Editing -> {
@@ -470,6 +475,7 @@ private fun SecurityReviewScreen(
     val report = state.report
 
     Scaffold(
+        modifier = Modifier.testable("state_skills_report", "populated"),
         topBar = {
             ScreenTopBar(
                 title = { Text("Security Report") },
@@ -539,9 +545,9 @@ private fun SecurityReviewScreen(
 }
 
 @Composable
-private fun LoadingScreen(message: String, tag: String? = null) {
+private fun LoadingScreen(message: String, tag: String? = null, modifier: Modifier = Modifier) {
     Box(
-        modifier = Modifier.fillMaxSize().then(if (tag != null) Modifier.testable(tag) else Modifier),
+        modifier = modifier.fillMaxSize().then(if (tag != null) Modifier.testable(tag) else Modifier),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -558,7 +564,7 @@ private fun ErrorScreen(
     onBack: () -> Unit
 ) {
     Box(
-        modifier = Modifier.fillMaxSize().testable("skill_error", message),
+        modifier = Modifier.fillMaxSize().testable("skill_error", message).testable("state_skills_report", "error"),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -578,7 +584,10 @@ private fun ErrorScreen(
                 color = MaterialTheme.colorScheme.error
             )
             Spacer(Modifier.height(24.dp))
-            Button(onClick = onBack) {
+            Button(
+                onClick = onBack,
+                modifier = Modifier.testableWithHandler("btn_skills_error_back") { onBack() }
+            ) {
                 Text("Go Back")
             }
         }

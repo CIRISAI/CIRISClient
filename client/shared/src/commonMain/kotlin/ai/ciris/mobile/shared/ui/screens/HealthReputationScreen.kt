@@ -166,6 +166,7 @@ private fun CategoryPill(category: String) {
     }
     Box(
         modifier = Modifier
+            .testable(tag = "chip_health_reputation_category", text = label)
             .clip(RoundedCornerShape(50))
             .background(bg)
             .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -214,6 +215,7 @@ private fun CompositeScoreHero(state: CellVizState) {
                         fontSize = 36.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.testable("stat_health_reputation_composite", if (state.isPreFetch) "—" else fmt(state.compositeScore)),
                     )
                     if (!state.isPreFetch && hasLocal) {
                         Spacer(Modifier.height(2.dp))
@@ -226,12 +228,14 @@ private fun CompositeScoreHero(state: CellVizState) {
                             color = CIRISColors.TextSecondary,
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.testable("stat_health_reputation_local", fmt(state.localScore!!)),
                         )
                     }
                 }
                 Surface(
                     color = CIRISColors.SignetTeal.copy(alpha = 0.18f),
                     shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier.testable(tag = "chip_health_reputation_provenance", text = if (hasLocal) "LOCAL + FLEET" else "FLEET ONLY"),
                 ) {
                     Text(
                         text = if (hasLocal) "LOCAL + FLEET" else "FLEET ONLY",
@@ -368,6 +372,13 @@ private fun CapacityMaturityNote(state: CellVizState) {
     }
 }
 
+/** Which state the one capacity read is in (CSD-004). Until an answer or a failure this holds nothing that says whether it was asked. */
+private fun readingState(state: CellVizState): String = when {
+    state.isPreFetch -> "loading"
+    state.federationDataPresent -> "populated"
+    else -> "error"
+}
+
 @Composable
 private fun FederationAttestationsSection(state: CellVizState) {
     Column(
@@ -377,7 +388,8 @@ private fun FederationAttestationsSection(state: CellVizState) {
             .background(CIRISColors.BackgroundDarker.copy(alpha = 0.5f))
             .border(1.dp, CirisTheme.tokens.hairline, RoundedCornerShape(10.dp))
             .padding(14.dp)
-            .testable("card_federation_capacity_attestations"),
+            .testable("card_federation_capacity_attestations")
+            .testable("state_health_reputation_reading", readingState(state)),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

@@ -6,7 +6,10 @@ import ai.ciris.mobile.shared.api.EnvironmentGraphNodeData
 import ai.ciris.mobile.shared.api.ItemCategory
 import ai.ciris.mobile.shared.api.ItemCondition
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.EnvironmentInfoScreenState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -115,7 +118,11 @@ fun EnvironmentInfoScreen(
             state = rememberTestableLazyListState(name = "environment_info_list"),
             modifier = modifier
                 .fillMaxSize()
-                .padding(paddingValues),
+                .padding(paddingValues)
+                .testable("card_environment_graph_page")
+                .testable("state_environment_graph_list", itemListState(state))
+                // Drawn only with an AI assistant attached: a bare node is not asked for the surroundings.
+                .then(if (state.agentAttached) Modifier.testable("state_environment_graph_enrichment", enrichmentState(state)) else Modifier),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -123,7 +130,7 @@ fun EnvironmentInfoScreen(
             if (state.isLoading && state.items.isEmpty()) {
                 item {
                     Box(
-                        modifier = Modifier.fillMaxWidth().padding(32.dp),
+                        modifier = Modifier.fillMaxWidth().padding(32.dp).testable("state_environment_graph_list__loading"),
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator()
@@ -183,7 +190,8 @@ fun EnvironmentInfoScreen(
                                 .replace("{count}", state.filteredItems.size.toString())
                         },
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.testable("stat_environment_graph_listed", state.filteredItems.size.toString())
                     )
                 }
             }
@@ -197,6 +205,8 @@ fun EnvironmentInfoScreen(
             } else if (state.filteredItems.isEmpty() && !state.isLoading) {
                 item {
                     Card(
+                        // The same card also stands for a category with no item, while the list has some.
+                        modifier = if (state.items.isEmpty()) Modifier.testable("state_environment_graph_list__empty") else Modifier,
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant
                         )
@@ -273,7 +283,8 @@ fun EnvironmentInfoScreen(
                         Text(
                             text = localizedString("mobile.env_community_note"),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            modifier = Modifier.testable("txt_environment_graph_sharing_note", localizedString("mobile.env_community_note"))
                         )
                     }
                 }
@@ -291,6 +302,24 @@ fun EnvironmentInfoScreen(
     }
 }
 
+// Which state each block of the page is in (CSD-002). One load asks both reads and their answers land together.
+
+/** Nothing here says a list was never asked for, so before the first ask, for a frame, this is `empty` as the page draws it. */
+private fun itemListState(state: EnvironmentInfoScreenState): String = when {
+    state.isLoading || state.isRefreshing -> "loading"
+    state.itemsFailure != null -> "error"
+    state.items.isEmpty() -> "empty"
+    else -> "populated"
+}
+
+/** The cache's counts are there exactly when the read answered; why it did not is only logged. */
+private fun enrichmentState(state: EnvironmentInfoScreenState): String = when {
+    state.isLoading || state.isRefreshing -> "loading"
+    state.contextEnrichment.isNotEmpty() -> "populated"
+    state.cacheStats != null -> "empty"
+    else -> "error"
+}
+
 @Composable
 private fun CategoryFilterChips(
     selectedCategory: String?,
@@ -300,6 +329,7 @@ private fun CategoryFilterChips(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .testable("opt_environment_graph_filter", selectedCategory ?: "all")
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -307,7 +337,8 @@ private fun CategoryFilterChips(
         FilterChip(
             selected = selectedCategory == null,
             onClick = { onCategorySelected(null) },
-            label = { Text(localizedString("mobile.env_filter_all")) }
+            label = { Text(localizedString("mobile.env_filter_all")) },
+            modifier = Modifier.testableWithHandler("opt_environment_graph_filter.all") { onCategorySelected(null) }
         )
 
         // Category chips
@@ -316,7 +347,13 @@ private fun CategoryFilterChips(
             FilterChip(
                 selected = selectedCategory == category,
                 onClick = { onCategorySelected(category) },
-                label = { Text("${getCategoryDisplayName(category)} ($count)") }
+                label = {
+                    Text(
+                        "${getCategoryDisplayName(category)} ($count)",
+                        modifier = Modifier.testable("stat_environment_graph_count.$category", count.toString())
+                    )
+                },
+                modifier = Modifier.testableWithHandler("opt_environment_graph_filter.$category") { onCategorySelected(category) }
             )
         }
     }
@@ -330,7 +367,7 @@ private fun ItemCard(
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().testable("row_environment_graph_item.${item.id}", item.name),
         shape = RoundedCornerShape(12.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -355,21 +392,24 @@ private fun ItemCard(
                             label = { Text(getCategoryDisplayName(item.category)) },
                             colors = AssistChipDefaults.assistChipColors(
                                 containerColor = getCategoryColor(item.category)
-                            )
+                            ),
+                            modifier = Modifier.testable("chip_environment_graph_item_category.${item.id}", getCategoryDisplayName(item.category))
                         )
                         // Quantity
                         if (item.quantity > 1) {
                             Text(
                                 text = "x${item.quantity}",
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.testable("txt_environment_graph_item_quantity.${item.id}", "x${item.quantity}")
                             )
                         }
                         // Condition
                         Text(
                             text = getConditionDisplayName(item.condition),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testable("txt_environment_graph_item_condition.${item.id}", getConditionDisplayName(item.condition))
                         )
                     }
                 }
@@ -409,7 +449,8 @@ private fun ItemCard(
                 Text(
                     text = notes,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable("txt_environment_graph_item_notes.${item.id}", notes)
                 )
             }
         }
@@ -452,20 +493,32 @@ private fun AddItemDialog(
     var notes by remember { mutableStateOf("") }
     var expandedCategory by remember { mutableStateOf(false) }
     var expandedCondition by remember { mutableStateOf(false) }
+    val canSubmit = name.isNotBlank() && !isCreating
+    val submit: () -> Unit = {
+        onCreate(
+            name,
+            category,
+            quantity.toIntOrNull() ?: 1,
+            condition,
+            notes.takeIf { it.isNotBlank() }
+        )
+    }
 
     AlertDialog(
+        modifier = Modifier.testable("card_environment_graph_add_form"),
         onDismissRequest = { if (!isCreating) onDismiss() },
         title = { Text(localizedString("mobile.env_add_item")) },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                rememberTextInputDriver("input_environment_graph_name", name) { name = it }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(localizedString("mobile.env_item_name")) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testable("input_environment_graph_name", name)
                 )
 
                 // Category dropdown
@@ -480,6 +533,8 @@ private fun AddItemDialog(
                         label = { Text(localizedString("mobile.env_category")) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedCategory) },
                         modifier = Modifier.menuAnchor().fillMaxWidth()
+                            .testableWithHandler("opt_environment_graph_category") { expandedCategory = !expandedCategory }
+                            .testable("opt_environment_graph_category", category)
                     )
                     ExposedDropdownMenu(
                         expanded = expandedCategory,
@@ -491,6 +546,10 @@ private fun AddItemDialog(
                                 onClick = {
                                     category = cat
                                     expandedCategory = false
+                                },
+                                modifier = Modifier.testableWithHandler("opt_environment_graph_category.$cat") {
+                                    category = cat
+                                    expandedCategory = false
                                 }
                             )
                         }
@@ -500,12 +559,13 @@ private fun AddItemDialog(
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    rememberTextInputDriver("input_environment_graph_quantity", quantity) { quantity = it.filter { c -> c.isDigit() } }
                     OutlinedTextField(
                         value = quantity,
                         onValueChange = { quantity = it.filter { c -> c.isDigit() } },
                         label = { Text(localizedString("mobile.env_qty")) },
                         singleLine = true,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).testable("input_environment_graph_quantity", quantity)
                     )
 
                     // Condition dropdown
@@ -521,6 +581,8 @@ private fun AddItemDialog(
                             label = { Text(localizedString("mobile.env_condition")) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedCondition) },
                             modifier = Modifier.menuAnchor().fillMaxWidth()
+                                .testableWithHandler("opt_environment_graph_condition") { expandedCondition = !expandedCondition }
+                                .testable("opt_environment_graph_condition", condition)
                         )
                         ExposedDropdownMenu(
                             expanded = expandedCondition,
@@ -532,6 +594,10 @@ private fun AddItemDialog(
                                     onClick = {
                                         condition = cond
                                         expandedCondition = false
+                                    },
+                                    modifier = Modifier.testableWithHandler("opt_environment_graph_condition.$cond") {
+                                        condition = cond
+                                        expandedCondition = false
                                     }
                                 )
                             }
@@ -539,27 +605,21 @@ private fun AddItemDialog(
                     }
                 }
 
+                rememberTextInputDriver("input_environment_graph_notes", notes) { notes = it }
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
                     label = { Text(localizedString("mobile.env_notes_optional")) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testable("input_environment_graph_notes", notes),
                     minLines = 2
                 )
             }
         },
         confirmButton = {
             Button(
-                onClick = {
-                    onCreate(
-                        name,
-                        category,
-                        quantity.toIntOrNull() ?: 1,
-                        condition,
-                        notes.takeIf { it.isNotBlank() }
-                    )
-                },
-                enabled = name.isNotBlank() && !isCreating
+                onClick = submit,
+                enabled = canSubmit,
+                modifier = Modifier.testableWithHandler("btn_environment_graph_add_submit", enabled = canSubmit) { submit() }
             ) {
                 if (isCreating) {
                     CircularProgressIndicator(
@@ -574,7 +634,8 @@ private fun AddItemDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                enabled = !isCreating
+                enabled = !isCreating,
+                modifier = Modifier.testableWithHandler("btn_environment_graph_add_close", enabled = !isCreating) { onDismiss() }
             ) {
                 Text(localizedString("mobile.env_cancel"))
             }
@@ -594,7 +655,7 @@ private fun SmartEnrichmentCard(key: String, value: String) {
     val parsedData = remember(value) { parseEnrichmentData(value) }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().testable("row_environment_graph_source.$key", getEnrichmentTitle(key)),
         shape = RoundedCornerShape(8.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -635,41 +696,50 @@ private fun SmartEnrichmentCard(key: String, value: String) {
             if (expanded) {
                 Spacer(modifier = Modifier.height(12.dp))
 
-                when (parsedData) {
-                    is ParsedEnrichmentData.ItemList -> {
-                        // Group items if they have a grouping field
-                        if (parsedData.groupedItems.isNotEmpty()) {
-                            parsedData.groupedItems.forEach { (group, items) ->
-                                ItemGroupSection(group = group, items = items)
-                                Spacer(modifier = Modifier.height(8.dp))
-                            }
-                        } else {
-                            // Flat list
-                            parsedData.items.forEach { item ->
-                                SmartItemRow(item = item)
+                Column(modifier = Modifier.testable("txt_environment_graph_source_report.$key", reportText(parsedData))) {
+                    when (parsedData) {
+                        is ParsedEnrichmentData.ItemList -> {
+                            // Group items if they have a grouping field
+                            if (parsedData.groupedItems.isNotEmpty()) {
+                                parsedData.groupedItems.forEach { (group, items) ->
+                                    ItemGroupSection(group = group, items = items)
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                }
+                            } else {
+                                // Flat list
+                                parsedData.items.forEach { item ->
+                                    SmartItemRow(item = item)
+                                }
                             }
                         }
-                    }
-                    is ParsedEnrichmentData.KeyValueData -> {
-                        KeyValueSection(data = parsedData.pairs)
-                    }
-                    is ParsedEnrichmentData.RawJson -> {
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(4.dp)
-                        ) {
-                            Text(
-                                text = parsedData.formatted,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = FontFamily.Monospace,
-                                modifier = Modifier.padding(8.dp)
-                            )
+                        is ParsedEnrichmentData.KeyValueData -> {
+                            KeyValueSection(data = parsedData.pairs)
+                        }
+                        is ParsedEnrichmentData.RawJson -> {
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(4.dp)
+                            ) {
+                                Text(
+                                    text = parsedData.formatted,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    modifier = Modifier.padding(8.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
         }
     }
+}
+
+/** What an open source draws, as its tag's text: its groups or its rows by name, its pairs, or the text itself. */
+private fun reportText(data: ParsedEnrichmentData): String = when (data) {
+    is ParsedEnrichmentData.ItemList -> (if (data.groupedItems.isEmpty()) data.items.map { it.name } else data.groupedItems.keys.toList()).joinToString("\n")
+    is ParsedEnrichmentData.KeyValueData -> data.pairs.joinToString("\n") { (key, value) -> "$key: $value" }
+    is ParsedEnrichmentData.RawJson -> data.formatted
 }
 
 /**
@@ -1171,18 +1241,18 @@ private fun CacheStatsCard(stats: EnrichmentCacheStatsData) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                StatItem(localizedString("mobile.env_stat_entries"), stats.entries.toString())
-                StatItem(localizedString("mobile.env_stat_hits"), stats.hits.toString())
-                StatItem(localizedString("mobile.env_stat_misses"), stats.misses.toString())
-                StatItem(localizedString("mobile.env_stat_hit_rate"), "${stats.hitRatePct}%")
+                StatItem(localizedString("mobile.env_stat_entries"), stats.entries.toString(), Modifier.testable("stat_environment_graph_cache_entries", stats.entries.toString()))
+                StatItem(localizedString("mobile.env_stat_hits"), stats.hits.toString(), Modifier.testable("stat_environment_graph_cache_hits", stats.hits.toString()))
+                StatItem(localizedString("mobile.env_stat_misses"), stats.misses.toString(), Modifier.testable("stat_environment_graph_cache_misses", stats.misses.toString()))
+                StatItem(localizedString("mobile.env_stat_hit_rate"), "${stats.hitRatePct}%", Modifier.testable("stat_environment_graph_cache_hit_rate", "${stats.hitRatePct}%"))
             }
         }
     }
 }
 
 @Composable
-private fun StatItem(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+private fun StatItem(label: String, value: String, modifier: Modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = value,
             style = MaterialTheme.typography.titleMedium,

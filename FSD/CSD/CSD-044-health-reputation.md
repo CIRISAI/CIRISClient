@@ -79,14 +79,14 @@ fields:
     use: display-only
     type: "enum[both,local_fallback]"
     example: "both"
-    renders: "a chip: the token the assistant sent in the answer's `metadata.scope`, both (the fleet's reading, with this assistant's own score beside it) or local_fallback (the lens did not answer, and only this assistant's own score was sent). The only thing on screen saying whose number the hero is. Today it is LOCAL + FLEET or FLEET ONLY, untagged, and keyed on something else (gap provenance-not-the-token)."
-    tag: "proposed:chip_health_reputation_provenance"
+    renders: "a chip: the token the assistant sent in the answer's `metadata.scope`, both (the fleet's reading, with this assistant's own score beside it) or local_fallback (the lens did not answer, and only this assistant's own score was sent). The only thing on screen saying whose number the hero is. Today it is LOCAL + FLEET or FLEET ONLY, keyed on something else (gap provenance-not-the-token)."
+    tag: chip_health_reputation_provenance
   - ceg: x_private:local_score
     use: display-only
     type: float
     example: 0.71
-    renders: "Local: 0.71, this assistant's own score as the answer's `local_score` gives it; an em dash where no answer is held. Today it is the Local half of the untagged line Local: 0.71 · Fleet: 0.68, and mostly the client's own blend (gap local-is-the-clients-blend)."
-    tag: "proposed:stat_health_reputation_local"
+    renders: "Local: 0.71, this assistant's own score as the answer's `local_score` gives it; an em dash where no answer is held. Today it is the Local half of the line Local: 0.71 · Fleet: 0.68, and mostly the client's own blend (gap local-is-the-clients-blend)."
+    tag: stat_health_reputation_local
   - ceg: x_private:circle_context
     use: display-only
     type: string
@@ -216,12 +216,21 @@ screen has today.
 | `screen_health_reputation` | `card_health_reputation_page` |
 | `txt_capacity_not_per_circle` | `txt_health_reputation_not_per_circle` |
 
-Not in the Kotlin today: `chip_health_reputation_provenance` (the LOCAL + FLEET
-chip, untagged text inside `card_capacity_composite`) and
-`stat_health_reputation_local` (the untagged Local · Fleet line). The two asks,
-`provenance_load` and `provenance_poll`, are not controls and draw nothing.
-CSD-004 declares every other tag of the file (its §2.1 table); its plain draft fence
-names `screen_health_reputation` only to say that this card declares it.
+Drawn under their derived names: `chip_health_reputation_provenance` (the
+LOCAL + FLEET chip) and `stat_health_reputation_local` (the Local figure of the
+Local · Fleet line, which is not drawn while the client holds no local score).
+The two asks, `provenance_load` and `provenance_poll`, are not controls and draw
+nothing. CSD-004 declares every other tag of the file (its §2.1); its plain draft
+fence names this card's tags only to say that this card declares them, and the
+one below does the same for the three of CSD-004's that carry the surface word.
+
+```yaml csd5-draft
+# Not a block of this card and not a draft of one. CSD-004 declares all three.
+instances:
+  - {id: reading, declared_by: CSD-004}
+  - {id: composite, declared_by: CSD-004}
+  - {id: category, declared_by: CSD-004}
+```
 
 ```yaml csd:code_gaps
 - id: provenance-not-the-token
@@ -248,12 +257,6 @@ names `screen_health_reputation` only to say that this card declares it.
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
   open_while: 'refreshCapacity\(\)\s+delay\(15 \* 60_000L\)'
-- id: provenance-untagged
-  card: 'the chip and the figure carry tags, chip_health_reputation_provenance and stat_health_reputation_local'
-  code: 'both are untagged text inside card_capacity_composite, so no flow can read whose number the hero is'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
-  open_until: 'chip_health_reputation_provenance'
 ```
 
 ## 3. Contracts (who)
@@ -284,7 +287,7 @@ Reputation.
 ```yaml
 expect:
   state: populated
-  visible: [screen_health_reputation, card_capacity_composite, "proposed:chip_health_reputation_provenance"]
+  visible: [screen_health_reputation, card_capacity_composite, chip_health_reputation_provenance]
   count: {of: "factor_row_*", eq: 5}
 ```
 
@@ -307,8 +310,11 @@ Before the first answer:
 ```yaml
 expect:
   visible: [federation_capacity_warming_up]
-  absent: ["proposed:chip_health_reputation_provenance"]
+  absent: [chip_health_reputation_provenance]
 ```
+
+**That step fails today**: the chip is drawn in every state (gap
+`provenance-not-the-token`).
 
 ## 5. QA plan
 

@@ -326,28 +326,35 @@ screen has today.
 | `federation_capacity_live` | `state_health_reputation_reading__populated` |
 | `btn_capacity_full_spec` | `btn_health_reputation_spec` |
 
-Not in the Kotlin today: `txt_health_reputation_no_assistant`, the block's root
-`state_health_reputation_reading` and its `__idle`, `__unknown` and `__refused`
-bodies, `stat_health_reputation_composite` (the hero's number) and
-`chip_health_reputation_category` (the header pill). `entry` and `poll` are not
-controls and draw nothing. The other two tags of the file,
-`screen_health_reputation` and `txt_capacity_not_per_circle`, are CSD-044's. A
-rename touches CIRISAgent's flow `tools/qa_runner/flows/capacity_attestations.yaml`,
-which asserts `card_federation_capacity_attestations` and
-`federation_capacity_live`.
+Drawn under their derived names: the block's root
+`state_health_reputation_reading`, `stat_health_reputation_composite` (the
+hero's number) and `chip_health_reputation_category` (the header pill, drawn in
+every state, WARMING UP before the first answer). The root says `loading` until
+the first answer or failure, and so with no AI assistant for good; `error` for a
+refusal as for no answer; and `populated` for the lens's fallback as for its
+reading (the gaps below). Not in the Kotlin today:
+`txt_health_reputation_no_assistant` and the block's `__idle`, `__unknown` and
+`__refused` bodies. `entry` and `poll` are not controls and draw nothing. The
+other four tags of the file, `screen_health_reputation`,
+`txt_capacity_not_per_circle`, `chip_health_reputation_provenance` and
+`stat_health_reputation_local`, are CSD-044's. A rename touches CIRISAgent's
+flow `tools/qa_runner/flows/capacity_attestations.yaml`, which asserts
+`card_federation_capacity_attestations` and `federation_capacity_live`.
 
 **A pointer, not a draft.** The gate asks every card that names
 `HealthReputationScreen.kt` to account for each tag of the file that carries the
-surface word, and the screen's root, `screen_health_reputation`, carries it. A
-`was:` here as well would give one root two owners. The plain `csd5-draft` fence
-below is not read by the gate as a block; it names the root only so that this
-card's check knows where it is declared.
+surface word, and three of CSD-044's carry it: the screen's root, its provenance
+chip and its local score. A claim here as well would give one tag two owners.
+The plain `csd5-draft` fence below is not read by the gate as a block; it names
+the three only so that this card's check knows where they are declared.
 
 ```yaml csd5-draft
-# Not a block of this card and not a draft of one. The screen's root is CSD-044's `page`
-# (card_health_reputation_page), and this card declares nothing under it.
+# Not a block of this card and not a draft of one. CSD-044 declares all three, the screen's root as its `page`
+# (card_health_reputation_page).
 instances:
   - {id: screen_health_reputation, declared_by: CSD-044}
+  - {id: provenance, declared_by: CSD-044}
+  - {id: local, declared_by: CSD-044}
 ```
 
 ```yaml csd:code_gaps
@@ -411,12 +418,6 @@ instances:
   issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
   open_while: 'text = "Five-factor breakdown",'
-- id: reading-untagged
-  card: 'the block says its state in a tag, state_health_reputation_reading, with a body per state; the composite and the category carry tags, stat_health_reputation_composite and chip_health_reputation_category'
-  code: 'the state is one of three chips, each its own tag, and no tag carries the state as its value; before the first read is asked it is the same WARMING UP chip as a read in flight. The composite''s number, its progress bar and the category pill are untagged text inside card_capacity_composite and the header'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
-  open_until: '"state_health_reputation_reading"'
 ```
 
 ## 3. Contracts (who)

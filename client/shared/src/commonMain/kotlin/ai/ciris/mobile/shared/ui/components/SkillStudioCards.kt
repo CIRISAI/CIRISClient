@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.ui.components
 import ai.ciris.mobile.shared.models.*
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -208,7 +209,8 @@ fun MetadataCard(
                             item {
                                 AssistChip(
                                     onClick = onShowAddTagDialog,
-                                    label = { Text("+ Add Tag") }
+                                    label = { Text("+ Add Tag") },
+                                    modifier = Modifier.testableWithHandler("btn_skills_tag_open") { onShowAddTagDialog() }
                                 )
                             }
                         }

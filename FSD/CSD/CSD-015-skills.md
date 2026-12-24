@@ -131,7 +131,7 @@ are the held list, the scan-missing state and removal (`mobile.skill_held_*`,
 `studio-words-in-english`).
 
 ```yaml csd:states
-populated: {tag: "proposed:state_skills_held_list__populated", renders: "one row per skill the AI assistant carries (item_imported_skill_{module}), each with its remove button, above the editor. Nothing marks this state today (gap held-list-state-not-said)"}
+populated: {tag: state_skills_held_list, renders: "one row per skill the AI assistant carries (item_imported_skill_{module}), each with its remove button, above the editor. The block's own tag says it by its value, `populated`"}
 empty:     {tag: skills_held_empty, renders: "This AI assistant has no imported skills. (mobile.skill_held_empty): drawn only after a list read that succeeded and listed no skill. The editor and the paste door are still offered"}
 loading:   {tag: skills_held_loading, renders: "the held list's spinner, in place of the rows (SkillsHeld.kt:57). The view model starts in this state, so it is drawn before the list is asked as well"}
 error:     {tag: skills_held_error, renders: "Couldn't read this and its second line (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock (SkillsHeld.kt:59): no answer, or a status with no reason id, never the empty sentence. Under them, in muted type, the exception's English message, such as Failed to list imported skills: 503 Service Unavailable. The second line says to refresh, and this screen has no refresh"}
@@ -620,7 +620,7 @@ prints the same):
 |---|---|
 | `card_skills_studio` | `skill_editing`: the editor's Scaffold (`SkillStudioScreen.kt:227`) |
 | `card_skills_held_section` | `card_skills_held`: the section's column (`SkillsHeld.kt:47`) |
-| `state_skills_held_list` (value: the state) | none: no tag says which state the list is in |
+| `state_skills_held_list` (value: the state) | the same name, on the section's column (`SkillsHeld.kt:50`); it says `loading` before the first ask and `error` for the owner's stop (gap `held-list-state-not-said`) |
 | `state_skills_held_list__loading`, `__empty`, `__error`, `__not_on_this_node` | `skills_held_loading`, `skills_held_empty`, `skills_held_error`, `skills_held_not_on_this_node` (`SkillsHeld.kt:56-66`, the last two from `ReadFailureBlock(tagPrefix = "skills_held")`) |
 | `state_skills_held_list__idle`, `__refused`, `__populated` | none |
 | `row_skills_skill.<skill>`, `btn_skills_remove_open.<skill>` | `item_imported_skill_{module}` (`SkillsHeld.kt:72`), `btn_delete_skill_{module}` (`SkillImportDialog.kt:727`) |
@@ -628,25 +628,27 @@ prints the same):
 | `txt_skills_remove_declined`, `txt_skills_remove_unknown` | none |
 | `btn_skills_paste`, `btn_skills_door_close`, `btn_skills_source_show`, `btn_skills_analyze`, `btn_skills_door_import`, `btn_skills_door_done` | `btn_skill_paste`, `btn_skill_import_close`, `btn_show_source_url`, `btn_skill_analyze`, `btn_skill_import_confirm`, `btn_skill_import_done` |
 | `input_skills_paste_text`, `input_skills_source` | `input_skill_md`, `input_skill_source_url`, both with input sinks (`SkillImportDialog.kt:85`) |
-| `state_skills_scan_state` and its states | none |
+| `state_skills_scan_state` (value: the state), `state_skills_scan_state__error` | the same names, on the door's column while the text or the review is drawn (`SkillImportDialog.kt:154-165`) and on its error card before a review (`:169-182`); they say `error` for a refusal and for a host with no such route too (gap `scan-state-not-said`) |
+| `state_skills_scan_state__idle`, `__loading`, `__refused`, `__not_on_this_node`, `__populated` | none |
 | `card_skills_review_card.<card>` | `card_{title}`, built from the card's translated title (`SkillImportDialog.kt:607`) |
 | `txt_skills_verdict`, `row_skills_finding.<finding>`, `txt_skills_scan_missing` | `skill_security_verdict` (value `safe` or `blocked`), `skill_security_finding_{i}`, `skill_scan_missing` (`SkillImportDialog.kt:438-456`) |
-| `btn_skills_edit_first` | none: "Edit First" is untagged (`SkillImportDialog.kt:483-486`) |
-| `txt_skills_import_declined`, `txt_skills_import_unknown`, `txt_skills_door_loaded`, `txt_skills_door_not_loaded` | none: one untagged error card, and one result for both outcomes |
+| `btn_skills_edit_first` | the same name, on "Edit First" (`SkillImportDialog.kt:499-502`) |
+| `txt_skills_import_declined`, `txt_skills_import_unknown`, `txt_skills_door_loaded`, `txt_skills_door_not_loaded` | none: one error card, untagged once a review is drawn, and one result for both outcomes |
 | `card_skills_metadata`, `card_skills_tags`, `card_skills_tools_card`, `card_skills_env_card`, `card_skills_binaries_card`, `card_skills_instructions_card` | `card_metadata`, `chip_tags_container`, `card_tools`, `card_env_vars`, `card_binaries`, `card_instructions` |
 | `input_skills_name`, `input_skills_description`, `input_skills_version`, `input_skills_instructions` | `input_skill_name`, `input_skill_description`, `input_skill_version`, `input_instructions_md` |
 | `btn_skills_preview`, `btn_skills_add_tool`, `btn_skills_tools_add`, `btn_skills_add_env`, `btn_skills_category` | `btn_skill_preview`, `fab_add_tool`, `btn_add_tool`, `btn_add_env_var`, `chip_category` |
 | `row_skills_tool.<tool>`, `btn_skills_tool_edit.<tool>`, `btn_skills_tool_delete.<tool>` | `item_tool_{index}`, `btn_edit_tool_{index}`, `btn_delete_tool_{index}` |
-| `btn_skills_tag_open` | none: "+ Add Tag" is untagged (`SkillStudioCards.kt:209-212`) |
+| `btn_skills_tag_open` | the same name, on "+ Add Tag" (`SkillStudioCards.kt:210-214`) |
 | `card_skills_tool_dialog`, `input_skills_tool_name_field`, `input_skills_tool_description`, `input_skills_tool_cost`, `input_skills_tool_when`, `btn_skills_tool_save`, `btn_skills_tool_cancel`, `btn_skills_add_param` | `dialog_edit_tool`, `input_tool_name`, `input_tool_description`, `input_tool_cost`, `input_tool_when_to_use`, `btn_save_tool`, `btn_cancel_tool`, `btn_add_parameter` |
 | `card_skills_param_dialog`, `input_skills_param_name`, `_type`, `_description`, `_default`, `opt_skills_param_required_box.<option>`, `btn_skills_param_cancel` | `dialog_edit_parameter`, `input_param_name`, `_type`, `_description`, `_default`, `checkbox_param_required`, `btn_cancel_param` |
 | `card_skills_env_dialog`, `input_skills_env_name`, `_description`, `_default`, `opt_skills_env_required_box.<option>`, `btn_skills_env_cancel` | `dialog_edit_env_var`, `input_env_name`, `_description`, `_default`, `checkbox_env_required`, `btn_cancel_env` |
 | `card_skills_tag_dialog`, `input_skills_tag_field`, `btn_skills_tag_cancel` | `dialog_add_tag`, `input_tag`, `btn_cancel_tag` |
 | `opt_skills_preview_tab.md`, `opt_skills_preview_tab.security`, `btn_skills_preview_back`, `btn_skills_copy_md`, `btn_skills_import_now` | `tab_skill_md`, `tab_security`, `btn_preview_back`, `btn_copy_md`, `btn_import_now` |
 | `state_skills_report__loading`, `state_skills_report__error` | `skill_loading`, `skill_error`: the Studio's full-screen Loading and Error (`SkillStudioScreen.kt:135`, `:561`) |
-| `state_skills_report` (value: the state), `__refused`, `__not_on_this_node`, `__populated`; `row_skills_check_error.<error>` | none |
+| `state_skills_report` (value: the state) | the same name, on the full-screen Loading, the report and the full-screen Error (`SkillStudioScreen.kt:136`, `:479`, `:567`); it says `error` for a refusal and for a host with no such route too (gap `check-state-not-said`), and after an import that failed (gap `studio-outcomes-one-error-screen`) |
+| `state_skills_report__refused`, `__not_on_this_node`, `__populated`; `row_skills_check_error.<error>` | none |
 | `btn_skills_review_back`, `btn_skills_review_cancel`, `btn_skills_confirm_import` | `btn_security_back`, `btn_cancel_import`, `btn_confirm_import` |
-| `btn_skills_error_back` | none: "Go Back" is untagged (`SkillStudioScreen.kt:581-583`) |
+| `btn_skills_error_back` | the same name, on "Go Back" (`SkillStudioScreen.kt:587-592`) |
 | `txt_skills_studio_loaded`, `txt_skills_studio_not_loaded`, `txt_skills_studio_declined`, `txt_skills_studio_unknown` | none: one success screen for both loaded and not loaded, and the error screen for the rest |
 | `btn_skills_studio_done` | `btn_import_done` (`SkillStudioScreen.kt:630`) |
 
@@ -694,22 +696,22 @@ holding, so closing a gap means deleting its entry in the same commit.
 ```yaml csd:code_gaps
 - id: held-list-state-not-said
   card: 'the held list is in exactly one state and says which (state_skills_held_list, whose value is the state): idle before the first ask, loading, error, refused while the owner''s stop stands (notice.stop.text), not_on_this_node, empty or populated'
-  code: 'SkillsHeldSection tags loading, empty, error and not_on_this_node (skills_held_*), and a list that has skills carries no state tag; the view model starts in Loading (SkillImportViewModel.kt:42), so the spinner is drawn before anything is asked; the owner''s stop is drawn as skills_held_error, because listImportedSkills throws the status alone for every status but 2xx and ReadFailure.of calls everything but a 404 a failed read'
+  code: 'the view model starts in Loading (SkillImportViewModel.kt:42), so before anything is asked the spinner is drawn and the block''s tag says loading; the owner''s stop is drawn as skills_held_error, and the tag says error, because listImportedSkills throws the status alone for every status but 2xx and ReadFailure.of calls everything but a 404 a failed read'
   issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SkillsHeld.kt
-  open_until: 'state_skills_held_list'
+  open_until: 'state_skills_held_list__refused'
 - id: scan-state-not-said
   card: 'the paste door''s scan says its state (state_skills_scan_state): idle before Analyze, loading while the preview is out, error when it got no answer or a status with no id, refused while the owner''s stop stands, not_on_this_node for a host with no such route, populated when the agent answered with a preview'
-  code: 'no tag says the scan''s state: while the preview is out only the Analyze button changes; every status but 2xx draws one untagged card with "Preview failed: Preview failed: " and the body as received, in English, and no answer draws the same card with the exception''s text (SkillImportViewModel.kt:141, previewSkillImport), so the owner''s stop, a host with no such route and text the agent cannot parse look alike'
+  code: 'every status but 2xx draws one card with "Preview failed: Preview failed: " and the body as received, in English, and no answer draws the same card with the exception''s text (SkillImportViewModel.kt:141, previewSkillImport), so the owner''s stop, a host with no such route and text the agent cannot parse look alike, and the block''s tag says error for each. The door''s one isLoading is also true while a removal is out, so a door opened then says loading, and Analyzing on its button, with no scan out'
   issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/SkillImportDialog.kt
-  open_until: 'state_skills_scan_state'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SkillImportViewModel.kt
+  open_while: '_error\.value = "Preview failed: \$\{e\.message\}"'
 - id: check-state-not-said
   card: 'the Studio''s check of the draft says its state (state_skills_report): loading while the check is out, error when it got no answer, refused while the owner''s stop stands, not_on_this_node for a host with no such route, populated when the agent answered with its report'
-  code: 'the check''s loading and failure are skill_loading and skill_error, full-screen, with the English "Loading..." and "Validation failed: Validation failed: " and the body as received; the report carries no state tag, and the owner''s stop and a host with no such route are both drawn as skill_error'
+  code: 'every failure of the check is one full-screen error (skill_error) with the English "Validation failed: Validation failed: " and the body as received, so the owner''s stop and a host with no such route are drawn as a failed read, and the block''s tag says error for them. The Studio starts on the same full-screen Loading until its empty draft is made, so for a frame the tag says loading with no check out'
   issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SkillStudioScreen.kt
-  open_until: 'state_skills_report'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SkillStudioViewModel.kt
+  open_while: 'message = "Validation failed: \$\{e\.message\}"'
 - id: check-errors-dropped
   card: 'the report lists the errors the agent''s check names (row_skills_check_error), so a draft the agent cannot parse says why it is blocked'
   code: 'validateAndShowSecurityReport keeps the answer''s security report and drops valid, errors and warnings; a draft the agent cannot parse is drawn as ISSUES FOUND with "Cannot validate: parsing failed", four zero counts and no finding'
@@ -742,7 +744,7 @@ holding, so closing a gap means deleting its entry in the same commit.
   open_until: 'autoLoaded'
 - id: studio-outcomes-one-error-screen
   card: 'an import from the Studio that the agent declined and one that got no answer are two lines (txt_skills_studio_declined, txt_skills_studio_unknown), each in the person''s language; after no answer the held list is read again'
-  code: 'importAsAdapter draws every status but 2xx, and no answer, as the error screen (skill_error) with "Import failed: Import failed: " and the body as received, in English, and reads nothing again'
+  code: 'importAsAdapter draws every status but 2xx, and no answer, as the check''s error screen (skill_error, with state_skills_report saying error) with "Import failed: Import failed: " and the body as received, in English, and reads nothing again'
   issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SkillStudioViewModel.kt
   open_while: 'message = "Import failed: \$\{e\.message\}"'
@@ -788,24 +790,6 @@ holding, so closing a gap means deleting its entry in the same commit.
   issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/SkillStudioDialogs.kt
   open_until: 'skill_error_tool_name'
-- id: edit-first-untagged
-  card: 'Edit First on the review is btn_skills_edit_first'
-  code: 'the button carries no tag, so a flow cannot press it'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/SkillImportDialog.kt
-  open_until: 'btn_skills_edit_first'
-- id: error-back-untagged
-  card: 'Go Back on the Studio''s error screen is btn_skills_error_back'
-  code: 'ErrorScreen''s button carries no tag'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SkillStudioScreen.kt
-  open_until: 'btn_skills_error_back'
-- id: add-tag-untagged
-  card: '+ Add Tag on the metadata card is btn_skills_tag_open'
-  code: 'the chip that opens the tag dialog carries no tag'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/SkillStudioCards.kt
-  open_until: 'btn_skills_tag_open'
 - id: studio-words-in-english
   card: 'the Studio''s words are the bundle''s, in the person''s language; the bundle holds several already (mobile.skill_studio, mobile.skill_preview, mobile.skill_security_title)'
   code: 'the Studio''s titles, buttons, report, dialogs and cards are English written in code (Skill Studio, Preview, Import as Adapter, Security Report, SAFE TO IMPORT, ISSUES FOUND, Cancel, Go Back, Loading..., Importing skill as adapter..., Skill Imported Successfully!, Save Tool, Add Parameter)'

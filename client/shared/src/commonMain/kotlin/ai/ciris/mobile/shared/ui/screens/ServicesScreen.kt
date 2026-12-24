@@ -11,7 +11,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -117,7 +116,8 @@ fun ServicesScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
-                    .testable("services_loading"),
+                    .testable("services_loading")
+                    .testable("state_services_list", "loading"),
                 contentAlignment = Alignment.Center
             ) {
                 CircularProgressIndicator()
@@ -130,7 +130,8 @@ fun ServicesScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
                     .padding(16.dp)
-                    .testable("services_list"),
+                    .testable("services_list")
+                    .testable("state_services_list", servicesListState(servicesData, isLoading)),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // A failed or absent read is said, and nothing below draws: the
@@ -229,6 +230,18 @@ fun ServicesScreen(
     }
 }
 
+/**
+ * Which state the service list is in (CSD-016). The read is asked as the page opens, so a page that holds neither an answer nor a failure
+ * has it out; a press of Refresh is loading too, whatever is still drawn.
+ */
+private fun servicesListState(data: ServicesData, isLoading: Boolean): String = when {
+    isLoading || (!data.hasReading && data.readFailure == null) -> "loading"
+    data.readFailure is ReadFailure.NotOnThisNode -> "not_on_this_node"
+    data.readFailure != null -> "error"
+    data.globalServices.isEmpty() && data.handlerServices.isEmpty() -> "empty"
+    else -> "populated"
+}
+
 @Composable
 private fun ServiceHealthOverviewCard(
     overallHealth: String,
@@ -239,7 +252,7 @@ private fun ServiceHealthOverviewCard(
 ) {
     val semantic = SemanticColors.Default
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().testable("card_services_overview"),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer
         )
@@ -275,21 +288,24 @@ private fun ServiceHealthOverviewCard(
                 HealthMetricItem(
                     label = localizedString("mobile.common_all"),
                     value = totalServices.toString(),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.testable("stat_services_total", totalServices.toString())
                 )
 
                 // Healthy Services
                 HealthMetricItem(
                     label = localizedString("status.online"),
                     value = healthyServices.toString(),
-                    color = semantic.success
+                    color = semantic.success,
+                    modifier = Modifier.testable("stat_services_healthy", healthyServices.toString())
                 )
 
                 // Unhealthy Services
                 HealthMetricItem(
                     label = localizedString("status.offline"),
                     value = unhealthyServices.toString(),
-                    color = if (unhealthyServices > 0) semantic.error else semantic.success
+                    color = if (unhealthyServices > 0) semantic.error else semantic.success,
+                    modifier = Modifier.testable("stat_services_unhealthy", unhealthyServices.toString())
                 )
             }
         }
@@ -331,7 +347,8 @@ private fun ServiceTypeCard(
     onToggleServiceExpanded: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(modifier = modifier.fillMaxWidth()) {
+    val typeTitle = DisplayNames.humanizeCategory(serviceType)
+    Card(modifier = modifier.fillMaxWidth().testable("card_services_group.$serviceType", typeTitle)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -344,14 +361,15 @@ private fun ServiceTypeCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = DisplayNames.humanizeCategory(serviceType),
+                    text = typeTitle,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "${providers.size} provider${if (providers.size != 1) "s" else ""}", // Keep English for technical term
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable("stat_services_providers.$serviceType", providers.size.toString())
                 )
             }
 
@@ -359,6 +377,7 @@ private fun ServiceTypeCard(
                 // Use index to ensure unique serviceId even when display names collide
                 val serviceId = "${serviceType}_${provider.name}_${index}"
                 ServiceProviderRow(
+                    serviceId = serviceId,
                     provider = provider,
                     isExpanded = serviceId in expandedServiceIds,
                     onToggleExpand = { onToggleServiceExpanded(serviceId) }
@@ -370,6 +389,7 @@ private fun ServiceTypeCard(
 
 @Composable
 private fun ServiceProviderRow(
+    serviceId: String,
     provider: ServiceProvider,
     isExpanded: Boolean = false,
     onToggleExpand: () -> Unit = {},
@@ -394,12 +414,13 @@ private fun ServiceProviderRow(
         null -> NOT_READ
     }
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    val serviceName = DisplayNames.humanizeServiceName(provider.name)
+    Column(modifier = modifier.fillMaxWidth().testable("row_services_service.$serviceId", serviceName)) {
         // Header row (clickable to expand)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onToggleExpand() }
+                .testableClickable("btn_services_toggle.$serviceId") { onToggleExpand() }
                 .padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -419,7 +440,7 @@ private fun ServiceProviderRow(
 
                 // Human-friendly service name
                 Text(
-                    text = DisplayNames.humanizeServiceName(provider.name),
+                    text = serviceName,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium
                 )
@@ -432,7 +453,8 @@ private fun ServiceProviderRow(
                 // Human-friendly status badge
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = statusColor.copy(alpha = 0.2f)
+                    color = statusColor.copy(alpha = 0.2f),
+                    modifier = Modifier.testable("chip_services_health.$serviceId", statusText)
                 ) {
                     Text(
                         text = statusText,
@@ -591,6 +613,7 @@ private fun HandlerServicesCard(
                         // Use index to ensure unique serviceId even when display names collide
                         val serviceId = "${handler}_${serviceType}_${provider.name}_${index}"
                         ServiceProviderRow(
+                            serviceId = serviceId,
                             provider = provider,
                             isExpanded = serviceId in expandedServiceIds,
                             onToggleExpand = { onToggleServiceExpanded(serviceId) }
