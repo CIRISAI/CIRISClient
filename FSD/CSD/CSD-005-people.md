@@ -724,7 +724,7 @@ instances:
   - {id: not_covered, primitive: FieldRow, of: contacts, per: contact, present: "has_rows and contacts.flagged", was: "contacts_chat_ineligible_$keyId"}
   # A row that is a device and no person (every record `kind: node`).
   - {id: device, primitive: FieldRow, of: contacts, per: contact, present: "has_rows and contacts.flagged", was: "txt_contacts_device.$keyId"}
-  - {id: projection_missing, primitive: FieldRow, of: contacts, per: contact, present: "has_rows and contacts.keys_missing"}
+  - {id: projection_missing, primitive: FieldRow, of: contacts, per: contact, present: "has_rows and contacts.keys_missing", was: "txt_contacts_projection_missing.$keyId"}
   - {id: chat_invite, primitive: FieldRow, of: invites, per: contact, present: invited, was: "contacts_chat_invite_$keyId"}
   - {id: receipt, primitive: ReceiptSheet, per: contact, present: "has_rows and receipt_open"}
 

@@ -95,6 +95,10 @@ object CommunityTags {
     fun protocolOption(p: String) = "opt_community_protocol_$p"
     const val CREATE_QUORUM_M = "input_community_quorum_m"
     const val CREATE_SUBMIT = "btn_community_create_submit"
+    /** The roots whose text is the state's name: the list, one room's read (CSD-102), and the roster's group (CSD-103). */
+    const val ROOMS_STATE = "state_layer_global_communities_rooms"
+    const val DETAIL_STATE = "state_layer_global_communities_detail"
+    const val ROSTER_GROUP_STATE = "state_community_roster_group"
     const val DETAIL = "card_community_detail"
     const val DETAIL_NAME = "txt_community_name"
     const val DETAIL_PROTOCOL = "txt_community_protocol"
@@ -243,6 +247,36 @@ private fun roomsOrState(
             null
         } else mine
     }
+}
+
+/** A failed read in one word. Without an id a refusal can't be told from no answer here, so it is the failure (`error`). */
+private fun communityFailureState(failure: CommunityReadFailure): String = when (failure) {
+    CommunityReadFailure.NotOnThisNode -> "not_on_this_node"
+    is CommunityReadFailure.Refused -> if (failure.reasonId != null) "refused" else "error"
+}
+
+/** What [roomsOrState] draws of a list read, in one word (CSD-102). [rooms] picks the ones shown here, as it does there. */
+private fun communityRoomsState(read: CommunityListRead, rooms: (List<CommunityRoom>) -> List<CommunityRoom>): String = when (read) {
+    CommunityListRead.NotAsked -> "idle"
+    CommunityListRead.Loading -> "loading"
+    is CommunityListRead.Failed -> communityFailureState(read.failure)
+    is CommunityListRead.Loaded -> if (rooms(read.rooms).isEmpty()) "empty" else "populated"
+}
+
+/** The same on the roster, by CSD-103's names: a group the list doesn't hold is gone, and a missing route is a failed read. */
+private fun communityGroupState(read: CommunityListRead, rooms: (List<CommunityRoom>) -> List<CommunityRoom>): String =
+    when (val state = communityRoomsState(read, rooms)) {
+        "empty" -> "gone"
+        "not_on_this_node" -> "error"
+        else -> state
+    }
+
+/** What one room's card draws, in one word (CSD-102). */
+private fun communityDetailState(read: CommunityDetailRead): String = when (read) {
+    CommunityDetailRead.NotAsked, CommunityDetailRead.Loading -> "loading"
+    CommunityDetailRead.NotFound -> "gone"
+    is CommunityDetailRead.Failed -> communityFailureState(read.failure)
+    is CommunityDetailRead.Loaded -> "populated"
 }
 
 /**
@@ -411,9 +445,11 @@ fun CommunityGovernanceSection(
         AppliedLine(applied)
 
         // ── The list ──
+        val ofThisTier = { all: List<CommunityRoom> -> CommunitiesViewModel.roomsFor(all, viewModel.tier, includePairs = false) }
+        Column(Modifier.fillMaxWidth().testable(CommunityTags.ROOMS_STATE, communityRoomsState(read, ofThisTier))) {
         val rooms = roomsOrState(
             read = read,
-            rooms = { CommunitiesViewModel.roomsFor(it, viewModel.tier, includePairs = false) },
+            rooms = ofThisTier,
             loadingTag = CommunityTags.LOADING,
             emptyTag = CommunityTags.EMPTY,
             errorTag = CommunityTags.ERROR,
@@ -437,6 +473,7 @@ fun CommunityGovernanceSection(
                     )
                 }
             }
+        }
         }
 
         // ── One room ──
@@ -690,6 +727,7 @@ private fun CommunityDetailCard(
     var confirm by remember(communityId) { mutableStateOf<String?>(null) }
 
     CardShell(tag = CommunityTags.DETAIL) {
+        Column(Modifier.fillMaxWidth().testable(CommunityTags.DETAIL_STATE, communityDetailState(read))) {
         when (read) {
             CommunityDetailRead.NotAsked, CommunityDetailRead.Loading ->
                 StateBlock(ListState.Loading, tag = CommunityTags.DETAIL_LOADING, inline = true)
@@ -822,6 +860,7 @@ private fun CommunityDetailCard(
                     )
                 }
             }
+        }
         }
         if (onClose != null) CirisTextButton(s("community_detail_close"), tag = CommunityTags.DETAIL_CLOSE, onClick = onClose)
     }
@@ -1120,14 +1159,21 @@ fun CommunityRosterScreen(
 
         val heldWithoutGroup = group != null && !ownReadBack && read is CommunityListRead.Loaded &&
             (read as CommunityListRead.Loaded).rooms.none { it.communityId == group && !it.isPair }
+        val shownRead = if (heldWithoutGroup) CommunityListRead.Loading else read
+        // One group's page: that group, whatever its tier (a pair's roster is fixed and has no page, CSD-103 §1).
+        // Today's roster: every room of the tier.
+        val ofThisPage = { all: List<CommunityRoom> ->
+            if (group != null) all.filter { it.communityId == group && !it.isPair }
+            else CommunitiesViewModel.rosterRoomsFor(all, viewModel.tier)
+        }
+        // What the read came to and, under the sections, the group itself: one container that says the read's state.
+        Column(
+            Modifier.fillMaxWidth().testable(CommunityTags.ROSTER_GROUP_STATE, communityGroupState(shownRead, ofThisPage)),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
         val rooms = roomsOrState(
-            read = if (heldWithoutGroup) CommunityListRead.Loading else read,
-            // One group's page: that group, whatever its tier (a pair's roster is fixed and has no page, CSD-103 §1).
-            // Today's roster: every room of the tier.
-            rooms = { all ->
-                if (group != null) all.filter { it.communityId == group && !it.isPair }
-                else CommunitiesViewModel.rosterRoomsFor(all, viewModel.tier)
-            },
+            read = shownRead,
+            rooms = ofThisPage,
             loadingTag = CommunityTags.ROSTER_LOADING,
             // On one group's page this is `gone`: the person is not in the group (any more), or it is not there.
             emptyTag = CommunityTags.ROSTER_EMPTY,
@@ -1198,6 +1244,7 @@ fun CommunityRosterScreen(
                 }
                 val roomInvites = invites[room.communityId] ?: GroupInvitesRead.NotAsked
                 val roomDecisions = decisions[room.communityId] ?: ai.ciris.mobile.shared.viewmodels.DecisionsRead.NotAsked
+                Column(Modifier.fillMaxWidth().rosterInvitesRoot(roomInvites)) {
                 PendingInvites(
                     read = roomInvites,
                     ownerKeyId = myKeyId,
@@ -1216,6 +1263,7 @@ fun CommunityRosterScreen(
                     seatStatusOf = { inv -> ai.ciris.mobile.shared.viewmodels.seatStatus(inv, roomDecisions) },
                     onApprove = { d, inv -> approving = Triple(room, inv, d) },
                 )
+                }
                 // Edition 2: the held seats are the room's own pending widenings, one row each.
                 if (rosterEdition == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2) {
                     RoomPendingRows(
@@ -1312,6 +1360,7 @@ fun CommunityRosterScreen(
         // moderators, the change its rule is holding, Moderation, and Leave, each CSD-102's, under the members. This
         // page is the shell's one door to them (CIRISClient#547).
         if (group != null && rooms.isNotEmpty()) GroupItself(viewModel, group, contacts, busy, pending[group], onOpenModeration)
+        }
     }
 
     removing?.let { (room, m) ->

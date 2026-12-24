@@ -357,7 +357,7 @@ instances:
   - id: standing
     primitive: StateBlock
     of: halt
-    was: {loading: txt_killswitch_loading, unknown: txt_killswitch_unknown, error: txt_killswitch_unknown, empty: txt_killswitch_not_halted, lapsed: txt_killswitch_lapsed, populated: txt_killswitch_halted}
+    was: {loading: txt_killswitch_loading, error: txt_killswitch_unknown, unknown: txt_killswitch_unknown, empty: txt_killswitch_not_halted, lapsed: txt_killswitch_lapsed, populated: txt_killswitch_halted}
     states:
       idle:      "halt = idle"
       loading:   "halt = pending"
@@ -367,7 +367,7 @@ instances:
       lapsed:    "halt = ok and halt.standing = lapsed"
       populated: in_force
   # Armed is its own line and is not read from any node (`armed-source`): always the "not known" sentence.
-  - {id: armed_unknown, primitive: FieldRow}
+  - {id: armed_unknown, primitive: FieldRow, was: txt_killswitch_armed_unknown}
   # The note drawn instead of the two buttons, on a node that is not edition 1.
   - {id: edition_note, primitive: FieldRow, present: "not ceremonies_offered", was: note_constitutional_edition}
   - {id: holders, primitive: CardShell, was: card_accord_holders}
@@ -397,11 +397,10 @@ acts:
   - {id: open_provision, present: ceremonies_offered, effect: [{leave: true}], was: btn_open_provision_holder}
 ```
 
-**Which tag the screen draws today for each instance.** The scan reads only a tag
-written as a literal at a `testable(...)` call; the standing line, the armed line and
-the buttons take their tags from constants or `testableWithHandler`, which it cannot
-see, so they are listed here and not under `was:`. Nothing is renamed with this card:
-the flows and CIRISAgent's five-platform gate drive these names.
+**Which tag the screen draws today for each instance.** The three state blocks draw
+their root, whose value is the state, and keep the old tag on the line inside it.
+Nothing is renamed with this card: the flows and CIRISAgent's five-platform gate drive
+these names.
 
 | today | derived |
 |---|---|

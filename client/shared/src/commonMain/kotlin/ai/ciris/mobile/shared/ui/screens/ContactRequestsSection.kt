@@ -45,6 +45,8 @@ import kotlinx.datetime.Instant
 
 /** CSD-109's tags. Pure, so a test can build them. */
 object ContactRequestTags {
+    /** The section's root: its text is the state of the read, also where the section draws nothing a person sees. */
+    const val STATE = "state_contacts_requests"
     const val LIST = "contact_requests_list"
     const val EMPTY = "contact_requests_empty"
     const val LOADING = "contact_requests_loading"
@@ -112,7 +114,7 @@ fun ContactRequestsSection(viewModel: ContactRequestsViewModel) {
     var showIgnored by remember { mutableStateOf(false) }
 
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxWidth().testable(ContactRequestTags.STATE, contactRequestsState(read)).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         notice?.let { n ->
@@ -203,6 +205,15 @@ fun ContactRequestsSection(viewModel: ContactRequestsViewModel) {
             tagPrefix = ContactRequestTags.ACCEPT_CONFIRM_PREFIX,
         )
     }
+}
+
+/** What the requests' read came to, in one word (CSD-109). */
+private fun contactRequestsState(read: ContactRequestsRead): String = when (read) {
+    ContactRequestsRead.NotAsked -> "idle"
+    ContactRequestsRead.Loading -> "loading"
+    ContactRequestsRead.NotOnThisNode -> "not_on_this_node"
+    is ContactRequestsRead.Failed -> if (read.refusal != null) "refused" else "error"
+    is ContactRequestsRead.Loaded -> if (read.requests.isEmpty()) "empty" else "populated"
 }
 
 /**

@@ -640,7 +640,7 @@ instances:
   - {id: file_row, primitive: ItemRow, per: file, present: has_rows, was: "files_row_$attestationId"}
   # The row is held behind a moderator's notice, and says why (CSD-065 §2.4): 0.5.243, and 0.7.7 (pending, CIRISServer).
   - {id: withheld, primitive: FieldRow, of: drive, per: file, present: "has_rows and drive.withheld", was: "files_withheld_$attestationId"}
-  - {id: bytes, primitive: FieldRow, of: drive, per: file, present: has_rows}
+  - {id: bytes, primitive: FieldRow, of: drive, per: file, present: has_rows, was: "txt_files_bytes.$attestationId"}
   # "This file may not open on other devices yet.", only where the node said both things.
   - {id: other_devices, primitive: FieldRow, of: drive, per: file, present: "has_rows and drive.limited", was: "txt_files_other_devices.$attestationId"}
   - {id: receipt, primitive: ReceiptSheet, per: file, present: "has_rows and receipt_open"}
@@ -718,6 +718,7 @@ acts:
         on_fail: [{set: {add_result: failed}}, {ask: drive}, {drop: [meta, holders]}]
   - id: add_household
     present: can_add_household
+    was: btn_files_add
     effect:
       - set: {add_result: none}
       - issue: add
@@ -726,6 +727,7 @@ acts:
         on_fail: [{set: {add_result: failed}}, {ask: drive}, {drop: [meta, holders]}]
   - id: add_room
     present: can_add_room
+    was: btn_files_add
     effect:
       - set: {add_result: none}
       - issue: add
@@ -735,7 +737,7 @@ acts:
   # Stands for the chat's Attach opening this panel in picker mode (CSD-091). No such control is drawn here.
   - {id: picker_open, present: "on_screen and not picker", effect: [{set: {picker: true}}]}
   # More than one room: the chooser opens first (FilesScreen `choosingRoomFor`); exactly one room is `add_room`.
-  - {id: add_room_choose, present: can_add_room, effect: [{set: {choosing: true}}]}
+  - {id: add_room_choose, present: can_add_room, effect: [{set: {choosing: true}}], was: btn_files_add}
   - id: pick_room
     per: room
     present: "has_rows and choosing"
@@ -801,7 +803,8 @@ view:
 (`btn_files_add_cancel`, `btn_files_add_status_close`, `txt_files_picture_only`), and the literals the scan can
 read are under `was:`. The rest are built from `FilesTags` constants, which the tag
 scan cannot read (it reads only a literal at the call), so they are listed here.
-Nothing is renamed with this card.
+Nothing is renamed with this card. The root of each state block is drawn under its derived
+name beside these, with the state's name as its text.
 
 | today | derived |
 |---|---|
@@ -809,7 +812,7 @@ Nothing is renamed with this card.
 | `files_no_household`, `files_households_*`, `files_household` | `state_files_household`, value `empty` / `error` / `refused` / `populated` |
 | `files_row_<id>` | `row_files_file_row.<id>`, with `txt_files_bytes.<id>` for its third line |
 | `btn_files_add`, `btn_files_refresh` | the same names; in a household or a room the add is `btn_files_add_household` / `btn_files_add_room`, one step |
-| `files_add_status` | `card_files_add_status`, with `txt_files_uploading` (today the card's own text while the bytes go), `txt_files_written`, `txt_files_written_nobody`, `txt_files_add_refusal` |
+| `files_add_status` | `card_files_add_status`, with `txt_files_uploading` and its count `stat_files_sent`, `txt_files_written`, `txt_files_written_nobody`, `txt_files_add_refusal` (all drawn) |
 | `sheet_file`, `file_opening` / `file_not_opened` / `file_unreadable` / `file_too_large` / `file_awaiting_key` | `state_files_file`, value `loading` / `error` / `error` / `refused` / `waiting` |
 | `file_digest_verified` / `file_digest_not_sent`, `btn_file_check_again`, `btn_file_close` | `txt_files_digest`, `btn_files_check_again`, `btn_files_close` |
 | `btn_receipt_<id>`, `btn_receipt_act_withdraw…` | `btn_files_receipt.<id>`, `btn_files_withdraw.<id>`, which opens the confirm (`dialog_file_withdraw`, under `was:`) |

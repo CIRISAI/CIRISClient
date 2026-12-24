@@ -186,7 +186,10 @@ fun NetworkPeerDetailScreen(
             )
         },
     ) { paddingValues ->
-        Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
+        Box(
+            modifier = Modifier.padding(paddingValues).fillMaxSize()
+                .testable("state_peer_detail_peer", peerReadState(loading, hasPeer = detail != null, detailFailure)),
+        ) {
             val current = detail
             if (current == null && loading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -221,10 +224,20 @@ fun NetworkPeerDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     if (error != null) {
-                        item { ErrorBanner(message = error!!, onDismiss = { viewModel.clearError() }) }
+                        item {
+                            ErrorBanner(
+                                message = error!!, onDismiss = { viewModel.clearError() },
+                                tag = "txt_peer_detail_banner", dismissTag = "btn_peer_detail_banner_dismiss",
+                            )
+                        }
                     }
                     if (writeNoAnswer) {
-                        item { ErrorBanner(message = localizedString("network.peer_detail.write_no_answer"), onDismiss = {}) }
+                        item {
+                            ErrorBanner(
+                                message = localizedString("network.peer_detail.write_no_answer"), onDismiss = {},
+                                tag = "txt_peer_detail_banner", dismissTag = "btn_peer_detail_banner_dismiss",
+                            )
+                        }
                     }
                     item { PeerHeader(peer = current.peer) }
                     item {
@@ -263,6 +276,24 @@ fun NetworkPeerDetailScreen(
             }
         }
     }
+}
+
+/** What the peer read came to, in one word (CSD-104). A refusal is read as a failure here, so it is `error` too. */
+private fun peerReadState(loading: Boolean, hasPeer: Boolean, failure: PeerDetailFailure?): String = when {
+    loading -> "loading"
+    hasPeer -> "populated"
+    failure is PeerDetailFailure.Failed -> "error"
+    failure != null -> "empty"
+    else -> "idle"
+}
+
+/** What the comparison code's read came to, in one word (CSD-104). */
+private fun sasReadState(read: SasRead): String = when (read) {
+    SasRead.Loading -> "loading"
+    SasRead.NotInDirectory -> "empty"
+    is SasRead.RouteAbsent -> "not_on_this_node"
+    is SasRead.Failed -> "error"
+    is SasRead.Ready -> "populated"
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -540,6 +571,7 @@ private fun SasVerifySection(
     CardShell(tag = "card_sas_verify", accent = t.brand) {
         Text(localizedString("network.peer_detail.sas_ceremony_title"), style = type.title, color = t.ink)
         Spacer(Modifier.height(8.dp))
+        Column(Modifier.fillMaxWidth().testable("state_peer_detail_sas", sasReadState(read))) {
         when (read) {
             SasRead.Loading -> StateBlock(ListState.Loading, tag = "sas_loading", inline = true)
             SasRead.NotInDirectory -> StateBlock(
@@ -628,6 +660,7 @@ private fun SasVerifySection(
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             }
+        }
         }
     }
 }

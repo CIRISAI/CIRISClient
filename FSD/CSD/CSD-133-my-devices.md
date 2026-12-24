@@ -141,8 +141,8 @@ instances:
       populated: has_rows
     was: {empty: identity_nodes_empty, populated: identity_node_list}
   - {id: device, primitive: ItemRow, of: owned, per: device, present: has_rows, was: "identity_node_row_${node.keyId}"}
-  - {id: label, primitive: FieldRow, of: owned, per: device, present: "has_rows and owned.labelled"}
-  - {id: this_device, primitive: FieldRow, of: owned, per: device, present: "has_rows and owned.is_self"}
+  - {id: label, primitive: FieldRow, of: owned, per: device, present: "has_rows and owned.labelled", was: "txt_my_devices_label.${node.keyId}"}
+  - {id: this_device, primitive: FieldRow, of: owned, per: device, present: "has_rows and owned.is_self", was: "txt_my_devices_this_device.${node.keyId}"}
 ```
 
 ```yaml csd:acts

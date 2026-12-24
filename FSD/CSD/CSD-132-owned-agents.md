@@ -235,7 +235,7 @@ kotlin:
 instances:
   - {id: page, primitive: CardShell, was: screen_owned_agents}
   # The read's block. Loading, error and refused are OwnedNodesReadBlock (MyDevicesScreen.kt) under this card's tags
-  # (OwnedAgentsTags); the code draws loading before the first read too. Populated is the rows, with no tag of their own.
+  # (OwnedAgentsTags); the code draws loading before the first read too. Populated is the rows.
   - id: list
     primitive: StateBlock
     of: owned
@@ -248,12 +248,12 @@ instances:
       populated: has_rows
     was: {empty: owned_agents_empty, populated: "row_owned_agent_${node.keyId}"}
   # One card per node: the name or 'Unnamed' (mobile.owned_agents_unnamed), the key in mono, Runs or May run an AI
-  # assistant, and Known / Not yet known / not recorded (the last three untagged).
+  # assistant, and Known / Not yet known / not recorded.
   - {id: agent, primitive: ItemRow, of: owned, per: node, present: has_rows, was: "row_owned_agent_${node.keyId}"}
-  - {id: name, primitive: FieldRow, of: owned, per: node, present: has_rows}
-  - {id: key, primitive: FieldRow, of: owned, per: node, present: has_rows}
-  - {id: kind, primitive: FieldRow, of: owned, per: node, present: has_rows}
-  - {id: announced_state, primitive: FieldRow, of: owned, per: node, present: has_rows}
+  - {id: name, primitive: FieldRow, of: owned, per: node, present: has_rows, was: "txt_owned_agents_name.${node.keyId}"}
+  - {id: key, primitive: FieldRow, of: owned, per: node, present: has_rows, was: "txt_owned_agents_key.${node.keyId}"}
+  - {id: kind, primitive: FieldRow, of: owned, per: node, present: has_rows, was: "txt_owned_agents_kind.${node.keyId}"}
+  - {id: announced_state, primitive: FieldRow, of: owned, per: node, present: has_rows, was: "txt_owned_agents_announced_state.${node.keyId}"}
   # Make known to the federation, confirmed (gap announce-unconfirmed: the code has no sheet). Its words are open (section 6).
   - id: announce_sheet
     primitive: ConfirmSheet

@@ -426,8 +426,8 @@ acts:
    fields' starting values (a text is blank or filled).
 7. **The shared error banner.** `ErrorBanner` is drawn from
    `NetworkIdentityScreen.kt` (`banner_federation_error`, `btn_dismiss_error`),
-   not from a file this card names. `banner` and `banner_dismiss` have derived
-   tags only.
+   not from a file this card names. This screen hands it the derived tags, so
+   `banner` and `banner_dismiss` have those only.
 
 **Tags the model does not name, and why.**
 

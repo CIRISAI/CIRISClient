@@ -300,7 +300,7 @@ fields:
     use: display-only
     type: "enum[pair,room]"
     example: "pair"
-    renders: "'Two people' under a chat between two people (a pair room: 0.5 `kind: pair`, 0.6 `is_pair_room`; or a room the node counts two people in, `CommunityRoom.isTwoPersonChat`, §2.0), '{n} people' under a room of more than two. The row's meta line; it has no tag of its own today"
+    renders: "'Two people' under a chat between two people (a pair room: 0.5 `kind: pair`, 0.6 `is_pair_room`; or a room the node counts two people in, `CommunityRoom.isTwoPersonChat`, §2.0), '{n} people' under a room of more than two. The row's meta line"
     tag: "txt_community_chats_two_people.*"
   - ceg: x_private:community_name
     use: display-only
@@ -648,8 +648,8 @@ instances:
   # The rule the room rows are in order of, above them: by name, while no read serves a last-message time (§2.0).
   - {id: order, primitive: FieldRow, of: rooms, present: room_row}
   # The row's line: "Two people" under a chat of two (titled by the other person), the count under any other room.
-  - {id: two_people, primitive: FieldRow, of: rooms, per: room, present: "room_row and rooms.two"}
-  - {id: room_people, primitive: FieldRow, of: rooms, per: room, present: "room_row and not rooms.two"}
+  - {id: two_people, primitive: FieldRow, of: rooms, per: room, present: "room_row and rooms.two", was: "txt_community_chats_two_people.$key"}
+  - {id: room_people, primitive: FieldRow, of: rooms, per: room, present: "room_row and not rooms.two", was: "txt_community_chats_room_people.$key"}
   - {id: unfinished, primitive: FieldRow, of: rooms, per: room, present: "room_row and rooms.unfinished", was: "txt_community_chats_unfinished.$key"}
   - {id: remove_result, primitive: FieldRow, present: "remove_result != none"}
   - {id: not_a_contact, primitive: FieldRow, of: rooms, per: room, present: "room_row and rooms.pair and not rooms.contact and not rooms.stays and not rooms.unfinished", was: "txt_community_chats_not_a_contact.$key"}

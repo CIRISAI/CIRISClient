@@ -80,12 +80,6 @@ owner: CIRISClient
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
   open_while: 'onClick = \{ viewModel\.openConfirm\(\) \}'
-- id: refusal-block-shared-by-preview-and-commit
-  card: 'a refused preview and a refused commit are two instances with two tags'
-  code: 'both are drawn by LadderRefusalBlock under the one tag block_ladder_refusal'
-  issue: 'CIRISClient#732'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
-  open_while: 'state\.previewRefusal != null -> LadderRefusalBlock\(state\.previewRefusal\)'
 - id: preview-summary-drawn-twice
   card: 'the preview summary (block_ladder_preview, txt_ladder_preview_counts, txt_ladder_selection_hash) is drawn once'
   code: 'the card draws it and the confirm sheet draws it again under the same tags while the sheet is open'
@@ -647,16 +641,19 @@ acts:
     enabled: "delegation_id != blank"
     reason: moderation.ladder.commit_blocked
     effect: [{open: descend_sheet}]
+    was: btn_ladder_review
   - id: review_deadmit
     present: "served and held and rung = deadmit"
     enabled: "delegation_id != blank"
     reason: moderation.ladder.commit_blocked
     effect: [{open: deadmit_sheet}]
+    was: btn_ladder_review
   - id: review_refuse_writes
     present: "served and held and rung = refuse_writes"
     enabled: "delegation_id != blank"
     reason: moderation.ladder.commit_blocked
     effect: [{open: refuse_writes_sheet}]
+    was: btn_ladder_review
 
 ```
 

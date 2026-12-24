@@ -470,7 +470,7 @@ fun ChatScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 6.dp)
-                        .testable("state_chat_invite_not_sent"),
+                        .testable("state_chat_invite_not_sent", "refused"),
                 ) {
                     RequestNotice(
                         line = asked?.takeIf { it.canRetry }?.line,
@@ -536,7 +536,17 @@ fun ChatScreen(
             }
 
             // ── Transcript ────────────────────────────────────────────────────
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val roomState = chatRoomState(
+                loading = loading,
+                gone = roomGone != null,
+                // The line above is about the room itself (its read, or the request to open it), not about an act on a message.
+                failed = readFailed || (refusalReasonId != null && (community == null || joining)),
+                reasonId = refusalReasonId,
+                joining = joining,
+                read = transcriptLoaded,
+                empty = timeline.isEmpty(),
+            )
+            Box(modifier = Modifier.weight(1f).fillMaxWidth().testable("state_chat_room", roomState)) {
                 when {
                     // A pair room waiting on someone: a state, not an empty chat
                     // and not a refusal. Checked first, because a joining room
@@ -879,7 +889,7 @@ fun ChatScreen(
         // NOT a ModalBottomSheet: the Files screen inside opens its own sheets (the file
         // view, its receipt, custody), and a sheet inside a sheet froze the desktop
         // window (Eric, 2026-11-27). RoomPanel keeps every one of those the only sheet.
-        ai.ciris.mobile.shared.ui.primitives.RoomPanel(onDismiss = closePanel) {
+        ai.ciris.mobile.shared.ui.primitives.RoomPanel(onDismiss = closePanel, tag = "btn_chat_files_close") {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(560.dp).testable("chat_room_files_panel")) {
                 ai.ciris.mobile.shared.ui.screens.files.FilesScreen(
                     viewModel = filesVm,
@@ -919,6 +929,28 @@ fun ChatScreen(
     history?.let { h ->
         AttestationHistoryDialog(localizedString("mobile.accord_op_history"), h, viewModel::closeHistory)
     }
+}
+
+/**
+ * The state the room is in, as CSD-091 names it (`room`). A read that is out is `loading`, whatever rows are still
+ * drawn. The quiet read of an open room ([UserChatViewModel.poll]) is not told: the view model does not say that one is out.
+ */
+private fun chatRoomState(
+    loading: Boolean,
+    gone: Boolean,
+    failed: Boolean,
+    reasonId: String?,
+    joining: Boolean,
+    read: Boolean,
+    empty: Boolean,
+): String = when {
+    loading -> "loading"
+    gone -> "refused"
+    failed -> if (reasonId == null || reasonId == ai.ciris.mobile.shared.viewmodels.CHAT_NO_ANSWER) "error" else "refused"
+    joining -> "waiting"
+    !read -> "idle"
+    empty -> "empty"
+    else -> "populated"
 }
 
 /** How often a joining pair room asks the node again — the node's own pair-room cadence is 30 s. */

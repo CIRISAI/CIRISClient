@@ -496,7 +496,7 @@ instances:
   - {id: affiliations_terms, primitive: FieldRow, present: "loaded and circle = affiliations", was: txt_affiliations_terms_unavailable}
   - {id: role_row, primitive: ItemRow, of: detail, per: member, present: loaded, was: "row_community_role_$key"}
   - {id: role_field, primitive: Field, var: role_text, present: role_for, was: input_community_role}
-  - {id: governed_pending, primitive: FieldRow, present: "loaded and edition_two"}
+  - {id: governed_pending, primitive: FieldRow, present: "loaded and edition_two", was: txt_community_governed_pending}
   - {id: moderators_unreadable, primitive: FieldRow, of: detail, present: "loaded and detail.mods = unreadable", was: txt_community_moderators_unreadable}
   - {id: moderators_not_sent, primitive: FieldRow, of: detail, present: "loaded and detail.mods = not_sent", was: txt_community_moderators_not_sent}
   - {id: moderators_none, primitive: FieldRow, of: detail, present: "loaded and detail.mods = none", was: txt_community_moderators_none}
@@ -551,7 +551,8 @@ acts:
     enabled: "found_name != blank"
     reason: community.name_empty
     effect: [{open: found_node_sheet}]
-  - {id: room_open, per: room, present: listed, effect: [{set: {opened: true}}, {ask: detail}, {ask: held}]}
+    was: btn_community_create_submit
+  - {id: room_open, per: room, present: listed, effect: [{set: {opened: true}}, {ask: detail}, {ask: held}], was: "community_row_$id"}
   - {id: detail_close, present: opened, effect: [{set: {opened: false}}, {drop: [detail, held]}], was: btn_community_detail_close}
   - {id: role_edit, per: member, present: governed, effect: [{set: {role_for: true}}], was: "btn_community_role_edit_$key"}
   - id: role_submit
@@ -610,7 +611,7 @@ acts:
 | the Kotlin today | derived (this model) |
 |---|---|
 | `section_communities` | `card_layer_global_communities_section` |
-| `communities_loading` / `_error` / `_not_on_this_node` / `_empty` / `_list` | `state_layer_global_communities_rooms`, value `loading` / `error` and `refused` / `not_on_this_node` / `empty` / `populated`; `idle` has no tag today (gap `communities-not-asked-drawn-as-loading`) |
+| `communities_loading` / `_error` / `_not_on_this_node` / `_empty` / `_list` | `state_layer_global_communities_rooms`, value `loading` / `error` and `refused` / `not_on_this_node` / `empty` / `populated`; `idle` is said by the root alone (gap `communities-not-asked-drawn-as-loading`) |
 | `community_row_<slug>` | `row_layer_global_communities_room.<room>` |
 | `btn_community_create_open`, `_create_cancel`, `_create_submit` | `btn_layer_global_communities_found_open`, `_found_cancel`, `_found_submit` |
 | `card_community_create`, `input_community_name`, `input_community_quorum_m` | `card_layer_global_communities_found`, `input_…_found_name`, `input_…_found_m` |

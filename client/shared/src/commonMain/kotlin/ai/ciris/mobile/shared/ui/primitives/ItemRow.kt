@@ -76,6 +76,8 @@ fun ItemRow(
     leading: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     onOpenReceipt: ((Receipt) -> Unit)? = null,
+    /** The tag of the [secondary] line, for a card that names that line as a part of its own. */
+    secondaryTag: String? = null,
 ) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
@@ -126,7 +128,10 @@ fun ItemRow(
                     for (chip in chips) Box(Modifier.align(Alignment.CenterVertically)) { Chip(chip) }
                 }
                 if (meta != null) Text(meta, style = if (metaMono) type.signed else type.body, color = t.mute, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (secondary != null) Text(secondary, style = type.body, color = t.dim, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (secondary != null) {
+                    val m = if (secondaryTag != null) Modifier.testable(secondaryTag, secondary) else Modifier
+                    Text(secondary, style = type.body, color = t.dim, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = m)
+                }
                 for (flag in flags) {
                     val m = if (flag.tag != null) Modifier.testable(flag.tag, flag.text) else Modifier
                     Text(flag.text, style = type.body, color = t.tone(flag.tone), modifier = m)

@@ -579,7 +579,7 @@ instances:
   - {id: form, primitive: CardShell, present: form_shown, was: card_household_create}
   - {id: name, primitive: Field, var: name, present: form_shown, was: input_household_name}
   - {id: protocol, primitive: Choice, var: protocol, present: form_shown, was: "opt_household_protocol_$choice"}
-  # "How many must sign is counted from who is in it when you form it." (households.create_quorum_note; no tag).
+  # "How many must sign is counted from who is in it when you form it." (households.create_quorum_note).
   - {id: quorum_note, primitive: FieldRow, present: "form_shown and protocol != founder_only"}
   - {id: found_alone, primitive: FieldRow, present: "form_shown and alone", was: household_create_found_alone}
   - {id: founding, primitive: Chip, per: contact, present: "form_shown and not alone", was: "chk_household_founding_$keyId"}
@@ -707,7 +707,7 @@ acts:
     was: btn_household_create_submit
   # ── the household shown ──
   # The household row's press: the roster (CSD-101).
-  - {id: open_members, present: shown, effect: [{leave: true}]}
+  - {id: open_members, present: shown, effect: [{leave: true}], was: household_record}
   - {id: open_receipt, per: household, present: shown, effect: [{set: {receipt_open: true}}]}
   - {id: receipt_close, present: "shown and receipt_open", effect: [{set: {receipt_open: false}}]}
   # Leave: offered under every rule, one step.

@@ -902,7 +902,10 @@ internal fun AddContactCard(
         } else {
             // No camera to scan with: the sentence that says to paste, and no button.
             val paste = localizedString(cameraNoneMessageKey(camera))
-            Text(paste, style = type.body, color = t.dim, modifier = Modifier.padding(top = 6.dp).testable(PeopleTags.SCAN_PASTE, paste))
+            Text(
+                paste, style = type.body, color = t.dim,
+                modifier = Modifier.padding(top = 6.dp).testable(PeopleTags.SCAN_PASTE, paste).testable(PeopleTags.SCAN_NONE, paste),
+            )
         }
 
         // ── The typed refusal ─────────────────────────────────────────────────
@@ -1134,7 +1137,7 @@ internal fun ContactRow(
         // The de-admitted-but-still-consented arm. Said out loud rather than
         // rendered as a normal row, because the grant is real and only the
         // human can retract it.
-        if (contact.projectionMissing) add(RowFlag(localizedString("mobile.contacts_projection_missing")))
+        if (contact.projectionMissing) add(RowFlag(localizedString("mobile.contacts_projection_missing"), tag = PeopleTags.projectionMissing(contact.keyId)))
         if (chatIneligible) add(RowFlag(localizedString("mobile.contacts_chat_not_covered"), tag = PeopleTags.ineligible(contact.keyId)))
         // A device this node can dial, and no person: said under the name, and
         // the row draws no Open chat (CSD-005 `device`).

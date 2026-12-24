@@ -187,7 +187,7 @@ instances:
       populated: has_rows
     was: {loading: notes_loading, error: notes_error, refused: notes_error, empty: notes_empty, populated: notes_list}
   - {id: note, primitive: ItemRow, per: note, present: has_rows, was: "notes_row_$attestationId"}
-  - {id: bytes, primitive: FieldRow, of: notes, per: note, present: has_rows}
+  - {id: bytes, primitive: FieldRow, of: notes, per: note, present: has_rows, was: "txt_notes_bytes.$attestationId"}
   - {id: receipt, primitive: ReceiptSheet, per: note, present: "has_rows and receipt_open"}
   - {id: draft, primitive: Field, var: draft, was: input_note}
   # Why Save is off, drawn only while it is off because the field is blank.

@@ -203,7 +203,9 @@ fun ModerationScreen(
                     // Never-asked, could-not-ask and quiesce are three different
                     // things on a fail-secure invariant, and a blank drew all three.
                     Spacer(Modifier.height(10.dp))
-                    NamedModeratorVerdictBlock(state)
+                    Column(Modifier.fillMaxWidth().testable("state_moderation_moderator", namedModeratorState(state))) {
+                        NamedModeratorVerdictBlock(state)
+                    }
                 }
             }
 
@@ -452,7 +454,9 @@ private fun EnforcementLadderCard(
 
             // Where the rungs below came from. A compiled ladder shown as if the
             // node had served it is the drift GET /v1/operations exists to end.
-            LadderCatalogueSourceLine(state.catalogueSource)
+            Column(Modifier.fillMaxWidth().testable("state_moderation_catalogue_line", ladderCatalogueState(state.catalogueSource))) {
+                LadderCatalogueSourceLine(state.catalogueSource)
+            }
 
             Spacer(Modifier.height(12.dp))
 
@@ -499,12 +503,13 @@ private fun EnforcementLadderCard(
             )
             ReachesSubstrateLine(op)
             if (op.irreversible) {
+                val irreversible = localizedString("moderation.ladder.irreversible_flag")
                 Text(
-                    localizedString("moderation.ladder.irreversible_flag"),
+                    irreversible,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = 2.dp).testable("txt_moderation_irreversible_note", irreversible),
                 )
             }
 
@@ -617,7 +622,9 @@ private fun EnforcementLadderCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
             )
-            NodeDelegationPicker(state, viewModel)
+            Column(Modifier.fillMaxWidth().testable("state_moderation_delegations_line", ladderDelegationsState(state))) {
+                NodeDelegationPicker(state, viewModel)
+            }
             OutlinedTextField(
                 value = state.delegationId,
                 onValueChange = viewModel::setDelegationId,
@@ -693,10 +700,12 @@ private fun EnforcementLadderCard(
 
             // The ratify button EXISTS only with a preview to ratify.
             if (state.preview == null) {
+                val noPreview = localizedString("moderation.ladder.no_preview_no_commit")
                 Text(
-                    localizedString("moderation.ladder.no_preview_no_commit"),
+                    noPreview,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable("txt_moderation_no_preview_no_commit", noPreview),
                 )
             } else {
                 Button(
@@ -727,10 +736,12 @@ private fun EnforcementLadderCard(
             // ── The outcome of the last commit ──
             state.commitError?.let {
                 Spacer(Modifier.height(10.dp))
+                val noAnswer = localizedString("moderation.ladder.transport_error", "detail", it)
                 Text(
-                    localizedString("moderation.ladder.transport_error", "detail", it),
+                    noAnswer,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testable("txt_moderation_commit_error", noAnswer),
                 )
             }
             state.commitRefusal?.let {
@@ -761,7 +772,7 @@ private fun LadderPreviewBlock(state: AdminLadderState) {
             modifier = Modifier.testable("txt_ladder_preview_unreadable"),
         )
 
-        state.previewRefusal != null -> LadderRefusalBlock(state.previewRefusal)
+        state.previewRefusal != null -> LadderRefusalBlock(state.previewRefusal, tag = "txt_moderation_preview_refusal")
 
         preview == null -> Text(
             localizedString("moderation.ladder.preview_none"),
@@ -1176,17 +1187,22 @@ private fun LadderLimitBlock(titleId: String, body: String?, emphasis: Boolean, 
     }
 }
 
-/** A refusal: the stable token, plus the localized sentence that explains it. */
+/**
+ * A refusal: the stable token, plus the localized sentence that explains it. [tag] says what was refused:
+ * the preview and the commit are two parts of CSD-065.
+ */
 @Composable
-private fun LadderRefusalBlock(refusal: AdminRefusal) {
-    Column(modifier = Modifier.fillMaxWidth().testable("block_ladder_refusal")) {
+private fun LadderRefusalBlock(refusal: AdminRefusal, tag: String = "block_ladder_refusal") {
+    val title = localizedString("moderation.ladder.refused_title", "token", refusal.refusal)
+    val message = serverMessage(refusal.message)
+    Column(modifier = Modifier.fillMaxWidth().testable(tag, listOfNotNull(title, message).joinToString("\n"))) {
         Text(
-            localizedString("moderation.ladder.refused_title", "token", refusal.refusal),
+            title,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.error,
         )
-        serverMessage(refusal.message)?.let {
+        message?.let {
             Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
         }
         if (refusal.quorumRequired != null) {
@@ -1457,6 +1473,21 @@ private fun ReachesSubstrateLine(op: LadderRung) {
     )
 }
 
+/** The state of the catalogue read, as CSD-065 names it (`catalogue_line`). It is asked as soon as the ladder is offered. */
+private fun ladderCatalogueState(source: CatalogueSource): String = when (source) {
+    CatalogueSource.NotLoaded -> "loading"
+    is CatalogueSource.NotOnThisNode, is CatalogueSource.Unreadable -> "error"
+    CatalogueSource.Node -> "populated"
+}
+
+/** The state of the owner's delegations, as CSD-065 names it (`delegations_line`). They are asked after the catalogue. */
+private fun ladderDelegationsState(state: AdminLadderState): String = when (state.nodeDelegations) {
+    NodeDelegations.NotLoaded -> "loading"
+    is NodeDelegations.Unreadable -> "error"
+    NodeDelegations.NotReturned -> "not_on_this_node"
+    is NodeDelegations.Read -> if (state.usableDelegations.isEmpty()) "empty" else "populated"
+}
+
 /** Where the ladder came from, said only when it is NOT the node's own table. */
 @Composable
 private fun LadderCatalogueSourceLine(source: CatalogueSource) {
@@ -1545,6 +1576,15 @@ private fun NodeDelegationPicker(state: AdminLadderState, viewModel: AdminLadder
             }
         }
     }
+}
+
+/** The state of the verdict, as CSD-065 names it (`moderator`), by the branches of [NamedModeratorVerdictBlock]. */
+private fun namedModeratorState(state: ai.ciris.mobile.shared.viewmodels.SafetyState): String = when {
+    state.namedModeratorLoading -> "loading"
+    state.namedModeratorFailure is ReadFailure.NotOnThisNode -> "not_on_this_node"
+    state.namedModeratorFailure != null -> "error"
+    state.namedModeratorVerdict == null -> "idle"
+    else -> "populated"
 }
 
 /**

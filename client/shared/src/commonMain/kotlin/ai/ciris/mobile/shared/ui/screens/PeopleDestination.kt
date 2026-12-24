@@ -162,7 +162,9 @@ internal fun PeopleDestinationBody(
     }
     LazyColumn(
         state = listScroll,
-        modifier = Modifier.fillMaxSize().then(if (populated) Modifier.testable(PeopleTags.LIST_POPULATED) else Modifier),
+        modifier = Modifier.fillMaxSize().then(if (populated) Modifier.testable(PeopleTags.LIST_POPULATED) else Modifier)
+            // While a read is out the contacts are loading, also over the rows the app keeps.
+            .testable(PeopleTags.LIST_STATE, if (loading || !host.visitAnswered) "loading" else listState.name.lowercase()),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -313,8 +315,11 @@ internal fun PeopleGroupsSection(
     val retry: @Composable () -> Unit = {
         CirisTextButton(localizedString("mobile.common_try_again"), tag = PeopleTags.GROUPS_RETRY, onClick = onRetry)
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val state = groupsSectionState(read)
+    val state = groupsSectionState(read)
+    Column(
+        Modifier.fillMaxWidth().testable(PeopleTags.GROUPS_STATE, state.name.lowercase()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         // The rows are in the order of their names, and the section says so above them (CSD-149 §2.6, 4).
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

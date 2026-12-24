@@ -428,7 +428,7 @@ instances:
   - {id: seat_line, primitive: FieldRow, of: seats, per: invite, present: "seat_known and seats.entry in [can_approve_counted, approved, declined]", was: "txt_invitation_seat_approved_$proposalId"}
   - {id: seat_waiting, primitive: FieldRow, of: seats, per: invite, present: "seat_known and seats.entry = none", was: "txt_invitation_seat_waiting_$proposalId"}
   # A failed read of the room's queue says so, with Reload (drawn by CommunitiesScreens.kt, CSD-103).
-  - {id: seat_read_failed, primitive: FieldRow, present: "community_hub and rows and seats = failed"}
+  - {id: seat_read_failed, primitive: FieldRow, present: "community_hub and rows and seats = failed", was: txt_invitation_seat_read_failed}
   - id: seat_approve
     primitive: ConfirmSheet
     while: hub
@@ -489,7 +489,7 @@ acts:
         on_refused: []
         on_fail:    [{ask: roster}]
     was: "btn_invitation_seat_$proposalId"
-  - {id: seat_reload, present: "community_hub and rows and seats = failed", effect: [{ask: seats}]}
+  - {id: seat_reload, present: "community_hub and rows and seats = failed", effect: [{ask: seats}], was: "btn_invitation_seat_reload_$communityId"}
   - {id: approve, per: invite, present: "seat_known and seats.entry in [can_approve, can_approve_counted]", effect: [{open: seat_approve}], was: "btn_invitation_seat_approve_$proposalId"}
 ```
 

@@ -653,11 +653,17 @@ private fun QrPlaceholder(modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun ErrorBanner(message: String, onDismiss: () -> Unit) {
+internal fun ErrorBanner(
+    message: String,
+    onDismiss: () -> Unit,
+    /** The two tags, for a screen whose card names the banner itself. */
+    tag: String = "banner_federation_error",
+    dismissTag: String = "btn_dismiss_error",
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .testable("banner_federation_error"),
+            .testable(tag, message),
         colors = CardDefaults.cardColors(
             containerColor = CIRISColors.ErrorRed.copy(alpha = 0.15f),
         ),
@@ -683,7 +689,7 @@ internal fun ErrorBanner(message: String, onDismiss: () -> Unit) {
             )
             IconButton(
                 onClick = onDismiss,
-                modifier = Modifier.testableClickable("btn_dismiss_error") { onDismiss() },
+                modifier = Modifier.testableClickable(dismissTag) { onDismiss() },
             ) {
                 Icon(
                     imageVector = CIRISIcons.close,
