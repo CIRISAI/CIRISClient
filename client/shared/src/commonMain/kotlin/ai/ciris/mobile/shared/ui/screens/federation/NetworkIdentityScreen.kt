@@ -467,36 +467,28 @@ private fun CapabilitiesCard(identity: FederationIdentity?) {
     }
 }
 
-/**
- * Simple wrapping chip row — Compose Multiplatform doesn't expose the
- * experimental FlowRow on every platform, so we hand-wrap into rows.
- */
+/** As many to a line as fit, so that in large text no chip is squeezed to one letter a line. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FlowRowChips(items: List<String>) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Render chips inline; rely on Row's overflow with wrapped Surface chips.
-        // We split into chunks of 3 to keep things tidy on narrow widths.
-        items.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { cap ->
-                    AssistChip(
-                        onClick = {},
-                        label = {
-                            Text(
-                                text = cap,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                            )
-                        },
-                        colors = AssistChipDefaults.assistChipColors(
-                            containerColor = CIRISColors.SignetTeal.copy(alpha = 0.15f),
-                            labelColor = CIRISColors.AccentCyan,
-                        ),
-                        modifier = Modifier.testableResting("chip_capability_$cap"),
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.forEach { cap ->
+            AssistChip(
+                onClick = {},
+                label = {
+                    Text(
+                        text = cap,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
                     )
-                }
-            }
+                },
+                colors = AssistChipDefaults.assistChipColors(
+                    containerColor = CIRISColors.SignetTeal.copy(alpha = 0.15f),
+                    labelColor = CIRISColors.AccentCyan,
+                ),
+                modifier = Modifier.testableResting("chip_capability_$cap"),
+            )
         }
     }
 }

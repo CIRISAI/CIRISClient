@@ -48,9 +48,9 @@ class NetworkIdentityPageTest {
         Dispatchers.resetMain()
     }
 
-    private fun page(): DevicePageOnScreen {
-        val api = CIRISApiClient(wire.url, "tok")
-        return DevicePageOnScreen {
+    private fun page(width: Int = 900, textScale: Float = 1f): DevicePageOnScreen {
+        val api = wire.client()
+        return DevicePageOnScreen(width = width, textScale = textScale) {
             made += viewModel { NetworkIdentityViewModel(api) } // the one the page then takes
             NetworkIdentityScreen(apiClient = api, onNavigateBack = {})
         }
@@ -82,6 +82,18 @@ class NetworkIdentityPageTest {
             page.press("btn_node_key_expand")
             assertEquals("the-owner-of-this-device-v1", page["text_signer_key_id"])
             listOf("btn_copy_signer_key", "btn_copy_my_node_code").forEach { assertTrue(page.canPress(it), it) }
+            assertTrue(page.picture("btn_copy_signer_key").toSet().size > 1, "a button that has only an icon shows it")
+        }
+    }
+
+    @Test
+    fun on_a_small_phone_in_large_text_every_capability_is_one_line() {
+        wire.answers[IDENTITY] = 200 to identity("\"$KEY\"", COUNTED).replace("\"sas\"", "\"sas\",\"reticulum\",\"directory\"")
+        page(width = 360, textScale = 1.6f).use { page ->
+            page.settled()
+            for (chip in listOf("sas", "fetch_content", "reticulum", "directory").map { "chip_capability_$it" }) {
+                assertTrue(page.inSight(chip) && page.box(chip).h <= 48, "$chip: ${page.box(chip)}")
+            }
         }
     }
 
