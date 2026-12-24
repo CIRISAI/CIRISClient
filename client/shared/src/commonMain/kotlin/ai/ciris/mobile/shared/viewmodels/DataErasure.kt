@@ -13,7 +13,6 @@ import ai.ciris.mobile.shared.models.parseDeletionProof
 import ai.ciris.mobile.shared.models.proofKeyIsNotCurrent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -125,10 +124,6 @@ class DataErasureController(
     private val _receiptCheck = MutableStateFlow<ReceiptCheckState>(ReceiptCheckState.Idle)
     val receiptCheck: StateFlow<ReceiptCheckState> = _receiptCheck.asStateFlow()
 
-    /** The key read and the check that are out. A new one, or the end of what it was asked for, ends the one before it. */
-    private var keyJob: Job? = null
-    private var checkJob: Job? = null
-
     /**
      * Both fields are mandatory on the node (`federation_admin.rs` ~:505-517), and
      * the node's refusal is the backstop; the button is disabled before that.
@@ -176,9 +171,8 @@ class DataErasureController(
 
     /** Read the agent's receipt-signing key. Called only when an agent is attached. */
     fun loadReceiptKey() {
-        keyJob?.cancel()
         _receiptKey.value = ReceiptKeyState.Loading
-        keyJob = scope.launch {
+        scope.launch {
             _receiptKey.value = try {
                 val key = backend.deletionSigningKey()
                 val pub = try {
@@ -198,7 +192,6 @@ class DataErasureController(
     }
 
     fun checkReceipt(raw: String) {
-        checkJob?.cancel()
         val proof = when (val p = parseDeletionProof(raw)) {
             is ProofParse.Unreadable -> {
                 _receiptCheck.value = ReceiptCheckState.Unreadable(p.why)
@@ -208,7 +201,7 @@ class DataErasureController(
         }
         _receiptCheck.value = ReceiptCheckState.Working(proof)
         val current = (_receiptKey.value as? ReceiptKeyState.Loaded)?.key
-        checkJob = scope.launch {
+        scope.launch {
             _receiptCheck.value = try {
                 ReceiptCheckState.Checked(proof, backend.verifyDeletionProof(proof), proofKeyIsNotCurrent(proof, current))
             } catch (e: CancellationException) {
@@ -219,9 +212,7 @@ class DataErasureController(
         }
     }
 
-    /** The text the verdict was taken over is gone or another one: so is the verdict, and one still out may not land. */
     fun clearReceiptCheck() {
-        checkJob?.cancel()
         _receiptCheck.value = ReceiptCheckState.Idle
     }
 }

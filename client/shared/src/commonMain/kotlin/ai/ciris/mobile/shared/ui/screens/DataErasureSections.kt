@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -266,10 +265,6 @@ fun DeletionReceiptSection(controller: DataErasureController) {
     val check by controller.receiptCheck.collectAsState()
     var pasted by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { controller.loadReceiptKey() }
-    // The pasted text goes with this section (a refresh, a new visit), and the verdict over it goes with the text.
-    DisposableEffect(controller) {
-        onDispose { controller.clearReceiptCheck() }
-    }
 
     Text(localizedString("mobile.data_receipts_title"), style = type.title, color = t.ink)
     CardShell(tag = "data_receipts_section") {
@@ -472,21 +467,20 @@ private fun ErasureFailureBlock(failure: ErasureFailure, tagPrefix: String, notO
             tag = "${tagPrefix}_not_on_this_host",
             inline = true,
         )
-        is ErasureFailure.Refused -> {
-            val said = failure.reasonId?.let { id -> localizedString(id).takeIf { it != id } }
-            StateBlock(
-                // Who may do it (401, 403) is this page's own sentence. Any other refusal the bundle has words for is
-                // said in them alone: no status, and not the device's English beside them.
-                if (said != null && failure.status !in listOf(401, 403)) ListState.Error(title = said)
-                else ListState.Error(title = refusalTitle(failure), body = said),
-                tag = "${tagPrefix}_refused",
-                inline = true,
-            )
-        }
+        is ErasureFailure.Refused -> StateBlock(
+            ListState.Error(
+                title = refusalTitle(failure),
+                body = failure.reasonId?.let { id -> localizedString(id).takeIf { it != id } },
+                detail = failure.detail,
+            ),
+            tag = "${tagPrefix}_refused",
+            inline = true,
+        )
         is ErasureFailure.Failed -> StateBlock(
             ListState.Error(
                 title = localizedString("mobile.state_read_failed"),
                 body = localizedString("mobile.data_erase_failed_body"),
+                detail = failure.detail,
             ),
             tag = "${tagPrefix}_error",
             inline = true,

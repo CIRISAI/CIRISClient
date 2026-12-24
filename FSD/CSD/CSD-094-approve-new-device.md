@@ -92,17 +92,6 @@ so the row says "Add this device?" with the two codes and no name, and never
 send a code's lifetime either, so the row draws "Shown 42 s ago" and the node's
 own `expired`, and no countdown from a constant the wire does not carry.
 
-**An approval is an adult's** (CIRISClient#684). The confirm makes the person the new
-device's owner, and CC 3.2 counts no binding whose owner a row on record places in a
-minor band. So the press first reads the person's own age on record
-(`GET /v1/self/age`, on the same device), as the claim by code does (CSD-085). Under 18
-nothing is sent and the result line says so: "This CIRIS ID is recorded as under 18, and
-the person responsible for a device has to be an adult. Nothing was sent and the device
-wasn't added." The request stays `held`, so Deny is still there to tell the new device;
-undecided, its code runs out. No age on record, and a read that got no answer, say
-nothing against the person, and the approval goes out. A device added by an app without
-this check reads the row itself once it has the person's session (CSD-147 §2.2).
-
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
 fields:
@@ -195,9 +184,8 @@ those tags are CSD-093's. The tags:
 local:
   # The last act's outcome line. A refusal is an answer and is keyed on its reason id; no answer is `no_answer`:
   # "No answer. It isn't known whether this was done", and the list is read again. The ids are every one the four
-  # owner routes can refuse with (§3.2); each has an English sentence in the bundle (the card's §6 table). The last one is
-  # the app's own no to a confirm: the age on record is under 18, and no approval was sent (§2, "An approval is an adult's").
-  result: {type: enum, values: [none, confirmed, denied, closed, refused, no_answer], keyed_on: reason_id, reasons: [add_device.request_unknown, add_device.not_waiting, add_device.delegated_session, add_device.owner_pen_unavailable, add_device.no_transport, add_device.malformed_code, auth.owner_gate.invalid_session, auth.owner_gate.not_owner, auth.owner_gate.node_unowned, mobile.approve_device_adult_required]}
+  # owner routes can refuse with (§3.2); each has an English sentence in the bundle (the card's §6 table).
+  result: {type: enum, values: [none, confirmed, denied, closed, refused, no_answer], keyed_on: reason_id, reasons: [add_device.request_unknown, add_device.not_waiting, add_device.delegated_session, add_device.owner_pen_unavailable, add_device.no_transport, add_device.malformed_code, auth.owner_gate.invalid_session, auth.owner_gate.not_owner, auth.owner_gate.node_unowned]}
   # The contact code the open press answered with. The list never carries it, so it is held from that answer only;
   # kept while the list is asked again and let go once the node answers that the window is closed.
   code:   {type: bool, lives_while: "requests != ok or requests.open"}
@@ -364,9 +352,7 @@ acts:
 widens: it makes another device of the person, with its own key and a seat at the
 person's private files, and CC's cell for `identity:occurrence` attest is confirmed
 at every scope (`confirm: true, when: always`, CC 3.3.6.4, 4.5.13), so it is sent
-only from the sheet's confirm. The age the press reads before it sends is not in the
-model: under 18 is one of the refusals of `result`, and the only one with no request
-behind it. Deny puts nothing on the node (`deny_pairing`) and
+only from the sheet's confirm. Deny puts nothing on the node (`deny_pairing`) and
 is a way out, so it takes one step, as CC 4.5.13 settled for declining an
 invitation (CSD-110 §2.1). The code asks a confirm before Deny today: gap
 `deny-confirmed`; Eric decides whether the card keeps the sheet (§6.2). Open and
@@ -429,7 +415,6 @@ owner gate, and `{error, reason_id, detail}` from `by_id`; the client keys on
 | stop accepting | `DELETE /v1/self/add-device` (`close`, `:1390`) | none | 200 `{open: false}`. Held codes stay | gate; 503 `add_device.no_transport` |
 | confirm (the two screens match) | `POST /v1/self/add-device/{link}/confirm` (`confirm`, `:1406`; `AddDevice::confirm`, `:573`) | none; `link` is a number, any other text answers 404 `add_device.request_unknown` | 200 `{confirmed: true, link, digits}`. This is not "added": the join is released and the seat follows (`confirmed`, then `awaiting_voice`, then `seated`, or `failed` by id), read from the list | gate; 403 `add_device.delegated_session`; 403 `add_device.owner_pen_unavailable`; 404 `add_device.request_unknown` (no such link, or edge no longer holds it: the row is then `gone`); 409 `add_device.not_waiting` (already decided); `add_device.no_transport` as 503 when no mesh is installed and as **404** when the mesh stops mid-confirm (`:589`, mapped by the status rule `:1419`); a failure after the confirm is a row's, below |
 | deny | `POST /v1/self/add-device/{link}/deny` (`deny`, `:1424`; `AddDevice::deny`, `:606`) | none | 200 `{denied: true, link}`; nothing is written about the device | gate; 403 `add_device.delegated_session` (deny does not take the person's pen, so never `owner_pen_unavailable`); 404 `add_device.request_unknown`; 409 `add_device.not_waiting`; `add_device.no_transport` as 503 or 404 as above. The row reads `denied` before edge is told (`:617`), so a refusal can arrive for a row the list then shows `denied` |
-| the person's own age on record, read by the confirm before it sends | `GET /v1/self/age` (`src/self_age.rs`, 0.7.8) | none | 200 `{band, of, source}`: the lowest band the person ever stated, `unknown` when they stated none; `minor`, `under_13`, `13_15` and `16_17` stop the approval here | gate; any refusal or no answer lets the approval go out |
 | the new device in the roster | `GET /v1/self/occurrences` (CSD-037, CSD-133) | | the confirm's seat puts the person's voice of the device's `identity:occurrence` (`RoomsHost::seat_device`, `src/rooms/device_add.rs`); the device's `device_class` is the one it sent | |
 
 **A row's own reason id.** After the confirm a row can still end `failed`, and its
@@ -502,8 +487,6 @@ confirm sends nothing before the sheet; confirm and deny each answer `confirmed`
 a failed read with Try again; no answer after a confirm as `no_answer` and the list read
 again. `AddDeviceWireTest`: every owner route carries the bearer; confirm and deny
 carry the link as a number; the node switch sends the next confirm to the new node.
-Both, and `ApproveAgeDrawnTest`: under 18 on record sends no confirm and draws the
-sentence, no age on record and no answer send it.
 Copy and Share of the code (CIRISClient#375) are local and make no case:
 `ApproveDeviceViewModelTest` checks that Copy asks the node nothing and says "Copied",
 that the line survives the 3 s read and goes with the code when the window closes or the

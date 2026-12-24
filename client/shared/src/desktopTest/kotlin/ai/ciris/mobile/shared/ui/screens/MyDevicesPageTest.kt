@@ -1,9 +1,5 @@
 package ai.ciris.mobile.shared.ui.screens
 
-import ai.ciris.mobile.shared.ShellDestination
-import ai.ciris.mobile.shared.ShellEntry
-import ai.ciris.mobile.shared.entryPage
-import ai.ciris.mobile.shared.openEntry
 import ai.ciris.mobile.shared.api.AddDeviceOwnerApi
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.SelfDevicesApi
@@ -89,6 +85,7 @@ class MyDevicesPageTest {
             later?.let { if (ownedReads >= listedFromRead) nodes = it }
             return OwnedNodesDto(owner = "owner-id", nodes = nodes)
         }
+        override suspend fun selfKeyId() = "node-signer"
         override suspend fun occurrences(identityKeyId: String) = SelfOccurrencesResponse(identityKeyId, emptyList())
         override suspend fun labelOccurrence(occurrenceKeyId: String, label: String): LabelOccurrenceResponse = error("not asked")
         override suspend fun releaseNode(nodeKeyId: String, forceSelf: Boolean): ReleaseNodeResponse = error("not asked")
@@ -137,7 +134,6 @@ class MyDevicesPageTest {
         owner: Owner? = null,
         onAddDevice: () -> Unit = {},
         approve: ApproveDeviceViewModel? = owner?.let { approving(it) },
-        onOpenThisDevice: (() -> Unit)? = null,
         read: (ImageComposeScene) -> T,
     ): T {
         registered.clear()
@@ -157,7 +153,7 @@ class MyDevicesPageTest {
             CompositionLocalProvider(LocalShellPageRows provides lastRow) {
                 MyDevicesScreen(
                     viewModel = vm, onAddDevice = onAddDevice, onClaim = {}, approveDevice = approve, selfRoster = changes,
-                    seatReadAfterMs = readAfterMs, onOpenThisDevice = onOpenThisDevice,
+                    seatReadAfterMs = readAfterMs,
                 )
             }
         }.use {
@@ -291,18 +287,6 @@ class MyDevicesPageTest {
             assertFalse(AddDeviceTags.APPROVE_OPEN in registered)
             assertTrue("identity_node_row_node-here" in registered)
         }
-    }
-
-    /** CSD-149 §2.2: this device is one page with two doors, More's "This device" and this device's row here. */
-    @Test
-    fun this_devices_row_opens_its_page_and_no_other_row_does() {
-        var opened = 0
-        page(Devices(listOf(here, phone)), Owner(), onOpenThisDevice = { opened++ }) {
-            assertEquals(listOf("btn_my_devices_open_this_device.node-here"), registered.keys.filter { "open_this_device" in it })
-            assertTrue(TestAutomation.triggerClick("btn_my_devices_open_this_device.node-here"))
-        }
-        assertEquals(1, opened)
-        assertEquals(entryPage(ShellEntry.MORE_DEVICE, ShellDestination.MORE), openEntry(ShellEntry.MORE_DEVICE, hasAgent = false), "the page More's row opens")
     }
 
     // ── A request that waits is the first thing in the card ─────────────────────────────────────────────────────

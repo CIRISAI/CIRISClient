@@ -19,7 +19,6 @@ import ai.ciris.mobile.shared.models.safety.WatchlistHonesty
 import ai.ciris.mobile.shared.models.safety.WatchlistListResponse
 import ai.ciris.mobile.shared.models.safety.WatchlistMode
 import ai.ciris.mobile.shared.models.safety.WatchlistResponse
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
@@ -368,7 +367,7 @@ class SafetyViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "probeIdentity: self key unreadable: ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "probeIdentity: self key unreadable: ${e.message}")
                 keyFailure = e
                 null
             }
@@ -382,7 +381,7 @@ class SafetyViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "probeIdentity: owned-nodes unreadable (${errorForLog(e)}); whose posture is unresolved")
+                PlatformLogger.w(TAG, "probeIdentity: owned-nodes unreadable (${e.message}); whose posture is unresolved")
                 Result.failure(e)
             }
             val failure = owner.exceptionOrNull()
@@ -421,7 +420,7 @@ class SafetyViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "safety status read failed for $keyId: ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "safety status read failed for $keyId: ${e.message}")
                 _state.value = _state.value.copy(
                     statusLoading = false,
                     ageAssurance = null,
@@ -660,7 +659,7 @@ class SafetyViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "named-moderator read failed: ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "named-moderator read failed: ${e.message}")
                 val now = _state.value
                 if (now.communityKeyId.trim() != community) return@launch
                 _state.value = now.copy(
@@ -724,7 +723,7 @@ class SafetyViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "watchlist read failed: ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "watchlist read failed for $group: ${e.message}")
                 if (_state.value.watchlistGroupKeyId.trim() != group) return@launch
                 _state.value = _state.value.copy(
                     watchlistLoading = false,
@@ -777,7 +776,7 @@ class SafetyViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "watchlist write: ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "watchlist write: ${e.message}")
                 if (_state.value.watchlistGroupKeyId.trim() != group) {
                     _state.value = _state.value.copy(watchlistMutating = false)
                     return@launch

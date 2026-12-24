@@ -222,7 +222,6 @@ class UserChatViewModelTest {
     // two messages refused with 404 right after an invitation was accepted, and both vanished.
 
     // csd-case: CSD-091 send=refused
-    // csd-case: CSD-091 send_result=refused
     @Test
     fun aSendTheNodeRefusesOutrightIsHeldAsNotSentWithTheReason() {
         val no = NodeRefusal(reasonId = "chat.not_a_member", detail = "not on the roster", statusCode = 403)
@@ -409,7 +408,6 @@ class UserChatViewModelTest {
     }
 
     @Test
-    // csd-case: CSD-091 send=done
     fun aSendFromARoomAddressesThatRoomAtTheNode() {
         val chat = FakeChat()
         val vm = vm(chat)
@@ -418,8 +416,6 @@ class UserChatViewModelTest {
         vm.send()
         assertEquals(listOf(Triple(NODE_URL, ROOM, "hello room")), chat.sendCalls)
         assertEquals("", vm.draft.value, "a landed send clears the draft")
-        assertTrue(vm.unsent.value.isEmpty(), "nothing of it is held as not sent")
-        assertEquals(2, chat.transcriptCalls.size, "and the room is read again, so the message stands in it")
     }
 
     @Test

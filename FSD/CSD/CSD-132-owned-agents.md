@@ -78,7 +78,7 @@ fields:
     use: emit
     type: string
     example: "3f9a…c21e"
-    renders: "Make known to the federation, only while not known to be announced, behind a three-fact confirm; a refusal, or an answer that didn't come, is drawn under the list"
+    renders: "Make known to the federation, only while not known to be announced; a refusal is drawn under the list"
     tag: "btn_owned_agent_announce_*"
   - ceg: x_private:owned_agent_release
     use: emit
@@ -113,7 +113,7 @@ and outcome are `NodeReleaseSheets` and `ReleaseOutcome` in `IdentityManagementS
 which CSD-133 §2.3 and CSD-037 hold.
 
 **Where the screen begins.** `OwnedAgentsScreen` calls `IdentityManagementViewModel.load()`
-when it is composed (`enter()`), which reads the owned nodes and then the
+when it is composed (`LaunchedEffect(Unit)`), which reads the owned nodes and then the
 person's key roster; this screen draws nothing of the roster. The model starts both with
 `entry`, an act with no button, as CSD-133 does. A re-read clears the rows and draws loading
 (`refreshOwnedNodes`). A failed read offers no Try again here (My devices offers one): the
@@ -130,10 +130,9 @@ a `per:` instance is checked for one element (`FSD/CSD5.md` §6, item 3).
 (`promote_owner_binding_to_federation`, `src/auth/ownership.rs:1706-1725`), so the row is an
 authorize at `federation`, entered on the person's own list. That widens, and CC's cell
 (`ownership:{relation}:{target_kind}:{version}` authorize, `confirm: if_widens`, `widens:
-by_scope`; CC `widening_is_confirmed`) confirms it. A ConfirmSheet stands in front of it, and
-only its confirm sends: which device, who sees it and what they learn
-(`mobile.announce_who_sees`), who signs, and that it can't be taken back on its own
-(`mobile.announce_take_back`; no route does only that, §6, 3). CSD-147 models the same promote, made for this device by
+by_scope`; CC `widening_is_confirmed`) confirms it. The model puts a ConfirmSheet in front of
+it; the code announces at the press (gap `announce-unconfirmed`), and the sheet's words are
+not written yet (§6). CSD-147 models the same promote, made for this device by
 `POST /v1/federation/announce`, as the same authorize at `federation` (§6, 3). A node
 whose binding is already at `federation` is answered 200 with `already_announced: true` and
 nothing is signed (`src/auth/ownership.rs:1682-1692`); the button is offered only while the
@@ -143,11 +142,13 @@ absent. Refusals (`src/self_devices.rs:1006-1076`): 401 or 403 `self.owner_sessi
 403 `self.announce_not_your_node` (another person's node, an unowned node or a key never heard
 of, one id for all three, `:1017-1030`), 409 `self.announce_refused` (the promote refused,
 `:1040-1050`), 503 `self.store_unavailable`. The refusal is drawn under the list until the next
-announce (`owned_agents_announce_error`), as its id's sentence. An announce that got no answer
-may or may not have been signed: it is said as that, and the list is read again
-(`announce_unknown`, `network.peer_detail.write_no_answer`). While one announce is out every
-Make known button is greyed (`announcing`) and says why with `mobile.common_loading`, as
-CSD-133's Release does.
+announce (`owned_agents_announce_error`); the code draws it as the raw reason id, not its
+sentence (gap `owned-agents-refusal-raw-id`). An announce that got no answer may or may not
+have been signed, and the list is read again (`announce_unknown`); the code draws it as a
+refusal with the exception's text and reads nothing (gap `announce-no-answer`). While one
+announce is out every Make known button is greyed (`announcing`); the model greys it the
+same way and says why with `mobile.common_loading`, as CSD-133's Release does, and the code
+says nothing (gap `owned-agents-announce-busy-reason-undrawn`).
 
 **Rename.** Rename opens a dialog holding the current name; Save sends the typed name,
 trimmed, to `POST /v1/self/occurrence/label`. Since 0.5.242 (CIRISServer#840, landed by #841)
@@ -160,10 +161,12 @@ flight or failed, and closes when an answered read no longer has a row to name (
 answered list with no rows). A refusal is drawn in the dialog: 400 `self.label_empty` (1 to 64
 characters after trimming, `:1144-1150`) or `self.bad_request`, 404 `self.not_your_device`
 (`:1170-1176`), 401 or 403 `self.owner_session_required`, 403 `self.delegate_may_not_author` or
-`self.author_signer_unavailable`, 503 `self.store_unavailable` (`:96-180`), each as its id's
-sentence. A save that got no answer may or may not have kept the name: the dialog says so, and
-the list is read again (`label_unknown`, `mobile.identity_label_not_known`). A Save with no name
-typed says why (`self.label_empty`). The code also greys Save (not the field) while a
+`self.author_signer_unavailable`, 503 `self.store_unavailable` (`:96-180`); the code draws the
+raw id (gap `owned-agents-refusal-raw-id`). A save that got no answer may or may not have kept
+the name, and the list is read again (`label_unknown`); the code draws the exception's text
+as a refusal and reads nothing (gap `owned-agent-label-no-answer`). A Save with no name typed
+says why (`self.label_empty`); the code greys it with no reason (gap
+`owned-agent-label-save-reason-undrawn`). The code also greys Save (not the field) while a
 write that shares the view model's `busy` flag is out, a name save among them, and says
 nothing; the model leaves that greying out, as CSD-037 §2.1 does for the same Save (one
 `reason:` cannot say both why), so it does not check it.
@@ -251,7 +254,7 @@ instances:
   - {id: key, primitive: FieldRow, of: owned, per: node, present: has_rows, was: "txt_owned_agents_key.${node.keyId}"}
   - {id: kind, primitive: FieldRow, of: owned, per: node, present: has_rows, was: "txt_owned_agents_kind.${node.keyId}"}
   - {id: announced_state, primitive: FieldRow, of: owned, per: node, present: has_rows, was: "txt_owned_agents_announced_state.${node.keyId}"}
-  # Make known to the federation, confirmed: the device, who sees it, who signs, and that it can't be taken back on its own.
+  # Make known to the federation, confirmed (gap announce-unconfirmed: the code has no sheet). Its words are open (section 6).
   - id: announce_sheet
     primitive: ConfirmSheet
     while: announce_confirm
@@ -263,9 +266,8 @@ instances:
         on_refused: [{set: {announce_result: refused}}]
         on_fail: [{set: {announce_result: unknown}}, {ask: owned}]
     cancel: [{set: {announce_confirm: false}}]
-    was: {fact_1: owned_agents_announce_sheet_fact_1, fact_2: owned_agents_announce_sheet_fact_2, fact_3: owned_agents_announce_sheet_fact_3, note: owned_agents_announce_sheet_note, confirm: btn_owned_agents_announce_sheet_confirm, cancel: btn_owned_agents_announce_sheet_cancel}
   - {id: announce_error, primitive: FieldRow, present: "announce_result = refused", was: owned_agents_announce_error}
-  # No answer: it may or may not have been signed, and the list is read again.
+  # No answer: it may or may not have been signed, and the list is read again (gap announce-no-answer).
   - {id: announce_unknown, primitive: FieldRow, present: "announce_result = unknown"}
   - {id: rename_dialog, primitive: CardShell, present: editing, was: dialog_owned_agent_rename}
   - {id: name_field, primitive: Field, var: label_draft, present: editing, was: input_owned_agent_name}
@@ -285,7 +287,6 @@ acts:
   # A first name only; a rename is section 2.2's. The node trims the name and holds the rule (1 to 64 characters).
   - id: label_save
     present: "editing and not owned.labelled"
-    slots: [reason]
     enabled: "label_draft != blank"
     reason: self.label_empty
     effect:
@@ -293,11 +294,11 @@ acts:
         on_ok: [{set: {labelling: false, label_result: none}}, {ask: owned}, {ask: roster}]
         on_refused: [{set: {label_result: refused}}]
         on_fail: [{set: {label_result: unknown}}, {ask: owned}]
-    was: {root: btn_owned_agent_rename_save, reason: btn_owned_agent_rename_save__reason}
+    was: btn_owned_agent_rename_save
   - {id: label_cancel, present: editing, effect: [{set: {labelling: false, label_result: none}}], was: btn_owned_agent_rename_cancel}
   # Offered while the row is not known to be announced (`announced` false or absent). Greyed while an announce is out
-  # (`announcing`).
-  - {id: announce_open, per: node, present: "has_rows and not owned.announced", slots: [reason], enabled: "announce != pending", reason: mobile.common_loading, effect: [{set: {announce_confirm: true}}, {open: announce_sheet}], was: {root: "btn_owned_agent_announce_${node.keyId}", reason: "btn_owned_agent_announce_${node}__reason"}}
+  # (`announcing`); the code says nothing then (gap owned-agents-announce-busy-reason-undrawn).
+  - {id: announce_open, per: node, present: "has_rows and not owned.announced", enabled: "announce != pending", reason: mobile.common_loading, effect: [{set: {announce_confirm: true}}, {open: announce_sheet}], was: "btn_owned_agent_announce_${node.keyId}"}
 ```
 
 **Reading the blocks.** One read decides the list: not yet read, being read, unanswered,
@@ -404,12 +405,48 @@ with a pattern that holds while it is so. `check_csd_code_gaps.py` fails when an
 pattern stops holding, so closing a gap means deleting its entry in the same commit.
 
 ```yaml csd:code_gaps
+- id: announce-unconfirmed
+  card: 'Make known to the federation signs an owner binding at federation from the person''s own list, which widens, so it is sent only from a ConfirmSheet''s confirm (`announce_sheet`, section 2.1; CC''s ownership authorize cell, confirm if_widens)'
+  code: 'the button calls IdentityManagementViewModel.announceNode at the press; there is no sheet'
+  issue: 'CIRISClient#682'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/OwnedAgentsScreen.kt
+  open_while: 'onClick = \{ viewModel\.announceNode\(node\.keyId\) \}'
+- id: announce-no-answer
+  card: 'an announce that got no answer may or may not have been signed: it is drawn as that, and the list is read again (`announce_unknown`, section 2.1)'
+  code: 'announceNode draws it as a refusal with the exception''s text (owned_agents_announce_error) and reads nothing; the bundle has no sentence for it'
+  issue: 'CIRISClient#715'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/IdentityManagementViewModel.kt
+  open_while: '_announceRefusal\.value = NodeRefusal\(null, e\.message, 0\)'
+- id: owned-agents-refusal-raw-id
+  card: 'a refusal of Make known or of a name is drawn in the reader''s language, by its reason id (section 2.1), as CSD-037''s refusalText does'
+  code: 'the announce refusal line and the dialog''s refusal draw the raw reason id (`self.announce_refused`), else the node''s English, else "HTTP <status>"'
+  issue: 'CIRISClient#715'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/OwnedAgentsScreen.kt
+  open_while: 'it\.reasonId \?: it\.detail \?: "HTTP \$\{it\.statusCode\}"'
+- id: owned-agent-label-no-answer
+  card: 'a name save that got no answer says the name may or may not be kept, and the list is read again (`label_unknown`, section 2.1)'
+  code: 'saveLabel draws a save with no answer as a refusal with the exception''s text in the dialog and reads nothing; the bundle has no sentence for it'
+  issue: 'CIRISClient#715'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/IdentityManagementViewModel.kt
+  open_while: '_labelRefusal\.value = NodeRefusal\(null, e\.message, 0\)'
+- id: owned-agent-label-save-reason-undrawn
+  card: 'a Save with no name typed says why (`self.label_empty`, L5)'
+  code: 'Save is greyed with no reason'
+  issue: 'CIRISClient#715'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/OwnedAgentsScreen.kt
+  open_until: 'self\.label_empty'
 - id: owned-agent-rename-unconfirmed
   card: 'renaming a node that has a name is a device:label supersede, confirmed in the model until by_scope_change is a decidable arm (section 2.2)'
   code: 'Save sends a rename in one step, as it sends a first name'
   issue: 'CIRISClient#728'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/OwnedAgentsScreen.kt
   open_while: 'onClick = \{ viewModel\.saveLabel\(name\.trim\(\)\) \}'
+- id: owned-agents-announce-busy-reason-undrawn
+  card: 'while an announce is out, Make known to the federation is greyed and says why (`announce_open`, section 2.1, L5)'
+  code: 'every Make known button is greyed while one announce is out (`announcing`) and nothing says why; the bundle has no sentence for an announce in flight'
+  issue: 'CIRISClient#715'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/OwnedAgentsScreen.kt
+  open_while: 'enabled = announcing == null,'
 ```
 
 ## 3. Contracts (who)
@@ -423,7 +460,7 @@ need the owner's session. Source: CIRISServer v0.7.5, `src/`, read 2026-12-21, n
 | rename | `POST /v1/self/occurrence/label {occurrence_key_id: <node key>, label}` | CIRISServer#840 | live for a node the person owns (`src/self_devices.rs:1155-1177`, route `:1550`); a first name is a `scores`, a rename a `supersedes`, both at `self` |
 | announce | `POST /v1/self/nodes/{node_key_id}/announce` | CIRISServer#678 | live (`src/self_devices.rs:1006-1076`, route `:1545`): a new owner binding at `federation` |
 | release | `POST /v1/self/nodes/{node_key_id}/release` | CIRISServer | live (`src/self_devices.rs:759`); held for the roster's quorum on the release branch (CSD-037). Its answers and refusals are CSD-133 §3's |
-| shared reads of the view model it shares with My keys (CSD-037) | `GET /v1/self/occurrences` | CIRISServer | live — read on entry by `IdentityManagementViewModel.enter()`, for the owner the owned nodes name; this screen draws none of it |
+| shared reads of the view model it shares with My keys (CSD-037) | `GET /v1/self/occurrences`, falling back to `GET /v1/federation/self-key-record` for the key | CIRISServer | live — read on entry by `IdentityManagementViewModel.load()`; this screen draws none of them |
 | version, status, last seen | none | CIRISServer · CC | **not carried**: needs a signed node-status row (a new family), not yet scoped. Rendered as nothing, never as a guess |
 
 ## 4. Flow (how)
@@ -431,7 +468,7 @@ need the owner's session. Source: CIRISServer v0.7.5, `src/`, read 2026-12-21, n
 1. Me › My devices (`destination_me`, `nav_me_devices`), then the page's last row,
    `nav_epistemic_owned_agents`: `screen_owned_agents`.
 2. A node with `agents` shows "Runs an AI assistant"; rename it (`btn_owned_agent_rename_{key}` → `input_owned_agent_name` → `btn_owned_agent_rename_save`); the card shows the new name on the re-read.
-3. On a node not yet announced, `btn_owned_agent_announce_{key}`, then `btn_owned_agents_announce_sheet_confirm`; the card reads "Known to the federation" on the re-read.
+3. On a node not yet announced, `btn_owned_agent_announce_{key}`; the card reads "Known to the federation" on the re-read.
 4. `btn_owned_agent_release_{key}` opens CSD-037's release confirm.
 
 ## 5. QA plan
@@ -439,9 +476,7 @@ need the owner's session. Source: CIRISServer v0.7.5, `src/`, read 2026-12-21, n
 `OwnedAgentsTest`: the new fields decode and an older row leaves them unknown; agents come
 first, nodes that may run one next, and the owner's own plain devices never appear; every
 owned node is on at least one of this card and My devices, and a node that only may run an
-agent is on both. `OwnKeysPagesDrawnTest` draws the page: nothing is sent before the sheet's
-confirm, and a refusal, a lost answer and a greyed button each say what they are. The nav tests
-cover the placement and the screen's mapping.
+agent is on both. The nav tests cover the placement and the screen's mapping.
 `check_csd5.py` walks the gated part (§2.1). **Read from source, not observed on a node:**
 every `where:` and every row of §3. No flow drives this card yet: a node whose `agents` is
 named needs a managed agent paired under the owner (CSD-131).
@@ -451,11 +486,9 @@ named needs a managed agent paired under the owner (CSD-131).
 1. **No status.** An agent's version, health and last-seen need a signed node-status row;
    until one exists the card shows none of them.
 2. **Retirement** is the agent's (T16); the card links the fact, not the act.
-3. **Make known is confirmed.** The sheet says which device, that everyone in the federation
-   can then see whose it is and find the person through it, and who signs, as the other
-   three-fact sheets do. It also says it can't be taken back on its own: no route only lowers an
-   owner binding again, and Release, which withdraws it (`evict_device`), gives the device up.
-   Others may keep what they have already read. The words are the client lead's to change.
+3. **Make known is confirmed, and its words are not written** (gap `announce-unconfirmed`).
+   The sheet should say which device, that people can then find the person through it, and
+   who signs, as the other three-fact sheets do; the client lead writes the words.
    **Authorize, not supersede: open for CIRISConstitution.** The source signs a new
    `delegates_to` at `federation` and leaves the `self` binding standing
    (`src/auth/ownership.rs:1706-1725`), which is an authorize, so this card says authorize.

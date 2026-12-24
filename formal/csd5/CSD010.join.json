@@ -7,13 +7,7 @@
  "card": "CSD-010",
  "surface": "interact",
  "registry_draft": 7,
- "sum_of_part_states": 7294,
- "distinct_states": null,
- "parts": {
-  "chat": 7168,
-  "runtime": 126
- },
- "crossings": [],
+ "distinct_states": 150528,
  "context": [],
  "locals": {
   "input": {
@@ -108,33 +102,12 @@
     "verb": "POST",
     "path": "/v1/system/runtime/{}"
    }
-  },
-  "halt": {
-   "of": [],
-   "carries": {
-    "halted": {
-     "type": "bool",
-     "facet": "data"
-    },
-    "in_effect": {
-     "type": "bool",
-     "facet": "data"
-    }
-   },
-   "where": [
-    "halt.halted or not halt.in_effect"
-   ],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/agent/status"
-   }
   }
  },
  "previews": {},
  "defs": {
   "runtime_paused": "runtime = ok and runtime.paused",
-  "runtime_closed": "runtime = ok and runtime.forbidden",
-  "held": "halt = ok and halt.halted"
+  "runtime_closed": "runtime = ok and runtime.forbidden"
  },
  "writes": {
   "send": {
@@ -233,7 +206,7 @@
      },
      "shows": [],
      "sent_from": "action",
-     "present": "runtime_paused and not held",
+     "present": "runtime_paused",
      "enabled": null,
      "per": null
     }
@@ -425,26 +398,6 @@
     "error": "runtime = failed",
     "refused": "runtime_closed",
     "populated": "runtime = ok and not runtime.forbidden"
-   }
-  },
-  {
-   "id": "halt",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "held and halt.in_effect",
-   "tags": {
-    "root": "txt_interact_halt"
-   }
-  },
-  {
-   "id": "halt_unread",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "held and not halt.in_effect",
-   "tags": {
-    "root": "txt_interact_halt_unread"
    }
   },
   {

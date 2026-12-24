@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.api.AddDeviceSetupApi
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.federation.AddDeviceProgress
 import ai.ciris.mobile.shared.models.federation.ClaimedSessionGrant
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -47,7 +46,6 @@ class AddDeviceFlow(
 
     private var pollJob: Job? = null
     private var retryJob: Job? = null
-    private var cancelJob: Job? = null
 
     /** The one-time pickup of this device's owner session: in memory only, never saved, logged or put in state. */
     private var pickup: String? = null
@@ -55,7 +53,6 @@ class AddDeviceFlow(
     fun stop() {
         pollJob?.cancel()
         retryJob?.cancel()
-        cancelJob?.cancel()
         pickup = null
     }
 
@@ -85,7 +82,7 @@ class AddDeviceFlow(
             } catch (e: NodeRefusal) {
                 PlatformLogger.w(TAG, "[addDevice] status probe answered ${e.statusCode} reason_id=${e.reasonId ?: "<none>"}")
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[addDevice] status probe failed: ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[addDevice] status probe failed: ${e.message}")
             }
         }
     }
@@ -108,7 +105,7 @@ class AddDeviceFlow(
         write {
             it.copy(
                 phase = AddDevicePhase.SENDING, matchCode = null, ownerKeyId = null, detail = null,
-                refusalReasonId = null, refusalStatus = null, cancelOutcome = null, cancelError = null, cancelErrorId = null,
+                refusalReasonId = null, refusalStatus = null, cancelOutcome = null, cancelError = null,
                 cancelUnsure = false,
             )
         }
@@ -174,7 +171,7 @@ class AddDeviceFlow(
             return
         }
         // One step (CSD-093): the cancel writes no row and tells the other device nothing.
-        write { it.copy(confirmingCancel = true, cancelError = null, cancelErrorId = null) }
+        write { it.copy(confirmingCancel = true, cancelError = null) }
         confirmCancel()
     }
 
@@ -199,8 +196,8 @@ class AddDeviceFlow(
             return
         }
         val api = api() ?: return
-        write { it.copy(confirmingCancel = false, cancelling = true, cancelError = null, cancelErrorId = null, cancelOutcome = null, cancelUnsure = false, cancelStillLive = false) }
-        cancelJob = scope.launch {
+        write { it.copy(confirmingCancel = false, cancelling = true, cancelError = null, cancelOutcome = null, cancelUnsure = false, cancelStillLive = false) }
+        scope.launch {
             try {
                 val p = api.cancel()
                 pollJob?.cancel()
@@ -223,7 +220,7 @@ class AddDeviceFlow(
                 }
             } catch (e: NodeRefusal) {
                 PlatformLogger.w(TAG, "[addDevice] cancel refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
-                write { it.copy(cancelling = false, cancelErrorId = e.reasonId, cancelError = e.detail ?: e.reasonId ?: "cancel answered ${e.statusCode}") }
+                write { it.copy(cancelling = false, cancelError = e.detail ?: e.reasonId ?: "cancel answered ${e.statusCode}") }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -235,20 +232,16 @@ class AddDeviceFlow(
         }
     }
 
-    /**
-     * After a cancel with no answer only the node knows whether the request is gone, so it is asked until it answers:
-     * until then Cancel is off, the way back is locked and Apply waits for this request, so to give up would leave no way on.
-     */
     private suspend fun rereadAfterCancelNoAnswer(api: AddDeviceSetupApi, wasPhase: AddDevicePhase) {
-        while (true) {
+        repeat(SetupViewModel.ADD_DEVICE_CANCEL_REREADS) { attempt ->
+            if (attempt > 0) delay(pollMs)
             val p = try {
                 api.status()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[addDevice] re-read after a cancel failed (asking again): ${errorForLog(e)}")
-                delay(pollMs)
-                continue
+                PlatformLogger.w(TAG, "[addDevice] re-read after a cancel failed: ${e.message}")
+                return@repeat
             }
             when (val phase = serverPhase(p, previous = wasPhase)) {
                 AddDevicePhase.IDLE, AddDevicePhase.INTERRUPTED -> {
@@ -262,7 +255,7 @@ class AddDeviceFlow(
                 }
                 AddDevicePhase.REQUESTED, AddDevicePhase.APPROVED -> {
                     applyProgress(p, phase)
-                    write { it.copy(cancelUnsure = false, cancelError = null, cancelErrorId = null, cancelStillLive = true) }
+                    write { it.copy(cancelUnsure = false, cancelError = null, cancelStillLive = true) }
                     if (phase == AddDevicePhase.REQUESTED) startPolling()
                 }
                 else -> {
@@ -329,7 +322,7 @@ class AddDeviceFlow(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    PlatformLogger.w(TAG, "[addDevice] status poll failed (retrying): ${errorForLog(e)}")
+                    PlatformLogger.w(TAG, "[addDevice] status poll failed (retrying): ${e.message}")
                     continue
                 }
                 val phase = serverPhase(p, previous = read().phase)
@@ -396,7 +389,7 @@ class AddDeviceFlow(
         private fun AddDeviceSetupState.cleared(outcome: AddDeviceCancelOutcome) = copy(
             phase = AddDevicePhase.IDLE, matchCode = null, ownerKeyId = null, detail = null,
             refusalReasonId = null, refusalStatus = null, confirmingCancel = false,
-            cancelling = false, cancelOutcome = outcome, cancelError = null, cancelErrorId = null, cancelUnsure = false, cancelStillLive = false,
+            cancelling = false, cancelOutcome = outcome, cancelError = null, cancelUnsure = false, cancelStillLive = false,
         )
     }
 }

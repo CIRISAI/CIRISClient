@@ -161,7 +161,7 @@ private fun chooseDirectory(
             // See (3). Swallow deliberately and report a cancel.
             PlatformLogger.w(
                 "DirectoryPicker",
-                "folder picker failed (${errorForLog(t)}) — treating as " +
+                "folder picker failed (${t::class.simpleName}: ${t.message}) — treating as " +
                     "cancelled. Type the USB path directly; the ceremony is unaffected.",
             )
         }
@@ -175,7 +175,7 @@ private fun chooseDirectory(
         }
         picked[0]
     } catch (t: Throwable) {
-        PlatformLogger.w("DirectoryPicker", "folder picker dispatch failed: ${errorForLog(t)}")
+        PlatformLogger.w("DirectoryPicker", "folder picker dispatch failed: ${t.message}")
         null
     }
 }

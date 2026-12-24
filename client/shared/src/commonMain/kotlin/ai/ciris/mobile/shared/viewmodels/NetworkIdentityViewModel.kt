@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.federation.FederationIdentity
 import ai.ciris.mobile.shared.models.federation.FederationIdentityResponse
 import ai.ciris.mobile.shared.models.federation.NodeCodeShareResponse
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -88,7 +87,7 @@ class NetworkIdentityViewModel(
                         _readFailure.value = null
                     }
                     .onFailure { e ->
-                        PlatformLogger.e(tag, "getFederationIdentity failed: ${errorForLog(e)}")
+                        PlatformLogger.e(tag, "getFederationIdentity failed: ${e.message}", e)
                         _error.value = e.message ?: "identity fetch failed"
                         _readFailure.value = ai.ciris.mobile.shared.ui.screens.ReadFailure.of(e)
                     }
@@ -100,7 +99,7 @@ class NetworkIdentityViewModel(
                 runCatching { apiClient.getNodeCode(CIRISApiClient.LOCAL_NODE_URL) }
                     .onSuccess { _nodeCode.value = it }
                     .onFailure { e ->
-                        PlatformLogger.e(tag, "getNodeCode failed: ${errorForLog(e)}")
+                        PlatformLogger.e(tag, "getNodeCode failed: ${e.message}", e)
                         // Only overwrite error if identity didn't already report one
                         if (_error.value == null) {
                             _error.value = e.message ?: "node code fetch failed"
@@ -117,7 +116,7 @@ class NetworkIdentityViewModel(
                     }
                     .onFailure { e ->
                         _federationIdNotServed.value = e is ai.ciris.mobile.shared.api.RouteNotOnThisHost
-                        PlatformLogger.e(tag, "getFederationIdentityAggregate failed: ${errorForLog(e)}")
+                        PlatformLogger.e(tag, "getFederationIdentityAggregate failed: ${e.message}", e)
                     }
                 // Best-effort: the bound owner's fed-ID key_id (the human). Null
                 // when the node is unclaimed; failures never raise the banner —
@@ -125,7 +124,7 @@ class NetworkIdentityViewModel(
                 runCatching { apiClient.getOwnedNodes().owner }
                     .onSuccess { _ownerKeyId.value = it }
                     .onFailure { e ->
-                        PlatformLogger.e(tag, "getOwnedNodes (owner) failed: ${errorForLog(e)}")
+                        PlatformLogger.e(tag, "getOwnedNodes (owner) failed: ${e.message}", e)
                     }
             } finally {
                 _loading.value = false

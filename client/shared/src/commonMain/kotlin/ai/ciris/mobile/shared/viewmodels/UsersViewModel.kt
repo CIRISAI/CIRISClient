@@ -4,15 +4,10 @@ import ai.ciris.api.models.APIRole
 import ai.ciris.api.models.UserDetail
 import ai.ciris.api.models.UserSummary
 import ai.ciris.api.models.WARole
-import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.CIRISApiClient
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
-import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,22 +39,15 @@ data class UsersPagination(
  * State for the Users screen.
  */
 data class UsersScreenState(
-    /** The accounts of the last answer; empty while a read is out, after one that failed, and until one is asked. */
     val users: List<UserSummary> = emptyList(),
-    /** The text in the search box; [UsersFilter.search] is the text the list was asked over. */
-    val query: String = "",
+    val selectedUser: UserDetail? = null,
     val filter: UsersFilter = UsersFilter(),
     val pagination: UsersPagination = UsersPagination(),
     val isLoading: Boolean = false,
-    /** Why the list could not be read. */
-    val failure: ReadFailure? = null,
-    /** The list was asked for over [query]. Before that "No users found" would be a claim nobody checked. */
-    val asked: Boolean = false,
-    /** The account whose sheet is open, from the press of its row on. */
-    val openedId: String? = null,
-    val selectedUser: UserDetail? = null,
-    /** Why the opened account could not be read; [ReadFailure.NotOnThisNode]: it is no longer there. */
-    val detailFailure: ReadFailure? = null
+    val isLoadingDetails: Boolean = false,
+    val error: String? = null,
+    /** The list was asked for at least once. Before that "No users found" would be a claim nobody checked. */
+    val asked: Boolean = false
 )
 
 /**
@@ -98,24 +86,8 @@ class UsersViewModel(
     private val _state = MutableStateFlow(UsersScreenState())
     val state: StateFlow<UsersScreenState> = _state.asStateFlow()
 
-    /** The one read of the list, and of the opened account, that is out: a new question lets go of the one before. */
-    private var listJob: Job? = null
-    private var detailJob: Job? = null
-
     init {
-        logInfo("init", "UsersViewModel initialized - waiting for enter()")
-    }
-
-    /**
-     * A visit starts with nothing read, no search and no filter (CSD-043), and asks for the first page.
-     */
-    fun enter() {
-        val method = "enter"
-        logInfo(method, "Loading users on screen entry")
-        listJob?.cancel()
-        detailJob?.cancel()
-        _state.value = UsersScreenState()
-        fetchUsers(page = 1)
+        logInfo("init", "UsersViewModel initialized - waiting for explicit refresh()")
     }
 
     /**
@@ -124,7 +96,7 @@ class UsersViewModel(
     fun refresh() {
         val method = "refresh"
         logInfo(method, "Refreshing users list")
-        fetchUsers(page = 1)
+        fetchUsers(resetPage = true)
     }
 
     /**
@@ -132,24 +104,10 @@ class UsersViewModel(
      */
     fun updateFilter(newFilter: UsersFilter) {
         val method = "updateFilter"
-        logInfo(method, "Filter changed: search=${newFilter.search.length} characters, authType=${newFilter.authType}, " +
+        logInfo(method, "Filter changed: search=${newFilter.search}, authType=${newFilter.authType}, " +
                 "apiRole=${newFilter.apiRole}, waRole=${newFilter.waRole}, isActive=${newFilter.isActive}")
         _state.update { it.copy(filter = newFilter) }
-        fetchUsers(page = 1)
-    }
-
-    /**
-     * The text in the box was edited: the list answered another one, and is let go of until the search is asked.
-     */
-    fun editSearch(query: String) {
-        if (query == _state.value.query) return
-        listJob?.cancel()
-        _state.update {
-            it.copy(
-                query = query, users = emptyList(), pagination = UsersPagination(),
-                isLoading = false, failure = null, asked = false
-            )
-        }
+        fetchUsers(resetPage = true)
     }
 
     /**
@@ -157,9 +115,9 @@ class UsersViewModel(
      */
     fun updateSearch(query: String) {
         val method = "updateSearch"
-        logDebug(method, "Search: ${query.length} characters")
-        _state.update { it.copy(query = query) }
-        fetchUsers(page = 1)
+        logDebug(method, "Search: $query")
+        _state.update { it.copy(filter = it.filter.copy(search = query)) }
+        fetchUsers(resetPage = true)
     }
 
     /**
@@ -172,7 +130,10 @@ class UsersViewModel(
             return
         }
         logInfo(method, "Going to page $page")
-        fetchUsers(page)
+        _state.update {
+            it.copy(pagination = it.pagination.copy(page = page))
+        }
+        fetchUsers(resetPage = false)
     }
 
     /**
@@ -197,24 +158,27 @@ class UsersViewModel(
     }
 
     /**
-     * Select a user to view details: the sheet is open from the press on, and says what its read came to
+     * Select a user to view details
      */
     fun selectUser(userId: String) {
         val method = "selectUser"
         logInfo(method, "Selecting user: $userId")
 
-        detailJob?.cancel()
-        _state.update { it.copy(openedId = userId, selectedUser = null, detailFailure = null) }
-        detailJob = viewModelScope.launch {
+        viewModelScope.launch {
+            _state.update { it.copy(isLoadingDetails = true, error = null) }
+
             try {
                 val user = apiClient.getUser(userId)
-                logInfo(method, "Loaded user details: id=${user.userId}")
-                _state.update { it.copy(selectedUser = user) }
-            } catch (e: CancellationException) {
-                throw e
+                logInfo(method, "Loaded user details: id=${user.userId}, username=${user.username}")
+                _state.update { it.copy(selectedUser = user, isLoadingDetails = false) }
             } catch (e: Exception) {
-                logError(method, "Failed to load user: ${errorForLog(e)}")
-                _state.update { it.copy(detailFailure = whyNot(e)) }
+                logError(method, "Failed to load user: ${e::class.simpleName}: ${e.message}")
+                _state.update {
+                    it.copy(
+                        isLoadingDetails = false,
+                        error = "Failed to load user: ${e.message}"
+                    )
+                }
             }
         }
     }
@@ -225,29 +189,34 @@ class UsersViewModel(
     fun clearSelection() {
         val method = "clearSelection"
         logDebug(method, "Clearing user selection")
-        detailJob?.cancel()
-        _state.update { it.copy(openedId = null, selectedUser = null, detailFailure = null) }
+        _state.update { it.copy(selectedUser = null) }
     }
 
     /**
-     * Fetch [page] with the current filter and the text in the search box. The answer before it goes, rows and count
-     * alike, and so does a read that is still out: it answers another question.
+     * Clear error
      */
-    private fun fetchUsers(page: Int) {
+    fun clearError() {
+        _state.update { it.copy(error = null) }
+    }
+
+    /**
+     * Fetch users with current filter and pagination
+     */
+    private fun fetchUsers(resetPage: Boolean) {
         val method = "fetchUsers"
 
-        listJob?.cancel()
-        _state.update {
-            it.copy(
-                users = emptyList(), filter = it.filter.copy(search = it.query), pagination = UsersPagination(page = page),
-                isLoading = true, failure = null, asked = true
-            )
-        }
-        val filter = _state.value.filter
-        val pagination = _state.value.pagination
-        listJob = viewModelScope.launch {
+        viewModelScope.launch {
+            val filter = _state.value.filter
+            val pagination = if (resetPage) {
+                _state.value.pagination.copy(page = 1)
+            } else {
+                _state.value.pagination
+            }
+
             logDebug(method, "Fetching users: page=${pagination.page}, " +
-                    "search=${filter.search.length} characters, authType=${filter.authType}, apiRole=${filter.apiRole}")
+                    "search=${filter.search}, authType=${filter.authType}, apiRole=${filter.apiRole}")
+
+            _state.update { it.copy(isLoading = true, error = null, pagination = pagination, asked = true) }
 
             try {
                 val response = apiClient.listUsers(
@@ -274,19 +243,17 @@ class UsersViewModel(
                         isLoading = false
                     )
                 }
-            } catch (e: CancellationException) {
-                throw e
             } catch (e: Exception) {
-                logError(method, "Failed to fetch users: ${errorForLog(e)}")
-                _state.update { it.copy(isLoading = false, failure = whyNot(e)) }
+                logError(method, "Failed to fetch users: ${e::class.simpleName}: ${e.message}")
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        error = "Failed to load users: ${e.message}"
+                    )
+                }
             }
         }
     }
-
-    /** Why a read here gave none. The AI assistant's 403 names no reason: this account may not list the accounts. */
-    private fun whyNot(e: Exception): ReadFailure =
-        if (e is AnsweredError && e.status == 403 && e.refusal.reasonId == null) ReadFailure.Refused("mobile.users_not_allowed", e.message)
-        else ReadFailure.of(e)
 
     override fun onCleared() {
         logInfo("onCleared", "ViewModel cleared")

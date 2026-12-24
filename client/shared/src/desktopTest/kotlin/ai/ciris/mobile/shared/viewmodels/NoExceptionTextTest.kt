@@ -44,9 +44,6 @@ class NoExceptionTextTest {
         // csd-case: CSD-109 ignore=failed
         // csd-case: CSD-109 accept=failed
         // csd-case: CSD-109 unignore=failed
-        // csd-case: CSD-109 result=ignore_failed
-        // csd-case: CSD-109 result=accept_failed
-        // csd-case: CSD-109 result=unignore_failed
         for (noAnswer in listOf(IOException(transport), NodeRefusal(null, null, 503))) {
             val node = Node(asks, noAnswer)
             val vm = ContactRequestsViewModel(node, { "http://node.invalid" }).also { made += it }

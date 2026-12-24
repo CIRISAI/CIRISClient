@@ -4,7 +4,6 @@ import android.app.Application
 import android.content.Context
 import android.os.Build
 import android.util.Log
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.ScheduledTaskBroadcastReceiver
 import ai.ciris.mobile.shared.platform.ScheduledTaskNotifications
 import ai.ciris.mobile.shared.platform.SecureStorage
@@ -85,7 +84,7 @@ class CIRISApplication : Application() {
 
             Log.i(tag, "Extracted llama-server to ${targetFile.absolutePath} (${targetFile.length()} bytes)")
         } catch (e: Exception) {
-            Log.e(tag, "Failed to extract llama-server: ${errorForLog(e)}")
+            Log.e(tag, "Failed to extract llama-server: ${e.message}", e)
         }
     }
 
@@ -95,7 +94,7 @@ class CIRISApplication : Application() {
             try {
                 unregisterReceiver(it)
             } catch (e: Exception) {
-                Log.w("CIRISApplication", "Failed to unregister receiver: ${errorForLog(e)}")
+                Log.w("CIRISApplication", "Failed to unregister receiver: ${e.message}")
             }
         }
         super.onTerminate()
@@ -178,7 +177,7 @@ object MigrationManager {
                 Log.i(TAG, ".env paths already correct, no migration needed")
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to migrate .env paths: ${errorForLog(e)}")
+            Log.e(TAG, "Failed to migrate .env paths: ${e.message}", e)
         }
     }
 }

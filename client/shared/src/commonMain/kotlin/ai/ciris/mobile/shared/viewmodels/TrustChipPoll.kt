@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.viewmodels
 
-import ai.ciris.mobile.shared.platform.answerForLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
@@ -94,7 +93,7 @@ internal class TrustChipPoll(
                 }
             } else {
                 failures++
-                log("the trust read did not answer (${answer?.let { answerForLog(it.error.orEmpty()) } ?: "no answer"}); read $failures in a row, asking again")
+                log("the trust read did not answer (${answer?.error ?: "no answer"}); read $failures in a row, asking again")
             }
             if (waitOrWoken(nextDelayMs(status, failures, pendingReads))) {
                 failures = 0

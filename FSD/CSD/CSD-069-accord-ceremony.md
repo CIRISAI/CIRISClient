@@ -35,7 +35,6 @@ owner: CIRISClient
   card: 'a refusal is drawn as the node''s answer; a call that got no answer (a timeout, a 5xx, no connection) is drawn as not known, apart from a refusal, and something is read again (the token after a provision or a co-sign, the accord family after an assemble); the touch instruction is not left on screen once the call has ended'
   code: 'every exception of provision, co-sign and assemble goes through plainLanguageError, which picks an English sentence by matching substrings of the message (the 0.5.x node sends `{error}` with no id; a 403 from the owner gate is told "must run on the node''s own host"), into the one accord_ceremony_error line, and several of those sentences say "node" to the person; nothing is read again; while a provision runs its "Provisioning … TOUCH your YubiKey" instruction is the accord_ceremony_notice line, and a failed provision leaves it drawn beside the error; Assemble does not clear the last co-sign''s notice, so it stays beside a failed assemble'
   issue: 'CIRISClient#732'
-  cases: 'provision=failed provision=refused'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AccordCeremonyViewModel.kt
   open_while: 'private fun plainLanguageError\(msg: String\)'
 - id: register-at-answer

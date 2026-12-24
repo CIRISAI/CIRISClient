@@ -16,7 +16,6 @@ import ai.ciris.mobile.shared.models.federation.trustRootFailure
 import ai.ciris.mobile.shared.models.federation.trustRootView
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.untrustConsequence
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -125,7 +124,7 @@ class TrustRootViewModel(
             _servedBundle.value = try {
                 servedBundleRead(apiClient.getTrustRootBundle())
             } catch (e: Exception) {
-                PlatformLogger.i(TAG, "[refresh] served bundle: ${errorForLog(e)}")
+                PlatformLogger.i(TAG, "[refresh] served bundle: ${e.message}")
                 servedBundleRead(e)
             }
         }
@@ -133,7 +132,7 @@ class TrustRootViewModel(
             _read.value = try {
                 loaded(apiClient.getTrustRoots())
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[refresh] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[refresh] ${e.message}")
                 TrustRootRead.Failed(trustRootFailure(e))
             }
         }
@@ -175,7 +174,7 @@ class TrustRootViewModel(
                 val res = apiClient.importTrustRoot(c.bundle, allegianceFrom)
                 ImportStage.Done(res, c.charterRoot)
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[confirmImport] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[confirmImport] ${e.message}")
                 ImportStage.Failed(trustRootFailure(e))
             }
             refresh()
@@ -201,7 +200,7 @@ class TrustRootViewModel(
             _untrustStage.value = try {
                 UntrustStage.Done(apiClient.untrustRoot(id))
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[confirmUntrust] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[confirmUntrust] ${e.message}")
                 UntrustStage.Failed(id, trustRootFailure(e))
             }
             refresh()

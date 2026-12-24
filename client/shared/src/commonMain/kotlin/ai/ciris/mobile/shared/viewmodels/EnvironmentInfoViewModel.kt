@@ -1,68 +1,33 @@
 package ai.ciris.mobile.shared.viewmodels
 
-import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.CIRISApiClient
-import ai.ciris.mobile.shared.api.ContextEnrichmentResponse
+import ai.ciris.mobile.shared.api.EnrichmentCacheStatsData
 import ai.ciris.mobile.shared.api.EnvironmentGraphNodeData
 import ai.ciris.mobile.shared.api.LocationInfoData
-import ai.ciris.mobile.shared.api.RuntimeActionDeclined
-import ai.ciris.mobile.shared.api.brokeBecause
-import ai.ciris.mobile.shared.api.refusedBecause
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
-import ai.ciris.mobile.shared.ui.screens.servedEverywhere
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** What an add or a remove came to when it was not done. */
-sealed interface EnvironmentWrite {
-    /** The AI assistant said no: nothing changed. [because] is the bundle's key for its reason, where it gave one. */
-    data class Declined(val because: String?) : EnvironmentWrite
-
-    /** No answer, or one that does not say: it isn't known whether it was done. */
-    data object Unknown : EnvironmentWrite
-}
-
-/** A no is a no: a 4xx, a 501 (nothing on this device does it) or the word `denied`. Anything else is not known. */
-internal fun environmentWriteOf(e: Throwable): EnvironmentWrite {
-    if (e is RuntimeActionDeclined) return EnvironmentWrite.Declined(null)
-    val answer = e as? AnsweredError ?: return EnvironmentWrite.Unknown
-    if (answer.status !in 400..499 && answer.status != 501) return EnvironmentWrite.Unknown
-    return EnvironmentWrite.Declined(refusedBecause(answer.refusal, answer.heldKind, answer.carriedSession) ?: brokeBecause(answer.refusal))
-}
-
 /**
  * State for the Environment Info screen.
  */
 data class EnvironmentInfoScreenState(
     val location: LocationInfoData? = null,
-    /** The items listed. Null until the list was read, and again while it is read anew: then nothing is known of it. */
-    val items: List<EnvironmentGraphNodeData>? = null,
-    /** The list is being read. */
-    val isLoading: Boolean = false,
-    /** The items read failed — said, never drawn as "no items" (CSD-002, CSD/3 §2.2). */
-    val itemsFailure: ReadFailure? = null,
-    /** What the AI assistant's adapters report, by source, and the cache's counts. Null until read, as [items]. */
-    val enrichment: ContextEnrichmentResponse? = null,
-    val enrichmentReading: Boolean = false,
-    val enrichmentFailure: ReadFailure? = null,
+    val items: List<EnvironmentGraphNodeData> = emptyList(),
+    val contextEnrichment: Map<String, Any> = emptyMap(),
+    val cacheStats: EnrichmentCacheStatsData? = null,
     val selectedCategory: String? = null, // null = all categories
-    val showAddDialog: Boolean = false,
+    val isLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
     val isCreating: Boolean = false,
-    /** What the last add came to, said in the form. */
-    val addOutcome: EnvironmentWrite? = null,
-    /** The items a remove is out for. */
-    val removing: Set<String> = emptySet(),
-    /** What the last remove came to. */
-    val removeOutcome: EnvironmentWrite? = null,
+    val error: String? = null,
+    val showAddDialog: Boolean = false,
     /**
      * Is an agent attached? Adding and deleting items (`POST /v1/memory/store`,
      * `DELETE /v1/memory/{id}`) and the enrichment read are the AGENT's; the
@@ -70,13 +35,15 @@ data class EnvironmentInfoScreenState(
      * agent those controls are not offered and that read is not made (CSD-002).
      */
     val agentAttached: Boolean = false,
+    /** The items read failed — said, never drawn as "no items" (CSD-002, CSD/3 §2.2). */
+    val itemsFailure: ReadFailure? = null,
 ) {
     val filteredItems: List<EnvironmentGraphNodeData>
-        get() = items.orEmpty().filter { selectedCategory == null || it.category == selectedCategory }
+        get() = if (selectedCategory == null) items
+                else items.filter { it.category == selectedCategory }
 
-    /** How many items each category has, or null while the list was not read. */
-    val categoryCounts: Map<String?, Int>?
-        get() = items?.groupingBy { it.category }?.eachCount()
+    val categoryCounts: Map<String, Int>
+        get() = items.groupBy { it.category }.mapValues { it.value.size }
 }
 
 /**
@@ -106,6 +73,7 @@ class EnvironmentInfoViewModel(
         }
     }
 
+    private fun logDebug(method: String, message: String) = log("DEBUG", method, message)
     private fun logInfo(method: String, message: String) = log("INFO", method, message)
     private fun logError(method: String, message: String) = log("ERROR", method, message)
 
@@ -113,29 +81,23 @@ class EnvironmentInfoViewModel(
     private val _state = MutableStateFlow(EnvironmentInfoScreenState())
     val state: StateFlow<EnvironmentInfoScreenState> = _state.asStateFlow()
 
-    private var visited = false
-    private var itemsJob: Job? = null
-    private var enrichmentJob: Job? = null
+    private var dataLoadStarted = false
 
     init {
         logInfo("init", "EnvironmentInfoViewModel initialized")
     }
 
     /**
-     * The page opens. This view model lives as long as the app, so a visit starts with nothing read, picked or open
-     * (CIRISClient#701): the last visit's reads are stopped and the list is asked again. A write still out goes on.
+     * Start loading environment info.
      */
     fun startPolling() {
-        visited = true
-        _state.update {
-            EnvironmentInfoScreenState(
-                agentAttached = it.agentAttached,
-                showAddDialog = it.showAddDialog && it.isCreating,
-                isCreating = it.isCreating,
-                removing = it.removing,
-            )
+        val method = "startPolling"
+        if (dataLoadStarted) {
+            logDebug(method, "Data load already started, skipping")
+            return
         }
-        readAll()
+        dataLoadStarted = true
+        loadAll()
     }
 
     /**
@@ -144,8 +106,8 @@ class EnvironmentInfoViewModel(
     fun refresh() {
         val method = "refresh"
         logInfo(method, "Refreshing environment info")
-        _state.update { it.copy(removeOutcome = null) }
-        readAll()
+        _state.update { it.copy(isRefreshing = true, error = null) }
+        loadAll()
     }
 
     /**
@@ -159,114 +121,139 @@ class EnvironmentInfoViewModel(
     fun setAgentAttached(attached: Boolean) {
         if (_state.value.agentAttached == attached) return
         _state.update { it.copy(agentAttached = attached, showAddDialog = it.showAddDialog && attached) }
-        if (visited) readAll()
+        if (dataLoadStarted) loadAll()
     }
 
     /**
-     * Show/hide add item dialog. What the last add came to goes with it.
+     * Show/hide add item dialog.
      */
     fun showAddDialog(show: Boolean) {
-        _state.update { it.copy(showAddDialog = show, addOutcome = null) }
+        _state.update { it.copy(showAddDialog = show) }
     }
 
     /**
-     * Create a new environment item. The list is read again after it: a row is drawn because the device lists it.
+     * Create a new environment item.
      */
     fun createItem(
         name: String,
         category: String,
-        quantity: Int?,
-        condition: String?,
+        quantity: Int,
+        condition: String,
         notes: String?
     ) {
-        if (_state.value.isCreating) return // one press, one item
-        _state.update { it.copy(isCreating = true, addOutcome = null) }
+        val method = "createItem"
+        logInfo(method, "Creating item: $name")
+
         viewModelScope.launch {
-            val outcome = outcomeOf("createItem") {
-                apiClient.createEnvironmentItem(
+            _state.update { it.copy(isCreating = true) }
+            try {
+                val newItem = apiClient.createEnvironmentItem(
                     name = name,
                     category = category,
                     quantity = quantity,
                     condition = condition,
                     notes = notes
                 )
+                _state.update {
+                    it.copy(
+                        items = it.items + newItem,
+                        isCreating = false,
+                        showAddDialog = false
+                    )
+                }
+                logInfo(method, "Item created: ${newItem.id}")
+            } catch (e: Exception) {
+                logError(method, "Failed to create item: ${e.message}")
+                _state.update {
+                    it.copy(
+                        isCreating = false,
+                        error = "Failed to create item: ${e.message}"
+                    )
+                }
             }
-            _state.update { it.copy(isCreating = false, addOutcome = outcome, showAddDialog = it.showAddDialog && outcome != null) }
-            if (outcome !is EnvironmentWrite.Declined) readItems()
         }
-    }
-
-    /** The person asks to remove an item: what the last remove came to is said no longer. */
-    fun removeAsked() {
-        _state.update { it.copy(removeOutcome = null) }
     }
 
     /**
-     * Delete an environment item. The list is read again whatever the answer (CSD-002).
+     * Delete an environment item.
      */
     fun deleteItem(nodeId: String) {
-        if (nodeId in _state.value.removing) return
-        _state.update { it.copy(removing = it.removing + nodeId, removeOutcome = null) }
+        val method = "deleteItem"
+        logInfo(method, "Deleting item: $nodeId")
+
         viewModelScope.launch {
-            val outcome = outcomeOf("deleteItem") { apiClient.deleteEnvironmentItem(nodeId) }
-            _state.update { it.copy(removing = it.removing - nodeId, removeOutcome = outcome ?: it.removeOutcome) }
-            readItems()
-        }
-    }
-
-    /** Null when [write] was done. */
-    private suspend fun outcomeOf(method: String, write: suspend () -> Unit): EnvironmentWrite? = try {
-        write()
-        null
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        logError(method, "The write was not done: ${errorForLog(e)}")
-        environmentWriteOf(e)
-    }
-
-    private fun readAll() {
-        readItems()
-        readEnrichment()
-    }
-
-    /** Asks for the list. The answer of an earlier ask goes at once, and one still out no longer counts. */
-    private fun readItems() {
-        val method = "readItems"
-        itemsJob?.cancel()
-        _state.update { it.copy(items = null, isLoading = true, itemsFailure = null) }
-        itemsJob = viewModelScope.launch {
             try {
-                val items = apiClient.queryEnvironmentItems()
-                _state.update { it.copy(items = items, isLoading = false) }
-            } catch (e: CancellationException) {
-                throw e
+                val success = apiClient.deleteEnvironmentItem(nodeId)
+                if (success) {
+                    _state.update {
+                        it.copy(items = it.items.filter { item -> item.id != nodeId })
+                    }
+                    logInfo(method, "Item deleted: $nodeId")
+                } else {
+                    _state.update { it.copy(error = "Failed to delete item") }
+                }
             } catch (e: Exception) {
-                // A failure is KEPT: it used to become an empty list, drawn as "no items" (CSD-002).
-                logError(method, "Failed to load items: ${errorForLog(e)}")
-                val why = ReadFailure.of(e).servedEverywhere()
-                _state.update { it.copy(isLoading = false, itemsFailure = why) }
+                logError(method, "Failed to delete item: ${e.message}")
+                _state.update { it.copy(error = "Failed to delete item: ${e.message}") }
             }
         }
     }
 
-    /** Asks what the AI assistant's adapters report. A bare node has none and is not asked (CSD-002). */
-    private fun readEnrichment() {
-        val method = "readEnrichment"
-        enrichmentJob?.cancel()
-        val asks = _state.value.agentAttached
-        _state.update { it.copy(enrichment = null, enrichmentReading = asks, enrichmentFailure = null) }
-        if (!asks) return
-        enrichmentJob = viewModelScope.launch {
+    private fun loadAll() {
+        val method = "loadAll"
+        logInfo(method, "Loading all environment data")
+
+        viewModelScope.launch {
             try {
-                val answer = apiClient.getContextEnrichment()
-                _state.update { it.copy(enrichment = answer, enrichmentReading = false) }
-            } catch (e: CancellationException) {
-                throw e
+                if (!_state.value.isRefreshing) {
+                    _state.update { it.copy(isLoading = true, error = null) }
+                }
+
+                // Load items from memory API. A failure is KEPT: it used to
+                // become an empty list, drawn as "no items" (CSD-002).
+                var itemsFailure: ReadFailure? = null
+                val items = try {
+                    apiClient.queryEnvironmentItems()
+                } catch (e: Exception) {
+                    logError(method, "Failed to load items: ${e.message}")
+                    itemsFailure = ReadFailure.of(e)
+                    emptyList()
+                }
+
+                // Load context enrichment — the agent's adapters; a bare node
+                // has none and is not asked (CSD-002).
+                val (enrichment, stats) = if (!_state.value.agentAttached) {
+                    Pair(emptyMap<String, Any>(), null)
+                } else try {
+                    val response = apiClient.getContextEnrichment()
+                    Pair(response.entries, response.stats)
+                } catch (e: Exception) {
+                    logError(method, "Failed to load context enrichment: ${e.message}")
+                    Pair(emptyMap<String, Any>(), null)
+                }
+
+                logInfo(method, "Loaded ${items.size} items, ${enrichment.size} enrichment entries")
+
+                _state.update {
+                    it.copy(
+                        items = items,
+                        itemsFailure = itemsFailure,
+                        contextEnrichment = enrichment,
+                        cacheStats = stats,
+                        isLoading = false,
+                        isRefreshing = false,
+                        error = null
+                    )
+                }
             } catch (e: Exception) {
-                logError(method, "Failed to read the context enrichment: ${errorForLog(e)}")
-                val why = ReadFailure.of(e).servedEverywhere()
-                _state.update { it.copy(enrichmentReading = false, enrichmentFailure = why) }
+                logError(method, "Error loading data: ${e.message}")
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        isRefreshing = false,
+                        error = e.message ?: "Unknown error"
+                    )
+                }
             }
         }
     }

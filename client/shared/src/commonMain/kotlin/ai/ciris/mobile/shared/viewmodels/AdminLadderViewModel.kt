@@ -13,7 +13,6 @@ import ai.ciris.mobile.shared.models.LadderRung
 import ai.ciris.mobile.shared.models.selfreader.OwnerDelegationDto
 import ai.ciris.mobile.shared.models.selfreader.SelfStandingOutcome
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -292,7 +291,7 @@ class AdminLadderViewModel(
                     ).withNodeDelegationPrefill()
                 }
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "operations catalogue unread: ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "operations catalogue unread: ${e.message}")
                 _state.value = _state.value.copy(
                     catalogueSource = when (val f = ReadFailure.of(e)) {
                         is ReadFailure.NotOnThisNode -> CatalogueSource.NotOnThisNode(f.detail)
@@ -440,7 +439,7 @@ class AdminLadderViewModel(
                     }
                 }
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "preview failed: ${errorForLog(e)}")
+                PlatformLogger.e(TAG, "preview failed: ${e.message}")
                 _state.value = _state.value.copy(
                     previewing = false,
                     previewError = e.message ?: e::class.simpleName ?: "unknown",
@@ -523,7 +522,7 @@ class AdminLadderViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "commit failed: ${errorForLog(e)}")
+                PlatformLogger.e(TAG, "commit failed: ${e.message}")
                 noAnswerAfterCommit(selection, e.message ?: e::class.simpleName ?: "unknown")
             }
         }
@@ -550,7 +549,7 @@ class AdminLadderViewModel(
             throw e
         } catch (e: Exception) {
             // The re-read got no answer either; the no-answer line above is all there is to say.
-            PlatformLogger.e(TAG, "re-read after a no-answer commit failed: ${errorForLog(e)}")
+            PlatformLogger.e(TAG, "re-read after a no-answer commit failed: ${e.message}")
         }
     }
 

@@ -548,13 +548,12 @@ fun ProposalApprovalDialog(
                         modifier = Modifier.fillMaxWidth().testable("input_budget_expiry", expiryText),
                     )
 
-                    validation?.takeIf { !it.ok }?.reason?.let { why ->
-                        val said = localizedString(why, validation.reasonArgs)
+                    validation?.takeIf { !it.ok }?.message?.let { msg ->
                         Text(
-                            text = said,
+                            text = msg,
                             style = MaterialTheme.typography.bodySmall,
                             color = SemanticColors.Default.error,
-                            modifier = Modifier.testable("txt_budget_validation_error", said),
+                            modifier = Modifier.testable("txt_budget_validation_error"),
                         )
                     }
 

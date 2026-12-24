@@ -1,7 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens.graph
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.theme.ColorTheme
 import ai.ciris.mobile.shared.ui.theme.getScopeColor
@@ -354,7 +353,8 @@ fun LiveGraphBackground(
             PlatformLogger.i(TAG, ">>> DATA LOADED: ${nodes.size} nodes ($newCount new), ${edges.size} edges, setting isLoading=false")
             isLoading = false
         } catch (e: Exception) {
-            PlatformLogger.e(TAG, ">>> LOAD FAILED: ${errorForLog(e)}")
+            PlatformLogger.e(TAG, ">>> LOAD FAILED: ${e.message}")
+            e.printStackTrace()
             isLoading = false
         }
     }

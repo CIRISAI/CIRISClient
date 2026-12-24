@@ -1,47 +1,50 @@
 csd: CSD-103
 flow: csd_103_community_roster
-title: One group's page, who is in it, and what the page does not claim
+title: Who is in each Neighbours room, and what the roster does not claim
 description: >-
-  CSD-103 §4, driven. The page is for the one group whose row on People was
-  pressed, and draws it from the group's own read: its members as the fold has
-  them now, its invitations, its rule and Leave. It says on every visit that
-  the group book is not served (CIRISServer#650). Needs a home whose owner is in one group.
-# Floor: no release carries this page yet. Every tag below is a literal or a
-# prefix in CommunityTags (ui/screens/CommunitiesScreens.kt). The walk to the
-# page presses the group's row (`row_contacts_group.<group>`), so the leg's
-# home has to hold a group; the matrix's empty home holds none.
+  CSD-103 §4, driven. The roster is the node's fold, as it is now; the card says
+  on every visit that a late member cannot read yet (CIRISPersist#907) and that
+  the group book is not served (CIRISServer#650). Run after csd-102, which
+  founds a room, so there is at least one section with its founder in it.
+# Floor: no release carries this card yet. Every tag below is a literal or a
+# prefix in CommunityTags (ui/screens/CommunitiesScreens.kt).
 client: "unreleased"
 
 steps:
-  - step_id: on_the_groups_page
-    title: The page carries the group and says what it is not
+  - step_id: on_the_roster
+    title: Neighbours › People carries the roster and says what it is not
+    requires:
+      screen: CommunityRoster
+    expect:
+      visible: [screen_community_roster, txt_community_limit_widened_reads, txt_community_group_book_unavailable, btn_community_roster_refresh]
+      absent: [community_roster_not_on_this_node]
+
+  - step_id: a_room_and_its_members
+    title: A founded room shows as a section with its members as rows
+    description: >-
+      Optional: needs a room at this tier (csd-102 founds one). `min: 1` over
+      the row class because the flow cannot know a key id.
+    optional_step: true
     requires:
       screen: CommunityRoster
     expect:
       state: populated
-      visible: [screen_community_roster, txt_community_group_book_unavailable, btn_community_roster_refresh, community_roster_list]
-      absent: [community_roster_empty, community_roster_error]
-
-  - step_id: its_members_are_rows
-    title: The group's members are its rows
-    description: "`min: 1` over the row class, because the flow cannot know a key id."
-    requires:
-      screen: CommunityRoster
-    expect:
       count: {of: "row_community_member_*", min: 1}
 
-  - step_id: the_group_itself_is_under_them
-    title: Its rule, your role and Leave stand under the members, and what leaving means above its button
-    requires:
-      screen: CommunityRoster
-    expect:
-      visible: [card_community_detail, txt_community_my_role, txt_layer_global_communities_leave_note, btn_community_leave]
-
-  - step_id: refresh_asks_again_and_stays
-    title: Refresh asks for the group again without leaving
+  - step_id: refresh_stays
+    title: Refresh re-reads the fold without leaving
     do:
       - click: btn_community_roster_refresh
-      - wait: community_roster_list
     expect:
       screen: CommunityRoster
-      visible: [screen_community_roster, community_roster_list]
+      visible: [screen_community_roster]
+
+  - step_id: no_rooms_is_not_an_error
+    title: A tier with no rooms is the empty sentence, not an error
+    optional_step: true
+    requires:
+      screen: CommunityRoster
+      visible: [community_roster_empty]
+    expect:
+      state: empty
+      absent: [community_roster_error, community_roster_not_on_this_node]
