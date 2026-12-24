@@ -56,7 +56,7 @@ class StartupFatalCauseTest {
         val err = assertIs<StartupError.Fatal>(vm.startupError.value)
         assertEquals("disk_space", err.code.code)
         assertEquals("CIRIS cannot start: only 22.2 MB free, 50 MB required", vm.errorMessage.value)
-        val text = err.localizedText()!!
+        val text = err.localizedText()
         assertEquals("mobile.startup_fatal_disk_space", text.key)
         assertEquals(mapOf("free" to "22.2", "required" to "50", "ciris" to "531.4"), text.params)
         assertEquals("mobile.startup_fatal_disk_space_hint", text.hintKey)
@@ -72,20 +72,22 @@ class StartupFatalCauseTest {
     }
 
     @Test
-    fun aFatalExitWithNoCodeShowsItsOwnText() {
+    fun aFatalExitWithNoCodeSaysThatItEndedAndKeepsItsOwnTextForTheLog() {
         val vm = vm()
         vm.onFatalLine("[FATAL_EXIT] CIRIS cannot start: something new")
-        val err = assertIs<StartupError.Raw>(vm.startupError.value)
-        assertNull(err.localizedText(), "no known cause: the raw text is the explanation")
+        val err = assertIs<StartupError.Ended>(vm.startupError.value)
+        assertEquals("mobile.startup_error_ended", err.localizedText().key, "its own text is English, and is not drawn")
         assertEquals("CIRIS cannot start: something new", err.detail)
+        assertEquals("CIRIS cannot start: something new", vm.errorMessage.value, "the report a person sends has it")
     }
 
     @Test
-    fun anUnknownCodeOrAMissingValueFallsBackToTheRawText() {
-        assertNull(StartupError.Fatal(FatalCode("quota_exceeded", mapOf("x" to "1")), "raw").localizedText())
-        assertNull(StartupError.Fatal(FatalCode("disk_space", mapOf("required_mb" to "50")), "raw").localizedText())
+    fun anUnknownCodeOrAMissingValueSaysThatItEnded() {
+        val ended = "mobile.startup_error_ended"
+        assertEquals(ended, StartupError.Fatal(FatalCode("quota_exceeded", mapOf("x" to "1")), "raw").localizedText().key)
+        assertEquals(ended, StartupError.Fatal(FatalCode("disk_space", mapOf("required_mb" to "50")), "raw").localizedText().key)
         val short = StartupError.Fatal(FatalCode("disk_space", mapOf("free_mb" to "1.0", "required_mb" to "50")), "raw")
-            .localizedText()!!
+            .localizedText()
         assertEquals("mobile.startup_fatal_disk_space_short", short.key)
     }
 
@@ -93,7 +95,7 @@ class StartupFatalCauseTest {
     fun theServicesTimeoutIsLocalizedNotEnglish() {
         val vm = vm()
         vm.onErrorDetected(StartupError.ServicesTimeout(0, 22))
-        val text = vm.startupError.value!!.localizedText()!!
+        val text = vm.startupError.value!!.localizedText()
         assertEquals("mobile.startup_services_timeout", text.key)
         assertEquals(mapOf("online" to "0", "total" to "22"), text.params)
         assertEquals("Timeout waiting for services (0/22 online)", vm.errorMessage.value, "the bundle keeps the English detail")

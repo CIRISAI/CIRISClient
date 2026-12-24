@@ -26,8 +26,11 @@ sealed class BrowserSignInResult {
     /** A held sign-in (CIRISServer#980): the node verified the person and created nothing. */
     data class Held(val held: ai.ciris.mobile.shared.models.HeldHandoff) : BrowserSignInResult()
 
-    /** The node said STOP — `reason_id` is a localisation key (e.g. `auth.oauth.no_local_identity`). */
-    data class Refused(val reasonId: String) : BrowserSignInResult()
+    /**
+     * The node said STOP — `reason_id` is a localisation key (e.g. `auth.oauth.no_local_identity`). [own] is what it
+     * said itself, for a reason this app has no sentence for.
+     */
+    data class Refused(val reasonId: String, val own: String? = null) : BrowserSignInResult()
 
     /** Nothing arrived in the whole budget: the tab was closed, or an old tab without the nonce was used. */
     data class TimedOut(val waitedSeconds: Int) : BrowserSignInResult()
@@ -120,7 +123,7 @@ suspend fun collectBrowserSignIn(
                 // sends, so the grace never applied (CIRISClient#284).
                 val unseen = answer.reasonId == FLOW_EXPIRED && answer.status != PARKED_FAILURE
                 when {
-                    !unseen || acknowledged -> return BrowserSignInResult.Refused(answer.reasonId ?: FLOW_EXPIRED)
+                    !unseen || acknowledged -> return BrowserSignInResult.Refused(answer.reasonId ?: FLOW_EXPIRED, answer.own)
                     attempts >= unseenGraceAttempts ->
                         return BrowserSignInResult.BrowserNeverArrived((attempts * intervalMs / 1000).toInt())
                 }
