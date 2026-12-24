@@ -17,7 +17,12 @@ d = Dev(leg, "d", base + 8, tp + 1, ver=verd, dial=dl); settle(d); reopen(d)
 def tapc(x, pat, wait=60): f = until(f"{x.name} {pat}", lambda: x.has(pat), wait, .4); x.tap(f[0].test_tag); return f[0].test_tag
 a.tap("destination_me"); a.tap("nav_me_devices"); time.sleep(4); a.tap("btn_approve_device_open"); code = until("the device code", lambda: next((e.text for e in a.d.tree() if (e.text or "").startswith("CIRIS-V")), None), 60, .5)
 d.tap("btn_setup_you_add_device"); time.sleep(2); d.d.input("input_add_device_name", "Second desktop"); d.d.input("input_add_device_contact", code, verify=False); d.tap("btn_add_device_send")
-tapc(a, r"btn_approve_device_(?!open|deny|close|copy|send|show)[^_].*", 120); time.sleep(1.5); tapc(a, r"btn_confirm_device_request_confirm", 15)
+ASK = r"btn_approve_device_(?!open|deny|close|copy|send|show)[^_].*"
+if not until("the request on the first device", lambda: a.has(ASK), 40, .4, soft=True):
+    # Seen once in four rounds on the tagged 0.7.8: the code's dial opened a link, the request was handed over and never left. A person waits for the app's word and sends again.
+    d.say("the request has not reached the first device after 40s"); again = until("the new device's word on it", lambda: d.has(r"btn_add_device_send|btn_add_device_new_request"), 150, .5, soft=True)
+    d.still("early-request-lost"); d.say(f"the new device says: {[(e.test_tag, e.text) for e in d.has('(text|txt)_add_(this_)?device_(status|failure|refusal).*')]}"); d.tap(again[0].test_tag)
+tapc(a, ASK, 120); time.sleep(1.5); tapc(a, r"btn_confirm_device_request_confirm", 15)
 def freeze(on):
     """The first device, app and node: the app would start a node that stands still again."""
     for q in ((a._pid("app"), a.listen_pid()) if on else (a.listen_pid(), a._pid("app"))): q and os.kill(q, signal.SIGSTOP if on else signal.SIGCONT)
@@ -27,7 +32,9 @@ if HOLD:
 for tag in ("step_setup_you__next.you", "step_setup_secure__next.secure", "step_setup_private__next.private", "step_setup_review__next.review"): until(tag, lambda: d.has(re.escape(tag)), 90, .2); time.sleep(1.5); d.tap(tag)
 SHELL = "destination_chats|btn_direct_connect_not_now"
 if not until("the shell on the new device", lambda: d.has(SHELL), 15, .2, soft=True) and d.has(r"row_setup_apply__act\..*"):
-    d.still("early-setup-item"); d.say(f"a setup item failed: {[e.test_tag for e in d.has('row_setup_apply__act.*')]}; pressing Open"); d.tap("step_setup_review__next.review")
+    failed = [e.test_tag for e in d.has(r"row_setup_apply__act\..*")]; d.still("early-setup-item"); d.say(f"a setup item failed: {failed}; pressing Try again, then Open")
+    d.tap(failed[0]); time.sleep(6); d.say(f"after Try again still failed: {[e.test_tag for e in d.has('row_setup_apply__act.*')] or 'no'}")
+    if not d.has(SHELL): d.tap("step_setup_review__next.review")
 if not until("the shell on the new device", lambda: d.has(SHELL), 100, .2, soft=True): d.still("early-no-shell"); print(d.d.screen(), d.text()[:3000]); raise SystemExit(1)
 t0 = time.monotonic()
 def past_router():
@@ -52,13 +59,17 @@ PATS = r"(chat_|btn_chat|txt_chat|state_chat|sheet_|input_chat|btn_.*confirm).*"
 if HOLD: watch([d], 60, "early-held", every=.5, pats=PATS); d.still("early-held-end")
 if "sheet" in sys.argv:
     SHEET = "sheet_community_chats_start"; end = time.monotonic() + 200
-    while not d.has(SHEET) and time.monotonic() < end: d.tap(contact_there()[0].test_tag); until("the sheet", lambda: d.has(SHEET), 12, .5, soft=True)
+    # The chat may have come before the sheet had a reason to open: then its page stands where the contact was.
+    while not d.has(SHEET) and (there := contact_there()) and time.monotonic() < end: d.tap(there[0].test_tag); until("the sheet", lambda: d.has(SHEET), 12, .5, soft=True)
     d.say(f"the start sheet: {[e.text for e in d.has('(sheet|txt)_community_chats_start.*')]}"); d.still("early-sheet")
-    if not d.has(SHEET): freeze(False); raise SystemExit("no sheet")
+    if not d.has(SHEET) and not d.has("chat_msg_.*"): freeze(False); raise SystemExit("neither the sheet nor the chat")
 if HOLD: freeze(False); d.say("the first device answers again")
 LINE = r"txt_contacts_look\..*"
 back = time.monotonic(); watch([d], 300, "early", stop=lambda: d.has("chat_msg_.*") or not (d.has(LINE) or d.has("sheet_community_chats_start")), every=.5, pats=PATS[:-3] + "|txt_contacts_look.*).*"); d.say(f"the line on the row: {[e.text for e in d.has(LINE)] or 'gone'} {time.monotonic()-back:.0f}s after the first device was back")
-if not d.has("chat_msg_.*"): time.sleep(8); d.still("early-line-gone"); d.tap(until("the contact again", contact, 30)[0].test_tag); d.say("nothing opened by itself; tapped a second time")
+if not d.has("chat_msg_.*"):
+    # The chat may open a moment after its line is gone: then there is no contact to tap any more.
+    time.sleep(8); d.still("early-line-gone"); again = until("the chat, or the contact again", lambda: d.has("chat_msg_.*") or contact(), 30)
+    if again[0].test_tag.startswith("btn_"): d.tap(again[0].test_tag); d.say("nothing opened by itself; tapped a second time")
 old = until("the old messages", lambda: sum(f"before the device {i}" in d.text() for i in range(3)) == 3, 60, 1, soft=True); d.say(f"the old chat is open with its messages: {bool(old)} after {time.monotonic()-t0:.0f}s"); d.still("early-end")
 time.sleep(5); after = {x.name: reads(x, "early-after") for x in (a, c)}
 for x in (a, c): x.say(f"chats {members(x)}; invitations {len((after[x.name]['/v1/self/invites'][1] or {}).get('invites', []))}")
