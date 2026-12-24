@@ -150,7 +150,8 @@
        "enabled": "apply != pending",
        "per": null,
        "tags": {
-        "root": "btn_transport_apply"
+        "root": "btn_transport_apply",
+        "reason": "btn_transport_apply__reason"
        }
       }
      ]

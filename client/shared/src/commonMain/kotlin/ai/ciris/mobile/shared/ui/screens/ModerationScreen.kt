@@ -753,8 +753,9 @@ private fun EnforcementLadderCard(
                     modifier = Modifier.testable("txt_moderation_commit_error", noAnswer),
                 )
             }
+            val heldRowsLine = "state_moderation_held_rows_line__" + ladderHeldRowsState(state.heldRows)
             Column(Modifier.fillMaxWidth().testable("state_moderation_held_rows_line", ladderHeldRowsState(state.heldRows))) {
-                HeldRowsLine(state.heldRows, tag = "state_moderation_held_rows_line__${ladderHeldRowsState(state.heldRows)}")
+                HeldRowsLine(state.heldRows, tag = heldRowsLine)
             }
             state.commitRefusal?.let {
                 Spacer(Modifier.height(10.dp))

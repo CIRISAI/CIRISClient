@@ -236,7 +236,7 @@ acts:
   # Fetch: a read, so one step and no sheet. Disabled until the digest is 64 hex characters, and while a fetch is out;
   # the line under it says which (`reason:` for the first, blank included; network.content.fetch.waiting for the second,
   # since an act holds one key here).
-  - {id: fetch, present: "step = fetch", enabled: "content_id != blank and content != pending", reason: network.content.fetch.invalid_id, effect: [{ask: content}], was: btn_content_fetch}
+  - {id: fetch, present: "step = fetch", enabled: "content_id != blank and content != pending", reason: network.content.fetch.invalid_id, effect: [{ask: content}], slots: [reason], was: {root: btn_content_fetch, reason: btn_content_fetch__reason}}
 ```
 
 **Reading the blocks.** Nothing on this screen writes and nothing is confirmed:

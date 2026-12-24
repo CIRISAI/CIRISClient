@@ -290,7 +290,10 @@ acts:
     effect:
       - {set: {banner: false}}
       - {issue: switch, on_ok: [{set: {active: true}}], on_fail: [{set: {banner: true}}]}
-    was: "btn_graph_node_switch_${p.id}"
+    # One switch at a time: while one is out every other is off and says so (mobile.state_loading). A write that is out is
+    # no state of its own here.
+    slots: [reason]
+    was: {root: "btn_graph_node_switch_${p.id}", reason: "btn_graph_node_switch_${p}__reason"}
   - {id: graph_remove, per: node, present: "view = graph and selected", effect: [{set: {removed: true, selected: false}}], was: "btn_graph_node_remove_${p.id}"}
   # ── The list ──
   - {id: rename, per: node, present: "view = list and row_drawn and not editing", effect: [{set: {editing: true}}], was: "btn_node_edit_${profile.id}"}
@@ -302,7 +305,8 @@ acts:
     effect:
       - {set: {banner: false}}
       - {issue: switch, on_ok: [{set: {active: true}}], on_fail: [{set: {banner: true}}]}
-    was: "btn_node_switch_${profile.id}"
+    slots: [reason]
+    was: {root: "btn_node_switch_${profile.id}", reason: "btn_node_switch_${profile}__reason"}
   - {id: remove, per: node, present: "view = list and row_drawn and not editing", effect: [{set: {removed: true}}], was: "btn_node_remove_${profile.id}"}
   - {id: banner_close, present: banner, effect: [{set: {banner: false}}]}
   - {id: notice_close, present: notice, effect: [{set: {notice: false}}]}
@@ -312,9 +316,9 @@ acts:
   - {id: add_by_url, present: "view = list", effect: [{toggle: url_open}, {set: {code_open: false}}], was: btn_add_node_by_url}
   # While a pin is out, the pin block's loading stands where Connect & pin was, so the one reason the act carries is
   # the blank code's, and it is true whenever it is drawn.
-  - {id: connect, present: "view = list and code_open and pin != pending", enabled: "code != blank", reason: mobile.common_required, effect: [{ask: pin}], was: btn_add_node_code_connect}
+  - {id: connect, present: "view = list and code_open and pin != pending", enabled: "code != blank", reason: mobile.common_required, effect: [{ask: pin}], slots: [reason], was: {root: btn_add_node_code_connect, reason: btn_add_node_code_connect__reason}}
   # Adds the node to this session's list (saveProfile): no node is asked.
-  - {id: url_save, present: "view = list and url_open", enabled: "url != blank", reason: mobile.common_required, effect: [{set: {url: blank, url_open: false}}], was: btn_add_node_url_save}
+  - {id: url_save, present: "view = list and url_open", enabled: "url != blank", reason: mobile.common_required, effect: [{set: {url: blank, url_open: false}}], slots: [reason], was: {root: btn_add_node_url_save, reason: btn_add_node_url_save__reason}}
   # Each leaves for another card's screen: Verify (CSD-087), Claim (CSD-085), Add a federation ID (CSD-086), which
   # is offered only when the node answered that it has no owner key (`ownerHasFedId == false`).
   - {id: verify, present: "view = list", effect: [{leave: true}], was: btn_manage_nodes_verify}

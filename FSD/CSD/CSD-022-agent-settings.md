@@ -335,7 +335,7 @@ acts:
   - {id: read_place, present: "mode = agent and place = idle", effect: [{ask: place}]}
   - {id: read_setup, present: "mode = node and setup = idle", effect: [{ask: setup}]}
   # Refresh reads the AI configuration again (SettingsViewModel.refresh), and nothing else; off while that read is out.
-  - {id: refresh, present: "mode = agent", enabled: "config != pending", reason: mobile.state_loading, effect: [{ask: config}], was: btn_refresh}
+  - {id: refresh, present: "mode = agent", enabled: "config != pending", reason: mobile.state_loading, effect: [{ask: config}], slots: [reason], was: {root: btn_refresh, reason: btn_refresh__reason}}
   # A failed read of the mode or of where you are is offered again, under its error.
   - {id: mode_retry, present: "mode = agent and agent_mode = failed", effect: [{ask: agent_mode}]}
   - {id: place_retry, present: "mode = agent and place = failed", effect: [{ask: place}]}
@@ -355,7 +355,8 @@ acts:
         on_ok: [{set: {mode_result: restart}}, {ask: agent_mode}]
         on_refused: [{set: {mode_result: declined}}, {ask: agent_mode}]
         on_fail: [{set: {mode_result: unknown}}, {ask: agent_mode}]
-    was: btn_mode_client
+    slots: [reason]
+    was: {root: btn_mode_client, reason: btn_mode_client__reason}
   - id: to_proxy
     present: "mode_read and agent_mode.current != proxy"
     effect:
@@ -364,7 +365,8 @@ acts:
         on_ok: [{set: {mode_result: restart}}, {ask: agent_mode}]
         on_refused: [{set: {mode_result: declined}}, {ask: agent_mode}]
         on_fail: [{set: {mode_result: unknown}}, {ask: agent_mode}]
-    was: btn_mode_proxy
+    slots: [reason]
+    was: {root: btn_mode_proxy, reason: btn_mode_proxy__reason}
   # Server needs the free space the read's answer names (server_minimum_disk_bytes) where the assistant keeps its
   # data, and the answer says whether it is there (server_eligible); below it the button is off, with the free and
   # the needed space drawn (network.mode_card.server_disk_gate), from the read's answer. The English value of that
@@ -380,7 +382,8 @@ acts:
         on_ok: [{set: {mode_result: restart}}, {ask: agent_mode}]
         on_refused: [{set: {mode_result: declined}}, {ask: agent_mode}]
         on_fail: [{set: {mode_result: unknown}}, {ask: agent_mode}]
-    was: {root: btn_mode_server, reason: tooltip_mode_disk_gate}
+    was: {root: btn_mode_server, reason: [tooltip_mode_disk_gate, btn_mode_server__reason]}
+    was_why: "two lines can say why it is off: too little free space, or a switch that is out"
   # Language: the field opens the menu of the bundles the app shipped with; a pick sets the app's language on this device.
   - {id: language, effect: [{toggle: language_open}], was: dropdown_language}
   - {id: pick_language, prefix: mi, per: language, present: language_open, effect: [{set: {language_open: false}}], was: "language_${language.code}"}

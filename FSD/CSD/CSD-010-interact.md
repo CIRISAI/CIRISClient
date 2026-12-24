@@ -406,7 +406,8 @@ acts:
         on_ok: [{set: {input: blank, attached: false, shed: none, added: true}}]
         on_refused: [{set: {shed: gave_up}}]
         on_fail: [{set: {send_failed: true, added: true}}, {ask: history}]
-    was: btn_send
+    slots: [reason]
+    was: {root: btn_send, reason: btn_send__reason}
   - id: shed_retry
     present: "shed = gave_up"
     shows: [attached]
@@ -417,7 +418,7 @@ acts:
         on_fail: [{set: {send_failed: true, added: true}}, {ask: history}]
     was: chat_shed_retry
   - {id: shed_dismiss, present: "shed = gave_up", effect: [{set: {shed: none}}], was: chat_shed_dismiss}
-  - {id: attach, effect: [{set: {attached: true}}], was: btn_attach}
+  - {id: attach, slots: [reason], effect: [{set: {attached: true}}], was: {root: btn_attach, reason: btn_attach__reason}}
   - {id: attach_refused_large, effect: [{set: {pick_refusal: too_large}}]}
   - {id: attach_refused_type, effect: [{set: {pick_refusal: unsupported_type}}]}
   - {id: attach_refused_count, effect: [{set: {pick_refusal: too_many}}]}

@@ -5981,7 +5981,11 @@
    "outcome": "ok",
    "confirm_before": false,
    "view_tags": [
-    "card_network_ops_federation_id_card"
+    "btn_network_ops_copy_federation_id",
+    "card_network_ops_federation_id_card",
+    "chip_network_ops_federation_key_use.<use>",
+    "txt_network_ops_federation_key",
+    "txt_network_ops_federation_key_id"
    ]
   },
   {
@@ -6042,7 +6046,11 @@
    "outcome": "held",
    "confirm_before": false,
    "view_tags": [
-    "card_network_ops_federation_id_card"
+    "btn_network_ops_copy_federation_id",
+    "card_network_ops_federation_id_card",
+    "chip_network_ops_federation_key_use.<use>",
+    "txt_network_ops_federation_key",
+    "txt_network_ops_federation_key_id"
    ]
   },
   {
@@ -6053,7 +6061,8 @@
    "outcome": "initializing",
    "confirm_before": false,
    "view_tags": [
-    "card_network_ops_federation_id_card"
+    "card_network_ops_federation_id_card",
+    "txt_network_ops_federation_key"
    ]
   },
   {
