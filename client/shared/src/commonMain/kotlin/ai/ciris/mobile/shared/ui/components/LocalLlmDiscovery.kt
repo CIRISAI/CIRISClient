@@ -3,9 +3,7 @@ package ai.ciris.mobile.shared.ui.components
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.platform.LocalInferenceCapability
 import ai.ciris.mobile.shared.platform.PlatformLogger
-import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.viewmodels.DiscoveredLlmServer
 import ai.ciris.mobile.shared.viewmodels.StartLocalServerResult
 import ai.ciris.mobile.shared.viewmodels.onDeviceNotYet
@@ -272,7 +270,6 @@ fun LocalLlmServerDiscovery(
                 state.pendingAddServer = null
                 state.selectedModelForAdd = null
             },
-            modifier = Modifier.testable("card_llm_settings_server_picker"),
             title = { Text("Select Model") },
             text = {
                 Column {
@@ -322,12 +319,6 @@ fun LocalLlmServerDiscovery(
                         state.pendingAddServer = null
                         state.selectedModelForAdd = null
                     },
-                    modifier = Modifier.testableWithHandler("btn_llm_settings_picker_add", enabled = state.selectedModelForAdd != null) {
-                        onAddAsProvider?.invoke(server, state.selectedModelForAdd)
-                        state.showModelSelectionDialog = false
-                        state.pendingAddServer = null
-                        state.selectedModelForAdd = null
-                    },
                     enabled = state.selectedModelForAdd != null,
                     colors = ButtonDefaults.buttonColors(containerColor = primaryColor)
                 ) {
@@ -339,10 +330,6 @@ fun LocalLlmServerDiscovery(
                     state.showModelSelectionDialog = false
                     state.pendingAddServer = null
                     state.selectedModelForAdd = null
-                }, modifier = Modifier.testableWithHandler("btn_llm_settings_picker_cancel") {
-                    state.showModelSelectionDialog = false
-                    state.pendingAddServer = null
-                    state.selectedModelForAdd = null
                 }) {
                     Text("Cancel")
                 }
@@ -351,7 +338,7 @@ fun LocalLlmServerDiscovery(
     }
 
     Column(
-        modifier = modifier.testable("state_llm_settings_discovery_state", discoveryStateName(state)),
+        modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Explanation text - only show if no servers discovered yet
@@ -371,7 +358,7 @@ fun LocalLlmServerDiscovery(
             enabled = !state.isDiscovering && !state.isStartingServer,
             modifier = Modifier
                 .fillMaxWidth()
-                .testableClickable("btn_discover_servers", enabled = !state.isDiscovering && !state.isStartingServer) { discoverServers() },
+                .testableClickable("btn_discover_servers") { discoverServers() },
             colors = ButtonDefaults.outlinedButtonColors(
                 contentColor = primaryColor
             )
@@ -425,8 +412,7 @@ fun LocalLlmServerDiscovery(
                         .testableClickable("server_${server.id}") {
                             state.selectedServer = server
                             onServerSelected(server)
-                        }
-                        .testable("row_llm_settings_server.${server.id}", server.label),
+                        },
                     colors = CardDefaults.cardColors(
                         containerColor = if (isSelected) primaryColor.copy(alpha = 0.15f) else surfaceColor
                     ),
@@ -647,15 +633,4 @@ fun LocalLlmServerDiscovery(
             }
         }
     }
-}
-
-/**
- * What the search's own tag says: how it stands, by CSD-021's names. This state holder can't tell a search that found
- * nothing from no search yet, so both are `empty` (CSD-021's gap `discovery-none-before-search`).
- */
-private fun discoveryStateName(state: LocalLlmDiscoveryState): String = when {
-    state.isDiscovering -> "loading"
-    state.errorMessage != null -> "error"
-    state.discoveredServers.isEmpty() -> "empty"
-    else -> "populated"
 }

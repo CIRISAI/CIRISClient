@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.ui.primitives
 
-import ai.ciris.mobile.shared.platform.testableWithHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -35,8 +34,6 @@ fun RoomPanel(
     onDismiss: () -> Unit,
     height: Dp = 560.dp,
     modifier: Modifier = Modifier,
-    /** The tag of the dimmed area, whose tap closes the panel. */
-    tag: String? = null,
     content: @Composable () -> Unit,
 ) {
     Popup(
@@ -51,7 +48,6 @@ fun RoomPanel(
                 Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
-                    .then(if (tag == null) Modifier else Modifier.testableWithHandler(tag) { onDismiss() })
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
             )
             Surface(

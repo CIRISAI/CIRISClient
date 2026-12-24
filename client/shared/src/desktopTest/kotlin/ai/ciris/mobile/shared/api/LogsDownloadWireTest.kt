@@ -61,17 +61,6 @@ class LogsDownloadWireTest {
         assertEquals(LogsDownload.Failed(502, null), CIRISApiClient(agent(502, "<html>Bad Gateway</html>".toByteArray(), seen = seen), "t").downloadLogsZip())
     }
 
-    // The same two answers as a 0.7.7 node words them (CIRISServer#1055, src/proxy.rs agent_not_answering and
-    // agent_answer_not_passed): one is a silent agent, the other keeps its id so the app can say it in the reader's language.
-    @Test fun a_0_7_7_nodes_502_is_read_by_its_id() = runBlocking {
-        val seen = CopyOnWriteArrayList<String>()
-        val silent = """{"error":"The AI assistant on this device isn't answering right now.","reason_id":"proxy.agent_not_answering"}"""
-        assertEquals(LogsDownload.AgentNotAnswering, CIRISApiClient(agent(502, silent.toByteArray(), seen = seen), "t").downloadLogsZip())
-        val words = "The AI assistant answered, but this device couldn't pass the answer on."
-        val notPassed = """{"error":"$words","reason_id":"proxy.agent_answer_not_passed"}"""
-        assertEquals(LogsDownload.Failed(502, words, "proxy.agent_answer_not_passed"), CIRISApiClient(agent(502, notPassed.toByteArray(), seen = seen), "t").downloadLogsZip())
-    }
-
     // A 0.6 node's own logs have their own route, which does not pass through the agent.
     @Test fun a_0_6_nodes_own_logs_are_read_at_the_node_route_with_the_owners_session() = runBlocking {
         val seen = CopyOnWriteArrayList<String>()

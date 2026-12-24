@@ -177,28 +177,6 @@ class CommunitiesViewModelTest {
         } finally { node.stop(0) }
     }
 
-    /** One outcome is said at a time: a "Done" beside the refusal of the next act told two stories (CSD-102 `result`). */
-    @Test
-    fun the_last_acts_done_goes_as_the_next_one_starts() {
-        val (node, _) = serving(mapOf(
-            "GET /v1/communities" to (200 to """{"communities":[$room],"total":1}"""),
-            "GET /v1/communities/chat:room:v1:abc" to (200 to room),
-            "POST /v1/communities" to (200 to room),
-            "POST /v1/communities/chat:room:v1:abc/leave" to (403 to """{"error":"no","reason_id":"community.not_a_member"}"""),
-        ))
-        try {
-            runBlocking {
-                val vm = CommunitiesViewModel(CIRISApiClient(node.url()), "community") { node.url() }.also { made += it }
-                vm.create("Allotment", listOf("k-ann"), null)
-                awaitThat("the group is made") { !vm.busy.value && (vm.applied.value != null || vm.refusal.value != null) }
-                assertEquals("create", vm.applied.value)
-                vm.leave("chat:room:v1:abc")
-                awaitThat("the leave is answered") { !vm.busy.value && vm.refusal.value != null }
-                assertNull(vm.applied.value, "the group's \"Done\" stood beside the refusal")
-            }
-        } finally { node.stop(0) }
-    }
-
     @Test
     fun a_withdraw_or_invite_with_no_answer_reads_the_invitations_again() {
         val (node, log) = serving(mapOf(

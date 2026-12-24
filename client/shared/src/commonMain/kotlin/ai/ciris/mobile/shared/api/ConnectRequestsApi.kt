@@ -2,7 +2,7 @@ package ai.ciris.mobile.shared.api
 
 import ai.ciris.mobile.shared.models.federation.ConnectRequest
 
-/** The requests a node keeps (`contacts:connect-request`; from CIRISServer 0.7.7). Refusals throw [NodeRefusal]. */
+/** The requests a node keeps (`contacts:connect-request`; 0.7.7: pending, CIRISServer). Refusals throw [NodeRefusal]. */
 interface ConnectRequestsApi {
     /** `GET {nodeUrl}/v1/contacts/connect-requests`. */
     suspend fun list(nodeUrl: String): List<ConnectRequest>

@@ -201,51 +201,43 @@ Tests: `SetupPreviousNameTest`, `NameBeforeLineTest`.
 - id: joined-id-age-row-not-read
   card: 'a device joined to a CIRIS ID is covered by that ID''s age row (the row is about the person): where the row places them in a minor band, this device''s node is not bound to them, and the wizard says so'
   code: 'the add-a-device path asks no age and reads none: the band of the joined ID is not read before or after the join, and nothing is drawn for it'
-  issue: 'CIRISClient#684'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_until: 'joinedAgeBand'
 - id: held-signin-lapse
   card: 'the model holds no clock: a held sign-in stays held until Apply'
   code: 'Apply does not start on a held sign-in with under five minutes of its thirty left (the node forgets it then); it returns to step 1, lets the sign-in go and says "sign in again" (`HOLD_APPLY_MARGIN_MS`)'
-  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
   open_while: 'HOLD_APPLY_MARGIN_MS'
 - id: provider-name-prefill
   card: 'a provider sign-in fills the name from the provider''s display name, which the model cannot write (a text is blank or filled), so the model asks the person to type it'
   code: 'holdProviderSignIn prefills the name from the display name when the person has not edited it'
-  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
   open_while: 'fun holdProviderSignIn'
 - id: name-from-before-start-over
   card: 'after a Start over the name is filled in and a line under it says what the name means for the CIRIS ID; the model has no setup before this one, so its name starts blank and it asks the person to type it'
   code: 'loadPreviousName fills the name and YouStep draws previousNameLine under it'
-  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/YouStep.kt
   open_while: 's\.previousNameLine'
 - id: named-provider-rows-not-modelled
   card: 'a provider with a key is "Another provider" (`other_provider`, the agent''s `other`): its key, then its address, then its model; the named rows are not answers the model follows. Measured (CIRISClient#615): 2,688,240 states with `openai` as the provider with a key; 6,558,600 with `openai` kept beside a modelled "Another provider"; 3,498,000 with "Another provider" alone and its three fields drawn at once; 2,598,000 as modelled here; over the bound of 3,000,000'
   code: 'the provider question draws four named rows beside "Another provider" (OpenAI, Anthropic, Google AI, OpenRouter, `topProviders`), each its own provider id with a key and a model and no address, and their check goes to the provider''s own address'
-  issue: 'CIRISClient#615'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/AgentStep.kt
   open_while: '"openai", "anthropic", "google", "openrouter"'
 - id: on-device-test-sends-nothing
   card: 'Test asks the agent to check the provider (`test`, POST /v1/setup/validate-llm) for every provider that can be tested, the model on this device included, and the answer may be a failure'
   code: 'for the model on this device the app answers the test itself: no request is sent and the line always reads that it works (`validateLlmConfiguration`: there is no remote endpoint to check)'
-  issue: 'CIRISClient#724'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
   open_while: 'no remote endpoint to validate'
 # The two below moved here from CSD-148 (retired) with the privacy step.
 - id: phone-networks-not-drawn
   card: 'on a phone, Wi-Fi and mobile data are separate choices under "Hide when I''m active", and "Always hide" is one setting for both'
   code: 'nothing draws a network control; the build sends one position for both networks'
-  issue: 'CIRISClient#698'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/PrivateStep.kt
   open_until: 'PrivacyNetworkChoice'
   blocked_on: 'CIRISEdge#942'
 - id: phone-device-state-not-reported
   card: 'a phone reports its network and charging state to the node before the table is read (`shaping_set_device_state`), so the node''s class and the Wi-Fi-while-charging help line are right, and the person may override with the cost stated'
   code: 'the client never calls shaping_set_device_state; a phone is reported phone_wifi whatever the network, and the override is not drawn'
-  issue: 'CIRISClient#698'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_until: 'shaping_set_device_state'
   blocked_on: 'CIRISEdge#942'

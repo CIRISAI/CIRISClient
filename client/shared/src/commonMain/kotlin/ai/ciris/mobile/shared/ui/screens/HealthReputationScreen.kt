@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.ui.theme.CirisTheme
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -26,8 +27,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
-import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.ui.nav.NavSurface
 import ai.ciris.mobile.shared.ui.screens.graph.CellVizState
 import ai.ciris.mobile.shared.ui.theme.CIRISColors
@@ -123,9 +122,10 @@ fun HealthReputationScreen(
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .testableClickable("btn_capacity_full_spec") {
+                    .clickable {
                         uriHandler.openUri("https://ciris.ai/ciris-scoring/")
                     }
+                    .testable("btn_capacity_full_spec")
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -166,7 +166,6 @@ private fun CategoryPill(category: String) {
     }
     Box(
         modifier = Modifier
-            .testableResting(tag = "chip_health_reputation_category", text = label)
             .clip(RoundedCornerShape(50))
             .background(bg)
             .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -215,7 +214,6 @@ private fun CompositeScoreHero(state: CellVizState) {
                         fontSize = 36.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
-                        modifier = Modifier.testable("stat_health_reputation_composite", if (state.isPreFetch) "—" else fmt(state.compositeScore)),
                     )
                     if (!state.isPreFetch && hasLocal) {
                         Spacer(Modifier.height(2.dp))
@@ -228,14 +226,12 @@ private fun CompositeScoreHero(state: CellVizState) {
                             color = CIRISColors.TextSecondary,
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
-                            modifier = Modifier.testable("stat_health_reputation_local", fmt(state.localScore!!)),
                         )
                     }
                 }
                 Surface(
                     color = CIRISColors.SignetTeal.copy(alpha = 0.18f),
                     shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.testableResting(tag = "chip_health_reputation_provenance", text = if (hasLocal) "LOCAL + FLEET" else "FLEET ONLY"),
                 ) {
                     Text(
                         text = if (hasLocal) "LOCAL + FLEET" else "FLEET ONLY",
@@ -372,13 +368,6 @@ private fun CapacityMaturityNote(state: CellVizState) {
     }
 }
 
-/** Which state the one capacity read is in (CSD-004). Until an answer or a failure this holds nothing that says whether it was asked. */
-private fun readingState(state: CellVizState): String = when {
-    state.isPreFetch -> "loading"
-    state.federationDataPresent -> "populated"
-    else -> "error"
-}
-
 @Composable
 private fun FederationAttestationsSection(state: CellVizState) {
     Column(
@@ -388,8 +377,7 @@ private fun FederationAttestationsSection(state: CellVizState) {
             .background(CIRISColors.BackgroundDarker.copy(alpha = 0.5f))
             .border(1.dp, CirisTheme.tokens.hairline, RoundedCornerShape(10.dp))
             .padding(14.dp)
-            .testable("card_federation_capacity_attestations")
-            .testable("state_health_reputation_reading", readingState(state)),
+            .testable("card_federation_capacity_attestations"),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

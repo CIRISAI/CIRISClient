@@ -3,7 +3,6 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -67,7 +66,6 @@ fun ConsentScreen(
     var showStreamConfirmDialog by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
-        modifier = Modifier.testable("state_consent_record", recordState(consentData, isLoading)),
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.screen_consent_management")) },
@@ -93,7 +91,16 @@ fun ConsentScreen(
                     }
                 },
                 actions = {
-                    RefreshAction("btn_consent_refresh", reading = isLoading, onRefresh = onRefresh)
+                    IconButton(
+                        onClick = onRefresh,
+                        enabled = !isLoading,
+                        modifier = Modifier.testableClickable("btn_consent_refresh") { onRefresh() }
+                    ) {
+                        Icon(
+                            imageVector = CIRISIcons.refresh,
+                            contentDescription = localizedString("mobile.common_refresh")
+                        )
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -132,7 +139,6 @@ fun ConsentScreen(
                         ReadFailureBlock(
                             failure = failure,
                             tagPrefix = "consent",
-                            refusedTag = "state_consent_record__refused",
                             notOnThisNode = localizedString("mobile.consent_not_on_this_node"),
                         )
                     }
@@ -161,7 +167,7 @@ fun ConsentScreen(
                 // Partnership pending notice
                 if (consentData.partnershipPending) {
                     item {
-                        PartnershipPendingBanner(Modifier.testable("txt_consent_pending", localizedString("consent_pending_title")))
+                        PartnershipPendingBanner()
                     }
                 }
 
@@ -189,15 +195,14 @@ fun ConsentScreen(
                             } else {
                                 showStreamConfirmDialog = stream.id
                             }
-                        },
-                        modifier = Modifier.testable("row_consent_stream.${stream.id}", stream.name),
+                        }
                     )
                 }
 
                 // Impact dashboard (for partnered/anonymous users)
                 if (consentData.currentStream in listOf("partnered", "anonymous") && consentData.impactData != null) {
                     item {
-                        ImpactDashboardCard(impact = consentData.impactData, modifier = Modifier.testable("card_consent_impact"))
+                        ImpactDashboardCard(impact = consentData.impactData)
                     }
                 }
 
@@ -290,18 +295,6 @@ fun ConsentScreen(
             tagPrefix = "stream",
         )
     }
-}
-
-/**
- * The consent record's state, as CSD-054 names it. The screen is told one flag for a read, a stream change and a
- * request, so each is `loading`. An answer always lists the streams: none means nothing has answered yet.
- */
-private fun recordState(data: ConsentScreenData, isLoading: Boolean): String = when {
-    isLoading -> "loading"
-    data.readFailure != null -> data.readFailure.stateWord()
-    data.hasConsent -> "populated"
-    data.availableStreams.isEmpty() -> "idle"
-    else -> "empty"
 }
 
 @Composable
@@ -543,7 +536,7 @@ private fun StreamCard(
                 enabled = !isActive,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testableClickable("btn_stream_${stream.id}", enabled = !isActive) { onSelect() },
+                    .testableClickable("btn_stream_${stream.id}") { onSelect() },
                 colors = if (isActive) {
                     ButtonDefaults.buttonColors(
                         containerColor = Color.Gray,
@@ -596,26 +589,22 @@ private fun ImpactDashboardCard(
                 ImpactMetric(
                     value = impact.totalInteractions.toString(),
                     label = interactionsLabel,
-                    color = MaterialTheme.colorScheme.primary,
-                    tag = "stat_consent_interactions"
+                    color = MaterialTheme.colorScheme.primary
                 )
                 ImpactMetric(
                     value = impact.patternsContributed.toString(),
                     label = patternsLabel,
-                    color = SemanticColors.Default.success,
-                    tag = "stat_consent_patterns"
+                    color = SemanticColors.Default.success
                 )
                 ImpactMetric(
                     value = impact.usersHelped.toString(),
                     label = usersHelpedLabel,
-                    color = SemanticColors.Default.info,
-                    tag = "stat_consent_helped"
+                    color = SemanticColors.Default.info
                 )
                 ImpactMetric(
                     value = "${((impact.impactScore * 10).toInt() / 10.0)}",
                     label = scoreLabel,
-                    color = SemanticColors.Default.accentSecondary,
-                    tag = "stat_consent_score"
+                    color = SemanticColors.Default.accentSecondary
                 )
             }
         }
@@ -627,11 +616,10 @@ private fun ImpactMetric(
     value: String,
     label: String,
     color: Color,
-    tag: String,
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.testable(tag, value),
+        modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
@@ -661,17 +649,15 @@ private fun AuditTrailCard(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             entries.forEach { entry ->
-                val change = "${entry.previousStream} -> ${entry.newStream}"
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testable("row_consent_audit.${entry.entryId}", change)
                         .padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = change,
+                            text = "${entry.previousStream} -> ${entry.newStream}",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium
                         )

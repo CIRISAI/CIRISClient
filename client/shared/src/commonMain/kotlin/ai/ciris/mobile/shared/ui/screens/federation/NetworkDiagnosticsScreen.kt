@@ -7,7 +7,6 @@ import ai.ciris.mobile.shared.models.federation.FederationChannel
 import ai.ciris.mobile.shared.models.federation.FederationEventEnvelope
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.theme.CIRISColors
 import ai.ciris.mobile.shared.viewmodels.federation.NetworkDiagnosticsViewModel
 import androidx.compose.foundation.background
@@ -267,7 +266,6 @@ private fun DiagnosticsSearchBox(
     query: String,
     onQueryChange: (String) -> Unit,
 ) {
-    rememberTextInputDriver("input_diagnostics_search", query, onValueChange = onQueryChange)
     Box(
         modifier = Modifier
             .fillMaxWidth()

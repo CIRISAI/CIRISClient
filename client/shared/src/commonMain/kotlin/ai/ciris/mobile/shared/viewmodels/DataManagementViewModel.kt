@@ -48,7 +48,7 @@ fun accordOfferOf(
 ): AccordOffer = when {
     settings != null -> AccordOffer.Loaded
     failure is ai.ciris.mobile.shared.ui.screens.ReadFailure.NotOnThisNode -> AccordOffer.EnableAdapter
-    failure != null -> AccordOffer.Failure(failure)
+    failure is ai.ciris.mobile.shared.ui.screens.ReadFailure.Failed -> AccordOffer.Failure(failure)
     else -> AccordOffer.Unread
 }
 

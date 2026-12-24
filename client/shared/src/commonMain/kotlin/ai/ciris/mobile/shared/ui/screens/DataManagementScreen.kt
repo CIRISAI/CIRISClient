@@ -185,10 +185,6 @@ fun DataManagementScreen(
     }
 
     Scaffold(
-        modifier = Modifier.testable(
-            "state_data_page",
-            pageState(isLoading, errorMessage != null, accordSettings != null, accordFailure),
-        ),
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.nav_data_management")) },
@@ -345,16 +341,6 @@ fun DataManagementScreen(
 }
 
 /**
- * The page read's state, as CSD-039 names it. The error line is a failed act's too (gap act-failure-one-line), so a
- * failed page is told by what only that leaves behind: the line, no settings, and a settings read that failed.
- */
-private fun pageState(loading: Boolean, errorLine: Boolean, settings: Boolean, accordFailure: ReadFailure?): String = when {
-    loading -> "loading"
-    errorLine && !settings && accordFailure != null && accordFailure !is ReadFailure.NotOnThisNode -> "error"
-    else -> "populated"
-}
-
-/**
  * Card for managing CIRISLens trace collection and deletion.
  * Uses accordSettings as the source of truth (matches adapter state shown in Adapters screen).
  *
@@ -392,7 +378,7 @@ private fun DeleteTracesCard(
     val isConsentActive = capture == ai.ciris.mobile.shared.api.CaptureSetting.ON
 
     Card(
-        modifier = Modifier.fillMaxWidth().testable("card_data_sharing"),
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = if (isConsentActive)
                 MaterialTheme.colorScheme.primaryContainer
@@ -501,7 +487,7 @@ private fun DeleteTracesCard(
                             TextButton(
                                 onClick = onCaptureReread,
                                 enabled = !captureWriting,
-                                modifier = Modifier.testableClickable("btn_capture_reread", enabled = !captureWriting) { onCaptureReread() },
+                                modifier = Modifier.testableClickable("btn_capture_reread") { if (!captureWriting) onCaptureReread() },
                             ) {
                                 Text(localizedString("mobile.data_capture_reread"))
                             }
@@ -510,8 +496,8 @@ private fun DeleteTracesCard(
                                 checked = isConsentActive,
                                 onCheckedChange = { if (!captureWriting) onConsentChanged(it) },
                                 enabled = !captureWriting,
-                                modifier = Modifier.testableClickable("switch_consent", enabled = !captureWriting) {
-                                    onConsentChanged(!isConsentActive)
+                                modifier = Modifier.testableClickable("switch_consent") {
+                                    if (!captureWriting) onConsentChanged(!isConsentActive)
                                 }
                             )
                         }
@@ -563,8 +549,8 @@ private fun DeleteTracesCard(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error
                     ),
-                    modifier = Modifier.fillMaxWidth().testableClickable("btn_delete_traces", enabled = !isDeleting && !deleteLocked) {
-                        onDeleteClick()
+                    modifier = Modifier.fillMaxWidth().testableClickable("btn_delete_traces") {
+                        if (!isDeleting && !deleteLocked) onDeleteClick()
                     }
                 ) {
                     if (isDeleting) {
@@ -598,7 +584,7 @@ private fun DeleteTracesCard(
             ) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                 if (offer is ai.ciris.mobile.shared.viewmodels.AccordOffer.Failure) {
-                    ReadFailureBlock(failure = offer.failure, tagPrefix = "data_accord", refusedTag = null, inline = true)
+                    ReadFailureBlock(failure = offer.failure, tagPrefix = "data_accord", inline = true)
                 } else {
                     Button(
                         onClick = onEnableAdapter,
@@ -606,8 +592,8 @@ private fun DeleteTracesCard(
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary
                         ),
-                        modifier = Modifier.fillMaxWidth().testableClickable("btn_enable_accord", enabled = !isLoadingAdapter) {
-                            onEnableAdapter()
+                        modifier = Modifier.fillMaxWidth().testableClickable("btn_enable_accord") {
+                            if (!isLoadingAdapter) onEnableAdapter()
                         }
                     ) {
                         if (isLoadingAdapter) {

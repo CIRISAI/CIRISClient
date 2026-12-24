@@ -111,9 +111,9 @@ local:
   opened:  {type: bool}
   refused: {type: bool, lives_while: opened}
 reads:
-  # GET /v1/system/health on the agent: asked through the node (InteractViewModel.rereadAfterStop, getNodeHealth). After an
+  # GET /v1/system/health on the agent: the liveness read InteractViewModel already makes (getSystemHealth). After an
   # accepted stop on desktop it stops answering (health = failed); an answer whose cognitive_state is SHUTDOWN is
-  # `shut_down`. Asked again after an accepted press.
+  # `shut_down`. Asked again after every press (gap owner-stop-reread).
   health:
     via: {verb: GET, path: /v1/system/health}
     of: []
@@ -152,9 +152,8 @@ instances:
   - {id: sending, primitive: FieldRow, present: "opened and mode = agent and stop = pending", was: state_stop_sending}
   - {id: sent, primitive: FieldRow, present: "opened and mode = agent and stop = done and not refused", was: state_stop_sent}
   - {id: not_confirmed, primitive: FieldRow, present: "opened and mode = agent and (stop = failed or (stop = done and refused))", was: state_stop_not_confirmed}
-  # What the agent's health says after an accepted press: no answer or SHUTDOWN is stopped; an answer that is not
-  # SHUTDOWN is still running. The Kotlin draws one line at a time: `sent` while the health is asked again, then one of
-  # these two. The guard above keeps `sent` beside them.
+  # What the agent's health says after an accepted press (gap owner-stop-reread): no answer or SHUTDOWN is stopped;
+  # an answer that is not SHUTDOWN is still running. `sent` is today's line and retires with the re-read.
   - {id: shut_down, primitive: FieldRow, present: "opened and mode = agent and stop = done and not refused and (health = failed or (health = ok and health.shut_down))", was: state_stop_stopped}
   - {id: still_running, primitive: FieldRow, of: health, present: "opened and mode = agent and stop = done and not refused and health = ok and not health.shut_down", was: state_stop_still_running}
   - {id: nothing_running, primitive: FieldRow, present: "opened and mode = node", was: stop_nothing_running}
@@ -175,18 +174,18 @@ fields:
     type: unconfirmed
     example: "POST /v1/system/shutdown {reason, confirm, force}"
     renders: "Stop everything, after its confirm: asks the assistant on this device to shut down with the session; nothing is drawn as stopped until its health read says so"
-    tag: "btn_stop_confirm"
+    tag: "proposed:btn_stop_confirm"
   - ceg: x_private:agent_stop_result
     use: display-only
     type: unconfirmed
     example: "health: no answer"
     renders: "what the health read says after the press: stopped, still running, or not stopped when the press was refused or got no answer"
-    tag: "state_stop_stopped"
+    tag: "proposed:txt_stop_shut_down"
 ```
 
 ```yaml csd:states
-populated: {tag: "state_stop_stopped", renders: "after an accepted press the health read says the assistant stopped"}
-empty:     {tag: "state_stop_still_running", renders: "after an accepted press the assistant still answers running"}
+populated: {tag: "proposed:state_stop_stopped", renders: "after an accepted press the health read says the assistant stopped"}
+empty:     {tag: "proposed:state_stop_still_running", renders: "after an accepted press the assistant still answers running"}
 loading:   {tag: "state_stop_sending", renders: "the press is in flight: no confirm and no cancel"}
 error:     {tag: "state_stop_not_confirmed", renders: "the press was refused or got no answer: not stopped"}
 ```
@@ -210,7 +209,7 @@ different ways out; this control borrows neither (CC 4.2.1.2 keeps them apart).
 | # | value | endpoint | owner | state |
 |---|---|---|---|---|
 | 1 | stop the assistant | `POST {agent}/v1/system/shutdown`, body `{reason: "Emergency shutdown", confirm: true, force: true}`, with the session (`CIRISApiClient.emergencyShutdown`) | CIRISAgent | **measured on desktop** (CIRISAgent session, agent d2b65ab8 on the previous 0.6 server wheel, linux, mock model, scratch home, 2026-12-05): no session 401; an observer's session 403; the owner's session 200 with `shutdown_initiated: true`. The process ended 3.1 s after the 200 and the agent's port refused connections. In that layout the node runs in the agent's process, so the node's read API went down with it. A plain restart comes back with no conditions and answers: nothing holds. **Phones: not run** (the runtime is embedded; §6.3). |
-| 2 | is it still running | `GET {agent}/v1/system/health` (`getNodeHealth`), open with no session | CIRISAgent | served. After an accepted stop on desktop it stops answering within about 5 s (connection refused). A health answer whose cognitive state is `SHUTDOWN` also reads as stopping. |
+| 2 | is it still running | `GET {agent}/v1/system/health` (`getSystemHealth`), open with no session | CIRISAgent | served. After an accepted stop on desktop it stops answering within about 5 s (connection refused). A health answer whose cognitive state is `SHUTDOWN` also reads as stopping. |
 
 ### 3.2 Not day zero: the remote agent's signed stop (server feature)
 
@@ -304,7 +303,8 @@ press the health re-read draws `stopped` on no answer or SHUTDOWN and
 `still_running` on a running answer; the sheet never says stopped from the press
 alone. Live: CIRISAgent's gate (§4) on all five platforms, claiming only the
 platforms it has run. **CSD/5:** the gated blocks of §2.3 (flow `stop`,
-`StopSheet.kt`), all of them drawn.
+`StopSheet.kt`); the two re-read instances are declared undrawn by
+`owner-stop-reread`.
 
 ## 6. Delta: card vs code vs CC
 
@@ -312,14 +312,13 @@ platforms it has run. **CSD/5:** the gated blocks of §2.3 (flow `stop`,
 
 * **The control.** `btn_stop_everything` in the top bar of every destination (`DestinationsShell.kt`, `NavTags.STOP_TAG`) opens `StopSheet`; on an assistant install a confirm (`btn_stop_confirm`, `btn_stop_cancel`, `stop_fact_1`, `stop_fact_2`) whose confirm calls `InteractViewModel.shutdown(emergency = true)`. Then `state_stop_sending`, `state_stop_sent` while the health is asked again, and `state_stop_stopped`, `state_stop_still_running` or `state_stop_not_confirmed`, with `btn_stop_close`. With no assistant, `sheet_stop` and `stop_nothing_running`.
 * **What it sends.** `POST /v1/system/shutdown` through `CIRISApiClient.emergencyShutdown`; a non-2xx throws a `NodeRefusal` and is drawn as not confirmed.
-* **After the press.** `InteractViewModel.rereadAfterStop` asks `getNodeHealth` again and draws `state_stop_stopped` or `state_stop_still_running`; `state_stop_sent` is the checking line in between. On desktop the what-stays fact is `nav.stop.fact_keeps_desktop`.
+* **After the press.** `InteractViewModel.rereadAfterStop` asks `getSystemHealth` again and draws `state_stop_stopped` or `state_stop_still_running`; `state_stop_sent` is the checking line in between. On desktop the what-stays fact is `nav.stop.fact_keeps_desktop`.
 * **What it does not do.** The control is drawn for every session.
 
 ```yaml csd:code_gaps
 - id: owner-stop-owner-only
   card: 'the control is offered only to a session that can stop the assistant'
   code: 'the control is drawn for every session under the tag btn_stop_everything; an observer is refused 403 and drawn not confirmed'
-  issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/NavTags.kt
   open_while: 'const val STOP_TAG = "btn_stop_everything"'
 ```

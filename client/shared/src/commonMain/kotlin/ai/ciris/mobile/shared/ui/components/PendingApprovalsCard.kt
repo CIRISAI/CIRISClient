@@ -9,7 +9,6 @@ import ai.ciris.mobile.shared.approvals.TicketBudgetState
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -50,7 +49,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 
 /**
@@ -148,16 +146,13 @@ private fun ApprovalRow(
     approval: PendingApproval,
     onClick: () -> Unit,
 ) {
+    val shortId = approval.id.take(8)
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier
             .fillMaxWidth()
-            .testableClickable(
-                if (approval.kind == ApprovalKind.DEFERRAL) "btn_wise_authority_open_approval_deferral.${approval.id}"
-                else "btn_wise_authority_open_approval_proposal.${approval.id}",
-            ) { onClick() }
-            .testable("row_wise_authority_approval.${approval.id}"),
+            .testableClickable("item_approval_$shortId") { onClick() },
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -187,7 +182,7 @@ private fun ApprovalRow(
                     BudgetChip(
                         amount = amount,
                         currency = currency,
-                        tag = "chip_wise_authority_approval_budget.${approval.id}",
+                        tag = "chip_budget_$shortId",
                     )
                 }
             }
@@ -219,7 +214,7 @@ private fun BudgetChip(amount: String, currency: String, tag: String) {
     Surface(
         shape = RoundedCornerShape(4.dp),
         color = SemanticColors.Default.warning.copy(alpha = 0.18f),
-        modifier = Modifier.testableResting(tag, "$amount $currency"),
+        modifier = Modifier.testable(tag),
     ) {
         Text(
             text = "$amount $currency",
@@ -525,7 +520,6 @@ fun ProposalApprovalDialog(
                         fontWeight = FontWeight.Bold,
                     )
 
-                    rememberTextInputDriver("input_budget_amount", amount, enabled = !isSubmitting && !unavailable) { amount = it }
                     OutlinedTextField(
                         value = amount,
                         onValueChange = { amount = it },
@@ -535,17 +529,16 @@ fun ProposalApprovalDialog(
                         singleLine = true,
                         isError = validation?.ok == false && amount.isNotBlank(),
                         enabled = !isSubmitting && !unavailable,
-                        modifier = Modifier.fillMaxWidth().testable("input_budget_amount", amount),
+                        modifier = Modifier.fillMaxWidth().testable("input_budget_amount"),
                     )
 
-                    rememberTextInputDriver("input_budget_expiry", expiryText, enabled = !isSubmitting && !unavailable) { expiryText = it }
                     OutlinedTextField(
                         value = expiryText,
                         onValueChange = { expiryText = it },
                         label = { Text(localizedString("approval_budget_expiry_hours")) },
                         singleLine = true,
                         enabled = !isSubmitting && !unavailable,
-                        modifier = Modifier.fillMaxWidth().testable("input_budget_expiry", expiryText),
+                        modifier = Modifier.fillMaxWidth().testable("input_budget_expiry"),
                     )
 
                     validation?.takeIf { !it.ok }?.message?.let { msg ->
@@ -602,7 +595,7 @@ fun ProposalApprovalDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testableClickable("chk_over_grant_confirm", enabled = !isSubmitting && !unavailable) {
+                                    .testableClickable("chk_over_grant_confirm") {
                                         overGrantConfirmed = !overGrantConfirmed
                                     }
                                     .padding(10.dp),
@@ -657,7 +650,6 @@ fun ProposalApprovalDialog(
                     }
                 }
 
-                rememberTextInputDriver("input_budget_reason", reason, enabled = !isSubmitting) { reason = it }
                 OutlinedTextField(
                     value = reason,
                     onValueChange = { reason = it },
@@ -665,7 +657,7 @@ fun ProposalApprovalDialog(
                     minLines = 2,
                     maxLines = 4,
                     enabled = !isSubmitting,
-                    modifier = Modifier.fillMaxWidth().testable("input_budget_reason", reason),
+                    modifier = Modifier.fillMaxWidth().testable("input_budget_reason"),
                 )
 
                 HorizontalDivider()
@@ -681,8 +673,8 @@ fun ProposalApprovalDialog(
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testableClickable("btn_budget_approve", enabled = canApprove) {
-                                    onApprove(amount, expiryHours, reason, false, overGrantConfirmed)
+                                .testableClickable("btn_budget_approve") {
+                                    if (canApprove) onApprove(amount, expiryHours, reason, false, overGrantConfirmed)
                                 },
                         ) {
                             Text(localizedString("approval_budget_approve"))
@@ -699,8 +691,10 @@ fun ProposalApprovalDialog(
                         enabled = canApprove,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testableClickable("btn_budget_approve_start", enabled = canApprove) {
-                                onApprove(amount.takeIf { requested != null }, expiryHours, reason, true, overGrantConfirmed)
+                            .testableClickable("btn_budget_approve_start") {
+                                if (canApprove) {
+                                    onApprove(amount.takeIf { requested != null }, expiryHours, reason, true, overGrantConfirmed)
+                                }
                             },
                     ) {
                         Text(startLabel)
@@ -712,7 +706,9 @@ fun ProposalApprovalDialog(
                             enabled = !isSubmitting,
                             modifier = Modifier
                                 .weight(1f)
-                                .testableClickable("btn_budget_reject", enabled = !isSubmitting) { onReject(reason) },
+                                .testableClickable("btn_budget_reject") {
+                                    if (!isSubmitting) onReject(reason)
+                                },
                         ) {
                             Text(localizedString("wa_reject"))
                         }
@@ -721,7 +717,9 @@ fun ProposalApprovalDialog(
                             enabled = !isSubmitting,
                             modifier = Modifier
                                 .weight(1f)
-                                .testableClickable("btn_budget_defer", enabled = !isSubmitting) { onDefer(reason) },
+                                .testableClickable("btn_budget_defer") {
+                                    if (!isSubmitting) onDefer(reason)
+                                },
                         ) {
                             Text(localizedString("approval_not_now"))
                         }
@@ -740,7 +738,7 @@ fun ProposalApprovalDialog(
             TextButton(
                 onClick = onDismiss,
                 enabled = !isSubmitting,
-                modifier = Modifier.testableClickable("btn_budget_cancel", enabled = !isSubmitting) { onDismiss() },
+                modifier = Modifier.testableClickable("btn_budget_cancel") { onDismiss() },
             ) {
                 Text(localizedString("mobile.common_cancel"))
             }

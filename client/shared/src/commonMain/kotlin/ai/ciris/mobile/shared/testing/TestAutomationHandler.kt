@@ -114,50 +114,37 @@ object TestAutomationHandler {
     /**
      * THE INVARIANT, AS A PRE-FLIGHT: everything interactive on screen is drivable.
      *
+     * `btn_*`/`chip_*`/`menu_*` need a click handler; `input_*`/`quick_input_*`/
+     * `field_*` need a listening text sink. Display tags — `txt_`, `text_`,
+     * `screen_`, `card_`, `dialog_` — are exempt, because being readable IS
+     * their job.
+     *
      * Shared, so the answer is identical on all five platforms. A harness that
      * can only ask this on desktop cannot depend on it (CIRISClient#30).
      */
     fun handleUndrivable(): UndrivableResponse {
+        val ta = ai.ciris.mobile.shared.platform.TestAutomation
         val offenders = TestAutomationState.getAllElements().values
             .map { it.testTag }
-            .filter { isUndrivable(it) }
+            .filter { t ->
+                when {
+                    t.startsWith("btn_") || t.startsWith("chip_") || t.startsWith("menu_") ->
+                        !ta.hasClickHandler(t)
+                    // A slot of a Field (`input_x__reveal`, the Show/Hide control) is a control of that Field,
+                    // driven by a click: it needs a click handler, not a text sink.
+                    t.startsWith("input_") && t.contains("__") ->
+                        !ta.hasClickHandler(t) && !ta.hasInputSink(t)
+                    t.startsWith("input_") || t.startsWith("quick_input_") || t.startsWith("field_") ->
+                        !ta.hasInputSink(t)
+                    else -> false
+                }
+            }
             .sorted()
         return UndrivableResponse(
             screen = TestAutomationState.currentScreen,
             undrivable = offenders,
             count = offenders.size,
         )
-    }
-
-    /**
-     * Is [tag], on screen now, a control that automation can see and not drive? The one rule behind `/undrivable`,
-     * for the desktop's own server too.
-     *
-     * `btn_*`/`chip_*`/`menu_*` need a click handler; `input_*`/`quick_input_*`/
-     * `field_*` need a listening text sink. Display tags — `txt_`, `text_`,
-     * `screen_`, `card_`, `dialog_` — are exempt, because being readable IS
-     * their job.
-     *
-     * THREE KINDS ARE NAMED LIKE A CONTROL AND ARE NO FAULT. The line under a button that says why it is grey
-     * (`btn_x__reason`) is a sentence. A chip that only shows something carries `testableResting`. And a control the
-     * screen has greyed has no press for anyone: `/click` answers "disabled" (409) until the screen enables it.
-     */
-    fun isUndrivable(tag: String): Boolean {
-        val ta = ai.ciris.mobile.shared.platform.TestAutomation
-        return when {
-            tag.endsWith("__reason") -> false
-            ai.ciris.mobile.shared.platform.RestingElements.isResting(tag) -> false
-            ai.ciris.mobile.shared.platform.DisabledControls.isDisabled(tag) -> false
-            tag.startsWith("btn_") || tag.startsWith("chip_") || tag.startsWith("menu_") ->
-                !ta.hasClickHandler(tag)
-            // A slot of a Field (`input_x__reveal`, the Show/Hide control) is a control of that Field,
-            // driven by a click: it needs a click handler, not a text sink.
-            tag.startsWith("input_") && tag.contains("__") ->
-                !ta.hasClickHandler(tag) && !ta.hasInputSink(tag)
-            tag.startsWith("input_") || tag.startsWith("quick_input_") || tag.startsWith("field_") ->
-                !ta.hasInputSink(tag)
-            else -> false
-        }
     }
 
     /** The app's own account of its gates — see [StateResponse]. */

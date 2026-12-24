@@ -79,14 +79,14 @@ fields:
     use: display-only
     type: "enum[both,local_fallback]"
     example: "both"
-    renders: "a chip: the token the assistant sent in the answer's `metadata.scope`, both (the fleet's reading, with this assistant's own score beside it) or local_fallback (the lens did not answer, and only this assistant's own score was sent). The only thing on screen saying whose number the hero is. Today it is LOCAL + FLEET or FLEET ONLY, keyed on something else (gap provenance-not-the-token)."
-    tag: chip_health_reputation_provenance
+    renders: "a chip: the token the assistant sent in the answer's `metadata.scope`, both (the fleet's reading, with this assistant's own score beside it) or local_fallback (the lens did not answer, and only this assistant's own score was sent). The only thing on screen saying whose number the hero is. Today it is LOCAL + FLEET or FLEET ONLY, untagged, and keyed on something else (gap provenance-not-the-token)."
+    tag: "proposed:chip_health_reputation_provenance"
   - ceg: x_private:local_score
     use: display-only
     type: float
     example: 0.71
-    renders: "Local: 0.71, this assistant's own score as the answer's `local_score` gives it; an em dash where no answer is held. Today it is the Local half of the line Local: 0.71 · Fleet: 0.68, and mostly the client's own blend (gap local-is-the-clients-blend)."
-    tag: stat_health_reputation_local
+    renders: "Local: 0.71, this assistant's own score as the answer's `local_score` gives it; an em dash where no answer is held. Today it is the Local half of the untagged line Local: 0.71 · Fleet: 0.68, and mostly the client's own blend (gap local-is-the-clients-blend)."
+    tag: "proposed:stat_health_reputation_local"
   - ceg: x_private:circle_context
     use: display-only
     type: string
@@ -216,47 +216,39 @@ screen has today.
 | `screen_health_reputation` | `card_health_reputation_page` |
 | `txt_capacity_not_per_circle` | `txt_health_reputation_not_per_circle` |
 
-Drawn under their derived names: `chip_health_reputation_provenance` (the
-LOCAL + FLEET chip) and `stat_health_reputation_local` (the Local figure of the
-Local · Fleet line, which is not drawn while the client holds no local score).
-The two asks, `provenance_load` and `provenance_poll`, are not controls and draw
-nothing. CSD-004 declares every other tag of the file (its §2.1); its plain draft
-fence names this card's tags only to say that this card declares them, and the
-one below does the same for the three of CSD-004's that carry the surface word.
-
-```yaml csd5-draft
-# Not a block of this card and not a draft of one. CSD-004 declares all three.
-instances:
-  - {id: reading, declared_by: CSD-004}
-  - {id: composite, declared_by: CSD-004}
-  - {id: category, declared_by: CSD-004}
-```
+Not in the Kotlin today: `chip_health_reputation_provenance` (the LOCAL + FLEET
+chip, untagged text inside `card_capacity_composite`) and
+`stat_health_reputation_local` (the untagged Local · Fleet line). The two asks,
+`provenance_load` and `provenance_poll`, are not controls and draw nothing.
+CSD-004 declares every other tag of the file (its §2.1 table); its plain draft fence
+names `screen_health_reputation` only to say that this card declares it.
 
 ```yaml csd:code_gaps
 - id: provenance-not-the-token
   card: 'the chip draws the token the assistant sent in the answer''s metadata.scope (both, or local_fallback when the lens did not answer), and is drawn only under one of those two answers'
   code: 'the chip keys on whether the client holds any local score (hasLocal): LOCAL + FLEET whenever it does, which includes the lens fallback (where the composite and the five factors are the one local scalar) and a failed read (where the local score is the client''s own blend, or 0), and FLEET ONLY whenever it does not. The chip is drawn in every state, node mode included, where no reading is asked and it still says FLEET. CapacityApiResponse does not parse the envelope''s metadata at all (success, data and message only)'
-  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
   open_while: 'text = if \(hasLocal\) "LOCAL \+ FLEET" else "FLEET ONLY",'
 - id: local-is-the-clients-blend
   card: 'Local is the assistant''s own score as its answer gives it (local_score, sent with every 200), and nothing else'
   code: 'recomputeLocalScore writes the client''s own blend (60/40 of the share of services online and of whether an LLM key or the CIRIS proxy is set, computeLocalScore) over the answer''s local_score on every status poll and every LLM-config read that changes it, so the Local figure is mostly this device''s reckoning of the assistant''s service health, not the assistant''s answer; when either input is unknown the blend is null and the Local line goes'
-  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
   open_while: '_cellVizState\.value = prev\.copy\(localScore = newLocal\)\.sanitized\(\)'
 - id: local-after-failure
   card: 'a read that got no answer, or a refusal, holds no local score: the figure is an em dash (CSD/5 L3, L4)'
   code: 'refreshCapacity''s failure branch, which a 401 also takes, keeps the client''s blend as the local score, or 0 when no blend is held, and the hero draws Local: 0.00 · Fleet: —'
-  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
   open_while: 'val localScore = _cellVizState\.value\.localScore \?: 0f'
 - id: poll-keeps-answer
   card: 'the 15 min read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the chip goes and the figure is an em dash on every timed read'
-  code: 'the timed read keeps the last answer while it is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, asked in CIRISConstitution#284). Build the code''s behaviour, not the flicker'
-  issue: 'CIRISClient#735'
+  code: 'the timed read keeps the last answer while it is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, raised with CIRISConstitution for CSD-094''s 3 s read). Build the code''s behaviour, not the flicker'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
   open_while: 'refreshCapacity\(\)\s+delay\(15 \* 60_000L\)'
+- id: provenance-untagged
+  card: 'the chip and the figure carry tags, chip_health_reputation_provenance and stat_health_reputation_local'
+  code: 'both are untagged text inside card_capacity_composite, so no flow can read whose number the hero is'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
+  open_until: 'chip_health_reputation_provenance'
 ```
 
 ## 3. Contracts (who)
@@ -287,7 +279,7 @@ Reputation.
 ```yaml
 expect:
   state: populated
-  visible: [screen_health_reputation, card_capacity_composite, chip_health_reputation_provenance]
+  visible: [screen_health_reputation, card_capacity_composite, "proposed:chip_health_reputation_provenance"]
   count: {of: "factor_row_*", eq: 5}
 ```
 
@@ -310,11 +302,8 @@ Before the first answer:
 ```yaml
 expect:
   visible: [federation_capacity_warming_up]
-  absent: [chip_health_reputation_provenance]
+  absent: ["proposed:chip_health_reputation_provenance"]
 ```
-
-**That step fails today**: the chip is drawn in every state (gap
-`provenance-not-the-token`).
 
 ## 5. QA plan
 

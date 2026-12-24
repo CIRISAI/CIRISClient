@@ -235,7 +235,7 @@ kotlin:
 instances:
   - {id: page, primitive: CardShell, was: screen_owned_agents}
   # The read's block. Loading, error and refused are OwnedNodesReadBlock (MyDevicesScreen.kt) under this card's tags
-  # (OwnedAgentsTags); the code draws loading before the first read too. Populated is the rows.
+  # (OwnedAgentsTags); the code draws loading before the first read too. Populated is the rows, with no tag of their own.
   - id: list
     primitive: StateBlock
     of: owned
@@ -246,14 +246,14 @@ instances:
       refused:   "owned = ok and owned.refused"
       empty:     "listed and not owned.rows"
       populated: has_rows
-    was: {empty: owned_agents_empty, populated: "row_owned_agent_${node.keyId}"}
+    was: {empty: owned_agents_empty}
   # One card per node: the name or 'Unnamed' (mobile.owned_agents_unnamed), the key in mono, Runs or May run an AI
-  # assistant, and Known / Not yet known / not recorded.
+  # assistant, and Known / Not yet known / not recorded (the last three untagged).
   - {id: agent, primitive: ItemRow, of: owned, per: node, present: has_rows, was: "row_owned_agent_${node.keyId}"}
-  - {id: name, primitive: FieldRow, of: owned, per: node, present: has_rows, was: "txt_owned_agents_name.${node.keyId}"}
-  - {id: key, primitive: FieldRow, of: owned, per: node, present: has_rows, was: "txt_owned_agents_key.${node.keyId}"}
-  - {id: kind, primitive: FieldRow, of: owned, per: node, present: has_rows, was: "txt_owned_agents_kind.${node.keyId}"}
-  - {id: announced_state, primitive: FieldRow, of: owned, per: node, present: has_rows, was: "txt_owned_agents_announced_state.${node.keyId}"}
+  - {id: name, primitive: FieldRow, of: owned, per: node, present: has_rows}
+  - {id: key, primitive: FieldRow, of: owned, per: node, present: has_rows}
+  - {id: kind, primitive: FieldRow, of: owned, per: node, present: has_rows}
+  - {id: announced_state, primitive: FieldRow, of: owned, per: node, present: has_rows}
   # Make known to the federation, confirmed (gap announce-unconfirmed: the code has no sheet). Its words are open (section 6).
   - id: announce_sheet
     primitive: ConfirmSheet
@@ -349,12 +349,14 @@ CSD-133 draws. The reason it is not walked is CSD-133 §2.3's: `POST
 /v1/self/nodes/{node_key_id}/release` (`release_node`, `src/self_devices.rs:759`) puts a
 **withdraw** of the owner binding (and the node's occurrence of the owner), CC's cell gives a
 withdraw `confirm: false`, L6 refuses a confirm in front of one, and the screen confirms it.
-That is CSD-133's open question 2 (Eric rules; for the device's occurrence CC answers it,
-CSD-133 §2.3), not repeated here. The block below is this door's press and the model of what it
-opens, the same as CSD-133's; the confirms' and outcome's tags are not named here, because they
-are CSD-133's and CSD-037's. The Release button is greyed while a release is out and says
-nothing; the block names `mobile.common_loading`, the words of the working line the outcome
-draws then.
+That is CSD-133's open question 2 (Eric rules; CIRISConstitution answers whether the cell
+needs a stage), not repeated here. The block below is this door's press and the model of
+what it opens, the same as CSD-133's; the confirms' and outcome's tags are not named here,
+because they are CSD-133's and CSD-037's. The Release button is greyed while a release is
+out and says nothing; the block names `mobile.common_loading`, the words of the working line
+the outcome draws then. The greying is the button's only: its test hook calls `askRelease`
+unguarded, so a driver can press it while a release is working (gap
+`owned-agent-release-pressable-while-working`).
 
 ```yaml csd5-draft
 local:
@@ -408,45 +410,43 @@ pattern stops holding, so closing a gap means deleting its entry in the same com
 - id: announce-unconfirmed
   card: 'Make known to the federation signs an owner binding at federation from the person''s own list, which widens, so it is sent only from a ConfirmSheet''s confirm (`announce_sheet`, section 2.1; CC''s ownership authorize cell, confirm if_widens)'
   code: 'the button calls IdentityManagementViewModel.announceNode at the press; there is no sheet'
-  issue: 'CIRISClient#682'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/OwnedAgentsScreen.kt
   open_while: 'onClick = \{ viewModel\.announceNode\(node\.keyId\) \}'
 - id: announce-no-answer
   card: 'an announce that got no answer may or may not have been signed: it is drawn as that, and the list is read again (`announce_unknown`, section 2.1)'
   code: 'announceNode draws it as a refusal with the exception''s text (owned_agents_announce_error) and reads nothing; the bundle has no sentence for it'
-  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/IdentityManagementViewModel.kt
   open_while: '_announceRefusal\.value = NodeRefusal\(null, e\.message, 0\)'
 - id: owned-agents-refusal-raw-id
   card: 'a refusal of Make known or of a name is drawn in the reader''s language, by its reason id (section 2.1), as CSD-037''s refusalText does'
   code: 'the announce refusal line and the dialog''s refusal draw the raw reason id (`self.announce_refused`), else the node''s English, else "HTTP <status>"'
-  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/OwnedAgentsScreen.kt
   open_while: 'it\.reasonId \?: it\.detail \?: "HTTP \$\{it\.statusCode\}"'
 - id: owned-agent-label-no-answer
   card: 'a name save that got no answer says the name may or may not be kept, and the list is read again (`label_unknown`, section 2.1)'
   code: 'saveLabel draws a save with no answer as a refusal with the exception''s text in the dialog and reads nothing; the bundle has no sentence for it'
-  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/IdentityManagementViewModel.kt
   open_while: '_labelRefusal\.value = NodeRefusal\(null, e\.message, 0\)'
 - id: owned-agent-label-save-reason-undrawn
   card: 'a Save with no name typed says why (`self.label_empty`, L5)'
   code: 'Save is greyed with no reason'
-  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/OwnedAgentsScreen.kt
   open_until: 'self\.label_empty'
 - id: owned-agent-rename-unconfirmed
   card: 'renaming a node that has a name is a device:label supersede, confirmed in the model until by_scope_change is a decidable arm (section 2.2)'
   code: 'Save sends a rename in one step, as it sends a first name'
-  issue: 'CIRISClient#728'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/OwnedAgentsScreen.kt
   open_while: 'onClick = \{ viewModel\.saveLabel\(name\.trim\(\)\) \}'
 - id: owned-agents-announce-busy-reason-undrawn
   card: 'while an announce is out, Make known to the federation is greyed and says why (`announce_open`, section 2.1, L5)'
   code: 'every Make known button is greyed while one announce is out (`announcing`) and nothing says why; the bundle has no sentence for an announce in flight'
-  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/OwnedAgentsScreen.kt
   open_while: 'enabled = announcing == null,'
+- id: owned-agent-release-pressable-while-working
+  card: 'Release is greyed while a release is out and cannot be pressed then (`release`, section 2.2)'
+  code: 'the button passes `enabled` but its testableClickable calls askRelease unguarded, so a driver can press it while a release is working, which replaces ReleaseState.Working with a new confirm'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/OwnedAgentsScreen.kt
+  open_while: 'testableClickable\("btn_owned_agent_release_\$\{node\.keyId\}"\) \{\s*viewModel\.askRelease\(node\.keyId\)'
 ```
 
 ## 3. Contracts (who)

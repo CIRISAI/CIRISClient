@@ -61,10 +61,6 @@ class MeshConfigViewModel(
     private val _writeResult = MutableStateFlow<MeshConfigWriteResult?>(null)
     val writeResult: StateFlow<MeshConfigWriteResult?> = _writeResult.asStateFlow()
 
-    /** This device's server has no such plane (0.6 and later): a fact about the device, not a failed read. */
-    private val _notServed = MutableStateFlow(false)
-    val notServed: StateFlow<Boolean> = _notServed.asStateFlow()
-
     /** Read the effective values, the registry, the TTLs and the consumption labels. */
     fun refresh() {
         _loading.value = true
@@ -72,15 +68,9 @@ class MeshConfigViewModel(
             try {
                 _read.value = apiClient.getMeshConfig()
                 _error.value = null
-                _notServed.value = false
-            } catch (e: ai.ciris.mobile.shared.api.RouteNotOnThisHost) {
-                _read.value = null
-                _history.value = null
-                _error.value = null
-                _notServed.value = true
             } catch (e: Exception) {
                 PlatformLogger.e(TAG, "[refresh] ${e.message}", e)
-                _error.value = surfaceFailure(e, "mesh-config read failed")
+                _error.value = e.message ?: "mesh-config read failed"
             } finally {
                 _loading.value = false
             }
@@ -94,7 +84,7 @@ class MeshConfigViewModel(
                 _history.value = apiClient.getMeshConfigHistory(limit = limit)
             } catch (e: Exception) {
                 PlatformLogger.e(TAG, "[loadHistory] ${e.message}", e)
-                _error.value = surfaceFailure(e, "mesh-config history read failed")
+                _error.value = e.message ?: "mesh-config history read failed"
             }
         }
     }
@@ -133,7 +123,7 @@ class MeshConfigViewModel(
                 if (!dryRun) refresh()
             } catch (e: Exception) {
                 PlatformLogger.e(TAG, "[submitDurable] ${e.message}", e)
-                _error.value = surfaceFailure(e, "durable submit failed")
+                _error.value = e.message ?: "durable submit failed"
             } finally {
                 _busy.value = false
             }
@@ -169,7 +159,7 @@ class MeshConfigViewModel(
                 refresh()
             } catch (e: Exception) {
                 PlatformLogger.e(TAG, "[submitRelief] ${e.message}", e)
-                _error.value = surfaceFailure(e, "relief submit failed")
+                _error.value = e.message ?: "relief submit failed"
             } finally {
                 _busy.value = false
             }

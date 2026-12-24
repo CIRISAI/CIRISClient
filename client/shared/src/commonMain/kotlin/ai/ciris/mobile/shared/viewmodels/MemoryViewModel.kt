@@ -149,19 +149,9 @@ class MemoryViewModel(
     fun updateFilter(newFilter: MemoryFilter) {
         val method = "updateFilter"
         logInfo(method, "Filter changed: scope=${newFilter.scope}, type=${newFilter.nodeType}, hours=${newFilter.hours}")
-        // The memories on screen answered another question: they go at the press, and the page says that it asks.
-        _state.update {
-            it.copy(filter = newFilter, searchResults = emptyList(), timelineNodes = emptyList(), isLoading = true, error = null, asked = true)
-        }
-        filterRead?.cancel()
-        filterRead = viewModelScope.launch {
-            fetchTimeline()
-            _state.update { it.copy(isLoading = false) }
-        }
+        _state.update { it.copy(filter = newFilter, searchResults = emptyList()) }
+        viewModelScope.launch { fetchTimeline() }
     }
-
-    /** The read of the filter picked last. A slower one before it must not answer for it. */
-    private var filterRead: kotlinx.coroutines.Job? = null
 
     /**
      * Select a node to view details
@@ -212,7 +202,7 @@ class MemoryViewModel(
         logDebug(method, "Loading initial data")
 
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, error = null, asked = true) }
+            _state.update { it.copy(isLoading = true, error = null) }
 
             try {
                 // Fetch stats and timeline in parallel
@@ -280,8 +270,6 @@ class MemoryViewModel(
             logInfo(method, "Timeline returned ${timeline.size} nodes")
 
             _state.update { it.copy(timelineNodes = timeline, error = null) }
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
         } catch (e: Exception) {
             logError(method, "Failed to fetch timeline: ${e::class.simpleName}: ${e.message}")
             // Don't re-throw - update state with error instead to avoid crashing app

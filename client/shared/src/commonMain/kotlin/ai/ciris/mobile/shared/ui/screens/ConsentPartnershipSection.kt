@@ -33,8 +33,6 @@ import androidx.compose.ui.unit.dp
 object PartnershipTags {
     const val SECTION = "partnership_section"
     const val OPTIONS = "partnership_options"
-    const val COVERS = "txt_consent_covers"
-    const val MAY_ADD = "txt_consent_may_add"
     const val OPTIONS_REVOCATION = "partnership_options_revocation"
     const val WHO_DECIDES = "partnership_who_decides"
     const val UNSIGNED = "partnership_unsigned"
@@ -77,39 +75,34 @@ fun ConsentPartnershipSection(
     Column(modifier = modifier.fillMaxWidth().testable(PartnershipTags.SECTION), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         CardShell(tag = PartnershipTags.OPTIONS) {
             Text(localizedString("partnership_queue.title"), style = type.title, color = t.ink)
-            Column(Modifier.fillMaxWidth().testable("state_consent_options", optionsState(options, queue))) {
-                when (options) {
-                    null -> StateBlock(ListState.Loading, tag = "partnership_options_loading", inline = true)
-                    is AgentRead.Ok -> {
-                        val o = options.value
-                        FieldRow(
-                            label = localizedString("partnership_queue.always_covers"),
-                            value = o.requiredCategories.joinToString(" · ").ifBlank { localizedString("partnership_queue.categories_none") },
-                            tag = PartnershipTags.COVERS,
-                        )
-                        FieldRow(
-                            label = localizedString("partnership_queue.may_add"),
-                            value = o.optionalCategories.joinToString(" · ").ifBlank { localizedString("partnership_queue.categories_none") },
-                            tag = PartnershipTags.MAY_ADD,
-                        )
-                        o.revocation?.let {
-                            FieldRow(
-                                label = localizedString("partnership_queue.ending"),
-                                value = it,
-                                gloss = localizedString("partnership_queue.revocable_not_undoable"),
-                                tag = PartnershipTags.OPTIONS_REVOCATION,
-                            )
-                        }
-                    }
-                    AgentRead.AdminOnly -> Unit // /options is open to everyone signed in; a 403 here says nothing to draw
-                    is AgentRead.Failed -> ReadFailureBlock(
-                        failure = options.failure,
-                        tagPrefix = "partnership_options",
-                        refusedTag = "state_consent_options__refused",
-                        notOnThisNode = localizedString("partnership_queue.not_on_this_node"),
-                        inline = true,
+            when (options) {
+                null -> StateBlock(ListState.Loading, tag = "partnership_options_loading", inline = true)
+                is AgentRead.Ok -> {
+                    val o = options.value
+                    FieldRow(
+                        label = localizedString("partnership_queue.always_covers"),
+                        value = o.requiredCategories.joinToString(" · ").ifBlank { localizedString("partnership_queue.categories_none") },
                     )
+                    FieldRow(
+                        label = localizedString("partnership_queue.may_add"),
+                        value = o.optionalCategories.joinToString(" · ").ifBlank { localizedString("partnership_queue.categories_none") },
+                    )
+                    o.revocation?.let {
+                        FieldRow(
+                            label = localizedString("partnership_queue.ending"),
+                            value = it,
+                            gloss = localizedString("partnership_queue.revocable_not_undoable"),
+                            tag = PartnershipTags.OPTIONS_REVOCATION,
+                        )
+                    }
                 }
+                AgentRead.AdminOnly -> Unit // /options is open to everyone signed in; a 403 here says nothing to draw
+                is AgentRead.Failed -> ReadFailureBlock(
+                    failure = options.failure,
+                    tagPrefix = "partnership_options",
+                    notOnThisNode = localizedString("partnership_queue.not_on_this_node"),
+                    inline = true,
+                )
             }
             FieldRow(
                 label = localizedString("partnership_queue.who_decides_label"),
@@ -130,78 +123,49 @@ fun ConsentPartnershipSection(
             style = type.label, color = t.mute,
             modifier = Modifier.padding(top = 8.dp),
         )
-        Column(
-            Modifier.fillMaxWidth().testable("state_consent_queue", queueState(queue)),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            when (queue) {
-                PartnershipQueue.Loading -> StateBlock(ListState.Loading, tag = PartnershipTags.LOADING, inline = true)
-                PartnershipQueue.AdminOnly -> StateBlock(
-                    ListState.Empty(localizedString("partnership_queue.admin_only"), glyph = GlyphName.LOCK),
-                    tag = PartnershipTags.ADMIN_ONLY, inline = true,
+        when (queue) {
+            PartnershipQueue.Loading -> StateBlock(ListState.Loading, tag = PartnershipTags.LOADING, inline = true)
+            PartnershipQueue.AdminOnly -> StateBlock(
+                ListState.Empty(localizedString("partnership_queue.admin_only"), glyph = GlyphName.LOCK),
+                tag = PartnershipTags.ADMIN_ONLY, inline = true,
+            )
+            is PartnershipQueue.Failed -> ReadFailureBlock(
+                failure = queue.failure,
+                tagPrefix = PartnershipTags.FAILURE_PREFIX,
+                notOnThisNode = localizedString("partnership_queue.not_on_this_node"),
+                inline = true,
+            )
+            is PartnershipQueue.Ready -> if (queue.requests.isEmpty()) {
+                StateBlock(
+                    ListState.Empty(localizedString("partnership_queue.empty"), glyph = GlyphName.CHECK),
+                    tag = PartnershipTags.EMPTY, inline = true,
                 )
-                is PartnershipQueue.Failed -> ReadFailureBlock(
-                    failure = queue.failure,
-                    tagPrefix = PartnershipTags.FAILURE_PREFIX,
-                    refusedTag = "state_consent_queue__refused",
-                    notOnThisNode = localizedString("partnership_queue.not_on_this_node"),
-                    inline = true,
-                )
-                is PartnershipQueue.Ready -> if (queue.requests.isEmpty()) {
-                    StateBlock(
-                        ListState.Empty(localizedString("partnership_queue.empty"), glyph = GlyphName.CHECK),
-                        tag = PartnershipTags.EMPTY, inline = true,
-                    )
-                    Text(localizedString("partnership_queue.memory_note"), style = type.body, color = t.mute)
-                } else {
-                    Column(Modifier.fillMaxWidth().testable(PartnershipTags.LIST), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        queue.metrics?.let { m ->
-                            Text(
-                                localizedString(
-                                    "partnership_queue.metrics",
-                                    mapOf(
-                                        "pending" to m.pendingCount.toString(),
-                                        "accepted" to m.totalApprovals.toString(),
-                                        "declined" to m.totalRejections.toString(),
-                                        "deferred" to m.totalDeferrals.toString(),
-                                    ),
+                Text(localizedString("partnership_queue.memory_note"), style = type.body, color = t.mute)
+            } else {
+                Column(Modifier.fillMaxWidth().testable(PartnershipTags.LIST), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    queue.metrics?.let { m ->
+                        Text(
+                            localizedString(
+                                "partnership_queue.metrics",
+                                mapOf(
+                                    "pending" to m.pendingCount.toString(),
+                                    "accepted" to m.totalApprovals.toString(),
+                                    "declined" to m.totalRejections.toString(),
+                                    "deferred" to m.totalDeferrals.toString(),
                                 ),
-                                style = type.signed, color = t.mute,
-                                modifier = Modifier.testable(PartnershipTags.METRICS),
-                            )
-                        }
-                        queue.requests.forEachIndexed { i, r ->
-                            PartnershipRequestRow(i, r, histories, onToggleHistory)
-                        }
-                        Text(localizedString("partnership_queue.memory_note"), style = type.body, color = t.mute)
+                            ),
+                            style = type.signed, color = t.mute,
+                            modifier = Modifier.testable(PartnershipTags.METRICS),
+                        )
                     }
+                    queue.requests.forEachIndexed { i, r ->
+                        PartnershipRequestRow(i, r, histories, onToggleHistory)
+                    }
+                    Text(localizedString("partnership_queue.memory_note"), style = type.body, color = t.mute)
                 }
             }
         }
     }
-}
-
-/** The options read's state, as CSD-054 names it. It is asked and answered with the queue, so a queue still out means this one is too. */
-private fun optionsState(options: AgentRead<PartnershipOptionsDto>?, queue: PartnershipQueue): String =
-    if (queue is PartnershipQueue.Loading) "loading" else when (options) {
-        null -> "loading"
-        AgentRead.AdminOnly -> "refused"
-        is AgentRead.Failed -> options.failure.stateWord()
-        is AgentRead.Ok -> "populated"
-    }
-
-private fun queueState(queue: PartnershipQueue): String = when (queue) {
-    PartnershipQueue.Loading -> "loading"
-    PartnershipQueue.AdminOnly -> "refused"
-    is PartnershipQueue.Failed -> queue.failure.stateWord()
-    is PartnershipQueue.Ready -> if (queue.requests.isEmpty()) "empty" else "populated"
-}
-
-private fun historyState(read: AgentRead<PartnershipHistoryDto>?): String = when (read) {
-    null -> "loading"
-    AgentRead.AdminOnly -> "refused"
-    is AgentRead.Failed -> read.failure.stateWord()
-    is AgentRead.Ok -> if (read.value.outcomes.isEmpty()) "empty" else "populated"
 }
 
 @Composable
@@ -235,49 +199,44 @@ private fun PartnershipRequestRow(
         onClick = { onToggleHistory(r.userId) },
     )
     if (r.userId in histories) {
-        PartnershipHistoryBlock(i, r.taskId, histories[r.userId])
+        PartnershipHistoryBlock(i, histories[r.userId])
     }
 }
 
 @Composable
-private fun PartnershipHistoryBlock(i: Int, taskId: String, read: AgentRead<PartnershipHistoryDto>?) {
+private fun PartnershipHistoryBlock(i: Int, read: AgentRead<PartnershipHistoryDto>?) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     val tag = PartnershipTags.history(i)
-    Column(Modifier.fillMaxWidth().testable("state_consent_history.$taskId", historyState(read))) {
-        when (read) {
-            null -> StateBlock(ListState.Loading, tag = "state_consent_history__loading.$taskId", inline = true)
-            AgentRead.AdminOnly -> StateBlock(
-                ListState.Empty(localizedString("partnership_queue.admin_only"), glyph = GlyphName.LOCK),
-                tag = "state_consent_history__refused.$taskId", inline = true,
-            )
-            is AgentRead.Failed -> ReadFailureBlock(read.failure, tagPrefix = tag, refusedTag = "state_consent_history__refused.$taskId", inline = true)
-            is AgentRead.Ok -> Column(
-                Modifier.fillMaxWidth().padding(start = 48.dp).then(
-                    if (read.value.outcomes.isEmpty()) Modifier.testable("state_consent_history__empty.$taskId") else Modifier.testable(tag),
-                ),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (read.value.outcomes.isEmpty()) {
-                    Text(localizedString("partnership_queue.history_empty"), style = type.body, color = t.mute)
+    when (read) {
+        null -> StateBlock(ListState.Loading, tag = tag, inline = true)
+        AgentRead.AdminOnly -> StateBlock(
+            ListState.Empty(localizedString("partnership_queue.admin_only"), glyph = GlyphName.LOCK), tag = tag, inline = true,
+        )
+        is AgentRead.Failed -> ReadFailureBlock(read.failure, tagPrefix = tag, inline = true)
+        is AgentRead.Ok -> Column(
+            Modifier.fillMaxWidth().padding(start = 48.dp).testable(tag),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (read.value.outcomes.isEmpty()) {
+                Text(localizedString("partnership_queue.history_empty"), style = type.body, color = t.mute)
+            }
+            for (o in read.value.outcomes) {
+                val outcome = when (o.outcomeType.lowercase()) {
+                    "approved" -> localizedString("partnership_queue.outcome_approved")
+                    "rejected" -> localizedString("partnership_queue.outcome_rejected")
+                    "deferred" -> localizedString("partnership_queue.outcome_deferred")
+                    "expired" -> localizedString("partnership_queue.outcome_expired")
+                    else -> o.outcomeType
                 }
-                for (o in read.value.outcomes) {
-                    val outcome = when (o.outcomeType.lowercase()) {
-                        "approved" -> localizedString("partnership_queue.outcome_approved")
-                        "rejected" -> localizedString("partnership_queue.outcome_rejected")
-                        "deferred" -> localizedString("partnership_queue.outcome_deferred")
-                        "expired" -> localizedString("partnership_queue.outcome_expired")
-                        else -> o.outcomeType
-                    }
-                    Text(
-                        localizedString(
-                            "partnership_queue.history_row",
-                            mapOf("outcome" to outcome, "who" to o.decidedBy, "when" to o.decidedAt),
-                        ),
-                        style = type.signed, color = t.dim,
-                    )
-                    o.reason?.takeIf { it.isNotBlank() }?.let { Text(it, style = type.body, color = t.mute) }
-                }
+                Text(
+                    localizedString(
+                        "partnership_queue.history_row",
+                        mapOf("outcome" to outcome, "who" to o.decidedBy, "when" to o.decidedAt),
+                    ),
+                    style = type.signed, color = t.dim,
+                )
+                o.reason?.takeIf { it.isNotBlank() }?.let { Text(it, style = type.body, color = t.mute) }
             }
         }
     }

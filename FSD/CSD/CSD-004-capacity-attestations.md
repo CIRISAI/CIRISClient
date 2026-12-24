@@ -326,98 +326,86 @@ screen has today.
 | `federation_capacity_live` | `state_health_reputation_reading__populated` |
 | `btn_capacity_full_spec` | `btn_health_reputation_spec` |
 
-Drawn under their derived names: the block's root
-`state_health_reputation_reading`, `stat_health_reputation_composite` (the
-hero's number) and `chip_health_reputation_category` (the header pill, drawn in
-every state, WARMING UP before the first answer). The root says `loading` until
-the first answer or failure, and so with no AI assistant for good; `error` for a
-refusal as for no answer; and `populated` for the lens's fallback as for its
-reading (the gaps below). Not in the Kotlin today:
-`txt_health_reputation_no_assistant` and the block's `__idle`, `__unknown` and
-`__refused` bodies. `entry` and `poll` are not controls and draw nothing. The
-other four tags of the file, `screen_health_reputation`,
-`txt_capacity_not_per_circle`, `chip_health_reputation_provenance` and
-`stat_health_reputation_local`, are CSD-044's. A rename touches CIRISAgent's
-flow `tools/qa_runner/flows/capacity_attestations.yaml`, which asserts
-`card_federation_capacity_attestations` and `federation_capacity_live`.
+Not in the Kotlin today: `txt_health_reputation_no_assistant`, the block's root
+`state_health_reputation_reading` and its `__idle`, `__unknown` and `__refused`
+bodies, `stat_health_reputation_composite` (the hero's number) and
+`chip_health_reputation_category` (the header pill). `entry` and `poll` are not
+controls and draw nothing. The other two tags of the file,
+`screen_health_reputation` and `txt_capacity_not_per_circle`, are CSD-044's. A
+rename touches CIRISAgent's flow `tools/qa_runner/flows/capacity_attestations.yaml`,
+which asserts `card_federation_capacity_attestations` and
+`federation_capacity_live`.
 
 **A pointer, not a draft.** The gate asks every card that names
 `HealthReputationScreen.kt` to account for each tag of the file that carries the
-surface word, and three of CSD-044's carry it: the screen's root, its provenance
-chip and its local score. A claim here as well would give one tag two owners.
-The plain `csd5-draft` fence below is not read by the gate as a block; it names
-the three only so that this card's check knows where they are declared.
+surface word, and the screen's root, `screen_health_reputation`, carries it. A
+`was:` here as well would give one root two owners. The plain `csd5-draft` fence
+below is not read by the gate as a block; it names the root only so that this
+card's check knows where it is declared.
 
 ```yaml csd5-draft
-# Not a block of this card and not a draft of one. CSD-044 declares all three, the screen's root as its `page`
-# (card_health_reputation_page).
+# Not a block of this card and not a draft of one. The screen's root is CSD-044's `page`
+# (card_health_reputation_page), and this card declares nothing under it.
 instances:
   - {id: screen_health_reputation, declared_by: CSD-044}
-  - {id: provenance, declared_by: CSD-044}
-  - {id: local, declared_by: CSD-044}
 ```
 
 ```yaml csd:code_gaps
 - id: node-mode-warms-up-forever
   card: 'with no AI assistant (mode node) nothing is asked: one line, txt_health_reputation_no_assistant, says that no AI assistant is loaded on this device so nothing here is scored, and the hero, the factors and the attestations section are not drawn'
   code: 'refreshCapacity returns at once in node mode, so the state stays CellVizState.DEFAULT for as long as the app runs: the header pill and the attestations chip say WARMING UP, the sentence says node capacity detectors are warming up and readings will appear once initial metrics settle, and the hero and the five rows draw em dashes. No string of the bundle says there is no assistant. While the mode is not probed isNodeMode() is false (CIRISApiClient.kt:284-292), and the gate can still be unprobed when sign-in succeeds (ClientMode.kt, CIRISClient#48), so a read sent then reaches a bare node, whose 404 is drawn as LOCAL ONLY, did not answer'
-  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
   open_until: 'txt_health_reputation_no_assistant'
 - id: denied-drawn-as-no-answer
   card: 'the assistant''s 401 is an answer and draws the refused state, state_health_reputation_reading__refused, with the sign-in sentence (auth.not_signed_in when no bearer was sent, auth.session_expired when one was)'
   code: 'getCapacity throws a RuntimeException naming only the status for every status that is not 2xx, and refreshCapacity''s catch-all draws a 401 as it draws no answer: LOCAL ONLY, /v1/my-data/capacity did not answer, with the client''s own blend as the composite'
-  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
   open_until: 'state_health_reputation_reading__refused'
 - id: fallback-drawn-as-fleet
   card: 'an answer whose metadata.scope is local_fallback says the lens did not answer: the block draws unknown, state_health_reputation_reading__unknown, the composite and the five factors show no value, and there is no category chip'
   code: 'CapacityApiResponse drops the envelope''s metadata, so the fallback is parsed as a fleet reading and drawn LIVE (federation_capacity_live) with the sentence Active federation capacity standing: the assistant''s one local scalar as the composite and as all five factors, and its local category in the header pill'
-  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
   open_until: 'state_health_reputation_reading__unknown'
 - id: composite-after-failure
   card: 'the composite shows a value only while the lens''s reading is held (CSD/5 L4): after a failed read, a refusal or the fallback it is an em dash, and there is no progress bar'
   code: 'refreshCapacity''s failure branch writes the client''s own blend into compositeScore, or 0 when no blend is held, and the hero draws it as COMPOSITE SCORE with its progress bar: 0.00 for a read nobody answered'
-  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
   open_while: 'compositeScore = localScore,'
 - id: category-without-a-reading
   card: 'the category chip draws the token the lens sent, and only while that reading is held'
   code: 'refreshCapacity''s failure branch derives a category from the client''s blend (healthy at 0.85 and above, moderate at 0.6, high_fragility below) and the header pill draws it; with no blend held that is HIGH FRAGILITY, from no reading at all'
-  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
   open_while: 'localScore >= 0\.85f -> "healthy"'
 - id: fragility-outlives-its-answer
   card: 'the fragility line is drawn only while the lens''s reading that sent the index is held (CSD/5 L3)'
   code: 'the failure branch copies the earlier state, so an index over 1.2 from an earlier answer stays drawn under LOCAL ONLY after a later read failed: the line keys on isPreFetch, not on whether a reading is held'
-  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
   open_while: 'if \(!state\.isPreFetch && state\.fragilityIndex > 1\.2f\) \{'
 - id: negative-factor-drawn-as-zero
   card: 'a factor and the composite are drawn as sent; CC 3.1.8.1 makes them signed over [-1, 1], and the negative half is the half that carries the warning'
   code: 'fmt coerces every value into [0, 1] before it is drawn, and refreshCapacity''s sanitized() does the same before it is stored, so a negative factor or composite is drawn as 0.00'
-  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
   open_while: 'val hundredths = \(v\.coerceIn\(0f, 1f\) \* 100f \+ 0\.5f\)\.toInt\(\)'
 - id: sentences-claim-detectors
   card: 'a body says what the answer is and nothing more: loading, that it was asked and no answer has come; populated, that it is the lens''s reading for this assistant''s template'
   code: 'the loading sentence says node capacity detectors are warming up and that sustained coherence and manifold conformity readings will appear once initial metrics settle; the live sentence names capacity:sustained_coherence:v1 and says the coherence ratchet, manifold conformity and distributive access detectors are running in node core. No answer of this route says any of it'
-  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
   open_while: 'detectors running in node core'
 - id: poll-keeps-answer
   card: 'the 15 min read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the block is loading and the numbers are em dashes on every timed read'
-  code: 'the timed read keeps the last answer while it is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, asked in CIRISConstitution#284). Build the code''s behaviour, not the flicker'
-  issue: 'CIRISClient#735'
+  code: 'the timed read keeps the last answer while it is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, raised with CIRISConstitution for CSD-094''s 3 s read). Build the code''s behaviour, not the flicker'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
   open_while: 'refreshCapacity\(\)\s+delay\(15 \* 60_000L\)'
 - id: words-not-localized
   card: 'every label and sentence is a string of the bundle, in the person''s language'
   code: 'every word of the reading but the not-per-circle sentence is an English literal in the Kotlin: the section titles, the factor names and their lines, COMPOSITE SCORE, the pill words, the three chips and their sentences, the maturity note (which says the agent) and Read the full spec. The LOCAL ONLY sentence also prints the route''s path, /v1/my-data/capacity, to the person'
-  issue: 'CIRISClient#709'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
   open_while: 'text = "Five-factor breakdown",'
+- id: reading-untagged
+  card: 'the block says its state in a tag, state_health_reputation_reading, with a body per state; the composite and the category carry tags, stat_health_reputation_composite and chip_health_reputation_category'
+  code: 'the state is one of three chips, each its own tag, and no tag carries the state as its value; before the first read is asked it is the same WARMING UP chip as a read in flight. The composite''s number, its progress bar and the category pill are untagged text inside card_capacity_composite and the header'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt
+  open_until: '"state_health_reputation_reading"'
 ```
 
 ## 3. Contracts (who)

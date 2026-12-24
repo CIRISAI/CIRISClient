@@ -32,9 +32,8 @@ outcome (§2) exists at all.
 
 **A withdrawal is always signed by the person, never the node.** On 0.5.x that
 holds for `POST /v1/federation/peering/revoke` and `DELETE /v1/contacts/{key_id}`
-alike. On 0.6 the DELETE withdraws no grant; since 0.7.7 it signs, as the person,
-the withdrawals of the rows that introduced them to that contact (§3), before that it
-only removes the node's contact records.
+alike. On 0.6 the DELETE withdraws no grant (it removes the node's contact records,
+§3), and only the POST withdraws.
 There is one limit, and the screen must carry it: grants the node
 wrote before the person re-signed them cannot be withdrawn and stay live. On 0.5.x the
 route lists them as `remaining_grants`; on 0.6 the only signal is the 409
@@ -206,9 +205,7 @@ Where the card and the Kotlin differ, the blocks say what the card means and
 **The screen does not read the node's edition, and need not.** Every route it
 calls answers the same members on a 0.5.x node and on a 0.6 node
 (`edition` 2 on `GET /v1/federation/conformance`), apart from three things the
-Kotlin already tolerates and §2.3 lists, and apart from the set-up itself: from 0.6 on
-`POST /v1/federation/peering` answers 501 `federation.peering_not_in_0_6`, so nothing is set up
-there and the page should not offer it (gap `set-up-the-server-no-longer-does`). So no guard here names `edition`, and
+Kotlin already tolerates and §2.3 lists. So no guard here names `edition`, and
 the model is one model for both.
 
 ```yaml csd:inputs
@@ -234,7 +231,6 @@ reads:
   # GET /v1/setup/owned-nodes (src/auth/bootstrap.rs owned_nodes), same members on 0.5 and 0.6.
   # pair: the node names an owned node other than this one (ConsentObjectsViewModel.loadNodes).
   nodes:
-    via: {verb: GET, path: /v1/setup/owned-nodes}
     of: []
     carries:
       pair: {type: bool, facet: data}
@@ -243,7 +239,6 @@ writes:
   # The grant is the node's consent:replication row to a named peer node, placed at the
   # federation. The attest cell widens by scope and is confirmed (CC 4.5.13).
   setup:
-    via: {verb: POST, path: /v1/federation/peering}
     sends: []
     row: {family: "consent:replication:{version}", verb: attest, scope: federation}
     confirm: true
@@ -251,7 +246,6 @@ writes:
   # POST /v1/federation/peering/revoke on node A (src/contacts_chat.rs revoke_grant),
   # signed by the person. The withdraw cell is a way out: one step, no confirm.
   revoke:
-    via: {verb: POST, path: /v1/federation/peering/revoke}
     sends: []
     row: {family: "consent:replication:{version}", verb: withdraw, scope: federation}
     confirm: false
@@ -380,87 +374,63 @@ modelled here. CSD-039 needs to change; this card does not edit it.
 - id: revoke-confirmed
   card: 'withdrawing the grant is a way out: one step with no confirm, the way back offered after it (CC 4.5.13; transitions.json consent:{kind} withdraw, confirm false). The node signs it as the person and it destroys no copy the person holds'
   code: 'Revoke opens the consent_revoke ConfirmSheet first (three facts, two buttons), and revokeAToB is sent only from its confirm'
-  issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageConsentScreen.kt
   open_while: 'tagPrefix = "consent_revoke"'
 - id: setup-unconfirmed
   card: 'setting up peering puts a consent:replication grant at the federation, which widens, so it is sent only from a ConfirmSheet (the attest cell is confirm true at a scope other than the surface''s)'
   code: 'Set up peering sends both grants straight from the button'
-  issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageConsentScreen.kt
   open_while: 'val onSetup = \{ if \(state\.canRun\) viewModel\.runBilateralPeering\(\) \}'
 - id: nodes-idle-loading-drawn-as-empty
   card: 'before the owned nodes are asked for the block is idle, and while the read is in flight it is loading; the "add two nodes" sentence is only for an answered list that holds no second node (CSD/5 L3)'
   code: 'the screen draws mobile.manage_consent_need_two_nodes whenever nodeA or nodeB is null, which is true before the first read answers and during it'
-  issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageConsentScreen.kt
   open_while: 'if \(state\.nodeA == null \|\| state\.nodeB == null\)'
 - id: nodes-failure-drawn-as-empty
   card: 'a failed read of the owned nodes is the error state, and it is not a report that the person owns fewer than two'
   code: 'loadNodes turns a failed owned-nodes read into owned = null, builds node A anyway and builds node B from the nullable owned, so the screen says to add two nodes'
-  issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ConsentObjectsViewModel.kt
   open_while: 'val b = owned\?\.nodes'
 - id: reread-keeps-the-last-answer
   card: 'a re-read of the owned nodes (after a revoke) drops the old answer and draws loading until the node answers (L3)'
   code: 'loadNodes keeps nodeA and nodeB while it re-reads, and replaces them when the answer lands'
-  issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ConsentObjectsViewModel.kt
   open_until: 'NodesRead\.Pending'
 - id: no-refresh
   card: 'a failed or stale read of the owned nodes can be asked again from the screen (btn_manage_consent_refresh)'
   code: 'nothing on the screen asks again: the nodes are read when the screen first loads and when a session starts, so after a failed read the person leaves and returns'
-  issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageConsentScreen.kt
   open_until: 'btn_manage_consent_refresh'
 - id: revoke-outcome-inside-the-pair
   card: 'what the node said about a withdrawal (withdrawn, still active, refused) is drawn from the answer alone, so it survives a failed re-read of the pair'
   code: 'RevokeStatus is drawn inside the branch that needs both nodes, so it goes with them'
-  issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageConsentScreen.kt
   open_while: '\n {24}RevokeStatus\(state\)'
 - id: setup-disabled-reason
   card: 'a disabled Set up peering says why (a set-up is running); the bundle has no such sentence, mobile.manage_consent_in_progress is an ellipsis, so the act names mobile.state_loading for now'
   code: 'while a set-up runs the button is disabled and shows only a spinner'
-  issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageConsentScreen.kt
   open_while: 'enabled = state\.canRun,'
 - id: revoke-disabled-reason-by-cause
   card: 'a disabled Revoke says why, by cause: no grant is named, or a set-up or revoke is running'
   code: 'a missing grant draws a note under the buttons; while running the button shows only a spinner and says nothing'
-  issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageConsentScreen.kt
   open_while: 'enabled = state\.canRevoke,'
 - id: english-literals
   card: 'every sentence the screen draws is in the bundle: the set-up failure line and a failed revoke''s reason'
   code: 'the set-up failure is the English literal "Peering failed: ..." drawn in bar_consent_error, and a revoke the node refused with no reason id (a 4xx other than a 404) draws the node''s raw detail'
-  issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ConsentObjectsViewModel.kt
   open_while: 'error = "Peering failed: '
 - id: node-b-named-by-key
   card: 'node B is named by its label when the node sends one (the owned-nodes answer carries `label`), not by its full key id'
   code: 'node B is NodeProfile(name = on.keyId), the whole key id'
-  issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ConsentObjectsViewModel.kt
   open_while: 'name = on\.keyId'
 - id: answered-prefixes-not-drawn
   card: 'a grant narrower than asked is shown as narrower: the node echoes the prefixes that landed (attestation_prefixes) and the screen draws them'
   code: 'the screen sends trace:, capacity: and self:delegates_to: A to B and health: B to A, reads only grant_attestation_id, and draws every grant the same'
-  issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ConsentObjectsViewModel.kt
   open_while: 'aGrant\?\.grantRowId'
-- id: set-up-that-sent-nothing
-  card: 'a set-up that ended before its first grant was sent says that nothing was sent; that the node may have written the grant is said only of a direction whose POST went out (section 2.1)'
-  code: 'when a key record can''t be read, before either POST, the screen draws the sentence of a POST with no answer, mobile.manage_consent_msg_no_answer: The node may have written the grant'
-  issue: 'CIRISClient#727'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ConsentObjectsViewModel.kt
-  open_while: 'failed before grants: [\s\S]{0,420}?message = "mobile\.manage_consent_msg_no_answer"'
-- id: set-up-the-server-no-longer-does
-  card: 'on a server that does not link two devices this way, Set up is not offered, and the page says what to do instead (section 2.1)'
-  code: 'Set up is offered on every server. From 0.6 on POST /v1/federation/peering always answers 501 federation.peering_not_in_0_6, whose sentence the bundle has; the press does not get that far, because the other device is built without an address (baseUrl = "") and the first read of its key record fails'
-  issue: 'CIRISClient#727'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ConsentObjectsViewModel.kt
-  open_while: 'baseUrl = "", pinnedKeyId = on\.keyId'
 ```
 
 **Old tags.** Every tag on this screen is a literal at its call, and the table in
@@ -484,8 +454,7 @@ other's outcome (`withoutRevokeOutcome()`), and the model does the same at the p
 `grant_named` is set after a refused set-up as well: the code names node A's grant as soon
 as A answers and the model cannot say which direction was refused, so it over-approximates
 (a set-up whose A to B direction failed leaves it null in the code). A set-up that got no answer is a failure and the node pair is read again; the card states
-that as the behaviour. One that ended before its first grant was sent, because a key record could not be read, wrote
-nothing, and says so.
+that as the behaviour.
 The model has no `entered_at` on `setup`: this screen was placed under every circle
 by the deleted grid (`Placement(NavSurface.ManageConsent, Tab.RULES, ALL)`), federation
 among them, and is now placed once, under Me (CSD-149 §2.7). Under L6 a grant at the federation entered on the
@@ -504,7 +473,7 @@ not modelled. A node pair whose node B has no reachable address (§3) still draw
 | each node's key record | `GET /v1/federation/self-key-record` | CIRISServer | live (`src/federation_admin.rs`), node-only. **0.6: served, same route** (unauthenticated by design) |
 | grant a direction | `POST /v1/federation/peering` → `grant_attestation_id` | CIRISServer | live (`src/federation_admin.rs`), node-only. The response carries no `granted` member; `PeeringResponse.isGranted` reads the id (#112). **0.6: served, same request and response** (`peer_key_id`, `peer_key_record`, `attestation_prefixes`; answers `peer_key_id`, `grant_attestation_id`, `grant_content_hash`, `freshly_emitted`, `attestation_prefixes`, `reconciler_note`, `negotiated_ceg_wire_version`, `conformance`). The response also carries `peer_transit_route`, and the request accepts optional `peer_transport_destination`, `ceg_wire_version` and `wire_vocabulary_sha256`. **The node narrows the prefixes it was sent** and echoes what landed in `attestation_prefixes`: it leaves out `trace:` unless the owner has chosen to share traces (`drop_unchosen_traces`, `src/peer.rs`; that choice is CSD-039's), and the client never draws the answered prefixes (gap `answered-prefixes-not-drawn`). Refusals there carry an `error` string and **no `reason_id`**: 401 (no or an invalid session), 403 (no owner-binding, or not owner, or the node's conformance level does not claim the peering roles), 409 (incompatible peer wire), 400 (malformed, a peer key registration the admission gate rejected, or `peer_key_id` differs from the record's), 403 with a `delegation_denied` envelope `{error, denied_by, verb, goal, detail}` for a delegate without the peer verb, 403 with a `conformance_level` envelope `{error, required, declared, missing, detail}`, 500 (the grant could not be emitted), 503 (store unreadable) |
 | **withdraw a grant** | `POST /v1/federation/peering/revoke {attestation_id}` → `{attestation_id, withdraws, peer_key_ids, cohort_scope, remaining_grants}` | CIRISServer | **live** since ciris-server 0.5.218 (CIRISServer#657). Signed as the person. 409 `consent.grant_not_owner_authored {grants}` is the same fact with nothing withdrawn and is read as `remaining_grants`, not as an error. **0.6: served** (`src/contacts_chat.rs` `revoke_grant`; read from source, not run). Same request. 200 answers `{attestation_id, peer_key_ids, withdraws, cohort_scope}` with **no `remaining_grants`**. Refusals, each with a `reason_id`: 401 `auth.owner_gate.missing_bearer` / `invalid_session`, 403 `auth.owner_gate.not_owner`, 503 `auth.owner_gate.store_unavailable`, 503 `auth.owner_gate.no_self_identity`, 403 `auth.owner_gate.node_unowned`, 403 `consent.delegation_denied` (a delegate without the peer verb), 400 `consent.malformed_body`, 503 `consent.store_unavailable`, 404 `consent.grant_not_live` (not a live grant of this node, a withdrawn one included), 409 `consent.grant_not_owner_authored {grants}` (the node wrote it before the person signed), 403 `consent.delegate_may_not_withdraw`, 403 `consent.author_signer_unavailable` (the node cannot wield the owner's key), 500 `consent.withdraw_failed`. The client picks nothing by edition here: one reading serves both. |
-| un-contact a person | `DELETE /v1/contacts/{key_id}` | CIRISServer | live since 0.5.218 (#657; the client side is #112); the People side is CSD-005. **0.6: served, and it withdraws no grant**: it removes the node's dial-hint records for the key (a person's identity removes each of their nodes) and answers `{key_id, removed: [node ids]}`, with no `remaining_grants` (`src/contacts_chat.rs` `remove_contact`, 0.6 rev 18). Since 0.7.7 it also signs the withdrawals of the bindings and occurrences addressed to that contact, and answers `rows_withdrawn` and who signed. It is CSD-005's row, and CSD-005 owns reading it (the client's `RemoveContactResponse` expects `withdrawn` and `remaining_grants`) |
+| un-contact a person | `DELETE /v1/contacts/{key_id}` | CIRISServer | live since 0.5.218 (#657; the client side is #112); the People side is CSD-005. **0.6: served, and it withdraws no grant**: it removes the node's dial-hint records for the key (a person's identity removes each of their nodes) and answers `{key_id, removed: [node ids]}`, with no `remaining_grants` (`src/contacts_chat.rs` `remove_contact`, 0.6 rev 18). It is CSD-005's row, and CSD-005 owns reading it (the client's `RemoveContactResponse` expects `withdrawn` and `remaining_grants`) |
 | the grant's envelope (attester, `for_key_id`, scope, dimension) | not requested by the client; `grant_receipt` exists node-side (`src/peer.rs:1525`) | CIRISServer + CIRISClient | **unconfirmed** — blocks `building` for `text_consent_attester` and `text_consent_for_key`. CIRISServer#616. |
 | a read of node A's peering grants | none | CIRISServer | **missing.** Revoke names a grant by id and the node lists none, so the control works only on a grant set up here in this session. |
 | the traces opt-in | — (was `GET`/`PUT /v1/my-data/accord-settings`, CIRISAgent) | CIRISAgent, via **CSD-039** | **not this card's.** The Data card reads it back, so it owns the write; `btn_open_data_sharing` opens it. One door, not three: on a node-only build a switch here would be drawn over a 404. |

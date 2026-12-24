@@ -78,26 +78,26 @@ fields:
     type: "enum[temporary,partnered,anonymous]"
     example: "temporary"
     renders: "one selectable row per stream, with its duration, what it forgets, and what it enables"
-    tag: "row_consent_stream.*"
+    tag: "proposed:row_consent_stream"
   - ceg: "consent:{kind}"
     bind: {kind: partnership_grant}
     use: display-only
     type: "enum[pending,accepted,none]"
     example: "pending"
     renders: "Partnership requested — waiting on the other side"
-    tag: txt_consent_pending
+    tag: "proposed:text_consent_partnership"
   - ceg: x_private:consent_audit
     use: display-only
     type: "list[string]"
     example: ["2026-09-01 granted temporary"]
     renders: "What changed and when — the last ten entries"
-    tag: "row_consent_audit.*"
+    tag: "proposed:list_consent_audit"
   - ceg: x_private:consent_impact
     use: display-only
     type: "list[int]"
     example: [412, 7, 3]
     renders: "What your consent made possible — interactions, patterns contributed, users helped, and a score; shown only for partnered and anonymous (`GET /v1/consent/impact`, live on the agent)"
-    tag: card_consent_impact
+    tag: "proposed:card_consent_impact"
   - ceg: "consent:{kind}"
     bind: {kind: stream}
     use: display-only
@@ -170,11 +170,11 @@ impact report are derived views, not wire dimensions, so they are `x_private:`.
 `btn_stream_{id}` (one per stream card), `btn_stream_confirm`,
 `btn_stream_cancel`. Values and states: `card_consent_status`, `consent_none`,
 `consent_loading`, `consent_not_on_this_node` / `consent_error`, the confirm's
-`sheet_stream` + `stream_fact_1..3`, the §7 partnership tags, the stream rows
-(`row_consent_stream.*`), the partnership-pending line (`txt_consent_pending`),
-the audit rows (`row_consent_audit.*`) and the impact card (`card_consent_impact`).
-The stage is `building` on the states and the contracts (every §3 row is live or
-names its blocker); `testable` waits on a release carrying the tags.
+`sheet_stream` + `stream_fact_1..3`, and the §7 partnership tags. Still
+`proposed:`: the stream rows' values, the partnership-pending line, the audit
+list and the impact card — real pixels, untagged. The stage is `building`
+on the states and the contracts (every §3 row is live or names its blocker),
+not on those four; `testable` waits on them and on a release carrying the tags.
 
 ```yaml csd:states
 populated: {tag: card_consent_status, renders: "the current stream, its dates, and the stream rows"}
@@ -380,7 +380,8 @@ kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConsentPartnershipSection.kt
 instances:
   # The record's one block (ConsentScreen.kt:114-165). A failed read and an absent route are drawn ALONE by
-  # ReadFailureBlock (tagPrefix consent); the AI assistant's refusals are its refused state.
+  # ReadFailureBlock (tagPrefix consent); the AI assistant's refusals are drawn as a failed read today
+  # (gap refusals-drawn-as-failed).
   - id: record
     primitive: StateBlock
     of: record
@@ -397,13 +398,12 @@ instances:
       error: consent_error
       not_on_this_node: consent_not_on_this_node
       empty: consent_none
-      populated: card_consent_status
   # The current stream, when it was granted and when it expires (CurrentConsentBanner, :149-156, :300-358).
   - {id: status, primitive: CardShell, of: record, present: has_record, was: card_consent_status}
   # "Partnership Request Pending" (PartnershipPendingBanner, :168-172, and the line in the banner, :348-354).
   - {id: pending, primitive: FieldRow, of: record, present: "answered and (requested or record.pending)"}
   # One card per stream the AI assistant offers (StreamCard, :188-200), drawn for a record and for the true empty.
-  - {id: stream, primitive: ItemRow, of: record, per: stream, present: answered, was: "row_consent_stream.${stream.id}"}
+  - {id: stream, primitive: ItemRow, of: record, per: stream, present: answered}
   # What the person's consent made possible, for partnered and anonymous (ImpactDashboardCard, :203-207).
   - {id: impact, primitive: CardShell, of: record, present: "answered and record.stream in [partnered, anonymous] and record.impact"}
   - {id: interactions, primitive: Metric, of: record, present: "answered and record.impact", shown: "answered and record.impact", sent: record.impact}
@@ -411,7 +411,7 @@ instances:
   - {id: helped, primitive: Metric, of: record, present: "answered and record.impact", shown: "answered and record.impact", sent: record.impact}
   - {id: score, primitive: Metric, of: record, present: "answered and record.impact", shown: "answered and record.impact", sent: record.impact}
   # What changed and when, the last ten entries (AuditTrailCard, :210-222).
-  - {id: audit, primitive: ItemRow, of: record, per: audit_entry, present: "answered and record.audit", was: "row_consent_audit.${entry.entryId}"}
+  - {id: audit, primitive: ItemRow, of: record, per: audit_entry, present: "answered and record.audit"}
   # What the AI assistant said to the last change or request: refused, or no answer.
   - {id: write_refused, primitive: FieldRow, present: "write_result = declined"}
   - {id: write_failed, primitive: FieldRow, present: "write_result = failed"}
@@ -434,7 +434,6 @@ instances:
       loading: partnership_options_loading
       error: partnership_options_error
       not_on_this_node: partnership_options_not_on_this_node
-      populated: partnership_options_revocation
   - {id: covers, primitive: FieldRow, of: options, present: "answered and options_read"}
   - {id: may_add, primitive: FieldRow, of: options, present: "answered and options_read"}
   - {id: revocation, primitive: FieldRow, of: options, present: "answered and options_read", was: partnership_options_revocation}
@@ -479,10 +478,6 @@ instances:
       empty:            "history_read and not history.outcomes"
       populated:        "history_read and history.outcomes"
     was:
-      root: "state_consent_history.$taskId"
-      loading: "state_consent_history__loading.$taskId"
-      refused: "state_consent_history__refused.$taskId"
-      empty: "state_consent_history__empty.$taskId"
       populated: "partnership_history_$i"
 ```
 
@@ -532,8 +527,8 @@ acts:
         on_refused: [{set: {write_result: declined}}]
         on_fail:    [{set: {write_result: failed}}, {ask: record}]
   # A row's tap opens or closes that person's earlier answers (ItemRow onClick, ConsentPartnershipSection.kt:199).
-  - {id: open_history, per: request, present: "has_requests and not history_open", effect: [{set: {history_open: true}}, {ask: history}], was: "partnership_request_$i"}
-  - {id: close_history, per: request, present: "has_requests and history_open", effect: [{set: {history_open: false}}, {drop: [history]}], was: "partnership_request_$i"}
+  - {id: open_history, per: request, present: "has_requests and not history_open", effect: [{set: {history_open: true}}, {ask: history}]}
+  - {id: close_history, per: request, present: "has_requests and history_open", effect: [{set: {history_open: false}}, {drop: [history]}]}
 ```
 
 **Reading the blocks.** The screen asks three things when it opens: the
@@ -621,70 +616,89 @@ in the same commit.
 - id: stream-change-confirmed
   card: 'a change of the person''s own stream is one step: it signs no row (the AI assistant keeps it unsigned, CIRISServer#423) and has a way back, another change, so L6 refuses a confirm in front of it (rowless_undoable_confirmed). Leaving PARTNERED, whose way back needs the AI assistant''s acceptance, is open (section 2.1, the draft fence)'
   code: 'btn_stream_temporary and btn_stream_anonymous open a three-fact ConfirmSheet (tagPrefix "stream") before every change, from any stream, and changeStream is sent only from its confirm'
-  issue: 'CIRISClient#728'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConsentScreen.kt
   open_while: 'tagPrefix = "stream"'
   decides: 'CIRISConstitution owner: whether a way back that needs another party''s acceptance (being partnered again) is a way back under L6''s rowless law'
 - id: leave-partnered-claims-decay
   card: 'what a stream change does is said as the AI assistant does it: off PARTNERED the partnership ends and the stream becomes the one picked, and being partnered again needs a new request it accepts. A change starts no decay: the decay protocol is POST /v1/consent/revoke''s (routes/consent.py:286-306, service.py:514-542), which this screen does not call'
   code: 'stream_fact_2 for leaving PARTNERED (mobile.consent_stream_leave_partnered) says the AI assistant severs your identity at once and lets what it learned fade over 90 days, and the comment above the sheet cites the revoke route''s docstring for it (ConsentScreen.kt:252-256); a POST /v1/consent/grant does neither. The gloss under the options'' revocation line (partnership_queue.revocable_not_undoable) says the same of ending a partnership, and the only ending this screen offers is a stream change'
-  issue: 'CIRISClient#687'
   where: client/androidApp/src/main/assets/localization/en.json
   open_while: 'severs your identity at once and lets what it learned from you fade over 90 days'
 - id: partnership-request-without-categories
   card: 'a partnership request is one the AI assistant can take: CIRISAgent refuses PARTNERED with no categories (services/governance/consent/service.py:315-316, a 400 from routes/consent.py:279-283). Which categories the request names, and whether the person picks them, is open (Eric, as the card owner); GET /v1/partnership/options names the three it always covers'
   code: 'requestPartnership sends stream PARTNERED with categories = emptyList(), so every request this screen files is refused at v3.0.13, and the refusal is drawn nowhere (gap write-outcomes-not-drawn)'
-  issue: 'CIRISClient#629'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'stream = ai\.ciris\.api\.models\.ConsentStream\.PARTNERED,\s*categories = emptyList\(\),'
 - id: write-outcomes-not-drawn
   card: 'what the AI assistant said to a stream change or a partnership request is drawn under the streams: a refusal (txt_consent_write_refused) or no answer (txt_consent_write_failed)'
   code: 'changeStream and requestPartnership put a refusal and a failure alike into the view model''s error and a success into successMessage; CIRISApp only logs the error and never reads successMessage, so nothing is drawn for either, and a refused request looks like a press that did nothing. Both strings are English built in code ("Failed to change consent stream: ...", "Consent stream changed to ...")'
-  issue: 'CIRISClient#687'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'PlatformLogger\.e\(TAG, "\[Screen\.Consent\] Consent error: \$error"\)'
 - id: failed-write-not-reread
   card: 'a stream change or a partnership request that got no answer reads the record again, since it may have landed (CSD5 L3, on_fail)'
   code: 'changeStream and requestPartnership, on an exception, set the view model''s error and read nothing again, so the record drawn is the one from before the press'
-  issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ConsentViewModel.kt
   open_while: '_error\.value = "Failed to change consent stream: \$\{e\.message\}"\s*\} finally'
 - id: partnership-answer-consumed
   card: 'the AI assistant''s answer to the person''s partnership request is drawn: GET /v1/consent/partnership/status says rejected or deferred once and then forgets it (partnership.py:164-187), so the read that hears it must draw it'
   code: 'readRecordFromApi asks partnership/status on every load and keeps only whether it said pending, so a load that hears rejected or deferred drops it and the next answer is none; only the 5 s poll reads the outcome, and puts it in error or successMessage, which nothing draws (gap write-outcomes-not-drawn)'
-  issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ConsentViewModel.kt
   open_while: 'val isPending = partnershipResponse\?\.status == "pending"'
 - id: side-reads-fail-as-absent
   card: 'the partnership status, the impact report and the audit trail are each drawn only when their route answered, and a refusal or failure of one is not drawn as its absence (CSD5 L3): no pending line must not stand for "could not ask"'
   code: 'readRecordFromApi catches each of the three into null or an empty list, so a refused or failed partnership status draws as no request pending, a failed impact read as no impact card and a failed audit read as no history'
-  issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ConsentViewModel.kt
   open_while: 'logWarn\(method, "Failed to load partnership status: \$\{e\.message\}"\)\s*null'
+- id: history-one-tag
+  card: 'an opened row''s earlier answers carry one tag per state: loading, the 403, empty and the answers each their own'
+  code: 'PartnershipHistoryBlock tags the loading block, the administrators-only block and the answered column (empty or not) all partnership_history_<i>, so a flow cannot tell a read in flight from a 403 from an answer'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConsentPartnershipSection.kt
+  open_while: 'null -> StateBlock\(ListState\.Loading, tag = tag, inline = true\)'
+- id: pressable-while-disabled
+  card: 'the current stream''s button and the refresh glyph, disabled, cannot be pressed (CSD5 L5)'
+  code: 'both pass enabled to their Button or IconButton and not to testableClickable, whose own clickable(enabled = true) sits on the control: a tap on the current stream''s "Current Stream" button opens the sheet for the stream the person is on, or files another partnership request on the partnered card, and refresh can be pressed while a load is out; /click presses both too'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConsentScreen.kt
+  open_while: 'testableClickable\("btn_stream_\$\{stream\.id\}"\) \{ onSelect\(\) \}|testableClickable\("btn_consent_refresh"\) \{ onRefresh\(\) \}'
+- id: refusals-drawn-as-failed
+  card: 'the AI assistant''s no to the record read is the block''s refused state: the owner''s stop (423, detail.kind stopped_by_owner) with notice.stop.text, a 401 and a 429 each with its own sentence'
+  code: 'getConsentStatus throws on every status but 2xx with the status alone in the message and never reads the body, so each is drawn as a read that failed (consent_error)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'getConsentStatusV1ConsentStatusGet\(authHeader\(\)\)\s*logDebug\(method, "Response: status=\$\{response\.status\}"\)\s*if \(!response\.success\) \{\s*logError\(method, "API returned non-success status: \$\{response\.status\}"\)\s*throw RuntimeException\("API error: HTTP'
+- id: agent-refusals-drawn-as-failed
+  card: 'on the partnership reads the AI assistant''s 423, 401 and 429 are each block''s refused state with their own sentence, as the 403 already is'
+  code: 'agentReadOf maps every status but 2xx, 403 and 404 to a failed read, so the owner''s stop, a 401 and a 429 are drawn as partnership_error, partnership_options_error or the history''s error'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/AgentRead.kt
+  open_while: 'else -> AgentRead\.Failed\(ReadFailure\.Failed\("HTTP \$status'
 - id: reread-keeps-the-last-answer
   card: 'a read asked again drops its old answer, and the block is loading until the AI assistant answers (CSD5 L3): after a refresh, a stream change or the poll, the record and everything drawn from it go'
   code: 'consent_loading is drawn only while no record and no failure is held: a re-read keeps the last record, its stream cards, the impact card, the history and the partnership section drawn until the answer lands, and loadPartnershipQueue keeps the last options answer while the queue is read again'
-  issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConsentScreen.kt
   open_while: 'if \(isLoading && !consentData\.hasConsent && consentData\.readFailure == null\)'
 - id: answer-outlives-visit
   card: 'each time the screen opens it has asked nothing yet, and draws no record and no failure until the read of this visit answers'
   code: 'the view model is the app''s and leaving the screen only stops the poll (stopPolling): opening the screen again draws the last visit''s record, or its failure, until the first read of this visit lands. A session that ends does reset it (resetSession)'
-  issue: 'CIRISClient#701'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ConsentViewModel.kt
   open_while: 'dataLoadStarted = false // Allow restart'
 - id: status-drawn-without-record
   card: 'the status card (card_consent_status) is drawn for a record; with none the true empty says so (consent_none) and nothing claims a stream'
   code: 'CurrentConsentBanner is drawn for every answered read and says "NONE Mode" when there is no record, an English literal built in code, as is " Mode" after every stream'
-  issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConsentScreen.kt
   open_while: '\(currentStream\?\.uppercase\(\) \?: "NONE"\) \+ " Mode"'
 - id: words-built-in-code
   card: 'every word the screen draws is in the person''s language, from the bundle'
   code: 'each stream card''s three benefits are English written in the view model ("No tracking", "Auto-forget in 14 days", ...), an audit row''s streams are joined with "->", and the poll''s success line is English ("Partnership approved! ...")'
-  issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ConsentViewModel.kt
   open_while: '"No tracking",'
+- id: parts-untagged
+  card: 'each stream card is row_consent_stream.<stream>, the pending line txt_consent_pending, the impact card card_consent_impact with stat_consent_interactions, stat_consent_patterns, stat_consent_helped and stat_consent_score, an audit entry row_consent_audit.<entry>, and the options rows txt_consent_covers and txt_consent_may_add'
+  code: 'StreamCard, PartnershipPendingBanner, ImpactDashboardCard, AuditTrailCard and the options'' first two FieldRows register no tag, so a flow cannot see the streams, the pending request, the impact or the history'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConsentScreen.kt
+  open_until: '(?s)\A(?=.*row_consent_stream)(?=.*txt_consent_pending)(?=.*card_consent_impact)(?=.*row_consent_audit)'
+- id: refresh-reason
+  card: 'Refresh, disabled while the record is out, says why (mobile.state_loading)'
+  code: 'the refresh glyph is greyed with no words'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConsentScreen.kt
+  open_until: 'mobile\.state_loading'
 ```
 
 **Strings these need that the English bundle does not hold.** A sentence for
@@ -697,15 +711,14 @@ fit: `notice.stop.text` for the owner's stop, `mobile.state_read_failed` for
 disabled stream button and `mobile.state_loading` for a disabled refresh.
 
 **Old tags.** Nothing is renamed with this card. Every tag the Kotlin draws is
-the derived one or is recorded under `was:` (`python3 packaging/check_csd5.py
---tags CSD-054`) but two kinds. The stream buttons are one template,
-`btn_stream_${stream.id}` (`ConsentScreen.kt:554`), whose slot is a property the
-scan cannot fill, so `btn_stream_temporary`, `btn_stream_anonymous` and
-`btn_stream_partnered` cannot be the `was:` of `to_temporary`, `to_anonymous` and
-`partner` and the template is left unclaimed; the stream sheet's are the draft
-fence's (below). So the draft flow
-`testing/flows/drafts/csd-054-partnership-queue.yaml` drives the same tags as
-before; its `btn_partnership_accept_0`/`reject_0`/`defer_0` are absences
+recorded under `was:` (`python3 packaging/check_csd5.py --tags CSD-054`) but two
+kinds. The stream buttons are one template, `btn_stream_${stream.id}`
+(`ConsentScreen.kt:539`), whose slot is a property the scan cannot fill, so
+`btn_stream_temporary`, `btn_stream_anonymous` and `btn_stream_partnered` cannot be
+the `was:` of `to_temporary`, `to_anonymous` and `partner` and the template is
+left unclaimed; the stream sheet's are the draft fence's (below). So the
+draft flow `testing/flows/drafts/csd-054-partnership-queue.yaml` drives the same
+tags as before; its `btn_partnership_accept_0`/`reject_0`/`defer_0` are absences
 and stay absent. The stream sheet's tags (`sheet_stream`, `stream_fact_1..3`,
 `btn_stream_confirm`, `btn_stream_cancel`) are the draft fence's.
 
@@ -788,8 +801,9 @@ driven too**, and that run is the one that matters: it is the only way the
 a check whose red path has never run.
 
 **Not tested here.**
-* The values the stream rows, the partnership-pending line, the audit list and
-  the impact card display — they carry tags, and no flow reads them.
+* The values the `proposed:` rows display (the stream rows' values, the
+  partnership-pending line, the audit list and the impact card) — they carry
+  no tag.
 
 **Observed and read from source.** Every `where:`, refusal and outcome in §2.1
 is read from source (CIRISAgent v3.0.13, CIRISServer v0.7.5); none was observed
@@ -888,11 +902,8 @@ shown red against a planted `403 → empty` defect.
 `partnership_options_revocation`, `partnership_who_decides`,
 `partnership_unsigned`, `partnership_request_<i>` (tap opens the history),
 `partnership_request_age_<i>`, `partnership_request_decider_<i>`,
-`partnership_metrics`. An opened row's earlier answers are
-`partnership_history_<i>`; while they load, for the 403 and with none the row
-has `state_consent_history__loading.<task>`, `__refused.<task>` and
-`__empty.<task>` instead (`ConsentPartnershipSection.kt:248-259`). No
-accept/decline/defer tag exists; the flow asserts their absence.
+`partnership_history_<i>`, `partnership_metrics`. No accept/decline/defer tag
+exists; the flow asserts their absence.
 
 **Flow.** `testing/flows/drafts/csd-054-partnership-queue.yaml` (floor
 `unreleased`).

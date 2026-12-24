@@ -1,7 +1,6 @@
 package ai.ciris.mobile.shared.testing
 
 import ai.ciris.mobile.shared.platform.DisabledControls
-import ai.ciris.mobile.shared.platform.RestingElements
 import ai.ciris.mobile.shared.platform.TestAutomation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -40,7 +39,6 @@ class MobileAutomationSurfaceTest {
 
     private val btn = "btn_surface_probe"
     private val field = "input_surface_probe"
-    private val chip = "chip_surface_probe"
 
     private fun register(tag: String) =
         TestAutomationState.registerElement(tag, 10, 20, 100, 40, null)
@@ -68,7 +66,6 @@ class MobileAutomationSurfaceTest {
         TestAutomation.unregisterInputSink(field)
         TestAutomation.unregisterClickHandler(btn)
         DisabledControls.mark(btn, disabled = false)
-        RestingElements.mark(chip, resting = false)
     }
 
     // ── /input must not claim to have typed into nothing ──────────────────
@@ -282,25 +279,6 @@ class MobileAutomationSurfaceTest {
             register(t)
         }
         assertEquals(emptyList(), TestAutomationHandler.handleUndrivable().undrivable)
-    }
-
-    @Test
-    fun what_is_named_like_a_control_and_only_shows_something_is_not_undrivable() {
-        register(chip)
-        assertEquals(listOf(chip), TestAutomationHandler.handleUndrivable().undrivable, "a chip is asked for its press")
-        RestingElements.mark(chip, resting = true) // what `testableResting` does while the chip is on screen
-        register("${btn}__reason") // the line under a button that says why it is grey
-        assertEquals(emptyList(), TestAutomationHandler.handleUndrivable().undrivable)
-    }
-
-    @Test
-    fun a_control_the_screen_has_greyed_is_not_undrivable_until_it_is_on() {
-        // A grey control has no press for anyone, and `/click` says so (409). On again and still without one, it is a fault.
-        register(btn)
-        DisabledControls.mark(btn, disabled = true)
-        assertEquals(emptyList(), TestAutomationHandler.handleUndrivable().undrivable)
-        DisabledControls.mark(btn, disabled = false)
-        assertEquals(listOf(btn), TestAutomationHandler.handleUndrivable().undrivable)
     }
 
     @Test

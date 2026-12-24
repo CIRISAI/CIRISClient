@@ -103,9 +103,6 @@ object AddDeviceTags {
     const val APPROVE_REFUSAL = "approve_device_refusal"
     const val APPROVE_OUTCOME = "text_approve_device_outcome"
     const val APPROVE_STATE = "state_identity_management_device_requests"
-    /** A list that did not come says which way under a tag of its own: its text is the sentence, not the state. */
-    const val APPROVE_STATE_ERROR = "state_identity_management_device_requests__error"
-    const val APPROVE_STATE_REFUSED = "state_identity_management_device_requests__refused"
     const val APPROVE_RETRY = "btn_identity_management_device_retry"
     const val APPROVE_SHOW_CODE = "btn_identity_management_device_show_code"
     const val APPROVE_CLOSE = "btn_identity_management_device_close"
@@ -508,17 +505,17 @@ fun ApproveDeviceCard(
                 localizedString("mobile.common_loading"), style = type.body, color = t.dim,
                 modifier = Modifier.testable(AddDeviceTags.APPROVE_STATE, "loading"),
             )
-            state.listFailed -> Column(Modifier.testable(AddDeviceTags.APPROVE_STATE, "error")) {
+            state.listFailed -> {
                 StateBlock(
                     ListState.Error(title = localizedString("mobile.approve_device_list_failed")),
-                    tag = AddDeviceTags.APPROVE_STATE_ERROR,
+                    tag = AddDeviceTags.APPROVE_STATE,
                     inline = true,
                 )
                 CirisTextButton(label = localizedString("mobile.common_try_again"), tag = AddDeviceTags.APPROVE_RETRY, onClick = { viewModel.refresh() })
             }
-            state.listRefusal != null -> Column(Modifier.testable(AddDeviceTags.APPROVE_STATE, "refused")) {
+            state.listRefusal != null -> {
                 val r = state.listRefusal!!
-                RefusalBlock(r.reasonId, r.detail, localizedString("mobile.approve_device_list_failed"), AddDeviceTags.APPROVE_STATE_REFUSED)
+                RefusalBlock(r.reasonId, r.detail, localizedString("mobile.approve_device_list_failed"), AddDeviceTags.APPROVE_STATE)
                 CirisTextButton(label = localizedString("mobile.common_try_again"), tag = AddDeviceTags.APPROVE_RETRY, onClick = { viewModel.refresh() })
             }
         }

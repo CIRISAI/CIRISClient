@@ -7,7 +7,7 @@
  "card": "CSD-002",
  "surface": "environment_graph",
  "registry_draft": 7,
- "distinct_states": 3708,
+ "distinct_states": 2508,
  "context": [
   "mode"
  ],
@@ -63,10 +63,6 @@
      "type": "bool",
      "facet": "data"
     },
-    "several": {
-     "type": "bool",
-     "facet": "data"
-    },
     "generated": {
      "type": "bool",
      "facet": "data"
@@ -74,7 +70,7 @@
    },
    "where": [
     "items.answer = listed or not items.rows",
-    "items.rows or (not items.noted and not items.several and not items.generated)"
+    "items.rows or (not items.noted and not items.generated)"
    ],
    "via": {
     "verb": "POST",
@@ -269,7 +265,7 @@
     "read": "items"
    },
    "per": "item",
-   "present": "has_rows and items.several",
+   "present": "has_rows",
    "tags": {
     "root": "txt_environment_graph_item_quantity.<item>"
    }

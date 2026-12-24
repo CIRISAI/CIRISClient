@@ -61,10 +61,6 @@ class NetworkContentViewModel(
     private val _timeoutMs = MutableStateFlow(5_000)
     val timeoutMs: StateFlow<Int> = _timeoutMs.asStateFlow()
 
-    /** The list of peers is being read. The shared [loading] is up while a fetch is out, too. */
-    private val _peersLoading = MutableStateFlow(false)
-    val peersLoading: StateFlow<Boolean> = _peersLoading.asStateFlow()
-
     private val _fetching = MutableStateFlow(false)
     val fetching: StateFlow<Boolean> = _fetching.asStateFlow()
 
@@ -77,13 +73,8 @@ class NetworkContentViewModel(
     // ─── Public actions ──────────────────────────────────────────────────────
 
     fun loadPeers() {
-        _peersLoading.value = true
         viewModelScope.launch {
-            try {
-                runRead("listFederationPeers") { apiClient.listFederationPeers() }?.let { _peers.value = it.peers }
-            } finally {
-                _peersLoading.value = false
-            }
+            runRead("listFederationPeers") { apiClient.listFederationPeers() }?.let { _peers.value = it.peers }
         }
     }
 

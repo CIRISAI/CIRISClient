@@ -7,7 +7,7 @@
  "card": "CSD-036",
  "surface": "network_ops",
  "registry_draft": 7,
- "distinct_states": 121468,
+ "distinct_states": 55868,
  "context": [],
  "locals": {
   "subject": {
@@ -63,11 +63,7 @@
      ]
     }
    },
-   "where": [],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/federation/identity"
-   }
+   "where": []
   },
   "agent_mode": {
    "of": [],
@@ -86,34 +82,12 @@
    "where": [
     "agent_mode.kind = read or not agent_mode.disk",
     "agent_mode.kind != read or agent_mode.disk"
-   ],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/system/agent-mode"
-   }
+   ]
   },
   "aggregate": {
    "of": [],
-   "carries": {
-    "kind": {
-     "type": "enum",
-     "values": [
-      "held",
-      "initializing",
-      "refused",
-      "declined",
-      "limited",
-      "not_here"
-     ],
-     "keyed_on": "kind",
-     "served_by": "agent"
-    }
-   },
-   "where": [],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/system/peers/federation-identity"
-   }
+   "carries": {},
+   "where": []
   },
   "delegations": {
    "of": [],
@@ -129,11 +103,7 @@
      ]
     }
    },
-   "where": [],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/admin/self"
-   }
+   "where": []
   },
   "fold": {
    "of": [
@@ -165,11 +135,7 @@
     "fold.kind = read or (not fold.any and fold.standing = none_held)",
     "not fold.any or fold.standing in [decided, unrecognised]",
     "fold.any or fold.standing != decided"
-   ],
-   "via": {
-    "verb": "POST",
-    "path": "/v1/admin/reader/fold"
-   }
+   ]
   }
  },
  "previews": {},
@@ -296,42 +262,14 @@
   },
   {
    "id": "federation_id",
-   "primitive": "StateBlock",
-   "bound_to": {
-    "read": "aggregate"
-   },
-   "per": null,
-   "present": null,
-   "tags": {
-    "root": "state_network_ops_federation_id",
-    "idle": "state_network_ops_federation_id__idle",
-    "loading": "state_network_ops_federation_id__loading",
-    "error": "state_network_ops_federation_id__error",
-    "refused": "state_network_ops_federation_id__refused",
-    "unknown": "state_network_ops_federation_id__unknown",
-    "not_on_this_node": "state_network_ops_federation_id__not_on_this_node",
-    "populated": "state_network_ops_federation_id__populated"
-   },
-   "states": {
-    "idle": "aggregate = idle",
-    "loading": "aggregate = pending",
-    "error": "aggregate = failed",
-    "refused": "aggregate = ok and aggregate.kind in [refused, declined, limited]",
-    "unknown": "aggregate = ok and aggregate.kind = initializing",
-    "not_on_this_node": "aggregate = ok and aggregate.kind = not_here",
-    "populated": "aggregate = ok and aggregate.kind = held"
-   }
-  },
-  {
-   "id": "federation_id_card",
    "primitive": "CardShell",
    "bound_to": {
     "read": "aggregate"
    },
    "per": null,
-   "present": "aggregate = ok and aggregate.kind in [held, initializing]",
+   "present": "aggregate = ok",
    "tags": {
-    "root": "card_network_ops_federation_id_card"
+    "root": "card_network_ops_federation_id"
    }
   },
   {

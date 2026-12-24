@@ -1,8 +1,5 @@
 package ai.ciris.mobile.shared.models
 
-import ai.ciris.mobile.shared.api.NodeRefusal
-import ai.ciris.mobile.shared.api.heldKindOf
-import ai.ciris.mobile.shared.api.refusedBecause
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -36,8 +33,6 @@ private val agentJson = Json { ignoreUnknownKeys = true; isLenient = true }
  *    a body that does not decode is a FAILED read, never an empty one.
  *  * 403 → [AgentRead.AdminOnly].
  *  * 404 → the route is not on this host ([ReadFailure.NotOnThisNode]).
- *  * any other no the app has a sentence for (the owner stopped the assistant, the session
- *    ended, too many requests) → [ReadFailure.Refused].
  *  * anything else → [ReadFailure.Failed] carrying the status.
  */
 fun <T> agentReadOf(status: Int, body: String, serializer: KSerializer<T>): AgentRead<T> = when {
@@ -48,10 +43,7 @@ fun <T> agentReadOf(status: Int, body: String, serializer: KSerializer<T>): Agen
     }
     status == 403 -> AgentRead.AdminOnly
     status == 404 -> AgentRead.Failed(ReadFailure.NotOnThisNode("HTTP 404"))
-    else -> AgentRead.Failed(
-        refusedBecause(NodeRefusal.fromBody(status, body), heldKindOf(status, body))?.let { ReadFailure.Refused(it, "HTTP $status") }
-            ?: ReadFailure.Failed("HTTP $status: ${body.take(200)}"),
-    )
+    else -> AgentRead.Failed(ReadFailure.Failed("HTTP $status: ${body.take(200)}"))
 }
 
 /** The agent's `StandardResponse` wraps its payload in `data`; tolerate a bare payload. */

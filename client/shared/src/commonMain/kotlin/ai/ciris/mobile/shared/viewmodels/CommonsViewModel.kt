@@ -267,7 +267,7 @@ class CommonsViewModel(
                 throw e
             } catch (e: Exception) {
                 PlatformLogger.e(TAG, "[readStanding] ${e.message}", e)
-                if (token == readToken) _error.value = surfaceFailure(e, "commons standing read failed")
+                if (token == readToken) _error.value = e.message ?: "commons standing read failed"
             } finally {
                 if (token == readToken) _loading.value = false
             }
@@ -297,7 +297,7 @@ class CommonsViewModel(
                 throw e
             } catch (e: Exception) {
                 PlatformLogger.e(TAG, "[$name] ${e.message}", e)
-                _writeError.value = surfaceFailure(e, "$name failed")
+                _writeError.value = e.message ?: "$name failed"
             } finally {
                 _busy.value = false
             }
@@ -386,7 +386,7 @@ class CommonsViewModel(
                 throw e
             } catch (e: Exception) {
                 PlatformLogger.e(TAG, "[dismissDryRun] ${e.message}", e)
-                if (token == draftToken) _writeError.value = surfaceFailure(e, "dismissal dry run failed")
+                if (token == draftToken) _writeError.value = e.message ?: "dismissal dry run failed"
             } finally {
                 _busy.value = false
             }

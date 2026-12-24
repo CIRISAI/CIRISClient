@@ -240,7 +240,6 @@ instances:
       loading: storage_loading
       error: storage_error
       empty: storage_empty
-      populated: card_storage_graph
   # The graph-store card and its counters (StorageScreen.kt:114-125).
   - {id: graph, primitive: CardShell, of: stats, present: held}
   - {id: total_nodes, primitive: Metric, of: stats, present: held, shown: held, was: row_storage_total_nodes}
@@ -269,7 +268,6 @@ instances:
     was:
       error: storage_disk_error
       not_on_this_node: storage_disk_not_on_this_node
-      populated: card_storage_disk
   - {id: disk, primitive: CardShell, of: mode, present: measured}
   - {id: data_dir, primitive: FieldRow, of: mode, present: measured, was: row_storage_data_dir}
   - {id: available, primitive: Metric, of: mode, present: measured, shown: measured, was: row_storage_available}
@@ -317,45 +315,43 @@ entry in the same commit.
 
 ```yaml csd:code_gaps
 - id: refusals-drawn-as-failed
-  card: 'the node''s no to the graph read is the block''s refused state, with its own sentence per id (memory.no_graph_backend and memory.graph_unreadable, both in the bundle) and, for the operator gate''s prose answers, auth.not_the_owner for the 403 and auth.session_expired for a 401'
-  code: 'the page keeps only the exception''s message, so each refusal of the graph read is drawn in the graph''s error card (storage_error), in English, and the block''s tag says error; the client keeps status, reason id and body now (AnsweredError), and the disk block reads them'
-  issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StorageScreen.kt
-  open_while: 'error = e\.message \?: "failed to load graph stats"'
+  card: 'the node''s no to the graph read is the block''s refused state, with its own sentence per id (memory.no_graph_backend and memory.graph_unreadable, both in the bundle) and, for the operator gate''s prose answers, auth.not_the_owner for the 403 and auth.session_expired for a 401; the AI assistant''s no to the disk read is the disk block''s refused state: the owner''s stop (423, detail.kind stopped_by_owner) with notice.stop.text, a 401 with auth.session_expired, the rate limiter''s 429 (no sentence in the bundle yet)'
+  code: 'getMemoryStats and getAgentMode throw on every status but 2xx with the status alone in the message and never read the body, so each refusal is drawn as a read that failed: the graph read''s error card (storage_error), and for the disk read "Couldn''t read this" (storage_disk_error); only a 404 is told apart (ReadFailure.of matches "404" in the message)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: '(?s)\A(?=.*memoryApi\.getStatsV1MemoryStatsGet\(authHeader\(\)\)\s*logDebug\(method, "Response: status=\$\{response\.status\}"\)\s*if \(!response\.success\) \{\s*logError\(method, "API returned non-success status: \$\{response\.status\}"\)\s*throw RuntimeException\("API error: HTTP \$\{response\.status\}"\))(?=.*throw RuntimeException\("Agent-mode fetch failed: \$\{response\.status\}"\))'
 - id: error-is-exception-text
   card: 'a graph read that failed draws mobile.state_read_failed, in the person''s language, as the disk block does, with a body that is true on this screen (read-failed-says-refresh)'
   code: 'the error card''s only text is the exception''s message ("API error: HTTP 503", a transport error, or "failed to load graph stats"), English and from no bundle'
-  issue: 'CIRISClient#713'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StorageScreen.kt
   open_while: 'error = e\.message \?: "failed to load graph stats"'
 - id: spinner-outlives-graph-read
   card: 'the graph block is loading only while its read is out; once the read has failed the block is error alone (CSD/5 L2, L3)'
   code: 'the spinner (storage_loading) is drawn while `loading && stats == null`, and `loading` stays true until the disk read, asked after the graph read, has ended too: a graph read that fails draws the spinner above the error card until the AI assistant answers or the disk read times out (10 s)'
-  issue: 'CIRISClient#713'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StorageScreen.kt
   open_while: 'if \(loading && stats == null\)'
 - id: disk-loading-not-drawn
   card: 'while the disk read is out the disk block is loading, and says so in its place'
   code: 'nothing is drawn in the disk facts'' place until the disk read has ended: the card needs an answer (`mode?.let`), the failure line needs `!loading`, and the page''s spinner is drawn only while the graph read is out'
-  issue: 'CIRISClient#713'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StorageScreen.kt
   open_while: 'if \(mode == null && !loading\)'
+- id: block-states-untagged
+  card: 'each block says its state on one tag whose value is the state: state_storage_store (idle, loading, error, refused, empty, populated) and state_storage_disk_read (idle, loading, error, refused, not_on_this_node, populated)'
+  code: 'each state the code draws has a tag of its own (storage_loading, storage_error, storage_empty, card_storage_graph; storage_disk_error, storage_disk_not_on_this_node, card_storage_disk), and the states it does not draw (idle, refused, the disk block''s loading) have none, so a flow cannot ask either block which state it is in'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StorageScreen.kt
+  open_until: '"state_storage_store"'
 - id: read-failed-says-refresh
   card: 'a failed read says only what can be done on this screen; the screen has no refresh (section 2.1, terminal), so the way to read again is to leave Storage and open it again. Open: whether the screen gains a refresh, as CSD-016 and CSD-027 have, or the sentence changes (CIRISClient decides, in this card)'
   code: 'the disk block''s failed read (storage_disk_error) draws ReadFailureBlock''s shared body, mobile.state_read_failed_body ("Nothing here is a reading until this works. Try refreshing."), on a screen with nothing to refresh'
-  issue: 'CIRISClient#713'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ReadFailure.kt
   open_while: 'failedBody = localizedString\("mobile\.state_read_failed_body"\)'
 - id: recent-called-new
   card: 'the second counter is what the node counts: rows changed in the last 24 hours (memory_api.rs:319-324, updated_after the cutoff), labelled so'
   code: 'the row is labelled "New (24h)", which says the rows were created in that window; a row that was only updated is counted too'
-  issue: 'CIRISClient#713'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StorageScreen.kt
   open_while: 'StatRow\("New \(24h\)"'
 - id: words-built-in-code
   card: 'every word the screen draws is in the person''s language, from the bundle, and says "this device" for the device: the counts are of the memory graph''s rows, not of devices'
   code: 'the page''s label ("CIRISPersist · graph store"), the card titles ("Graph store", "Nodes by type", "Nodes by scope", "On disk") and the row labels ("Total nodes", "New (24h)", "Data directory", "Available") are English literals in StorageScreen.kt, in every language; "nodes" there are graph rows, and a person reads the system''s word for a device'
-  issue: 'CIRISClient#713'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StorageScreen.kt
   open_while: 'StatRow\("Total nodes"|title = "Nodes by type"|title = "Nodes by scope"|title = "On disk"|title = "Graph store"|"CIRISPersist · graph store"'
 ```
@@ -391,7 +387,7 @@ expect:
   count: {of: "row_storage_type_*", min: 1}
 ```
 
-On a node whose store has no graph (501 `memory.no_graph_backend`), or whose graph could not be counted (503 `memory.graph_unreadable`). Today the code draws either as the error card, and the block's tag says `error`, never the model's `refused` (§2.2, `refusals-drawn-as-failed`):
+On a node whose store has no graph (501 `memory.no_graph_backend`), or whose graph could not be counted (503 `memory.graph_unreadable`). Today the code draws either as the error card (§2.2, `refusals-drawn-as-failed`); the model's `refused` state has no tag until the block's state tag lands (`block-states-untagged`):
 
 ```yaml
 expect:
@@ -471,9 +467,8 @@ persist; the heuristic dates, for the same reason.
   stays `building` until a release carries the tags and the floor can flip.
   The CSD/5 section derives new tags (`check_csd5.py --tags CSD-040`: the
   counters become `stat_storage_*`, the dates and the data directory
-  `txt_storage_*`); the Kotlin keeps the old ones under `was:` until the rename,
-  which lands with the flow. Each block says its state on its own
-  `state_storage_*` tag.
+  `txt_storage_*`, each block one `state_storage_*` tag); the Kotlin keeps the
+  old ones under `was:` until the rename, which lands with the flow.
 * **Copy.** The card's labels ("Graph store", "Total nodes", "On disk"…) are
   English literals in `StorageScreen.kt`, not bundle keys; the empty, failure
   and heuristic lines are keyed. Declared in §2.2 (`words-built-in-code`,

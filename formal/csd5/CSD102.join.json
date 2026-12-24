@@ -132,7 +132,7 @@
    "where": [
     "detail.kind = loaded or detail.voices = unsent",
     "detail.kind = loaded or detail.mods = not_sent",
-    "detail.kind != loaded or detail.mods != not_sent or not edition.two"
+    "detail.mods != not_sent or not edition.two"
    ],
    "via": {
     "verb": "GET",

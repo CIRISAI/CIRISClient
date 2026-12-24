@@ -37,7 +37,6 @@ import ai.ciris.mobile.shared.ui.primitives.Receipt
 import ai.ciris.mobile.shared.ui.primitives.ReceiptAct
 import ai.ciris.mobile.shared.ui.primitives.ReceiptSheet
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
-import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.ReadFailureBlock
 import ai.ciris.mobile.shared.models.chat.canReveal
 import ai.ciris.mobile.shared.models.chat.heldWords
@@ -84,13 +83,6 @@ import androidx.compose.ui.unit.dp
 
 /** Tags the gates and the atlas drive. Stable: CSD-007 names them. */
 object FilesTags {
-    // The state blocks of CSD-007: one tag each, whose text is the state's name and nothing else.
-    const val HOUSEHOLD_STATE = "state_files_household"
-    const val LIST_STATE = "state_files_list"
-    const val FILE_STATE = "state_files_file"
-    const val DETAILS_STATE = "state_files_details"
-    const val HOLDERS_STATE = "state_files_holders"
-
     const val LIST = "files_list"
     const val PICK_HINT = "files_pick_hint"
     const val EMPTY = "files_empty"
@@ -101,13 +93,6 @@ object FilesTags {
     const val ADD = "btn_files_add"
     const val REFRESH = "btn_files_refresh"
     const val ADD_STATUS = "files_add_status"
-    // What the add's one line says (CSD-007): going up, with this device's own count; added; added and reached nobody; not added, or not known.
-    const val UPLOADING = "txt_files_uploading"
-    const val SENT = "stat_files_sent"
-    const val WRITTEN = "txt_files_written"
-    const val WRITTEN_NOBODY = "txt_files_written_nobody"
-    const val ADD_REFUSAL = "txt_files_add_refusal"
-    const val ADD_STOPPED = "txt_files_add_stopped"
     const val SHEET = "sheet_file"
     const val SAVE_COPY = "btn_file_save_copy"
     const val CLOSE = "btn_file_close"
@@ -125,8 +110,6 @@ object FilesTags {
     const val AWAITING_KEY = "file_awaiting_key"
     const val CHECK_AGAIN = "btn_file_check_again"
     fun row(attestationId: String) = "files_row_$attestationId"
-    /** Where a file's bytes are, the second line of its row. */
-    fun bytes(attestationId: String) = "txt_files_bytes.$attestationId"
 
     // The open receipt's details (CSD-007 `details`): one state at a time, from `GET /v1/files/{id}/meta`.
     const val DETAILS_LOADING = "state_files_details__loading"
@@ -355,10 +338,7 @@ fun FilesScreen(
         },
         containerColor = t.ground,
     ) { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding)
-                .then(if (family) Modifier.testable(FilesTags.HOUSEHOLD_STATE, filesHouseholdState(householdsLoad, household)) else Modifier),
-        ) {
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             AddStatus(add, policy.policy, onDismiss = { viewModel.dismissAdd() }, onCancel = { viewModel.cancelAdd() })
             if (onPick != null) {
                 Text(
@@ -374,16 +354,12 @@ fun FilesScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testable(FilesTags.HOUSEHOLD),
                 )
             }
-            Box(
-                // The list's own state, where there is a room to list.
-                modifier = Modifier.fillMaxSize()
-                    .then(if (!family || household != null) Modifier.testable(FilesTags.LIST_STATE, filesListState(state)) else Modifier),
-            ) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 // A family tab's first question is the household read, and its
                 // failure is the households' failure, not "no files".
                 val householdsFailed = householdsLoad as? HouseholdsLoad.Failed
                 if (family && householdsFailed != null) {
-                    ReadFailureBlock(householdsFailed.failure, tagPrefix = FilesTags.HOUSEHOLDS_PREFIX, refusedTag = "state_files_household__refused")
+                    ReadFailureBlock(householdsFailed.failure, tagPrefix = FilesTags.HOUSEHOLDS_PREFIX)
                     return@Box
                 }
                 if (family && householdsLoad is HouseholdsLoad.Loading) {
@@ -462,7 +438,6 @@ fun FilesScreen(
                                     meta = "${entry.assertedAt.take(10)} · ${shortKey(entry.authorKeyId)}",
                                     // A held file is not one that failed to open: it says why it is held, and nothing of where its bytes are.
                                     secondary = if (held == null || entry.unopenedReason == null) byteStateText(entry.byteState) else null,
-                                    secondaryTag = FilesTags.bytes(entry.attestationId),
                                     flags = held?.let { listOf(RowFlag(it, tag = FilesTags.withheld(entry.attestationId))) }.orEmpty() +
                                         // The node said the bytes do not travel with the row, and its policy still names a limit.
                                         if (mayNotOpenOnOtherDevices(entry.bytesInRow, policy.policy)) {
@@ -553,19 +528,9 @@ fun FilesScreen(
         ReceiptSheet(
             receipt = r,
             onDismiss = { receiptFor = null },
-            holders = {
-                if (holders != FileHoldersState.Closed) {
-                    Column(Modifier.fillMaxWidth().testable(FilesTags.HOLDERS_STATE, fileHoldersState(holders))) {
-                        FileHoldersRow(holders, onRetry = { viewModel.retryHolders() })
-                    }
-                }
-            },
+            holders = { FileHoldersRow(holders, onRetry = { viewModel.retryHolders() }) },
             extra = {
-                if (details != FileDetailsState.Closed) {
-                    Column(Modifier.fillMaxWidth().testable(FilesTags.DETAILS_STATE, fileDetailsState(details))) {
-                        FileDetailsBlock(details, onRetry = { viewModel.retryDetails() })
-                    }
-                }
+                FileDetailsBlock(details, onRetry = { viewModel.retryDetails() })
                 // Rename, move and replace: every node answers 501 to all three, so they are
                 // not acts here. One line says so, in the node's own sentence for that id.
                 val unavailable = localizedString(REVISION_AWAITS_PERSIST)
@@ -582,61 +547,6 @@ fun FilesScreen(
         state = actState,
         withdrawing = withdrawing, onWithdrawDone = { withdrawing = null },
     )
-}
-
-/** The state a family tab's household is in, as CSD-007 names it (`household`). */
-private fun filesHouseholdState(load: HouseholdsLoad?, household: FamilyDto?): String = when (load) {
-    null -> "idle"
-    HouseholdsLoad.Loading -> "loading"
-    is HouseholdsLoad.Failed -> if (load.failure is ReadFailure.NotOnThisNode) "refused" else "error"
-    is HouseholdsLoad.Loaded -> if (household == null) "empty" else "populated"
-}
-
-/** The state the listing is in, as CSD-007 names it (`list`). With no household picked nothing was asked. */
-private fun filesListState(state: FilesState): String = when (state) {
-    FilesState.NoRoom -> "idle"
-    FilesState.Loading -> "loading"
-    is FilesState.Failed -> "error"
-    is FilesState.Refused -> "refused"
-    FilesState.Empty -> "empty"
-    is FilesState.Listed -> "populated"
-}
-
-/** The state the open receipt's details are in, as CSD-007 names it (`details`). */
-private fun fileDetailsState(state: FileDetailsState): String = when (state) {
-    FileDetailsState.Closed -> "idle"
-    is FileDetailsState.Loading -> "loading"
-    is FileDetailsState.Failed -> "error"
-    is FileDetailsState.Refused -> "refused"
-    is FileDetailsState.Shown -> "populated"
-}
-
-/** The state the open receipt's "Where the bytes are" is in, as CSD-007 names it (`holders`). */
-private fun fileHoldersState(state: FileHoldersState): String = when (state) {
-    FileHoldersState.Closed -> "idle"
-    is FileHoldersState.Loading -> "loading"
-    is FileHoldersState.Failed -> "error"
-    is FileHoldersState.Refused -> "refused"
-    is FileHoldersState.Shown -> "populated"
-}
-
-/** The state an opened file is in, as CSD-007 names it (`file`): what the sheet draws, one state at a time. */
-private fun openedFileState(open: OpenState): String = when (open) {
-    OpenState.Closed -> "idle"
-    is OpenState.Opening -> "loading"
-    is OpenState.NotOpened, is OpenState.Unreadable -> "error"
-    is OpenState.TooLarge -> "refused"
-    is OpenState.AwaitingKey -> "waiting"
-    is OpenState.Opened -> "populated"
-}
-
-/** Which of CSD-007's parts the add's line is, by what came of the add. A Stop that came in time leaves no line. */
-private fun addLineTag(add: AddState): String? = when (add) {
-    AddState.Idle -> null
-    is AddState.StoppedRemains -> FilesTags.ADD_STOPPED
-    is AddState.Uploading -> FilesTags.UPLOADING
-    is AddState.Written -> if (add.result.crossed) FilesTags.WRITTEN else FilesTags.WRITTEN_NOBODY
-    is AddState.TooLarge, is AddState.Refused, is AddState.Failed, is AddState.Unknown, is AddState.RecordedNoBytes -> FilesTags.ADD_REFUSAL
 }
 
 /** The reason id every node answers to rename, move and replace (501), and the bundle key of its sentence. */
@@ -802,16 +712,9 @@ private fun AddStatus(add: AddState, policy: MediaPolicy, onDismiss: () -> Unit,
     val warn = add is AddState.TooLarge || add is AddState.Refused || add is AddState.Failed ||
         add is AddState.Unknown || add is AddState.RecordedNoBytes || add is AddState.StoppedRemains ||
         (add is AddState.Written && (!add.result.crossed || add.result.excluded.isNotEmpty()))
-    val lineTag = addLineTag(add)
-    // This device's own count of what it has sent, where the line says one.
-    val sent = (add as? AddState.Uploading)?.takeIf { it.total > 0 }?.let { humanBytes(it.sent) }
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         CardShell(tag = FilesTags.ADD_STATUS) {
-            Text(
-                text, style = CirisTheme.type.body, color = if (warn) t.danger else t.ink,
-                modifier = (if (lineTag != null) Modifier.testable(lineTag, text) else Modifier)
-                    .then(if (sent != null) Modifier.testable(FilesTags.SENT, sent) else Modifier),
-            )
+            Text(text, style = CirisTheme.type.body, color = if (warn) t.danger else t.ink)
             if (add is AddState.Written && mayNotOpenOnOtherDevices(add.result.bytesInRow, policy)) {
                 val line = localizedString("mobile.files_other_devices")
                 Text(line, style = CirisTheme.type.body, color = t.dim, modifier = Modifier.testable(FilesTags.ADD_OTHER_DEVICES, line))
@@ -886,8 +789,7 @@ private fun FileView(open: OpenState, policy: PolicySource, onClose: () -> Unit,
         // "Save a copy" and Close below the sheet's visible edge, with no way to
         // reach them (2026-11-18, Windows, a 49 KB text file in a room).
         Column(
-            modifier = Modifier.fillMaxWidth().testable(FilesTags.FILE_STATE, openedFileState(open))
-                .testableVerticalScroll(name = "file_view").padding(16.dp),
+            modifier = Modifier.fillMaxWidth().testableVerticalScroll(name = "file_view").padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             when (open) {

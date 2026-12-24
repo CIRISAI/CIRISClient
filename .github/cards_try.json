@@ -1,23 +1,16 @@
 {
- "state": "p08",
+ "state": "call",
  "tests": [
-  "Transport*Test",
-  "NetworkOps*Test",
-  "NetworkIdentityPageTest",
-  "NetworkPeersPageTest",
-  "NodesPageTest",
-  "NodesListBody*",
-  "NodeGraphLinksTest",
-  "RuntimeGroupReviewTest",
-  "HonestEmptyVsErrorTest",
-  "NetworkScreensHonestyTest",
-  "NodeReprobe*",
-  "ClaimNode*",
-  "WipeForgetsNodeTest",
-  "ClaimRefusalWireTest",
-  "OwnedNodeClaimTest",
-  "*AgentMode*",
-  "*Storage*",
-  "*FederationId*"
+  "*.calls.*",
+  "*CallViewModelTest*",
+  "*CallRoutesWireTest*",
+  "*CallStage*",
+  "*CallPage*",
+  "*OverPicture*",
+  "*ChatCallOffered*",
+  "*IncomingCall*",
+  "*PretendCall*",
+  "*CallChatPlace*",
+  "*StageRoom*"
  ]
 }

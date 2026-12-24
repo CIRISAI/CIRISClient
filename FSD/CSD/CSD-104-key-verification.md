@@ -208,7 +208,7 @@ and the answers (0.5 only, except the not-offered sentence):
 | state | tag | renders |
 |---|---|---|
 | peer not readable | `peer_detail_error` vs `peer_detail_not_found` | a failed peer read and a 404 never render the same "Peer not found" sentence |
-| peer read refused | `state_peer_detail_peer__refused` | the node answered 401 or 403: `auth.not_signed_in`, `auth.session_expired` or `auth.not_the_owner`. It is an answer and is never drawn as a failed read |
+| peer read refused | `peer_detail_refused` (**not built**, gap `peer-refusal-not-drawn`) | the node answered 401 or 403: "Only this node's owner can see its peers. Sign in as the owner and try again." It is an answer and is never drawn as a failed read |
 | not offered | `sas_not_on_this_node` | a bare 404 on the code read, which is a 0.6 node (the route is retired) or a 0.5 node older than 0.5.115: "This node does not offer a key check, so there is nothing to compare here." The sentence names no version, because on 0.6 an upgrade does not bring the check back |
 | **mismatch recorded** | `sas_result_mismatch` | danger tone, above the card, until the screen is left or a later **recorded match** supersedes it: "The codes did not match. Don't share anything private with this key. Someone may be between your nodes, or this is not their key. Compare again in person, or on a call you placed yourself." It is kept apart from the last outcome (`recordedMismatch`), so a later *refused* answer, which landed nothing corrective, does not make it vanish; a withdrawal keeps it too, because withdrawing a check says nothing about the key. The sentence "Your node has stopped trusting it." is its own line (`txt_peer_detail_mismatch_untrusted`) and is drawn only while the node's last answer for the key's trust is `untrusted` or `blocked`: the person can set the key trusted again from the trust control on this same screen, and the line is then not drawn |
 | write refused | `sas_write_error` | the reason by remedy on EITHER step: not the owner (401/403), key not in the directory (404 `PEER_NOT_FOUND`), route absent (bare 404), failed. The trust step keeps its status and body as a `NodeRefusal` for this, like the SAS step. If a mismatch's untrust landed but its record did not, it says the untrust landed, and only while the key's trust is `untrusted` or `blocked` |
@@ -264,7 +264,7 @@ row it replaces (`FSD/CSD5.md` §4). Whether a supersede at the same scope is on
 step is open (§3.2, question 2); the sheets the code draws stay meanwhile (§2).
 
 ```yaml csd:inputs
-context: []
+context: [window]
 local:
   appearance_open: {type: bool}
   icon:  {type: text, lives_while: appearance_open}
@@ -276,7 +276,6 @@ local:
 reads:
   peer:
     of: []
-    via: {verb: GET, path: "/v1/federation/peers/{key_id}"}
     carries:
       kind:  {type: enum, values: [found, not_found, refused]}
       trust: {type: enum, values: [trusted, untrusted, blocked, unknown]}
@@ -284,7 +283,6 @@ reads:
       - "peer.kind = found or peer.trust = trusted"
   sas:
     of: []
-    via: {verb: GET, path: "/v1/federation/peers/{key_id}/sas"}
     carries:
       kind:     {type: enum, values: [ready, not_in_directory, not_mounted]}
       verified: {type: bool}
@@ -294,8 +292,8 @@ writes:
   record_match:    {sends: [], row: {family: "config:{scope}", verb: attest, scope: self}, confirm: false, observed_by: sas.verified}
   record_mismatch: {sends: [], row: {family: "config:{scope}", verb: attest, scope: self}, confirm: false, observed_by: sas.verified}
   record_withdraw: {sends: [], row: {family: "config:{scope}", verb: attest, scope: self}, confirm: false, observed_by: sas.verified}
-  set_trust:       {via: {verb: PUT, path: "/v1/federation/peers/{key_id}/trust"}, sends: [], row: {family: "config:{scope}", verb: attest, scope: self}, confirm: false, observed_by: peer.trust}
-  save_appearance: {via: {verb: PUT, path: "/v1/federation/peers/{key_id}/appearance"}, sends: [icon, fg, bg], row: {family: "config:{scope}", verb: attest, scope: self}, confirm: false, observed_by: peer}
+  set_trust:       {sends: [], row: {family: "config:{scope}", verb: attest, scope: self}, confirm: false, observed_by: peer.trust}
+  save_appearance: {sends: [icon, fg, bg], row: {family: "config:{scope}", verb: attest, scope: self}, confirm: false, observed_by: peer}
 defs:
   body:  "peer = ok and peer.kind = found"
   ready: "peer = ok and peer.kind = found and sas = ok and sas.kind = ready"
@@ -316,7 +314,7 @@ instances:
       refused:   "peer = ok and peer.kind = refused"
       empty:     "peer = ok and peer.kind = not_found"
       populated: body
-    was: {error: peer_detail_error, empty: peer_detail_not_found, populated: screen_federation_peer_detail}
+    was: {error: peer_detail_error, empty: peer_detail_not_found}
   - {id: screen, primitive: CardShell, present: body, was: screen_federation_peer_detail}
   - {id: header, primitive: CardShell, present: body, was: card_peer_header}
   - {id: key_id, primitive: FieldRow, of: peer, present: body, was: text_peer_detail_key_id}
@@ -331,7 +329,7 @@ instances:
       not_on_this_node: "sas = ok and sas.kind = not_mounted"
       empty:            "sas = ok and sas.kind = not_in_directory"
       populated:        "sas = ok and sas.kind = ready"
-    was: {loading: sas_loading, error: sas_error, not_on_this_node: sas_not_on_this_node, empty: sas_not_in_directory, populated: text_sas_words}
+    was: {loading: sas_loading, error: sas_error, not_on_this_node: sas_not_on_this_node, empty: sas_not_in_directory}
   - {id: words, primitive: FieldRow, of: sas, present: ready, was: text_sas_words}
   - {id: digits, primitive: FieldRow, of: sas, present: ready, was: text_sas_digits}
   - {id: checked, primitive: FieldRow, of: sas, present: ready, was: text_sas_state}
@@ -350,6 +348,7 @@ instances:
 
 ```yaml csd:acts
 acts:
+  - {id: back, present: "window = wide", effect: [{leave: true}]}
   - {id: refresh, enabled: "peer != pending", reason: mobile.state_loading, was: btn_federation_peer_detail_refresh,
      effect: [{set: {banner: false}}, {ask: peer}, {ask: sas}]}
   - {id: copy_key, present: body, was: btn_copy_peer_key, effect: []}
@@ -409,9 +408,7 @@ acts:
    the first refusal and says what landed (the partial sentence). The model has
    one write, `record_mismatch`, and the same refusal and failure branches. The
    run is unit-tested (`NetworkPeerDetailSasTest`), not walked.
-3. **What a write's answer says.** A 200 that names `block.label_kept: false`
-   (0.7.8, a person's id) changed whether the peer is refused and kept no label,
-   and that is said (gap `label-not-kept-unsaid`). After a trust write the screen replaces the
+3. **What a write's answer says.** After a trust write the screen replaces the
    peer with the node's answer, so the selected trust follows the write. The model
    keeps the trust the read carried.
 4. **Which remedy.** A refused answer is drawn by remedy (owner, key, route,
@@ -426,9 +423,9 @@ acts:
    `text_reachability_<medium>` are never drawn from a node today), and the appearance
    fields' starting values (a text is blank or filled).
 7. **The shared error banner.** `ErrorBanner` is drawn from
-   `ui/screens/federation/ErrorBanner.kt` (`banner_federation_error`, `btn_dismiss_error`),
-   not from a file this card names. This screen hands it the derived tags, so
-   `banner` and `banner_dismiss` have those only.
+   `NetworkIdentityScreen.kt` (`banner_federation_error`, `btn_dismiss_error`),
+   not from a file this card names. `banner` and `banner_dismiss` have derived
+   tags only.
 
 **Tags the model does not name, and why.**
 
@@ -458,58 +455,58 @@ different screen. Left open (§3.2, question 3).
 - id: sas-not-offered-sentence
   card: 'a bare 404 on the code read says this node does not offer a key check, and names no version (it is true on 0.6, where an upgrade brings nothing back)'
   code: 'the sentence is network.peer_detail.sas_not_on_this_node, "needs ciris-server 0.5.115 or newer", which is false on 0.6'
-  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
   open_while: 'network\.peer_detail\.sas_not_on_this_node'
 - id: peer-refresh-keeps-answer
   card: 'a refresh drops the peer it holds and draws loading, then the new answer or the error state; a failed refresh never leaves the old peer under an error line (CSD/5 L3)'
   code: 'refresh keeps the loaded peer and, when the read fails, shows the failure as a dismissable banner over it'
-  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NetworkPeerDetailViewModel.kt
   open_while: '^\s*_error\.value = e\.message \?: e::class\.simpleName\s*$'
 - id: idle-drawn-as-not-found
   card: 'before the peer is asked for the screen draws nothing about the peer; not found is only what a 404 said'
   code: 'with no peer, no failure and no read in flight the else branch draws peer_detail_not_found, the "no record of this key" sentence'
-  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
   open_while: '^\s*else -> StateBlock\(\s*$'
+- id: peer-read-refusal-flattened
+  card: 'a refused peer read keeps its status and the node''s words (NodeRefusal), so 401 and 403 are told from a 404 and from a failure by the status and not by text'
+  code: 'getFederationPeer throws a RuntimeException that carries the status in its message with the key id, and peerDetailFailureOf looks for the word 404 anywhere in that text, key id included'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'throw RuntimeException\("Federation peer fetch failed'
+- id: peer-refusal-not-drawn
+  card: 'a 401 or 403 on the peer read is an answer: it draws its own state, peer_detail_refused, "Only this node''s owner can see its peers. Sign in as the owner and try again."'
+  code: 'every read failure that is not a 404 draws peer_detail_error, "Could not read", with the exception text'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
+  open_until: 'peer_detail_refused'
 - id: answers-no-reason
   card: 'while a sideband write is in flight the three answers are off and a sentence says why ("Saving…", mobile.settings_saving), drawn only then (CSD/5 L5)'
   code: 'the answers are disabled while the flag is set, and a progress bar is the only sign'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
   open_until: 'txt_peer_detail_answers_saving'
 - id: trust-no-reason
   card: 'while a sideband write is in flight the trust control is off and a sentence says why ("Saving…", mobile.settings_saving), drawn only then (CSD/5 L5)'
   code: 'the four trust options ignore presses while the flag is set, and a progress bar is the only sign'
-  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
   open_until: 'txt_peer_detail_trust_saving'
 - id: appearance-save-no-reason
   card: 'while a sideband write is in flight the appearance save is off and a sentence says why ("Saving…", mobile.settings_saving), drawn only then (CSD/5 L5)'
   code: 'the Save button is disabled while any sideband write is in flight, and its spinner is the only sign'
-  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
   open_until: 'txt_peer_detail_appearance_saving'
+- id: refresh-disabled-no-reason
+  card: 'the refresh control, disabled while the peer is being read, names why in a sentence drawn only then (mobile.state_loading)'
+  code: 'the refresh icon is disabled while loading with no sentence'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
+  open_until: 'mobile\.state_loading'
 - id: sideband-failure-shown-as-exception-text
   card: 'a refused trust change or appearance save is said by remedy, as the answers'' refusals are: not the owner, key not in the directory, failed (new keys network.peer_detail.write_not_owner, write_not_in_directory, write_failed)'
   code: 'both catch blocks put the exception text on the shared banner'
-  issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NetworkPeerDetailViewModel.kt
   open_while: '^\s*_error\.value = msg\s*$'
-- id: label-not-kept-unsaid
-  card: 'a trust change the device answers without keeping the label says so (section 2.1, 3)'
-  code: 'server 0.7.8 answers a trust change on a person''s id, which holds a `:`, with 200 and `block.label_kept: false`: blocking and unblocking work, no other label is kept. Nothing in the app reads the member, so the page draws the old label again and says nothing'
-  issue: 'CIRISClient#718'
+- id: appearance-refusal-flattened
+  card: 'a refused appearance save keeps its status and body (NodeRefusal), as the trust and answer writes do'
+  code: 'setFederationPeerAppearance throws a RuntimeException with the status in its text'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_until: 'label_kept'
-- id: look-not-kept-for-a-persons-id
-  card: 'an icon and a colour chosen for a peer are kept'
-  code: 'for an id that holds a `:` the server cannot name the config row and answers PUT /v1/federation/peers/{key_id}/appearance with 500 (src/federation_peers.rs store_sideband at 0.7.8), so the page says that the save failed'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
-  open_while: 'onSaveAppearance|saveAppearance'
-  blocked_on: 'CIRISServer: the look of a peer whose id holds a colon has no place to be kept'
+  open_while: 'throw RuntimeException\("Federation peer appearance update failed'
 ```
 
 ## 3. Contracts (who)
@@ -626,11 +623,12 @@ today and serve as the two reasons.
    not in the directory, route absent, or failed. Each has its own tag.
 5. **A failed peer read is not "Peer not found".** A 404 renders
    `peer_detail_not_found`, which explains announced-but-unadmitted keys, and
-   anything else renders `peer_detail_error` in the danger tone. A refusal has
-   its own state (`state_peer_detail_peer__refused`), told by the answer's status.
+   anything else renders `peer_detail_error` in the danger tone (a refusal gets
+   its own state: gap `peer-refusal-not-drawn`).
 6. **The node's refusal is kept.** `getFederationPeerSAS` throws `NodeRefusal`, so
-   `PEER_SAS_UNAVAILABLE` is distinct from a missing route; the peer read and the
-   appearance write keep theirs in `AnsweredError`.
+   `PEER_SAS_UNAVAILABLE` is distinct from a missing route. The peer read and the
+   appearance write do not yet (gaps `peer-read-refusal-flattened`,
+   `appearance-refusal-flattened`).
 7. **The API client's federation header lists the routes.** `peers/{key_id}/sas`,
    `/trust`, `/appearance`, `identity`, `metrics`, `content` and `events` are
    served on 0.5 since 0.5.115 (CIRISServer#261). On 0.6 `identity` and `metrics`
@@ -753,7 +751,8 @@ harness, as the build carries no Ktor mock engine.
   depends on them.
 * The People entry, which is blocked on CIRISServer#683 (0.5) and has no code to
   show on 0.6.
-* The 0.6 refusals of §3.1, which the code does not draw yet.
+* The 0.6 refusals of §3.1 and the peer read's refused state (`peer_detail_refused`),
+  which the code does not draw yet.
 
 **What this does not guarantee, every time**: that the person on the call is
 who you think they are (the ceremony moves trust onto the channel you compared

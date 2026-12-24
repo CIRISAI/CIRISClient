@@ -244,9 +244,6 @@ class BillingViewModel(
                         "dailyFreeUsesRemaining=${creditStatus.dailyFreeUsesRemaining}, " +
                         "planName=${creditStatus.planName}")
 
-                    // A visit to a device without an assistant emptied the packages; this one bills.
-                    if (_products.value.isEmpty()) _products.value = DEFAULT_PRODUCTS
-
                     // Check for BYOK/unlimited mode
                     if (creditStatus.planName == "unlimited") {
                         logInfo(method, "BYOK mode detected - user has unlimited credits")

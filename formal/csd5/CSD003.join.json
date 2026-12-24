@@ -7,8 +7,10 @@
  "card": "CSD-003",
  "surface": "constitutional",
  "registry_draft": 7,
- "distinct_states": 1401,
- "context": [],
+ "distinct_states": 2802,
+ "context": [
+  "window"
+ ],
  "locals": {},
  "reads": {
   "edition": {
@@ -37,11 +39,7 @@
      ]
     }
    },
-   "where": [],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/accord/family"
-   }
+   "where": []
   },
   "holders": {
    "of": [],
@@ -63,11 +61,7 @@
    },
    "where": [
     "holders.kind = listed or (not holders.any and not holders.m)"
-   ],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/accord/holders"
-   }
+   ]
   },
   "halt": {
    "of": [],
@@ -83,11 +77,7 @@
      ]
     }
    },
-   "where": [],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/accord/halt-status"
-   }
+   "where": []
   }
  },
  "previews": {},

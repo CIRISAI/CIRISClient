@@ -25,7 +25,6 @@ import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.localization.localizedString
-import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
@@ -80,7 +79,7 @@ fun SessionsScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !isLoading,
-                        modifier = Modifier.testableClickable("btn_sessions_refresh", enabled = !isLoading) { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_sessions_refresh") { onRefresh() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -99,7 +98,6 @@ fun SessionsScreen(
             modifier = modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .testable("state_sessions_agent_state", agentStateBlock(currentState, isLoading))
                 .testableVerticalScroll()
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -110,7 +108,6 @@ fun SessionsScreen(
                 ReadFailureBlock(
                     failure = failure,
                     tagPrefix = "sessions",
-                    refusedTag = null,
                     notOnThisNode = localizedString("mobile.sessions_not_on_this_node"),
                 )
             }
@@ -163,7 +160,6 @@ fun SessionsScreen(
             )
 
             SessionCard(
-                session = "dream",
                 title = localizedString("mobile.interact_state_dream"),
                 description = localizedString("mobile.sessions_dream_desc"),
                 isActive = currentState.state == "DREAM",
@@ -172,7 +168,6 @@ fun SessionsScreen(
             )
 
             SessionCard(
-                session = "play",
                 title = localizedString("mobile.interact_state_play"),
                 description = localizedString("mobile.sessions_play_desc"),
                 isActive = currentState.state == "PLAY",
@@ -181,7 +176,6 @@ fun SessionsScreen(
             )
 
             SessionCard(
-                session = "solitude",
                 title = localizedString("mobile.interact_state_solitude"),
                 description = localizedString("mobile.sessions_solitude_desc"),
                 isActive = currentState.state == "SOLITUDE",
@@ -269,7 +263,6 @@ private fun CurrentStateBanner(
 
 @Composable
 private fun SessionCard(
-    session: String,
     title: String,
     description: String,
     isActive: Boolean,
@@ -279,7 +272,7 @@ private fun SessionCard(
 ) {
     val semantic = SemanticColors.Default
     Card(
-        modifier = modifier.fillMaxWidth().testable("card_sessions_$session", title),
+        modifier = modifier.fillMaxWidth(),
         colors = if (isActive) {
             CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer
@@ -325,8 +318,7 @@ private fun SessionCard(
                         if (isActive) {
                             Surface(
                                 color = semantic.success,
-                                shape = MaterialTheme.shapes.small,
-                                modifier = Modifier.testableResting("chip_sessions_${session}_active", localizedString("mobile.sessions_active"))
+                                shape = MaterialTheme.shapes.small
                             ) {
                                 Text(
                                     text = localizedString("mobile.sessions_active"),
@@ -348,7 +340,7 @@ private fun SessionCard(
             Button(
                 onClick = onInitiate,
                 enabled = isEnabled && !isActive,
-                modifier = Modifier.testableClickable("btn_sessions_start_$session", enabled = isEnabled && !isActive) { onInitiate() }
+                modifier = Modifier.testableClickable("btn_initiate_${title.lowercase()}") { onInitiate() }
             ) {
                 Text(localizedString("mobile.sessions_initiate"))
             }
@@ -402,17 +394,6 @@ private fun ConfirmSessionDialog(
 }
 
 // Helper functions
-
-/**
- * Which state the AI assistant's state is in on this page (CSD-011). A reading with no state and no failure is `unknown`: an answer that
- * names no state and nothing read yet are the same value here.
- */
-private fun agentStateBlock(reading: CognitiveStateReading, isLoading: Boolean): String = when {
-    isLoading -> "loading"
-    reading.failure != null -> "error"
-    reading.state == null -> "unknown"
-    else -> "populated"
-}
 
 private fun getCurrentStateColor(state: String): Color {
     val semantic = SemanticColors.Default

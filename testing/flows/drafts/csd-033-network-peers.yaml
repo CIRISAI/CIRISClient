@@ -11,10 +11,9 @@ description: >-
 # empty_peers, peer_row_${peer.keyId}, sheet_add_peer, dialog_add_peer,
 # input_add_peer_code, btn_add_peer_submit, btn_add_peer_cancel, btn_scan_qr,
 # text_add_peer_error, btn_federation_peers_refresh, btn_network_peers_back
-# (ui/screens/federation/NetworkPeersScreen.kt); federation_peers_error
-# (ReadFailureBlock). btn_network_peers_add_confirm_confirm (ConfirmSheet)
-# is in no release yet, so the floor is unreleased.
-client: "unreleased"
+# (ui/screens/federation/NetworkPeersScreen.kt); federation_peers_error /
+# federation_peers_not_on_this_node (ReadFailureBlock).
+client: ">=0.5.225"
 steps:
   - step_id: on_peers
     title: The peer list composes with its filter and its add door
@@ -40,14 +39,12 @@ steps:
     title: The add-peer sheet's paste field is drivable
     description: >-
       The field had a tag and no input sink, so /input refused it (CIRISClient#30)
-      and no flow could add a peer. It is asserted by typing into it. Add asks
-      first, because an added peer can't be removed. The code is
+      and no flow could add a peer. It is asserted by typing into it. The code is
       not a real one, so the submit reports an error and nothing is added.
     do:
       - click: btn_add_peer
       - input: {input_add_peer_code: "not-a-code"}
       - click: btn_add_peer_submit
-      - click: btn_network_peers_add_confirm_confirm
     expect:
       screen: NetworkPeers
       visible: [sheet_add_peer, text_add_peer_error]

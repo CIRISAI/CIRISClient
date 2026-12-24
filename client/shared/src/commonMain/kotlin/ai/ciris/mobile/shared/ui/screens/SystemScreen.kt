@@ -14,7 +14,6 @@ import ai.ciris.mobile.shared.models.TracePlaneReading
 import ai.ciris.mobile.shared.models.TracePlaneStanding
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableResting
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -86,7 +85,6 @@ fun SystemScreen(
     install: (@Composable () -> Unit)? = null,
 ) {
     Scaffold(
-        modifier = systemStateTags(systemData, isLoading, nodeState),
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.nav_system")) },
@@ -115,7 +113,7 @@ fun SystemScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !isLoading,
-                        modifier = Modifier.testableClickable("btn_system_refresh", enabled = !isLoading) { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_system_refresh") { onRefresh() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -196,7 +194,6 @@ fun SystemScreen(
                     ReadFailureBlock(
                         failure = agentFailure,
                         tagPrefix = "system_agent",
-                        refusedTag = "state_system_agent__refused",
                         notOnThisNode = localizedString("mobile.state_not_on_this_node"),
                     )
                 }
@@ -217,8 +214,7 @@ fun SystemScreen(
                         cpuPercent = systemData.cpuPercent,
                         memoryMb = systemData.memoryMb,
                         memoryPercent = systemData.memoryPercent,
-                        diskUsedMb = systemData.diskUsedMb,
-                        modifier = Modifier.testable("card_system_resources"),
+                        diskUsedMb = systemData.diskUsedMb
                     )
                 }
 
@@ -279,7 +275,6 @@ fun SystemScreen(
                         ReadFailureBlock(
                             failure = failure,
                             tagPrefix = "system_channels",
-                            refusedTag = "state_system_channels__refused",
                             inline = true,
                         )
                     }
@@ -294,7 +289,7 @@ fun SystemScreen(
                     }
 
                     items(systemData.channels) { channel ->
-                        ChannelCard(channel = channel, modifier = Modifier.testable("row_system_channel.${channel.channelId}", channel.displayName))
+                        ChannelCard(channel = channel, modifier = Modifier.testable("system_channels"))
                     }
                 }
             }
@@ -327,7 +322,6 @@ private fun SystemOverviewCard(
             ) {
                 val healthColor = getHealthColor(health)
                 Surface(
-                    modifier = Modifier.testableResting(tag = "chip_system_verdict", text = health?.uppercase() ?: "UNKNOWN"),
                     color = healthColor.copy(alpha = 0.2f),
                     shape = RoundedCornerShape(8.dp)
                 ) {
@@ -359,7 +353,6 @@ private fun SystemOverviewCard(
 
             // Uptime
             Column(
-                modifier = Modifier.testable("stat_system_uptime", uptime ?: NOT_READ),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
@@ -397,8 +390,7 @@ private fun ResourceUsageCard(
                 label = localizedString("mobile.telemetry_cpu_usage"),
                 value = "$cpuPercent%",
                 progress = cpuPercent / 100f,
-                color = getUsageColor(cpuPercent),
-                tag = "stat_system_cpu",
+                color = getUsageColor(cpuPercent)
             )
 
             // Memory
@@ -407,7 +399,6 @@ private fun ResourceUsageCard(
                 value = "$memoryMb MB",
                 progress = (memoryPercent ?: 0) / 100f,
                 color = getUsageColor(memoryPercent ?: 0),
-                tag = "stat_system_memory",
                 subtitle = memoryPercent?.let { "$it% utilized" }
             )
 
@@ -415,7 +406,7 @@ private fun ResourceUsageCard(
             val diskGb = diskUsedMb / 1024.0
             val diskDisplay = if (diskGb >= 1.0) "${((diskGb * 10).toInt() / 10.0)} GB" else "${diskUsedMb.toInt()} MB"
             Row(
-                modifier = Modifier.fillMaxWidth().testable("stat_system_disk", diskDisplay),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
@@ -439,12 +430,11 @@ private fun ResourceBar(
     value: String,
     progress: Float,
     color: Color,
-    tag: String,
     subtitle: String? = null,
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.fillMaxWidth().testable(tag, value),
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(
@@ -508,8 +498,7 @@ private fun EnvironmentalImpactCard(
                     icon = CIRISIcons.globe,  // Earth/Globe
                     value = "${formatDecimal(carbonGrams / 1000, 3)} kg",
                     label = localizedString("mobile.telemetry_co2_hour"),
-                    color = SemanticColors.Default.success,
-                    tag = "stat_system_carbon",
+                    color = SemanticColors.Default.success
                 )
 
                 // Energy
@@ -517,8 +506,7 @@ private fun EnvironmentalImpactCard(
                     icon = CIRISIcons.lightning,  // Lightning bolt
                     value = "${formatDecimal(energyKwh, 4)} kWh",
                     label = localizedString("mobile.telemetry_energy_hour"),
-                    color = SemanticColors.Default.info,
-                    tag = "stat_system_energy",
+                    color = SemanticColors.Default.info
                 )
 
                 // Cost
@@ -526,8 +514,7 @@ private fun EnvironmentalImpactCard(
                     icon = CIRISIcons.wallet,  // Dollar/Wallet
                     value = "$${formatDecimal(costCents / 100, 2)}",
                     label = localizedString("mobile.telemetry_cost_hour"),
-                    color = SemanticColors.Default.accentTertiary,
-                    tag = "stat_system_cost",
+                    color = SemanticColors.Default.accentTertiary
                 )
             }
 
@@ -544,8 +531,8 @@ private fun EnvironmentalImpactCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                TokenMetric(label = localizedString("mobile.telemetry_tokens_24h"), value = tokens24h, tag = "stat_system_tokens_24h")
-                TokenMetric(label = localizedString("mobile.telemetry_tokens_hour"), value = tokensLastHour, tag = "stat_system_tokens_hour")
+                TokenMetric(label = localizedString("mobile.telemetry_tokens_24h"), value = tokens24h)
+                TokenMetric(label = localizedString("mobile.telemetry_tokens_hour"), value = tokensLastHour)
             }
         }
     }
@@ -557,11 +544,10 @@ private fun ImpactCard(
     value: String,
     label: String,
     color: Color,
-    tag: String,
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier.testable(tag, value),
+        modifier = modifier,
         color = color.copy(alpha = 0.1f),
         shape = RoundedCornerShape(8.dp)
     ) {
@@ -594,11 +580,10 @@ private fun ImpactCard(
 private fun TokenMetric(
     label: String,
     value: Int,
-    tag: String,
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier.testable(tag, value.toString()),
+        modifier = modifier,
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = RoundedCornerShape(8.dp)
     ) {
@@ -641,8 +626,6 @@ private fun ProcessorReadCard(
             ) {
                 Text(
                     text = cognitiveState ?: NOT_READ,
-                    // The em dash is not a state.
-                    modifier = if (cognitiveState != null) Modifier.testableResting(tag = "chip_system_cognitive_state", text = cognitiveState) else Modifier,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = getCognitiveStateColor(cognitiveState ?: "")
@@ -1788,40 +1771,5 @@ private fun formatDecimal(value: Double, decimals: Int): String {
         } else {
             str
         }
-    }
-}
-
-/**
- * The four blocks' own tags: each says how its read stands, by CSD-025's names. They sit on the page, because an item of
- * the list leaves with a scroll. The health and the agent half are one round of reads; the node's reading keeps its last
- * answer while it is asked again, and a health with no word is drawn, and said, as a failed one.
- */
-private fun systemStateTags(data: SystemScreenData, isLoading: Boolean, nodeState: NodeStateReadout): Modifier {
-    val node = when (nodeState) {
-        is NodeStateReadout.Loading -> "loading"
-        is NodeStateReadout.Present -> "populated"
-        is NodeStateReadout.Refused -> "refused"
-        is NodeStateReadout.Unreachable, is NodeStateReadout.NotOffered, is NodeStateReadout.Malformed -> "error"
-    }
-    val health = when {
-        isLoading -> "loading"
-        data.health != null -> "populated"
-        else -> "error"
-    }
-    val agent = when {
-        isLoading -> "loading"
-        data.agentReadFailure != null -> data.agentReadFailure.stateWord()
-        data.uptime != null -> "populated"
-        else -> "idle"
-    }
-    val channels = when {
-        data.channelsFailure != null -> data.channelsFailure.stateWord()
-        else -> "populated"
-    }
-    val tags = Modifier.testable("state_system_node_state", node).testable("state_system_health", health)
-    return when {
-        !data.agentAttached -> tags
-        agent != "populated" -> tags.testable("state_system_agent", agent)
-        else -> tags.testable("state_system_agent", agent).testable("state_system_channels", channels)
     }
 }

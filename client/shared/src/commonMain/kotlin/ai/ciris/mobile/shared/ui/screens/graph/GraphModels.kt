@@ -121,12 +121,7 @@ data class GraphDisplayState(
     val isSimulationRunning: Boolean = false,
     val isLoading: Boolean = false,
     val error: String? = null,
-    val dataVersion: Int = 0,  // Increments each time data is loaded to trigger re-layout
-    /**
-     * Counts the steps of the settling picture. A step moves the points in place, so the list before and after it holds
-     * the same objects and compares as equal: without this no step would reach the screen until the last one.
-     */
-    val step: Int = 0
+    val dataVersion: Int = 0  // Increments each time data is loaded to trigger re-layout
 ) {
     val selectedNode: GraphNodeDisplay?
         get() = selectedNodeId?.let { id -> nodes.find { it.id == id } }
@@ -134,9 +129,6 @@ data class GraphDisplayState(
     val nodeMap: Map<String, GraphNodeDisplay> by lazy {
         nodes.associateBy { it.id }
     }
-
-    /** This picture after the points were moved in place by one step. */
-    fun moved(): GraphDisplayState = copy(step = step + 1)
 }
 
 /**

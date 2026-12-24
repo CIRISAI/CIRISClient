@@ -3,19 +3,15 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.ui.components.FederationIdBlock
-import ai.ciris.mobile.shared.ui.glyphs.GlyphName
-import ai.ciris.mobile.shared.ui.primitives.ListState
-import ai.ciris.mobile.shared.ui.primitives.StateBlock
+import ai.ciris.mobile.shared.ui.components.FederationIdCard
 import ai.ciris.mobile.shared.viewmodels.NetworkViewModel
-import ai.ciris.mobile.shared.viewmodels.PageRead
-import ai.ciris.mobile.shared.viewmodels.answer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -53,9 +49,10 @@ fun NetworkOpsScreen(
     // The mode as READ, never the selector's PROXY default (CSD-036 §6).
     val modeRead by viewModel.modeRead.collectAsState()
     val modeFailure by viewModel.modeFailure.collectAsState()
+    val identityFailure by viewModel.identityFailure.collectAsState()
     val loading by viewModel.loading.collectAsState()
-    val identity by viewModel.identityRead.collectAsState()
-    val aggregate by viewModel.aggregateRead.collectAsState()
+    val federationAddress by viewModel.federationAddress.collectAsState()
+    val federationId by viewModel.federationId.collectAsState()
 
     LaunchedEffect(Unit) {
         viewModel.loadAgentMode()
@@ -81,83 +78,54 @@ fun NetworkOpsScreen(
             fontWeight = FontWeight.SemiBold,
         )
         Text(
-            text = localizedString("network_ops.subtitle"),
+            text = "CIRISEdge · this node",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        OpsCard(
-            title = localizedString("network.identity_card.title"),
-            testTag = "card_netops_identity",
-            inner = Modifier.testable("state_network_ops_identity", netopsIdentityState(identity)),
-        ) {
+        OpsCard(title = "Federation identity", testTag = "card_netops_identity") {
             OpsRow(
-                localizedString("network.identity_card.signer_key_label"),
-                identity.answer ?: NOT_READ,
+                "Signer key",
+                federationAddress?.takeIf { it.isNotBlank() } ?: "—",
                 "row_netops_signer_key",
                 mono = true,
             )
-            when (val read = identity) {
-                PageRead.Idle -> Unit
-                PageRead.Loading -> LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth().testable("state_network_ops_identity__loading"),
-                )
-                // The device answered, and the answer is that it can't name its own key: not a read that failed.
-                is PageRead.Ok -> if (read.answer == null) {
-                    StateBlock(
-                        ListState.Empty(localizedString("network.identity_card.key_unread"), glyph = GlyphName.INFO),
-                        tag = "state_network_ops_identity__unknown",
-                        inline = true,
-                    )
-                }
-                is PageRead.Failed -> ReadFailureBlock(read.failure.openAgain(), tagPrefix = "netops_identity", refusedTag = null, inline = true)
-            }
+            identityFailure?.let { ReadFailureBlock(it, tagPrefix = "netops_identity", inline = true) }
         }
 
-        FederationIdBlock(
-            aggregate.openAgain(),
-            tag = "state_network_ops_federation_id",
-            refusedTag = "state_network_ops_federation_id__refused",
-        )
+        FederationIdCard(federationId = federationId)
 
-        OpsCard(
-            title = localizedString("network.mode_card.title"),
-            testTag = "card_netops_mode",
-            inner = Modifier.testable("state_network_ops_mode", modeState(loading, modeRead, modeFailure)),
-        ) {
+        OpsCard(title = "Agent mode", testTag = "card_netops_mode") {
             val failure = modeFailure
             when {
                 modeRead != null -> {
-                    OpsRow(localizedString("mobile.server_current"), netopsModeValue(modeRead), "row_netops_mode")
+                    OpsRow("Current", netopsModeValue(modeRead), "row_netops_mode")
                     status?.let {
-                        val eligible = when (it.serverEligible) {
-                            true -> localizedString("mobile.common_yes")
-                            false -> localizedString("mobile.common_no")
-                            null -> NOT_READ
-                        }
-                        OpsRow(localizedString("network_ops.server_eligible"), eligible, "row_netops_server_eligible")
+                        OpsRow("SERVER-eligible", if (it.serverEligible) "yes" else "no", "row_netops_server_eligible")
                     }
                 }
                 // Not read is not a reading: no row, and the reason instead.
                 failure != null -> ReadFailureBlock(
-                    failure.openAgain(),
+                    failure,
                     tagPrefix = "netops",
-                    refusedTag = null,
                     inline = true,
-                    notOnThisNode = localizedString("network_ops.mode_not_on_this_node"),
+                    notOnThisNode = localizedString("network_ops.mode_not_on_this_node").let {
+                        if (it.isBlank() || it == "network_ops.mode_not_on_this_node") {
+                            "This node runs without an agent, and the mode is the agent's to report."
+                        } else it
+                    },
                 )
-                // Out, and not answered yet. Before the ask there is nothing to wait for, so nothing is drawn.
-                loading -> LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth().testable("progress_netops_mode", "loading"),
+                else -> LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().testable("progress_netops_mode", if (loading) "loading" else "waiting"),
                 )
             }
         }
 
         status?.let { s ->
-            OpsCard(title = localizedString("network_ops.disk_title"), testTag = "card_netops_disk") {
-                OpsRow(localizedString("network_ops.disk_available"), netopsBytes(s.availableDiskBytes), "row_netops_disk_available")
-                OpsRow(localizedString("network_ops.disk_minimum"), netopsBytes(s.serverMinimumDiskBytes), "row_netops_disk_minimum")
-                OpsPathRow(localizedString("network_ops.data_dir"), s.dataDir.ifBlank { NOT_READ }, "row_netops_data_dir")
+            OpsCard(title = "Disk budget", testTag = "card_netops_disk") {
+                OpsRow("Available", formatBytes(s.availableDiskBytes), "row_netops_disk_available")
+                OpsRow("SERVER minimum", formatBytes(s.serverMinimumDiskBytes), "row_netops_disk_minimum")
+                OpsPathRow("Data directory", s.dataDir, "row_netops_data_dir")
             }
         }
 
@@ -175,50 +143,17 @@ fun NetworkOpsScreen(
     }
 }
 
-/** This page has no Refresh, it asks when it opens: what a person can do about a read that failed is to open it again. */
-private fun ReadFailure.openAgain(): ReadFailure =
-    if (this is ReadFailure.Failed && because == null) copy(because = "network_ops.read_failed") else this
-
-private fun <T> PageRead<T>.openAgain(): PageRead<T> =
-    if (this is PageRead.Failed) PageRead.Failed(failure.openAgain()) else this
-
 /** The mode row's value: the mode as read, or [NOT_READ], never a default. Pure. */
 internal fun netopsModeValue(modeRead: ai.ciris.mobile.shared.models.AgentMode?): String =
     modeRead?.wire?.uppercase() ?: NOT_READ
 
-/** A disk number as the answer carried it, or [NOT_READ] when it carried none: never a "0 B" nobody measured. Pure. */
-internal fun netopsBytes(bytes: Long?): String = bytes?.let { formatBytes(it) } ?: NOT_READ
-
-/** The identity read's state, as CSD-036 names it. A null key is the device's own answer, `unknown`. Pure. */
-internal fun netopsIdentityState(read: PageRead<String?>): String = when (read) {
-    PageRead.Idle -> "idle"
-    PageRead.Loading -> "loading"
-    is PageRead.Failed -> if (read.failure is ReadFailure.NotOnThisNode) "not_on_this_node" else "error"
-    is PageRead.Ok -> if (read.answer == null) "unknown" else "populated"
-}
-
-/** The agent-mode read's state, as CSD-036 names it. A re-read is `loading`, and nothing of the last answer is drawn under it. */
-private fun modeState(loading: Boolean, modeRead: ai.ciris.mobile.shared.models.AgentMode?, failure: ReadFailure?): String = when {
-    loading -> "loading"
-    modeRead != null -> "populated"
-    failure is ReadFailure.NotOnThisNode -> "not_on_this_node"
-    failure != null -> "error"
-    else -> "idle"
-}
-
-/** [inner] is the column's: a card that draws a read carries the read's state block there. */
 @Composable
-private fun OpsCard(
-    title: String,
-    testTag: String,
-    inner: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
+private fun OpsCard(title: String, testTag: String, content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth().testable(testTag),
         shape = RoundedCornerShape(16.dp),
     ) {
-        Column(modifier = inner.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()
         }
@@ -241,24 +176,18 @@ private fun OpsPathRow(label: String, value: String, testTag: String) {
     }
 }
 
-/** On one line where both fit, else the value under its label: squeezed in beside a long one it broke into single letters. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OpsRow(label: String, value: String, testTag: String, mono: Boolean = false) {
-    FlowRow(
+    Row(
         // The VALUE is published to the automation tree, not just the row's
         // existence: "a mode row rendered" is true whether it shows a real
         // reading or a ViewModel default, and telling those apart is the whole
         // point of walking this surface.
         modifier = Modifier.fillMaxWidth().testable(testTag, value),
         horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            label,
-            modifier = Modifier.padding(end = 12.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
             value,
             style = MaterialTheme.typography.bodyMedium,

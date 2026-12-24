@@ -7,12 +7,10 @@ import ai.ciris.mobile.shared.api.TicketStatsData
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableResting
-import ai.ciris.mobile.shared.platform.testableWithHandler
-import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.TicketsFilter
 import ai.ciris.mobile.shared.viewmodels.TicketsScreenState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -120,7 +118,7 @@ fun TicketsScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !state.isLoading,
-                        modifier = Modifier.testableClickable("btn_tickets_refresh", enabled = !state.isLoading) { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_tickets_refresh") { onRefresh() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -140,7 +138,6 @@ fun TicketsScreen(
             modifier = modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .testable("state_tickets_list", ticketsListState(state))
         ) {
             // Stats cards
             state.stats?.let { stats ->
@@ -170,9 +167,7 @@ fun TicketsScreen(
             LazyColumn(
                 // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
                 state = rememberTestableLazyListState(name = "tickets_list"),
-                modifier = Modifier.fillMaxSize()
-                    .testable("tickets_list")
-                    .testable("state_tickets_request_types", requestTypesState(state)),
+                modifier = Modifier.fillMaxSize().testable("tickets_list"),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -258,25 +253,6 @@ fun TicketsScreen(
     }
 }
 
-/** Which state the ticket list is in (CSD-013), by the conditions it is drawn by. A read that is out is loading, whatever rows are still drawn. */
-private fun ticketsListState(state: TicketsScreenState): String = when {
-    state.isLoading || state.isRefreshing -> "loading"
-    state.error != null -> "error"
-    state.showsEmpty() -> "empty"
-    else -> "populated"
-}
-
-/**
- * Which state the processes are in (CSD-013). Their reads are out for as long as `isRefreshing` is set. The view model keeps nothing
- * of one that failed, so once the page has asked and holds no process this says `error`, whatever the answer was.
- */
-private fun requestTypesState(state: TicketsScreenState): String = when {
-    state.isRefreshing -> "loading"
-    state.sopMetadata.isNotEmpty() -> "populated"
-    state.isLoading || state.error != null || state.stats != null || state.tickets.isNotEmpty() || state.supportedSops.isNotEmpty() -> "error"
-    else -> "idle"
-}
-
 @Composable
 private fun TicketStatsRow(stats: TicketStatsData) {
     val semantic = SemanticColors.Default
@@ -290,26 +266,26 @@ private fun TicketStatsRow(stats: TicketStatsData) {
             label = localizedString("mobile.tickets_stat_pending"),
             value = stats.pending.toString(),
             color = semantic.pending,
-            modifier = Modifier.weight(1f).testable("stat_tickets_pending", stats.pending.toString())
+            modifier = Modifier.weight(1f)
         )
         StatCard(
             label = localizedString("mobile.tickets_stat_progress"),
             value = stats.inProgress.toString(),
             color = semantic.info,
-            modifier = Modifier.weight(1f).testable("stat_tickets_in_progress", stats.inProgress.toString())
+            modifier = Modifier.weight(1f)
         )
         StatCard(
             label = localizedString("mobile.tickets_stat_completed"),
             value = stats.completed.toString(),
             color = semantic.success,
-            modifier = Modifier.weight(1f).testable("stat_tickets_completed", stats.completed.toString())
+            modifier = Modifier.weight(1f)
         )
         if (stats.urgent > 0) {
             StatCard(
                 label = localizedString("mobile.tickets_stat_urgent"),
                 value = stats.urgent.toString(),
                 color = semantic.error,
-                modifier = Modifier.weight(1f).testable("stat_tickets_urgent", stats.urgent.toString())
+                modifier = Modifier.weight(1f)
             )
         }
     }
@@ -382,8 +358,6 @@ private fun TicketFiltersSection(
                     label = { Text(localizedString("mobile.filter_status")) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = statusExpanded) },
                     modifier = Modifier.menuAnchor()
-                        .testableWithHandler("opt_tickets_status_filter") { statusExpanded = !statusExpanded }
-                        .testable("opt_tickets_status_filter", filter.status ?: "all")
                 )
                 ExposedDropdownMenu(
                     expanded = statusExpanded,
@@ -394,20 +368,12 @@ private fun TicketFiltersSection(
                         onClick = {
                             onFilterChange(filter.copy(status = null))
                             statusExpanded = false
-                        },
-                        modifier = Modifier.testableWithHandler("opt_tickets_status_filter.all") {
-                            onFilterChange(filter.copy(status = null))
-                            statusExpanded = false
                         }
                     )
                     listOf("pending", "in_progress", "completed", "failed", "cancelled").forEach { status ->
                         DropdownMenuItem(
                             text = { Text(status.replace("_", " ").replaceFirstChar { it.uppercase() }) },
                             onClick = {
-                                onFilterChange(filter.copy(status = status))
-                                statusExpanded = false
-                            },
-                            modifier = Modifier.testableWithHandler("opt_tickets_status_filter.$status") {
                                 onFilterChange(filter.copy(status = status))
                                 statusExpanded = false
                             }
@@ -429,8 +395,6 @@ private fun TicketFiltersSection(
                     label = { Text(localizedString("mobile.filter_type")) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeExpanded) },
                     modifier = Modifier.menuAnchor()
-                        .testableWithHandler("opt_tickets_type_filter") { typeExpanded = !typeExpanded }
-                        .testable("opt_tickets_type_filter", filter.ticketType ?: "all")
                 )
                 ExposedDropdownMenu(
                     expanded = typeExpanded,
@@ -441,20 +405,12 @@ private fun TicketFiltersSection(
                         onClick = {
                             onFilterChange(filter.copy(ticketType = null))
                             typeExpanded = false
-                        },
-                        modifier = Modifier.testableWithHandler("opt_tickets_type_filter.all") {
-                            onFilterChange(filter.copy(ticketType = null))
-                            typeExpanded = false
                         }
                     )
                     listOf("dsar", "access", "delete", "export", "correct").forEach { type ->
                         DropdownMenuItem(
                             text = { Text(type.uppercase()) },
                             onClick = {
-                                onFilterChange(filter.copy(ticketType = type))
-                                typeExpanded = false
-                            },
-                            modifier = Modifier.testableWithHandler("opt_tickets_type_filter.$type") {
                                 onFilterChange(filter.copy(ticketType = type))
                                 typeExpanded = false
                             }
@@ -472,12 +428,10 @@ private fun TicketCard(
     isExpanded: Boolean,
     onToggleExpand: () -> Unit
 ) {
-    val id = ticket.ticketId
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .testable("row_tickets_ticket.$id", ticket.ticketId)
-            .testableClickable(if (isExpanded) "btn_tickets_collapse.$id" else "btn_tickets_expand.$id") { onToggleExpand() },
+            .clickable(onClick = onToggleExpand),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         )
@@ -502,8 +456,7 @@ private fun TicketCard(
                     // Urgent badge
                     if (ticket.isUrgent) {
                         Badge(
-                            containerColor = SemanticColors.Default.error,
-                            modifier = Modifier.testableResting("chip_tickets_ticket_urgent.$id", localizedString("mobile.tickets_urgent"))
+                            containerColor = SemanticColors.Default.error
                         ) {
                             Text(localizedString("mobile.tickets_urgent"), fontSize = 10.sp)
                         }
@@ -525,11 +478,10 @@ private fun TicketCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // Status badge
-                StatusBadge(status = ticket.status, tag = "chip_tickets_ticket_status.$id")
+                StatusBadge(status = ticket.status)
                 // Type badge
                 Badge(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.testableResting("chip_tickets_ticket_type.$id", ticket.displayType)
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer
                 ) {
                     Text(
                         text = ticket.displayType,
@@ -539,8 +491,7 @@ private fun TicketCard(
                 }
                 // SOP badge
                 Badge(
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    modifier = Modifier.testableResting("chip_tickets_ticket_sop.$id", ticket.sop)
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer
                 ) {
                     Text(
                         text = ticket.sop,
@@ -556,17 +507,14 @@ private fun TicketCard(
             Text(
                 text = ticket.email,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testable("txt_tickets_ticket_email.$id", ticket.email)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             // Submitted time
-            val submitted = localizedString("mobile.tickets_submitted").replace("{date}", formatTimestamp(ticket.submittedAt))
             Text(
-                text = submitted,
+                text = localizedString("mobile.tickets_submitted").replace("{date}", formatTimestamp(ticket.submittedAt)),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testable("txt_tickets_ticket_submitted.$id", submitted)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             // Expanded details
@@ -576,19 +524,11 @@ private fun TicketCard(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Priority
-                DetailRow(
-                    label = localizedString("mobile.tickets_priority"),
-                    value = ticket.priority.toString(),
-                    modifier = Modifier.testable("txt_tickets_ticket_priority.$id", ticket.priority.toString())
-                )
+                DetailRow(label = localizedString("mobile.tickets_priority"), value = ticket.priority.toString())
 
                 // Deadline
                 ticket.deadline?.let {
-                    DetailRow(
-                        label = localizedString("mobile.tickets_deadline_label"),
-                        value = formatTimestamp(it),
-                        modifier = Modifier.testable("txt_tickets_ticket_deadline.$id", formatTimestamp(it))
-                    )
+                    DetailRow(label = localizedString("mobile.tickets_deadline_label"), value = formatTimestamp(it))
                 }
 
                 // User identifier
@@ -597,19 +537,11 @@ private fun TicketCard(
                 }
 
                 // Last updated
-                DetailRow(
-                    label = localizedString("mobile.tickets_last_updated"),
-                    value = formatTimestamp(ticket.lastUpdated),
-                    modifier = Modifier.testable("txt_tickets_ticket_updated.$id", formatTimestamp(ticket.lastUpdated))
-                )
+                DetailRow(label = localizedString("mobile.tickets_last_updated"), value = formatTimestamp(ticket.lastUpdated))
 
                 // Completed at
                 ticket.completedAt?.let {
-                    DetailRow(
-                        label = localizedString("mobile.tickets_completed"),
-                        value = formatTimestamp(it),
-                        modifier = Modifier.testable("txt_tickets_ticket_completed.$id", formatTimestamp(it))
-                    )
+                    DetailRow(label = localizedString("mobile.tickets_completed"), value = formatTimestamp(it))
                 }
 
                 // Notes
@@ -631,8 +563,7 @@ private fun TicketCard(
                 if (ticket.automated) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Badge(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.testableResting("chip_tickets_ticket_automated.$id", localizedString("mobile.tickets_automated"))
+                        containerColor = MaterialTheme.colorScheme.primaryContainer
                     ) {
                         Text(
                             text = localizedString("mobile.tickets_automated"),
@@ -647,7 +578,7 @@ private fun TicketCard(
 }
 
 @Composable
-private fun StatusBadge(status: String, tag: String) {
+private fun StatusBadge(status: String) {
     val semantic = SemanticColors.Default
     val (color, text) = when (status) {
         "pending" -> Pair(semantic.pending, localizedString("mobile.tickets_status_pending"))
@@ -658,15 +589,15 @@ private fun StatusBadge(status: String, tag: String) {
         else -> Pair(semantic.inactive, status.replaceFirstChar { it.uppercase() })
     }
 
-    Badge(containerColor = color, modifier = Modifier.testableResting(tag, text)) {
+    Badge(containerColor = color) {
         Text(text = text, fontSize = 12.sp)
     }
 }
 
 @Composable
-private fun DetailRow(label: String, value: String, modifier: Modifier = Modifier) {
+private fun DetailRow(label: String, value: String) {
     Row(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween
@@ -711,7 +642,6 @@ private fun SOPProfilesSection(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .testable("state_tickets_request_types__populated")
     ) {
         Text(
             text = localizedString("mobile.tickets_types_title"),
@@ -742,8 +672,7 @@ private fun SOPCard(
 ) {
     Card(
         modifier = Modifier
-            .width(200.dp)
-            .testable("row_tickets_request_type.${metadata.sop}", metadata.displayName),
+            .width(200.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant
         )
@@ -820,7 +749,7 @@ private fun SOPCard(
             // Create button
             Button(
                 onClick = onCreateTicket,
-                modifier = Modifier.fillMaxWidth().testableWithHandler("btn_tickets_create.${metadata.sop}") { onCreateTicket() },
+                modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
             ) {
                 Icon(
@@ -855,8 +784,7 @@ private fun CreateTicketDialog(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
-                .testable("card_tickets_create_form"),
+                .padding(16.dp),
             shape = RoundedCornerShape(16.dp)
         ) {
             Column(
@@ -880,10 +808,6 @@ private fun CreateTicketDialog(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Email field (required)
-                rememberTextInputDriver("input_tickets_email", email, enabled = !isCreating) {
-                    email = it
-                    emailError = null
-                }
                 OutlinedTextField(
                     value = email,
                     onValueChange = {
@@ -896,13 +820,12 @@ private fun CreateTicketDialog(
                     supportingText = emailError?.let { { Text(it) } },
                     singleLine = true,
                     enabled = !isCreating,
-                    modifier = Modifier.fillMaxWidth().testable("input_tickets_email", email)
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // User Identifier field (optional)
-                rememberTextInputDriver("input_tickets_user_id", userIdentifier, enabled = !isCreating) { userIdentifier = it }
                 OutlinedTextField(
                     value = userIdentifier,
                     onValueChange = { userIdentifier = it },
@@ -910,13 +833,12 @@ private fun CreateTicketDialog(
                     placeholder = { Text(localizedString("mobile.tickets_user_hint")) },
                     singleLine = true,
                     enabled = !isCreating,
-                    modifier = Modifier.fillMaxWidth().testable("input_tickets_user_id", userIdentifier)
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Notes field (optional)
-                rememberTextInputDriver("input_tickets_notes", notes, enabled = !isCreating) { notes = it }
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
@@ -925,7 +847,7 @@ private fun CreateTicketDialog(
                     minLines = 2,
                     maxLines = 4,
                     enabled = !isCreating,
-                    modifier = Modifier.fillMaxWidth().testable("input_tickets_notes", notes)
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -944,22 +866,6 @@ private fun CreateTicketDialog(
                 // Pre-capture localized strings for onClick lambda
                 val errorEmailRequired = localizedString("mobile.tickets_email_required")
                 val errorEmailInvalid = localizedString("mobile.tickets_email_invalid")
-                val submit: () -> Unit = submit@{
-                    // Validate email
-                    if (email.isBlank()) {
-                        emailError = errorEmailRequired
-                        return@submit
-                    }
-                    if (!email.contains("@") || !email.contains(".")) {
-                        emailError = errorEmailInvalid
-                        return@submit
-                    }
-                    onConfirm(
-                        email.trim(),
-                        userIdentifier.trim().ifEmpty { null },
-                        notes.trim().ifEmpty { null }
-                    )
-                }
 
                 // Buttons
                 Row(
@@ -968,16 +874,29 @@ private fun CreateTicketDialog(
                 ) {
                     OutlinedButton(
                         onClick = onDismiss,
-                        enabled = !isCreating,
-                        modifier = Modifier.testableWithHandler("btn_tickets_create_close", enabled = !isCreating) { onDismiss() }
+                        enabled = !isCreating
                     ) {
                         Text(localizedString("mobile.common_cancel"))
                     }
 
                     Button(
-                        onClick = submit,
-                        enabled = !isCreating,
-                        modifier = Modifier.testableWithHandler("btn_tickets_submit", enabled = !isCreating) { submit() }
+                        onClick = {
+                            // Validate email
+                            if (email.isBlank()) {
+                                emailError = errorEmailRequired
+                                return@Button
+                            }
+                            if (!email.contains("@") || !email.contains(".")) {
+                                emailError = errorEmailInvalid
+                                return@Button
+                            }
+                            onConfirm(
+                                email.trim(),
+                                userIdentifier.trim().ifEmpty { null },
+                                notes.trim().ifEmpty { null }
+                            )
+                        },
+                        enabled = !isCreating
                     ) {
                         if (isCreating) {
                             CircularProgressIndicator(

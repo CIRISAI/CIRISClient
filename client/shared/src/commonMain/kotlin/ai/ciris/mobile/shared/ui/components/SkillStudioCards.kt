@@ -3,8 +3,6 @@ package ai.ciris.mobile.shared.ui.components
 import ai.ciris.mobile.shared.models.*
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableResting
-import ai.ciris.mobile.shared.platform.testableWithHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -15,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -100,7 +97,6 @@ fun MetadataCard(
                     HorizontalDivider()
 
                     // Name
-                    rememberTextInputDriver("input_skill_name", draft.name, onValueChange = onUpdateName)
                     OutlinedTextField(
                         value = draft.name,
                         onValueChange = onUpdateName,
@@ -109,12 +105,11 @@ fun MetadataCard(
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testable("input_skill_name", draft.name),
+                            .testable("input_skill_name"),
                         supportingText = { Text("Lowercase, hyphens only") }
                     )
 
                     // Description
-                    rememberTextInputDriver("input_skill_description", draft.description, onValueChange = onUpdateDescription)
                     OutlinedTextField(
                         value = draft.description,
                         onValueChange = onUpdateDescription,
@@ -124,7 +119,7 @@ fun MetadataCard(
                         maxLines = 4,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testable("input_skill_description", draft.description)
+                            .testable("input_skill_description")
                     )
 
                     // Version and Category Row
@@ -133,7 +128,6 @@ fun MetadataCard(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         // Version
-                        rememberTextInputDriver("input_skill_version", draft.version, onValueChange = onUpdateVersion)
                         OutlinedTextField(
                             value = draft.version,
                             onValueChange = onUpdateVersion,
@@ -141,7 +135,7 @@ fun MetadataCard(
                             singleLine = true,
                             modifier = Modifier
                                 .weight(1f)
-                                .testable("input_skill_version", draft.version)
+                                .testable("input_skill_version")
                         )
 
                         // Category dropdown
@@ -190,7 +184,7 @@ fun MetadataCard(
                         Spacer(Modifier.height(4.dp))
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.testableResting("chip_tags_container")
+                            modifier = Modifier.testable("chip_tags_container")
                         ) {
                             items(draft.tags) { tag ->
                                 InputChip(
@@ -214,8 +208,7 @@ fun MetadataCard(
                             item {
                                 AssistChip(
                                     onClick = onShowAddTagDialog,
-                                    label = { Text("+ Add Tag") },
-                                    modifier = Modifier.testableWithHandler("btn_skills_tag_open") { onShowAddTagDialog() }
+                                    label = { Text("+ Add Tag") }
                                 )
                             }
                         }
@@ -282,7 +275,7 @@ fun ToolsCard(
 
                     TextButton(
                         onClick = onAddTool,
-                        modifier = Modifier.testableWithHandler("btn_add_tool") { onAddTool() }
+                        modifier = Modifier.testable("btn_add_tool")
                     ) {
                         Icon(CIRISIcons.add, contentDescription = null)
                         Spacer(Modifier.width(4.dp))
@@ -339,13 +332,13 @@ private fun ToolListItem(
             Row {
                 IconButton(
                     onClick = onEdit,
-                    modifier = Modifier.testableWithHandler("btn_edit_tool_$index") { onEdit() }
+                    modifier = Modifier.testable("btn_edit_tool_$index")
                 ) {
                     Icon(CIRISIcons.edit, contentDescription = "Edit")
                 }
                 IconButton(
                     onClick = onDelete,
-                    modifier = Modifier.testableWithHandler("btn_delete_tool_$index") { onDelete() }
+                    modifier = Modifier.testable("btn_delete_tool_$index")
                 ) {
                     Icon(CIRISIcons.delete, contentDescription = "Delete")
                 }
@@ -408,7 +401,7 @@ fun EnvVarsCard(
 
                     TextButton(
                         onClick = onAddEnvVar,
-                        modifier = Modifier.testableWithHandler("btn_add_env_var") { onAddEnvVar() }
+                        modifier = Modifier.testable("btn_add_env_var")
                     ) {
                         Icon(CIRISIcons.add, contentDescription = null)
                         Spacer(Modifier.width(4.dp))
@@ -614,7 +607,6 @@ fun InstructionsCard(
                     )
                     Spacer(Modifier.height(8.dp))
 
-                    rememberTextInputDriver("input_instructions_md", instructions, onValueChange = onUpdateInstructions)
                     OutlinedTextField(
                         value = instructions,
                         onValueChange = onUpdateInstructions,
@@ -623,7 +615,7 @@ fun InstructionsCard(
                         maxLines = 20,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testable("input_instructions_md", instructions)
+                            .testable("input_instructions_md")
                     )
 
                     Spacer(Modifier.height(8.dp))

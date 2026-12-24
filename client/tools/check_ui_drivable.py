@@ -14,7 +14,6 @@ proves visibility; it proves nothing about drivability:
     .testable("btn_x")                      tag only — NO handler
     .testableClickable("btn_x") { ... }     tag + handler + clickable
     .testableWithHandler("btn_x") { ... }   tag + handler (component clicks itself)
-    .testableResting("chip_x")              tag only, and nothing to press: it only SHOWS something
 
 A `btn_*` tagged with plain `testable()` makes `/click` fall back to a Robot
 click at the element's centre — luck about DPI, window size and platform
@@ -33,12 +32,6 @@ The tree violates this ~185 times today. A check that fails the build on all of
 them on day one gets switched off in a week, and then it protects nothing. So
 this fails on NEW offenders only, and the baseline is a debt that can be paid
 down file by file with the number visibly falling.
-
-TWO KINDS ARE NAMED LIKE A CONTROL AND ARE NONE
------------------------------------------------
-A chip that only shows something (a status, a verdict) carries `testableResting`, which this does not read. The line
-under a button that says why it is grey (`btn_x__reason`) is a sentence. The route leaves out the same two, and what
-the screen has greyed at that moment.
 
 Runtime has the other half: GET /undrivable lists what is tagged-but-not-drivable
 on the CURRENT screen, which catches what static analysis cannot see — tags built
@@ -61,11 +54,8 @@ BASELINE = pathlib.Path(__file__).parent / "ui_drivable_baseline.json"
 #: screen_, card_, dialog_ — is display, and being readable is its whole job.
 INTERACTIVE = ("btn_", "chip_", "menu_", "input_", "quick_input_", "field_", "toggle_", "switch_", "tab_")
 
-#: `.testable("tag")` — the tag-only modifier. `testableClickable` and `testableWithHandler` register handlers.
+#: `.testable("tag")` — the tag-only modifier. The other two register handlers.
 TAG_ONLY = re.compile(r'\.testable\(\s*"([a-zA-Z0-9_]+)"')
-
-#: The slot under a button that says why it is grey (`btn_x__reason`): words, not a control.
-REASON = "__reason"
 
 
 #: A text tag the file declares a sink for — `rememberInputSinks("a", "b")` or
@@ -98,7 +88,6 @@ def offenders() -> dict[str, list[str]]:
         hits = [
             tag for tag in TAG_ONLY.findall(text)
             if tag.startswith(INTERACTIVE)
-            and not tag.endswith(REASON)
             and not (tag.startswith(TEXT_TAG) and tag in sunk)
         ]
         if hits:
@@ -292,7 +281,6 @@ def main() -> int:
         print("  or .testableWithHandler(tag) { ... } when the component already handles")
         print("  its own clicks (Button, DropdownMenuItem). For a text field, use CirisTextField,")
         print("  or call rememberTextInputDriver(tag, value) { ... } beside the field.")
-        print("  A chip that only shows something takes .testableResting(tag, text).")
         return 1
 
     if total < base_total:

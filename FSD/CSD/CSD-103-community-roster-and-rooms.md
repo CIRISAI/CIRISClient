@@ -67,7 +67,7 @@ so a third person can be invited and seated.
 `households-on-this-page`). A 0.6 node founds no household (the server passes
 no family kind to the rooms it founds, CSD-005 §2.1), so on 0.6 the page reads
 the community routes; a household's own routes are CSD-101's (§3 there),
-**0.6: pending (CIRISServer#908)**.
+**0.6: pending (CIRISServer)**.
 
 In the shell (CIRISClient#383, #547) the page is one group's: a group's row on People opens it for that group, and it
 draws that group's section alone, with the group itself under its members:
@@ -273,11 +273,9 @@ difference is a `csd:code_gaps` entry below.
   file (§3.2 says where the client picks by `edition`).
 * **One group, one member, one contact.** The group is the page's input, not
   a list it picks from: the read is `GET /v1/communities/{community_id}`, and
-  its `kind` says whether the node served the group (`shown`), said that the
-  person is not in it (`gone`: 404 `community.not_found`, and from 0.6.10 404
-  `community.left` for a group they left and 404 `community.removed` for one
-  they were removed from, §3.2 A2), or refused it by any other reason id
-  (`refused`).
+  its `kind` says whether the node served the group (`shown`), refused it by a
+  reason id, or answered 404 `community.not_found` (`gone`: the person left or
+  was removed, or the group is gone; 0.6 says the same for both, §3.2 A2).
   `per:` instances are checked for one element, so each of `group.late`,
   `group.full`, `group.own` and `contacts.other` stands for "this element has
   it".
@@ -358,12 +356,9 @@ reads:
   # GET /v1/communities/{community_id} at the node URL (0.5 `read_community` :1497; 0.6 §3.2 A2): the one group the page
   # was opened for, which is the page's input (a Screen's argument, fixed for the page). The page is opened only for a
   # room the node does not call a pair (§1, "How a person reaches a group's page"). `shown`: the node served the room.
-  # `gone`: the person is not in it, by one of three ids (A2). 404 `community.left`: they left it; 404
-  # `community.removed`: they were removed from it (both from 0.6.10). 404 `community.not_found`: the room is not there,
-  # or this node holds no row that says how they stopped being in it; up to 0.6.9 the only one of the three. `refused`:
-  # any other refusal by its reason id, 409 `community.seating` with `Retry-After` among them (from 0.6.7: they accepted
-  # and the room has not seated them yet). Every node this card meets serves the route, so an answer with no reason id
-  # (a bare 404, a 5xx) is `failed`.
+  # `gone`: 404 `community.not_found`, for a room that is not there and for one the person is not in, alike (A2): the
+  # person left or was removed, or the room is gone. `refused`: any other refusal by its reason id. Every node this
+  # card meets serves the route, so an answer with no reason id (a bare 404, a 5xx) is `failed`.
   group:
     via: {verb: GET, path: "/v1/communities/{community_id}"}
     of: []
@@ -426,11 +421,9 @@ defs:
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
 instances:
-  # The group, as the node served it. `gone`: the person is not in this group (any more), or it is not there, in the
-  # sentence of the id the node answered: `community.left` "You left this room.", `community.removed` "You were removed
-  # from this room.", or `community.not_found`'s. Today's screen draws the group from the list read, which gives no id,
-  # so it says `community.not_found`'s sentence for all three (gap `one-group-per-page`), under the tag the tier's list
-  # has for its empty state (`community_roster_empty`, the `was:` below).
+  # The group, as the node served it. `gone` is the page's own sentence: the person is not in this group (any more), or
+  # it is not there ("You're not in this group." proposed text, not in the bundle). Today's screen draws the tier's list,
+  # whose empty sentence (`community_roster_empty`) is the nearest; it becomes `gone` (the tie below).
   - id: group
     primitive: StateBlock
     of: group
@@ -514,13 +507,14 @@ acts:
   - {id: add_cancel, present: "open_ok and adding", effect: [{set: {adding: false}}], was: btn_community_add_member_cancel}
   - {id: add_contacts_retry, present: "open_ok and adding and contacts = failed", effect: [{ask: contacts}], was: btn_community_add_contacts_retry}
   - {id: add_submit_invite, present: "open_ok and adding and not legacy", enabled: "add_key != blank or picked = contact", reason: mobile.community_add_key_needed, effect: [{open: invite}], was: btn_community_add_member_submit}
-  - {id: add_submit_add, present: "open_ok and adding and legacy", enabled: "add_key != blank or picked = contact", reason: mobile.community_add_key_needed, effect: [{open: add}], was: btn_community_add_member_submit}
+  - {id: add_submit_add, present: "open_ok and adding and legacy", enabled: "add_key != blank or picked = contact", reason: mobile.community_add_key_needed, effect: [{open: add}]}
   - {id: seat_reload, per: group, present: seat_unread, effect: [{ask: seats}], was: "btn_invitation_seat_reload_$communityId"}
 ```
 
 The checked blocks are as large as the screen's independent reads make them
-(237,985 states, `formal/csd5/CSD103.tla` must reach the same count). Five reads
-and five locals multiply; none can be merged without saying two different
+(31,777 states, `formal/csd5/CSD103.tla` must reach the same count; 33,529 when
+the page was the tier's roster). Five reads
+and four locals multiply; none can be merged without saying two different
 things were one.
 
 ### 2.2 On a 0.6 node (edition 2)
@@ -551,22 +545,18 @@ observed on a running node.** The exact shapes are §3.2.
   `roles` and `duty_holders` are sent beside it (the client reads `roles`).
 * **Affiliations is empty.** Every row says `tier: community`, and `POST
   /v1/communities` with another tier is refused 400 `community.tier_unknown`, so
-  the Affiliations roster draws its empty state on 0.6. Affiliations are not in
-  0.6.0 (the owner's ruling of 2026-12-02 on CIRISServer#919). What they wait
-  for: CIRISServer#752 (the write doors), CIRISServer#663 (the roles read),
-  CIRISServer#649 (the declared record on the room read) and CIRISServer#650
-  (who admitted each member, and since when). Nothing is marked local: every
-  room, whoever founded it, is under Communities (CSD-102 §1; `cohort_subkind`
-  is never sent, **0.6: pending (CIRISServer#852)**).
+  the Affiliations roster draws its empty state on 0.6. Nothing is marked local:
+  every room, whoever founded it, is under Communities (CSD-102 §1;
+  `cohort_subkind` is never sent, **0.6: pending (CIRISServer#852)**).
 * **Invite is the same route and a different answer.** `POST
   /v1/communities/{id}/invites` (and `…/members`, the 0.6 alias) is CSD-106's R3.
   It seals the invitation to each of the invitee's devices that the node holds a
-  binding key for. When it holds none it asks the nodes it knows for the
-  invitee's device rows, and refuses 409 `membership.invitee_has_no_binding_key`
-  ("That person has no device that can receive an invitation yet.") only when
-  none brings one. The request may carry the invitee's `introduction` rows (their
-  `GET /v1/self/device-rows`); this roster sends none and needs none (CSD-106
-  open question 4).
+  binding key for, and refuses 409 `membership.invitee_has_no_binding_key`
+  ("That person has no device that can receive an invitation yet.") when it
+  holds none. The request may carry the invitee's `introduction` rows (their
+  `GET /v1/self/device-rows`); this roster sends none and there is no screen
+  that gets them (CSD-106 open question 4). Until one exists, inviting a person
+  this node has not met stops here.
 * **A room keeps no list of invitations.** `GET …/invites` answers `invites: []`
   always (R4), the door is "Invite someone" (the route answered), the notice
   after sending is the only trace, and a room's pending seats are not rows of
@@ -622,42 +612,41 @@ observed on a running node.** The exact shapes are §3.2.
 - id: roster-not-asked-drawn-as-loading
   card: 'before the rooms are asked for, the roster is in its own idle state; loading is only while a read is in flight (CSD/5 L3)'
   code: 'roomsOrState draws community_roster_loading for CommunityListRead.NotAsked as well as for Loading'
-  issue: 'CIRISClient#719'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
   open_while: 'CommunityListRead\.NotAsked, CommunityListRead\.Loading ->'
+- id: roster-failure-drawn-as-refusal
+  card: 'a refusal (the node answered no, with a reason id) and a failure (nothing readable arrived) are two states, refused and error'
+  code: 'classify folds a transport failure into CommunityReadFailure.Refused(null, message), so both draw community_roster_error'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
+  open_while: 'else -> CommunityReadFailure\.Refused\(null'
 - id: roster-reread-keeps-rooms
   card: 'asking again drops the last answer first (CSD5.md section 6): Refresh draws the loading state until the node answers'
   code: 'refresh keeps the rooms already read and draws loading only when none are held, so the old sections stay on screen under a re-read'
-  issue: 'CIRISClient#719'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
   open_while: 'if \(_rooms\.value !is CommunityListRead\.Loaded\) _rooms\.value = CommunityListRead\.Loading'
 - id: direct-add-unconfirmed
   card: 'a direct add (a node with no invitations route, 0.5.216 and 0.5.217) widens the room, so it is sent only from a ConfirmSheet with the room, what changes and who signs (membership:{stage} attest at stage widening, confirm true)'
   code: 'the Add button calls CommunitiesViewModel.addMember at the press; only the invitation door has a sheet'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
   open_while: 'if \(legacy\) viewModel\.addMember\(room\.communityId, addKey\) else inviting'
 - id: add-control-closes-at-the-sheet
   card: 'the add control (the picker and the key field) stays drawn under the invite sheet, and closes when the node has answered the invitation; Cancel on the sheet returns to it open'
   code: 'the Invite press closes the add control and clears the field, and the sheet keeps its own copy of the key, so neither the picker nor the field is drawn while the sheet is up, and Cancel returns to the closed section'
-  issue: 'CIRISClient#719'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
   open_while: 'inviting = room to addKey\.trim\(\)\s+addFor = null; addKey = ""'
+- id: invite-no-answer-reads-rooms-only
+  card: 'an invitation that got no answer re-reads the room''s invitations (the read that shows what it wrote), as well as the rooms'
+  code: 'a write that got no answer, or a 5xx, re-reads the rooms and contacts (refresh) and not the room''s invitations, so a sent invitation does not appear until the row is next composed'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
+  open_until: 'answered = false\)[^}]*loadInvites'
 - id: member-names-by-room-key-0-6
   card: 'a member is titled by the contact''s alias when this node has one'
   code: 'names compare the contact''s key with the member row''s key, which on a 0.6 private room is a room key, and a 0.6 contact has no alias; this closes only when the node sends a person key and an alias'
-  issue: 'CIRISClient#740'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
   open_while: 'contacts\.firstOrNull \{ it\.keyId == key \}\?\.knownName\(\)'
   blocked_on: '0.6: next wheel (CIRISServer): names come from the member entry''s `person`; a 0.6 contact stores no alias and will not in 0.6.0 unless Eric asks, so any alias is a client-local label keyed by key_id'
   decides: 'CIRISServer'
   asked: 2026-12-05
-- id: seating-is-not-asked-again
-  card: 'a room that has not seated the person yet answers 409 `community.seating` with `Retry-After: 2` (from server 0.6.7), and the same read is asked again after that time'
-  code: 'the read ends in the refused state and stays there until the person asks again'
-  issue: 'CIRISClient#719'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
-  open_until: 'community\.seating|retryAfter'
 ```
 
 ## 3. Contracts (who)
@@ -673,10 +662,10 @@ draws what §2.2 says.
 | value | route | 0.5 | 0.6 (edition 2) |
 |---|---|---|---|
 | rosters | `GET /v1/communities` | `list_communities` :1418. Every room's `members` is the fold (record ∪ widenings − revocations): "the roster is the FOLD", module doc; a removed member is already gone. Pair rows are `kind: pair` | **different shape**, §3.2 A1: `kind` is always `room`, `joined_at` and `max_people` are `null`, `my_key_id`, `is_pair_room`, `chat_with` and `removal` are new, members are room keys in a private room |
-| one room, re-read after a change | `GET /v1/communities/{id}` | `read_community` :1497. The shared view model re-reads the selected room after an add or remove applies (`loadDetail`); `community.not_found` for a room you are no longer in | **same room shape as A1**, §3.2 A2. A room you are no longer in: `community.left` or `community.removed` from 0.6.10, `community.not_found` before that |
+| one room, re-read after a change | `GET /v1/communities/{id}` | `read_community` :1497. The shared view model re-reads the selected room after an add or remove applies (`loadDetail`); `community.not_found` for a room you are no longer in | **same room shape as A1**, §3.2 A2 |
 | names, and who can be added | `GET /v1/contacts` | `list_contacts`, `src/contacts_chat.rs` (CSD-005). The add control offers a chip per contact not already in the room, and each member row is titled by the contact's alias when this node has one. A member need not be a contact; the roster is the node's, the names are a courtesy | **different shape**, §3.2 A4: no alias, no `chat_community_id` |
-| add | `POST /v1/communities/{id}/members` `{key_id, role?}` | `add_member` :1524 → `direct_change` :1133. Target must be a contact (`community.not_a_contact`), not already in (`.already_member`): each id has a sentence of its own in the bundle (`RefusalLine`, `CommunitiesScreens.kt`); `founder_only` admits a founder OR an appointed `moderate` holder for a plain member (`tally` :752). **At 0.5.218 an alias for the invitation** (202 `{state: "invited"}`, `communities.rs::add_member` :1695), read as `CommunityChangeOutcome.Invited`, never an applied add. Called only on a node without the invites route (§3.1) | **the invitation's alias**: CSD-106 §3.2 R3 (the same request and answer). No direct add exists on 0.6. **Since 0.7.7** it refuses as well a person who is not a contact, 403 `community.not_a_contact`, and one already in the room, 409 `community.already_member` (`src/communities.rs:577-595`); an older 0.6 node tests neither and sends the invitation |
-| invite | `POST /v1/communities/{community_id}/invites` `{key_id, role?}` → 202 `{state: "invited", proposal_id, …, expires_at}` | `communities.rs::invite` :1725 (0.5.218). One inviter: a founder under `founder_only`, any member otherwise; a contact grant is NOT required. Sent by `CommunitiesViewModel.invite` behind the `community_invite` confirm (CSD-106) | **served**, CSD-106 §3.2 R3: `{key_id, role?, introduction?: [hex]}`; this roster sends no `introduction`. `membership.invitee_has_no_binding_key` when the node holds no binding key for the invitee and none comes from the nodes it asks |
+| add | `POST /v1/communities/{id}/members` `{key_id, role?}` | `add_member` :1524 → `direct_change` :1133. Target must be a contact (`community.not_a_contact`), not already in (`.already_member`): both ids are **0.7.7: pending (CIRISServer)**: no release up to v0.7.5 emits either, so until then the refusal draws the generic line (`mobile.community_act_failed`) with the node's own detail beneath it, and the ids' own sentences (the bundle's `community.not_a_contact` and `community.already_member`, already in `en.json`) take over once a node sends them (`RefusalLine`, `CommunitiesScreens.kt`); `founder_only` admits a founder OR an appointed `moderate` holder for a plain member (`tally` :752). **At 0.5.218 an alias for the invitation** (202 `{state: "invited"}`, `communities.rs::add_member` :1695), read as `CommunityChangeOutcome.Invited`, never an applied add. Called only on a node without the invites route (§3.1) | **the invitation's alias**: CSD-106 §3.2 R3 (the same request and answer). No direct add exists on 0.6 |
+| invite | `POST /v1/communities/{community_id}/invites` `{key_id, role?}` → 202 `{state: "invited", proposal_id, …, expires_at}` | `communities.rs::invite` :1725 (0.5.218). One inviter: a founder under `founder_only`, any member otherwise; a contact grant is NOT required. Sent by `CommunitiesViewModel.invite` behind the `community_invite` confirm (CSD-106) | **served**, CSD-106 §3.2 R3: `{key_id, role?, introduction?: [hex]}`; this roster sends no `introduction`. `membership.invitee_has_no_binding_key` until the node holds a binding key for the invitee |
 | the invitations | `GET /v1/communities/{community_id}/invites` → `{community_id, invites: [{proposal_id, invitee_key_id, role, proposer_key_id, proposed_at, expires_at, state, reply_id}], seated_now}` | `list_invites` :1808 (0.5.218). Read per room section (`loadInvites`). A bare 404 is an older node: the room keeps the direct add. A founder's read seats an accepted invitee of a `founder_only` room | **served, always empty**, CSD-106 §3.2 R4: `{community_id, invites: []}`; no `viewer_key_id`, no `seated_now` |
 | withdraw | `DELETE /v1/communities/{community_id}/invites/{proposal_id}` | `withdraw_invite` :1888 (0.5.218). The proposer only (`membership.not_the_proposer`). Offered only where the row's `proposer_key_id` is the viewer's own key; with no key readable, on every pending row, and the node answers by id. One step (CSD-106) | 0.6: not in 0.6.0 (CIRISServer, 2026-12-05), with no withdraw verb: a sent invitation lapses (the 2-hour envelope, the 7-day proposal) or is declined. The next wheel answers 501 `community.invite_withdraw_not_in_0_6`, and the client hides the Withdraw door (CSD-106 gap `withdraw-0-6`) |
 | who may seat an accepted invitee, and how many have signed | `GET /v1/self/decisions?circle={community_id}` → `kind: quorum_cosign` items with `required`, `eligible`, `my_answer`, `signed` | `list_decisions` / `seat_decisions` (0.5.246; `signed` 0.5.247). The node's queue, read per room beside its invitations. The row matches an invitation by `decision_id` (`quorum_cosign:{proposal_id}`); the client computes no part of the rule. A failed read draws a line and Reload (`txt_invitation_seat_read_failed`, `btn_invitation_seat_reload_{room}`). Full contract in CSD-106 §3 | 0.6: not in 0.6.0 (CIRISServer, 2026-12-05): a bare 404 today, 501 `self.decisions_not_in_0_6` on the next wheel, so nothing is drawn. The 0.6 queue is `GET /v1/chat/{id}/pending` (CSD-106 R7) |
@@ -690,7 +679,7 @@ draws what §2.2 says.
 | who moderates a `majority` room | the duty reads (`is_named_moderator`, `moderators_of`) | CIRISPersist 61.0.2 (#1195): active founders and the people they delegate to, in every room. Being a member grants nothing. From 61.0.3 a moderator alone cannot remove a member in any protocol (`RosterAuthorityUnauthorized`, #1200): removal takes the room's protocol signatures, and a founder or delegate may take down chat content (#1199). Until the pin no client may badge a non-founder as a moderator | `duty_holders` is sent (`{duty: [key_id]}`); not read by this screen |
 | the invite window and the approval floor | none | **not built** (CIRISServer#796) | same |
 | a moderator's lapse, and merit | none | **not built** (CIRISServer#795) | same |
-| the moderator chain, and a founder's appointment | none | **not built** (CIRISServer#688): today "no moderator appointed" and "the chain could not be read" are the same empty list (CSD-102 §2) | `0.6: pending (CIRISServer#688)` |
+| the moderator chain, and a founder's appointment | none | **not built** (CIRISServer#688): today "no moderator appointed" and "the chain could not be read" are the same empty list (CSD-102 §2) | `0.6: pending (CIRISServer)` |
 
 ### 3.1 Nobody joins without their own consent
 
@@ -725,8 +714,9 @@ and 0.6 does (a founding that names anyone but the founder is 409
   `membership.join_by_vouch_only` and no screen calls it (CSD-106, CSD-102).
 
 Unaffected: remove, role changes, re-adding someone already active (still
-`community.already_member`; on 0.6 since 0.7.7), and pair rooms, whose
-invitation is the chat's own (`POST /v1/chat`, CSD-091).
+`community.already_member`, 0.7.7: pending (CIRISServer); the generic refusal
+line is the fallback until then), and pair rooms, whose invitation is the chat's
+own (`POST /v1/chat`, CSD-091).
 
 ### 3.2 The 0.6 contracts (edition 2)
 
@@ -757,16 +747,7 @@ cannot sign for the owner 403 `community.author_signer_unavailable`. An unserved
   `chat.store_unavailable`.
 * **A2 `GET /v1/communities/{id}`.** The same `room`. 404
   `community.not_found` for a room that is not there and for one the caller is
-  not in, alike. From 0.6.10 a room the caller was in says how it ended, where
-  the node holds the row that says so: 404 `community.left` (their resignation)
-  or 404 `community.removed` (the room's removal of them), both final
-  (`member_of`, `src/communities.rs:253-302` at 0.7.8). From 0.7.7 a room left on
-  this node answers `community.left` at once, before its resignation is signed
-  (`left_here`, :270). From 0.6.7 a room that has not seated the caller yet, who
-  accepted its invitation, answers 409 `community.seating` with `Retry-After: 2`
-  (`seating` :312): the same read succeeds once it has. The room's other routes
-  on this page (A3, the invitation and its list) answer these ids too. Refusals
-  as A1.
+  not in, alike. Refusals as A1.
 * **A3 `DELETE /v1/communities/{community_id}/members/{key_id}`.** No body;
   `key_id` is a key on the roster. 200 `{community_id, op: "remove", key_id,
   attestation_id}`; when `key_id` is the caller's own room key it is a
@@ -779,8 +760,7 @@ cannot sign for the owner 403 `community.author_signer_unavailable`. An unserved
   key stays on the roster. In a room too small to meet the community floor (`removal_floor_met`) it can
   never conclude, so the exit is leaving. Refusals: the
   owner gate, `community.delegate_may_not_author`,
-  `community.author_signer_unavailable`, 404 `community.not_found`,
-  `community.left` or `community.removed` and 409 `community.seating` (as A2), 404
+  `community.author_signer_unavailable`, 404 `community.not_found`, 404
   `community.not_a_member` (the key is not on the roster), 409
   `community.quorum_pending`, 409 `chat.epoch_closed`, 409
   `write_author_has_no_wrap_target`, 503 `chat.room_keys_unavailable`, 503
@@ -855,7 +835,8 @@ with no Remove.
 5. A change the node did not answer is never drawn as a refusal, and a removal
    the node held for signatures is never drawn as a failure (unit tests in `commonTest`, named when they land).
 
-**The CSD/5 model (§2.1).** `check_csd5.py` reaches **237,985 states** and finds
+**The CSD/5 model (§2.1).** `check_csd5.py` reaches **31,777 states** (33,529
+before the page took one group, 2026-12-18) and finds
 no law broken (the two L5 debts are the Add button's, §2.1). TLC on
 `formal/csd5/CSD103.tla` must reach the same count and no violated invariant
 (CI runs it). The model has no write in flight, so no Stop. **Read from source,

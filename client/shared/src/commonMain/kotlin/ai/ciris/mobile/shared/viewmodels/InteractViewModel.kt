@@ -414,10 +414,7 @@ class InteractViewModel(
                 else if (classifySendFailure(e) == SendFailure.UNKNOWN) {
                     // No answer: not "the agent refused". The sentence says we cannot tell.
                     _runtimeRefusal.value = RuntimeRefusal(pause, LocalizationHelper.getString("mobile.interact_runtime_unconfirmed"), unconfirmed = true)
-                } else _runtimeRefusal.value = RuntimeRefusal(
-                    pause,
-                    ai.ciris.mobile.shared.api.declinedBecause(e) ?: LocalizationHelper.getString("partnership_queue.reason_none"),
-                )
+                } else _runtimeRefusal.value = RuntimeRefusal(pause, e.message.orEmpty())
             }
             // The answer's own state is trusted for the button; the read confirms it.
             refreshRuntimeHold()

@@ -244,7 +244,7 @@ writes:
   # pair (or the password) onto the owner's account. Its answer has two kinds: linked, or not served (the line goes).
   link:     {via: {verb: POST, path: /v1/auth/oauth/link}, sends: [], row: null, confirm: false, in_flight: true, observed_by: link_seen,
              answers: [linked, not_served]}
-  # POST /v1/self/age, at `self`, for an adult on the new-ID path. Every released 0.6 node takes it (`src/self_age.rs`, since 0.6.0); the code still has an outcome for one that doesn't (gap `age-not-served`).
+  # POST /v1/self/age, at `self`, for an adult on the new-ID path. 0.6: 501 `self.age_awaits_persist` until CIRISPersist#1307 (gap `age-not-served`).
   record_age: {via: {verb: POST, path: /v1/self/age}, sends: [], row: {family: "age_self_declared:band:{band}:{version}", verb: attest, scope: self}, entered_at: self, confirm: false, in_flight: true, observed_by: age_seen}
   # POST /v1/federation/announce: the owner signs a NEW owner binding (`delegates_to`) at `federation` and the `self` one stays
   # (src/claim_remote.rs:1821 -> src/auth/ownership.rs:1584-1598, :1706-1725): an authorize, deliberately not a supersede.
@@ -474,99 +474,79 @@ acts:
 - id: back-only-for-a-taken-name
   card: 'after a refused CIRIS ID the bar draws Back; the model keeps no reason with a refusal, so it draws it for every one (section 2.1: `review_back`)'
   code: 'Back is drawn only where another name is the answer: the refusal `self_identity.alias_held` (`ApplyState.nameTaken`). Any other refusal of the CIRIS ID keeps Try again and "Finish without claiming" alone'
-  issue: 'CIRISClient#724'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/ReviewStep.kt
   open_while: 'backEnabled = a\.nameTaken'
 - id: held-signin-refusal-no-retry
   card: 'a refused owner session offers Try again (`retry_session`)'
   code: 'a held browser sign-in the node refused at Apply (`auth.oauth.hold_expired`, `hold_unknown`, `hold_wrong_provider`) offers none: the same one-use hold cannot be redeemed again, and the line says to sign in again'
-  issue: 'CIRISClient#724'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_while: 'o\.copy\(retryable = false\)'
 - id: mint-no-confirm
   card: 'the Review page shows the four facts for key:record attest read from the impact lookup in transitions.json (what moves, where it goes, whether it widens, whether it can be undone) before Apply; Apply is the press that signs'
   code: 'the item''s line names the act ("Make your CIRIS ID") and shows no impact facts'
-  issue: 'CIRISClient#724'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/ReviewStep.kt
   open_until: 'txt_setup_review_mint_impact'
 - id: age-not-served
   card: 'POST /v1/self/age is served on a 0.6 node; a 501 `self.age_awaits_persist` is a refusal by id and a bare 404 is a defect, so the model has no not-served outcome for the age (`age_result`)'
-  code: 'ItemOutcome.NotServed for a bare 404 or 501 self.age_awaits_persist, drawn as skipped ("not on this node yet"). Every released 0.6 node has the route and answers neither'
-  issue: 'CIRISClient#734'
+  code: 'ItemOutcome.NotServed for a bare 404 or 501 self.age_awaits_persist, drawn as skipped ("not on this node yet")'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_while: 'AGE_AWAITS_PERSIST -> ItemOutcome\.NotServed'
 - id: capture-not-served
   card: 'PUT /v1/config/traces.capture is served by the node; a bare 404 is a defect, so the model has no not-served outcome for traces (`traces_result`)'
   code: 'CaptureWrite.NotServed is drawn as skipped ("not on this node yet"), never as a refusal'
-  issue: 'CIRISClient#724'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_while: 'CaptureWrite\.NotServed'
 - id: grant-not-served
   card: 'POST /v1/self/consent/capacity-analysis is served by the node; a bare 404 is a defect, so the model has no not-served outcome for scoring (`scoring_result`)'
   code: 'CapacityAnswer.NotServed is drawn as skipped ("not on this node yet"), never as a refusal'
-  issue: 'CIRISClient#724'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_while: 'CapacityAnswer\.NotServed'
 - id: announce-no-reread
   card: 'an announce that got no answer asks the node whether it was recorded (the owner''s ownership statement at federation), and says what it found'
   code: 'no answer sets the item to failed and reads nothing'
-  issue: 'CIRISClient#724'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_until: 'readBackAnnounce'
 - id: claim-held-as-failure
   card: 'a claim the node answers with a wait token (auth.claim.waits_on_*, auth.claim.held) is a wait, not a failure'
   code: 'claim-remote hands those back as claim.target_refused with the target reason in target_reason_id; the item is refused, with Try again'
-  issue: 'CIRISClient#724'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_until: 'auth\.claim\.waits_on'
 - id: age-no-reread
   card: 'when the age write gets no answer, Apply asks the node what it recorded and says what it found'
   code: 'no answer sets the item to failed and nothing is asked'
-  issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_until: 'readBackAge'
+  blocked_on: 'CIRISPersist#1307'
 - id: link-no-reread
   card: 'a link that got no answer is read back before the line says it did not land'
   code: 'OwnerLinkAnswer.Unanswered sets the item to failed, with Try again, and reads nothing (the node has no route that lists an owner''s linked sign-ins yet, CIRISServer#992). A client and server gap, host-local, not owed by the model (CIRISConstitution, 2026-12-13)'
-  issue: 'CIRISClient#739'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_while: 'OwnerLinkAnswer\.Unanswered -> set\(ApplyItem\.SIGN_IN_LINK, ItemOutcome\.Failed'
 - id: session-no-reread
   card: 'an owner sign-in that got no answer is asked again before the answers after it are marked not sent'
   code: 'no answer sets the owner session to failed, and every answer after it is not sent (NOT_SENT) until the person presses Try again'
-  issue: 'CIRISClient#724'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_until: 'readBackSession'
 - id: options-no-reread
   card: 'privacy options that got no answer are read back (GET /v1/setup/options) before the line says they did not land'
   code: 'SetupOptionsWrite.NoAnswer sets the item to failed (Try again) and reads nothing'
-  issue: 'CIRISClient#739'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_while: 'SetupOptionsWrite\.NoAnswer -> set\(ApplyItem\.PRIVACY, ItemOutcome\.Failed'
 - id: capture-no-reread
   card: 'a capture write that got no answer is read back (GET /v1/config/traces.capture) once, and never re-sent'
   code: 'CaptureWrite.NoAnswer sets the item to failed, not retryable, and reads nothing'
-  issue: 'CIRISClient#724'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_while: 'CaptureWrite\.NoAnswer -> ItemOutcome\.Failed'
 - id: anchor-digest-not-drawn
   card: 'before the base link is approved its line shows the template''s name and version and its short digest, the full digest one tap away and copyable (CC 2.7.11, §2.2)'
   code: 'the item''s line names the act only; the template and digest are kept in ApplyState and not drawn'
-  issue: 'CIRISClient#724'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/ReviewStep.kt
   open_until: 'anchorDigest'
 - id: edition-1-trace-consent
   card: 'there is no edition 1 on this page: 0.5 is retired (2026-12-05), and the traces answer is capture on the node and, when Be scored is answered yes, the one grant'
   code: 'a node whose edition reads as 1 still gets POST /v1/federation/consent for a Yes'
-  issue: 'CIRISClient#724'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_while: 'federationConsent\('
-- id: owner-refusal-drawn-as-no-answer
-  card: 'the owner session the node refuses, a wrong password first, is its no (`session_result: refused`) and says its reason; `failed` is no answer'
-  code: 'loginToNode throws a plain RuntimeException for every status that is not a success, which SetupApply.outcomeOf reads as Failed, so the line says that no answer came back'
-  issue: 'CIRISClient#724'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'throw RuntimeException\("node login failed: '
 ```
 
 ### 2.1.1 The sign-in reaches the owner, and the device stays signed in (CIRISClient#436)
@@ -760,8 +740,8 @@ block says `confirm: step` with the signing act `run_anchor` and the item's line
 | claim the node | `POST /v1/setup/claim-remote` → `POST /v1/setup/root` | CIRISServer `src/claim_remote.rs`, `src/auth/bootstrap.rs` | live; 0.6 adds wait tokens (gap `claim-held-as-failure`) |
 | who owns it already | `GET /v1/setup/owned-nodes`, then `GET /v1/setup/status` | CIRISServer `src/auth/bootstrap.rs` | live |
 | the owner session | the claim's own; else `POST /v1/auth/login`; else the held provider token exchanged; a held browser sign-in is presented as `POST /v1/auth/native/{provider}` `{"hold": …}`; on the add-a-device path the seat's own, `POST /v1/setup/add-device/session`, kept only once `GET /v1/self/contact-code?nodes=none` opens to it (CIRISClient#408) | CIRISServer | live; the hold from 0.6.8 (CIRISServer#980) |
-| the sign-in reaches the owner | `POST /v1/auth/oauth/link` `{provider, hold \| id_token}`; `POST /v1/auth/owner/password` `{password, username?}`; gated on `GET /v1/auth/signin-state` `owner_signin` | CIRISServer (`src/auth/oauth.rs`, `src/auth/remember.rs`) | live since 0.6.11 (CIRISServer#992); loopback only |
-| the age answer | `POST /v1/self/age` | CIRISServer | live since 0.6.0 (`src/self_age.rs`; 0.7.7 `:177`), with the owner's session. `GET /v1/self/age` reads the band back (since 0.6.10 `adult` for an adult, before that `unknown`); the app has that call (`CIRISApiClient.kt:4886`) and Apply doesn't make it (gap `age-no-reread`) |
+| the sign-in reaches the owner | `POST /v1/auth/oauth/link` `{provider, hold \| id_token}`; `POST /v1/auth/owner/password` `{password, username?}`; gated on `GET /v1/auth/signin-state` `owner_signin` | CIRISServer#992 | 0.6: pending (CIRISServer#992, the next release, not 0.6.10); loopback only |
+| the age answer | `POST /v1/self/age` | CIRISServer | 0.6: 501 `self.age_awaits_persist` until CIRISPersist#1307 |
 | visible to the network | `POST /v1/federation/announce` | CIRISServer `src/claim_remote.rs` | live; a refusal is a bare `{error}`. A device that has just joined answers 500 until its ownership is proven (0.7.8: up to 14 s): asked again every 2 s, for half a minute, before it is `failed` |
 | the privacy options | `POST /v1/setup/options` | CIRISServer `src/setup_options.rs` | live (CSD-088 §3.1 is the contract) |
 | the router question, before the app opens | `GET /v1/self/network/port-mapping`, `PUT /v1/self/network/port-mapping` `{enabled}` | CIRISServer `src/self_network.rs` | CSD-150's; cited |

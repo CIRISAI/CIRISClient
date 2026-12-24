@@ -2,7 +2,6 @@ package ai.ciris.mobile.shared.ui.components
 
 import ai.ciris.mobile.shared.models.*
 import ai.ciris.mobile.shared.platform.testable
-import ai.ciris.mobile.shared.platform.testableWithHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -11,7 +10,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -79,7 +77,6 @@ fun ToolEditDialog(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     item {
-                        rememberTextInputDriver("input_tool_name", name) { name = it.lowercase().replace(" ", "_") }
                         OutlinedTextField(
                             value = name,
                             onValueChange = { name = it.lowercase().replace(" ", "_") },
@@ -88,13 +85,12 @@ fun ToolEditDialog(
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testable("input_tool_name", name),
+                                .testable("input_tool_name"),
                             supportingText = { Text("Lowercase, underscores for spaces") }
                         )
                     }
 
                     item {
-                        rememberTextInputDriver("input_tool_description", description) { description = it }
                         OutlinedTextField(
                             value = description,
                             onValueChange = { description = it },
@@ -104,12 +100,11 @@ fun ToolEditDialog(
                             maxLines = 4,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testable("input_tool_description", description)
+                                .testable("input_tool_description")
                         )
                     }
 
                     item {
-                        rememberTextInputDriver("input_tool_cost", cost) { cost = it.filter { c -> c.isDigit() } }
                         OutlinedTextField(
                             value = cost,
                             onValueChange = { cost = it.filter { c -> c.isDigit() } },
@@ -117,12 +112,11 @@ fun ToolEditDialog(
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testable("input_tool_cost", cost)
+                                .testable("input_tool_cost")
                         )
                     }
 
                     item {
-                        rememberTextInputDriver("input_tool_when_to_use", whenToUse) { whenToUse = it }
                         OutlinedTextField(
                             value = whenToUse,
                             onValueChange = { whenToUse = it },
@@ -132,7 +126,7 @@ fun ToolEditDialog(
                             maxLines = 6,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testable("input_tool_when_to_use", whenToUse)
+                                .testable("input_tool_when_to_use")
                         )
                     }
 
@@ -169,7 +163,7 @@ fun ToolEditDialog(
                     item {
                         TextButton(
                             onClick = onAddParameter,
-                            modifier = Modifier.testableWithHandler("btn_add_parameter") { onAddParameter() }
+                            modifier = Modifier.testable("btn_add_parameter")
                         ) {
                             Icon(CIRISIcons.add, contentDescription = null)
                             Spacer(Modifier.width(4.dp))
@@ -187,26 +181,25 @@ fun ToolEditDialog(
                 ) {
                     TextButton(
                         onClick = onDismiss,
-                        modifier = Modifier.testableWithHandler("btn_cancel_tool") { onDismiss() }
+                        modifier = Modifier.testable("btn_cancel_tool")
                     ) {
                         Text("Cancel")
                     }
                     Spacer(Modifier.width(8.dp))
-                    val save = {
-                        onSave(
-                            ToolDefinition(
-                                name = name,
-                                description = description,
-                                whenToUse = whenToUse,
-                                cost = cost.toIntOrNull() ?: 0,
-                                parameters = parameters
-                            )
-                        )
-                    }
                     Button(
-                        onClick = save,
+                        onClick = {
+                            onSave(
+                                ToolDefinition(
+                                    name = name,
+                                    description = description,
+                                    whenToUse = whenToUse,
+                                    cost = cost.toIntOrNull() ?: 0,
+                                    parameters = parameters
+                                )
+                            )
+                        },
                         enabled = name.isNotBlank(),
-                        modifier = Modifier.testableWithHandler("btn_save_tool", enabled = name.isNotBlank()) { save() }
+                        modifier = Modifier.testable("btn_save_tool")
                     ) {
                         Text("Save Tool")
                     }
@@ -304,7 +297,6 @@ fun ParameterEditDialog(
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                rememberTextInputDriver("input_param_name", name) { name = it.lowercase().replace(" ", "_") }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.lowercase().replace(" ", "_") },
@@ -313,7 +305,7 @@ fun ParameterEditDialog(
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testable("input_param_name", name)
+                        .testable("input_param_name")
                 )
 
                 // Type dropdown
@@ -351,7 +343,6 @@ fun ParameterEditDialog(
                     }
                 }
 
-                rememberTextInputDriver("input_param_description", description) { description = it }
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
@@ -359,7 +350,7 @@ fun ParameterEditDialog(
                     placeholder = { Text("What is this parameter for?") },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testable("input_param_description", description)
+                        .testable("input_param_description")
                 )
 
                 Row(
@@ -368,12 +359,11 @@ fun ParameterEditDialog(
                     Checkbox(
                         checked = required,
                         onCheckedChange = { required = it },
-                        modifier = Modifier.testableWithHandler("checkbox_param_required") { required = !required }
+                        modifier = Modifier.testable("checkbox_param_required")
                     )
                     Text("Required")
                 }
 
-                rememberTextInputDriver("input_param_default", default) { default = it }
                 OutlinedTextField(
                     value = default,
                     onValueChange = { default = it },
@@ -381,26 +371,25 @@ fun ParameterEditDialog(
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testable("input_param_default", default)
+                        .testable("input_param_default")
                 )
             }
         },
         confirmButton = {
-            val save = {
-                onSave(
-                    ToolParameter(
-                        name = name,
-                        type = type,
-                        description = description,
-                        required = required,
-                        default = default.ifBlank { null }
-                    )
-                )
-            }
             Button(
-                onClick = save,
+                onClick = {
+                    onSave(
+                        ToolParameter(
+                            name = name,
+                            type = type,
+                            description = description,
+                            required = required,
+                            default = default.ifBlank { null }
+                        )
+                    )
+                },
                 enabled = name.isNotBlank(),
-                modifier = Modifier.testableWithHandler("btn_save_param", enabled = name.isNotBlank()) { save() }
+                modifier = Modifier.testable("btn_save_param")
             ) {
                 Text("Save")
             }
@@ -408,7 +397,7 @@ fun ParameterEditDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.testableWithHandler("btn_cancel_param") { onDismiss() }
+                modifier = Modifier.testable("btn_cancel_param")
             ) {
                 Text("Cancel")
             }
@@ -442,7 +431,6 @@ fun EnvVarEditDialog(
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                rememberTextInputDriver("input_env_name", name) { name = it.uppercase().replace(" ", "_").replace("-", "_") }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.uppercase().replace(" ", "_").replace("-", "_") },
@@ -451,11 +439,10 @@ fun EnvVarEditDialog(
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testable("input_env_name", name),
+                        .testable("input_env_name"),
                     supportingText = { Text("UPPER_SNAKE_CASE") }
                 )
 
-                rememberTextInputDriver("input_env_description", description) { description = it }
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
@@ -463,7 +450,7 @@ fun EnvVarEditDialog(
                     placeholder = { Text("What is this variable used for?") },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testable("input_env_description", description)
+                        .testable("input_env_description")
                 )
 
                 Row(
@@ -472,12 +459,11 @@ fun EnvVarEditDialog(
                     Checkbox(
                         checked = required,
                         onCheckedChange = { required = it },
-                        modifier = Modifier.testableWithHandler("checkbox_env_required") { required = !required }
+                        modifier = Modifier.testable("checkbox_env_required")
                     )
                     Text("Required")
                 }
 
-                rememberTextInputDriver("input_env_default", defaultValue) { defaultValue = it }
                 OutlinedTextField(
                     value = defaultValue,
                     onValueChange = { defaultValue = it },
@@ -485,25 +471,24 @@ fun EnvVarEditDialog(
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testable("input_env_default", defaultValue)
+                        .testable("input_env_default")
                 )
             }
         },
         confirmButton = {
-            val save = {
-                onSave(
-                    EnvVarRequirement(
-                        name = name,
-                        description = description,
-                        required = required,
-                        defaultValue = defaultValue.ifBlank { null }
-                    )
-                )
-            }
             Button(
-                onClick = save,
+                onClick = {
+                    onSave(
+                        EnvVarRequirement(
+                            name = name,
+                            description = description,
+                            required = required,
+                            defaultValue = defaultValue.ifBlank { null }
+                        )
+                    )
+                },
                 enabled = name.isNotBlank(),
-                modifier = Modifier.testableWithHandler("btn_save_env", enabled = name.isNotBlank()) { save() }
+                modifier = Modifier.testable("btn_save_env")
             ) {
                 Text("Save")
             }
@@ -511,7 +496,7 @@ fun EnvVarEditDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.testableWithHandler("btn_cancel_env") { onDismiss() }
+                modifier = Modifier.testable("btn_cancel_env")
             ) {
                 Text("Cancel")
             }
@@ -536,7 +521,6 @@ fun AddTagDialog(
         modifier = modifier.testable("dialog_add_tag"),
         title = { Text("Add Tag") },
         text = {
-            rememberTextInputDriver("input_tag", tag) { tag = it.lowercase().trim() }
             OutlinedTextField(
                 value = tag,
                 onValueChange = { tag = it.lowercase().trim() },
@@ -545,14 +529,14 @@ fun AddTagDialog(
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testable("input_tag", tag)
+                    .testable("input_tag")
             )
         },
         confirmButton = {
             Button(
                 onClick = { onAdd(tag) },
                 enabled = tag.isNotBlank() && tag !in currentTags,
-                modifier = Modifier.testableWithHandler("btn_add_tag", enabled = tag.isNotBlank() && tag !in currentTags) { onAdd(tag) }
+                modifier = Modifier.testable("btn_add_tag")
             ) {
                 Text("Add")
             }
@@ -560,7 +544,7 @@ fun AddTagDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.testableWithHandler("btn_cancel_tag") { onDismiss() }
+                modifier = Modifier.testable("btn_cancel_tag")
             ) {
                 Text("Cancel")
             }
@@ -599,7 +583,7 @@ fun ConfirmDeleteDialog(
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.error
                 ),
-                modifier = Modifier.testableWithHandler("btn_confirm_delete") { onConfirm() }
+                modifier = Modifier.testable("btn_confirm_delete")
             ) {
                 Text("Delete")
             }
@@ -607,7 +591,7 @@ fun ConfirmDeleteDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.testableWithHandler("btn_cancel_delete") { onDismiss() }
+                modifier = Modifier.testable("btn_cancel_delete")
             ) {
                 Text("Cancel")
             }

@@ -48,7 +48,7 @@ fields:
     use: display-only
     type: "enum[client,proxy,server]"
     example: "PROXY"
-    renders: "Current — PROXY. The row is ABSENT until a read answers with a mode this client knows; a device without an AI assistant shows 'This device runs without an AI assistant, and the mode is the AI assistant's to report.' instead"
+    renders: "Current — PROXY. The row is ABSENT until a read answers; a node without an agent shows 'This node runs without an agent, and the mode is the agent's to report' instead"
     tag: row_netops_mode
   - ceg: x_private:server_eligible
     use: display-only
@@ -60,13 +60,13 @@ fields:
     use: display-only
     type: int
     example: 214748364800
-    renders: "Available — 200.0 GB, or an em dash when the answer carried no such number"
+    renders: "Available — 200.0 GB"
     tag: row_netops_disk_available
   - ceg: x_private:server_minimum_disk_bytes
     use: display-only
     type: int
     example: 107374182400
-    renders: "SERVER minimum — 100.0 GB, or an em dash as above"
+    renders: "SERVER minimum — 100.0 GB"
     tag: row_netops_disk_minimum
   - ceg: x_private:data_dir
     use: display-only
@@ -109,8 +109,8 @@ and `input_reader_reason`.
 populated: {tag: screen_network_ops}
 empty:     {tag: chip_reader_standing, renders: "not a whole-card state: the identity card always draws. The reader card's 'No judgements held here' chip is a read that returned nothing, and is drawn as such"}
 loading:   {tag: progress_netops_mode, renders: "the mode card carries a progress affordance and NO mode row until the read answers"}
-error:     {tag: netops_error, renders: "'Could not read' in the mode card when the agent-mode read failed; netops_identity_error under the signer key row, federation_id_card_error in the Federation ID block; each says to leave this page and open it again (network_ops.read_failed), because it has no Refresh. And banner_reader_unreachable / banner_reader_refused / banner_reader_unreadable under the reader card. Distinct from the loading affordance and from a read mode"}
-not_on_this_node: {tag: netops_not_on_this_node, renders: "'This device runs without an AI assistant, and the mode is the AI assistant's to report.' in the mode card when there is no AI assistant to ask, and federation_id_card_not_on_this_node in the Federation ID block; netops_identity_not_on_this_node under the signer key row on a node too old to serve the route. On a 0.6 node the reader card's three routes are not mounted (§2.2): the card draws this state there, and today draws a refusal (gap `reader-not-on-this-node-drawn-as-refusal`)"}
+error:     {tag: netops_error, renders: "'Could not read' in the mode card when the agent-mode read failed; netops_identity_error under the signer key row, and banner_reader_unreachable / banner_reader_refused / banner_reader_unreadable under the reader card. Distinct from the loading affordance and from a read mode"}
+not_on_this_node: {tag: netops_not_on_this_node, renders: "'This node runs without an agent, and the mode is the agent's to report' in the mode card when there is no agent to ask; netops_identity_not_on_this_node under the signer key row on a node too old to serve the route. On a 0.6 node the reader card's three routes are not mounted (§2.2): the card draws this state there, and today draws a refusal (gap `reader-not-on-this-node-drawn-as-refusal`)"}
 ```
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
@@ -144,27 +144,25 @@ for.
   only before the first ask, so it is one press and not a refresh.
 * **The signer key row is always drawn.** Its value is the key the node named,
   or the not-read glyph (`NOT_READ`, an em dash), never a default. So the row is
-  not bound to the read in the model; the block beneath it is: the failure
-  (`ReadFailureBlock`, `tagPrefix = "netops_identity"`) when the read failed or
-  the route is absent, and `state_network_ops_identity__unknown` when the node answered that
-  it cannot name its key ("This device can't read its own key yet.").
-* **The mode row is bound.** `modeRead` is null until a read answers, null
-  again as soon as the next one is asked and when one fails, so the row, the
-  SERVER-eligible row and the disk card
-  are present only beside an answer (`NetworkOpsModeReadTest`). An answer that
-  names no mode, or one this client does not know, is no reading of the mode:
-  it is a failed read, never a default. `getAgentMode`
+  not bound to the read in the model; the failure block beneath it is
+  (`ReadFailureBlock`, `tagPrefix = "netops_identity"`), and it is drawn only
+  when the read failed or the route is absent.
+* **The mode row is bound.** `modeRead` is null until a read answers and null
+  again when one fails, so the row, the SERVER-eligible row and the disk card
+  are present only beside an answer (`NetworkOpsModeReadTest`). `getAgentMode`
   throws on every non-2xx. `ReadFailure.of` separates a 404 (`not_mounted`: this
   node runs without an agent, or an older node lacks the route) from everything
   else, so a 401 or a 5xx, which are answers, are drawn under `error` and the
   model keeps them in `failed`. The model has no separate `refused` state for
   these two reads; it is not claimed that the code needs one.
-* **The Federation ID is a block of its own**, the one CSD-032 has
-  (`FederationIdBlock`, `ui/components/FederationIdCard.kt`): loading while the
-  read is out, the card with the AI assistant's keys beside an answer,
-  "Identity initializing…" for its 503 alone, its refusal, a read that failed,
-  and `not_on_this_node` on a device without one (`RouteNotOnThisHost` before
-  any request, or a bare 404). What is inside the card (the key rows, a
+* **The Federation ID card is one CardShell here, and the card requires it
+  only beside an answer.** Today `NetworkOpsScreen` draws `FederationIdCard`
+  unconditionally, and with no aggregate it says "Identity initializing…": on a
+  node-only host (`RouteNotOnThisHost` before any request), before the ask,
+  while pending, on a 503 and on a failure, which also keeps the previous
+  aggregate (gap `federation-id-drawn-initializing`). CSD-032's screens do it
+  right (`NetworkIdentityScreen`: `ReadFailureBlock(NotOnThisNode(),
+  tagPrefix = "federation_id_card")`). What is inside the card (the key rows, a
   copy button, the chips) is not followed.
 * **Tier R is a read and one write.** The fold read is the owner's press
   (`btn_reader_fold`) over the subject key they typed. Honour and Decline open
@@ -214,20 +212,17 @@ reads:
   # GET {node}/v1/federation/identity (src/federation_surface.rs:112 on 0.6, :932 on 0.5.2xx; getFederationIdentity).
   #   named:       a 2xx with a string signer_key_id.
   #   unnamed:     a 2xx whose signer_key_id is null. Only a 0.6 node says it: its identity() answers Null when
-  #                the key is unreadable and no mesh runtime is up.
+  #                the key is unreadable and no mesh runtime is up. The client's decode refuses it (gap).
   #   not_mounted: an id-less 404 (a node older than 0.5.115). A 0.5.x or 0.6 node serves the route.
   # failed: every other non-2xx and every transport failure (ReadFailure.Failed).
   identity:
-    via: {verb: GET, path: /v1/federation/identity}
     of: []
     carries:
       kind: {type: enum, values: [named, unnamed, not_mounted]}
   # GET {agent}/v1/system/agent-mode (CIRISAgent routes/system/agent_mode.py:78; getAgentMode at $baseUrl).
-  #   read:        a 2xx that names a mode this client knows. The agent's AgentModeStatus has all five members
-  #                required; a 2xx without a known mode is a read that failed.
+  #   read:        a 2xx. The agent's AgentModeStatus has all five members required.
   #   not_mounted: an id-less 404: $baseUrl is a node, which has no such route (a node without an agent).
   agent_mode:
-    via: {verb: GET, path: /v1/system/agent-mode}
     of: []
     carries:
       kind: {type: enum, values: [read, not_mounted]}
@@ -237,19 +232,14 @@ reads:
       # CIRISAgent agent_mode.py `AgentModeStatus`: every member is required, so a read carries both numbers.
       - "agent_mode.kind = read or not agent_mode.disk"
       - "agent_mode.kind != read or agent_mode.disk"
-  # GET {agent}/v1/system/peers/federation-identity (CIRISAgent peers.py:195). The answers are CSD-032's, where each is
-  # cited: held (the keys), initializing (the 503 while persist is not initialised), refused (the owner's stop, 423),
-  # declined (401), limited (429), and not_here (a bare 404, or no request at all where the probed mode is a node).
+  # GET {agent}/v1/system/peers/federation-identity (CIRISAgent peers.py:195). A 503 (persist not initialised)
+  # is null; every failure is swallowed, so there is nothing to carry.
   aggregate:
-    via: {verb: GET, path: /v1/system/peers/federation-identity}
     of: []
-    carries:
-      kind: {type: enum, values: [held, initializing, refused, declined, limited, not_here], keyed_on: kind, served_by: agent}
   # GET {node}/v1/admin/self, read once for `owner_delegations` (CIRISServer#676). A refused or unreachable
   # read is OwnerAuthority.NotSupplied, so the model keeps the authority an answer carries and treats every
   # other outcome as one that supplies none (`typed`).
   delegations:
-    via: {verb: GET, path: /v1/admin/self}
     of: []
     carries:
       authority: {type: enum, values: [one, several, none_held, unreadable, not_supplied]}
@@ -260,7 +250,6 @@ reads:
   #   not_mounted: an id-less 404: every 0.6 node (§2.2).
   # failed: nothing readable arrived (ReaderFoldOutcome.Unreachable).
   fold:
-    via: {verb: POST, path: /v1/admin/reader/fold}
     of: [subject]
     carries:
       kind:     {type: enum, values: [read, unreadable, refused, not_mounted]}
@@ -292,7 +281,6 @@ defs:
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkOpsScreen.kt
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
-  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/FederationIdCard.kt
 instances:
   - {id: page, primitive: CardShell, was: screen_network_ops}
   - id: identity
@@ -310,20 +298,7 @@ instances:
   - {id: mode_card, primitive: CardShell, was: card_netops_mode}
   - {id: disk_card, primitive: CardShell, present: mode_read, was: card_netops_disk}
   - {id: signer_key, primitive: FieldRow, was: row_netops_signer_key}
-  - id: federation_id
-    primitive: StateBlock
-    of: aggregate
-    states:
-      idle:             "aggregate = idle"
-      loading:          "aggregate = pending"
-      error:            "aggregate = failed"
-      refused:          "aggregate = ok and aggregate.kind in [refused, declined, limited]"
-      unknown:          "aggregate = ok and aggregate.kind = initializing"
-      not_on_this_node: "aggregate = ok and aggregate.kind = not_here"
-      populated:        "aggregate = ok and aggregate.kind = held"
-    was: {error: federation_id_card_error, not_on_this_node: federation_id_card_not_on_this_node}
-  # The card itself: the keys, or "Identity initializing…" for the 503.
-  - {id: federation_id_card, primitive: CardShell, of: aggregate, present: "aggregate = ok and aggregate.kind in [held, initializing]", was: federation_id_card}
+  - {id: federation_id, primitive: CardShell, of: aggregate, present: "aggregate = ok"}
   - id: mode
     primitive: StateBlock
     of: agent_mode
@@ -333,13 +308,13 @@ instances:
       error:            "agent_mode = failed"
       not_on_this_node: "agent_mode = ok and agent_mode.kind = not_mounted"
       populated:        mode_read
-    was: {loading: progress_netops_mode, error: netops_error, not_on_this_node: netops_not_on_this_node, populated: row_netops_mode}
+    was: {loading: progress_netops_mode, error: netops_error, not_on_this_node: netops_not_on_this_node}
   - {id: mode_value, primitive: FieldRow, of: agent_mode, present: mode_read, was: row_netops_mode}
   - {id: server_eligible, primitive: FieldRow, of: agent_mode, present: mode_read, was: row_netops_server_eligible}
   - {id: disk_available, primitive: Metric, of: agent_mode, shown: mode_read, sent: agent_mode.disk, was: row_netops_disk_available}
   - {id: disk_minimum, primitive: Metric, of: agent_mode, shown: mode_read, sent: agent_mode.disk, was: row_netops_disk_minimum}
   - {id: data_dir, primitive: FieldRow, of: agent_mode, present: mode_read, was: row_netops_data_dir}
-  - {id: reader, primitive: CardShell, was: card_reader_policy}
+  - {id: reader, primitive: CardShell}
   - {id: subject, primitive: Field, var: subject, present: "deciding = none", on_change: [{drop: [fold]}], was: input_reader_subject}
   - id: fold
     primitive: StateBlock
@@ -353,20 +328,19 @@ instances:
       unknown:          "fold = ok and fold.kind = unreadable"
       empty:            "folded and fold.standing = none_held"
       populated:        "folded and fold.standing != none_held"
-    was: {error: banner_reader_unreachable, refused: banner_reader_refused, unknown: banner_reader_unreadable}
   - {id: fold_read_reason, primitive: FieldRow, present: "subject = blank"}
   - {id: standing, primitive: Chip, of: fold, present: folded, was: chip_reader_standing}
-  - {id: held, primitive: FieldRow, of: fold, present: folded, was: row_reader_held}
-  - {id: subscription, primitive: FieldRow, of: fold, present: folded, was: row_reader_subscription}
-  - {id: judgement, primitive: ItemRow, of: fold, per: judgement, present: "folded and fold.any", was: "row_reader_judgement_$id"}
-  - {id: judgement_decision, primitive: Chip, of: fold, per: judgement, present: "folded and fold.any", was: "chip_reader_decision_$id"}
-  - {id: comparison, primitive: CardShell, of: fold, present: folded, was: card_reader_fold_comparison}
-  - {id: decision_result, primitive: FieldRow, present: "decision_result != none", was: [banner_reader_decision_recorded, banner_reader_decision_refused, banner_reader_decision_unreachable], was_why: "each outcome of the decision is a banner of its own"}
-  - {id: delegation_named, primitive: FieldRow, of: delegations, present: "deciding != none and delegations = ok and delegations.authority = one", was: row_reader_owner_delegation}
-  - {id: delegation_pick, primitive: Choice, var: picked, present: "deciding != none and delegations = ok and delegations.authority = several", was: "opt_reader_owner_delegation_$i"}
-  - {id: no_delegation, primitive: FieldRow, of: delegations, present: "deciding != none and delegations = ok and delegations.authority = none_held", was: text_reader_no_owner_delegation}
-  - {id: delegation_fallback, primitive: FieldRow, present: "deciding != none and typed", was: text_reader_delegation_fallback}
-  - {id: delegation_id, primitive: Field, var: typed_delegation, present: "deciding != none and typed", was: input_reader_delegation_id}
+  - {id: held, primitive: FieldRow, of: fold, present: folded}
+  - {id: subscription, primitive: FieldRow, of: fold, present: folded}
+  - {id: judgement, primitive: ItemRow, of: fold, per: judgement, present: "folded and fold.any"}
+  - {id: judgement_decision, primitive: Chip, of: fold, per: judgement, present: "folded and fold.any"}
+  - {id: comparison, primitive: CardShell, of: fold, present: folded}
+  - {id: decision_result, primitive: FieldRow, present: "decision_result != none"}
+  - {id: delegation_named, primitive: FieldRow, of: delegations, present: "deciding != none and delegations = ok and delegations.authority = one"}
+  - {id: delegation_pick, primitive: Choice, var: picked, present: "deciding != none and delegations = ok and delegations.authority = several"}
+  - {id: no_delegation, primitive: FieldRow, of: delegations, present: "deciding != none and delegations = ok and delegations.authority = none_held"}
+  - {id: delegation_fallback, primitive: FieldRow, present: "deciding != none and typed"}
+  - {id: delegation_id, primitive: Field, var: typed_delegation, present: "deciding != none and typed"}
   - {id: reason, primitive: Field, var: reason, present: "deciding != none", was: input_reader_reason}
 ```
 
@@ -386,9 +360,9 @@ acts:
     effect: [{ask: fold}]
     was: btn_reader_fold
   - {id: honour, per: judgement, present: "folded and fold.any and deciding = none",
-     effect: [{set: {deciding: honour}}], was: "btn_reader_honour_$id"}
+     effect: [{set: {deciding: honour}}]}
   - {id: decline, per: judgement, present: "folded and fold.any and deciding = none",
-     effect: [{set: {deciding: decline}}], was: "btn_reader_decline_$id"}
+     effect: [{set: {deciding: decline}}]}
   - id: decide_record
     present: "deciding != none"
     enabled: ready
@@ -403,15 +377,16 @@ acts:
   - {id: decide_cancel, present: "deciding != none", effect: [{set: {deciding: none}}], was: btn_reader_cancel}
 ```
 
-**Old tags.** Each is under `was:` above.
+**Old tags.** The tags the scan can read are under `was:` above. The rest are
+built by a helper from an argument or a `testTag =` named argument, or by
+interpolation, which the scan does not read, so they cannot be listed there.
 Nothing is renamed with this card; the flow and CIRISAgent's five-platform gate
 drive the old names.
 
 | today | derived |
 |---|---|
 | `row_netops_signer_key` | `txt_network_ops_signer_key` |
-| `netops_identity_error` / `netops_identity_not_on_this_node` (from `ReadFailureBlock`) | `state_network_ops_identity`, value `error` / `not_on_this_node`; `unknown` is drawn under its derived name, `state_network_ops_identity__unknown` |
-| `federation_id_card_error` / `federation_id_card_not_on_this_node` (from `ReadFailureBlock`) | `state_network_ops_federation_id`, value `error` / `not_on_this_node` |
+| `netops_identity_error` / `netops_identity_not_on_this_node` (from `ReadFailureBlock`) | `state_network_ops_identity`, value `error` / `not_on_this_node` |
 | `row_netops_mode` | `txt_network_ops_mode_value` |
 | `netops_error` / `netops_not_on_this_node` | `state_network_ops_mode`, value `error` / `not_on_this_node` |
 | `row_netops_server_eligible` | `txt_network_ops_server_eligible` |
@@ -426,8 +401,7 @@ drive the old names.
 | `card_reader_fold_comparison` | `card_network_ops_comparison` |
 | `banner_reader_decision_recorded` / `_refused` / `_unreachable` | `txt_network_ops_decision_result` (value `recorded` / `refused` / `failed`) |
 | `row_reader_owner_delegation`, `opt_reader_owner_delegation_{i}`, `text_reader_no_owner_delegation`, `text_reader_delegation_fallback`, `input_reader_delegation_id` | `txt_network_ops_delegation_named`, `opt_network_ops_delegation_pick`, `txt_network_ops_no_delegation`, `txt_network_ops_delegation_fallback`, `input_network_ops_delegation_id` |
-| `card_netops_identity`, `card_netops_mode`, `card_netops_disk`, `federation_id_card` | `card_network_ops_identity_card`, `card_network_ops_mode_card`, `card_network_ops_disk_card`, `card_network_ops_federation_id_card` |
-| `section_reader_ops` | a wrapper tag, not an instance |
+| `section_reader_ops`, `card_netops_identity`, `card_netops_mode`, `card_netops_disk`, `federation_id_card` | shell, wrapper and layout tags, not instances |
 
 ### 2.2 On a 0.6 node (edition 2)
 
@@ -442,8 +416,8 @@ Measured against the 0.6 server source at `eb88049b` and the agent's 0.6 branch
   row: on 0.6 every answer adds `server_version` (a stranger still gets no
   counts, as on 0.5); and `signer_key_id` can be **null** on 0.6 (the key is unreadable and
   no mesh runtime is up), where the 0.5 node always sends a string. A null is
-  an answer, and the screen draws it as one (`state_network_ops_identity__unknown`), as it
-  does an answer without the counts. The key id on a 0.6 node has the form
+  an answer, and the client's decode refuses it today (gap
+  `null-signer-key-drawn-as-failed-read`). The key id on a 0.6 node has the form
   `urn:…ckt:sha-256:<b64url43>`; the row prints it whole.
 * **Not a node route.** `GET /v1/system/agent-mode` and `GET
   /v1/system/peers/federation-identity` are the agent's, at
@@ -483,34 +457,74 @@ Measured against the 0.6 server source at `eb88049b` and the agent's 0.6 branch
 - id: reader-not-on-this-node-drawn-as-refusal
   card: 'an id-less 404 is the route not mounted (every 0.6 node): the reader card draws not_on_this_node (ReadFailureBlock), never a refusal and never an empty fold'
   code: 'readerFold folds every non-2xx without a standing into ReaderFoldOutcome.Refused, so a 404 draws banner_reader_refused ("This device refused this read") with the status'
-  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_until: 'ReaderFoldOutcome\.NotMounted'
   blocked_on: 'a 0.6 node mounts no /v1/admin/*'
 - id: subject-edit-keeps-fold
   card: 'an answer is about its question (L11): editing the subject drops the fold read for the old subject, and with it the standing, the judgements and their Honour and Decline'
   code: 'the subject field only stores the text; the fold read for the previous subject stays drawn under the new one'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
   open_while: 'onValueChange = \{ subject = it \}'
 - id: fold-reread-keeps-old-answer
   card: 'a re-read drops the old answer first (CSD/5 L3): no fold is drawn while the next one is pending'
   code: 'reloadFold sets loading and keeps the previous outcome on screen until the new one arrives, so a fold taken before a decision is drawn after it'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
   open_while: 'loading = true\n\s*outcome = apiClient\.readerFold'
 - id: decision-failed-no-reread
   card: 'when no answer came for a decision, the fold is read again (on_fail asks fold), so the screen shows whether it was recorded, not only that it is not known'
   code: 'the decision handler re-reads the fold only after a Recorded answer; after an unreachable one it draws "It is not known whether the decision was recorded" and leaves the old fold until the owner presses Read'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
   open_while: 'if \(result is ReaderDecisionOutcome\.Recorded\) reloadFold'
+- id: mode-progress-drawn-at-idle
+  card: 'before the mode is asked for, the card is in its own idle state; the progress affordance is drawn only while a read is pending (CSD/5 L3)'
+  code: 'progress_netops_mode is drawn whenever there is no answer and no failure, with the value "waiting" before the ask and "loading" during it'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkOpsScreen.kt
+  open_while: 'else -> LinearProgressIndicator\('
+- id: mode-reread-keeps-answer
+  card: 'asking for the mode again drops the old answer first: no mode, SERVER-eligibility or disk number is drawn while the read is pending (CSD/5 L3, L11)'
+  code: 'NetworkViewModel is shared by the hub and Settings; loadAgentMode keeps the previous status, mode and failure until the new answer arrives, so a second visit draws the first reading under a read in flight'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NetworkViewModel.kt
+  open_until: '^\s*beginModeRead\(\)'
+- id: identity-reread-keeps-answer
+  card: 'asking for the identity again drops the old answer first: no signer key and no failure block stand while the read is pending (CSD/5 L3)'
+  code: 'loadFederationIdentity keeps the previous address and failure until the new answer arrives'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NetworkViewModel.kt
+  open_until: '^\s*beginIdentityRead\(\)'
+- id: unrecognised-mode-drawn-as-proxy
+  card: 'an answer whose mode is absent or not one of client, proxy, server is not a reading of the mode: the mode row is absent and the read is a failure (CC 3.1.9: never inferred)'
+  code: 'parseAgentModeStatus maps a missing or unknown mode to PROXY (AgentMode.fromWire), so the row prints PROXY as though the agent had said it'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'mode = AgentMode\.fromWire\(modeStr\)'
+- id: absent-disk-numbers-drawn-as-zero
+  card: 'a disk number is drawn only when the answer carried it (CSD/5 L4)'
+  code: 'parseAgentModeStatus reads a missing available_disk_bytes as 0 and draws "0 B"'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'data\["available_disk_bytes"\]\?\.jsonPrimitive\?\.longOrNull \?: 0L'
+- id: null-signer-key-drawn-as-failed-read
+  card: 'a 0.6 node that answers with signer_key_id null has answered that it cannot name its own key'
+  code: 'FederationIdentity.signerKeyId is a non-null String and so are the two peer counts, so a null key, and a stranger''s answer that omits the counts, fail to decode and draw netops_identity_error ("Couldn''t read this")'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/FederationIdentity.kt
+  open_while: 'val signerKeyId: String,'
+- id: identity-unknown-not-drawn
+  card: 'a null signer key draws the identity state unknown: the row keeps the not-read glyph and a block says the node answered but could not name its key (tag netops_identity_unknown)'
+  code: 'no block of that name exists; once the decode accepts null the row would draw only the glyph, with nothing saying why'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkOpsScreen.kt
+  open_until: 'netops_identity_unknown'
+- id: federation-id-drawn-initializing
+  card: 'the Federation ID card is drawn only beside an answer; on a host with no agent the page draws not_on_this_node (as CSD-032), never "initializing"'
+  code: 'NetworkOpsScreen draws FederationIdCard unconditionally, so a node-only host, a pending read and a failed read all draw "Identity initializing…", and a failed re-read keeps the old aggregate'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkOpsScreen.kt
+  open_while: '^\s*FederationIdCard\(federationId = federationId\)$'
 - id: identity-not-on-this-node-says-no-agent
   card: 'the identity route''s not_on_this_node says the node is too old to name its own key (needs ciris-server 0.5.115 or newer), never that it runs without an agent'
   code: 'ReadFailureBlock for netops_identity passes no notOnThisNode text, so mobile.state_not_on_this_node is drawn: "It belongs to an agent, and this node runs without one."'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkOpsScreen.kt
-  open_while: 'tagPrefix = "netops_identity", refusedTag = null, inline = true\)'
+  open_while: 'tagPrefix = "netops_identity", inline = true\)'
+- id: labels-hard-coded-english
+  card: 'every label on the card is a bundle key, as in the 29 locales'
+  code: 'NetworkOpsScreen draws "Federation identity", "Signer key", "Agent mode", "Current", "SERVER-eligible", "yes", "no", "Disk budget", "Available", "SERVER minimum", "Data directory" and "CIRISEdge · this node" as English literals'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkOpsScreen.kt
+  open_while: '"(Federation identity|Signer key|Agent mode|Current|SERVER-eligible|Disk budget|Available|SERVER minimum|Data directory|CIRISEdge · this node)"'
 ```
 
 ## 3. Contracts (who)
@@ -523,9 +537,9 @@ is nothing to pick.
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| signer key | `GET /v1/federation/identity` → `{data: {signer_key_id, crate_version, capabilities, [operator only: peer_count_total, peer_count_canonical, peer_counts_standing]}}`; no refusal ids (a stranger gets the same 200 without the counts) | CIRISServer | live on 0.5 (`src/federation_surface.rs`) and on 0.6 (`:112`, `get_identity` :117) — `getFederationIdentity` (node URL) from `NetworkViewModel.loadFederationIdentity`, which records `identityFailure`. **0.6 differs in one member:** `signer_key_id` may be null (key unreadable, no mesh runtime), and the body adds `server_version`. A null is drawn as the node's own answer (`state_network_ops_identity__unknown`) |
+| signer key | `GET /v1/federation/identity` → `{data: {signer_key_id, crate_version, capabilities, [operator only: peer_count_total, peer_count_canonical, peer_counts_standing]}}`; no refusal ids (a stranger gets the same 200 without the counts) | CIRISServer | live on 0.5 (`src/federation_surface.rs`) and on 0.6 (`:112`, `get_identity` :117) — `getFederationIdentity` (node URL) from `NetworkViewModel.loadFederationIdentity`, which records `identityFailure`. **0.6 differs in one member:** `signer_key_id` may be null (key unreadable, no mesh runtime), and the body adds `server_version`. A null is drawn as a failed read today (gap `null-signer-key-drawn-as-failed-read`) |
 | agent mode, SERVER-eligibility, disk budget, data dir | `GET /v1/system/agent-mode` → `{data: {mode: client\|proxy\|server, available_disk_bytes, server_minimum_disk_bytes, server_eligible, data_dir}}` | **CIRISAgent**, not the node | **wrong-host for a node** — no such route in CIRISServer `src/*.rs` on 0.5 or 0.6; live on CIRISAgent `routes/system/agent_mode.py:78`, and in its unreleased 0.6 source with the same shape (§2.2, including the open question on reaching it). `getAgentMode` (`$baseUrl`) from `NetworkViewModel.loadAgentMode`, which records `modeRead` / `modeFailure`; on a bare node it is an id-less 404 and the card says the mode is the agent's to report |
-| the persist identity aggregate (the Federation ID card) | `GET /v1/system/peers/federation-identity` (503 while persist's identity is not initialised) | CIRISAgent `routes/system/peers.py:195` | live on the agent only, on 0.5 and in agent source for 0.6 (unreleased; §2.2) — `getFederationIdentityAggregate` raises `RouteNotOnThisHost` in `ClientMode.NODE`. There the Federation ID block is `not_on_this_node`, never "initializing" |
+| the persist identity aggregate (the Federation ID card) | `GET /v1/system/peers/federation-identity` (503 while persist's identity is not initialised) | CIRISAgent `routes/system/peers.py:195` | live on the agent only, on 0.5 and in agent source for 0.6 (unreleased; §2.2) — `getFederationIdentityAggregate` raises `RouteNotOnThisHost` in `ClientMode.NODE`. The card requires the Federation ID card absent, or `not_on_this_node`, rather than "initializing"; today it draws "Identity initializing…" (gap `federation-id-drawn-initializing`) |
 | this node's reader fold (tier R) | `POST /v1/admin/reader/fold` `{subject_key_id}` → `{standing, message, subscription, counts, judgements[], reader_fold, node_fold, diverges, advisory}`; 503 with `standing: unreadable` and `refusal: reader_state_unreadable`; 400 `subject_absent`, `bad_request`; the gate's 401/403 | CIRISServer `src/admin_ops.rs:4312` | live on 0.5 — `readerFold` from `SelfReaderOpsSection.kt` `reloadFold()` · **0.6: pending (CIRISServer)** (not mounted; §2.2). Writes nothing |
 | honour / decline another party's judgement | `POST /v1/admin/reader/honour` · `POST /v1/admin/reader/decline` | `src/admin_ops.rs:4316` · `:4320` | live on 0.5 — `readerHonour` / `readerDecline`. Body `ReaderCommit {judgement_id, delegation_id, reason}`, resolved by `resolve_owner_authority`: the owner's own `infra:serve` delegation. Answers 200 `{op, outcome: honoured\|declined, refused, event_id, standing}` for both; refuses `attribution_absent` (400, `admin.refusal.reason_absent`), `judgement_unresolved` (404), `not_a_judgement` (400), `judgement_subjectless` (400), `store_unavailable` (503), and the delegation gate's. Writes one local `HardCaseEvent` (§2.1) · **0.6: pending (CIRISServer)** (not mounted; §2.2) |
 | the delegation a reader act is taken under | `GET /v1/admin/self` → `owner_delegations` (CIRISServer#676, `src/admin_ops.rs:3348-3360`) | CIRISServer | live from 0.5.218 — read once by `ReaderPolicyCard`; typed fallback on an older node (CSD-045 §2 has the four-way rule) · **0.6: pending (CIRISServer)** (not mounted; §2.2): the read answers an id-less 404 and the dialog's field is typed |
@@ -582,9 +596,7 @@ which is exactly where a defaulted mode would show.
 no law broken. **Read from source, not observed on a node:** every `where:`
 clause, the 0.6 answers and the 404 of §2.2, and what honour and decline write.
 Observed: nothing on a node for this edition. `NetworkOpsModeReadTest` pins the
-mode row's reading-or-reason rule in the view model, and `NetworkOpsPageTest`
-draws the page against a stub device: each read out, answered, refused and
-failed, and the second visit.
+mode row's reading-or-reason rule in the view model.
 
 **Not tested here.** The reader acts' outcomes (they need a judgement another
 party issued about a subject this node holds); `btn_netops_open_hub`'s
@@ -592,7 +604,7 @@ destination (`layer-global-commons`, CSD-051).
 
 ## 6. Delta — card vs API vs CC
 
-* **Wrong host; it fails closed.** The card is labelled "CIRISEdge · this device"
+* **Wrong host; it fails closed.** The card is labelled "CIRISEdge · this node"
   and three of its four cards come from the **brain**. With the brain absent, a
   mode row printing the client's Kotlin default (`PROXY`) would present it as a
   fact about the node. `NetworkViewModel` keeps the selector's `mode` (the hub
@@ -629,8 +641,8 @@ destination (`layer-global-commons`, CSD-051).
   and R one step? This card takes one step on (c)'s reading and on the
   reversal by the opposite decision; the CSD-045 owner is told of the question.
 * **A signer key of null (0.6).** The node answered that it cannot name its own
-  key; the card calls that `unknown`, and the client says it (`state_network_ops_identity__unknown`).
-  Open (CIRISServer): is null a state
+  key; the card calls that `unknown`, and the client draws a failed read (gap
+  `null-signer-key-drawn-as-failed-read`). Open (CIRISServer): is null a state
   0.6.0 keeps, or a degraded answer to be retired?
 * **Two reads fold a refusal into `failed`.** `getAgentMode` and
   `getFederationIdentity` throw on every non-2xx, so a 401 or a 5xx draws

@@ -196,11 +196,7 @@ Two further states, each its own tag, because each is a different fact:
 * **`community_detail_not_found`** — one room answered `community.not_found`.
   The node gives that answer for a room that does not exist AND for one you are
   not in, on purpose (`communities.rs:238`, "hidden, not refused"), so the card
-  says both: dissolved, or you were removed. From server 0.6.10 a room you left
-  answers 404 `community.left` and one you were removed from 404
-  `community.removed` where the node holds the row that says so (CSD-103 §3.2
-  A2); these are refusals with their own sentences ("You left this room.", "You
-  were removed from this room."), drawn as `refused`.
+  says both: dissolved, or you were removed.
 
 **The acts and their confirms.** CC's cells decide which acts stand behind a
 sheet (§2.1). Founding (`group:roster` attest, confirmed at every scope) and
@@ -265,8 +261,7 @@ closed).
   at all, or a 5xx (the node failed part way, so the change may have been made),
   is `unknown_result`, which says it is not known whether the change was made,
   with the node's reason id under it when it sent one; a change that did apply
-  says `applied`, in the person's words for the act and never the wire's (gap
-  `done-line-names-the-wires-word`). A bare empty 404 on a write is not a refusal and not an
+  says `applied`. A bare empty 404 on a write is not a refusal and not an
   unknown: it says this node does not serve that act. A 409
   `community.quorum_pending` is a held change, drawn by the held card.
 
@@ -314,8 +309,7 @@ reads:
       - "rooms.kind = listed or not rooms.any"
   # GET /v1/communities/{id} for the room opened. 0.5 room_json(detail = true) :1351; 0.6 room_json :190.
   # not_found is community.not_found, which the node answers for a room that does not exist AND for one
-  # the caller is not in (0.5 communities.rs :238; 0.6 room_as_member :166). refused is any other id, from
-  # 0.6.10 also community.left and community.removed (404) for a room the caller was in. `mods` is how the code
+  # the caller is not in (0.5 communities.rs :238; 0.6 room_as_member :166). `mods` is how the code
   # reads the moderators (ModeratorsShown): unreadable = `moderators_readable: false` (0.5), not_sent = no
   # `moderators` member (0.5 only). On edition 2 `mods` is read from `duty_holders.moderate`: some for a
   # non-empty list, none when the map has no `moderate` entry; never not_sent (§3.1).
@@ -332,7 +326,7 @@ reads:
     where:
       - "detail.kind = loaded or detail.voices = unsent"
       - "detail.kind = loaded or detail.mods = not_sent"
-      - "detail.kind != loaded or detail.mods != not_sent or not edition.two"
+      - "detail.mods != not_sent or not edition.two"
   # GET /v1/self/invites answered: the node carries invitations (0.5.218 and every 0.6 node, CSD-106), so
   # a room is founded by its founder alone. A bare 404 is an older node, where the chips stay. Read by
   # InvitationsViewModel.support, not by this section.
@@ -491,7 +485,7 @@ instances:
       gone:             "detail = ok and detail.kind = not_found"
       not_on_this_node: "detail = ok and detail.kind = not_mounted"
       populated:        loaded
-    was: {loading: community_detail_loading, error: community_detail_error, refused: community_detail_error, gone: community_detail_not_found, not_on_this_node: community_detail_not_on_this_node, populated: txt_community_name}
+    was: {loading: community_detail_loading, error: community_detail_error, refused: community_detail_error, gone: community_detail_not_found, not_on_this_node: community_detail_not_on_this_node}
   - {id: detail_name, primitive: FieldRow, of: detail, present: loaded, was: txt_community_name}
   - {id: detail_rule, primitive: FieldRow, of: detail, present: "loaded and not edition_two", was: txt_community_protocol}
   # Edition 2: the node's own rule in words (the threshold is the kernel's and the client keeps none).
@@ -502,7 +496,7 @@ instances:
   - {id: affiliations_terms, primitive: FieldRow, present: "loaded and circle = affiliations", was: txt_affiliations_terms_unavailable}
   - {id: role_row, primitive: ItemRow, of: detail, per: member, present: loaded, was: "row_community_role_$key"}
   - {id: role_field, primitive: Field, var: role_text, present: role_for, was: input_community_role}
-  - {id: governed_pending, primitive: FieldRow, present: "loaded and edition_two", was: txt_community_governed_pending}
+  - {id: governed_pending, primitive: FieldRow, present: "loaded and edition_two"}
   - {id: moderators_unreadable, primitive: FieldRow, of: detail, present: "loaded and detail.mods = unreadable", was: txt_community_moderators_unreadable}
   - {id: moderators_not_sent, primitive: FieldRow, of: detail, present: "loaded and detail.mods = not_sent", was: txt_community_moderators_not_sent}
   - {id: moderators_none, primitive: FieldRow, of: detail, present: "loaded and detail.mods = none", was: txt_community_moderators_none}
@@ -557,8 +551,7 @@ acts:
     enabled: "found_name != blank"
     reason: community.name_empty
     effect: [{open: found_node_sheet}]
-    was: btn_community_create_submit
-  - {id: room_open, per: room, present: listed, effect: [{set: {opened: true}}, {ask: detail}, {ask: held}], was: "community_row_$id"}
+  - {id: room_open, per: room, present: listed, effect: [{set: {opened: true}}, {ask: detail}, {ask: held}]}
   - {id: detail_close, present: opened, effect: [{set: {opened: false}}, {drop: [detail, held]}], was: btn_community_detail_close}
   - {id: role_edit, per: member, present: governed, effect: [{set: {role_for: true}}], was: "btn_community_role_edit_$key"}
   - id: role_submit
@@ -617,7 +610,7 @@ acts:
 | the Kotlin today | derived (this model) |
 |---|---|
 | `section_communities` | `card_layer_global_communities_section` |
-| `communities_loading` / `_error` / `_not_on_this_node` / `_empty` / `_list` | `state_layer_global_communities_rooms`, value `loading` / `error` and `refused` / `not_on_this_node` / `empty` / `populated`; `idle` is said by the root alone (gap `communities-not-asked-drawn-as-loading`) |
+| `communities_loading` / `_error` / `_not_on_this_node` / `_empty` / `_list` | `state_layer_global_communities_rooms`, value `loading` / `error` and `refused` / `not_on_this_node` / `empty` / `populated`; `idle` has no tag today (gap `communities-not-asked-drawn-as-loading`) |
 | `community_row_<slug>` | `row_layer_global_communities_room.<room>` |
 | `btn_community_create_open`, `_create_cancel`, `_create_submit` | `btn_layer_global_communities_found_open`, `_found_cancel`, `_found_submit` |
 | `card_community_create`, `input_community_name`, `input_community_quorum_m` | `card_layer_global_communities_found`, `input_…_found_name`, `input_…_found_m` |
@@ -706,33 +699,28 @@ the right behaviour. When a gap closes, its entry is deleted in the same commit.
 - id: found-unconfirmed
   card: 'founding a community is a roster attest that CC confirms at every scope: Found it opens a sheet with three facts (which room, what changes, who signs) and the node is asked only from its confirm'
   code: 'Found it sends the founding from the button; there is no sheet'
-  issue: 'CIRISClient#719'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
   open_while: 'onClick = \{ onCreate\(name, foundMembers'
 - id: leave-confirmed
   card: 'leaving is the person''s own resignation and a way out (CC 4.5.13: membership:{stage} attest at stage resignation is confirm false): one step, no sheet'
   code: 'Leave opens a three-fact ConfirmSheet and sends from its confirm'
-  issue: 'CIRISClient#719'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
   open_while: 'onClick = \{ confirm = "leave" \}'
 - id: communities-not-asked-drawn-as-loading
   card: 'before the rooms are asked for, the list is in its own idle state; loading is only while a read is in flight (CSD/5 L3)'
   code: 'roomsOrState draws communities_loading for CommunityListRead.NotAsked as well as for Loading'
-  issue: 'CIRISClient#719'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
   open_while: 'CommunityListRead\.NotAsked, CommunityListRead\.Loading ->'
+- id: communities-failure-drawn-as-refusal
+  card: 'a refusal (the node answered no) and a failure (nothing readable arrived) are two states, refused and error'
+  code: 'classify folds a transport failure into CommunityReadFailure.Refused(null, message), so both draw the same block'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
+  open_while: 'else -> CommunityReadFailure\.Refused\(null'
 - id: refused-read-says-no-answer
   card: 'a read the node refused draws its reason id and no "did not answer" sentence; only a read nothing came back for says that'
   code: 'the refused block always carries community_read_failed_body ("The node was asked and did not answer")'
-  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
   open_while: 'body = s\("community_read_failed_body"\)'
-- id: done-line-names-the-wires-word
-  card: 'the line after a change names what was done in the person''s language (`applied`)'
-  code: 'only founding has a sentence of its own; every other act is put into "Done: {op}." as the wire''s word, so leaving reads "Done: leave." in all 29 languages'
-  issue: 'CIRISClient#719'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
-  open_while: 's\("community_applied", "op", op\)'
 ```
 
 ## 3. Contracts (who)
@@ -800,7 +788,7 @@ pins it.
 | value | route | 0.5 (`communities.rs`) | 0.6 (edition 2) |
 |---|---|---|---|
 | my rooms | `GET /v1/communities` | `list_communities` :1418 → `{communities: [room], total, resume}`; a room is `room_json` :1351 — `community_id, name, kind: pair\|room, tier, cohort_scope, consensus_protocol, founded_at, member_count, my_role, members: [{key_id, role, joined_at}] (member_json :1106), roles: {role: [key_id]}` | served, **different shape** (`list_communities` :280, `room_json` :190): the same `{communities, total, resume: null}`, and a room adds `private`, `my_key_id`, `duty_holders: {duty: [key_id]}`, `call`; `kind` is always `room` (a pair chat is a private room named `chat`), `tier` is always `community`, `consensus_protocol` is `majority`, `my_role` is `founder` or `member`, `joined_at` and `max_people` are null, `members[].key_id` of a private room are room keys, not people. **No `moderators`, `widenings` or `revocations`** |
-| one room | `GET /v1/communities/{id}` | `read_community` :1497 → `room_json(detail = true)`: adds `moderators: [key_id]`, `widenings`, `revocations`; `community.not_found` 404 for a non-member (:238) | served, same room as the list row (`read_community` :303); 404 `community.not_found` for a room that does not exist and for one the caller is not in (`room_as_member` :166); from 0.6.10 404 `community.left` or `community.removed` for one they were in, and from 0.6.7 409 `community.seating` with `Retry-After` while the room has not seated them yet (CSD-103 §3.2 A2) |
+| one room | `GET /v1/communities/{id}` | `read_community` :1497 → `room_json(detail = true)`: adds `moderators: [key_id]`, `widenings`, `revocations`; `community.not_found` 404 for a non-member (:238) | served, same room as the list row (`read_community` :303); 404 `community.not_found` for a room that does not exist and for one the caller is not in (`room_as_member` :166) |
 | found | `POST /v1/communities` `{name, members?, tier?, consensus_protocol?}` | `create_community` :1220 → 201 + `room_json`; `community.name_empty`, `.bad_tier`, `.bad_consensus_protocol` (a quorum's N must equal the founding roster, :1276), `.not_a_contact`; `membership.founding_member_unsigned` 409 for a `members` naming anyone but the founder (§3.3) | served, **different shape** (`create_community` :245): request `{name, members?, tier?, private?}`; `private` defaults true, so a room is private unless asked. The request has no rule and no `cohort_subkind` member: **the node founds every room under its own rule, `majority`** (`rooms.rs` `CONSENSUS`). 201 + `room_json`. Refusals: 400 `community.malformed`, `community.name_empty` (1 to 200 characters), `community.tier_unknown` (a `tier` other than `community`: **nothing can be founded at `affiliations`**); 409 `membership.founding_member_unsigned`; 403 `community.delegate_may_not_author`, `community.author_signer_unavailable`; 409 `rooms.person_record_not_held`; 502 `chat.write_failed`; 503 `chat.store_unavailable` |
 | role | `POST /v1/communities/{id}/members/{key_id}/role` `{role}` | `change_role` :1584 → `applied()` :1114 `{community_id, op, applied, members}` or `community.quorum_pending` | 0.6: not in 0.6.0 (CIRISServer, 2026-12-05): no role change; the next wheel answers 501 `community.changes_not_in_0_6` |
 | dissolve | `DELETE /v1/communities/{id}` | `dissolve_community` :1673 → the same two outcomes | 0.6: not in 0.6.0 (CIRISServer, 2026-12-05): no dissolve. **0.7.5 mounts no `DELETE /v1/communities/{id}`, not even as a 501 door: a bare 404** (`src/communities.rs:1762-1781`, `src/compose.rs:1384-1394`); CIRISAgent 3.0.13 serves no `/v1/communities`, so a with-AI node 404s too. 0.6: pending (CIRISServer) |
@@ -962,9 +950,9 @@ CSD-070's commons brake.
   re-reads the room's invitations (`GET /v1/communities/{community_id}/invites`).
 
 Unaffected: role changes, leave, dissolve, re-adding someone already active
-(still `community.already_member`; on 0.6 a node says it since 0.7.7, and an
-older one sends the invitation all the same), and pair rooms (the contact
-grant each side authors).
+(still `community.already_member`; 0.7.7: pending (CIRISServer), and until
+then the generic refusal line `mobile.community_act_failed` with the node's
+detail is the fallback), and pair rooms (the contact grant each side authors).
 
 ## 4. Flow (how)
 

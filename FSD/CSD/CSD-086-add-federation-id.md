@@ -279,7 +279,7 @@ instances:
   # The name (:211-229). Greyed while the chain runs (enabled = !inProgress), modelled as not offered.
   - {id: name, primitive: Field, var: name, present: "form and not running", was: input_fed_label}
   # Join the federation? The switch (AnnounceDecisionCard.kt:135-141) and the sentence above it that says what each
-  # answer costs (:109-118, body_on / body_off). Not offered while the chain runs (gap announce-live-while-running).
+  # answer costs (:109-118, body_on / body_off, untagged). Not offered while the chain runs (gap announce-live-while-running).
   - {id: join, primitive: Choice, var: announce, present: "form and not running", was: toggle_announce_ownership}
   - {id: join_cost, primitive: FieldRow, present: "form and not running"}
   # Sending reasoning traces is the Data card's (CSD-039): one line says where (:259-264).
@@ -313,8 +313,8 @@ acts:
   # Not a press: the answer the screen opens on is the view model's (asked at init, and by the catch-up just before it
   # pushes this screen). The model offers it once, while nothing has been asked.
   - {id: entry, present: "owned = idle", effect: [{ask: owned}]}
-  # Add Federation ID: opens the confirm. Greyed with the line under the name while the name is blank (:230-247); a
-  # /click on it while greyed is refused.
+  # Add Federation ID: opens the confirm. Greyed with the line under the name while the name is blank (:230-247); the
+  # guard is inside the lambda too, so a /click on it while greyed is a no-op (:285-291).
   - {id: add, present: "form and not running", enabled: "name != blank", reason: mobile.setup_fedid_label_required, effect: [{open: review}], was: btn_add_fedid_confirm}
   # The chain goes on by itself (NodeSwitcherViewModel.kt:618, :626). Not controls.
   - id: run_root
@@ -391,52 +391,44 @@ in the same commit.
 - id: no-back-in-shell
   card: 'Back returns to where the catch-up was called from (`back`), on every window'
   code: 'the arrow is ScreenTopBar''s navigationIcon, drawn only on a window that is not compact (AddFederationIdScreen.kt:150-162), and inside the shell ScreenTopBar draws no navigationIcon (ui/shell/ScreenTopBar.kt:84-106). This screen is always drawn inside the shell (CIRISApp.kt:2601-2605), and the shell draws no back for it either: AddFederationId is under no destination (ShellDestination.kt:74-76), so destinationsBack is null and CIRISApp''s legacy back map does not name it. The only way back is the system back (CIRISApp.kt:579); otherwise a destination, which goes elsewhere'
-  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AddFederationIdScreen.kt
   open_while: 'navigationIcon = \{\s*if \(!LocalIsCompactWindow\.current\)'
 - id: root-sends-a-body
   card: 'the re-root is sent with no body, so the node signs the binding with the key the mint made active (`root`)'
   code: 'upgradeOwnerToFedId sends "{}" (CIRISApiClient.kt:4708-4711). CIRISServer v0.7.5 reads any body that is not all whitespace as a staged binding (src/claim_remote.rs:1171-1172), and "{}" lacks its required node_key_id, cohort_scope and owner_binding (StagedOwnerBinding, :1313-1326), so every re-root is refused 400 upgrade_owner.bad_request (:1193-1200) after the owner gate passes, and after the mint has already made a key and made it the active one. The chain stops there; the screen draws the refusal as exception text; the node still reads no owner binding, so Manage Nodes keeps offering the entry (and, when the catch-up opened the screen, its latch is set, so it is not offered again this launch); a second try under the same name is refused self_identity.alias_held (section 6, question 3). No legacy-owned node can finish this screen at v0.7.5. Read from source, not observed on a node'
-  issue: 'CIRISClient#629'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'client\.post\("\$localNodeUrl/v1/self/upgrade-owner"\) \{\s*token\?\.let \{ header\("Authorization", "Bearer \$it"\) \}\s*contentType\(ContentType\.Application\.Json\)\s*setBody\("\{\}"\)'
 - id: error-carried-in
   card: 'the error lines are this screen''s: what the make or the re-root came to, after its confirm (`error`, `unknown`)'
   code: 'the block draws NodeSwitcherViewModel.error, which the view model shares with Manage Nodes and sets for a failed switch or USB save or restore (NodeSwitcherViewModel.kt:334, :370, :504, :540, :554). The screen does not clear it when it opens, so an error left on Manage Nodes is drawn here as if this screen''s write had failed, until the next confirm clears it (:603)'
-  issue: 'CIRISClient#701'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AddFederationIdScreen.kt
   open_while: 'val error by viewModel\.error\.collectAsState\(\)'
 - id: outcome-drawn-as-text
   card: 'a refusal is said by the node''s reason id (`error`), and no answer is said as not known, with the owned-nodes list read again (`unknown`): one block each, never one as the other'
   code: 'both are one block, "Couldn''t upgrade this account to a Fed ID: <exception message>" (NodeSwitcherViewModel.kt:657-660): the node''s English for a refusal (NodeRefusal.detail, or the raw body for the re-root, CIRISApiClient.kt:4718-4722), a transport error for no answer, and no read is asked again. The reason id is dropped where the node sends one (self_identity.alias_held, auth.loopback_only), and the owner gates and the re-root send none'
-  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NodeSwitcherViewModel.kt
   open_while: '_error\.value = "Couldn''t upgrade this account to a Fed ID: \$\{e\.message\}"'
   blocked_on: 'CIRISServer: POST /v1/self/upgrade-owner and the owner gates of it and of POST /v1/self/identity answer {error} with no reason_id (src/claim_remote.rs:427-429, :435-465, :1290-1306; src/identity.rs:1331-1366)'
 - id: announce-outcome-not-here
   card: 'an announce that did not land is said on this screen, beside the ID it did add (`notice`, `notice_unknown`), and the person leaves by Back'
   code: 'the screen leaves on onDone whenever the error is null (AddFederationIdScreen.kt:134-142); the line goes to NodeSwitcherViewModel._notice (:636-637), which only Manage Nodes draws, so from the catch-up and from Login a half-done upgrade says nothing; no answer and a refusal are one sentence with the exception text'
-  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NodeSwitcherViewModel.kt
   open_while: '_notice\.value = "Fed ID added, but announcing to the federation didn''t go "'
 - id: announce-live-while-running
   card: 'while the chain runs the switch is not offered: what is signed is the answer the confirm stated'
   code: 'AnnounceDecisionCard takes no enabled and the screen passes none, so the switch stays live while upgradeInProgress; upgradeToFedId took the answer at the press (AddFederationIdScreen.kt:326), so a switch flipped mid-run is drawn and is not what is signed'
-  issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AddFederationIdScreen.kt
   open_while: 'AnnounceDecisionCard\(\s*announce = announce,\s*onAnnounceChange = \{ on -> announce = on \},'
+- id: name-sink-live-while-running
+  card: 'while the chain runs the name is not offered (`name` is present only when not running)'
+  code: 'the field is greyed (enabled = !inProgress, AddFederationIdScreen.kt:225), but its /input sink writes the name whatever inProgress is (:124-131), so a driven /input mid-run changes the drawn name; upgradeToFedId took the name at the press (:326), so what is drawn is not what is signed. A person cannot type into the greyed field; the test path can'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AddFederationIdScreen.kt
+  open_while: 'if \(request\.testTag == "input_fed_label"\) \{\s*label = if \(request\.clearFirst\) request\.text else label \+ request\.text'
 - id: fact-old-root-superseded
   card: 'the confirm''s second fact says what the node does: a new owner binding at `self` beside the ROOT account and its login, which stay (section 1); nothing is superseded'
   code: 'both of its sentences end "The old root is superseded, not restored." (en.json mobile.add_fedid_fact_changes_private and _announced): the re-root writes no row it replaces (CIRISServer v0.7.5 src/claim_remote.rs:1138-1149), and CC''s table offers the binding a withdraw (ownership authorize, undo via withdraw), so "not restored" says more than the table'
-  issue: 'CIRISClient#715'
   where: client/androidApp/src/main/assets/localization/en.json
   open_while: 'The old root is superseded, not restored\.'
-- id: owner-held-has-no-sentence
-  card: 'a key the device refuses to make because it already has an owner binding (409 self_identity.owner_held, since 0.7.7) is said in the person''s language (`error`)'
-  code: 'the bundle has a sentence for self_identity.alias_held and self_identity.owner_unreadable and none for self_identity.owner_held, so the node''s English is drawn'
-  issue: 'CIRISClient#715'
-  where: client/shared/src/desktopMain/resources/localization/en.json
-  open_until: '"owner_held":'
 ```
 
 ### 2.3 Where the source and the model disagree (for CIRISConstitution)
@@ -567,8 +559,10 @@ expect:
 
 ## 5. QA plan
 
-**Platforms.** All five. `input_fed_label` takes `/input` through its text
-driver, beside the field and off while the field is greyed, so it is drivable.
+**Platforms.** All five. `input_fed_label` declares its sink at
+`AddFederationIdScreen.kt:123` and dispatches it on the next lines, so it is
+drivable — and the comment there says why the registration sits on that exact
+line: "so it cannot be forgotten separately".
 
 **Not tested here.** The upgrade itself needs an owner session against a node
 that is owned the legacy way — a state `testing/gate/node_fixture.py` does not
@@ -584,9 +578,9 @@ chain on a node owned the legacy way. The catch-up's timing (§2, entry 2) is
 read from `CIRISApp.kt`, not observed.
 
 **The pattern this screen gets right, and the one that should be copied.**
-`btn_add_fedid_confirm` gives `testableClickable` the `canConfirm` its button
-has, so while it is greyed the keyboard cannot start it and a `/click` is
-refused; the sheet's `btn_fedid_confirm`
+`btn_add_fedid_confirm` passes `onReview` — which itself checks `canConfirm`
+— to `testableClickable`, so the guard lives inside the lambda and a `/click`
+on a disabled button is a no-op by construction; the sheet's `btn_fedid_confirm`
 checks it again before the upgrade runs. `btn_next` in the setup wizard does
 not (CSD-082 §5, CSD-083 §5), which is the client half of CIRISAgent#1193.
 

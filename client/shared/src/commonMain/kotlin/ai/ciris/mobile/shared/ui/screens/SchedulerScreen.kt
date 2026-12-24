@@ -4,9 +4,6 @@ import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.api.ScheduledTaskData
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableResting
-import ai.ciris.mobile.shared.platform.testableWithHandler
-import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.SchedulerOverviewData
 import ai.ciris.mobile.shared.viewmodels.SchedulerScreenState
 import androidx.compose.foundation.layout.*
@@ -94,7 +91,7 @@ fun SchedulerScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !state.isLoading,
-                        modifier = Modifier.testableClickable("btn_scheduler_refresh", enabled = !state.isLoading) { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_scheduler_refresh") { onRefresh() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -127,10 +124,7 @@ fun SchedulerScreen(
             modifier = modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .testable("scheduler_list")
-                .testable("state_scheduler_agent_state", agentStateValue(state))
-                .testable("state_scheduler_counts", countsValue(state))
-                .testable("state_scheduler_list", taskListValue(state)),
+                .testable("scheduler_list"),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -192,8 +186,7 @@ fun SchedulerScreen(
                     Text(
                         text = localizedString("mobile.scheduler_task_count", "count", state.tasks.size.toString()),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testable("stat_scheduler_listed", state.tasks.size.toString())
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -206,7 +199,6 @@ fun SchedulerScreen(
                     ReadFailureBlock(
                         failure = tasksFailure,
                         tagPrefix = "scheduler",
-                        refusedTag = "state_scheduler_list__refused",
                         notOnThisNode = localizedString("mobile.scheduler_not_on_this_node"),
                     )
                 }
@@ -266,37 +258,6 @@ fun SchedulerScreen(
     }
 }
 
-// Which state each block of the page is in (CSD-012). One refresh asks all three reads and their answers land together: once the list
-// was read, or failed, the other two were asked as well. A read that is out is loading, whatever is still drawn.
-
-private fun wasRead(state: SchedulerScreenState): Boolean = state.hasTasksReading || state.tasksFailure != null
-
-/** A telemetry read that failed leaves the word UNKNOWN too, so this says `unknown` for both. */
-private fun agentStateValue(state: SchedulerScreenState): String = when {
-    state.isLoading || state.isRefreshing -> "loading"
-    !wasRead(state) -> "idle"
-    isUnknownState(state.overview.cognitiveState) -> "unknown"
-    else -> "populated"
-}
-
-/** The completed total is there exactly when the stats were read; why they were not is only logged. */
-private fun countsValue(state: SchedulerScreenState): String = when {
-    state.isLoading || state.isRefreshing -> "loading"
-    !wasRead(state) -> "idle"
-    state.overview.completedTotal == null -> "error"
-    else -> "populated"
-}
-
-private fun taskListValue(state: SchedulerScreenState): String = when {
-    state.isLoading || state.isRefreshing -> "loading"
-    state.tasksFailure != null -> state.tasksFailure.stateWord()
-    !state.hasTasksReading -> "idle"
-    state.tasks.isEmpty() -> "empty"
-    else -> "populated"
-}
-
-private fun isUnknownState(word: String): Boolean = word.uppercase() == "UNKNOWN"
-
 @Composable
 private fun CognitiveStateCard(state: String) {
     val semantic = SemanticColors.Default
@@ -311,8 +272,7 @@ private fun CognitiveStateCard(state: String) {
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth()
-            .testable(if (isUnknownState(state)) "state_scheduler_agent_state__unknown" else "state_scheduler_agent_state__populated", state),
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = color.copy(alpha = 0.1f)
         )
@@ -368,21 +328,21 @@ private fun SchedulerStatsRow(overview: SchedulerOverviewData) {
                 overview.pendingCount > 0 -> semantic.warning
                 else -> semantic.success
             },
-            modifier = Modifier.weight(1f).testable("stat_scheduler_pending", overview.pendingCount?.toString() ?: NOT_READ)
+            modifier = Modifier.weight(1f)
         )
         SchedulerStatCard(
             icon = CIRISIcons.refresh,
             label = localizedString("mobile.scheduler_stat_recurring"),
             value = overview.recurringCount?.toString() ?: NOT_READ,
             color = semantic.info,
-            modifier = Modifier.weight(1f).testable("stat_scheduler_recurring", overview.recurringCount?.toString() ?: NOT_READ)
+            modifier = Modifier.weight(1f)
         )
         SchedulerStatCard(
             icon = CIRISIcons.checkCircle,
             label = localizedString("mobile.scheduler_stat_completed"),
             value = overview.completedTotal?.toString() ?: NOT_READ,
             color = semantic.success,
-            modifier = Modifier.weight(1f).testable("stat_scheduler_completed", overview.completedTotal?.toString() ?: NOT_READ)
+            modifier = Modifier.weight(1f)
         )
         // Quarantined tasks: the one number that says the scheduler is
         // failing quietly (`tasks_dead_lettered`, CSD-012).
@@ -448,7 +408,6 @@ private fun ScheduledTaskCard(
     onCancel: () -> Unit
 ) {
     val semantic = SemanticColors.Default
-    val id = task.taskId
     val statusColor = when (task.status.uppercase()) {
         "PENDING" -> semantic.warning
         "ACTIVE" -> semantic.info
@@ -459,7 +418,7 @@ private fun ScheduledTaskCard(
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth().testable("row_scheduler_task.$id", task.name)
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -494,7 +453,6 @@ private fun ScheduledTaskCard(
                 AssistChip(
                     onClick = {},
                     label = { Text(task.statusDisplay) },
-                    modifier = Modifier.testableResting("chip_scheduler_task_status.$id", task.statusDisplay),
                     colors = AssistChipDefaults.assistChipColors(
                         containerColor = statusColor.copy(alpha = 0.2f),
                         labelColor = statusColor
@@ -508,8 +466,7 @@ private fun ScheduledTaskCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.testable("txt_scheduler_task_goal.$id", task.goalDescription)
+                overflow = TextOverflow.Ellipsis
             )
 
             // Schedule info
@@ -520,16 +477,13 @@ private fun ScheduledTaskCard(
                 Text(
                     text = task.scheduleDisplay,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.testable("txt_scheduler_task_when.$id", task.scheduleDisplay)
+                    color = MaterialTheme.colorScheme.primary
                 )
                 if (task.deferralCount > 0) {
-                    val deferred = localizedString("mobile.scheduler_deferred", "count", task.deferralCount.toString())
                     Text(
-                        text = deferred,
+                        text = localizedString("mobile.scheduler_deferred", "count", task.deferralCount.toString()),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testable("txt_scheduler_task_deferred.$id", deferred)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -542,7 +496,6 @@ private fun ScheduledTaskCard(
                 ) {
                     TextButton(
                         onClick = onCancel,
-                        modifier = Modifier.testableWithHandler("btn_scheduler_cancel.$id") { onCancel() },
                         colors = ButtonDefaults.textButtonColors(
                             contentColor = MaterialTheme.colorScheme.error
                         )
@@ -578,44 +531,40 @@ private fun CreateTaskDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isCreating) onDismiss() },
-        modifier = Modifier.testable("card_scheduler_create_form"),
         title = { Text(localizedString("mobile.scheduler_create_title")) },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Task name
-                rememberTextInputDriver("input_scheduler_name", name, enabled = !isCreating) { name = it }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(localizedString("mobile.scheduler_name")) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testable("input_scheduler_name", name),
+                    modifier = Modifier.fillMaxWidth(),
                     enabled = !isCreating
                 )
 
                 // Goal description
-                rememberTextInputDriver("input_scheduler_goal", goalDescription, enabled = !isCreating) { goalDescription = it }
                 OutlinedTextField(
                     value = goalDescription,
                     onValueChange = { goalDescription = it },
                     label = { Text(localizedString("mobile.scheduler_goal")) },
                     minLines = 2,
                     maxLines = 3,
-                    modifier = Modifier.fillMaxWidth().testable("input_scheduler_goal", goalDescription),
+                    modifier = Modifier.fillMaxWidth(),
                     enabled = !isCreating
                 )
 
                 // Trigger prompt
-                rememberTextInputDriver("input_scheduler_prompt", triggerPrompt, enabled = !isCreating) { triggerPrompt = it }
                 OutlinedTextField(
                     value = triggerPrompt,
                     onValueChange = { triggerPrompt = it },
                     label = { Text(localizedString("mobile.scheduler_trigger")) },
                     minLines = 2,
                     maxLines = 3,
-                    modifier = Modifier.fillMaxWidth().testable("input_scheduler_prompt", triggerPrompt),
+                    modifier = Modifier.fillMaxWidth(),
                     enabled = !isCreating,
                     supportingText = { Text(localizedString("mobile.scheduler_trigger_hint")) }
                 )
@@ -630,22 +579,18 @@ private fun CreateTaskDialog(
                     Switch(
                         checked = isRecurring,
                         onCheckedChange = { isRecurring = it },
-                        modifier = Modifier
-                            .testableWithHandler("opt_scheduler_repeating", enabled = !isCreating) { isRecurring = !isRecurring }
-                            .testable("opt_scheduler_repeating", isRecurring.toString()),
                         enabled = !isCreating
                     )
                 }
 
                 // Schedule input based on type
                 if (isRecurring) {
-                    rememberTextInputDriver("input_scheduler_cron", scheduleCron, enabled = !isCreating) { scheduleCron = it }
                     OutlinedTextField(
                         value = scheduleCron,
                         onValueChange = { scheduleCron = it },
                         label = { Text(localizedString("mobile.scheduler_cron")) },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testable("input_scheduler_cron", scheduleCron),
+                        modifier = Modifier.fillMaxWidth(),
                         enabled = !isCreating,
                         supportingText = { Text(localizedString("mobile.scheduler_cron_hint")) }
                     )
@@ -658,30 +603,26 @@ private fun CreateTaskDialog(
                         SuggestionChip(
                             onClick = { scheduleCron = "0 9 * * *" },
                             label = { Text(localizedString("mobile.scheduler_daily_9am")) },
-                            modifier = Modifier.testableWithHandler("btn_scheduler_cron_preset.daily_9am", enabled = !isCreating) { scheduleCron = "0 9 * * *" },
                             enabled = !isCreating
                         )
                         SuggestionChip(
                             onClick = { scheduleCron = "0 9 * * 1" },
                             label = { Text(localizedString("mobile.scheduler_weekly_mon")) },
-                            modifier = Modifier.testableWithHandler("btn_scheduler_cron_preset.weekly_mon", enabled = !isCreating) { scheduleCron = "0 9 * * 1" },
                             enabled = !isCreating
                         )
                         SuggestionChip(
                             onClick = { scheduleCron = "0 */2 * * *" },
                             label = { Text(localizedString("mobile.scheduler_every_2h")) },
-                            modifier = Modifier.testableWithHandler("btn_scheduler_cron_preset.every_2h", enabled = !isCreating) { scheduleCron = "0 */2 * * *" },
                             enabled = !isCreating
                         )
                     }
                 } else {
-                    rememberTextInputDriver("input_scheduler_hours", deferHours, enabled = !isCreating) { deferHours = it.filter { c -> c.isDigit() } }
                     OutlinedTextField(
                         value = deferHours,
                         onValueChange = { deferHours = it.filter { c -> c.isDigit() } },
                         label = { Text(localizedString("mobile.scheduler_defer_hours")) },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testable("input_scheduler_hours", deferHours),
+                        modifier = Modifier.fillMaxWidth(),
                         enabled = !isCreating,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         supportingText = { Text(localizedString("mobile.scheduler_defer_hint")) }
@@ -699,28 +640,23 @@ private fun CreateTaskDialog(
             }
         },
         confirmButton = {
-            val submit: () -> Unit = {
-                val deferUntilValue = if (!isRecurring && deferHours.isNotEmpty()) {
-                    // Calculate ISO timestamp for N hours from now
-                    val hours = deferHours.toIntOrNull() ?: 1
-                    val currentTimeMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
-                    val futureTimeMs = currentTimeMs + (hours * 60 * 60 * 1000L)
-                    // Convert to ISO format via kotlinx.datetime.Instant
-                    kotlinx.datetime.Instant.fromEpochMilliseconds(futureTimeMs).toString()
-                } else null
-
-                val cronValue = if (isRecurring && scheduleCron.isNotBlank()) scheduleCron else null
-
-                onCreate(name, goalDescription, triggerPrompt, deferUntilValue, cronValue)
-            }
-            val canSubmit = !isCreating && name.isNotBlank() && goalDescription.isNotBlank() && triggerPrompt.isNotBlank() &&
-                (isRecurring && scheduleCron.isNotBlank() || !isRecurring && deferHours.isNotBlank())
             Button(
-                onClick = submit,
-                modifier = Modifier.testableWithHandler(
-                    if (isRecurring) "btn_scheduler_submit_repeating" else "btn_scheduler_submit_once", enabled = canSubmit
-                ) { submit() },
-                enabled = canSubmit
+                onClick = {
+                    val deferUntilValue = if (!isRecurring && deferHours.isNotEmpty()) {
+                        // Calculate ISO timestamp for N hours from now
+                        val hours = deferHours.toIntOrNull() ?: 1
+                        val currentTimeMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+                        val futureTimeMs = currentTimeMs + (hours * 60 * 60 * 1000L)
+                        // Convert to ISO format via kotlinx.datetime.Instant
+                        kotlinx.datetime.Instant.fromEpochMilliseconds(futureTimeMs).toString()
+                    } else null
+
+                    val cronValue = if (isRecurring && scheduleCron.isNotBlank()) scheduleCron else null
+
+                    onCreate(name, goalDescription, triggerPrompt, deferUntilValue, cronValue)
+                },
+                enabled = !isCreating && name.isNotBlank() && goalDescription.isNotBlank() && triggerPrompt.isNotBlank() &&
+                    (isRecurring && scheduleCron.isNotBlank() || !isRecurring && deferHours.isNotBlank())
             ) {
                 if (isCreating) {
                     CircularProgressIndicator(
@@ -735,7 +671,6 @@ private fun CreateTaskDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.testableWithHandler("btn_scheduler_create_close", enabled = !isCreating) { onDismiss() },
                 enabled = !isCreating
             ) {
                 Text(localizedString("mobile.common_cancel"))

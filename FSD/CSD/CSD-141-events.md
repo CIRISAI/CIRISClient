@@ -230,28 +230,24 @@ of any version serves an event, its state, its counts or its RSVPs to observe.
 - id: event-screen-not-built
   card: 'a page that draws one event listing: its title, time, place, ticket policy, capacity and the circle it is in (the draft''s read `listing`)'
   code: 'no screen draws this card and no client call reads an event: CIRISApp.kt declares no screen for it, the route map has no event route, and no server serves one (CIRISServer v0.7.5 does not link NodeCore, Cargo.toml:123; NodeCore has only build_event_listing_payload and ingest_event_listing, src/ingest.rs:1834 and :3427). So the read `listing` is `via: none` and carries `kind = not_served`'
-  issue: 'CIRISClient#737'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_events_event'
   blocked_on: 'CIRISServer: NodeCore folds in at Server 1.0 (Cargo.toml, the ciris-node-core line), then a route for an event; then a screen here'
 - id: event-lifecycle-not-composed
   card: 'whether the event is still on: open, open with no update, cancelled, moved (with the new time and place), over, or a state this app does not know (the draft''s read `lifecycle`)'
   code: 'no client call reads it, no route serves it, and no NodeCore function composes it: nothing reads event:lifecycle:*, withdraws and supersedes together for a listing (NodeCore main 6d6a4ac src/compose.rs names no event listing; its only `event` is the wise-authority WaEvent). So the read `lifecycle` is `via: none` and carries `kind = not_served`'
-  issue: 'CIRISClient#737'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_events_lifecycle'
   blocked_on: 'CIRISNodeCore: a compose of a listing''s current state, with the superseding listing''s fields; then CIRISServer: a route for it'
 - id: event-counts-not-read
   card: 'the organiser''s stated count and whether the organiser records that the reader attended (the draft''s read `counts`)'
   code: 'no client call reads them and no route serves them: they are scores rows on event:rsvp_count and event:attendance (CC 3.3.8), and nothing in CIRISServer v0.7.5 or NodeCore''s compose.rs reads either. So the read `counts` is `via: none` and carries `kind = not_served`'
-  issue: 'CIRISClient#737'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_events_counts'
   blocked_on: 'CIRISNodeCore: a read of an event''s event:rsvp_count and event:attendance rows; then CIRISServer: a route for it'
 - id: event-rsvps-not-read
   card: 'the RSVPs this node holds for the event, from people the person knows, and the person''s own (the draft''s read `rsvps`); and saying "I''m going" and taking it back, a topical_relation:rsvps row attested and withdrawn (the draft''s writes `going` and `not_going`)'
   code: 'no client call reads or writes an RSVP and no route serves either: CIRISServer v0.7.5 routes.tsv has none, and NodeCore has no RSVP function (src/ingest.rs:879-880 and SCHEMA.md:1174, :1343 describe the row only). So the read `rsvps` is `via: none` and carries `kind = not_served`, and the two writes have no `via:`'
-  issue: 'CIRISClient#737'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_events_rsvp'
   blocked_on: 'CIRISNodeCore: an RSVP list and an RSVP attest and withdraw; then CIRISServer: routes for them'

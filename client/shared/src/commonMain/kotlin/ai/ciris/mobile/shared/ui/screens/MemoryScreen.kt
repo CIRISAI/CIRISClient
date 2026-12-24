@@ -33,9 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableResting
-import ai.ciris.mobile.shared.platform.testableWithHandler
-import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.localization.LocalizationHelper
@@ -124,7 +121,7 @@ fun MemoryScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !memoryState.isLoading,
-                        modifier = Modifier.testableClickable("btn_memory_refresh", enabled = !memoryState.isLoading) { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_memory_refresh") { onRefresh() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -143,34 +140,18 @@ fun MemoryScreen(
             modifier = modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .testable(
-                    if (memoryState.selectedNode != null) "state_memory_opened"
-                    else if (memoryState.isSearching || memoryState.searchResults.isNotEmpty()) "state_memory_found"
-                    else "state_memory_recent",
-                    memoryBlockState(memoryState)
-                )
         ) {
             // Search bar
-            rememberTextInputDriver("input_memory_search", searchQuery) { searchQuery = it }
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .testable("input_memory_search", searchQuery),
+                    .testable("input_memory_search"),
                 placeholder = { Text(localizedString("memory_search_placeholder")) },
                 leadingIcon = {
-                    if (searchQuery.isNotBlank()) {
-                        IconButton(
-                            onClick = { onSearch(searchQuery) },
-                            modifier = Modifier.testableWithHandler("btn_memory_search") { onSearch(searchQuery) }
-                        ) {
-                            Icon(CIRISIcons.search, contentDescription = localizedString("memory_search_placeholder"))
-                        }
-                    } else {
-                        Icon(CIRISIcons.search, contentDescription = null)
-                    }
+                    Icon(CIRISIcons.search, contentDescription = localizedString("logs_search_placeholder"))
                 },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
@@ -189,10 +170,8 @@ fun MemoryScreen(
                     }
                 },
                 singleLine = true,
-                // The key's own meaning is named: without it a computer's Enter did nothing.
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                    onSearch = { onSearch(searchQuery) }
+                    onDone = { onSearch(searchQuery) }
                 )
             )
 
@@ -269,7 +248,6 @@ fun MemoryScreen(
                     items(memoryState.searchResults) { node ->
                         MemoryNodeCard(
                             node = node,
-                            found = true,
                             onClick = { onNodeSelect(node.id) }
                         )
                     }
@@ -297,7 +275,6 @@ fun MemoryScreen(
                     items(memoryState.timelineNodes) { node ->
                         MemoryNodeCard(
                             node = node,
-                            found = false,
                             onClick = { onNodeSelect(node.id) }
                         )
                     }
@@ -344,22 +321,6 @@ fun MemoryScreen(
             }
         }
     }
-}
-
-/**
- * The state of the block the page draws, as CSD-027 names it. A read that is out is loading though the rows held are
- * still drawn. The page is given one flag and one error for several reads: the recent list is also loading while a
- * memory is being opened, and a list is in error after any of the reads failed.
- */
-private fun memoryBlockState(state: MemoryScreenState): String = when {
-    state.selectedNode != null -> "populated"
-    state.isSearching -> "loading"
-    state.searchResults.isNotEmpty() -> if (state.error != null) "error" else "populated"
-    state.isLoading -> "loading"
-    state.error != null -> "error"
-    !state.asked -> "idle"
-    state.timelineNodes.isEmpty() -> "empty"
-    else -> "populated"
 }
 
 @Composable
@@ -488,8 +449,7 @@ private fun MemoryStatsCard(
                     text = stats.totalNodes.toString(),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.testable("stat_memory_total", stats.totalNodes.toString())
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
 
@@ -519,8 +479,7 @@ private fun MemoryStatsCard(
                                 )
                                 Text(
                                     text = "$type: $count",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.testable("stat_memory_by_type.$type", "$type: $count")
+                                    style = MaterialTheme.typography.labelSmall
                                 )
                             }
                         }
@@ -534,8 +493,6 @@ private fun MemoryStatsCard(
 @Composable
 private fun MemoryNodeCard(
     node: MemoryNodeData,
-    /** In a search's answer; else in the recent list. The parts carry their list's name. */
-    found: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -560,11 +517,7 @@ private fun MemoryNodeCard(
                 // Type badge
                 Surface(
                     color = getNodeTypeColor(node.type),
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.testableResting(
-                        if (found) "chip_memory_found_type.${node.id}" else "chip_memory_recent_type.${node.id}",
-                        node.type.replace("_", " ").uppercase()
-                    )
+                    shape = MaterialTheme.shapes.small
                 ) {
                     Text(
                         text = node.type.replace("_", " ").uppercase(),
@@ -578,11 +531,7 @@ private fun MemoryNodeCard(
                 Text(
                     text = node.scope,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testableResting(
-                        if (found) "chip_memory_found_scope.${node.id}" else "chip_memory_recent_scope.${node.id}",
-                        node.scope
-                    )
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -591,22 +540,14 @@ private fun MemoryNodeCard(
                 text = node.contentPreview,
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.testable(
-                    if (found) "txt_memory_found_words.${node.id}" else "txt_memory_recent_words.${node.id}",
-                    node.contentPreview
-                )
+                overflow = TextOverflow.Ellipsis
             )
 
             // Timestamp
             Text(
                 text = node.formattedDate,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testable(
-                    if (found) "txt_memory_found_changed.${node.id}" else "txt_memory_recent_changed.${node.id}",
-                    node.formattedDate
-                )
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             // Click hint
@@ -656,12 +597,12 @@ private fun NodeDetailsCard(
             Divider()
 
             // Node info
-            NodeInfoRow(tag = "txt_memory_opened_id", label = localizedString("memory_label_id"), value = node.id)
-            NodeInfoRow(tag = "txt_memory_opened_type", label = localizedString("memory_label_type"), value = node.type)
-            NodeInfoRow(tag = "txt_memory_opened_scope", label = localizedString("memory_label_scope"), value = node.scope)
-            NodeInfoRow(tag = "txt_memory_opened_created", label = localizedString("memory_label_created"), value = node.formattedDate)
+            NodeInfoRow(label = localizedString("memory_label_id"), value = node.id)
+            NodeInfoRow(label = localizedString("memory_label_type"), value = node.type)
+            NodeInfoRow(label = localizedString("memory_label_scope"), value = node.scope)
+            NodeInfoRow(label = localizedString("memory_label_created"), value = node.formattedDate)
             node.updatedAt?.let { updated ->
-                NodeInfoRow(tag = "txt_memory_opened_changed", label = localizedString("memory_label_updated"), value = updated)
+                NodeInfoRow(label = localizedString("memory_label_updated"), value = updated)
             }
 
             // Attributes
@@ -673,7 +614,7 @@ private fun NodeDetailsCard(
                     fontWeight = FontWeight.Bold
                 )
                 Surface(
-                    modifier = Modifier.fillMaxWidth().testable("txt_memory_opened_attributes", node.attributesJson),
+                    modifier = Modifier.fillMaxWidth(),
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     shape = MaterialTheme.shapes.small
                 ) {
@@ -692,13 +633,12 @@ private fun NodeDetailsCard(
 
 @Composable
 private fun NodeInfoRow(
-    tag: String,
     label: String,
     value: String,
     modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().testable(tag, value),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
@@ -770,7 +710,7 @@ private data class ScopeOption(val value: String, val label: String)
  * found nothing. A refused query is the error card, alone (CSD-027).
  */
 internal fun memoryShowsEmpty(state: MemoryScreenState): Boolean =
-    state.asked && state.selectedNode == null && state.searchResults.isEmpty() && state.timelineNodes.isEmpty() &&
+    state.selectedNode == null && state.searchResults.isEmpty() && state.timelineNodes.isEmpty() &&
         !state.isLoading && state.error == null
 
 data class MemoryScreenState(
@@ -781,9 +721,7 @@ data class MemoryScreenState(
     val isLoading: Boolean = false,
     val isSearching: Boolean = false,
     val error: String? = null,
-    val filter: MemoryFilter = MemoryFilter(),
-    /** The device was asked at least once. Before that "No memories" would be a claim nobody checked. */
-    val asked: Boolean = false
+    val filter: MemoryFilter = MemoryFilter()
 )
 
 /**

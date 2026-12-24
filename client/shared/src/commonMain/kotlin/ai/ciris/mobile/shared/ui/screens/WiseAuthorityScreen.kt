@@ -8,7 +8,6 @@ import ai.ciris.mobile.shared.approvals.DeferralListMeta
 import ai.ciris.mobile.shared.approvals.ResolveSubject
 import ai.ciris.mobile.shared.approvals.baseLinkDeferral
 import ai.ciris.mobile.shared.approvals.identityChangeOf
-import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.IdentityResolveOutcome
 import ai.ciris.mobile.shared.approvals.BudgetCapability
 import ai.ciris.mobile.shared.approvals.PendingApproval
@@ -55,7 +54,6 @@ import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
@@ -161,7 +159,7 @@ fun WiseAuthorityScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !isLoading,
-                        modifier = Modifier.testableClickable("btn_wa_refresh", enabled = !isLoading) { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_wa_refresh") { onRefresh() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -185,8 +183,7 @@ fun WiseAuthorityScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
                 .padding(16.dp)
-                .testable("wa_deferrals_list")
-                .testable("state_wise_authority_deferrals", deferralListState(isLoading, waStatus, deferrals)),
+                .testable("wa_deferrals_list"),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Alerts are off at the OS level, so the ONLY way the operator learns
@@ -389,24 +386,13 @@ fun WiseAuthorityScreen(
     }
 }
 
-/**
- * What `state_wise_authority_deferrals` says (CSD-041): the deferral list, as far as this screen is told. One cycle
- * asks the status first and the list after it, so while no status is held the list has not been answered.
- */
-private fun deferralListState(isLoading: Boolean, waStatus: WAStatusData?, deferrals: List<DeferralData>): String = when {
-    isLoading -> "loading"
-    deferrals.isNotEmpty() -> "populated"
-    waStatus == null -> "loading"
-    else -> "empty"
-}
-
 @Composable
 private fun WAStatusCard(
     waStatus: WAStatusData?,
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier.fillMaxWidth().testable("card_wise_authority_status"),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer
         )
@@ -428,9 +414,7 @@ private fun WAStatusCard(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
-                val health = if (waStatus?.serviceHealthy == true) localizedString("telemetry_online") else localizedString("status_offline")
                 Row(
-                    modifier = Modifier.testableResting("chip_wise_authority_health", health),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -446,7 +430,7 @@ private fun WAStatusCard(
                             )
                     )
                     Text(
-                        text = health,
+                        text = if (waStatus?.serviceHealthy == true) localizedString("telemetry_online") else localizedString("status_offline"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
@@ -463,8 +447,7 @@ private fun WAStatusCard(
                 StatItem(
                     label = "Active WAs",
                     value = waStatus?.activeWAs?.toString() ?: "-",
-                    color = SemanticColors.Default.info,
-                    modifier = Modifier.testable("stat_wise_authority_active_was", waStatus?.activeWAs?.toString() ?: "-")
+                    color = SemanticColors.Default.info
                 )
                 StatItem(
                     label = localizedString("status_pending"),
@@ -472,8 +455,7 @@ private fun WAStatusCard(
                     color = if ((waStatus?.pendingDeferrals ?: 0) > 0)
                         SemanticColors.Default.warning
                     else
-                        SemanticColors.Default.success,
-                    modifier = Modifier.testable("stat_wise_authority_pending", waStatus?.pendingDeferrals?.toString() ?: "-")
+                        SemanticColors.Default.success
                 )
                 StatItem(
                     label = "24h Total",
@@ -509,7 +491,6 @@ private fun WAStatusCard(
                 // Display subscribers as chips in a flow row
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(
-                    modifier = Modifier.testable("txt_wise_authority_subscribers", waStatus.subscribers.joinToString()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -572,8 +553,7 @@ private fun DeferralCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .testableClickable("btn_wise_authority_open_deferral.${deferral.deferralId}") { onClick() }
-            .testable("row_wise_authority_deferral.${deferral.deferralId}"),
+            .testableClickable("item_deferral_${deferral.deferralId.take(8)}") { onClick() },
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         )
@@ -596,8 +576,7 @@ private fun DeferralCard(
                 )
                 Surface(
                     shape = RoundedCornerShape(4.dp),
-                    color = priorityColor.copy(alpha = 0.2f),
-                    modifier = Modifier.testableResting("chip_wise_authority_priority.${deferral.deferralId}", deferral.priority.uppercase())
+                    color = priorityColor.copy(alpha = 0.2f)
                 ) {
                     Text(
                         text = deferral.priority.uppercase(),
@@ -617,8 +596,7 @@ private fun DeferralCard(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.testable("txt_wise_authority_question.${deferral.deferralId}", deferral.question ?: deferral.reason)
+                overflow = TextOverflow.Ellipsis
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -669,7 +647,6 @@ private fun ResolveDeferralDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isResolving) onDismiss() },
-        modifier = Modifier.testable("card_wise_authority_resolve_dialog"),
         title = {
             Text(localizedString("wa_resolve"))
         },
@@ -684,8 +661,7 @@ private fun ResolveDeferralDialog(
                 Text(
                     text = deferral.question ?: deferral.reason,
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.testable("txt_wise_authority_ask", deferral.question ?: deferral.reason)
+                    fontWeight = FontWeight.Medium
                 )
 
                 // What is actually being approved, when this deferral is a
@@ -739,12 +715,11 @@ private fun ResolveDeferralDialog(
                     fontWeight = FontWeight.Bold
                 )
 
-                rememberTextInputDriver("input_wisdom_guidance", guidance, enabled = !isResolving) { guidance = it }
                 OutlinedTextField(
                     value = guidance,
                     onValueChange = { guidance = it },
                     placeholder = { Text(localizedString("wa_guidance_placeholder")) },
-                    modifier = Modifier.fillMaxWidth().testable("input_wisdom_guidance", guidance),
+                    modifier = Modifier.fillMaxWidth().testable("input_wisdom_guidance"),
                     minLines = 2,
                     maxLines = 4,
                     enabled = !isResolving
@@ -779,8 +754,8 @@ private fun ResolveDeferralDialog(
                             ),
                             modifier = Modifier
                                 .weight(1f)
-                                .testableClickable("btn_resolution_approve", enabled = guidance.isNotBlank() && !isResolving) {
-                                    onResolve("approve", guidance)
+                                .testableClickable("btn_resolution_approve") {
+                                    if (guidance.isNotBlank()) onResolve("approve", guidance)
                                 }
                         ) {
                             Icon(CIRISIcons.check, contentDescription = null, Modifier.size(18.dp))
@@ -799,8 +774,8 @@ private fun ResolveDeferralDialog(
                             ),
                             modifier = Modifier
                                 .weight(1f)
-                                .testableClickable("btn_resolution_reject", enabled = guidance.isNotBlank() && !isResolving) {
-                                    onResolve("reject", guidance)
+                                .testableClickable("btn_resolution_reject") {
+                                    if (guidance.isNotBlank()) onResolve("reject", guidance)
                                 }
                         ) {
                             Icon(CIRISIcons.close, contentDescription = null, Modifier.size(18.dp))
@@ -818,8 +793,8 @@ private fun ResolveDeferralDialog(
                         enabled = guidance.isNotBlank() && !isResolving,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testableClickable("btn_resolution_modify", enabled = guidance.isNotBlank() && !isResolving) {
-                                onResolve("modify", guidance)
+                            .testableClickable("btn_resolution_modify") {
+                                if (guidance.isNotBlank()) onResolve("modify", guidance)
                             }
                     ) {
                         Text(localizedString("wa_modify"))
@@ -846,7 +821,7 @@ private fun ResolveDeferralDialog(
             TextButton(
                 onClick = onDismiss,
                 enabled = !isResolving,
-                modifier = Modifier.testableClickable("btn_resolve_cancel", enabled = !isResolving) { onDismiss() }
+                modifier = Modifier.testableClickable("btn_resolve_cancel") { onDismiss() }
             ) {
                 Text(localizedString("mobile.common_cancel"))
             }

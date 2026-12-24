@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableResting
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -95,7 +94,7 @@ fun AuditScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !auditState.isLoading,
-                        modifier = Modifier.testableClickable("btn_audit_refresh", enabled = !auditState.isLoading) { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_audit_refresh") { onRefresh() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -114,7 +113,6 @@ fun AuditScreen(
             modifier = modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .testable("state_audit_list", auditListState(auditState))
         ) {
             // A read that failed, or that this node has no route for, is said
             // here — and the empty card below is withheld (CSD-071).
@@ -123,7 +121,6 @@ fun AuditScreen(
                 ReadFailureBlock(
                     failure = readFailure,
                     tagPrefix = "audit",
-                    refusedTag = "state_audit_list__refused",
                     notOnThisNode = localizedString("mobile.audit_not_on_this_node"),
                     modifier = Modifier.padding(16.dp),
                 )
@@ -160,14 +157,7 @@ fun AuditScreen(
             LazyColumn(
                 // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
                 state = rememberTestableLazyListState(name = "audit_list"),
-                modifier = Modifier.fillMaxSize().testable("list_audit_entries")
-                    .then(
-                        if (auditListState(auditState) == "populated") {
-                            Modifier.testable("state_audit_next_page", auditNextPageState(auditState))
-                        } else {
-                            Modifier
-                        }
-                    ),
+                modifier = Modifier.fillMaxSize().testable("list_audit_entries"),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -254,7 +244,6 @@ fun AuditScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testable(if (nextPageAsked(auditState)) "state_audit_next_page__loading" else "state_audit_list__loading")
                                     .padding(16.dp),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -266,34 +255,6 @@ fun AuditScreen(
             }
         }
     }
-}
-
-/**
- * The last ask was for a next page: Load More moves the offset on before it asks, and a refresh or a filter puts it
- * back to 0 (AuditViewModel).
- */
-private fun nextPageAsked(state: AuditScreenState): Boolean = state.filter.offset > 0 && state.entries.isNotEmpty()
-
-/**
- * The state the list is in, as CSD-071 names it. A re-read is loading, though the rows held are still drawn. A next
- * page has a state of its own, and the rows held stay the answer while it is out and after it failed.
- */
-private fun auditListState(state: AuditScreenState): String = when {
-    nextPageAsked(state) -> "populated"
-    state.isLoading -> "loading"
-    state.readFailure != null -> state.readFailure.stateWord()
-    state.error != null -> "error"
-    state.entries.isNotEmpty() -> "populated"
-    else -> "empty"
-}
-
-/** The state the next page is in, as CSD-071 names it. */
-private fun auditNextPageState(state: AuditScreenState): String = when {
-    !nextPageAsked(state) -> "idle"
-    state.isLoading -> "loading"
-    state.readFailure != null -> state.readFailure.stateWord()
-    state.error != null -> "error"
-    else -> "populated"
 }
 
 @Composable
@@ -427,20 +388,16 @@ private fun AuditStatsBar(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        val showing = localizedString("audit_showing").replace("{count}", displayedEntries.toString())
         Text(
-            text = showing,
+            text = localizedString("audit_showing").replace("{count}", displayedEntries.toString()),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testable("stat_audit_showing", showing)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (totalEntries > displayedEntries) {
-            val total = "of $totalEntries total"
             Text(
-                text = total,
+                text = "of $totalEntries total",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testable("stat_audit_total", total)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -454,7 +411,7 @@ internal fun AuditEntryCard(
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier.fillMaxWidth().testable("row_audit_entry.${entry.id}"),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = getEntryBackgroundColor(entry.outcome, entry.action)
         )
@@ -462,7 +419,7 @@ internal fun AuditEntryCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .testableClickable("btn_audit_toggle.${entry.id}") { onToggleExpand() }
+                .testableClickable("item_audit_entry_${entry.id.take(8)}") { onToggleExpand() }
                 .padding(12.dp)
         ) {
             // Header row: timestamp, action badge, outcome
@@ -472,9 +429,7 @@ internal fun AuditEntryCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Timestamp
-                Column(
-                    modifier = Modifier.testable("txt_audit_when.${entry.id}", "${entry.formattedDate} ${entry.formattedTime}")
-                ) {
+                Column {
                     Text(
                         text = entry.formattedDate,
                         style = MaterialTheme.typography.labelMedium,
@@ -505,7 +460,6 @@ internal fun AuditEntryCard(
             ) {
                 // Action badge
                 Surface(
-                    modifier = Modifier.testableResting("chip_audit_action.${entry.id}", entry.actionDisplay),
                     color = getActionBadgeColor(entry.action),
                     shape = MaterialTheme.shapes.small
                 ) {
@@ -522,14 +476,13 @@ internal fun AuditEntryCard(
                     text = entry.actor,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f).testable("txt_audit_actor.${entry.id}", entry.actor),
+                    modifier = Modifier.weight(1f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
 
                 // Outcome badge
                 Surface(
-                    modifier = Modifier.testableResting("chip_audit_entry_outcome.${entry.id}", entry.outcome),
                     color = getOutcomeColor(entry.outcome),
                     shape = MaterialTheme.shapes.small
                 ) {
@@ -637,11 +590,7 @@ internal fun AuditEntryCard(
                     Spacer(modifier = Modifier.height(4.dp))
 
                     entry.hashChain?.let { hash ->
-                        SecurityInfoRow(
-                            label = localizedString("audit_hash_chain"),
-                            value = hash.take(24) + "...",
-                            modifier = Modifier.testable("txt_audit_hash_chain.${entry.id}", hash.take(24) + "..."),
-                        )
+                        SecurityInfoRow(label = localizedString("audit_hash_chain"), value = hash.take(24) + "...")
                     }
                     entry.signature?.let { sig ->
                         SecurityInfoRow(label = localizedString("audit_signature"), value = sig.take(24) + "...")
@@ -654,7 +603,7 @@ internal fun AuditEntryCard(
                         SecurityInfoRow(
                             label = localizedString("audit_integrity"),
                             value = said,
-                            modifier = Modifier.testable("txt_audit_integrity_${entry.id}", said),
+                            modifier = Modifier.testable("txt_audit_integrity_${entry.id.take(8)}", said),
                         )
                         if (entry.integrity == AuditIntegrity.NOT_INTACT) {
                             entry.integrityWarnings.forEachIndexed { i, w ->
@@ -665,7 +614,7 @@ internal fun AuditEntryCard(
                                     fontSize = 10.sp,
                                     color = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.padding(start = 8.dp, top = 2.dp)
-                                        .testable("txt_audit_integrity_warning_${entry.id}_$i", w),
+                                        .testable("txt_audit_integrity_warning_${entry.id.take(8)}_$i", w),
                                 )
                             }
                         }
@@ -683,7 +632,7 @@ internal fun AuditEntryCard(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Surface(
-                        modifier = Modifier.fillMaxWidth().testable("txt_audit_details.${entry.id}", entry.contextJson),
+                        modifier = Modifier.fillMaxWidth(),
                         color = MaterialTheme.colorScheme.surface,
                         shape = MaterialTheme.shapes.small
                     ) {

@@ -129,22 +129,6 @@ class RuntimeGroupReviewTest {
         assertNull(vm.runtimeData.value.cognitiveState)
     }
 
-    /** Both at once said "you may not" over "couldn't be read". */
-    @Test
-    fun runtime_a_read_that_fails_after_a_refusal_is_a_failed_read() {
-        val routes = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, String>>()
-        routes["POST /v1/system/runtime/state"] = 403 to """{"detail":"Insufficient permissions. Requires admin role or higher."}"""
-        using(Stub(routes)) { client ->
-            val vm = RuntimeViewModel(client).also { made += it }
-            vm.refresh()
-            awaitThat("refusal") { vm.adminRefused.value }
-            routes["POST /v1/system/runtime/state"] = 500 to "{}"
-            vm.refresh()
-            awaitThat("the failed read") { vm.runtimeData.value.readFailure != null }
-            assertFalse(vm.adminRefused.value, "the refusal is no longer the answer")
-        }
-    }
-
     // ── System (CSD-025) ─────────────────────────────────────────────────────
 
     @Test
@@ -262,14 +246,14 @@ class RuntimeGroupReviewTest {
             runBlocking {
                 val vm = TransportViewModel(agent.client(), nodeUrl = { node.url }).also { made += it }
                 vm.loadRadioConfig()
-                awaitThat("read back") { vm.state.value.mayApply }
+                awaitThat("read back") { vm.state.value.radioConfigRead }
                 assertTrue(vm.state.value.radioEnabled)
                 assertEquals("915000000", vm.state.value.frequencyHz)
                 vm.applyRadioConfig()
-                awaitThat("saved") { vm.state.value.apply != RadioApply.None }
-                assertEquals(RadioApply.Saved, vm.state.value.apply)
+                awaitThat("saved") { vm.state.value.successMessage != null || vm.state.value.error != null }
+                assertNull(vm.state.value.error)
                 val puts = synchronized(node.seen) { node.seen.filter { it.method == "PUT" } }
-                assertEquals(3, puts.size, "the switch, the port and the one number that is filled: an empty field is not written")
+                assertEquals(7, puts.size, "every key reached the node")
                 val enabled = Json.parseToJsonElement(puts.single { it.path.endsWith("net.radio.enabled") }.body).jsonObject["value"]
                 assertEquals(JsonPrimitive(true), enabled, "a boolean, not \"true\"")
                 val freq = Json.parseToJsonElement(puts.single { it.path.endsWith("frequency_hz") }.body).jsonObject["value"] as JsonPrimitive
@@ -304,62 +288,6 @@ class RuntimeGroupReviewTest {
         } finally {
             node.server.stop(0); agent.server.stop(0)
         }
-    }
-
-    /** Until the re-read has answered, the list is the one from before: the page says it is loading, not that this is it. */
-    @Test
-    fun config_a_save_is_over_once_the_settings_were_read_again() {
-        val answers = java.util.concurrent.Semaphore(1)
-        val routes = object : java.util.concurrent.ConcurrentHashMap<String, Pair<Int, String>>(mapOf("GET /v1/config" to (200 to nodeConfigMap))) {
-            override fun get(key: String): Pair<Int, String>? {
-                if (key == "GET /v1/config") answers.tryAcquire(10, java.util.concurrent.TimeUnit.SECONDS)
-                return super.get(key)
-            }
-        }
-        val stub = Stub(routes, fallback = 200 to """{"key":"k","value":null}""")
-        try {
-            runBlocking {
-                val vm = ConfigViewModel(stub.client(), nodeUrl = { stub.url }).also { made += it }
-                vm.loadConfigs()
-                awaitThat("the first read") { !vm.isLoading.value && vm.configData.value.sections.isNotEmpty() }
-                vm.updateConfig("net.radio.enabled", "false")
-                awaitThat("the save is said") { vm.successMessage.value != null }
-                delay(300)
-                assertTrue(vm.isLoading.value, "the re-read is still out, over the list from before")
-                answers.release()
-                awaitThat("the re-read") { !vm.isLoading.value }
-                assertNull(vm.error.value)
-            }
-        } finally { stub.server.stop(0) }
-    }
-
-    // ── Consent (CSD-054) ────────────────────────────────────────────────────
-
-    /** Between "changed" and the new record the page still draws the old one, so it goes on saying that it is loading. */
-    @Test
-    fun consent_a_change_of_stream_is_over_once_the_record_was_read_again() {
-        val stub = Stub(emptyMap(), fallback = 200 to """{"user_id":"u","stream":"temporary","categories":[],"granted_at":"2026-12-24T00:00:00Z","expires_at":null,"last_modified":"2026-12-24T00:00:00Z","impact_score":0.0,"attribution_count":0}""")
-        try {
-            runBlocking {
-                val second = kotlinx.coroutines.CompletableDeferred<ai.ciris.mobile.shared.ui.screens.ConsentScreenData>()
-                var reads = 0
-                val vm = ConsentViewModel(stub.client(), readRecord = {
-                    reads += 1
-                    if (reads == 1) ai.ciris.mobile.shared.ui.screens.ConsentScreenData(hasConsent = true, currentStream = "anonymous") else second.await()
-                }).also { made += it }
-                vm.loadConsentData()
-                awaitThat("the first read") { !vm.isLoading.value && vm.consentData.value.currentStream == "anonymous" }
-                vm.changeStream("temporary")
-                awaitThat("the change is said") { vm.successMessage.value != null && reads == 2 }
-                delay(300)
-                assertTrue(vm.isLoading.value, "the re-read is still out, over the record from before")
-                assertEquals("anonymous", vm.consentData.value.currentStream)
-                second.complete(ai.ciris.mobile.shared.ui.screens.ConsentScreenData(hasConsent = true, currentStream = "temporary"))
-                awaitThat("the re-read") { !vm.isLoading.value }
-                assertEquals("temporary", vm.consentData.value.currentStream)
-                assertNull(vm.error.value)
-            }
-        } finally { stub.server.stop(0) }
     }
 
     // ── Environment (CSD-002) ────────────────────────────────────────────────

@@ -88,6 +88,9 @@ data class CommunityRoom(
      */
     @SerialName("duty_holders")
     val dutyHolders: Map<String, List<String>>? = null,
+    /** 0.6: false for a public room, which has no call (CSD-134). Null on a node that does not say. */
+    @SerialName("private")
+    val isPrivate: Boolean? = null,
     /** 0.6: true for a two-person chat room, whose roster is fixed. */
     @SerialName("is_pair_room")
     val isPairRoom: Boolean = false,
@@ -102,7 +105,7 @@ data class CommunityRoom(
     @SerialName("inviter_proven")
     val inviterProven: Boolean? = true,
     /**
-     * Left over from an attempt to start a chat that never came to anything (from CIRISServer 0.7.7;
+     * Left over from an attempt to start a chat that never came to anything (0.7.7: pending, CIRISServer;
      * CIRISClient#646). The app offers to remove it, and never does so by itself. It is nobody's chat and no group.
      */
     @SerialName("unfinished_chat")

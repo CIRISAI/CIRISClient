@@ -80,10 +80,7 @@ fun InvitationsInbox(
 
     LaunchedEffect(Unit) { viewModel.load() }
 
-    Column(
-        modifier = Modifier.fillMaxWidth().testable(InviteTags.INBOX_STATE, inboxState(inbox, kind, hubTier)),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         refusal?.let {
             // No answer is not a refusal: it isn't known whether the answer went out (the inbox was read again).
             val title = if (it.isNoAnswer()) localizedString("mobile.invites_no_answer") else inviteRefusalText(it)
@@ -147,15 +144,6 @@ fun InvitationsInbox(
             )
         }
     }
-}
-
-/** Where the inbox stands for this hub, in one word (CSD-106): what the read came to, and which of its rows are drawn here. */
-private fun inboxState(inbox: InboxRead, kind: String, hubTier: String?): String = when (inbox) {
-    InboxRead.NotAsked -> "idle"
-    InboxRead.Loading -> "loading"
-    InboxRead.NotOnThisNode -> "not_on_this_node"
-    is InboxRead.Failed -> if (inbox.refusal != null) "refused" else "error"
-    is InboxRead.Loaded -> if (inboxFor(inbox.invites, kind, hubTier).isEmpty()) "empty" else "populated"
 }
 
 /** Who invited, by the name this person has for them; null where the sender was not proven and claims nobody known here. */
@@ -265,20 +253,6 @@ private fun AnswerConfirm(
 // ═════════════════════════════════════════════════════════════════════════════
 
 /**
- * The root of a roster's invitations (CSD-106), for the container the roster draws them in: its text is where their
- * read stands, said also where [PendingInvites] draws nothing.
- */
-internal fun Modifier.rosterInvitesRoot(read: GroupInvitesRead): Modifier = testable(InviteTags.ROSTER_STATE, rosterInvitesState(read))
-
-private fun rosterInvitesState(read: GroupInvitesRead): String = when (read) {
-    GroupInvitesRead.NotAsked -> "idle"
-    GroupInvitesRead.Loading -> "loading"
-    GroupInvitesRead.NotOnThisNode -> "not_on_this_node"
-    is GroupInvitesRead.Failed -> if (read.refusal != null) "refused" else "error"
-    is GroupInvitesRead.Loaded -> if (rosterInvites(read.invites).isEmpty()) "empty" else "populated"
-}
-
-/**
  * The invitations a roster draws under its members, each as the node reports
  * it and none counted as a member. [quorum] says how an accepted invitee is
  * seated: by the members' signatures, or by the founder's node on its own.
@@ -348,7 +322,6 @@ fun PendingInvites(
  */
 @Composable
 fun RoomPendingRows(
-    communityId: String,
     read: ai.ciris.mobile.shared.viewmodels.RoomPendingRead,
     busy: Boolean,
     nameOf: (String) -> String,
@@ -381,7 +354,7 @@ fun RoomPendingRows(
         is ai.ciris.mobile.shared.viewmodels.RoomPendingRead.Failed -> {
             val failedLine = localizedString("mobile.invites_seat_read_failed")
             Text(failedLine, style = CirisTheme.type.body, color = CirisTheme.tokens.dim, modifier = Modifier.testable(InviteTags.SEAT_READ_FAILED, failedLine))
-            CirisTextButton(localizedString("mobile.invites_seat_reload"), tag = InviteTags.seatReload(communityId), onClick = onReload, enabled = !busy)
+            CirisTextButton(localizedString("mobile.invites_seat_reload"), tag = InviteTags.seatReload("pending"), onClick = onReload, enabled = !busy)
         }
         // Loading and not-asked draw nothing of their own (the roster above is already drawn); a node
         // without the route has no seats to show.

@@ -45,9 +45,7 @@ data class UsersScreenState(
     val pagination: UsersPagination = UsersPagination(),
     val isLoading: Boolean = false,
     val isLoadingDetails: Boolean = false,
-    val error: String? = null,
-    /** The list was asked for at least once. Before that "No users found" would be a claim nobody checked. */
-    val asked: Boolean = false
+    val error: String? = null
 )
 
 /**
@@ -216,7 +214,7 @@ class UsersViewModel(
             logDebug(method, "Fetching users: page=${pagination.page}, " +
                     "search=${filter.search}, authType=${filter.authType}, apiRole=${filter.apiRole}")
 
-            _state.update { it.copy(isLoading = true, error = null, pagination = pagination, asked = true) }
+            _state.update { it.copy(isLoading = true, error = null, pagination = pagination) }
 
             try {
                 val response = apiClient.listUsers(

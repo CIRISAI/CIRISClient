@@ -614,9 +614,7 @@ class CommunitiesViewModel(
         val epoch = sessionEpoch
         viewModelScope.launch {
             _busy.value = true
-            // What the last act came to goes as the next one starts: one outcome is said at a time (CSD-102 `result`).
             _refusal.value = null
-            _applied.value = null
             try {
                 block()
             } catch (e: NodeRefusal) {
@@ -721,7 +719,7 @@ class CommunitiesViewModel(
             e is RouteNotOnThisHost -> CommunityReadFailure.NotOnThisNode
             e is NodeRefusal && e.statusCode == 404 && e.reasonId == null -> CommunityReadFailure.NotOnThisNode
             e is NodeRefusal -> CommunityReadFailure.Refused(e.reasonId, e.detail)
-            else -> CommunityReadFailure.Failed
+            else -> CommunityReadFailure.Refused(null, null)
         }
 
         fun detailFailure(e: Throwable): CommunityDetailRead =
@@ -890,10 +888,8 @@ sealed interface CommunityDetailRead {
 sealed interface CommunityReadFailure {
     /** This node does not serve `/v1/communities` (it predates 0.5.216). A fact about the node. */
     data object NotOnThisNode : CommunityReadFailure
-    /** The node answered, and the answer is not the list; [reasonId] is its typed id when it sent one. */
+    /** The node was asked and refused or failed; [reasonId] is its typed id when it sent one. */
     data class Refused(val reasonId: String?, val detail: String?) : CommunityReadFailure
-    /** Nothing readable came back. */
-    data object Failed : CommunityReadFailure
 }
 
 /** A refused act, kept with the op that asked, so the screen can say which. */

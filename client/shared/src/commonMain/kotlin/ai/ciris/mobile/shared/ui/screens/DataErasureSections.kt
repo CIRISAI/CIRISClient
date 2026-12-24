@@ -276,35 +276,33 @@ fun DeletionReceiptSection(controller: DataErasureController) {
             tone = Tone.DIM,
             tag = "data_receipts_none_issued",
         )
-        Column(Modifier.fillMaxWidth().testable("state_data_receipt_key", receiptKeyState(key))) {
-            when (val k = key) {
-                ReceiptKeyState.Loading -> StateBlock(ListState.Loading, tag = "data_receipts_key_loading", inline = true)
-                is ReceiptKeyState.Failed -> ErasureFailureBlock(
-                    k.failure,
-                    tagPrefix = "data_receipts_key",
-                    notOnThisHost = localizedString("mobile.data_receipts_not_on_this_agent"),
+        when (val k = key) {
+            ReceiptKeyState.Loading -> StateBlock(ListState.Loading, tag = "data_receipts_key_loading", inline = true)
+            is ReceiptKeyState.Failed -> ErasureFailureBlock(
+                k.failure,
+                tagPrefix = "data_receipts_key",
+                notOnThisHost = localizedString("mobile.data_receipts_not_on_this_agent"),
+            )
+            is ReceiptKeyState.Loaded -> {
+                FieldRow(
+                    label = localizedString("mobile.data_receipts_key_id"),
+                    value = k.key.publicKeyId,
+                    mono = true,
+                    protocol = "public_key_id",
+                    tag = "data_receipts_key_id",
                 )
-                is ReceiptKeyState.Loaded -> {
-                    FieldRow(
-                        label = localizedString("mobile.data_receipts_key_id"),
-                        value = k.key.publicKeyId,
-                        mono = true,
-                        protocol = "public_key_id",
-                        tag = "data_receipts_key_id",
-                    )
-                    FieldRow(
-                        label = localizedString("mobile.data_receipts_algorithm"),
-                        value = k.key.algorithm ?: NOT_READ,
-                        tag = "data_receipts_key_algorithm",
-                    )
-                    FieldRow(
-                        label = localizedString("mobile.data_receipts_public_key"),
-                        value = k.publicKeyB64 ?: NOT_READ,
-                        mono = true,
-                        gloss = if (k.publicKeyB64 == null) localizedString("mobile.data_receipts_public_key_unread") else null,
-                        tag = "data_receipts_public_key",
-                    )
-                }
+                FieldRow(
+                    label = localizedString("mobile.data_receipts_algorithm"),
+                    value = k.key.algorithm ?: NOT_READ,
+                    tag = "data_receipts_key_algorithm",
+                )
+                FieldRow(
+                    label = localizedString("mobile.data_receipts_public_key"),
+                    value = k.publicKeyB64 ?: NOT_READ,
+                    mono = true,
+                    gloss = if (k.publicKeyB64 == null) localizedString("mobile.data_receipts_public_key_unread") else null,
+                    tag = "data_receipts_public_key",
+                )
             }
         }
         FieldRow(
@@ -329,36 +327,8 @@ fun DeletionReceiptSection(controller: DataErasureController) {
             enabled = pasted.isNotBlank() && check !is ReceiptCheckState.Working,
             modifier = Modifier.fillMaxWidth(),
         )
-        // A state block only once a readable text was sent: nothing is out, and nothing was answered, before (CSD-039).
-        val checkState = receiptCheckState(check)
-        Column(
-            if (checkState == null) Modifier.fillMaxWidth()
-            else Modifier.fillMaxWidth().testable("state_data_receipt_check", checkState),
-        ) {
-            ReceiptCheckOutcome(check)
-        }
+        ReceiptCheckOutcome(check)
     }
-}
-
-/** How a call that gave no answer is named as a state (CSD-039 `receipt_key`, `receipt_check`). */
-private fun failureState(failure: ErasureFailure): String = when (failure) {
-    is ErasureFailure.NotOnThisHost -> "not_on_this_node"
-    is ErasureFailure.Refused -> "refused"
-    is ErasureFailure.Failed -> "error"
-}
-
-private fun receiptKeyState(key: ReceiptKeyState): String = when (key) {
-    ReceiptKeyState.Loading -> "loading"
-    is ReceiptKeyState.Failed -> failureState(key.failure)
-    is ReceiptKeyState.Loaded -> "populated"
-}
-
-/** Null when no check was asked: nothing pasted, or a text that is no receipt. */
-private fun receiptCheckState(check: ReceiptCheckState): String? = when (check) {
-    ReceiptCheckState.Idle, is ReceiptCheckState.Unreadable -> null
-    is ReceiptCheckState.Working -> "loading"
-    is ReceiptCheckState.Failed -> failureState(check.failure)
-    is ReceiptCheckState.Checked -> "populated"
 }
 
 @Composable

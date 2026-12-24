@@ -280,31 +280,6 @@ class HonestStatesTest {
         assertNull(vm.errorMessage.value, "a node without billing is not an error")
     }
 
-    @Test
-    fun billing_offers_its_packages_again_once_a_device_bills() {
-        val server = serving(
-            mapOf(
-                "/v1/api/billing/credits" to (200 to """
-                    {"has_credit":true,"credits_remaining":5,"free_uses_remaining":2,"total_uses":0,"plan_name":"free","purchase_required":false}
-                """.trimIndent())
-            )
-        )
-        withServer(server) { client ->
-            client.setClientMode(ClientMode.NODE)
-            val vm = BillingViewModel(client).also { made += it }
-            val offered = vm.products.value
-            assertTrue(offered.isNotEmpty())
-            vm.loadBalance()
-            awaitThat("the visit without billing settles") { vm.currentBalance.value == BALANCE_NOT_ON_THIS_NODE }
-            assertTrue(vm.products.value.isEmpty())
-
-            client.setClientMode(ClientMode.AGENT)
-            vm.loadBalance()
-            awaitThat("the balance is read") { vm.currentBalance.value == 7 }
-            assertEquals(offered, vm.products.value, "the same view model, now on a device that bills")
-        }
-    }
-
     // ── Capacity (CSD-004) ───────────────────────────────────────────────────
 
     @Test

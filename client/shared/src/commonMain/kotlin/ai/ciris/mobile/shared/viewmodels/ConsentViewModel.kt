@@ -197,42 +197,40 @@ class ConsentViewModel(
      * Load all consent data from API
      */
     fun loadConsentData() {
-        logInfo("loadConsentData", "Loading consent data")
-        launchInSession { epoch -> readConsentData(epoch) }
-    }
+        val method = "loadConsentData"
+        logInfo(method, "Loading consent data")
 
-    /** One read of the record, to its end: a change of stream waits for it, so "loading" stands until the new record is there. */
-    private suspend fun readConsentData(epoch: Long) {
-        val method = "readConsentData"
-        _isLoading.value = true
-        _error.value = null
+        launchInSession { epoch ->
+            _isLoading.value = true
+            _error.value = null
 
-        try {
-            val record = recordReader()
-            if (!current(epoch)) return
-            _consentData.value = record
-            val isPending = record.partnershipPending
+            try {
+                val record = recordReader()
+                if (!current(epoch)) return@launchInSession
+                _consentData.value = record
+                val isPending = record.partnershipPending
 
-            logInfo(method, "Consent data loaded: hasConsent=${record.hasConsent}, " +
-                    "stream=${record.currentStream}, partnershipPending=$isPending")
+                logInfo(method, "Consent data loaded: hasConsent=${record.hasConsent}, " +
+                        "stream=${record.currentStream}, partnershipPending=$isPending")
 
-            // Start polling if partnership is pending
-            if (isPending) {
-                startPartnershipPolling()
-            } else {
-                stopPartnershipPolling()
+                // Start polling if partnership is pending
+                if (isPending) {
+                    startPartnershipPolling()
+                } else {
+                    stopPartnershipPolling()
+                }
+
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!current(epoch)) return@launchInSession
+                logError(method, "Failed to load consent data: ${e::class.simpleName}: ${e.message}")
+                _error.value = "Failed to load consent data: ${e.message}"
+                _consentData.value = ConsentScreenData(readFailure = ReadFailure.of(e))
+            } finally {
+                // A superseded load must not clear the next session's spinner.
+                if (current(epoch)) _isLoading.value = false
             }
-
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (!current(epoch)) return
-            logError(method, "Failed to load consent data: ${e::class.simpleName}: ${e.message}")
-            _error.value = "Failed to load consent data: ${e.message}"
-            _consentData.value = ConsentScreenData(readFailure = ReadFailure.of(e))
-        } finally {
-            // A superseded load must not clear the next session's spinner.
-            if (current(epoch)) _isLoading.value = false
         }
     }
 
@@ -348,7 +346,7 @@ class ConsentViewModel(
                 logInfo(method, "Stream changed successfully to $streamId")
                 if (!current(epoch)) return@launchInSession
                 _successMessage.value = "Consent stream changed to ${streamId.uppercase()}"
-                readConsentData(epoch)
+                loadConsentData() // Reload to show updated status
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

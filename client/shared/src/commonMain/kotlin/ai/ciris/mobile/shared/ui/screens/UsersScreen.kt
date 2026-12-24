@@ -7,9 +7,6 @@ import ai.ciris.api.models.UserSummary
 import ai.ciris.api.models.WARole
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableResting
-import ai.ciris.mobile.shared.platform.testableWithHandler
-import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.UsersFilter
 import ai.ciris.mobile.shared.viewmodels.UsersPagination
 import ai.ciris.mobile.shared.viewmodels.UsersScreenState
@@ -113,7 +110,7 @@ fun UsersScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !state.isLoading,
-                        modifier = Modifier.testableClickable("btn_users_refresh", enabled = !state.isLoading) { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_users_refresh") { onRefresh() }
                     ) {
                         Icon(CIRISIcons.refresh, contentDescription = localizedString("mobile.common_refresh"))
                     }
@@ -130,7 +127,6 @@ fun UsersScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .testable("state_users_list", usersListState(state))
         ) {
             // Search bar
             SearchBar(
@@ -188,29 +184,25 @@ fun UsersScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val total = localizedString("users_count", mapOf("count" to state.pagination.totalItems.toString()))
                     Text(
-                        text = total,
+                        text = localizedString("users_count", mapOf("count" to state.pagination.totalItems.toString())),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testable("stat_users_total", total)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    val position = localizedString("users_page_count", mapOf(
-                        "page" to state.pagination.page.toString(),
-                        "total" to state.pagination.totalPages.toString()
-                    ))
                     Text(
-                        text = position,
+                        text = localizedString("users_page_count", mapOf(
+                            "page" to state.pagination.page.toString(),
+                            "total" to state.pagination.totalPages.toString()
+                        )),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testable("txt_users_page_position", position)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
             // User list
             Box(modifier = Modifier.weight(1f)) {
-                if (state.asked && state.users.isEmpty() && !state.isLoading) {
+                if (state.users.isEmpty() && !state.isLoading) {
                     // Empty state
                     Column(
                         modifier = Modifier
@@ -282,18 +274,6 @@ fun UsersScreen(
     }
 }
 
-/**
- * The state the list is in, as CSD-043 names it. A re-read is loading, though the rows held are still drawn. The one
- * error the view model holds is also a failed read of one account, and is drawn over the list either way.
- */
-private fun usersListState(state: UsersScreenState): String = when {
-    state.isLoading -> "loading"
-    state.error != null -> "error"
-    !state.asked -> "idle"
-    state.users.isEmpty() -> "empty"
-    else -> "populated"
-}
-
 @Composable
 private fun SearchBar(
     query: String,
@@ -301,15 +281,12 @@ private fun SearchBar(
     onSearch: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    rememberTextInputDriver("input_users_search", query, onValueChange = onQueryChange)
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
         placeholder = { Text(localizedString("users_search_placeholder")) },
         leadingIcon = {
-            IconButton(onClick = onSearch, modifier = Modifier.testableWithHandler("btn_users_search_submit") { onSearch() }) {
-                Icon(CIRISIcons.search, contentDescription = localizedString("users_search_placeholder"))
-            }
+            Icon(CIRISIcons.search, contentDescription = localizedString("users_filters"))
         },
         trailingIcon = {
             if (query.isNotEmpty()) {
@@ -322,9 +299,7 @@ private fun SearchBar(
             }
         },
         singleLine = true,
-        modifier = modifier.testable("input_users_search", query),
-        // The key's own meaning is named: without it Enter did nothing.
-        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+        modifier = modifier.testable("input_users_search"),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(
             onSearch = { onSearch() }
         )
@@ -488,22 +463,18 @@ private fun UserListItem(
                     // Auth type badge
                     RoleBadge(
                         text = user.authType,
-                        color = getAuthTypeColor(user.authType),
-                        modifier = Modifier.testableResting("chip_users_user_auth_type.${user.userId}", user.authType.uppercase())
+                        color = getAuthTypeColor(user.authType)
                     )
                     // API Role badge
                     RoleBadge(
                         text = user.apiRole.value,
-                        color = getApiRoleColor(user.apiRole),
-                        modifier = Modifier.testableResting("chip_users_user_api_role.${user.userId}", user.apiRole.value.uppercase())
+                        color = getApiRoleColor(user.apiRole)
                     )
                     // WA Role badge (if present)
                     user.waRole?.let { waRole ->
-                        val waRoleText = localizedString("users_wa_role", mapOf("role" to waRole.value))
                         RoleBadge(
-                            text = waRoleText,
-                            color = getWaRoleColor(waRole),
-                            modifier = Modifier.testableResting("chip_users_user_wa_role.${user.userId}", waRoleText.uppercase())
+                            text = localizedString("users_wa_role", mapOf("role" to waRole.value)),
+                            color = getWaRoleColor(waRole)
                         )
                     }
                 }
@@ -512,7 +483,6 @@ private fun UserListItem(
             // Status indicator
             Box(
                 modifier = Modifier
-                    .testableResting("chip_users_user_active.${user.userId}", (user.isActive == true).toString())
                     .size(12.dp)
                     .clip(CircleShape)
                     .background(
@@ -582,8 +552,6 @@ private fun UserDetailsPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .testable("card_users_details")
-            .testable("state_users_detail", if (isLoading) "loading" else "populated")
             .padding(16.dp)
     ) {
         // Header
@@ -609,8 +577,7 @@ private fun UserDetailsPanel(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(200.dp)
-                    .testable("state_users_detail__loading"),
+                    .height(200.dp),
                 contentAlignment = Alignment.Center
             ) {
                 CircularProgressIndicator()
@@ -640,8 +607,7 @@ private fun UserDetailsPanel(
                         Text(
                             text = email,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testable("txt_users_detail_email", email)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -650,19 +616,19 @@ private fun UserDetailsPanel(
             Spacer(modifier = Modifier.height(24.dp))
 
             // Details grid
-            DetailRow(tag = "txt_users_detail_id", label = localizedString("users_user_id"), value = user.userId)
-            DetailRow(tag = "txt_users_detail_auth_type", label = localizedString("users_auth_type"), value = user.authType)
-            DetailRow(tag = "txt_users_detail_api_role", label = localizedString("users_api_role"), value = user.apiRole.value)
+            DetailRow(label = localizedString("users_user_id"), value = user.userId)
+            DetailRow(label = localizedString("users_auth_type"), value = user.authType)
+            DetailRow(label = localizedString("users_api_role"), value = user.apiRole.value)
             user.waRole?.let {
-                DetailRow(tag = "txt_users_detail_wa_role", label = localizedString("users_api_role").replace("API", "WA"), value = it.value)
+                DetailRow(label = localizedString("users_api_role").replace("API", "WA"), value = it.value)
             }
             user.waId?.let {
-                DetailRow(tag = "txt_users_detail_wa_id", label = localizedString("users_api_role").replace("API Role", "WA ID"), value = it)
+                DetailRow(label = localizedString("users_api_role").replace("API Role", "WA ID"), value = it)
             }
-            DetailRow(tag = "txt_users_detail_status", label = localizedString("users_status"), value = if (user.isActive == true) localizedString("users_active") else localizedString("users_inactive"))
-            DetailRow(tag = "txt_users_detail_created", label = localizedString("users_created"), value = formatTimestamp(user.createdAt.toString()))
+            DetailRow(label = localizedString("users_status"), value = if (user.isActive == true) localizedString("users_active") else localizedString("users_inactive"))
+            DetailRow(label = localizedString("users_created"), value = formatTimestamp(user.createdAt.toString()))
             user.lastLogin?.let {
-                DetailRow(tag = "txt_users_detail_last_login", label = localizedString("users_last_login"), value = formatTimestamp(it.toString()))
+                DetailRow(label = localizedString("users_last_login"), value = formatTimestamp(it.toString()))
             }
 
             // Permissions
@@ -681,7 +647,6 @@ private fun UserDetailsPanel(
                 ) {
                     user.permissions.forEach { permission ->
                         Surface(
-                            modifier = Modifier.testable("txt_users_detail_permission.$permission", permission),
                             shape = RoundedCornerShape(4.dp),
                             color = MaterialTheme.colorScheme.secondaryContainer
                         ) {
@@ -712,7 +677,6 @@ private fun UserDetailsPanel(
                 ) {
                     customPerms.forEach { permission ->
                         Surface(
-                            modifier = Modifier.testable("txt_users_detail_custom_permission.$permission", permission),
                             shape = RoundedCornerShape(4.dp),
                             color = MaterialTheme.colorScheme.tertiaryContainer
                         ) {
@@ -740,10 +704,6 @@ private fun UserDetailsPanel(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testable(
-                                "txt_users_detail_linked.${account.provider}_${account.externalId}",
-                                listOfNotNull(account.provider.uppercase(), account.accountName).joinToString(" ")
-                            )
                             .padding(vertical = 4.dp),
                         shape = RoundedCornerShape(8.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant
@@ -777,7 +737,6 @@ private fun UserDetailsPanel(
 
 @Composable
 private fun DetailRow(
-    tag: String,
     label: String,
     value: String,
     modifier: Modifier = Modifier
@@ -785,7 +744,6 @@ private fun DetailRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .testable(tag, value)
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -817,7 +775,7 @@ private fun PaginationControls(
         IconButton(
             onClick = onPrevious,
             enabled = pagination.page > 1,
-            modifier = Modifier.testableClickable("btn_users_previous_page", enabled = pagination.page > 1) { onPrevious() }
+            modifier = Modifier.testableClickable("btn_users_previous_page") { onPrevious() }
         ) {
             Icon(CIRISIcons.arrowLeft, contentDescription = localizedString("mobile.common_back"))
         }
@@ -831,7 +789,7 @@ private fun PaginationControls(
         IconButton(
             onClick = onNext,
             enabled = pagination.page < pagination.totalPages,
-            modifier = Modifier.testableClickable("btn_users_next_page", enabled = pagination.page < pagination.totalPages) { onNext() }
+            modifier = Modifier.testableClickable("btn_users_next_page") { onNext() }
         ) {
             Icon(CIRISIcons.arrowRight, contentDescription = localizedString("mobile.common_next"))
         }

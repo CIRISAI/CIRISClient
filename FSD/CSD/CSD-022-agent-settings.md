@@ -72,8 +72,8 @@ fields:
     use: read
     type: string
     example: "Lagos, Nigeria"
-    renders: "Where you are — searched (`GET /v1/setup/location-search`) and set (`POST /v1/setup/location`). AGENT-ONLY ROUTE (§3)."
-    tag: input_agent_settings_search
+    renders: "Where you are — searched (`GET /v1/setup/location-search`) and set (`POST /v1/setup/location`). AGENT-ONLY ROUTE (§3). The search box is `input_agent_settings_search` in the model (section 2.1); the code draws it with no tag (gap `ground-has-no-states`)."
+    tag: "proposed:input_agent_settings_search"
   - ceg: x_private:brightness_preference
     use: read
     type: "enum[system,light,dark]"
@@ -153,12 +153,10 @@ local:
   # Setting up the AI assistant again could not delete its configuration.
   reset_failed:    {type: bool}
 reads:
-  # Whether this device's assistant still needs setup. The shell asks at its gate (CIRISApp.kt `brainUnconfigured`)
-  # and hands the answer to this screen, which draws false for a read that failed. On a node that names
-  # `node:forwards-agent-routes` (server 0.7.4 and later, with an assistant) the assistant's own `cognitive_state`
-  # in GET /v1/system/health says it: SETUP is `unconfigured` (`brainUnconfiguredFrom`, ClientMode.kt). Elsewhere
-  # it is GET /v1/setup/status, no session (CIRISServer src/auth/bootstrap.rs `setup_status`, loopback only),
-  # setup_required and not has_env_file, which the node answers about its own first run.
+  # GET /v1/setup/status on the node, no session (CIRISServer src/auth/bootstrap.rs `setup_status`, loopback only).
+  # `unconfigured`: setup_required and not config_exists. The shell asks it at its gate (CIRISApp.kt
+  # `brainUnconfigured`) and hands the answer to this screen, which draws false for a read that failed. The node
+  # answers it about its own first run, not the assistant's (section 2.2, gap `set-up-door-reads-the-node`).
   setup:
     via: {verb: GET, path: /v1/setup/status}
     of: []
@@ -388,7 +386,6 @@ acts:
         on_ok: [{ask: place}]
         on_refused: [{set: {place_result: not_saved}}, {ask: place}]
         on_fail: [{set: {place_result: unknown}}, {ask: place}]
-    was: "mi_agent_settings_pick_place.${result.latitude}_${result.longitude}"
   # Clear the search (the field's trailing button, and a tap outside the menu).
   - {id: clear_search, present: "mode = agent and query != blank and not (places = pending)", effect: [{set: {query: blank, results_open: false}}, {drop: [places]}]}
   # Interface (CSD-026), the assistant's renderer.
@@ -431,107 +428,98 @@ The model above is the screen as it should be drawn. The code draws most of it, 
 the `was:` entries). Where it does something else, the difference is one entry below, and
 `packaging/check_csd_code_gaps.py` proves each entry against the tree. The largest are: the whole page waits
 for the AI configuration; a failed read is drawn as values (the .env file's for the configuration, Proxy and
-0 GB for the mode, no place for where you are); and a switch of the mode is confirmed and its outcome is not
-said.
+0 GB for the mode, no place for where you are); a switch of the mode is confirmed and its outcome is not
+said; and the one door to set up an assistant later is keyed on an answer that is never true on a claimed node.
 
 ```yaml csd:code_gaps
 - id: page-waits-for-config
   card: 'every section is drawn whatever the assistant''s reads say: the AI configuration''s read has its own loading state in its own section (state_agent_settings_ai_config__loading), and sign out, the language and the rest are drawn while it is pending'
   code: 'while isLoading (SettingsViewModel.loadLlmConfig, on every open, every build) SettingsScreen draws settings_loading in place of the whole page, sign out included'
-  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_while: 'if \(isLoading\) \{'
 - id: config-failure-drawn-as-config
   card: 'a configuration read that got no answer, or an answer with no reason id (the assistant''s 401 is a sentence), is drawn as failed in its own section (state_agent_settings_ai_config__error), never as values'
   code: 'SettingsViewModel.loadLlmConfig catches the failure, logs that it is falling back to .env, and draws the provider and model of the .env file or of secure storage as if the assistant had answered'
-  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SettingsViewModel.kt
   open_while: 'falling back to \.env'
 - id: app-info-mode-unanswered
   card: 'App info''s mode row is drawn from the AI configuration''s answer, and only once it has come (app_mode, present when config_read)'
   code: 'InfoRow(mobile.settings_mode) is drawn on every build from isCirisProxy, which starts false: it says BYOK before an answer, after a failed read, and on a node build with no assistant (CIRISApiClient.getLlmConfig returns an empty configuration under nodeSkip)'
-  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_while: 'InfoRow\(localizedString\("mobile\.settings_mode"\)'
 - id: app-version-hardcoded
   card: 'App info''s version row is this build''s version (app_version)'
   code: 'the row says "2.1.0 (KMP)", a literal, on every build; the build''s version is CLIENT_VERSION, projected from VERSION'
-  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_while: '"2\.1\.0 \(KMP\)"'
 - id: mode-section-has-no-states
   card: 'the mode''s read has its own states in its section (state_agent_settings_mode_state: loading, error with Retry, populated), and the line naming the mode and the buttons are drawn only from an answer (mode_read)'
-  code: 'only the section''s tag says how the read stands; AgentModeSection starts at mutableStateOf(AgentMode.PROXY) with no status, so before an answer it draws Proxy as the mode in effect and the Server button off with 0 GB free; a failed read draws the exception''s own text (errorMsg = e.message), leaves Proxy marked as the mode with Client still pressable, and offers no Retry'
-  issue: 'CIRISClient#702'
+  code: 'AgentModeSection starts at mutableStateOf(AgentMode.PROXY) with no status, so before an answer it draws Proxy as the mode in effect and the Server button off with 0 GB free; a failed read draws the exception''s own text (errorMsg = e.message), leaves Proxy marked as the mode with Client still pressable, and offers no Retry'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_while: 'mutableStateOf\(AgentMode\.PROXY\)'
 - id: mode-in-effect-is-a-button
   card: 'the mode the assistant is set to is a line (txt_agent_settings_mode_now); a button is offered for each other mode only (to_client, to_proxy, to_server)'
   code: 'AgentModeSelector draws the three modes as three buttons, the one in effect among them; a press on that one does nothing and says nothing (onModeChange keeps only a target that is not the mode)'
-  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_while: 'if \(target != mode\) pendingMode = target'
 - id: mode-switch-confirmed
   card: 'a switch is one step (L6): PUT /v1/system/agent-mode signs no row and switching back undoes it, so the model has no confirm; the code''s confirm is written under the draft fence below'
   code: 'a press opens dialog_mode_confirm (network.mode_card.confirm_change_*), and only its btn_mode_confirm, labelled Restart Edge, sends the PUT; btn_mode_cancel sends nothing'
-  issue: 'CIRISClient#728'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_while: 'dialog_mode_confirm'
   blocked_on: 'the open question in section 7: is a switch that takes effect only when the assistant restarts confirmed, like a stop (CSD-145), or one step'
   decides: 'CIRISConstitution (the rule), Eric (the screen)'
 - id: mode-outcome-unsaid
   card: 'the outcome of a switch stays under the buttons until the next one: stored, to take effect when the assistant restarts (txt_agent_settings_mode_restart); the assistant''s no (txt_agent_settings_mode_declined); no answer, so whether it was stored is not known (txt_agent_settings_mode_unknown); and the mode is read again'
-  code: 'on success AgentModeSection marks the new mode as in effect and never reads requiresRestart (AgentModeChangeResult.Success carries it), and nothing restarts the assistant, though the confirm''s button says Restart Edge; the disk refusal is a line of its own (network.mode_card.insufficient_disk_error) and every other failure an untagged line of the answer''s or the exception''s English text; the mode is not read again'
-  issue: 'CIRISClient#703'
+  code: 'on success AgentModeSection marks the new mode as in effect and never reads requiresRestart (AgentModeChangeResult.Success carries it), and nothing restarts the assistant, though the confirm''s button says Restart Edge; the disk refusal is an untagged line (network.mode_card.insufficient_disk_error) and every other failure an untagged line of the answer''s or the exception''s English text; the mode is not read again'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_until: 'requiresRestart'
 - id: mode-no-answer-as-refusal
   card: 'a switch that got no answer (a 500, a timeout, a dropped connection) is on_fail, mode_unknown; only a 400, a 401 or a 403 is the assistant''s no (mode_declined)'
   code: 'CIRISApiClient.setAgentMode returns AgentModeChangeResult.Failure for every status but 200 and the disk 400, and for an exception, so no answer and a no are one value and the screen says the same for both'
-  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'AgentModeChangeResult\.Failure\(e\.message'
 - id: ground-has-no-states
   card: 'where you are has its own states (state_agent_settings_place_state: loading, error with Retry, empty, populated); the search box is input_agent_settings_search; the search''s answer is drawn as loading, error, no place found, or the places (state_agent_settings_places_state, mi_agent_settings_pick_place)'
-  code: 'LocationSection draws the current place only when currentLocationDisplay is not null, so a read that is out, a failed one (loadCurrentLocation sets null) and a place never set draw the same nothing, and the section''s tag says empty for all three; a failed or empty search draws nothing (searchLocations sets an empty list) and its tag says empty for both. The view model is the app''s (CIRISApp), so the last search''s text and places are still there on the next visit'
-  issue: 'CIRISClient#702'
+  code: 'LocationSection draws the current place only when currentLocationDisplay is not null, so a failed read (loadCurrentLocation sets null) and a place never set draw the same nothing; the box, its clear button and the places carry no tag; a failed or empty search draws nothing (searchLocations sets an empty list). The view model is the app''s (CIRISApp), so the last search''s text and places are still there on the next visit'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_while: 'currentLocationDisplay\?\.let \{ location ->'
 - id: place-outcome-transient
   card: 'the outcome of a pick stays under the search until the next pick, the assistant''s no (txt_agent_settings_place_not_saved) or no answer (txt_agent_settings_place_unknown), and where you are is read again'
   code: 'SettingsViewModel.selectLocation puts Failed to save location and the assistant''s sentence, or Failed to update location and the exception, in a snackbar, in English, gone after a few seconds; CIRISApiClient.updateUserLocation turns an exception into a success-false answer, so no answer is drawn as the assistant''s no; on success the place drawn is the answer''s, not a read'
-  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SettingsViewModel.kt
   open_while: '_errorMessage\.value = "Failed to save location: '
 - id: place-read-on-node
   card: 'with no assistant nothing about where you are is read (read_place is present only when mode = agent)'
   code: 'SettingsScreen''s LaunchedEffect calls viewModel.loadCurrentLocation() on every build, so a node build sends GET /v1/setup/location, which the node does not serve itself and has no assistant to forward to'
-  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_while: 'viewModel\.refresh\(\)\n\s*viewModel\.loadCurrentLocation\(\)'
 - id: rerun-failure-transient
   card: 'setting up the AI assistant again, when it could not delete the configuration, says so under the button until the next press (txt_agent_settings_reset_not_done)'
   code: 'SettingsViewModel.rerunSetupWizard puts Failed to re-run setup and the exception''s text in a snackbar, in English, gone after a few seconds'
-  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SettingsViewModel.kt
   open_while: '_errorMessage\.value = "Failed to re-run setup: '
 - id: refresh-on-node
   card: 'Refresh reads the AI configuration again, so it is present only with an assistant (mode = agent)'
   code: 'btn_refresh is drawn in the top bar on every build; on a node build it repeats a read that getLlmConfig skips'
-  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_while: 'actions = \{\s*IconButton\(\s*onClick = \{ viewModel\.refresh\(\) \}'
+- id: set-up-door-reads-the-node
+  card: 'Set up your assistant (set_up_agent) is offered when this device''s node has no configured assistant (setup.unconfigured)'
+  code: 'the shell computes brainUnconfigured from GET /v1/setup/status as setup_required and not config_exists (CIRISApp.kt); the node answers that route itself and never forwards it (CIRISServer src/auth/bootstrap.rs setup_status: setup_required is the node''s own first run and config_exists its negation), so the value is true only before the node is claimed and btn_set_up_agent is never drawn to a signed-in person. The other ways into Setup in CIRISApp.kt are on sign-in and first run, so a person who chose no assistant has no door to add one later'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
+  open_while: 's\.setup_required && !s\.has_env_file'
+  blocked_on: 'CIRISServer: no route says whether the node''s folded assistant still needs setup (section 7, question 3)'
+  owner: CIRISServer
 - id: communities-no-unanswer
   card: 'the answer is a Choice over its three values (opt_agent_settings_communities): unanswered, yes and no, so an answer can be taken back'
   code: 'LocalCommunitiesSection offers yes and no only; once answered, the question cannot be put back to unanswered on this screen'
-  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_until: 'LocalCommunityIntent\.UNANSWERED to \(|opt_agent_settings_communities\.unanswered'
   decides: 'Eric: whether an answer can be taken back here, or the question offers yes and no only once answered'
 - id: lines-untagged
   card: 'every line the model draws carries its derived tag, among them the AI configuration''s route line (txt_agent_settings_ai_route), the re-run confirmation (sheet_agent_settings_rerun_confirm), the communities card (card_agent_settings_communities_card) and App info (card_agent_settings_app_info, txt_agent_settings_app_version, txt_agent_settings_app_mode)'
-  code: 'the AlertDialog of Set up the AI assistant again itself carries no tag (its buttons are btn_reset_confirm and btn_reset_cancel)'
-  issue: 'CIRISClient#702'
+  code: 'the provider and model line under LLM settings, the AlertDialog of Set up the AI assistant again itself (its buttons are btn_reset_confirm and btn_reset_cancel), the communities column and the App info rows carry no tag'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_until: '(?s)\A(?=.*txt_agent_settings_ai_route)(?=.*sheet_agent_settings_rerun_confirm)(?=.*card_agent_settings_communities_card)(?=.*card_agent_settings_app_info)'
 ```
@@ -590,7 +578,7 @@ the folded assistant only what the node does not serve), CIRISAgent v3.0.13 (`ci
 | the country list | `GET /v1/setup/countries` | CIRISAgent (`setup/location.py:237`) | live, **wired and unreached, deliberately**. It returns every country it knows, with its currency code. The place picker is search-only (`location-search` already returns the country of each hit), so it does not need it, and no CC clause asks for a country list. The display-currency dropdown that once sat beside it is gone: its one reader was the wallet, removed on 2026-12-13. Wiring it would be a second source for a value that already has one (AGENTS.md). Candidate for removal from `CIRISApiClientProtocol` |
 | the agent's mode (client / proxy / server) | `GET` · `PUT /v1/system/agent-mode` | **CIRISAgent** (`routes/system/agent_mode.py`: `get_agent_mode` is OBSERVER, `put_agent_mode` SYSTEM_ADMIN) | live — `AgentModeSection`, agent builds only. GET answers `{data: AgentModeStatus}`. PUT answers 200 `{data, requires_restart: true}` (always true: it stores the mode and restarts nothing), 400 `{"error": "INSUFFICIENT_DISK", available_bytes, required_bytes}`, a 401 or 403 that is a sentence with no id (`dependencies/auth.py`), and a 500 that is a sentence. One step on this card (L6); the code confirms first and drops `requires_restart` (gaps `mode-switch-confirmed`, `mode-outcome-unsaid`). **This card owns it** (route map duplicate pair 9): it is the agent's configuration, like the AI configuration beside it, and nothing a node serves. The Network hub's `ModeCard` (LayerGlobalCommons, CSD-051) is the duplicate: a cohort surface calling an agent-only route, which 404s on a node build |
 | the LLM config read-back | `GET /v1/setup/config` | CIRISAgent | live (`routes/setup/config.py` `get_current_config`; once configured it needs a session, and its 401 is the sentence `Authentication required`) — `CIRISApiClient.getLlmConfig`, which skips it under `nodeSkip` and returns an empty configuration; then `GET /v1/system/llm/ciris-services/status` (`routes/system/llm_routes.py`), whose failure is read as enabled. A failed read is drawn from .env today (gap `config-failure-drawn-as-config`) |
-| the node's setup status | `GET /v1/setup/status` | **CIRISServer** | live (`src/auth/bootstrap.rs` `setup_status`, loopback, no session): the NODE's first run, `setup_required` its first run and `config_exists` the negation. The node answers it itself and never forwards it (`src/proxy.rs`, the test at :397 and :408), so the assistant's own (`routes/setup/status.py`) is never reached. Read by the shell, not this screen, and only from a node that does not name `node:forwards-agent-routes`; from one that does, `btn_set_up_agent` is keyed by the assistant's own `cognitive_state` in `GET /v1/system/health` (`CIRISApp.kt:1996-2005`, `brainUnconfiguredFrom`) |
+| the node's setup status | `GET /v1/setup/status` | **CIRISServer** | live (`src/auth/bootstrap.rs` `setup_status`, loopback, no session): the NODE's first run, `setup_required` its first run and `config_exists` the negation. The node answers it itself and never forwards it (`src/proxy.rs`, the test at :397 and :408), so the assistant's own (`routes/setup/status.py`) is never reached. Read by the shell, not this screen (`CIRISApp.kt` `brainUnconfigured`); it keys `btn_set_up_agent` (gap `set-up-door-reads-the-node`) |
 | language / theme / viz | — | **device** | `SecureStorage`; no route, correctly |
 | self-attestation | `GET /v1/setup/verify-status` · `/attestation-status` | CIRISAgent | live (`setup/attestation.py`); the node's `/v1/system/verify-status` is a different route. **Not called from this screen**; the ladder is CSD-052's |
 | this build's locale manifest | — **nothing emits it** | **CIRISClient** | **missing, and ours.** CIRISVerify verifies `provenance:build_manifest:{target}:locale:{lang_code}` from v3.8.0 — `ciris-verify-core/src/federation_provenance.rs:56`, constructor `:160`, longest-prefix dispatch `:432`. What is absent is the PRODUCER: nothing in this repo outside `FSD/CSD/` names `build_manifest` — no workflow, no packaging script, no pinned `ciris-verify`. We ship the locale bundles (AGENTS.md: "`localization/` — the OTHER thing this repo owns"), so only we can sign them. **CIRISClient#102** |
@@ -708,15 +696,14 @@ the verified rung is a device test.
    Restart Edge) and nothing performs it. The card draws the truth, that the
    mode takes effect when the assistant restarts (`mode_restart`); who
    restarts it is section 7's second question.
-7. **The door to set up an assistant later asks the assistant.** On a node that
-   names `node:forwards-agent-routes` (server 0.7.4 and later, with an assistant)
-   the assistant's own state in the node's `GET /v1/system/health`,
-   `cognitive_state: SETUP`, says that it still needs setup, and `btn_set_up_agent`
-   is drawn (`brainUnconfiguredFrom`, `models/ClientMode.kt:142-146`;
-   CIRISClient#605). `GET /v1/setup/status` is about the node itself (CIRISServer
-   `src/auth/bootstrap.rs` `setup_status`) and says no once the node is claimed; it
-   is asked only where that name is missing, and an app with an assistant on such a
-   node is refused before anything is drawn (`NodeTooOldForAppScreen`).
+7. **The door to set up an assistant later reads the node.** The shell asks
+   `GET /v1/setup/status` whether the assistant needs setup, and the node
+   answers it about itself (CIRISServer `src/auth/bootstrap.rs`
+   `setup_status`; the proxy test in `src/proxy.rs` asserts the assistant's
+   answer is never reached). On a claimed node the answer is always no, so
+   `btn_set_up_agent` is never drawn. **Ask (CIRISServer): a route, or a
+   member of the node's own answer, that says whether the folded assistant
+   still needs setup** (section 7, question 3).
 
 ## 7. Open questions (who decides)
 
@@ -732,9 +719,10 @@ the verified rung is a device test.
    always answers `requires_restart: true` and restarts nothing. The card
    draws the second (`txt_agent_settings_mode_restart`).
 3. **Which route says whether this device's assistant still needs setup?**
-   *Settled* (kept here so the number still points somewhere): the assistant's
-   own `cognitive_state` in the node's `GET /v1/system/health`, since server
-   0.7.4 (section 6, number 7).
+   CIRISServer: the node answers `GET /v1/setup/status` about its own first
+   run and never forwards it, so the client cannot ask the assistant's
+   `routes/setup/status.py`. Until it is answered, the one door to add an
+   assistant later is never drawn (gap `set-up-door-reads-the-node`).
 4. **Is the sign-out confirm ruled?** This screen hands sign-out to the
    shell's, which confirms it. The question is CSD-037's section 7, question 3:
    Eric for the screen, CIRISConstitution for the rule, and whether its gated
