@@ -291,15 +291,15 @@ class RuntimeGroupReviewTest {
         try {
             runBlocking {
                 val vm = ConfigViewModel(agent.client(), nodeUrl = { node.url }).also { made += it }
-                vm.loadConfigs()
-                awaitThat("read") { vm.configData.value != null || vm.error.value != null }
-                assertNull(vm.error.value)
+                vm.startPolling()
+                awaitThat("read") { !vm.configData.value.loading }
+                assertNull(vm.configData.value.readFailure)
                 vm.updateConfig("net.radio.enabled", "false")
-                awaitThat("saved") { vm.successMessage.value != null || vm.error.value != null }
-                assertNull(vm.error.value)
+                awaitThat("saved") { !vm.configData.value.loading }
+                assertNull(vm.configData.value.writeNote)
                 vm.deleteConfig("net.radio.frequency_hz")
-                awaitThat("deleted") { synchronized(node.seen) { node.seen.any { it.method == "DELETE" } } || vm.error.value != null }
-                assertNull(vm.error.value)
+                awaitThat("deleted") { !vm.configData.value.loading }
+                assertNull(vm.configData.value.writeNote)
                 val methods = synchronized(node.seen) { node.seen.map { it.method }.toSet() }
                 assertEquals(setOf("GET", "PUT", "DELETE"), methods, "the node saw the read, the write and the delete")
                 assertTrue(agent.seen.isEmpty(), "This node › Config reached the agent: ${agent.paths()}")
@@ -309,7 +309,7 @@ class RuntimeGroupReviewTest {
         }
     }
 
-    /** Until the re-read has answered, the list is the one from before: the page says it is loading, not that this is it. */
+    /** Until the re-read has answered, the page says that it is loading: the list from before is not what is set now. */
     @Test
     fun config_a_save_is_over_once_the_settings_were_read_again() {
         val answers = java.util.concurrent.Semaphore(1)
@@ -323,15 +323,16 @@ class RuntimeGroupReviewTest {
         try {
             runBlocking {
                 val vm = ConfigViewModel(stub.client(), nodeUrl = { stub.url }).also { made += it }
-                vm.loadConfigs()
-                awaitThat("the first read") { !vm.isLoading.value && vm.configData.value.sections.isNotEmpty() }
+                vm.startPolling()
+                awaitThat("the first read") { !vm.configData.value.loading && vm.configData.value.sections?.isNotEmpty() == true }
                 vm.updateConfig("net.radio.enabled", "false")
-                awaitThat("the save is said") { vm.successMessage.value != null }
+                awaitThat("the save is answered") { !vm.configData.value.writing }
                 delay(300)
-                assertTrue(vm.isLoading.value, "the re-read is still out, over the list from before")
+                assertTrue(vm.configData.value.reading, "the re-read is still out")
+                assertNull(vm.configData.value.sections, "and the list from before is gone")
                 answers.release()
-                awaitThat("the re-read") { !vm.isLoading.value }
-                assertNull(vm.error.value)
+                awaitThat("the re-read") { !vm.configData.value.loading }
+                assertNull(vm.configData.value.readFailure)
             }
         } finally { stub.server.stop(0) }
     }

@@ -84,8 +84,8 @@ class AskedAndToldTest {
             val mesh = MeshConfigViewModel(api).also { made += it }
             mesh.refresh()
             withTimeout(15_000) { while (mesh.loading.value) delay(20) }
-            assertEquals(null, mesh.error.value)
-            assertEquals("not_on_this_node", meshPlaneState(mesh.loading.value, mesh.error.value, mesh.read.value, mesh.notServed.value))
+            assertEquals(null, mesh.readFailure.value)
+            assertEquals("not_on_this_node", meshPlaneState(mesh.loading.value, mesh.readFailure.value, mesh.read.value, mesh.notServed.value))
             server?.stop(0)
         }
         val url = serving { _, _ -> 404 to """{"standing":"action_unknown","refused":false}""" }

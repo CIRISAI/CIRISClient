@@ -5708,7 +5708,13 @@ class CIRISApiClient internal constructor(
                 response.bodyAsText(),
                 response.status,
                 ai.ciris.mobile.shared.models.surfaces.MeshConfigRead.serializer(),
-            )
+            ).also {
+                // Neither a plane nor the surface's own no: an ended session, or an AI assistant that is stopped. It
+                // reads as a plane with nothing in it, and is a read that failed (CSD-023).
+                if (!response.status.isSuccess() && it.standing.isBlank() && !it.refused) {
+                    throw answered(response, "API error: HTTP ${response.status.value}")
+                }
+            }
         } catch (e: Exception) {
             logException(method, e, "nodeUrl=$nodeUrl")
             throw e

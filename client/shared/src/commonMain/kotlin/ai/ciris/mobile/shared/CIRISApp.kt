@@ -4612,11 +4612,9 @@ private fun CIRISAppSession(
 
             Screen.Config -> {
                 val configData by configViewModel.configData.collectAsState()
-                val isConfigLoading by configViewModel.isLoading.collectAsState()
                 val configSearchQuery by configViewModel.searchQuery.collectAsState()
                 val configSelectedCategory by configViewModel.selectedCategory.collectAsState()
                 val configExpandedSections by configViewModel.expandedSections.collectAsState()
-                val configError by configViewModel.error.collectAsState()
 
                 // Start/stop polling based on screen visibility
                 DisposableEffect(Unit) {
@@ -4628,18 +4626,8 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(configError) {
-                    configError?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Config] Config error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Config] Rendering config screen: " +
-                        "sections=${configData.sections.size}, isLoading=$isConfigLoading")
-
                 ConfigScreen(
                     configData = configData,
-                    isLoading = isConfigLoading,
                     searchQuery = configSearchQuery,
                     selectedCategory = configSelectedCategory,
                     expandedSections = configExpandedSections,
@@ -4655,6 +4643,7 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Config] Toggle section: $section")
                         configViewModel.toggleSection(section)
                     },
+                    onAskChange = configViewModel::clearWriteNote,
                     onUpdateConfig = { key, value ->
                         PlatformLogger.i("CIRISApp", "[Screen.Config] Update config: $key (value not logged)")
                         configViewModel.updateConfig(key, value)

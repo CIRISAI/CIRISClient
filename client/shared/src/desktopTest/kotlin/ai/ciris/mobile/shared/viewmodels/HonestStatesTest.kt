@@ -218,7 +218,7 @@ class HonestStatesTest {
     @Test
     fun config_a_failed_read_is_not_a_search_miss() = withServer(serving()) { client ->
         val vm = ConfigViewModel(client).also { made += it }
-        vm.loadConfigs()
+        vm.startPolling()
         awaitThat("config read failure") { vm.configData.value.readFailure != null }
         assertIs<ReadFailure.Failed>(vm.configData.value.readFailure)
     }
