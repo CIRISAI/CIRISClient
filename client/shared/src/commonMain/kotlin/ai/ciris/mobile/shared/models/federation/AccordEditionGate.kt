@@ -3,15 +3,13 @@ package ai.ciris.mobile.shared.models.federation
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 
 /**
- * WHAT THE ACCORD CARD OFFERS ON WHICH MESH (CSD-067 §4, CSD-003, CSD-069).
+ * WHAT THE ACCORD CARD OFFERS ON WHICH MESH (CSD-067 §4, CSD-003).
  *
  * v62 is a total re-genesis, and it retires the 0.5.x acts below: admitting a
  * node, proposing a canonical, blessing CI workers (deferred to v62.1, held),
- * re-minting or re-scrubbing the root, co-scrub pasting, conferring a duty from
- * the accord (duties come from the trust root), the canonical withdraw and
- * supersede doors (deleted: only a later bundle un-seats a canonical), and the
- * in-app 0.5.x ceremonies (the v62 genesis is the offline ceremony tool, with no
- * HTTP route). Holder provisioning is CEREMONY step 1, offline, on v62.
+ * re-minting or re-scrubbing the root, co-scrub pasting, and the canonical
+ * withdraw and supersede doors (deleted: only a later bundle un-seats a
+ * canonical). The v62 genesis is the offline ceremony tool, with no HTTP route.
  *
  * On [NodeEdition.EDITION_1] every act is offered exactly as before. On
  * [NodeEdition.EDITION_2] and on [NodeEdition.UNKNOWN] the retired acts are not
@@ -25,7 +23,7 @@ object AccordEditionGate {
     /** `[+ New]` ids that exist only on the earlier mesh. */
     val RETIRED_NEW_ACTIONS: Set<String> = setOf(
         "admit_node", "add_canonical", "bless_ci_workers", "remint_trust_root",
-        "rescrub_trust_root", "cosign_paste", "found_accord", "confer_duty",
+        "rescrub_trust_root", "cosign_paste",
     )
 
     /** Holder acts whose v62 route is not served yet (0.6: pending (CIRISServer)). Halt and drill are served. */
@@ -44,12 +42,6 @@ object AccordEditionGate {
 
     /** The canonical rows' withdraw and supersede doors (deleted on v62). */
     fun offersCanonicalDoors(edition: NodeEdition): Boolean = edition == NodeEdition.EDITION_1
-
-    /**
-     * The in-app 0.5.x ceremonies: the family-envelope genesis (CSD-069), the
-     * final genesis and its amend (CSD-067), and holder provisioning (CSD-068).
-     */
-    fun offersInAppCeremony(edition: NodeEdition): Boolean = edition == NodeEdition.EDITION_1
 
     /**
      * The 0.5.x-only reads the card makes on entry (canonical roster, gossiped

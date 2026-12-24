@@ -5,7 +5,6 @@
     "DELETE /v1/files/{} :: Call, Files, UserChat",
     "DELETE /v1/self/add-device :: IdentityManagement, MyDevices",
     "DELETE /v1/system/adapters/{} :: Adapters, LLMSettings",
-    "POST /v1/accord/provision-holder :: AccordCeremony, ProvisionAccordHolder",
     "POST /v1/chat :: AffiliationsChats, Call, CommunityChats, Contacts, UserChat",
     "POST /v1/chat/{}/files :: Call, Files, UserChat",
     "POST /v1/chat/{}/items/{}/clear :: Call, Files, UserChat",
