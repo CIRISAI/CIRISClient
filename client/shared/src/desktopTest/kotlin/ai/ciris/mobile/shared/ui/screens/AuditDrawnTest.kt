@@ -49,10 +49,10 @@ class AuditDrawnTest {
     private fun FirstRunKit.Scene.press(tag: String) { TestAutomation.triggerClick(tag); frames(4) }
 
     /** The page's tags and their texts; [act] presses, and what it did stands in [pressed]. */
-    private fun draw(state: AuditScreenState, width: Int = 500, act: FirstRunKit.Scene.() -> Unit = {}): Map<String, String?> {
+    private fun draw(state: AuditScreenState, width: Int = 500, fontScale: Float = 1f, act: FirstRunKit.Scene.() -> Unit = {}): Map<String, String?> {
         FirstRunKit.registered.clear()
         given = mutableStateOf(state)
-        return FirstRunKit.Scene(width, 1000, 1f) {
+        return FirstRunKit.Scene(width, 1000, 1f, fontScale) {
             FirstRunKit.Themed {
                 AuditScreen(
                     auditState = given.value, onRefresh = { pressed += "refresh" }, onLoadMore = { pressed += "more" },
@@ -172,6 +172,17 @@ class AuditDrawnTest {
         assertEquals("Erfolgreich" to "Fehlgeschlagen", drawn["chip_audit_entry_outcome.a"] to drawn["chip_audit_entry_outcome.b"])
         assertEquals("Beschreibung: Said hello\nParameter:\n  channel: api", drawn["txt_audit_details.a"])
         assertEquals("2026-09-04 20:02", drawn["txt_audit_when.a"], "11:02 on the wire's clock")
+    }
+
+    /** The total was left what the first count did not take of the line, and stood in it two letters to a line. */
+    @Test
+    fun onAPhoneWithLargeTextTheTotalGoesUnderTheFirstCount() {
+        runBlocking { en.preloadLanguages(listOf("de")) }
+        en.setTemporaryLanguage("de")
+        draw(more, width = 360, fontScale = 1.6f) {
+            val (showing, total) = listOf("showing", "total").map { FirstRunKit.registered.getValue("stat_audit_$it") }
+            assertTrue(total.h <= showing.h, "$showing, $total")
+        }
     }
 
     /** Side by side they were squeezed on a phone, one letter to a line. */

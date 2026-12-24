@@ -3313,6 +3313,7 @@
     "wa_approved": "Imeidhinishwa. Msaidizi wa AI anaendelea kwa kufuata mwongozo wako.",
     "wa_rejected": "Imerekodiwa kuwa imekataliwa. Msaidizi wa AI haendelei na jambo hili.",
     "wa_decision_not_known": "Hakuna jibu lililorudi, kwa hivyo haijulikani kama uamuzi wako ulirekodiwa. Orodha ilisomwa tena.",
+    "wa_proposals": "Mapendekezo ya msaidizi wa AI",
     "wa_budget_start_not_confirmed": "Bajeti imeidhinishwa, lakini kuanza kwa kazi hakukuthibitishwa. Ikiwa pendekezo bado liko kwenye orodha, lifungue na uanze kazi kutoka hapo.",
     "wa_budget_not_allowed": "Ni Wise Authority pekee anayeweza kuidhinisha bajeti. Akaunti hii haiwezi.",
     "wa_active": "Wise Authorities wanaofanya kazi",
@@ -7169,7 +7170,8 @@
     "no_signed_request_row": "Uahirishaji huu hauna ombi lililosainiwa, hivyo hakuna kitu ambacho jibu lako lililosainiwa linaweza kujibu."
   },
   "deferral": {
-    "unknown_request": "Kifaa hiki hakijui ombi la uahirishaji huu."
+    "unknown_request": "Kifaa hiki hakijui ombi la uahirishaji huu.",
+    "no_identity": "Uamuzi wako haukurekodiwa. Ni lazima utiwe saini kwa kitambulisho chako cha shirikisho, na kitambulisho hicho hakipo kwenye kifaa hiki."
   },
   "binding": {
     "challenge_malformed": "Ukaguzi wa kuingia wa chumba haukuweza kusomwa.",

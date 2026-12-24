@@ -2590,6 +2590,7 @@
     "wa_approved": "An amince. Mataimakin AI yana ci gaba bisa ga jagorancinku.",
     "wa_rejected": "An rubuta shi a matsayin wanda aka ƙi. Mataimakin AI ba zai ci gaba da wannan ba.",
     "wa_decision_not_known": "Ba a sami amsa ba, don haka ba a san ko an rubuta hukuncinku ba. An sake karanta jerin.",
+    "wa_proposals": "Shawarwarin mataimakin AI",
     "wa_budget_start_not_confirmed": "An amince da kasafin kuɗi, amma ba a tabbatar an fara aikin ba. Idan shawarar har yanzu tana cikin jerin, ku buɗe ta ku fara aikin daga can.",
     "wa_budget_not_allowed": "Hukumar Hikima kaɗai ce za ta iya amincewa da kasafin kuɗi. Wannan asusun ba zai iya ba.",
     "wa_active": "Hukumomin Hikima masu aiki",
@@ -7169,7 +7170,8 @@
     "no_signed_request_row": "Wannan jinkiri ba shi da buƙatar da aka sa hannu a kai, don haka babu abin da amsarku da aka sa hannu za ta amsa."
   },
   "deferral": {
-    "unknown_request": "Wannan na'urar ba ta san buƙatar wannan jinkirin ba."
+    "unknown_request": "Wannan na'urar ba ta san buƙatar wannan jinkirin ba.",
+    "no_identity": "Ba a rubuta hukuncinku ba. Dole a sa hannu kan hukuncin da ID ɗin tarayyarku, amma ID ɗin ba ya kan wannan na'ura."
   },
   "binding": {
     "challenge_malformed": "Ba a iya karanta binciken shiga na ɗakin ba.",

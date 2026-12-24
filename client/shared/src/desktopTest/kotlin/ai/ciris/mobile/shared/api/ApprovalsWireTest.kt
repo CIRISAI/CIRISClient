@@ -2,8 +2,11 @@ package ai.ciris.mobile.shared.api
 
 import ai.ciris.mobile.shared.approvals.BudgetGrantError
 import ai.ciris.mobile.shared.approvals.BudgetGrantOutcome
+import ai.ciris.mobile.shared.approvals.CIRISApprovalsApi
 import ai.ciris.mobile.shared.approvals.TicketUpdateOutcome
+import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.models.ClientMode
+import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.viewmodels.IdentityResolveOutcome
 import ai.ciris.mobile.shared.viewmodels.ProposalDecision
@@ -11,6 +14,7 @@ import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
 import java.net.InetSocketAddress
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -40,9 +44,14 @@ class ApprovalsWireTest {
         }
         start()
     }
-    private val client = CIRISApiClient("http://127.0.0.1:${server.address.port}", "tok")
+    private val client = CIRISApiClient("http://127.0.0.1:${server.address.port}", "tok").apply { setAccessToken("tok") }
 
-    @AfterTest fun stop() = server.stop(0)
+    private val savedWords = LocalizationHelper.getManager()
+
+    /** Whether a reason has a sentence is asked of the bundle, as in the app. */
+    @BeforeTest fun words() = LocalizationHelper.setManager(FirstRunKit.english)
+
+    @AfterTest fun stop() { server.stop(0); LocalizationHelper.setManager(savedWords) }
 
     private fun answers(status: Int, body: String) { this.status = status; this.body = body; hangUp = false }
 
@@ -70,6 +79,27 @@ class ApprovalsWireTest {
         assertIs<ReadFailure.Failed>(ReadFailure.of(assertFailsWith<Exception> { runBlocking { client.getDeferralList() } }))
     }
 
+    // csd-case: CSD-041 deferrals.answer=declined
+    // csd-case: CSD-041 deferrals.answer=limited
+    // csd-case: CSD-041 proposals.answer=declined
+    // csd-case: CSD-041 proposals.answer=limited
+    @Test
+    fun aListThatIsRefusedIsNotOneThatFailedAndSaysWhy() {
+        for ((status, body, why) in listOf(
+            Triple(401, """{"detail":"Invalid session token"}""", RefusedText.SESSION_ENDED),
+            Triple(429, """{"detail":"Too many requests. Please wait 12 seconds before trying again.","error":"rate_limit_exceeded","retry_after":12}""", RefusedText.TOO_MANY_REQUESTS),
+        )) {
+            answers(status, body)
+            for ((list, ask) in listOf<Pair<String, suspend () -> Any>>(
+                "deferrals" to { client.getDeferralList() },
+                "proposals" to { CIRISApprovalsApi(client).fetchProposals() },
+            )) {
+                val thrown = assertFailsWith<Exception>("$list, $status") { runBlocking { ask() } }
+                assertEquals(why, assertIs<ReadFailure.Refused>(ReadFailure.of(thrown), "$list, $status").textKey, list)
+            }
+        }
+    }
+
     // csd-case: CSD-041 status.answer=not_here
     @Test
     fun noStatusIsMadeUpForADeviceWithoutAnAssistant() {
@@ -93,17 +123,35 @@ class ApprovalsWireTest {
         for (o in resolves()) assertEquals(RefusedText.STOPPED, assertIs<IdentityResolveOutcome.Refused>(o).textKey)
     }
 
+    /** The device refuses the row that carries the decision, and the AI assistant passes its reason on. */
+    @Test
+    fun theOwnerIsNotToldThatTheyAreNotTheOwner() {
+        for ((id, said, why) in listOf(
+            Triple("deferral.no_identity", "the owner has no federation ID yet", "deferral.no_identity"),
+            Triple("deferral.refused", "the store refused the row: unknown key", null),
+            Triple("deferral.resolver_has_no_key", "signed in, but this node holds no key for you", RefusedText.NOT_THE_OWNER),
+            Triple("deferral.delegated", "a delegated session cannot answer a deferral", RefusedText.NOT_THE_OWNER),
+        )) {
+            answers(403, rowRefused("FORBIDDEN", id, said, "refused"))
+            for (o in resolves()) {
+                val refused = assertIs<IdentityResolveOutcome.Refused>(o, id)
+                assertEquals(why, refused.textKey, id)
+                assertEquals("The resolution was not recorded: $id: $said", refused.refusal.detail, "its own words, for a reason without a sentence")
+            }
+        }
+    }
+
     // csd-case: CSD-041 approve=failed
     // csd-case: CSD-041 identity_reject=failed
     // csd-case: CSD-041 start=failed
     // csd-case: CSD-041 grant=failed
     @Test
     fun aDecisionThatWasNotAnsweredIsNotANo() {
-        for (s in listOf(500, 502, 503)) {
-            answers(s, """{"detail":"boom"}""")
-            assertEquals(List(2) { IdentityResolveOutcome.Unknown }, resolves(), "$s")
-            assertEquals(TicketUpdateOutcome.UNKNOWN, start(), "$s")
-            assertEquals(BudgetGrantOutcome(false, BudgetGrantError.NO_ANSWER), grant(), "$s")
+        for ((s, said) in listOf(500, 502, 503).map { it to """{"detail":"boom"}""" } + LOST_ITS_ASSISTANT.map { 502 to it }) {
+            answers(s, said)
+            assertEquals(List(2) { IdentityResolveOutcome.Unknown }, resolves(), "$s $said")
+            assertEquals(TicketUpdateOutcome.UNKNOWN, start(), "$s $said")
+            assertEquals(BudgetGrantOutcome(false, BudgetGrantError.NO_ANSWER), grant(), "$s $said")
         }
         hangUp = true
         assertEquals(List(2) { IdentityResolveOutcome.Unknown }, resolves(), "no answer at all")
@@ -112,6 +160,9 @@ class ApprovalsWireTest {
 
         answers(200, """{"data":{"unexpected":true}}""")
         assertEquals(BudgetGrantOutcome(false, BudgetGrantError.NO_ANSWER), grant(), "a yes this app cannot read")
+
+        answers(503, rowRefused("SERVICE_UNAVAILABLE", "deferral.store", "store: database is locked", "outage"))
+        for (o in resolves()) assertEquals("deferral.store", assertIs<IdentityResolveOutcome.Refused>(o, "the assistant itself says that nothing was recorded").refusal.reasonId)
     }
 
     // csd-case: CSD-041 start=refused
@@ -137,5 +188,14 @@ class ApprovalsWireTest {
 
     private companion object {
         const val STOPPED = """{"detail":{"kind":"stopped_by_owner","message":"stopped","since":"2026-12-24T10:00:00Z"}}"""
+
+        /** What the device answers for its AI assistant when the way to it broke, before or after the request went out. */
+        val LOST_ITS_ASSISTANT = listOf(
+            """{"error":"The AI assistant on this device isn't answering right now.","reason_id":"proxy.agent_not_answering"}""",
+            """{"error":"The AI assistant answered, but this device couldn't pass the answer on.","reason_id":"proxy.agent_answer_not_passed"}""",
+        )
+
+        fun rowRefused(code: String, id: String, said: String, kind: String) =
+            """{"detail":{"error":{"code":"$code","message":"The resolution was not recorded: $id: $said","details":{"reason_id":"$id","kind":"$kind"}}}}"""
     }
 }

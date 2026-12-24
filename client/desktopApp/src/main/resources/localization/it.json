@@ -4040,8 +4040,8 @@
     "wa_guidance": "Guida Saggezza",
     "wa_guidance_placeholder": "Fornisci guida per questa decisione...",
     "wa_modify": "Modifica e Continua",
-    "wa_no_pending": "Nessun deferral in sospeso",
-    "wa_pending": "Deferrals in Sospeso",
+    "wa_no_pending": "Nessun rinvio in sospeso",
+    "wa_pending": "Rinvii in sospeso",
     "wa_reject": "Rifiuta",
     "wa_resolve": "Risolvi Deferral",
     "wa_service_status": "Stato Servizio WA",
@@ -4857,6 +4857,7 @@
     "wa_approved": "Approvato. L'assistente IA prosegue seguendo le tue indicazioni.",
     "wa_rejected": "Registrato come rifiutato. L'assistente IA non va avanti con questa richiesta.",
     "wa_decision_not_known": "Nessuna risposta è arrivata, quindi non è noto se la tua decisione sia stata registrata. L'elenco è stato letto di nuovo.",
+    "wa_proposals": "Proposte dell'assistente IA",
     "wa_budget_start_not_confirmed": "Il budget è approvato, ma l'avvio del lavoro non è stato confermato. Se la proposta è ancora nell'elenco, aprila e avvia il lavoro da lì.",
     "wa_budget_not_allowed": "Solo una Wise Authority può approvare un budget. Questo account non può.",
     "wa_active": "Wise Authority attive",
@@ -7169,7 +7170,8 @@
     "no_signed_request_row": "Questo rinvio non ha alcuna richiesta firmata, quindi non c'è nulla a cui la tua risposta firmata possa rispondere."
   },
   "deferral": {
-    "unknown_request": "Questo dispositivo non conosce la richiesta di questo rinvio."
+    "unknown_request": "Questo dispositivo non conosce la richiesta di questo rinvio.",
+    "no_identity": "La tua decisione non è stata registrata. Deve essere firmata con il tuo ID di federazione, e quell'ID non è su questo dispositivo."
   },
   "binding": {
     "challenge_malformed": "Non è stato possibile leggere il controllo di accesso della stanza.",

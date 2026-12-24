@@ -1924,6 +1924,7 @@
     "wa_approved": "Approuvé. L'assistant IA poursuit en suivant vos conseils.",
     "wa_rejected": "Enregistré comme rejeté. L'assistant IA n'y donne pas suite.",
     "wa_decision_not_known": "Aucune réponse n'est revenue, on ne sait donc pas si votre décision a été enregistrée. La liste a été relue.",
+    "wa_proposals": "Propositions de l'assistant IA",
     "wa_budget_start_not_confirmed": "Le budget est approuvé, mais le démarrage du travail n'a pas été confirmé. Si la proposition figure toujours dans la liste, ouvrez-la et démarrez le travail à partir de là.",
     "wa_budget_not_allowed": "Seule une Wise Authority peut approuver un budget. Ce compte ne le peut pas.",
     "wa_active": "Wise Authorities actives",
@@ -7169,7 +7170,8 @@
     "no_signed_request_row": "Ce report ne comporte aucune requête signée : il n'y a donc rien à quoi votre réponse signée puisse répondre."
   },
   "deferral": {
-    "unknown_request": "Cet appareil ne connaît pas la requête de ce renvoi."
+    "unknown_request": "Cet appareil ne connaît pas la requête de ce renvoi.",
+    "no_identity": "Votre décision n'a pas été enregistrée. Elle doit être signée avec votre identifiant de fédération, et cet identifiant n'est pas sur cet appareil."
   },
   "binding": {
     "challenge_malformed": "La vérification de connexion du salon n'a pas pu être lue.",

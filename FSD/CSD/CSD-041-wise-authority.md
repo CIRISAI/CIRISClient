@@ -115,8 +115,8 @@ fields:
 
 ```yaml csd:states
 populated: {tag: "proposed:state_wise_authority_deferrals__populated", renders: "one card per pending deferral, its priority and its question (falling back to `reason`), under the status card. state_wise_authority_deferrals says it by its value; wa_deferrals_list is the scroll list of the whole page (card_wise_authority_page)"}
-empty:     {tag: wa_deferrals_empty, renders: "the surfaceVariant card, 'No pending deferrals' (wa_no_pending): a list read that answered and listed none"}
-loading:   {tag: wa_loading, renders: "a 20dp progress affordance beside the 'Pending Deferrals' heading, while the list read is out, whoever asked it"}
+empty:     {tag: wa_deferrals_empty, renders: "the surfaceVariant card, 'No pending deferrals' (mobile.wa_no_pending): a list read that answered and listed none. It speaks of the deferrals only: a proposal may be waiting above it"}
+loading:   {tag: wa_loading, renders: "a 20dp progress affordance beside the 'Pending Deferrals' heading (mobile.wa_pending), while the list read is out, whoever asked it"}
 error:     {tag: state_wise_authority_deferrals__error, renders: "the list could not be read: no answer, a 5xx, the AI assistant's 503 when it has no Wise Authority service (CC 4.3: it is frozen), the node's 502. No row and no empty card is drawn under it"}
 refused:   {tag: state_wise_authority_deferrals__refused, renders: "the AI assistant answered no: its owner's stop (423, detail.kind), a 401, its rate limiter's 429"}
 not_on_this_node: {tag: state_wise_authority_deferrals__not_on_this_node, renders: "this device cannot answer the question: a bare 404 from a device with no AI assistant. Never the empty card: 'nobody needs you' and 'this device cannot answer the question' are two pictures"}
@@ -187,8 +187,11 @@ it keeps the plain dialog below, unchanged.
   `response_attestation_id`) are shown when sent. A refusal shows its reason id's
   text: `wa.resolve_one_subject`, `wa.base_link_digest_requires_approve`,
   `wa.base_link_digest_mismatch`, `wa.amendment_text_requires_approve`,
-  `wa.no_signed_request_row`, `deferral.unknown_request`, else the agent's own
-  English. The plain dialog's decision is said in the same line, in its own words
+  `wa.no_signed_request_row`, `deferral.unknown_request`, `deferral.no_identity`
+  (the owner's federation ID isn't on this device), else the agent's own
+  English. Of a 403 only `deferral.resolver_has_no_key` and `deferral.delegated` say
+  "not as this device's owner": the owner's own decision can be refused too
+  (`deferral.refused`). The plain dialog's decision is said in the same line, in its own words
   (`mobile.wa_approved`, `mobile.wa_rejected`), and one without an answer is said
   as not known (`mobile.wa_decision_not_known`), never as a no.
 
@@ -226,7 +229,10 @@ local:
   reason:          {type: text, lives_while: proposal_open}
   # What the last resolve came to, from either dialog, drawn above the list until dismissed (note_identity_outcome):
   # approved, rejected (a modify is recorded as a rejection, wa.py:557-562), refused (the AI assistant answered no,
-  # drawn with its reason id), unknown (no answer, a 5xx). Both dialogs set it (IdentityResolveOutcome).
+  # drawn with its reason id), unknown (no answer, a 5xx; the device's own 502 when it lost its AI assistant names a
+  # reason, `proxy.*`, and is no answer either, CIRISServer v0.7.8 src/proxy.rs:287-306; only a 5xx in which the AI
+  # assistant itself says why, deferral.store, is a refusal: it recorded nothing). Both dialogs set it
+  # (IdentityResolveOutcome).
   # `NotResolved` (a 200 whose success is false) is left out: at v3.0.13 the route never answers it (wa.py:669-675
   # raises a 400 instead, and :677-692 answers success true).
   # A refusal is keyed on error.details.reason_id (wa.py:224-247, :373-382); the 400 "may have already been resolved"
@@ -503,6 +509,17 @@ instances:
   - {id: blocked_count, primitive: Metric, of: deferrals, present: approvals, shown: approvals, was: pill_approval_count}
   - {id: approval, primitive: ItemRow, per: approval, present: approvals, was: "row_wise_authority_approval.${approval.id}"}
   - {id: approval_budget, primitive: Chip, of: proposals, per: approval, present: "approvals and p_rows and (proposals.asks or proposals.issued)", was: "chip_wise_authority_approval_budget.${approval.id}"}
+  # Why no proposal is listed, under the card above, where their requests would stand (ProposalsFailure, headed
+  # mobile.wa_proposals): a request for money that waits is gone from that card while this read gives none. There is
+  # no block for the other answers: the proposals listed are in the card above, a device with no AI assistant has none
+  # (`not_here`), and nothing is drawn of them while the read is out.
+  - id: proposals
+    primitive: StateBlock
+    of: proposals
+    present: "proposals = failed or (proposals = ok and proposals.answer in [refused, declined, limited])"
+    states:
+      error:   "proposals = failed"
+      refused: "proposals = ok and proposals.answer in [refused, declined, limited]"
   # What the last resolve came to, from either dialog (IdentityOutcomeNotice), first on the page and scrolled to when
   # it comes; with its receipts on an identity approval.
   - {id: outcome, primitive: FieldRow, present: "result != none", was: note_identity_outcome}
@@ -733,7 +750,7 @@ parts:
     instances: [status_entry, status_poll, refresh, status, health, active_was, pending, subscribers]
   deferrals:
     inputs: [deferrals, proposals, deferral_open, proposal_open, guidance, result, approve, reject, modify, identity_approve, identity_reject]
-    instances: [page, entry, poll, blocked_on_you, blocked_count, approval, approval_budget, outcome, profile, deferrals, deferral,
+    instances: [page, entry, poll, blocked_on_you, blocked_count, approval, outcome, profile, deferrals, deferral,
       priority, question, resolve_dialog, ask, tool, tool_name, tool_cap, tool_args, tool_args_omitted, tool_scope, guidance,
       identity_dialog, identity_title, objection, wa_edited, proposed, m1, manifest_digest, identity_guidance, approve_blocked,
       open_deferral, open_approval_deferral, open_base_link, outcome_dismiss, approve, reject, modify, resolve_cancel,
@@ -741,8 +758,8 @@ parts:
   proposals:
     inputs: [proposals, deferrals, deferral_open, proposal_open, budget, amount, expiry, reason, decision_result, grant, grant_start,
       start, decline, not_now]
-    instances: [open_approval_proposal, decision_declined, decision_unknown, proposal_dialog, requested, headroom, issued, remaining,
-      exceeded, unsigned, amount, expiry, reason, grant, grant_start, start, decline, not_now, proposal_cancel]
+    instances: [approval_budget, proposals, open_approval_proposal, decision_declined, decision_unknown, proposal_dialog, requested,
+      headroom, issued, remaining, exceeded, unsigned, amount, expiry, reason, grant, grant_start, start, decline, not_now, proposal_cancel]
 ```
 
 **Reading the blocks.** The page asks three things of the AI assistant as it opens
@@ -755,7 +772,10 @@ list is one block, and every state of it is said: a list read that failed is
 from an answer, and draws the active-WA number and the pending count it sent; it
 does not draw "24h Total", which is the pending count under a 24-hour label
 (§6). "The AI assistant is blocked waiting on you" is drawn above both when either
-list has something in it, and its count is of both answers together.
+list has something in it, and its count is of both answers together. The proposals
+have no list but that card, so a read of them that failed or was answered no is said
+in its place, by a block of its own: "No pending deferrals" is never all that is left
+of a request for money.
 
 A row opens its dialog. A deferral that is not an identity change opens the plain
 dialog, where each of Approve, Reject and Modify needs guidance; an identity change

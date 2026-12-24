@@ -4533,6 +4533,7 @@
     "wa_approved": "Approved. The AI assistant goes on with your guidance.",
     "wa_rejected": "Recorded as rejected. The AI assistant doesn't go on with this.",
     "wa_decision_not_known": "No answer came back, so it isn't known whether your decision was recorded. The list was read again.",
+    "wa_proposals": "Proposals from the AI assistant",
     "wa_budget_start_not_confirmed": "The budget is approved, but the start of the work wasn't confirmed. If the proposal is still listed, open it and start it from there.",
     "wa_budget_not_allowed": "Only a Wise Authority can approve a budget. This account cannot.",
     "wa_active": "Active Wise Authorities",
@@ -7169,7 +7170,8 @@
     "no_signed_request_row": "This deferral has no signed request, so there is nothing for your signed answer to answer."
   },
   "deferral": {
-    "unknown_request": "This device doesn't know this deferral's request."
+    "unknown_request": "This device doesn't know this deferral's request.",
+    "no_identity": "Your decision wasn't recorded. It has to be signed with your federation ID, and that ID isn't on this device."
   },
   "binding": {
     "challenge_malformed": "The room's sign-in check couldn't be read.",

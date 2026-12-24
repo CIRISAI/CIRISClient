@@ -10,6 +10,7 @@ import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.viewmodels.UsersFilter
 import ai.ciris.mobile.shared.viewmodels.UsersPagination
 import ai.ciris.mobile.shared.viewmodels.UsersScreenState
+import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.Instant
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -25,7 +26,7 @@ class UsersDrawnTest {
 
     @BeforeTest fun arm() { FirstRunKit.arm(); java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Tokyo")) }
 
-    @AfterTest fun disarm() { java.util.TimeZone.setDefault(zone); FirstRunKit.disarm() }
+    @AfterTest fun disarm() { java.util.TimeZone.setDefault(zone); en.setTemporaryLanguage("en"); FirstRunKit.disarm() }
 
     private val pressed = mutableListOf<String>()
     private val en get() = FirstRunKit.english
@@ -51,9 +52,9 @@ class UsersDrawnTest {
     }
 
     /** The page's tags and their texts; [act] presses, and what it did stands in [pressed]. */
-    private fun draw(state: UsersScreenState, width: Int = 500, act: FirstRunKit.Scene.() -> Unit = {}): Map<String, String?> {
+    private fun draw(state: UsersScreenState, width: Int = 500, fontScale: Float = 1f, act: FirstRunKit.Scene.() -> Unit = {}): Map<String, String?> {
         FirstRunKit.registered.clear()
-        return FirstRunKit.Scene(width, 1000, 1f) {
+        return FirstRunKit.Scene(width, 1000, 1f, fontScale) {
             FirstRunKit.Themed {
                 UsersScreen(
                     state = state, onRefresh = { pressed += "refresh" }, onQueryChange = { pressed += "edit $it" }, onSearch = { pressed += "search $it" },
@@ -116,6 +117,29 @@ class UsersDrawnTest {
             }
             val row = FirstRunKit.registered.getValue("row_users_user.ada")
             assertTrue(row.h < 140, "$row")
+        }
+    }
+
+    /** The page's number was left what the count did not take of the line: it touched it, in two lines. */
+    @Test
+    fun onAPhoneWithLargeTextThePageNumberGoesUnderTheCount() {
+        runBlocking { en.preloadLanguages(listOf("ru")) }
+        en.setTemporaryLanguage("ru")
+        draw(listed.copy(pagination = UsersPagination(1, 20, 12, 231)), width = 360, fontScale = 1.6f) {
+            val (count, page) = listOf("stat_users_total", "txt_users_page_position").map { FirstRunKit.registered.getValue(it) }
+            assertTrue(page.h <= count.h && page.y >= count.y + count.h, "$count, $page")
+        }
+    }
+
+    /** The ID was left what its label did not take of the line, and stood in it a few letters to a line. */
+    @Test
+    fun onAPhoneWithLargeTextAnIdGoesUnderItsLabel() {
+        runBlocking { en.preloadLanguages(listOf("de")) }
+        en.setTemporaryLanguage("de")
+        val open = listed.copy(openedId = "ada", selectedUser = adaInFull.copy(waId = "wa-2026-09-24-7F3A9C"))
+        draw(open, width = 360, fontScale = 1.6f) {
+            val (short, id) = listOf("status", "wa_id").map { FirstRunKit.registered.getValue("txt_users_detail_$it") }
+            assertTrue(id.h <= 2 * short.h, "$short, $id")
         }
     }
 

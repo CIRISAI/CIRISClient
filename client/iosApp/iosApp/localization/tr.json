@@ -3993,7 +3993,7 @@
     "wa_guidance_placeholder": "Bu karar için rehberlik sağlayın...",
     "wa_modify": "Değiştir & Devam Et",
     "wa_no_pending": "Beklemede erteleme yok",
-    "wa_pending": "Beklemede Olan Ertellemeler",
+    "wa_pending": "Beklemede Olan Ertelemeler",
     "wa_reject": "Reddet",
     "wa_resolve": "Ertelemeyi Çöz",
     "wa_service_status": "WA Hizmet Durumu",
@@ -4862,6 +4862,7 @@
     "wa_approved": "Onaylandı. Yapay zeka asistanı rehberliğinize göre devam ediyor.",
     "wa_rejected": "Reddedildi olarak kaydedildi. Yapay zeka asistanı bununla devam etmiyor.",
     "wa_decision_not_known": "Bir yanıt gelmedi, bu yüzden kararınızın kaydedilip kaydedilmediği bilinmiyor. Liste yeniden okundu.",
+    "wa_proposals": "Yapay zeka asistanının önerileri",
     "wa_budget_start_not_confirmed": "Bütçe onaylandı, ancak işin başladığı doğrulanmadı. Öneri hâlâ listedeyse açın ve işi oradan başlatın.",
     "wa_budget_not_allowed": "Bir bütçeyi yalnızca bir Bilge Otorite onaylayabilir. Bu hesap onaylayamaz.",
     "wa_active": "Etkin Bilge Otoriteler",
@@ -7169,7 +7170,8 @@
     "no_signed_request_row": "Bu ertelemenin imzalı bir isteği yok, bu yüzden imzalı yanıtınızın karşılık vereceği bir şey yok."
   },
   "deferral": {
-    "unknown_request": "Bu cihaz bu erteleme talebini tanımıyor."
+    "unknown_request": "Bu cihaz bu erteleme talebini tanımıyor.",
+    "no_identity": "Kararınız kaydedilmedi. Kararın federasyon kimliğinizle imzalanması gerekiyor, ancak o kimlik bu cihazda yok."
   },
   "binding": {
     "challenge_malformed": "Odanın oturum açma denetimi okunamadı.",

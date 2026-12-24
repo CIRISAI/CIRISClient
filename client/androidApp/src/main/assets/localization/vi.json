@@ -3484,8 +3484,8 @@
     "wa_guidance": "Hướng dẫn",
     "wa_guidance_placeholder": "Placeholder Hướng dẫn",
     "wa_modify": "Sửa đổi",
-    "wa_no_pending": "Không có Chờ xử lý",
-    "wa_pending": "Chờ xử lý",
+    "wa_no_pending": "Không có chuyển giao nào đang chờ",
+    "wa_pending": "Các chuyển giao đang chờ",
     "wa_reject": "Từ chối",
     "wa_resolve": "Giải quyết",
     "wa_service_status": "Trạng thái Dịch Vụ",
@@ -4498,6 +4498,7 @@
     "wa_approved": "Đã chấp thuận. Trợ lý AI tiếp tục theo hướng dẫn của bạn.",
     "wa_rejected": "Đã ghi nhận là từ chối. Trợ lý AI không tiếp tục việc này.",
     "wa_decision_not_known": "Không nhận được phản hồi, nên không rõ liệu quyết định của bạn đã được ghi nhận hay chưa. Danh sách đã được đọc lại.",
+    "wa_proposals": "Các đề xuất của trợ lý AI",
     "wa_budget_start_not_confirmed": "Ngân sách đã được phê duyệt, nhưng việc bắt đầu công việc chưa được xác nhận. Nếu đề xuất vẫn còn trong danh sách, hãy mở nó và bắt đầu công việc từ đó.",
     "wa_budget_not_allowed": "Chỉ Cơ Quan Sáng Suốt mới có thể phê duyệt ngân sách. Tài khoản này không thể.",
     "wa_active": "Cơ Quan Sáng Suốt đang hoạt động",
@@ -7169,7 +7170,8 @@
     "no_signed_request_row": "Việc hoãn này không có yêu cầu đã ký, nên không có gì để câu trả lời đã ký của bạn trả lời."
   },
   "deferral": {
-    "unknown_request": "Thiết bị này không biết yêu cầu của lần hoãn lại này."
+    "unknown_request": "Thiết bị này không biết yêu cầu của lần hoãn lại này.",
+    "no_identity": "Quyết định của bạn chưa được ghi nhận. Quyết định đó phải được ký bằng ID liên bang của bạn, nhưng ID đó không có trên thiết bị này."
   },
   "binding": {
     "challenge_malformed": "Không thể đọc được kiểm tra đăng nhập của phòng.",

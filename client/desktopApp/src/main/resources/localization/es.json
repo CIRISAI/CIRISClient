@@ -4587,6 +4587,7 @@
     "wa_approved": "Aprobado. El asistente de IA sigue adelante con tu orientación.",
     "wa_rejected": "Registrado como rechazado. El asistente de IA no sigue adelante con esto.",
     "wa_decision_not_known": "No llegó respuesta, así que no se sabe si tu decisión se registró. Se volvió a leer la lista.",
+    "wa_proposals": "Propuestas del asistente de IA",
     "wa_budget_start_not_confirmed": "El presupuesto está aprobado, pero no se confirmó el inicio del trabajo. Si la propuesta sigue en la lista, ábrela e inicia el trabajo desde ahí.",
     "wa_budget_not_allowed": "Solo una Autoridad Sabia puede aprobar un presupuesto. Esta cuenta no puede.",
     "wa_active": "Autoridades Sabias activas",
@@ -7169,7 +7170,8 @@
     "base_link_digest_requires_approve": "El resumen de plantilla solo se puede enviar con Aprobar."
   },
   "deferral": {
-    "unknown_request": "Este dispositivo no conoce la solicitud de este aplazamiento."
+    "unknown_request": "Este dispositivo no conoce la solicitud de este aplazamiento.",
+    "no_identity": "Tu decisión no se registró. Debe firmarse con tu ID de federación, y ese ID no está en este dispositivo."
   },
   "binding": {
     "challenge_malformed": "No se pudo leer la verificación de inicio de sesión de la sala.",

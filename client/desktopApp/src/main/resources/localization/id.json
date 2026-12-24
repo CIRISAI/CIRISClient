@@ -4898,6 +4898,7 @@
     "wa_approved": "Disetujui. Asisten AI melanjutkan dengan panduan Anda.",
     "wa_rejected": "Dicatat sebagai ditolak. Asisten AI tidak melanjutkan hal ini.",
     "wa_decision_not_known": "Tidak ada jawaban yang kembali, sehingga tidak diketahui apakah keputusan Anda telah dicatat. Daftar dibaca ulang.",
+    "wa_proposals": "Usulan dari asisten AI",
     "wa_budget_start_not_confirmed": "Anggaran telah disetujui, tetapi dimulainya pekerjaan belum dikonfirmasi. Jika proposal masih ada di daftar, buka proposal itu dan mulai pekerjaannya dari sana.",
     "wa_budget_not_allowed": "Hanya Otoritas Bijak yang dapat menyetujui anggaran. Akun ini tidak bisa.",
     "wa_active": "Otoritas Bijak aktif",
@@ -7169,7 +7170,8 @@
     "base_link_digest_requires_approve": "Digest template hanya dapat dikirim dengan Setujui."
   },
   "deferral": {
-    "unknown_request": "Perangkat ini tidak mengenal permintaan penundaan ini."
+    "unknown_request": "Perangkat ini tidak mengenal permintaan penundaan ini.",
+    "no_identity": "Keputusan Anda tidak dicatat. Keputusan itu harus ditandatangani dengan ID federasi Anda, dan ID itu tidak ada di perangkat ini."
   },
   "binding": {
     "challenge_malformed": "Pemeriksaan masuk ruang tersebut tidak dapat dibaca.",
