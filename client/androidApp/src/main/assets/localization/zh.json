@@ -4375,6 +4375,7 @@
     "call_h264_failed_check": "下载的内容与 Cisco 发布的文件不符，因此未予保留。请稍后重试。",
     "call_h264_failed_load": "H.264 编解码器已下载，但此电脑无法加载它。请重试，或关闭 H.264 视频，这会将编解码器删除。",
     "call_h264_needed": "此次通话中有人正在发送 H.264 视频。请开启 H.264 视频以查看。",
+    "call_h264_needed_who": "{who} 正在发送 H.264 视频。请开启 H.264 视频以查看。",
     "call_h264_licence": "显示许可证",
     "call_h264_licence_hide": "隐藏许可证",
     "wa_identity_amendment_title": "请求更改此 AI 助手的身份",

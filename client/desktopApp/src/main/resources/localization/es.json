@@ -4557,6 +4557,7 @@
     "call_h264_failed_check": "La descarga no coincidía con el archivo publicado por Cisco, así que no se conservó. Vuelve a intentarlo más tarde.",
     "call_h264_failed_load": "El códec H.264 se descargó, pero este equipo no pudo cargarlo. Vuelve a intentarlo, o desactiva el video H.264, lo que elimina el códec.",
     "call_h264_needed": "Alguien en esta llamada está enviando video H.264. Activa el video H.264 para verlo.",
+    "call_h264_needed_who": "{who} está enviando video H.264. Activa el video H.264 para verlo.",
     "call_h264_licence": "Mostrar la licencia",
     "call_h264_licence_hide": "Ocultar la licencia",
     "wa_identity_amendment_title": "Solicitud para cambiar la identidad de este asistente de IA",

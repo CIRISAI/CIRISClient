@@ -1085,6 +1085,7 @@
     "accord_new_remint_trust_root": "Bestehende Vertrauenswurzel neu prägen",
     "accord_new_rescrub_trust_root": "Vertrauenswurzel erneut scrubben (2-von-3-Änderung)",
     "call_h264_needed": "Jemand in diesem Anruf sendet H.264-Video. Schalten Sie H.264-Video ein, um es zu sehen.",
+    "call_h264_needed_who": "{who} sendet H.264-Video. Schalten Sie H.264-Video ein, um es zu sehen.",
     "call_h264_licence": "Lizenz anzeigen",
     "call_h264_licence_hide": "Lizenz ausblenden",
     "contacts_remove_stays_value": "Chats und Gruppen, die Sie gemeinsam nutzen, bleiben bestehen, und Sie können beide dort weiterhin schreiben.",

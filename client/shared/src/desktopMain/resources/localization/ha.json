@@ -2694,6 +2694,7 @@
     "call_h264_failed_check": "Abin da aka zazzage ba fayil ɗin da Cisco ta wallafa ba ne, don haka ba a ajiye shi ba. Ku sake gwadawa daga baya.",
     "call_h264_failed_load": "An zazzage codec na H.264, amma wannan kwamfuta ta kasa loda shi. Sake gwadawa, ko kashe bidiyon H.264, wanda zai share codec.",
     "call_h264_needed": "Wani a cikin wannan kiran yana aikawa da bidiyon H.264. Ku kunna bidiyon H.264 don ganinsa.",
+    "call_h264_needed_who": "{who} yana aikawa da bidiyon H.264. Ku kunna bidiyon H.264 don ganinsa.",
     "call_h264_licence": "Nuna lasisin",
     "call_h264_licence_hide": "Ɓoye lasisin",
     "wa_identity_amendment_title": "Buƙatar canza shaidar wannan mataimakin AI",

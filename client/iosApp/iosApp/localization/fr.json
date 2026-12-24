@@ -2032,6 +2032,7 @@
     "call_h264_failed_check": "Le fichier téléchargé n'était pas celui publié par Cisco, il n'a donc pas été conservé. Réessayez plus tard.",
     "call_h264_failed_load": "Le codec H.264 a été téléchargé, mais cet ordinateur n'a pas pu le charger. Réessayez, ou désactivez la vidéo H.264, ce qui supprime le codec.",
     "call_h264_needed": "Une personne dans cet appel envoie de la vidéo H.264. Activez la vidéo H.264 pour la voir.",
+    "call_h264_needed_who": "{who} envoie de la vidéo H.264. Activez la vidéo H.264 pour la voir.",
     "call_h264_licence": "Afficher la licence",
     "call_h264_licence_hide": "Masquer la licence",
     "wa_identity_amendment_title": "Demande de modification de l'identité de cet assistant IA",

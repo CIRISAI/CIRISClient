@@ -1430,6 +1430,7 @@
     "call_h264_failed_check": "Faili lililopakuliwa halikuwa lile lililochapishwa na Cisco, hivyo halikuhifadhiwa. Jaribu tena baadaye.",
     "call_h264_failed_load": "Kodeki ya H.264 ilipakuliwa, lakini kompyuta hii haikuweza kuipakia. Jaribu tena, au zima video ya H.264, ambayo hufuta kodeki hiyo.",
     "call_h264_needed": "Mtu katika simu hii anatuma video ya H.264. Washa video ya H.264 ili kuiona.",
+    "call_h264_needed_who": "{who} anatuma video ya H.264. Washa video ya H.264 ili kuiona.",
     "call_h264_licence": "Onyesha leseni",
     "call_h264_licence_hide": "Ficha leseni",
     "session_sheet_title": "Ingia tena",
