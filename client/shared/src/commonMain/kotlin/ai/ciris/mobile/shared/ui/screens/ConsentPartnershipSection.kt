@@ -96,7 +96,7 @@ fun ConsentPartnershipSection(
                             FieldRow(
                                 label = localizedString("partnership_queue.ending"),
                                 value = it,
-                                gloss = localizedString("partnership_queue.revocable_not_undoable"),
+                                gloss = localizedString("partnership_queue.ending_here"),
                                 tag = PartnershipTags.OPTIONS_REVOCATION,
                             )
                         }

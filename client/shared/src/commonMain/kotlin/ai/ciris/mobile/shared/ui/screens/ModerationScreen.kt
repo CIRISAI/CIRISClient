@@ -13,7 +13,7 @@ import ai.ciris.mobile.shared.models.LadderRung
 import ai.ciris.mobile.shared.models.safety.ModerationDuty
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.AdminLadderState
 import ai.ciris.mobile.shared.viewmodels.AdminLadderViewModel
 import ai.ciris.mobile.shared.viewmodels.NodeDelegations
@@ -40,7 +40,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -113,7 +112,6 @@ fun ModerationScreen(
      * does not know must say so.
      */
     nodeEdition: ai.ciris.mobile.shared.models.capability.NodeEdition,
-    onBack: () -> Unit,
     /** Navigate to the delegation flow (Family → Delegation), if present. */
     onOpenDelegation: (() -> Unit)? = null,
     /**
@@ -137,13 +135,6 @@ fun ModerationScreen(
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.moderation_title")) },
-                navigationIcon = {
-                    if (!LocalIsCompactWindow.current) {
-                        IconButton(onClick = onBack, modifier = Modifier.testable("btn_moderation_back")) {
-                            Icon(CIRISIcons.arrowBack, contentDescription = localizedString("mobile.back"))
-                        }
-                    }
-                },
             )
         },
     ) { padding ->
@@ -170,6 +161,7 @@ fun ModerationScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     SectionHeader(CIRISIcons.handler, localizedString("mobile.moderation_community_section"))
+                    rememberTextInputDriver("input_moderation_community", state.communityKeyId, onValueChange = viewModel::setCommunityKeyId)
                     OutlinedTextField(
                         value = state.communityKeyId,
                         onValueChange = viewModel::setCommunityKeyId,
@@ -187,7 +179,7 @@ fun ModerationScreen(
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = { viewModel.loadNamedModerator() },
-                        modifier = Modifier.testable("btn_load_named_moderator"),
+                        modifier = Modifier.testableWithHandler("btn_load_named_moderator") { viewModel.loadNamedModerator() },
                     ) {
                         if (state.namedModeratorLoading) {
                             CircularProgressIndicator(
@@ -232,13 +224,14 @@ fun ModerationScreen(
                             RadioButton(
                                 selected = state.selectedDuty == duty,
                                 onClick = { viewModel.setDuty(duty) },
-                                modifier = Modifier.testable("duty_${duty.name.lowercase()}"),
+                                modifier = Modifier.testableWithHandler("duty_${duty.name.lowercase()}") { viewModel.setDuty(duty) },
                             )
                             Text(label, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                         }
                     }
 
                     Spacer(Modifier.height(8.dp))
+                    rememberTextInputDriver("input_allegation_type", state.allegationType, onValueChange = viewModel::setAllegationType)
                     OutlinedTextField(
                         value = state.allegationType,
                         onValueChange = viewModel::setAllegationType,
@@ -247,6 +240,7 @@ fun ModerationScreen(
                         modifier = Modifier.fillMaxWidth().testable("input_allegation_type"),
                     )
                     Spacer(Modifier.height(8.dp))
+                    rememberTextInputDriver("input_moderation_targets", state.targetKeyIdsRaw, onValueChange = viewModel::setTargetKeyIdsRaw)
                     OutlinedTextField(
                         value = state.targetKeyIdsRaw,
                         onValueChange = viewModel::setTargetKeyIdsRaw,
@@ -254,6 +248,7 @@ fun ModerationScreen(
                         modifier = Modifier.fillMaxWidth().testable("input_moderation_targets"),
                     )
                     Spacer(Modifier.height(8.dp))
+                    rememberTextInputDriver("input_moderation_note", state.reportNote, onValueChange = viewModel::setReportNote)
                     OutlinedTextField(
                         value = state.reportNote,
                         onValueChange = viewModel::setReportNote,
@@ -264,7 +259,7 @@ fun ModerationScreen(
                     Button(
                         onClick = { viewModel.fileModeration() },
                         enabled = !state.filing,
-                        modifier = Modifier.testable("btn_file_moderation"),
+                        modifier = Modifier.testableWithHandler("btn_file_moderation", enabled = !state.filing) { viewModel.fileModeration() },
                     ) {
                         if (state.filing) {
                             CircularProgressIndicator(Modifier.width(16.dp).height(16.dp), strokeWidth = 2.dp)
@@ -303,21 +298,21 @@ fun ModerationScreen(
                     listOf("reported" to "mobile.moderation_flag_reported", "infohazard" to "mobile.moderation_flag_infohazard").forEach { (cls, key) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = state.flagClass == cls, onClick = { viewModel.setFlagClass(cls) },
-                                modifier = Modifier.testable("flag_class_$cls"))
+                                modifier = Modifier.testableWithHandler("flag_class_$cls") { viewModel.setFlagClass(cls) })
                             Text(localizedString(key), fontSize = 14.sp)
                         }
                     }
                     listOf("flag" to "mobile.moderation_flag_action_flag", "clear" to "mobile.moderation_flag_action_clear").forEach { (act, key) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = state.flagAction == act, onClick = { viewModel.setFlagAction(act) },
-                                modifier = Modifier.testable("flag_action_$act"))
+                                modifier = Modifier.testableWithHandler("flag_action_$act") { viewModel.setFlagAction(act) })
                             Text(localizedString(key), fontSize = 14.sp)
                         }
                     }
                     Button(
                         onClick = { viewModel.flagSubject() },
                         enabled = !state.flagging,
-                        modifier = Modifier.testableWithHandler("btn_flag_subject") { viewModel.flagSubject() },
+                        modifier = Modifier.testableWithHandler("btn_flag_subject", enabled = !state.flagging) { viewModel.flagSubject() },
                     ) { Text(localizedString("mobile.moderation_flag_button")) }
                     state.lastFlagId?.let {
                         Text(localizedString("mobile.moderation_filed_id", "id", it), fontSize = 11.sp,
@@ -347,7 +342,7 @@ fun ModerationScreen(
                         Spacer(Modifier.height(8.dp))
                         OutlinedButton(
                             onClick = onOpenDelegation,
-                            modifier = Modifier.testable("btn_open_delegation"),
+                            modifier = Modifier.testableWithHandler("btn_open_delegation") { onOpenDelegation() },
                         ) { Text(localizedString("mobile.moderation_open_delegation")) }
                     }
                 }
@@ -484,7 +479,7 @@ private fun EnforcementLadderCard(
                             )
                         },
                         shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.testable("chip_ladder_${candidate.tagStem}"),
+                        modifier = Modifier.testableWithHandler("chip_ladder_${candidate.tagStem}") { viewModel.selectOp(candidate) },
                     )
                 }
             }
@@ -523,6 +518,7 @@ private fun EnforcementLadderCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(6.dp))
+            rememberTextInputDriver("input_ladder_attesting_key", state.attestingKeyId, onValueChange = viewModel::setAttestingKeyId)
             OutlinedTextField(
                 value = state.attestingKeyId,
                 onValueChange = viewModel::setAttestingKeyId,
@@ -543,6 +539,7 @@ private fun EnforcementLadderCard(
                     .filter { it.isNotEmpty() }
                     .distinct()
             }
+            rememberTextInputDriver("input_ladder_attesting_keys", state.attestingKeyIdsRaw, onValueChange = viewModel::setAttestingKeyIdsRaw)
             OutlinedTextField(
                 value = state.attestingKeyIdsRaw,
                 onValueChange = viewModel::setAttestingKeyIdsRaw,
@@ -561,6 +558,7 @@ private fun EnforcementLadderCard(
                 )
             }
             Spacer(Modifier.height(8.dp))
+            rememberTextInputDriver("input_ladder_attestation_type", state.attestationType, onValueChange = viewModel::setAttestationType)
             OutlinedTextField(
                 value = state.attestationType,
                 onValueChange = viewModel::setAttestationType,
@@ -569,6 +567,7 @@ private fun EnforcementLadderCard(
                 modifier = Modifier.fillMaxWidth().testable("input_ladder_attestation_type"),
             )
             Spacer(Modifier.height(8.dp))
+            rememberTextInputDriver("input_ladder_dimension_prefix", state.dimensionPrefix, onValueChange = viewModel::setDimensionPrefix)
             OutlinedTextField(
                 value = state.dimensionPrefix,
                 onValueChange = viewModel::setDimensionPrefix,
@@ -577,6 +576,7 @@ private fun EnforcementLadderCard(
                 modifier = Modifier.fillMaxWidth().testable("input_ladder_dimension_prefix"),
             )
             Spacer(Modifier.height(8.dp))
+            rememberTextInputDriver("input_ladder_selection_after", state.selectionAfter, onValueChange = viewModel::setSelectionAfter)
             OutlinedTextField(
                 value = state.selectionAfter,
                 onValueChange = viewModel::setSelectionAfter,
@@ -595,7 +595,7 @@ private fun EnforcementLadderCard(
             OutlinedButton(
                 onClick = { viewModel.runPreview() },
                 enabled = !state.previewing,
-                modifier = Modifier.testable("btn_ladder_preview"),
+                modifier = Modifier.testableWithHandler("btn_ladder_preview", enabled = !state.previewing) { viewModel.runPreview() },
             ) {
                 if (state.previewing) {
                     CircularProgressIndicator(Modifier.width(16.dp).height(16.dp), strokeWidth = 2.dp)
@@ -625,6 +625,7 @@ private fun EnforcementLadderCard(
             Column(Modifier.fillMaxWidth().testable("state_moderation_delegations_line", ladderDelegationsState(state))) {
                 NodeDelegationPicker(state, viewModel)
             }
+            rememberTextInputDriver("input_ladder_delegation_id", state.delegationId, onValueChange = viewModel::setDelegationId)
             OutlinedTextField(
                 value = state.delegationId,
                 onValueChange = viewModel::setDelegationId,
@@ -634,6 +635,7 @@ private fun EnforcementLadderCard(
                 modifier = Modifier.fillMaxWidth().testable("input_ladder_delegation_id"),
             )
             Spacer(Modifier.height(8.dp))
+            rememberTextInputDriver("input_ladder_reason", state.reason, onValueChange = viewModel::setReason)
             OutlinedTextField(
                 value = state.reason,
                 onValueChange = viewModel::setReason,
@@ -645,6 +647,7 @@ private fun EnforcementLadderCard(
             // ── Per-op extras, each shown ONLY for the rung that takes it ──
             if (op.requiresCommunityId) {
                 Spacer(Modifier.height(8.dp))
+                rememberTextInputDriver("input_ladder_community_id", state.communityId, onValueChange = viewModel::setCommunityId)
                 OutlinedTextField(
                     value = state.communityId,
                     onValueChange = viewModel::setCommunityId,
@@ -662,6 +665,7 @@ private fun EnforcementLadderCard(
             }
             if (op.requiresQuorum) {
                 Spacer(Modifier.height(8.dp))
+                rememberTextInputDriver("input_ladder_quorum_ids", state.quorumDelegationIdsRaw, onValueChange = viewModel::setQuorumDelegationIds)
                 OutlinedTextField(
                     value = state.quorumDelegationIdsRaw,
                     onValueChange = viewModel::setQuorumDelegationIds,
@@ -681,6 +685,7 @@ private fun EnforcementLadderCard(
             }
             if (op.acceptsRevokedAfter) {
                 Spacer(Modifier.height(8.dp))
+                rememberTextInputDriver("input_ladder_revoked_after", state.revokedAfter, onValueChange = viewModel::setRevokedAfter)
                 OutlinedTextField(
                     value = state.revokedAfter,
                     onValueChange = viewModel::setRevokedAfter,
@@ -719,7 +724,7 @@ private fun EnforcementLadderCard(
                     } else {
                         ButtonDefaults.buttonColors()
                     },
-                    modifier = Modifier.testable("btn_ladder_review"),
+                    modifier = Modifier.testableWithHandler("btn_ladder_review", enabled = state.canCommit) { viewModel.openConfirm() },
                 ) {
                     Text(localizedString("moderation.ladder.review_button"))
                 }
@@ -1086,6 +1091,7 @@ private fun LadderConfirmSheet(
             // ── Tier 3's materially heavier gate: type the word ──
             if (op.irreversible) {
                 Spacer(Modifier.height(14.dp))
+                rememberTextInputDriver("input_ladder_descend_ack", state.descendAck, onValueChange = viewModel::setDescendAck)
                 OutlinedTextField(
                     value = state.descendAck,
                     onValueChange = viewModel::setDescendAck,
@@ -1121,7 +1127,7 @@ private fun LadderConfirmSheet(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TextButton(
                     onClick = { viewModel.closeConfirm() },
-                    modifier = Modifier.testable("btn_ladder_cancel"),
+                    modifier = Modifier.testableWithHandler("btn_ladder_cancel") { viewModel.closeConfirm() },
                 ) { Text(localizedString("moderation.ladder.cancel_button")) }
                 Button(
                     onClick = { viewModel.commit() },
@@ -1134,7 +1140,7 @@ private fun LadderConfirmSheet(
                     } else {
                         ButtonDefaults.buttonColors()
                     },
-                    modifier = Modifier.testable("btn_ladder_commit"),
+                    modifier = Modifier.testableWithHandler("btn_ladder_commit", enabled = state.canCommit && ackSatisfied) { viewModel.commit() },
                 ) {
                     if (state.committing) {
                         CircularProgressIndicator(
@@ -1569,7 +1575,9 @@ private fun NodeDelegationPicker(state: AdminLadderState, viewModel: AdminLadder
                             onClick = { viewModel.useNodeDelegation(row.delegationId) },
                             label = { Text(row.delegationId.take(16), fontSize = 11.sp) },
                             shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.testable("chip_ladder_delegation_$i", row.delegationId),
+                            modifier = Modifier
+                                .testableWithHandler("chip_ladder_delegation_$i") { viewModel.useNodeDelegation(row.delegationId) }
+                                .testable("chip_ladder_delegation_$i", row.delegationId),
                         )
                     }
                 }

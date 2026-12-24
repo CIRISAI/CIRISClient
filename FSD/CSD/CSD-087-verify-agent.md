@@ -354,7 +354,7 @@ a gap means deleting its entry in the same commit.
 ```yaml csd:code_gaps
 - id: registry-lookup-not-served
   card: 'a node that declares registry:lookup serves GET /v1/registry/lookup, and the lookup read answers with a record or with no record'
-  code: 'the client asks it (lookupAgentHash), and no host serves it: CIRISServer v0.7.5 mounts no such route and CIRISAgent v3.0.13 has none to forward to, so the lookup''s only answer is a bare 404 (`lookup.answer = not_served`). A node can still declare the capability (any conferred namespaced role reaches the list), so the form can be drawn against a node that cannot answer it'
+  code: 'the client asks it (lookupAgentHash), and no host serves it: CIRISServer v0.7.5 mounts no such route and CIRISAgent v3.0.13 has none to forward to, so the lookup''s only answer is a bare 404 (`lookup.answer = not_served`). A node can still declare the capability (any conferred namespaced role reaches the list), so the form can be drawn against a node that cannot answer it. Server 0.7.7 and later serve GET /v1/builds/hash/{hash} on every node, which finds a build by its file tree''s digest; whether that is the hash a person types here is open (section 3)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'client\.get\("\$nodeUrl/v1/registry/lookup"\)'
   blocked_on: 'CIRISServer#669'
@@ -421,6 +421,7 @@ a gap means deleting its entry in the same commit.
 |---|---|---|---|
 | what this node confers | `GET /v1/federation/conformance` → `capabilities: Option<Vec<String>>` | CIRISServer (v0.7.5 `src/conformance.rs:481-495`; served at `src/federation_admin.rs:931-934`) | live, unauthenticated, always 200 — and `null` vs `[]` is deliberately distinguished server-side, for exactly the reason the client distinguishes UNDETERMINED from ABSENT |
 | look a build up by hash | `GET /v1/registry/lookup` | CIRISServer | **not served at v0.7.5**: not in `routes.tsv` and no `src/*.rs` mounts it; `registry:lookup` appears only in a doc comment (`src/mesh_genesis.rs:43`). CIRISAgent v3.0.13 has no such route either, so a node that forwards to its AI assistant still answers 404. **CIRISServer#669 OPEN** |
+| the same question, by the file tree's digest | `GET /v1/builds/hash/{hash}` | CIRISServer `src/registry_legacy.rs` | **served since 0.7.7**, on every node, without a session. Not called: which of the two this screen asks is open on CIRISServer#669 (gap `registry-lookup-not-served`) |
 
 **The `null` vs `[]` distinction is not merely documented, it is pinned.**
 `src/conformance.rs:481-495` states it and
@@ -438,16 +439,13 @@ conferred `registry:lookup` on would draw the form and answer its every check
 with a 404: that is the defect #669 names, and the card's gap
 `registry-lookup-not-served`.
 
-**A build read the node carries, not mounted.** v0.7.5 has the build registry
-(0.7.0, CIRISServer#867) and, beside it, the old registry's read paths answered
-from edition-2 rows, among them `GET /v1/builds/hash/{hash}` (a build found by
-its file tree's digest) and `GET /v1/revocation/{id}`
-(`src/registry_builds.rs:892-904`, `src/registry_legacy.rs:1-26`). A node
-mounts them only when `CIRIS_REGISTRY_BUILDS=1` (`src/registry_builds.rs:864-873`,
-`src/compose.rs:1149-1157`); they are not in `routes.tsv`, so no released node
-serves them. Whether that read is the one this screen should ask, and whether
-its hash is the build hash a person types here, is open: CIRISServer decides,
-on #669. Until then the card keeps the client's call.
+**A build read the node serves, and this screen doesn't ask.** Since 0.7.7 every node serves the build registry
+(CIRISServer#867) and, beside it, the old registry's read paths answered from edition-2 rows, among them
+`GET /v1/builds/hash/{hash}`, a build found by its file tree's digest (`src/registry_legacy.rs`, `build_by_hash`:
+200 with the build's record, 404 when this node holds no standing tree of that digest), and `GET /v1/revocation/{id}`.
+Until 0.7.6 a node mounted them only with `CIRIS_REGISTRY_BUILDS=1`. Whether that read is the one this screen should ask,
+and whether its hash is the build hash a person types here, is open: CIRISServer decides, on #669. Until then the card
+keeps the client's call.
 
 **The card-vs-CC delta.** The Locked Spec has no "verify" tab. A build's
 registration and revocation status is an `Everyone`/`GLOBAL_COMMONS` fact —

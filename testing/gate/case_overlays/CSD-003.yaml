@@ -1,8 +1,7 @@
 # The kill switch at a glance. The page never asks which edition the node is (the app does, once, before it opens; the card's §2.4 says
 # so), so `edition` has no route here and its cases can't be run from this page.
 # The chip has one tag and the holders' line has one, whatever they say (§2.4), so the runs of family and of the roster show that the
-# line is there, not which sentence it holds. holders, listed: the sentence of `threshold_unknown` is on the roster's own tag too, and
-# a tag of its own is asked for: that run fails for the missing tag alone.
+# line is there, not which sentence it holds. Only the sentence of `threshold_unknown` has a tag of its own beside it.
 merge:
   inputs:
     reads:
@@ -19,7 +18,7 @@ merge:
         answers:
           listed:      {real: device, carries: {kind: listed, any: true, m: false}}       # three, from the shipped root; edition 2 sends no m
           nobody:      {status: 200, body: {holders: []}, carries: {kind: listed, any: false, m: false}}     # a node before its genesis: persist ask/accord_root.rs:443
-          not_mounted: {status: 404, carries: {kind: not_mounted, any: false, m: false}}  # a 0.6 node before 0.7.5
+          not_mounted: {status: 404, carries: {kind: not_mounted, any: false, m: false}}  # a 0.6 node without the list
           not_judged:  {status: 503, keyed_on: reason_id, reasons: [accord.holders_not_judged], carries: {kind: refused, any: false, m: false}}    # accord_invoke.rs:191
       halt:                                 # accord_halt_status.rs:260-287 (held row), 325-358 (disk latch), 384-405. Said to the app only: nothing is halted
         answers:

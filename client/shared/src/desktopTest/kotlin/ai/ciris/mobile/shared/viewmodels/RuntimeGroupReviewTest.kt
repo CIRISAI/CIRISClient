@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.parseConfigListBody
+import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
 import com.sun.net.httpserver.HttpServer
@@ -172,7 +173,7 @@ class RuntimeGroupReviewTest {
             val vm = SystemViewModel(client).also { made += it }
             vm.setAgentAttached(true)
             vm.loadSystemData()
-            awaitThat("agent half read") { !vm.systemData.value.channelsLoading }
+            awaitThat("agent half read") { vm.systemData.value.agentAttached && vm.systemData.value.health != null }
             assertNotNull(vm.systemData.value.channelsFailure, "a 500 drew as an empty channel list")
             assertNotNull(vm.systemData.value.agentReadFailure, "telemetry 404 must be said, not drawn as zeros")
             assertEquals("WORK", vm.systemData.value.cognitiveState)
@@ -187,8 +188,8 @@ class RuntimeGroupReviewTest {
     ))) { client ->
         val vm = SessionsViewModel(client).also { made += it }
         vm.initiateSession("DREAM")
-        awaitThat("transition settled") { !vm.isTransitioning.value }
-        assertEquals(TransitionOutcome.Declined("mobile.sessions_error_forbidden"), vm.transition.value)
+        awaitThat("transition settled") { vm.errorMessage.value != null }
+        assertEquals(LocalizationHelper.getString("mobile.sessions_error_forbidden"), vm.errorMessage.value)
     }
 
     @Test
@@ -334,7 +335,7 @@ class RuntimeGroupReviewTest {
 
     // ── Consent (CSD-054) ────────────────────────────────────────────────────
 
-    /** Between "changed" and the new record the page still draws the old one, so it goes on saying that it is loading. */
+    /** Between the change and the new record the model still holds the old one, so it goes on saying that it is loading. */
     @Test
     fun consent_a_change_of_stream_is_over_once_the_record_was_read_again() {
         val stub = Stub(emptyMap(), fallback = 200 to """{"user_id":"u","stream":"temporary","categories":[],"granted_at":"2026-12-24T00:00:00Z","expires_at":null,"last_modified":"2026-12-24T00:00:00Z","impact_score":0.0,"attribution_count":0}""")
@@ -349,14 +350,14 @@ class RuntimeGroupReviewTest {
                 vm.loadConsentData()
                 awaitThat("the first read") { !vm.isLoading.value && vm.consentData.value.currentStream == "anonymous" }
                 vm.changeStream("temporary")
-                awaitThat("the change is said") { vm.successMessage.value != null && reads == 2 }
+                awaitThat("the re-read") { reads == 2 }
                 delay(300)
                 assertTrue(vm.isLoading.value, "the re-read is still out, over the record from before")
                 assertEquals("anonymous", vm.consentData.value.currentStream)
                 second.complete(ai.ciris.mobile.shared.ui.screens.ConsentScreenData(hasConsent = true, currentStream = "temporary"))
-                awaitThat("the re-read") { !vm.isLoading.value }
+                awaitThat("its answer") { !vm.isLoading.value }
                 assertEquals("temporary", vm.consentData.value.currentStream)
-                assertNull(vm.error.value)
+                assertNull(vm.writeOutcome.value)
             }
         } finally { stub.server.stop(0) }
     }

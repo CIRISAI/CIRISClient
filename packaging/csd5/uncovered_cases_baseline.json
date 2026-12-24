@@ -576,6 +576,8 @@
   "CSD-037 roster=ok"
  ],
  "CSD-039": [
+  "CSD-039 after_act=failed",
+  "CSD-039 after_act=ok",
   "CSD-039 check.kind=checked",
   "CSD-039 check.kind=not_here",
   "CSD-039 check.kind=refused",
@@ -584,6 +586,7 @@
   "CSD-039 delete=done",
   "CSD-039 delete=failed",
   "CSD-039 delete=refused",
+  "CSD-039 delete_result=no_answer",
   "CSD-039 delete_result=refused",
   "CSD-039 delete_result=requested",
   "CSD-039 erase=done",
@@ -934,6 +937,11 @@
   "CSD-067 family=ok",
   "CSD-067 halt=failed",
   "CSD-067 halt=ok",
+  "CSD-067 invocations.kind=listed",
+  "CSD-067 invocations.kind=not_mounted",
+  "CSD-067 invocations.kind=refused",
+  "CSD-067 invocations=failed",
+  "CSD-067 invocations=ok",
   "CSD-067 lists=failed",
   "CSD-067 lists=ok",
   "CSD-067 roster=failed",
@@ -1705,11 +1713,6 @@
   "CSD-134 share_start=failed",
   "CSD-134 share_start=refused",
   "CSD-134 share_stop=failed"
- ],
- "CSD-145": [
-  "CSD-145 stop=done",
-  "CSD-145 stop=failed",
-  "CSD-145 stop=refused"
  ],
  "CSD-149": [
   "CSD-149 list=failed",

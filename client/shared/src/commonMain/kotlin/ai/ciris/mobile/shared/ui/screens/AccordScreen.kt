@@ -39,6 +39,8 @@ import ai.ciris.mobile.shared.models.federation.remintOutcome
 import ai.ciris.mobile.shared.platform.DirectoryPickerDialog
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.platform.writeTextFile
 import ai.ciris.mobile.shared.ui.components.AttKind
 import ai.ciris.mobile.shared.ui.components.AttOp
@@ -1067,6 +1069,7 @@ private fun AddCanonicalSheet(
                 )
             }
             Spacer(Modifier.height(6.dp))
+            rememberTextInputDriver("input_canonical_destination", ip) { ip = it }
             OutlinedTextField(
                 value = ip,
                 onValueChange = { ip = it },
@@ -1075,6 +1078,7 @@ private fun AddCanonicalSheet(
                 modifier = Modifier.fillMaxWidth().testable("input_canonical_destination"),
             )
             Spacer(Modifier.height(6.dp))
+            rememberTextInputDriver("input_canonical_transport_kind", transport) { transport = it }
             OutlinedTextField(
                 value = transport,
                 onValueChange = { transport = it },
@@ -1164,6 +1168,7 @@ private fun BlessCiWorkersSheet(
                     modifier = Modifier.testable("bless_ci_key_${w.keyId}"),
                 )
                 Spacer(Modifier.height(4.dp))
+                rememberTextInputDriver("input_ci_ed25519_${w.keyId}", edStates[i].value) { edStates[i].value = it }
                 OutlinedTextField(
                     value = edStates[i].value,
                     onValueChange = { edStates[i].value = it },
@@ -1172,6 +1177,7 @@ private fun BlessCiWorkersSheet(
                     modifier = Modifier.fillMaxWidth().testable("input_ci_ed25519_${w.keyId}"),
                 )
                 Spacer(Modifier.height(4.dp))
+                rememberTextInputDriver("input_ci_mldsa_${w.keyId}", mlStates[i].value) { mlStates[i].value = it }
                 OutlinedTextField(
                     value = mlStates[i].value,
                     onValueChange = { mlStates[i].value = it },
@@ -1657,7 +1663,7 @@ private fun RemintTrustRootSheet(
                         Box(modifier = Modifier.fillMaxWidth()) {
                             OutlinedButton(
                                 onClick = { canonicalMenu = true },
-                                modifier = Modifier.fillMaxWidth().testable("dd_remint_canonical"),
+                                modifier = Modifier.fillMaxWidth().testableWithHandler("dd_remint_canonical") { canonicalMenu = true },
                             ) {
                                 Text(selected?.keyId ?: localizedString("mobile.accord_remint_canonical_select"))
                             }
@@ -1698,6 +1704,7 @@ private fun RemintTrustRootSheet(
                             )
                         }
                         Spacer(Modifier.height(6.dp))
+                        rememberTextInputDriver("input_remint_ip", ip) { ip = it }
                         OutlinedTextField(
                             value = ip,
                             onValueChange = { ip = it },
@@ -1709,8 +1716,8 @@ private fun RemintTrustRootSheet(
                         Button(
                             onClick = { step = REMINT_STEP_PROPOSE },
                             enabled = reviewReady,
-                            modifier = Modifier.fillMaxWidth().testableClickable("btn_remint_continue") {
-                                if (reviewReady) step = REMINT_STEP_PROPOSE
+                            modifier = Modifier.fillMaxWidth().testableClickable("btn_remint_continue", enabled = reviewReady) {
+                                step = REMINT_STEP_PROPOSE
                             },
                         ) { Text(localizedString("mobile.accord_remint_continue_btn")) }
                     }
@@ -1752,6 +1759,7 @@ private fun RemintTrustRootSheet(
                             tagPrefix = "remint_propose",
                         )
                         Spacer(Modifier.height(6.dp))
+                        rememberTextInputDriver("input_scrub_module_remint_propose", proposeModule) { proposeModule = it }
                         OutlinedTextField(
                             value = proposeModule,
                             onValueChange = { proposeModule = it },
@@ -1764,8 +1772,8 @@ private fun RemintTrustRootSheet(
                         Button(
                             onClick = doPropose,
                             enabled = proposeReady,
-                            modifier = Modifier.fillMaxWidth().testableClickable("btn_remint_propose") {
-                                if (proposeReady) doPropose()
+                            modifier = Modifier.fillMaxWidth().testableClickable("btn_remint_propose", enabled = proposeReady) {
+                                doPropose()
                             },
                         ) {
                             Text(
@@ -1825,6 +1833,7 @@ private fun RemintTrustRootSheet(
                                 tagPrefix = "remint_cosign",
                             )
                             Spacer(Modifier.height(6.dp))
+                            rememberTextInputDriver("input_scrub_module_remint_cosign", cosignModule) { cosignModule = it }
                             OutlinedTextField(
                                 value = cosignModule,
                                 onValueChange = { cosignModule = it },
@@ -1837,8 +1846,8 @@ private fun RemintTrustRootSheet(
                             Button(
                                 onClick = doCosign,
                                 enabled = cosignReady,
-                                modifier = Modifier.fillMaxWidth().testableClickable("btn_remint_cosign") {
-                                    if (cosignReady) doCosign()
+                                modifier = Modifier.fillMaxWidth().testableClickable("btn_remint_cosign", enabled = cosignReady) {
+                                    doCosign()
                                 },
                             ) {
                                 Text(
@@ -2050,6 +2059,7 @@ private fun SupersedeCanonicalSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(10.dp))
+                    rememberTextInputDriver("input_supersede_record", recordText) { recordText = it; notJson = false }
                     OutlinedTextField(
                         value = recordText,
                         onValueChange = { recordText = it; notJson = false },
@@ -2068,6 +2078,7 @@ private fun SupersedeCanonicalSheet(
                         )
                     }
                     Spacer(Modifier.height(10.dp))
+                    rememberTextInputDriver("input_supersede_digest", digest) { digest = it }
                     OutlinedTextField(
                         value = digest,
                         onValueChange = { digest = it },
@@ -2087,7 +2098,7 @@ private fun SupersedeCanonicalSheet(
                 Button(
                     onClick = review,
                     enabled = ready,
-                    modifier = Modifier.testableClickable("btn_supersede_review") { if (ready) review() },
+                    modifier = Modifier.testableClickable("btn_supersede_review", enabled = ready) { review() },
                 ) { Text(localizedString("mobile.accord_supersede_review_btn")) }
             },
             dismissButton = {
@@ -2145,7 +2156,7 @@ private fun ColumnScope.TargetPicker(
     Box(modifier = Modifier.fillMaxWidth()) {
         OutlinedButton(
             onClick = { menu = true },
-            modifier = Modifier.fillMaxWidth().testable("dd_target_$tagPrefix"),
+            modifier = Modifier.fillMaxWidth().testableWithHandler("dd_target_$tagPrefix") { menu = true },
         ) {
             Text(resolvedKeyId ?: label)
         }

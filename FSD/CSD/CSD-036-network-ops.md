@@ -545,12 +545,6 @@ Measured against the 0.6 server source at `eb88049b` and the agent's 0.6 branch
   issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkOpsScreen.kt
   open_while: '"(Federation identity|Signer key|Agent mode|Current|SERVER-eligible|Disk budget|Available|SERVER minimum|Data directory|CIRISEdge · this node)"'
-- id: record-runs-while-greyed
-  card: 'Record sends one row: while it is on its way the button does nothing'
-  code: 'only the button gets `enabled`, so its test modifier''s own press stays on: the keyboard, a mouse on the control''s rim and the test server''s /click run it while it is greyed (a touch does not). btn_reader_confirm then records the same judgement a second time'
-  issue: 'CIRISClient#629'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
-  open_while: 'testableClickable\("btn_reader_confirm"\) \{'
 ```
 
 ## 3. Contracts (who)

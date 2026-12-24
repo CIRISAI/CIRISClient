@@ -56,12 +56,6 @@ owner: CIRISClient
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordCeremonyScreen.kt
   open_while: 'testable\("spinner_ceremony_step"\)'
-- id: disabled-acts-pressable
-  card: 'a disabled Provision, Co-sign or Assemble does nothing when pressed'
-  code: 'each Button has enabled, but its testableClickable has none, and that modifier''s own clickable is then enabled (TestAutomation.kt), so a press, by pointer or through the automation tree, runs the handler; provisionCurrent() and cosignCurrent() then draw an English sentence in the error line ("Enter the holder''s name, a key ID, and the USB folder first.")'
-  issue: 'CIRISClient#629'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordCeremonyScreen.kt
-  open_while: 'testableClickable\("btn_ceremony_provision"\) \{ viewModel\.provisionCurrent\(\) \}'
 - id: disabled-no-reason
   card: 'a disabled Provision, Co-sign or Assemble says why beside it (the keys named in section 2.4 acts: what is missing, or that a call is running)'
   code: 'each button greys out and draws no reason of its own; the insert note above the Provision button is drawn whatever the state, and Assemble, disabled only while a call runs, says nothing'

@@ -276,7 +276,13 @@ interface PurchaseLauncher {
     }
 
     /**
-     * Load available products from the store.
+     * Redeem again, with [authToken], every payment the store has taken whose credits were never added. Each one's
+     * outcome arrives as a purchase's does. iPhone only: Android redeems its own when the app comes back to the front.
+     */
+    fun redeemUnfinished(authToken: String) {}
+
+    /**
+     * Load available products from the store. An empty list with a [getErrorMessage] is a store that did not answer.
      * @param onResult Callback with list of available products
      */
     fun loadProducts(onResult: (List<ProductInfo>) -> Unit) {
@@ -302,32 +308,50 @@ interface PurchaseLauncher {
 }
 
 /**
- * Typed purchase errors for robust error handling and retry logic.
+ * What a purchase came to (CSD-056). Two parties answer one: the platform's store, before any money has moved, and the
+ * redeem, after the store has taken it. Each result says whose answer it is, because what a person must know is whether
+ * they were charged, and nobody may be led to pay twice.
  */
-sealed class PurchaseError {
-    data class AuthRequired(val message: String = "Sign in required") : PurchaseError()
-    data class TokenExpired(val message: String = "Session expired") : PurchaseError()
-    data class ServerError(val statusCode: Int, val message: String) : PurchaseError()
-    data class NetworkError(val message: String) : PurchaseError()
-    data class StoreError(val message: String) : PurchaseError()
-
-    fun toUserMessage(): String = when (this) {
-        is AuthRequired -> "Please sign in to make purchases"
-        is TokenExpired -> "Session expired. Please try your purchase again."
-        is ServerError -> "Server error ($statusCode). Please try again."
-        is NetworkError -> "Network error. Check your connection."
-        is StoreError -> message
-    }
+sealed class PurchaseResultType {
+    /** Paid, and the credits were added. */
+    data class Success(val creditsAdded: Int, val newBalance: Int) : PurchaseResultType()
+    /** The person closed the store's sheet. */
+    data object Cancelled : PurchaseResultType()
+    /** The store said no, or its sheet never opened: nothing was charged. */
+    data object NotTaken : PurchaseResultType()
+    /** There was no valid sign-in to redeem with, so the store was never opened: nothing was charged. */
+    data object SignInFirst : PurchaseResultType()
+    /** The store broke off without an answer: whether it took a payment is not known here. */
+    data object StoreSilent : PurchaseResultType()
+    /** The store holds the payment and has not taken it yet: a parent's approval, a slow payment. */
+    data object Pending : PurchaseResultType()
+    /**
+     * Paid, and the redeem answered no: the credits were not added. [credentialLapsed]: its no was about the provider's
+     * token, which a fresh sign-in renews.
+     */
+    data class NotCredited(val credentialLapsed: Boolean = false) : PurchaseResultType()
+    /** Paid, and the redeem gave no answer: the credits may or may not have been added. */
+    data object CreditUnknown : PurchaseResultType()
 }
 
 /**
- * Result of a purchase attempt
+ * A payment the store has taken and whose redeem did not succeed, by the HTTP [status] the redeem was answered with, 0 for
+ * no answer. An answer below 500 is a no; anything else says nothing about the credits.
  */
-sealed class PurchaseResultType {
-    data class Success(val creditsAdded: Int, val newBalance: Int) : PurchaseResultType()
-    data class Error(val message: String, val errorType: PurchaseError? = null) : PurchaseResultType()
-    object Cancelled : PurchaseResultType()
-}
+fun notRedeemed(status: Int, credentialLapsed: Boolean = false): PurchaseResultType =
+    if (status in 200..499) PurchaseResultType.NotCredited(credentialLapsed) else PurchaseResultType.CreditUnknown
+
+/** Redeem a payment the store has taken with [ask], through the AI assistant, and say what it came to. */
+suspend fun redeemed(ask: suspend () -> ai.ciris.mobile.shared.api.GooglePlayVerifyData): PurchaseResultType =
+    try {
+        val answer = ask()
+        if (answer.success) PurchaseResultType.Success(answer.creditsAdded, answer.newBalance) else PurchaseResultType.NotCredited()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        val status = (e as? ai.ciris.mobile.shared.api.AnsweredError)?.status ?: 0
+        notRedeemed(status, credentialLapsed = ai.ciris.mobile.shared.viewmodels.isBillingCredentialRefusal(e))
+    }
 
 /**
  * Callback for purchase results
@@ -1115,7 +1139,7 @@ private fun CIRISAppSession(
     // Google; iOS with Apple. Names the credential in the credits sentences.
     val billingProvider = if (isIOS()) "Apple" else "Google"
     val billingViewModel: BillingViewModel = viewModel {
-        BillingViewModel(apiClient, nodeRoutes.value, billingProvider)
+        BillingViewModel(apiClient)
     }
 
     // THE ANSWER NOBODY COLLECTED (CIRISClient#59). TokenManager reaches the
@@ -1851,9 +1875,8 @@ private fun CIRISAppSession(
     val consentViewModel: ConsentViewModel = viewModel {
         ConsentViewModel(apiClient)
     }
-    // The person's own consent record (CSD-054) is app-scoped, and its screen
-    // shows the record it holds while it reloads: without this the next
-    // signer-in read the previous owner's stream for the whole reload. Same
+    // The person's own consent record (CSD-054) is app-scoped: without this it
+    // held the previous owner's stream after they had signed out. Same
     // key and condition as the Manage Consent reset above (PR #116): under
     // Home Assistant ingress the token stays null by design and is a session.
     LaunchedEffect(currentAccessToken, isHAAddonMode) {
@@ -1899,12 +1922,12 @@ private fun CIRISAppSession(
         NetworkViewModel(apiClient)
     }
 
-    // Set up purchase result callback — routes through handlePurchaseResult for typed error handling
+    // What a purchase came to goes to the Billing page. After that, on an iPhone: a payment the store has taken and nobody
+    // credited is redeemed again whenever a valid sign-in is there (CSD-056; Android does its own on resume).
     LaunchedEffect(purchaseLauncher) {
-        purchaseLauncher?.setOnPurchaseResult { result ->
-            PlatformLogger.i(TAG, " Purchase result: $result")
-            billingViewModel.handlePurchaseResult(result)
-        }
+        val store = purchaseLauncher ?: return@LaunchedEffect
+        store.setOnPurchaseResult { result -> billingViewModel.handlePurchaseResult(result) }
+        ai.ciris.mobile.shared.viewmodels.redeemWhenSignedIn(tokenManager.currentToken, tokenManager::isTokenValid, store)
     }
 
     // Watch startup phase to check first-run when ready
@@ -2743,12 +2766,11 @@ private fun CIRISAppSession(
                 currentScreen !is Screen.Setup &&
                 currentScreen !is Screen.ServerConnection
             // CIRIS Capacity Score state — hoisted from InteractViewModel so
-            // HealthReputationScreen renders the same read that drives
+            // HealthReputationScreen renders the same StateFlow that drives
             // the cell-viz dials. Anti-Goodhart constraint per FSD-002 §4.7:
             // operator-facing render only; never re-injected into the agent
             // context.
-            val capacityForCard by interactViewModel.capacity.collectAsState()
-            LaunchedEffect(clientMode, activeProfileId) { if (clientMode?.isAgent == true) interactViewModel.askCapacityUnlessHeld() }
+            val capacityForCard by interactViewModel.cellVizState.collectAsState()
             val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
 
             // Ringing (CSD-134; CIRISServer 0.5.255): while signed in to a node that serves
@@ -2996,10 +3018,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Adapters] Skill Studio requested")
                         currentScreen = Screen.SkillStudio
                     },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    },
                     // Connectors (CSD-020 §7): database credentials handed to the SQL adapter.
                     connectorsSection = {
                         val connectorsVm: ai.ciris.mobile.shared.viewmodels.AdapterConnectorsViewModel = viewModel {
@@ -3230,7 +3248,7 @@ private fun CIRISAppSession(
                     nameOf = { person -> contacts.firstOrNull { it.keyId == person }?.aliasOverride },
                     // The room's chat, messages and files, beside the call. Nothing here
                     // leaves the call screen: leaving it would end the call.
-                    chat = { onClose ->
+                    chat = { _ ->
                         ChatScreen(
                             viewModel = userChatViewModel,
                             contactKeyId = call.room.contactKeyId,
@@ -3238,7 +3256,6 @@ private fun CIRISAppSession(
                             contactLabel = call.room.contactLabel,
                             memberCount = call.room.memberCount,
                             contactEnded = chatGoesOnWithout(call.room.contactKeyId),
-                            onBack = onClose,
                             custody = fileCustodyViewModel,
                             roomFiles = { room ->
                                 ai.ciris.mobile.shared.viewmodels.FilesViewModel(
@@ -3491,8 +3508,6 @@ private fun CIRISAppSession(
                     contactEnded = chatGoesOnWithout(route.contactKeyId),
                     accept = route.accept,
                     chats = chatsViewModel,
-                    // Back to where the room was opened from (CSD-091).
-                    onBack = { currentScreen = route.from ?: Screen.Contacts },
                     // Leave (CSD-091): once the node answered, back to where the room was opened from, which re-reads its list.
                     onLeft = { currentScreen = route.from ?: Screen.Contacts },
                     // "Where is this file" on a row that is a file (CSD-107).
@@ -3632,7 +3647,6 @@ private fun CIRISAppSession(
                     // Tiers 0-4 of /v1/admin/* — the enforcement ladder.
                     ladderViewModel = adminLadderViewModel,
                     nodeEdition = nodeCapabilities.edition,
-                    onBack = { currentScreen = Screen.Interact },
                     // The delegate-moderate-duty flow lives on Rules › Delegations
                     // (CSD-001's read view was folded into it, CSD-055).
                     onOpenDelegation = { currentScreen = Screen.Delegations },
@@ -3811,93 +3825,16 @@ private fun CIRISAppSession(
             }
 
             Screen.Billing -> {
-                val currentBalance by billingViewModel.currentBalance.collectAsState()
-                val products by billingViewModel.products.collectAsState()
-                val isBillingLoading by billingViewModel.isLoading.collectAsState()
-                val billingError by billingViewModel.errorMessage.collectAsState()
-                val billingSessionExpired by billingViewModel.sessionExpired.collectAsState()
-                val billingCredentialStale by billingViewModel.billingCredentialStale.collectAsState()
-                val billingRefreshInProgress by billingViewModel.billingRefreshInProgress.collectAsState()
-                val billingSuccess by billingViewModel.successMessage.collectAsState()
-                val isByokMode by billingViewModel.isByokMode.collectAsState()
+                val billing by billingViewModel.state.collectAsState()
 
-                // Load balance when entering billing screen
-                LaunchedEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.Billing] Loading balance on screen entry")
-                    billingViewModel.loadBalance()
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Billing] Rendering billing screen: " +
-                        "balance=$currentBalance, products=${products.size}, " +
-                        "isByok=$isByokMode, isLoading=$isBillingLoading")
-
-                // Display snackbar for error/success messages
-                LaunchedEffect(billingError) {
-                    if (billingError != null) {
-                        PlatformLogger.w("CIRISApp", "[Screen.Billing] Error: $billingError")
-                    }
-                }
-                LaunchedEffect(billingSuccess) {
-                    if (billingSuccess != null) {
-                        PlatformLogger.i("CIRISApp", "[Screen.Billing] Success: $billingSuccess")
-                    }
-                }
+                // Each visit asks anew: nothing the last one read is drawn (CSD-056).
+                LaunchedEffect(purchaseLauncher) { billingViewModel.enter(purchaseLauncher) }
 
                 BillingScreen(
-                    currentBalance = currentBalance,
-                    products = products,
-                    isLoading = isBillingLoading,
-                    errorMessage = billingError,
-                    onProductClick = { product ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Billing] Product clicked: ${product.productId}")
-                        billingViewModel.onProductSelected(product) { selectedProduct ->
-                            PlatformLogger.i("CIRISApp", "[Screen.Billing] Launching purchase for: ${selectedProduct.productId}")
-                            if (purchaseLauncher != null) {
-                                billingViewModel.onPurchaseStarted(selectedProduct.productId)
-                                coroutineScope.launch {
-                                    val maxRetries = 2
-                                    var attempt = 0
-
-                                    while (attempt < maxRetries) {
-                                        attempt++
-                                        val oauthToken = tokenManager.ensureValidToken()
-                                        if (oauthToken != null) {
-                                            PlatformLogger.i("CIRISApp", "[Screen.Billing] Token valid, launching purchase (attempt $attempt)")
-                                            purchaseLauncher.launchPurchaseWithAuth(selectedProduct.productId, oauthToken)
-                                            return@launch
-                                        }
-
-                                        if (attempt < maxRetries) {
-                                            PlatformLogger.w("CIRISApp", "[Screen.Billing] Token null on attempt $attempt, forcing refresh...")
-                                            // A purchase needs the BILLING credential: its staleness is
-                                            // a credits state, never a session sign-in (CIRISClient#171,
-                                            // #386). This was on401Error(), the SESSION door.
-                                            tokenManager.onBillingCredentialRejected()
-                                            delay(2000)
-                                        }
-                                    }
-
-                                    PlatformLogger.e("CIRISApp", "[Screen.Billing] All token attempts exhausted ($maxRetries)")
-                                    billingViewModel.onPurchaseError("Please sign in to make purchases")
-                                }
-                            } else {
-                                PlatformLogger.w("CIRISApp", "[Screen.Billing] No purchase launcher available")
-                                billingViewModel.onPurchaseError("In-app purchases not available on this platform")
-                            }
-                        }
-                    },
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Billing] User triggered refresh")
-                        billingViewModel.refresh()
-                    },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Billing] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    },
-                    onDismissError = {
-                        billingViewModel.clearError()
-                    },
-                    sessionExpired = billingSessionExpired,
+                    state = billing,
+                    onBuy = billingViewModel::buy,
+                    onRefresh = billingViewModel::refresh,
+                    onNavigateBack = { currentScreen = Screen.Interact },
                     // The same door Interact's 401 path has always opened: drop
                     // the session and go to Login, where the browser sign-in
                     // that mints a fresh token starts (CIRISClient#59). For the
@@ -3912,8 +3849,6 @@ private fun CIRISAppSession(
                             currentScreen = Screen.Login
                         }
                     },
-                    billingCredentialStale = billingCredentialStale,
-                    billingRefreshInProgress = billingRefreshInProgress,
                     onRefreshBillingCredential = refreshBillingCredential,
                     billingProvider = billingProvider,
                 )
@@ -3922,9 +3857,8 @@ private fun CIRISAppSession(
             Screen.Consent -> {
                 val consentData by consentViewModel.consentData.collectAsState()
                 val isConsentLoading by consentViewModel.isLoading.collectAsState()
-                val consentError by consentViewModel.error.collectAsState()
 
-                // Start/stop polling based on screen visibility
+                // Each visit asks anew (CSD-054); leaving stops the poll.
                 DisposableEffect(Unit) {
                     PlatformLogger.i(TAG, "[Screen.Consent] Starting consent polling")
                     consentViewModel.startPolling()
@@ -3934,36 +3868,19 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(consentError) {
-                    consentError?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Consent] Consent error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Consent] Rendering consent screen: " +
-                        "streams=${consentData.availableStreams.size}, isLoading=$isConsentLoading")
-
                 ConsentScreen(
                     consentData = consentData,
                     isLoading = isConsentLoading,
-                    onStreamSelect = { streamId ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Consent] Stream selected: $streamId")
-                        consentViewModel.changeStream(streamId)
-                    },
-                    onRequestPartnership = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Consent] Request partnership")
-                        consentViewModel.requestPartnership()
-                    },
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Consent] User triggered refresh")
-                        consentViewModel.refresh()
-                    },
+                    onStreamSelect = consentViewModel::changeStream,
+                    onRequestPartnership = consentViewModel::requestPartnership,
+                    onRefresh = consentViewModel::refresh,
                     onNavigateBack = { currentScreen = Screen.Interact },
+                    writeOutcome = consentViewModel.writeOutcome.collectAsState().value,
                     // The partnership queue (CSD-054 §7).
                     partnershipQueue = consentViewModel.partnershipQueue.collectAsState().value,
                     partnershipOptions = consentViewModel.partnershipOptions.collectAsState().value,
                     partnershipHistories = consentViewModel.partnershipHistory.collectAsState().value,
-                    onTogglePartnershipHistory = { userId -> consentViewModel.togglePartnershipHistory(userId) },
+                    onTogglePartnershipHistory = consentViewModel::togglePartnershipHistory,
                 )
             }
 
@@ -4060,7 +3977,6 @@ private fun CIRISAppSession(
                 PlatformLogger.d(TAG, "[Screen.ChildSafety] Rendering child-safety screen")
                 ChildSafetyScreen(
                     viewModel = safetyViewModel,
-                    onBack = { currentScreen = Screen.Interact },
                 )
             }
 
@@ -4201,10 +4117,6 @@ private fun CIRISAppSession(
                 val exportDestinations by telemetryViewModel.exportDestinations.collectAsState()
                 val showDestinationDialog by telemetryViewModel.showDestinationDialog.collectAsState()
                 val editingDestination by telemetryViewModel.editingDestination.collectAsState()
-                val destinationsLoading by telemetryViewModel.destinationsLoading.collectAsState()
-                val writingDestination by telemetryViewModel.writing.collectAsState()
-                val destinationWriteOutcome by telemetryViewModel.writeOutcome.collectAsState()
-                val testingDestination by telemetryViewModel.testing.collectAsState()
                 val testResult by telemetryViewModel.testResult.collectAsState()
 
                 // Start/stop polling and load destinations based on screen visibility
@@ -4237,12 +4149,8 @@ private fun CIRISAppSession(
                     },
                     // Export destinations
                     exportDestinations = exportDestinations,
-                    destinationsLoading = destinationsLoading,
-                    writing = writingDestination,
-                    writeOutcome = destinationWriteOutcome,
                     showDestinationDialog = showDestinationDialog,
                     editingDestination = editingDestination,
-                    testing = testingDestination,
                     testResult = testResult,
                     onAddDestination = {
                         PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Adding export destination")
@@ -4256,9 +4164,9 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Deleting destination: $id")
                         telemetryViewModel.deleteDestination(id)
                     },
-                    onSetDestinationEnabled = { id, enabled ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Setting destination $id enabled=$enabled")
-                        telemetryViewModel.setDestinationEnabled(id, enabled)
+                    onToggleDestination = { id ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Toggling destination: $id")
+                        telemetryViewModel.toggleDestinationEnabled(id)
                     },
                     onTestDestination = { id ->
                         PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Testing destination: $id")
@@ -4268,7 +4176,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Saving destination: ${dest.name}")
                         telemetryViewModel.saveDestination(dest)
                     },
-                    onClearWriteOutcome = { telemetryViewModel.clearWriteOutcome() },
                     onDismissDialog = {
                         PlatformLogger.d("CIRISApp", "[Screen.Telemetry] Dismissing destination dialog")
                         telemetryViewModel.dismissDestinationDialog()
@@ -4283,7 +4190,8 @@ private fun CIRISAppSession(
                 val currentCognitiveState by sessionsViewModel.currentState.collectAsState()
                 val isSessionsLoading by sessionsViewModel.isLoading.collectAsState()
                 val isTransitioning by sessionsViewModel.isTransitioning.collectAsState()
-                val sessionTransition by sessionsViewModel.transition.collectAsState()
+                val sessionStatusMessage by sessionsViewModel.statusMessage.collectAsState()
+                val sessionErrorMessage by sessionsViewModel.errorMessage.collectAsState()
 
                 // Start/stop polling based on screen visibility
                 DisposableEffect(Unit) {
@@ -4299,6 +4207,18 @@ private fun CIRISAppSession(
                         "state=$currentCognitiveState, isLoading=$isSessionsLoading, " +
                         "isTransitioning=$isTransitioning")
 
+                // Log status/error messages
+                LaunchedEffect(sessionStatusMessage) {
+                    if (sessionStatusMessage != null) {
+                        PlatformLogger.i("CIRISApp", "[Screen.Sessions] Status: $sessionStatusMessage")
+                    }
+                }
+                LaunchedEffect(sessionErrorMessage) {
+                    if (sessionErrorMessage != null) {
+                        PlatformLogger.w("CIRISApp", "[Screen.Sessions] Error: $sessionErrorMessage")
+                    }
+                }
+
                 SessionsScreen(
                     currentState = currentCognitiveState,
                     isLoading = isSessionsLoading || isTransitioning,
@@ -4310,7 +4230,10 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Sessions] User triggered refresh")
                         sessionsViewModel.refresh()
                     },
-                    transition = sessionTransition,
+                    onNavigateBack = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Sessions] Navigating back to Interact")
+                        currentScreen = Screen.Interact
+                    }
                 )
             }
 
@@ -4670,7 +4593,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Config] User triggered refresh")
                         configViewModel.refresh()
                     },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Config, clientMode?.isAgent ?: false) ?: homeTarget() },
                     meshConfigViewModel = meshConfigViewModel,
                 )
             }
@@ -4685,6 +4607,7 @@ private fun CIRISAppSession(
             Screen.System -> {
                 val systemData by systemViewModel.systemData.collectAsState()
                 val isSystemLoading by systemViewModel.isLoading.collectAsState()
+                val systemError by systemViewModel.error.collectAsState()
                 // The operator surface (GET /v1/node/state) — CIRISServer#369/#370.
                 val nodeStateReadout by systemViewModel.nodeState.collectAsState()
 
@@ -4708,6 +4631,12 @@ private fun CIRISAppSession(
                     }
                 }
 
+                LaunchedEffect(systemError) {
+                    systemError?.let { error ->
+                        PlatformLogger.e(TAG, "[Screen.System] System error: $error")
+                    }
+                }
+
                 PlatformLogger.d("CIRISApp", "[Screen.System] Rendering system screen: " +
                         "health=${systemData.health}, agent=${systemData.agentAttached}, isLoading=$isSystemLoading")
 
@@ -4720,7 +4649,6 @@ private fun CIRISAppSession(
                             )
                         }
                     } else null,
-                    noAssistant = clientMode?.isNode == true,
                     systemData = systemData,
                     isLoading = isSystemLoading,
                     // CSD-024/025: one runtime control, and it is Runtime's.
@@ -5163,9 +5091,7 @@ private fun CIRISAppSession(
             // ─── 2.9.4 — New Epistemic Commons surfaces ──────────────────────
             Screen.HealthReputation -> {
                 ai.ciris.mobile.shared.ui.screens.HealthReputationScreen(
-                    reading = capacityForCard,
-                    noAssistant = clientMode?.isNode == true,
-                    onRetry = interactViewModel::askCapacityUnlessHeld,
+                    state = capacityForCard,
                     onIssueClick = { url -> uriHandler.openUri(url) },
                 )
             }
@@ -5200,7 +5126,6 @@ private fun CIRISAppSession(
                     familyRead = accordViewModel.familyRead.collectAsState().value,
                     rosterRead = accordViewModel.rosterRead.collectAsState().value,
                     onRefresh = { accordViewModel.refresh() },
-                    onNavigateBack = { currentScreen = Screen.LayerGlobalCommons },
                     onOpenAccordCeremony = { currentScreen = Screen.AccordCeremony },
                     onOpenProvisionHolder = { currentScreen = Screen.ProvisionAccordHolder },
                     onIssueClick = { url -> uriHandler.openUri(url) },
@@ -5254,7 +5179,6 @@ private fun CIRISAppSession(
             is Screen.NetworkPeerDetail -> ai.ciris.mobile.shared.ui.screens.federation.NetworkPeerDetailScreen(
                 apiClient = apiClient,
                 keyId = (currentScreen as Screen.NetworkPeerDetail).keyId,
-                onNavigateBack = { currentScreen = Screen.NetworkPeers },
             )
             Screen.NetworkInterfaces -> ai.ciris.mobile.shared.ui.screens.federation.NetworkInterfacesScreen(
                 apiClient = apiClient,

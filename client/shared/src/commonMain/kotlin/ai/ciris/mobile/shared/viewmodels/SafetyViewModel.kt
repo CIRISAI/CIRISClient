@@ -198,7 +198,7 @@ sealed interface WatchlistRead {
 
 /**
  * Why the node did not take a watchlist enable/disable. [Unsigned] is the
- * node asking for the moderate-holder's request signature (`x-ciris-key-id` +
+ * node asking for the moderate-holder's request signature (`x-ciris-signing-key-id` +
  * Ed25519/ML-DSA), which this app does not produce: not a wrong password, and
  * not "not a holder" — that is [NotAHolder], the 403.
  */

@@ -45,7 +45,9 @@ fields:
 A note this device cannot open is still a note that exists: the row says
 "On another device" rather than vanishing. `Note.byteState` reads the node's
 `state` through `ByteState.of`, which also reads the notes route's `open` as
-`here`; an unknown token is never `here`.
+`here`; an unknown token is never `here`. A 0.6 node sends `unopened_reason`
+instead: `not_fetched` (0.7.8, the words are asked for again) reads as it does
+here, every other reason as "Can't be opened here".
 
 ```yaml csd:states
 populated: {tag: notes_list}

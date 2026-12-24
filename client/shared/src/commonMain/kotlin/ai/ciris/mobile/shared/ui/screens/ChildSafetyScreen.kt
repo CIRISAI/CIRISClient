@@ -7,7 +7,6 @@ import ai.ciris.mobile.shared.models.safety.WatchlistMode
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.ui.primitives.CirisTextField
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
@@ -31,8 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -89,7 +86,6 @@ import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 @Composable
 fun ChildSafetyScreen(
     viewModel: SafetyViewModel,
-    onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
     // Which confirm is open, if any: an enable, a disable, or a band restate.
@@ -102,13 +98,6 @@ fun ChildSafetyScreen(
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.child_safety_title")) },
-                navigationIcon = {
-                    if (!LocalIsCompactWindow.current) {
-                        IconButton(onClick = onBack, modifier = Modifier.testableClickable("btn_child_safety_back") { onBack() }) {
-                            Icon(CIRISIcons.arrowBack, contentDescription = localizedString("mobile.back"))
-                        }
-                    }
-                },
             )
         },
     ) { padding ->
@@ -215,13 +204,13 @@ fun ChildSafetyScreen(
                             OutlinedButton(
                                 onClick = stateAdult,
                                 enabled = !working,
-                                modifier = Modifier.testableClickable("btn_age_state_adult") { stateAdult() },
+                                modifier = Modifier.testableClickable("btn_age_state_adult", enabled = !working) { stateAdult() },
                             ) { Text(localizedString("mobile.age_range_adult")) }
                             val stateMinor = { if (!working) confirmBand = AgeBand.MINOR }
                             OutlinedButton(
                                 onClick = stateMinor,
                                 enabled = !working,
-                                modifier = Modifier.testableClickable("btn_age_state_minor") { stateMinor() },
+                                modifier = Modifier.testableClickable("btn_age_state_minor", enabled = !working) { stateMinor() },
                             ) { Text(localizedString("mobile.age_range_minor")) }
                         }
                         when (val r = state.ageRestate) {
@@ -324,7 +313,7 @@ fun ChildSafetyScreen(
                         Button(
                             onClick = onEnable,
                             enabled = canWrite,
-                            modifier = Modifier.testableClickable("btn_watchlist_enable") { onEnable() },
+                            modifier = Modifier.testableClickable("btn_watchlist_enable", enabled = canWrite) { onEnable() },
                         ) {
                             if (state.watchlistMutating) {
                                 CircularProgressIndicator(Modifier.width(16.dp).height(16.dp), strokeWidth = 2.dp)
@@ -336,7 +325,7 @@ fun ChildSafetyScreen(
                         OutlinedButton(
                             onClick = onDisable,
                             enabled = canWrite,
-                            modifier = Modifier.testableClickable("btn_watchlist_disable") { onDisable() },
+                            modifier = Modifier.testableClickable("btn_watchlist_disable", enabled = canWrite) { onDisable() },
                         ) { Text(localizedString("mobile.child_safety_disable")) }
                         OutlinedButton(
                             onClick = { viewModel.loadWatchlist() },

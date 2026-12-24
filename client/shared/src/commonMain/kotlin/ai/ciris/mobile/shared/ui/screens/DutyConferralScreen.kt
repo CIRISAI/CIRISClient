@@ -7,6 +7,7 @@ import ai.ciris.mobile.shared.platform.DirectoryPickerDialog
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.components.HolderSignInputs
 import ai.ciris.mobile.shared.ui.screens.YubiKeyStatusBanner
@@ -333,15 +334,17 @@ fun DutyConferralScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testableClickable("chk_duty_$verb", enabled = conferrable) {
-                                    if (!inProgress) viewModel.toggleDuty(verb)
+                                .testableClickable("chk_duty_$verb", enabled = !inProgress && conferrable) {
+                                    viewModel.toggleDuty(verb)
                                 },
                         ) {
                             Checkbox(
                                 checked = verb in duties,
                                 onCheckedChange = { if (!inProgress) viewModel.toggleDuty(verb) },
                                 enabled = !inProgress && conferrable,
-                                modifier = Modifier.testable("chk_duty_box_$verb"),
+                                modifier = Modifier.testableWithHandler("chk_duty_box_$verb", enabled = !inProgress && conferrable) {
+                                    viewModel.toggleDuty(verb)
+                                },
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(dutyLabel(verb), fontSize = 12.sp)

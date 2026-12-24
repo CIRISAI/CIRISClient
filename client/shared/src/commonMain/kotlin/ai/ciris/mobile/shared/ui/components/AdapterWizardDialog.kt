@@ -920,7 +920,7 @@ private fun OAuthStepContent(
     LaunchedEffect(oauthUrl, awaitingCallback, isLoading) {
         ai.ciris.mobile.shared.platform.PlatformLogger.i(
             "OAuthStepContent",
-            "[RENDER] oauthUrl=${if (oauthUrl != null) "${oauthUrl.take(80)}..." else "null"}, " +
+            "[RENDER] oauthUrl=${if (oauthUrl != null) "given" else "none"}, " +
             "awaitingCallback=$awaitingCallback, isLoading=$isLoading"
         )
     }
@@ -931,10 +931,6 @@ private fun OAuthStepContent(
             ai.ciris.mobile.shared.platform.PlatformLogger.i(
                 "OAuthStepContent",
                 "=== OPENING BROWSER ==="
-            )
-            ai.ciris.mobile.shared.platform.PlatformLogger.i(
-                "OAuthStepContent",
-                "Full URL: $oauthUrl"
             )
             ai.ciris.mobile.shared.platform.openUrlInBrowser(oauthUrl)
             ai.ciris.mobile.shared.platform.PlatformLogger.i(
@@ -973,14 +969,14 @@ private fun OAuthStepContent(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                val openBrowser: () -> Unit = {
+                    // The address carries the sign-in's state: it is not logged.
+                    ai.ciris.mobile.shared.platform.PlatformLogger.i("OAuthStepContent", "Manual browser open tapped")
+                    ai.ciris.mobile.shared.platform.openUrlInBrowser(oauthUrl)
+                }
                 TextButton(
-                    onClick = {
-                        ai.ciris.mobile.shared.platform.PlatformLogger.i(
-                            "OAuthStepContent",
-                            "Manual browser open tapped: $oauthUrl"
-                        )
-                        ai.ciris.mobile.shared.platform.openUrlInBrowser(oauthUrl)
-                    }
+                    onClick = openBrowser,
+                    modifier = Modifier.testableWithHandler("btn_adapters_open_browser") { openBrowser() },
                 ) {
                     Text(localizedString("mobile.adapter_open_browser"), style = MaterialTheme.typography.labelSmall)
                 }
@@ -1054,7 +1050,7 @@ private fun SelectStepContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)  // Minimum touch target height
-                            .clickable { fieldValues[option.id] = (!checked).toString() }
+                            .testableClickable("opt_adapters_option.${option.id}", checked.toString()) { fieldValues[option.id] = (!checked).toString() }
                             .padding(vertical = 12.dp, horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)

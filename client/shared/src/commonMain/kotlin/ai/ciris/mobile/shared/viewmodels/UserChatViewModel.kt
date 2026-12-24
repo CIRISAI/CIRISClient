@@ -350,8 +350,8 @@ class UserChatViewModel(
     /**
      * The node's typed `reason_id` for the last refusal on this surface.
      *
-     * `chat.not_a_contact`, `chat.not_a_member` (0.7.7: pending (CIRISServer);
-     * the node's detail until then) and `chat.message_too_large` all arrive as
+     * `chat.not_a_contact`, `chat.not_a_member` (from CIRISServer 0.7.7;
+     * an older node's detail instead) and `chat.message_too_large` all arrive as
      * red text otherwise, and each names a different next move. An empty
      * message is never sent ([send] returns on a blank draft), so there is no
      * `chat.empty_message` to key.

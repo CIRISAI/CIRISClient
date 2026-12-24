@@ -24,10 +24,34 @@ import kotlinx.coroutines.delay
 internal const val REFRESH_REASON_AFTER_MS = 300L
 
 /**
+ * Why a control is off, in words, once it has been off for a moment (CSD/5 L5). Tag `<tagPrefix>__reason`, while it is drawn.
+ */
+@Composable
+fun OffReason(tagPrefix: String, off: Boolean, reason: String = localizedString("mobile.state_loading"), maxLines: Int = 1) {
+    var said by remember { mutableStateOf(false) }
+    LaunchedEffect(off) {
+        said = false
+        if (off) {
+            delay(REFRESH_REASON_AFTER_MS)
+            said = true
+        }
+    }
+    if (off && said) {
+        Text(
+            reason,
+            style = CirisTheme.type.label,
+            color = LocalContentColor.current,
+            maxLines = maxLines,
+            modifier = Modifier.testable("${tagPrefix}__reason", reason),
+        )
+    }
+}
+
+/**
  * The refresh glyph of a page's own bar. It is off while a read is out, and then the reason stands beside it (CSD/5 L5):
  * a grey button without a word reads as broken (CIRISClient#700). Off is off for a finger, a key and a test alike.
  *
- * Tags: [tagPrefix], and `<tagPrefix>__reason` while the reason is drawn.
+ * Tags: [tagPrefix], and `<tagPrefix>__reason` while the reason is drawn. [icon] is for a page that draws its own glyph.
  */
 @Composable
 fun RefreshAction(
@@ -35,31 +59,15 @@ fun RefreshAction(
     reading: Boolean,
     onRefresh: () -> Unit,
     reason: String = localizedString("mobile.state_loading"),
+    icon: @Composable () -> Unit = { Icon(CIRISIcons.refresh, contentDescription = localizedString("mobile.common_refresh")) },
 ) {
-    var said by remember { mutableStateOf(false) }
-    LaunchedEffect(reading) {
-        said = false
-        if (reading) {
-            delay(REFRESH_REASON_AFTER_MS)
-            said = true
-        }
-    }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (reading && said) {
-            Text(
-                reason,
-                style = CirisTheme.type.label,
-                color = LocalContentColor.current,
-                maxLines = 1,
-                modifier = Modifier.testable("${tagPrefix}__reason", reason),
-            )
-        }
+        OffReason(tagPrefix, off = reading, reason = reason)
         IconButton(
             onClick = onRefresh,
             enabled = !reading,
             modifier = Modifier.testableWithHandler(tagPrefix, enabled = !reading) { onRefresh() },
-        ) {
-            Icon(CIRISIcons.refresh, contentDescription = localizedString("mobile.common_refresh"))
-        }
+            content = icon,
+        )
     }
 }

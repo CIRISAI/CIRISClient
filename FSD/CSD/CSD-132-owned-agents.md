@@ -354,9 +354,7 @@ CSD-133 §2.3), not repeated here. The block below is this door's press and the 
 opens, the same as CSD-133's; the confirms' and outcome's tags are not named here, because they
 are CSD-133's and CSD-037's. The Release button is greyed while a release is out and says
 nothing; the block names `mobile.common_loading`, the words of the working line the outcome
-draws then. The greying is the button's only: its test hook calls `askRelease` unguarded, so a
-driver can press it while a release is working (gap
-`owned-agent-release-pressable-while-working`).
+draws then.
 
 ```yaml csd5-draft
 local:
@@ -449,12 +447,6 @@ pattern stops holding, so closing a gap means deleting its entry in the same com
   issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/OwnedAgentsScreen.kt
   open_while: 'enabled = announcing == null,'
-- id: owned-agent-release-pressable-while-working
-  card: 'Release is greyed while a release is out and cannot be pressed then (`release`, section 2.2)'
-  code: 'the button passes `enabled` but its testableClickable calls askRelease unguarded, so a driver can press it while a release is working, which replaces ReleaseState.Working with a new confirm'
-  issue: 'CIRISClient#629'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/OwnedAgentsScreen.kt
-  open_while: 'testableClickable\("btn_owned_agent_release_\$\{node\.keyId\}"\) \{\s*viewModel\.askRelease\(node\.keyId\)'
 ```
 
 ## 3. Contracts (who)

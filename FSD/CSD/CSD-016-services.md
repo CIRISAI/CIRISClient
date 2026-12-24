@@ -19,14 +19,18 @@ everything on this screen must be traceable to a read, and a value the client
 invented is the rumour that rule names.
 
 The falsifiable claim: **every value on this screen was read from the AI
-assistant.** `getServices` keeps each service's `name` and `healthy`, grouped by
-its `type`, and nothing else: priority, priority group, strategy, breaker state
-and capabilities are not on the route, and an opened row says they are not
-reported (`mobile.services_details_not_reported`). The handler section is never
-drawn (`handlers = emptyMap()`). The overview is three counts of what was
-listed and no verdict of this device's own, a type the AI assistant could not
-place is called that, and a service is Healthy or Unhealthy, which is what the
-AI assistant says of it.
+assistant.** The mapper no longer supplies constants: `getServices` keeps each
+service's `name` and `healthy`, grouped by its `type`, and leaves priority,
+priority group, strategy, breaker state and capabilities empty
+(`CIRISApiClient.kt:14161-14171`), so an opened row says they are not reported
+(`mobile.services_details_not_reported`). The handler section is never drawn
+(`handlers = emptyMap()`, `:14176-14181`). Two places still break the claim:
+the overview's fourth figure is a verdict this device computes, with thresholds
+of its own (`ServicesViewModel.kt:249-254`), under the label "All systems
+operational" whatever it says (gap `overview-verdict-invented`); and a type the
+AI assistant could not place is drawn as "Adapter Services" (gap
+`unknown-type-named-adapters`). One more draws a read value in the wrong words:
+`healthy` is drawn as Online or Offline (gap `health-drawn-as-online-offline`).
 
 **This is the AI assistant's screen, and a device with no AI assistant does not
 list it** (§2). The reading this card had before, that Services was "a node-infra
@@ -55,7 +59,7 @@ fields:
     use: display-only
     type: bool
     example: true
-    renders: "the chip on each service's row, from the answer's `healthy`: Healthy or Unhealthy (mobile.services_healthy, mobile.services_unhealthy)"
+    renders: "the chip on each service's row, from the answer's `healthy`: Healthy or Unhealthy (mobile.services_healthy, mobile.services_unhealthy). Drawn today as Online / Offline (gap health-drawn-as-online-offline)"
     tag: "chip_services_health.*"
   - ceg: x_private:service_name
     use: display-only
@@ -67,7 +71,7 @@ fields:
     use: display-only
     type: string
     example: "graph"
-    renders: "a type's card and its title: the services are grouped by the `type` the AI assistant sent (`getServices`). The title is that type in the person's words, one for each of the seven it sends (helpers.py:673-720; mobile.services_type_unknown, 'Unknown type', for a service it could not place), and a type this app has no word for is drawn as sent"
+    renders: "a type's card and its title: the services are grouped by the `type` the AI assistant sent (`getServices`, CIRISApiClient.kt:14161). The title is an English label written in DisplayNames ('Graph Services'), and `unknown` is drawn as 'Adapter Services' (gap unknown-type-named-adapters)"
     tag: "card_services_group.*"
   - ceg: x_private:total_services
     use: display-only
@@ -79,13 +83,13 @@ fields:
     use: display-only
     type: int
     example: 20
-    renders: "the overview's healthy count (stat_services_healthy): the listed services whose `healthy` is true, which is the answer's own healthy_services (services.py:117). Labelled Healthy"
+    renders: "the overview's healthy count (stat_services_healthy): the listed services whose `healthy` is true, which is the answer's own healthy_services (services.py:117). Labelled Online today (gap health-drawn-as-online-offline)"
     tag: stat_services_healthy
   - ceg: x_private:unhealthy_service_count
     use: display-only
     type: int
     example: 2
-    renders: "the overview's unhealthy count (stat_services_unhealthy): the listed services whose `healthy` is false. The answer has no member of its own for it. Labelled Unhealthy"
+    renders: "the overview's unhealthy count (stat_services_unhealthy): the listed services whose `healthy` is false. The answer has no member of its own for it. Labelled Offline today"
     tag: stat_services_unhealthy
   - ceg: x_private:circuit_breaker_state
     use: display-only
@@ -114,7 +118,7 @@ the node's `GET /v1/system/health`.
 ```yaml csd:states
 populated: {tag: state_services_list, renders: "the overview's three counts, then one card per type the AI assistant sent, a row per service with its health chip. The block's own tag says it by its value, `populated`; services_list is the scroll list of the whole page"}
 empty:     {tag: services_empty, renders: "'No Services Found' (mobile.services_no_services), under the overview's zeros: a 200 whose list is empty. A v3.0.13 agent answers so also when it could not read its own registry (section 3), and the screen cannot tell the two apart"}
-loading:   {tag: services_loading, renders: "a spinner in place of the page, while the read the opening or a press of Refresh asked is out. A timed read keeps the last answer drawn (gap poll-keeps-answer)"}
+loading:   {tag: services_loading, renders: "a spinner in place of the page. Drawn today only while a press of Refresh is out and nothing was read or failed before it: the first read of a visit draws an empty page, and a refresh keeps the last answer drawn (gap loading-not-drawn)"}
 error:     {tag: services_error, renders: "'Couldn't read this' and its second line (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock: no answer, a 5xx, the node's 502, or a body that does not decode. Under them, in muted type, the failure's own English text ('API error: HTTP 502'), which the shared StateBlock draws for every read failure (StateBlock.kt:159-160)"}
 not_on_this_node: {tag: services_not_on_this_node, renders: "'This device doesn't list AI assistant services.' (mobile.services_not_on_this_node): a bare 404, from a node with no AI assistant or a brain that does not serve the route"}
 refused:   {tag: state_services_list__refused, renders: "the AI assistant answered no: the owner's stop (notice.stop.text), a 401 (auth.not_signed_in when no session was sent, auth.session_expired when one was), a 403 (auth.not_the_owner), or its rate limiter's 429 (mobile.state_too_many_requests)"}
@@ -232,7 +236,7 @@ acts:
   # Not a press: every 10 s while the screen is drawn (POLL_INTERVAL_MS) the read is asked again.
   - {id: poll, present: "services in [ok, failed]", effect: [{ask: services}]}
   # The top bar's refresh. Disabled while the read is out, and it says why.
-  - {id: refresh, slots: [reason], enabled: "services != pending", reason: mobile.state_loading, effect: [{ask: services}]}
+  - {id: refresh, enabled: "services != pending", reason: mobile.state_loading, effect: [{ask: services}]}
   # A row's tap opens or closes it.
   - {id: toggle, per: service, present: has_rows, effect: [{toggle: expanded}], was: "btn_services_toggle.$serviceId"}
 ```
@@ -260,8 +264,8 @@ live, which the gate lets stand, has no sentence in the bundle. The 429
 carries `error: rate_limit_exceeded` and a `Retry-After`, and the client's own
 pacing holds the next timed read until that pause is over, for up to a minute
 (`AgentRateGovernor.kt`, `UNCLASSIFIED_MAX_WAIT_MS`: the poll is not marked as
-background traffic). Its sentence is `mobile.state_too_many_requests`. A 5xx, the
-node's 502 and a timeout are `error`, never a refusal.
+background traffic). It has no sentence either. A 5xx, the node's 502 and a
+timeout are `error`, never a refusal.
 
 **The back arrow is a draft.** The fence below is not checked by the gate, which
 reads only the `id:` it names.
@@ -290,6 +294,12 @@ fails when an entry's pattern stops holding, so closing a gap means deleting its
 entry in the same commit.
 
 ```yaml csd:code_gaps
+- id: loading-not-drawn
+  card: 'while a read the screen or the person asked is out the block is loading, and nothing of an earlier answer or failure is drawn as the answer (CSD/5 L3)'
+  code: 'the spinner (services_loading) is drawn only while isLoading is set and nothing was read or failed before, and only a press of Refresh sets isLoading: the first read of the first visit draws an empty page under the top bar, and a refresh keeps the last list, or the last failure, drawn until it lands, with nothing but a greyed Refresh to say a read is out'
+  issue: 'CIRISClient#704'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServicesScreen.kt
+  open_while: 'if \(isLoading && !servicesData\.hasReading && servicesData\.readFailure == null\)'
 - id: poll-keeps-answer
   card: 'the 10 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the list goes and the block is loading on every timed read'
   code: 'startPolling asks every POLL_INTERVAL_MS (10 s) and keeps the last list, or the last failure, drawn while the read is out; the answer replaces it, so a timed read that fails draws the error block and one that succeeds draws the list again, and Refresh stays enabled while a timed read is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005 and CSD-084 have it)'
@@ -297,13 +307,50 @@ entry in the same commit.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServicesViewModel.kt
   open_while: 'pace\.pause\(POLL_INTERVAL_MS\)'
   blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
+- id: answer-outlives-visit
+  card: 'each time the screen opens it has asked nothing yet, and draws no list and no failure until the read of this visit answers (`services = idle`, then `pending`)'
+  code: 'the view model is the app''s (CIRISApp.kt, `viewModel { ServicesViewModel(apiClient) }`) and leaving the screen only stops the poll, so the screen opening again draws the last visit''s list, or its failure, as the answer until the first read of this visit lands'
+  issue: 'CIRISClient#701'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServicesViewModel.kt
+  open_until: '_servicesData\.value = ServicesData\(\)'
+- id: overview-verdict-invented
+  card: 'the overview draws the three counts of what the AI assistant listed (stat_services_total, stat_services_healthy, stat_services_unhealthy) and no verdict of this device''s own (CC 3.4.5)'
+  code: 'ServiceHealthOverviewCard draws a fourth figure, the view model''s overallHealth upper-cased: HEALTHY, DEGRADED while fewer than half are unhealthy, CRITICAL otherwise, UNKNOWN for an empty list. The thresholds are this device''s, the word is English in every language, and its label is status.all_operational ("All systems operational") whatever it says. The agent''s own verdict is overall_health on GET /v1/system/services/health, which this screen does not call'
+  issue: 'CIRISClient#704'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServicesScreen.kt
+  open_while: 'status\.all_operational'
+- id: health-drawn-as-online-offline
+  card: 'a service''s health is the AI assistant''s `healthy`, drawn as Healthy or Unhealthy (mobile.services_healthy, mobile.services_unhealthy) on its chip and as the labels of the overview''s two counts'
+  code: 'the chip and the overview say Online and Offline (status.online, status.offline), words for whether a thing can be reached, which the route does not say: a service the agent counts unhealthy is still registered'
+  issue: 'CIRISClient#704'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServicesScreen.kt
+  open_while: 'status\.offline'
+- id: refresh-reason
+  card: 'Refresh, disabled while the read is out, says why (mobile.state_loading)'
+  code: 'the refresh glyph is disabled while a press of Refresh is out, with no words'
+  issue: 'CIRISClient#700'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServicesScreen.kt
+  open_until: 'mobile\.state_loading'
+- id: words-built-in-code
+  card: 'every word the screen draws or speaks is in the person''s language, from the bundle'
+  code: 'a type''s count is English built in code ("1 provider", "3 providers"), the chevron''s spoken label is English ("Collapse", "Expand") though mobile.common_collapse and mobile.common_expand exist, and the opened row''s labels are English literals (Priority, Priority Group, Strategy, Circuit breaker; none is drawn today, as the route sends none of them)'
+  issue: 'CIRISClient#704'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServicesScreen.kt
+  open_while: 'provider\$\{if \(providers\.size != 1\) "s" else ""\}|if \(isExpanded\) "Collapse" else "Expand"|DetailRow\(label = "'
+- id: unknown-type-named-adapters
+  card: 'a type''s card is titled with the type the AI assistant sent; a type it could not place (`unknown`) is drawn as that, and not as a guess'
+  code: 'DisplayNames.humanizeCategory draws `unknown` as "Adapter Services", and every type as an English label written in code, in every language; the agent sends `unknown` for a service key it could not place (helpers.py:673, :720, :797), and sends its adapters as `adapter`, which the map does not name'
+  issue: 'CIRISClient#704'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/utils/DisplayNames.kt
+  open_while: '"unknown" to "Adapter Services"'
 ```
 
-**A string this needs that the English bundle does not hold.** A sentence for a
-401 on a session the node still holds live (the AI assistant did not accept this
-device's session). Strings that exist and are drawn: `notice.stop.text` for the
-owner's stop, `mobile.state_too_many_requests` for the 429,
-`mobile.services_count` for the number of services under a type,
+**Strings these need that the English bundle does not hold.** The 429's
+sentence (the AI assistant is answering too many requests just now, and this is
+asked again shortly). A sentence for a 401 on a session the node still holds
+live (the AI assistant did not accept this device's session). A word for a type
+the AI assistant could not place. A plural-aware count of services under a
+type. Strings that exist and fit: `notice.stop.text` for the owner's stop,
 `auth.not_signed_in` and `auth.session_expired` for the 401,
 `mobile.state_read_failed` and `mobile.state_read_failed_body` for `error`,
 `mobile.state_loading` for `loading` and Refresh's reason,
@@ -319,7 +366,7 @@ the agent does not send (§3).
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the service list | `GET /v1/system/services` | CIRISAgent (`routes/system/services.py:77`, OBSERVER; v3.0.13) | called: `getServices` (`CIRISApiClient.kt:14142`), from `ServicesViewModel.readServices` (`ServicesViewModel.kt:188`), on open, every 10 s and on Refresh. Reached through the node, which passes it to its AI assistant (CIRISServer v0.7.5, `src/compose.rs:1612-1626`) |
+| the service list | `GET /v1/system/services` | CIRISAgent (`routes/system/services.py:77`, OBSERVER; v3.0.13) | called: `getServices` (`CIRISApiClient.kt:14142`), from `ServicesViewModel.fetchServicesInternal` (`ServicesViewModel.kt:213`), on open, every 10 s and on Refresh. Reached through the node, which passes it to its AI assistant (CIRISServer v0.7.5, `src/compose.rs:1612-1626`) |
 | priority, priority group, strategy | `GET /v1/system/services/selection-logic` — "priority groups, priorities, strategies, and circuit breaker behavior" | CIRISAgent (`routes/system_extensions.py:475`, OBSERVER) | **not called**. Its answer (`ServiceSelectionExplanation`, `schemas/services/core/runtime.py:134-148`) explains the policy: priority groups, strategies, examples; whether it names each service's own priority was not settled for this card, which is why `config:{scope}` stays `unconfirmed` (§2) |
 | change a provider's priority / group / strategy | `PUT /v1/system/services/{provider_name}/priority` | CIRISAgent (`routes/system_extensions.py:386`, ADMIN) | **not called**; the screen offers no such control (§6, question 3) |
 | handler-specific services | **no route** | — | **missing**; `handlers = emptyMap()` (`getServices`, `CIRISApiClient.kt:14176-14181`), so `HandlerServicesCard` is never drawn |
@@ -422,8 +469,8 @@ CIRISClient — the gaps in §2.2.
    /v1/system/services/health` has each service's breaker state and the agent's
    own verdict; `GET /v1/system/services/selection-logic` has the selection
    policy. Two more reads, both OBSERVER, would let the opened row and the
-   overview draw what the agent says of each, and its own verdict, instead of "not
-   reported" and three counts. *Who decides:* the owner (CIRISClient), with CIRISAgent on
+   overview draw what the agent says instead of "not reported" and a verdict of
+   this device's. *Who decides:* the owner (CIRISClient), with CIRISAgent on
    whether the list route should carry them instead.
 2. **What an empty list means.** On v3.0.13 it means none, or that the agent
    could not read its registry, and the screen draws both as "No Services
@@ -433,15 +480,14 @@ CIRISClient — the gaps in §2.2.
    confirm, is not settled: neither signs a row, and CIRISConstitution's
    transition table has no cell for a runtime write. *Who decides:* the owner,
    with CIRISConstitution for the confirm.
-4. **The words for the AI assistant's refusal that has none** (§2.2): a 401 on
-   a session the node holds live. *Who decides:* the owner, through the translate
-   lane.
+4. **The words for the AI assistant's refusals that have none** (§2.2): a 401 on
+   a session the node holds live, and the 429. *Who decides:* the owner, through
+   the translate lane.
 
 ## 7. Review — runtime group
 
 Card checked against CIRISAgent v3.0.13-stable and CIRISServer v0.7.5. Tests:
-`client/shared/src/desktopTest/.../viewmodels/RuntimeGroupReviewTest.kt`,
-`client/shared/src/desktopTest/.../ui/screens/ServicesPageTest.kt`.
+`client/shared/src/desktopTest/.../viewmodels/RuntimeGroupReviewTest.kt`.
 
 **Checked:** `GET /v1/system/services` (OBSERVER) matches the model except
 `available`, `uptime_seconds`, `metrics` and `timestamp`, which are dropped;
@@ -458,6 +504,7 @@ null and `metrics` always empty (`:809-810`). The mapper's constants are gone:
   `/selection-logic`, `PUT /services/{p}/priority` and `POST
   /services/circuit-breakers/reset` exist and are not called (§6, questions 1
   and 3).
-- The gap in §2.2: a timed read keeps the last answer, which the model cannot say.
+- The gaps in §2.2: the refusals drawn as failures, the overview's verdict, the
+  health words, the loading state.
 
 **Stage:** building → building.

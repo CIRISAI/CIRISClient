@@ -12,10 +12,6 @@ import ai.ciris.mobile.shared.api.ReasoningEvent
 import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.localization.LocalizationManager
 import ai.ciris.mobile.shared.api.ReasoningStreamClient
-import ai.ciris.mobile.shared.ui.screens.CapacityReading
-import ai.ciris.mobile.shared.ui.screens.ReadFailure
-import ai.ciris.mobile.shared.ui.screens.capacityReading
-import ai.ciris.mobile.shared.ui.screens.servedEverywhere
 import ai.ciris.mobile.shared.ui.screens.graph.AdapterOrbit
 import ai.ciris.mobile.shared.ui.screens.graph.PipelineState
 import ai.ciris.mobile.shared.ui.screens.graph.orbitFor
@@ -345,9 +341,6 @@ class InteractViewModel(
         sseJob = null
         capacityRefreshJob?.cancel()
         capacityRefreshJob = null
-        // The next session's score is not this one's (CSD-004).
-        _capacity.value = CapacityReading.Idle
-        _cellVizState.value = ai.ciris.mobile.shared.ui.screens.graph.CellVizState.DEFAULT
     }
 
     private val _inputText = MutableStateFlow("")
@@ -662,13 +655,6 @@ class InteractViewModel(
     val cellVizState: StateFlow<ai.ciris.mobile.shared.ui.screens.graph.CellVizState> =
         _cellVizState.asStateFlow()
 
-    // The same read as Health & Reputation draws it (CSD-004, CSD-044): the numbers as sent, or why there are none.
-    private val _capacity = MutableStateFlow<CapacityReading>(CapacityReading.Idle)
-    val capacity: StateFlow<CapacityReading> = _capacity.asStateFlow()
-
-    // The device that read was asked of: another one's AI assistant has a score of its own.
-    private var capacityAskedOf: String? = null
-
     // Tier-1 events — bus-arc shimmers on SSE activity. Bounded to a small
     // ring of recent pulses; each self-expires after BUS_PULSE_DURATION_MS
     // via the launched coroutine in [addBusPulse]. Passing the full list
@@ -844,53 +830,106 @@ class InteractViewModel(
     }
 
     /**
-     * An AI assistant is known to be here and no answer of its is held: ask now rather than in 15 minutes (CSD-004's
-     * `entry`, and the person's `retry`). The round that ran before the mode was known may have asked a device with none,
-     * or one still starting; and after a switch what is held is the last device's.
+     * Compute and write a per-occurrence local capacity score into
+     * [_cellVizState] using the health signals the client already polls.
+     * Minimal, efficient, NOT a trust signal (trust = device attestation,
+     * capacity = behavioural/coherence health). See §5a in
+     * FSD/CELL_VIZ_REDESIGN.md and the Coherence Collapse Analysis paper.
+     *
+     * Called from:
+     *  - status poll (services_online / services_total)
+     *  - llmHealth update (provider healthy / not)
+     *  - refreshCapacity (so fleet+local land together)
+     *
+     * No backend call. No new state fields beyond [CellVizState.localScore].
      */
-    fun askCapacityUnlessHeld() {
-        if (capacityAskedOf != apiClient.baseUrl) _capacity.value = CapacityReading.Idle
-        if (!pollingStarted || _capacity.value is CapacityReading.Answered) return
-        capacityRefreshJob?.cancel()
-        capacityRefreshJob = null
-        // Why the last read gave none is not this one's answer: while it is out the page says that it is out.
-        _capacity.value = CapacityReading.Idle
-        startCapacityRefresh()
+    private fun recomputeLocalScore() {
+        val lastStatus = _lastSystemStatus
+        val serviceFrac = if (lastStatus != null && lastStatus.services_total > 0) {
+            lastStatus.services_online.toFloat() / lastStatus.services_total.toFloat()
+        } else null
+        val llm = _llmHealth.value
+        val llmFrac: Float? = when {
+            llm.provider == "unknown" -> null
+            llm.isHealthy -> 1f
+            else -> 0f
+        }
+        val newLocal = ai.ciris.mobile.shared.ui.screens.graph
+            .computeLocalScore(serviceFrac, llmFrac)
+        val prev = _cellVizState.value
+        if (prev.localScore != newLocal) {
+            _cellVizState.value = prev.copy(localScore = newLocal).sanitized()
+        }
     }
 
-    /** One read of the round. Not private for the test of a later read that failed: that one is 15 minutes away. */
-    internal suspend fun refreshCapacity() {
+    // Most recent SystemStatus snapshot, kept as a field for the local-score
+    // recomputation (the status poll otherwise consumes + discards it).
+    // Stale reads across coroutines are benign: recomputeLocalScore is
+    // called on every write to either input, so worst case we do one
+    // extra recompute with the old value.
+    private var _lastSystemStatus: ai.ciris.mobile.shared.models.SystemStatus? = null
+
+    private suspend fun refreshCapacity() {
         val method = "refreshCapacity"
-        // AGENT-only: a bare node serves no such route and has nothing to score (CSD-004), so nothing is asked.
+        // AGENT-only: capacity (fleet coherence) is 404 on a bare node. Skip the
+        // backend fetch; the client-side recomputeLocalScore still drives the
+        // local cell-viz signal.
         if (apiClient.isNodeMode()) {
             logDebug(method, "[GATE] NODE mode — skipping capacity fetch")
-            _capacity.value = CapacityReading.Idle
             return
         }
         logInfo(method, "Starting capacity fetch...")
-        capacityAskedOf = apiClient.baseUrl
-        // A timed read keeps the last answer while it is out; before the first one there is none to keep.
-        if (_capacity.value is CapacityReading.Idle) _capacity.value = CapacityReading.Loading
         try {
             val data = asAgentBackground { apiClient.getCapacity() }
-            _capacity.value = capacityReading(data)
+            // Prefer backend-authoritative local score when present (the
+            // CCA proxy over runtime signals lives in my_data.py
+            // _compute_local_capacity). Fall back to the client-side
+            // computation (recomputeLocalScore) for backward compat
+            // with older backends or pre-fetch state.
+            val prevLocal = _cellVizState.value.localScore
+            val local = data.localScore?.toFloat() ?: prevLocal
             _cellVizState.value = ai.ciris.mobile.shared.ui.screens.graph.CellVizState(
                 c = data.c.toFloat(),
                 iInt = data.iInt.toFloat(),
                 r = data.r.toFloat(),
                 iInc = data.iInc.toFloat(),
                 s = data.s.toFloat(),
+                compositeScore = data.compositeScore.toFloat(),
+                fragilityIndex = data.fragilityIndex.toFloat(),
+                category = data.category,
+                isPreFetch = false,
+                localScore = local,
+                federationDataPresent = true,
             ).sanitized()
-            logInfo(method, "Capacity OK: ${data.agentName} ${data.category} scope=${data.scope} " +
+            logInfo(method, "Capacity OK: ${data.agentName} ${data.category} " +
                     "composite=${data.compositeScore} local=${data.localScore} cached=${data.cached}")
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
         } catch (e: Exception) {
             // Log at INFO so we can see failures in logcat
             logInfo(method, "Capacity fetch failed: ${e::class.simpleName}: ${e.message}")
-            // No answer is no score: nothing is worked out here in its place (CSD-004). The AI assistant serves the route,
-            // so a 404 with one loaded is a failed read and not a fact about the device.
-            _capacity.value = CapacityReading.NotRead(ReadFailure.of(e).servedEverywhere())
+            // Lens failed - compute local score from runtime signals (services + LLM health).
+            // Wait briefly for status poll if it hasn't completed yet.
+            if (_lastSystemStatus == null) {
+                logInfo(method, "Waiting for status poll to compute local score...")
+                kotlinx.coroutines.delay(500)
+            }
+            recomputeLocalScore()
+            val localScore = _cellVizState.value.localScore ?: 0f
+            val localCat = when {
+                localScore >= 0.85f -> "healthy"
+                localScore >= 0.6f -> "moderate"
+                else -> "high_fragility"
+            }
+            _cellVizState.value = _cellVizState.value.copy(
+                isPreFetch = false,  // Stop the spinner
+                category = localCat,
+                compositeScore = localScore,  // Use local as composite when lens unavailable
+                localScore = localScore,
+                // EXPLICITLY FALSE, not merely left alone: `copy` would carry a
+                // previous success forward, so a fetch that starts working and
+                // then fails would keep claiming federation backing.
+                federationDataPresent = false,
+            )
+            logInfo(method, "Fell back to local: score=$localScore category=$localCat")
         }
     }
 
@@ -1391,6 +1430,8 @@ class InteractViewModel(
                 pollCount++
                 try {
                     val status = apiClient.getSystemStatus()
+                    _lastSystemStatus = status
+                    recomputeLocalScore()
                     val wasConnected = _isConnected.value
                     // "Can the user type?", not "is every subsystem nominal?".
                     //
@@ -1557,6 +1598,7 @@ class InteractViewModel(
                     model = config.model,
                     isCirisProxy = config.isCirisProxy
                 )
+                recomputeLocalScore()
                 logDebug(method, "LLM health from API: provider=${config.provider}, isCirisProxy=${config.isCirisProxy}")
                 configLoaded = true
 

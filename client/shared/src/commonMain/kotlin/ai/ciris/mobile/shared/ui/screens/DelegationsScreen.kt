@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.rememberInputSinks
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.icons.CIRISMaterialIcons
 import ai.ciris.mobile.shared.ui.icons.ContentCopy
@@ -142,7 +143,8 @@ fun DelegationsScreen(
     // The tags the dispatch below handles. Registration lives HERE, on the
     // line after the collector, so it cannot be forgotten separately —
     // check_ui_drivable.py fails the build if a dispatched tag is missing.
-    rememberInputSinks("input_delegation_code", "input_delegation_key_id", "input_delegation_label")
+    // Off while an act is out, as the fields are: then /input is refused too.
+    if (!busy) rememberInputSinks("input_delegation_code", "input_delegation_key_id", "input_delegation_label")
     LaunchedEffect(textInputRequest) {
         textInputRequest?.let { request ->
             when (request.testTag) {
@@ -533,7 +535,7 @@ private fun OfferPane(
             OutlinedButton(
                 onClick = { onModeChange("create") },
                 enabled = !busy,
-                modifier = Modifier.testableClickable("btn_delegation_mode_create") { onModeChange("create") },
+                modifier = Modifier.testableClickable("btn_delegation_mode_create", enabled = !busy) { onModeChange("create") },
             ) {
                 Text(
                     "New fed-ID",
@@ -544,7 +546,7 @@ private fun OfferPane(
             OutlinedButton(
                 onClick = { onModeChange("existing") },
                 enabled = !busy,
-                modifier = Modifier.testableClickable("btn_delegation_mode_existing") { onModeChange("existing") },
+                modifier = Modifier.testableClickable("btn_delegation_mode_existing", enabled = !busy) { onModeChange("existing") },
             ) {
                 Text(
                     "Existing fed-ID",
@@ -558,7 +560,7 @@ private fun OfferPane(
                 OutlinedButton(
                     onClick = onOpenContacts,
                     enabled = !busy,
-                    modifier = Modifier.fillMaxWidth().testableClickable("btn_delegation_choose_identity") { onOpenContacts() },
+                    modifier = Modifier.fillMaxWidth().testableClickable("btn_delegation_choose_identity", enabled = !busy) { onOpenContacts() },
                 ) {
                     Icon(CIRISIcons.person, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
@@ -594,16 +596,17 @@ private fun OfferPane(
             testTagPrefix = "offer",
         )
         Spacer(Modifier.height(8.dp))
+        // Gate on the input the active mode actually needs: an existing key is a
+        // complete identity on its own (the label is a redundant echo there), so
+        // requiring a typed label was needless friction. (#134.)
+        val canCreate = !busy && when (delegateMode) {
+            "existing" -> existingKeyId.isNotBlank()
+            else -> delegateLabel.isNotBlank()
+        }
         Button(
             onClick = onCreate,
-            // Gate on the input the active mode actually needs: an existing key is a
-            // complete identity on its own (the label is a redundant echo there), so
-            // requiring a typed label was needless friction. (#134.)
-            enabled = !busy && when (delegateMode) {
-                "existing" -> existingKeyId.isNotBlank()
-                else -> delegateLabel.isNotBlank()
-            },
-            modifier = Modifier.fillMaxWidth().testableClickable("btn_delegation_create") { onCreate() },
+            enabled = canCreate,
+            modifier = Modifier.fillMaxWidth().testableClickable("btn_delegation_create", enabled = canCreate) { onCreate() },
         ) {
             if (busy) {
                 CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
@@ -895,6 +898,7 @@ private fun ConstraintsEditor(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(10.dp))
+                rememberTextInputDriver("input_${testTagPrefix}_goal", goal, enabled = !busy, onValueChange = onGoalChange)
                 OutlinedTextField(
                     value = goal,
                     onValueChange = onGoalChange,
@@ -925,7 +929,7 @@ private fun ConstraintsEditor(
                         checked = restrictActions,
                         onCheckedChange = onRestrictActionsChange,
                         enabled = !busy,
-                        modifier = Modifier.testableClickable("switch_${testTagPrefix}_restrict") {
+                        modifier = Modifier.testableClickable("switch_${testTagPrefix}_restrict", enabled = !busy) {
                             onRestrictActionsChange(!restrictActions)
                         },
                     )
@@ -944,6 +948,7 @@ private fun ConstraintsEditor(
                                 label = { Text(v.label, fontSize = 12.sp) },
                                 modifier = Modifier.testableClickable(
                                     "chip_${testTagPrefix}_allow_${v.verb}",
+                                    enabled = !busy,
                                 ) { onToggleAllow(v.verb) },
                             )
                         }
@@ -978,6 +983,7 @@ private fun ConstraintsEditor(
                             label = { Text(v.label, fontSize = 12.sp) },
                             modifier = Modifier.testableClickable(
                                 "chip_${testTagPrefix}_deny_${v.verb}",
+                                enabled = !busy,
                             ) { onToggleDeny(v.verb) },
                         )
                     }
@@ -1134,7 +1140,7 @@ private fun IncomingPane(
         Button(
             onClick = onApprove,
             enabled = !busy && userCode.isNotBlank(),
-            modifier = Modifier.fillMaxWidth().testableClickable("btn_delegation_approve") { onApprove() },
+            modifier = Modifier.fillMaxWidth().testableClickable("btn_delegation_approve", enabled = !busy && userCode.isNotBlank()) { onApprove() },
         ) {
             if (busy) {
                 CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
@@ -1148,7 +1154,7 @@ private fun IncomingPane(
         OutlinedButton(
             onClick = onDeny,
             enabled = !busy && userCode.isNotBlank(),
-            modifier = Modifier.fillMaxWidth().testableClickable("btn_delegation_deny") { onDeny() },
+            modifier = Modifier.fillMaxWidth().testableClickable("btn_delegation_deny", enabled = !busy && userCode.isNotBlank()) { onDeny() },
         ) {
             Text(localizedString("mobile.delegations_deny"))
         }
@@ -1194,7 +1200,7 @@ private fun ManagePane(
                     OutlinedButton(
                         onClick = onRefresh,
                         enabled = !busy,
-                        modifier = Modifier.testableClickable("btn_delegation_refresh") { onRefresh() },
+                        modifier = Modifier.testableClickable("btn_delegation_refresh", enabled = !busy) { onRefresh() },
                     ) {
                         Text(localizedString("mobile.delegations_refresh"), fontSize = 12.sp)
                     }
@@ -1258,7 +1264,7 @@ private fun ManagePane(
                                 OutlinedButton(
                                     onClick = { onRevoke(d) },
                                     enabled = !busy,
-                                    modifier = Modifier.testableClickable("btn_revoke_${d.clientId}") { onRevoke(d) },
+                                    modifier = Modifier.testableClickable("btn_revoke_${d.clientId}", enabled = !busy) { onRevoke(d) },
                                 ) {
                                     Text(localizedString("mobile.delegations_revoke"))
                                 }

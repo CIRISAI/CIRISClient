@@ -241,6 +241,12 @@ the PR that builds this.
   issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/shell/NoticePlace.kt
   open_while: 'notice.stop.not_resumed'
+- id: resume-says-nothing-while-out
+  card: 'while a resume is out the notice says so (`resuming`), and the button takes no press (L5)'
+  code: 'the button is drawn at half strength and takes no press, and nothing says that the resume is on its way'
+  issue: 'CIRISClient#722'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/shell/NoticePlace.kt
+  open_while: '\.alpha\(if \(enabled\) 1f else 0\.5f\)'
 ```
 
 ### 6.2 What the ruling leaves open (CSD-149 §6.3, 13)

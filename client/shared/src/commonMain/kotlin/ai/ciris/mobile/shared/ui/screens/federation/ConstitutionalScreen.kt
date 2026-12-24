@@ -35,9 +35,9 @@ import ai.ciris.mobile.shared.models.federation.KillSwitch
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.platform.rememberTestableScrollState
 import ai.ciris.mobile.shared.platform.testable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.ui.nav.NavSurface
 import ai.ciris.mobile.shared.ui.theme.CIRISColors
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
@@ -66,7 +66,6 @@ fun ConstitutionalScreen(
     /** How the roster read went; an unread roster is never drawn as "none". */
     rosterRead: AccordRead = AccordRead.ASKING,
     onRefresh: () -> Unit = {},
-    onNavigateBack: () -> Unit = {},
     onOpenAccordCeremony: () -> Unit = {},
     onOpenProvisionHolder: () -> Unit = {},
     onIssueClick: (String) -> Unit = {},
@@ -83,21 +82,6 @@ fun ConstitutionalScreen(
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("commons.federation.constitutional.title")) },
-                navigationIcon = {
-                    if (!LocalIsCompactWindow.current) {
-                        IconButton(
-                            onClick = onNavigateBack,
-                            modifier = Modifier.testableWithHandler("btn_constitutional_back") { onNavigateBack() },
-                        ) {
-                            Icon(
-                                imageVector = CIRISIcons.arrowBack,
-                                contentDescription = localizedString("mobile.common_back"),
-                            )
-                        }
-                    } else {
-                        Spacer(Modifier.width(56.dp))
-                    }
-                },
                 actions = {
                     IconButton(
                         onClick = onRefresh,
@@ -177,7 +161,7 @@ fun ConstitutionalScreen(
                                 Surface(
                                     color = if (family != null) CIRISColors.SignetTeal.copy(alpha = 0.18f) else CirisTheme.tokens.sunken,
                                     shape = RoundedCornerShape(4.dp),
-                                    modifier = Modifier.testable("chip_constitutional_family"),
+                                    modifier = Modifier.testableResting("chip_constitutional_family"),
                                 ) {
                                     Text(
                                         text = localizedString(AccordReadDraw.familyChipKey(family != null, familyRead, nodeEdition)),
