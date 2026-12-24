@@ -1,6 +1,0 @@
-# CSD-044, whose number the capacity is: the same read as CSD-004's. Its two cases stay without a check: `ok` and `failed` alone
-# decide nothing the card draws; only which answer came does.
-merge:
-  inputs:
-    reads:
-      capacity: {only_with: agent}

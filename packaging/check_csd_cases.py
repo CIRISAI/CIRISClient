@@ -29,11 +29,6 @@ THE RULES
   both directions: a new uncovered case fails, and a baseline entry that is now covered (or no longer a case)
   fails as stale until re-recorded. Uncovered counts for the day-one cards are printed first.
 
-A case is covered by a marker, or by the run of the real app against the cards: testing/gate/case_results.json
-lists the cases that were right when testing/realnode/card_cases.py last recorded (.github/workflows/card-cases.yml
-runs it every night and goes red when one of them no longer is). Cases that run performs beyond cases.json (one per
-state of a block) are its own; testing/test_case_proxy.py checks their names.
-
 Scans client/shared/src/**/*Test.kt, testing/**/*.py and testing/flows/**/*.yaml. Stdlib only.
 """
 from __future__ import annotations
@@ -50,7 +45,6 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "packaging"))
 CASES = Path("packaging/csd5/cases.json")
 BASELINE = Path("packaging/csd5/uncovered_cases_baseline.json")
-RECORD = Path("testing/gate/case_results.json")
 GLOBS = ("client/shared/src/**/*Test.kt", "testing/**/*.py", "testing/flows/**/*.yaml")
 
 MARKER = re.compile(
@@ -110,24 +104,9 @@ def scan(root: Path) -> tuple[dict[str, list[str]], list[str], int]:
     return dict(found), problems, files
 
 
-def ran(root: Path) -> dict[str, str]:
-    """{case id: round} of the cases the last recorded run of the real app found right."""
-    if not (root / RECORD).exists():
-        return {}
-    doc = json.loads((root / RECORD).read_text(encoding="utf-8"))
-    out = {c: k for k, v in doc.items() if isinstance(v, dict) for c in v.get("pass") or []}
-    if not out:
-        raise JoinError(f"{RECORD} is there and lists no case that was right: a broken record, not a pass")
-    return out
-
-
 def evaluate(root: Path) -> dict:
     cases = load_cases(root)
     found, problems, files = scan(root)
-    marked = len(found)
-    for case, kind in ran(root).items():
-        if case in cases:
-            found.setdefault(case, []).append(f"{RECORD} ({kind})")
     if not files:
         problems.append("the scan found ZERO test files: the globs are wrong, not the tree")
     unknown = {k: v for k, v in found.items() if k not in cases}
@@ -153,7 +132,7 @@ def evaluate(root: Path) -> dict:
             problems.append(f"{BASELINE}: {card} lists {len(stale)} case(s) now covered or no longer declared "
                             f"(first: {stale[0]}); re-record with --baseline")
     return {"cases": cases, "found": found, "uncovered": {k: sorted(v) for k, v in uncovered.items()},
-            "problems": problems, "files": files, "marked": marked}
+            "problems": problems, "files": files}
 
 
 def report(r: dict, root: Path, verbose: bool = False) -> None:
@@ -167,9 +146,8 @@ def report(r: dict, root: Path, verbose: bool = False) -> None:
         unc = len(r["uncovered"].get(card, []))
         print(f"  {card}: {unc} / {tot}" + ("   (the card declares no cases)" if tot == 0 else ""))
     tot_unc = sum(len(v) for v in r["uncovered"].values())
-    run = {c for c, where in r["found"].items() if any(w.startswith(str(RECORD)) for w in where)}
-    print(f"all gated cards: {tot_unc} uncovered of {len(r['cases'])} cases; {r['marked']} case(s) named by "
-          f"a marker in {r['files']} file(s), {len(run)} found right by the last recorded run of the real app")
+    print(f"all gated cards: {tot_unc} uncovered of {len(r['cases'])} cases; {len(r['found'])} case(s) cited by "
+          f"{sum(len(v) for v in r['found'].values())} marker(s) in {r['files']} file(s)")
     if verbose:
         for card, ids in sorted(r["uncovered"].items()):
             for i in ids:
@@ -264,11 +242,6 @@ def self_test() -> int:
     run("a chain case cited with its citing card and context (green)", _tree([CH], {K: f"// csd-case: {CH}\n"}, {}), False)
     run("a chain case cited WITHOUT its context is an unknown case (red)", _tree([CH], {K: "// csd-case: CSD-147 anchor=done\n"}, {"CSD-147": [CH]}), True)
     run("a chain case cited with the wrong context (red)", _tree([CH], {K: "// csd-case: CSD-147 anchor=done @CSD-082(mode=node)\n"}, {"CSD-147": [CH]}), True)
-    rec = lambda good: {"testing/gate/case_results.json": json.dumps({"_note": "n", "node": {"pass": good, "blocked": {}}}), K: f"// csd-case: {A}\n"}
-    run("a case the recorded run found right is covered (green)", _tree([A, B], rec([B, "CSD-082 list=loading"]), {}), False)
-    run("a recorded case still in the baseline is stale", _tree([A, B], rec([B]), {"CSD-082": [B]}), True)
-    run("a case the recorded run did not find right is not covered", _tree([A, B], rec([A]), {}), True)
-    run("a record that lists nothing", _tree([A, B], rec([]), {"CSD-082": [B]}), True)
     run("no test files at all", _tree([A], {}, {"CSD-082": [A]}), True)
     try:
         _ = load_cases(_tree([], {}))

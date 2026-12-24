@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.models.*
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.*
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.viewmodels.*
@@ -134,11 +133,7 @@ fun SkillStudioScreen(
     // Main content based on state
     when (state) {
         is SkillStudioScreenState.Loading -> {
-            LoadingScreen(
-                message = "Loading...",
-                tag = "skill_loading",
-                modifier = Modifier.testable("state_skills_report", "loading")
-            )
+            LoadingScreen(message = "Loading...", tag = "skill_loading")
         }
 
         is SkillStudioScreenState.Editing -> {
@@ -270,7 +265,7 @@ private fun EditingScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onShowAddToolDialog,
-                modifier = Modifier.testableWithHandler("fab_add_tool") { onShowAddToolDialog() }
+                modifier = Modifier.testable("fab_add_tool")
             ) {
                 Icon(CIRISIcons.add, contentDescription = "Add Tool")
             }
@@ -417,7 +412,7 @@ private fun PreviewScreen(
                 ) {
                     Button(
                         onClick = onImport,
-                        modifier = Modifier.testableWithHandler("btn_import_now") { onImport() }
+                        modifier = Modifier.testable("btn_import_now")
                     ) {
                         Icon(CIRISMaterialIcons.Filled.Download, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
@@ -439,14 +434,14 @@ private fun PreviewScreen(
                 Tab(
                     selected = state.activeTab == PreviewTab.SKILL_MD,
                     onClick = { onSetTab(PreviewTab.SKILL_MD) },
-                    modifier = Modifier.testableWithHandler("tab_skill_md") { onSetTab(PreviewTab.SKILL_MD) }
+                    modifier = Modifier.testable("tab_skill_md")
                 ) {
                     Text("SKILL.md", modifier = Modifier.padding(16.dp))
                 }
                 Tab(
                     selected = state.activeTab == PreviewTab.SECURITY,
                     onClick = { onSetTab(PreviewTab.SECURITY) },
-                    modifier = Modifier.testableWithHandler("tab_security") { onSetTab(PreviewTab.SECURITY) }
+                    modifier = Modifier.testable("tab_security")
                 ) {
                     Text("Security", modifier = Modifier.padding(16.dp))
                 }
@@ -475,7 +470,6 @@ private fun SecurityReviewScreen(
     val report = state.report
 
     Scaffold(
-        modifier = Modifier.testable("state_skills_report", "populated"),
         topBar = {
             ScreenTopBar(
                 title = { Text("Security Report") },
@@ -507,14 +501,14 @@ private fun SecurityReviewScreen(
                 ) {
                     TextButton(
                         onClick = onBack,
-                        modifier = Modifier.testableWithHandler("btn_cancel_import") { onBack() }
+                        modifier = Modifier.testable("btn_cancel_import")
                     ) {
                         Text("Cancel")
                     }
                     Button(
                         onClick = onConfirmImport,
                         enabled = report.safeToImport,
-                        modifier = Modifier.testableWithHandler("btn_confirm_import", enabled = report.safeToImport) { onConfirmImport() }
+                        modifier = Modifier.testable("btn_confirm_import")
                     ) {
                         Text(if (report.safeToImport) "Import" else "Blocked")
                     }
@@ -545,9 +539,9 @@ private fun SecurityReviewScreen(
 }
 
 @Composable
-private fun LoadingScreen(message: String, tag: String? = null, modifier: Modifier = Modifier) {
+private fun LoadingScreen(message: String, tag: String? = null) {
     Box(
-        modifier = modifier.fillMaxSize().then(if (tag != null) Modifier.testable(tag) else Modifier),
+        modifier = Modifier.fillMaxSize().then(if (tag != null) Modifier.testable(tag) else Modifier),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -564,7 +558,7 @@ private fun ErrorScreen(
     onBack: () -> Unit
 ) {
     Box(
-        modifier = Modifier.fillMaxSize().testable("skill_error", message).testable("state_skills_report", "error"),
+        modifier = Modifier.fillMaxSize().testable("skill_error", message),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -584,10 +578,7 @@ private fun ErrorScreen(
                 color = MaterialTheme.colorScheme.error
             )
             Spacer(Modifier.height(24.dp))
-            Button(
-                onClick = onBack,
-                modifier = Modifier.testableWithHandler("btn_skills_error_back") { onBack() }
-            ) {
+            Button(onClick = onBack) {
                 Text("Go Back")
             }
         }
@@ -636,7 +627,7 @@ private fun ImportSuccessScreen(
             Spacer(Modifier.height(24.dp))
             Button(
                 onClick = onDone,
-                modifier = Modifier.testableWithHandler("btn_import_done") { onDone() }
+                modifier = Modifier.testable("btn_import_done")
             ) {
                 Text("Done")
             }

@@ -7,6 +7,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Refresh
+import ai.ciris.mobile.shared.ui.icons.*
+import ai.ciris.mobile.shared.ui.components.CIRISIcons
+import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,14 +22,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ai.ciris.mobile.shared.platform.testable
-import ai.ciris.mobile.shared.ui.primitives.ListState
-import ai.ciris.mobile.shared.ui.primitives.RefreshAction
-import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
-import ai.ciris.mobile.shared.viewmodels.TransitionOutcome
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.localization.localizedString
-import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
@@ -41,12 +42,10 @@ import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 @Composable
 fun SessionsScreen(
     currentState: CognitiveStateReading,
-    /** The state is being read, or a request to change it is out: nothing of a state is drawn, and none can be asked for. */
     isLoading: Boolean,
     onInitiateSession: (String) -> Unit,
     onRefresh: () -> Unit,
-    /** What the last request came to, when the AI assistant did not take it. */
-    transition: TransitionOutcome? = null,
+    onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showConfirmDialog by remember { mutableStateOf<String?>(null) }
@@ -55,8 +54,39 @@ fun SessionsScreen(
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.screen_cognitive_sessions")) },
-                // No arrow of its own: the shell's leaves this screen (CSD-149, CIRISClient#734).
-                actions = { RefreshAction("btn_sessions_refresh", isLoading, onRefresh) },
+                navigationIcon = {
+                    // Suppressed on compact viewports — the global 3-state
+                    // overlay button in CIRISApp handles back navigation
+                    // there to avoid the prior "back arrow + signet stacked"
+                    // bug. Wider viewports (tablet/desktop) keep this arrow.
+                    if (!LocalIsCompactWindow.current) {
+                        IconButton(
+                            onClick = onNavigateBack,
+                            modifier = Modifier.testableClickable("btn_sessions_back") { onNavigateBack() }
+                        ) {
+                            Icon(
+                                imageVector = CIRISIcons.arrowBack,
+                                contentDescription = localizedString("mobile.common_back")
+                            )
+                        }
+                    } else {
+                        // Reserve the global signet/back overlay's footprint so the
+                        // TopAppBar title doesn't slide underneath it on compact.
+                        Spacer(Modifier.width(56.dp))
+                    }
+                },
+                actions = {
+                    IconButton(
+                        onClick = onRefresh,
+                        enabled = !isLoading,
+                        modifier = Modifier.testableClickable("btn_sessions_refresh") { onRefresh() }
+                    ) {
+                        Icon(
+                            imageVector = CIRISIcons.refresh,
+                            contentDescription = localizedString("mobile.common_refresh")
+                        )
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary
@@ -64,42 +94,26 @@ fun SessionsScreen(
             )
         }
     ) { paddingValues ->
-        val block = agentStateBlock(currentState, isLoading)
-        val state = currentState.state.takeIf { block == "populated" }
         Column(
             modifier = modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .testable("state_sessions_agent_state", block)
                 .testableVerticalScroll()
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // The state, or why there is none: one of the four, and never a
-            // seeded "WORK" about an agent nobody reached (CSD-011, CSD/3 §2.2).
-            val failure = currentState.failure
-            when {
-                block == "loading" ->
-                    StateBlock(ListState.Loading, tag = "state_sessions_agent_state__loading", inline = true)
-                failure != null -> ReadFailureBlock(failure = failure, tagPrefix = "sessions", refusedTag = null)
-                state != null -> CurrentStateBanner(currentState = state)
-                else -> {
-                    val notNamed = localizedString("mobile.sessions_state_not_named")
-                    Text(notNamed, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testable("sessions_state_unknown", notNamed))
-                }
+            // A failed read is said. The banner then reads "—", never a seeded
+            // "WORK" about an agent nobody reached (CSD-011, CSD/3 §2.2).
+            currentState.failure?.let { failure ->
+                ReadFailureBlock(
+                    failure = failure,
+                    tagPrefix = "sessions",
+                    notOnThisNode = localizedString("mobile.sessions_not_on_this_node"),
+                )
             }
 
-            when (transition) {
-                is TransitionOutcome.Declined -> {
-                    val why = localizedString(transition.textKey)
-                    Text(why, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testable("txt_sessions_transition_declined", why))
-                }
-                TransitionOutcome.Unknown -> {
-                    val notKnown = localizedString("mobile.data_act_no_answer")
-                    Text(notKnown, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testable("txt_sessions_transition_unknown", notKnown))
-                }
-                null -> Unit
-            }
+            // Current state banner
+            CurrentStateBanner(currentState = currentState.state)
 
             // Experimental warning
             val semantic = SemanticColors.Default
@@ -146,34 +160,31 @@ fun SessionsScreen(
             )
 
             SessionCard(
-                session = "dream",
                 title = localizedString("mobile.interact_state_dream"),
                 description = localizedString("mobile.sessions_dream_desc"),
-                isActive = state == "DREAM",
-                isEnabled = state == "WORK",
+                isActive = currentState.state == "DREAM",
+                isEnabled = currentState.state == "WORK",
                 onInitiate = { showConfirmDialog = "DREAM" }
             )
 
             SessionCard(
-                session = "play",
                 title = localizedString("mobile.interact_state_play"),
                 description = localizedString("mobile.sessions_play_desc"),
-                isActive = state == "PLAY",
-                isEnabled = state == "WORK",
+                isActive = currentState.state == "PLAY",
+                isEnabled = currentState.state == "WORK",
                 onInitiate = { showConfirmDialog = "PLAY" }
             )
 
             SessionCard(
-                session = "solitude",
                 title = localizedString("mobile.interact_state_solitude"),
                 description = localizedString("mobile.sessions_solitude_desc"),
-                isActive = state == "SOLITUDE",
-                isEnabled = state == "WORK",
+                isActive = currentState.state == "SOLITUDE",
+                isEnabled = currentState.state == "WORK",
                 onInitiate = { showConfirmDialog = "SOLITUDE" }
             )
 
-            // Return to work button, from the three it brings the AI assistant back from
-            if (state in SESSION_STATES) {
+            // Return to work button
+            if (currentState.state != null && currentState.state !in listOf("WORK", "WAKEUP", "SHUTDOWN", "UNKNOWN")) {
                 Button(
                     onClick = { showConfirmDialog = "WORK" },
                     modifier = Modifier
@@ -204,13 +215,13 @@ fun SessionsScreen(
 
 @Composable
 private fun CurrentStateBanner(
-    currentState: String,
+    currentState: String?,
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier.fillMaxWidth().testable("txt_sessions_current_state", currentState),
+        modifier = modifier.fillMaxWidth().testable("txt_sessions_current_state", currentState ?: NOT_READ),
         colors = CardDefaults.cardColors(
-            containerColor = getCurrentStateColor(currentState).copy(alpha = 0.2f)
+            containerColor = getCurrentStateColor(currentState ?: "").copy(alpha = 0.2f)
         )
     ) {
         Row(
@@ -224,7 +235,7 @@ private fun CurrentStateBanner(
                 modifier = Modifier
                     .size(16.dp)
                     .clip(CircleShape)
-                    .background(getCurrentStateColor(currentState))
+                    .background(getCurrentStateColor(currentState ?: ""))
             )
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -238,10 +249,12 @@ private fun CurrentStateBanner(
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                 )
                 Text(
-                    text = currentState,
+                    text = currentState ?: NOT_READ,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    color = getCurrentStateColor(currentState),
+                    color = getCurrentStateColor(currentState ?: ""),
+                    // A state nobody read is its own observation (CSD-011).
+                    modifier = if (currentState == null) Modifier.testable("sessions_state_unknown") else Modifier
                 )
             }
         }
@@ -250,7 +263,6 @@ private fun CurrentStateBanner(
 
 @Composable
 private fun SessionCard(
-    session: String,
     title: String,
     description: String,
     isActive: Boolean,
@@ -260,7 +272,7 @@ private fun SessionCard(
 ) {
     val semantic = SemanticColors.Default
     Card(
-        modifier = modifier.fillMaxWidth().testable("card_sessions_$session", title),
+        modifier = modifier.fillMaxWidth(),
         colors = if (isActive) {
             CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer
@@ -306,8 +318,7 @@ private fun SessionCard(
                         if (isActive) {
                             Surface(
                                 color = semantic.success,
-                                shape = MaterialTheme.shapes.small,
-                                modifier = Modifier.testableResting("chip_sessions_${session}_active", localizedString("mobile.sessions_active"))
+                                shape = MaterialTheme.shapes.small
                             ) {
                                 Text(
                                     text = localizedString("mobile.sessions_active"),
@@ -328,22 +339,11 @@ private fun SessionCard(
 
             Button(
                 onClick = onInitiate,
-                enabled = isEnabled,
-                modifier = Modifier.testableClickable("btn_sessions_start_$session", enabled = isEnabled) { onInitiate() }
+                enabled = isEnabled && !isActive,
+                modifier = Modifier.testableClickable("btn_initiate_${title.lowercase()}") { onInitiate() }
             ) {
                 Text(localizedString("mobile.sessions_initiate"))
             }
-        }
-        if (!isEnabled) {
-            val why = localizedString("mobile.sessions_start_needs_work")
-            Text(
-                text = why,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-                    .testable("btn_sessions_start_${session}__reason", why)
-            )
         }
     }
 }
@@ -395,20 +395,6 @@ private fun ConfirmSessionDialog(
 
 // Helper functions
 
-/** The three sessions: a start puts the AI assistant into one, and Return to Work brings it back (CSD-011). */
-internal val SESSION_STATES = listOf("DREAM", "PLAY", "SOLITUDE")
-
-/**
- * Which state the AI assistant's state is in on this page (CSD-011). The read is asked as the page opens, so a page that holds neither an
- * answer nor a failure has it out. `unknown` is an answer that names no state, and nothing else.
- */
-private fun agentStateBlock(reading: CognitiveStateReading, isLoading: Boolean): String = when {
-    isLoading || (!reading.answered && reading.failure == null) -> "loading"
-    reading.failure != null -> "error"
-    reading.state == null -> "unknown"
-    else -> "populated"
-}
-
 private fun getCurrentStateColor(state: String): Color {
     val semantic = SemanticColors.Default
     return when (state.uppercase()) {
@@ -427,13 +413,11 @@ private fun getCurrentStateColor(state: String): Color {
  *
  * [state] is null until a read succeeds and again after one fails — the view
  * model used to seed "WORK", so a screen that never reached the agent drew a
- * confident WORK (CSD-011). [answered] with no [state] is an answer that names
- * none. [toString] keeps the caller's log line readable.
+ * confident WORK (CSD-011). [toString] keeps the caller's log line readable.
  */
 data class CognitiveStateReading(
     val state: String? = null,
     val failure: ReadFailure? = null,
-    val answered: Boolean = false,
 ) {
     override fun toString(): String = state ?: (failure?.let { "unread ($it)" } ?: "unread")
 }

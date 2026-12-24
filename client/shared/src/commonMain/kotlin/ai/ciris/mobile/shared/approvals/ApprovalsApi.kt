@@ -291,12 +291,9 @@ enum class TicketUpdateOutcome {
     /** 403: this account's role cannot decide a waiting proposal. */
     NOT_ALLOWED,
 
-    /** 409, or a 404 for a ticket that is gone: it is no longer in the expected status; someone else decided first. */
+    /** 409: the ticket is no longer in the expected status; someone else decided first. */
     CHANGED,
 
-    /** A no without a reason of its own. */
+    /** Any other failure. */
     FAILED,
-
-    /** No answer, or a 5xx: it is not known whether the change landed. */
-    UNKNOWN,
 }

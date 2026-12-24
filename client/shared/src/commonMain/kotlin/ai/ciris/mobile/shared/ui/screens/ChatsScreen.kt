@@ -192,7 +192,7 @@ fun ChatsScreen(
                     // "New group": the plain words for starting one, beside New chat (CSD-110 §2.0). A private room.
                     localizedString("mobile.people_group_new"),
                     tag = "btn_community_chats_found_open",
-                    onClick = { founding.clearOutcome(); foundOpen = true },
+                    onClick = { founding.clearRefusal(); founding.consumeApplied(); foundOpen = true },
                 )
             }
             CirisTextButton(localizedString("common_refresh"), tag = "btn_community_chats_refresh", onClick = { viewModel.refresh() })
@@ -487,11 +487,12 @@ private fun RoomRow(
         ChatPeople.One -> localizedString("mobile.community_chat_room_one")
         is ChatPeople.Counted -> localizedString("mobile.community_chat_room", "count", p.count.toString())
     }
+    val peopleTag = if (room.isTwoPersonChat) "txt_community_chats_two_people.$key" else "txt_community_chats_room_people.$key"
     Box(Modifier.testable("row_community_chats_room.$key", row.title)) {
         ItemRow(
             glyph = if (room.isTwoPersonChat) GlyphName.SEND else GlyphName.NEW_GROUP,
             title = row.title,
-            chips = listOf(ChipSpec(people, tag = if (room.isTwoPersonChat) "txt_community_chats_two_people.$key" else "txt_community_chats_room_people.$key")),
+            chips = listOf(ChipSpec(people, tag = peopleTag)),
             flags = when {
                 row.opens -> emptyList()
                 // Left over from a lost attempt: said, and removed only when the person presses Remove.

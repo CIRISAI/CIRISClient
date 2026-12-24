@@ -377,9 +377,10 @@ class TestAutomationServer(
                 /**
                  * THE INVARIANT: every interactive control on screen is drivable.
                  *
-                 * Returns the tagged elements automation can see but not drive,
-                 * by the rule every platform shares
-                 * (`TestAutomationHandler.isUndrivable`, where it is written down).
+                 * Returns the tagged elements automation can see but not drive.
+                 * `btn_*` needs a click handler; `input_*`/`field_*` needs a
+                 * listening text sink. Display tags (`txt_*`, `text_*`,
+                 * `screen_*`, `card_*`) are exempt — being readable IS their job.
                  *
                  * A QA gate asserts this is empty on each screen it visits. That
                  * turns "tagged but not drivable" from something discovered by a
@@ -387,8 +388,21 @@ class TestAutomationServer(
                  */
                 get("/undrivable") {
                     val offenders = elements.values
+                        .filter { e ->
+                            val t = e.testTag
+                            when {
+                                t.startsWith("btn_") || t.startsWith("chip_") || t.startsWith("menu_") ->
+                                    !TestAutomation.hasClickHandler(t)
+                                // A Field's slot (`input_x__reveal`, Show/Hide) is driven by a click. The same rule
+                                // as the shared handler (TestAutomationHandler.handleUndrivable), kept in step by hand.
+                                t.startsWith("input_") && t.contains("__") ->
+                                    !TestAutomation.hasClickHandler(t) && !TestAutomation.hasInputSink(t)
+                                t.startsWith("input_") || t.startsWith("quick_input_") || t.startsWith("field_") ->
+                                    !TestAutomation.hasInputSink(t)
+                                else -> false
+                            }
+                        }
                         .map { it.testTag }
-                        .filter { ai.ciris.mobile.shared.testing.TestAutomationHandler.isUndrivable(it) }
                         .sorted()
                     call.respond(UndrivableResponse(
                         screen = currentScreen,

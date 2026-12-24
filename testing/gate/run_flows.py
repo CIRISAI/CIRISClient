@@ -203,13 +203,13 @@ async def _surface_bar(helper, tag: str, tries: int = 3) -> None:
         await asyncio.sleep(0.5)
 
 
-async def _one_row(helper, head: str, timeout: float, any_row: bool = False) -> str:
-    """The one drawn tag that starts with `head`, waited for; else why not. `any_row`: the first of several, for a card case, which is about any such row."""
+async def _one_row(helper, head: str, timeout: float) -> str:
+    """The one drawn tag that starts with `head`, waited for; else why not."""
     deadline = time.monotonic() + timeout
     seen: list[str] = []
     while True:
         seen = sorted({e.test_tag for e in await helper.get_elements() if e.test_tag.startswith(head)})
-        if len(seen) == 1 or (seen and any_row):
+        if len(seen) == 1:
             return seen[0]
         if time.monotonic() >= deadline:
             break
@@ -220,7 +220,7 @@ async def _one_row(helper, head: str, timeout: float, any_row: bool = False) -> 
 
 
 async def navigate(helper, screen: str, chain: Sequence[str], *, hop_timeout: float = 20.0,
-                   arrive_timeout: float = 20.0, any_row: bool = False) -> Optional[str]:
+                   arrive_timeout: float = 20.0) -> Optional[str]:
     """Walk `chain` (nav_map's derived hop) to `screen`. None on arrival, else
     the reason — naming the hop tag that was missing, because "could not reach
     Screen.X" alone sends the reader to the wrong end of the chain, and listing
@@ -238,7 +238,7 @@ async def navigate(helper, screen: str, chain: Sequence[str], *, hop_timeout: fl
         if "<" in tag:
             # A tag of one kind of row (CSD-149 §2.11, `btn_community_chats_open_note.<room>`): the one drawn row
             # with that head. None, or more than one, is a reason, named; a runner never guesses between rows.
-            got = await _one_row(helper, tag.split("<", 1)[0], hop_timeout, any_row)
+            got = await _one_row(helper, tag.split("<", 1)[0], hop_timeout)
             if not got.startswith(tag.split("<", 1)[0]):
                 return f"navigation to Screen.{screen}: {got}, {where}"
             tag = got

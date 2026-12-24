@@ -293,7 +293,6 @@ local:
   write_error:        {type: bool, lives_while: "standing = ok"}
 reads:
   standing:
-    via: {verb: GET, path: "/v1/commons/standing"}
     of: [cohort, cohort_key, action]
     carries:
       refused:    {type: bool}
@@ -462,24 +461,6 @@ carrying a full body** — they are answers, not transport failures
 (`models/surfaces/CommonsSurface.kt:137-141`). A client that treated non-2xx as
 an error would turn three distinct facts into one banner. That is a contract
 between the two repos that no test on either side currently pins.
-
-**A server without these routes** (0.6 and later: CIRISServer#919 replaces the
-commons) answers each of them with an empty 404, and the AI assistant's front
-door with its own `{"detail":"Not Found"}`. Neither names an arm, so neither is
-an answer of the surface: `txt_commons_error` says "This isn't available on this
-device yet." (`mobile.chat_moderation_not_on_this_node`), never the status line. The
-page is not offered there at all.
-
-**Where the code is behind the card.**
-
-```yaml csd:code_gaps
-- id: offered-where-the-device-has-none
-  card: 'the page is offered only where the device serves the commons routes (section 3)'
-  code: 'the page is in the app''s navigation whatever the device serves, so on a server from 0.6 on it opens on a form that can only answer that it isn''t available'
-  issue: 'CIRISClient#722'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/EpistemicNav.kt
-  open_until: 'commonsServed|servesCommons'
-```
 
 ## 4. Flow (how)
 

@@ -25,9 +25,6 @@ object HouseholdTags {
     const val CONFIRM = "confirm_household"
 
     // ── CSD-100: the household (Family › Rules) ──
-    /** The roots whose text is the state's name: the edition's answer, and the households read of an edition 1 node. */
-    const val DOOR_STATE = "state_layer_family_door"
-    const val HOUSEHOLDS_STATE = "state_layer_family_households"
     const val LOADING = "households_loading"
     const val EMPTY = "households_empty"
     /** Literal, not a prefix: `test_csd_state_tags` greps for the tag the CSD declares. */
@@ -49,7 +46,6 @@ object HouseholdTags {
     const val CREATE_OPEN = "btn_household_create_open"
     const val CREATE_CARD = "card_household_create"
     const val CREATE_NAME = "input_household_name"
-    const val QUORUM_NOTE = "txt_layer_family_quorum_note"
     fun protocolOption(choice: ProtocolChoice) = "opt_household_protocol_${choice.wire}"
     fun founding(keyId: String) = "chk_household_founding_${slug(keyId)}"
     const val CREATE_SUBMIT = "btn_household_create_submit"
@@ -64,9 +60,6 @@ object HouseholdTags {
     const val CHANGE_NOTE = "household_change_note"
 
     // ── CSD-101: the roster (Family › People) ──
-    const val MEMBERS_DOOR_STATE = "state_household_members_door"
-    const val MEMBERS_ROSTER_STATE = "state_household_members_roster"
-    const val MEMBERS_CANDIDATES_STATE = "state_household_members_candidates"
     const val MEMBERS_LOADING = "household_members_loading"
     const val MEMBERS_ERROR = "household_members_error"
     const val MEMBERS_NOT_ON_THIS_NODE = "household_members_not_on_this_node"

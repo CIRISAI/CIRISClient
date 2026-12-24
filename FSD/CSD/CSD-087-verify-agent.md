@@ -213,7 +213,7 @@ instances:
   # What the declaration says, in exactly one state. `unknown` is the node's own "I could not read my record"
   # (undetermined); `not_on_this_node` is a node that said it does not do this (absent) and one too old to say
   # (undeclared), each with its own title and sentence (mobile.verify_absent_*, mobile.verify_undeclared_*), because
-  # their remedies differ: another device, or an upgrade.
+  # their remedies differ: another device, or an upgrade. No tag carries this state today (gap states-not-said).
   - id: declared
     primitive: StateBlock
     of: caps
@@ -234,7 +234,7 @@ instances:
   # (`result = null`, :271, :274).
   - {id: hash, primitive: Field, var: hash, present: form, on_change: [{drop: [lookup]}]}
   # What the lookup came to, in exactly one state, under the form. `refused` is the AI assistant's rate limiter,
-  # keyed on its `error`.
+  # keyed on its `error`. No tag carries it today (gap states-not-said).
   - id: lookup
     primitive: StateBlock
     of: lookup
@@ -354,65 +354,56 @@ a gap means deleting its entry in the same commit.
 ```yaml csd:code_gaps
 - id: registry-lookup-not-served
   card: 'a node that declares registry:lookup serves GET /v1/registry/lookup, and the lookup read answers with a record or with no record'
-  code: 'the client asks it (lookupAgentHash), and no host serves it: CIRISServer v0.7.5 mounts no such route and CIRISAgent v3.0.13 has none to forward to, so the lookup''s only answer is a bare 404 (`lookup.answer = not_served`). A node can still declare the capability (any conferred namespaced role reaches the list), so the form can be drawn against a node that cannot answer it. Server 0.7.7 and later serve GET /v1/builds/hash/{hash} on every node, which finds a build by its file tree''s digest; whether that is the hash a person types here is open (section 3)'
+  code: 'the client asks it (lookupAgentHash), and no host serves it: CIRISServer v0.7.5 mounts no such route and CIRISAgent v3.0.13 has none to forward to, so the lookup''s only answer is a bare 404 (`lookup.answer = not_served`). A node can still declare the capability (any conferred namespaced role reaches the list), so the form can be drawn against a node that cannot answer it'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'client\.get\("\$nodeUrl/v1/registry/lookup"\)'
   blocked_on: 'CIRISServer#669'
+- id: states-not-said
+  card: 'the declaration and the lookup each say which state they are in, on state_verify_declared and state_verify_lookup (the states of the `declared` and `lookup` blocks of section 2.1), each with the state as its value'
+  code: 'no tag carries either state: card_verify_capability is drawn for every answer but the capability, with no value, so a flow cannot tell no answer from null from an older node; card_verify_result has no value, and nothing is drawn while a check is out'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VerifyAgentScreen.kt
+  open_until: '(?s)\A(?=.*state_verify_declared)(?=.*state_verify_lookup)'
 - id: unanswered-drawn-as-unreachable
   card: 'until the declaration is answered the notice says it is being asked (CSD/5 L3), and a re-ask (Check again, or the backoff) drops the last answer while it is out'
   code: 'the app''s probe starts as NodeCapabilities.UNREACHABLE, so before the first answer the notice says this device did not answer (mobile.verify_unreachable_*) and offers Check again; and every re-ask leaves the last answer drawn until the next one lands'
-  issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'var nodeCapabilities by remember\(effectiveNodeUrl\) \{\s*mutableStateOf\(ai\.ciris\.mobile\.shared\.models\.capability\.NodeCapabilities\.UNREACHABLE\)'
 - id: probe-answer-is-the-apps
   card: 'as modelled, the declaration is asked when the screen opens (`caps = idle`, then the probe)'
   code: 'the declaration is the app''s: asked at launch, on a node switch and until answered, and kept per node URL, so the screen opens on the last answer for this device. That is right for one question about one device; CSD/5 has no way to write a read the shell holds before a screen opens'
-  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'LaunchedEffect\(effectiveNodeUrl, activeProfileId, capabilityProbeAttempt, nodeReprobeEpoch\)'
   blocked_on: 'CIRISConstitution: a read held across visits cannot be written in CSD/5 yet'
 - id: not-served-drawn-as-no-answer
   card: 'a 404 from the lookup is the node saying it does not serve it (`not_on_this_node`), drawn with the notice''s words for that fact (mobile.verify_absent_title); a 429 from the AI assistant''s rate limiter is its no (`refused`, keyed on error: rate_limit_exceeded), drawn as wait and check again (a sentence the bundle does not hold yet); only no answer is drawn as a check that could not be made'
   code: 'lookupAgentHash turns every non-2xx into Unavailable("the node answered HTTP 404", or 429) without reading the body, and the card draws it as "Could not check" and "the registry did not answer" (mobile.verify_unavailable_*), with that English reason appended'
-  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: '"the node answered HTTP \$\{resp\.status\.value\}"'
 - id: resubmit-keeps-old-answer
   card: 'pressing Check drops the last answer while the new check is out (CSD/5 L3)'
   code: 'submit sets inFlight and launches without clearing `result`, so pressing Check again on the same hash leaves the last verdict drawn until the new one lands'
-  issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VerifyAgentScreen.kt
   open_while: 'inFlight = true\s*scope\.launch'
 - id: edit-while-checking-waits
   card: 'editing the hash while a check is out lets that check go: its answer is dropped and Check is enabled for the new hash'
   code: 'the edit clears the result, but inFlight stays set until the old check returns (up to its 10 s timeout), so Check stays disabled for the new hash; the old answer is then discarded'
-  issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VerifyAgentScreen.kt
   open_while: 'if \(hash\.trim\(\) == submitted\) result = r'
 - id: submit-reason-not-drawn
   card: 'Check, disabled, says why: a build hash is needed, or a check is out (mobile.common_required stands in; the bundle has no sentence for either)'
   code: 'the button is disabled with no words'
-  issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VerifyAgentScreen.kt
   open_until: 'mobile\.common_required'
 - id: words-built-in-code
   card: 'every word the screen draws is in the person''s language, from the bundle, and says "this device", not "node" (the registry''s raw status token excepted: it is the registry''s, drawn as sent)'
   code: 'a record''s date is drawn as the English "registered <date>", and Unavailable''s reasons are English sentences built in CIRISApiClient ("the node answered HTTP 404", "the node answered about a different build than the one asked about", "the node returned a record without the hash it verified", or an exception''s own message), appended to the bundle''s sentence'
-  issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VerifyAgentScreen.kt
   open_while: 'Text\("registered \$\{r\.registeredAt\}"'
 - id: back-ignores-entry
   card: 'Back returns to the screen that opened this one: Manage nodes (CSD-035), or AI assistants you own (CSD-132)'
   code: 'Back, and the shell''s back, always go to Manage nodes, so a person who pressed Check its build on My devices lands on a screen under More they did not come from'
-  issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'Screen\.VerifyAgent -> Screen\.ManageNodes'
-- id: absent-names-another-node
-  card: 'the notice of a device without the registry says that it can''t check builds, and names another device only once a server serves the lookup (`registry-lookup-not-served`)'
-  code: 'mobile.verify_absent_body ends with Another node can, in every language, and no released server serves GET /v1/registry/lookup'
-  issue: 'CIRISClient#722'
-  where: client/shared/src/desktopMain/resources/localization/en.json
-  open_while: '"verify_absent_body": "[^"]*Another node can\.'
 ```
 
 ## 3. Contracts (who)
@@ -421,7 +412,6 @@ a gap means deleting its entry in the same commit.
 |---|---|---|---|
 | what this node confers | `GET /v1/federation/conformance` → `capabilities: Option<Vec<String>>` | CIRISServer (v0.7.5 `src/conformance.rs:481-495`; served at `src/federation_admin.rs:931-934`) | live, unauthenticated, always 200 — and `null` vs `[]` is deliberately distinguished server-side, for exactly the reason the client distinguishes UNDETERMINED from ABSENT |
 | look a build up by hash | `GET /v1/registry/lookup` | CIRISServer | **not served at v0.7.5**: not in `routes.tsv` and no `src/*.rs` mounts it; `registry:lookup` appears only in a doc comment (`src/mesh_genesis.rs:43`). CIRISAgent v3.0.13 has no such route either, so a node that forwards to its AI assistant still answers 404. **CIRISServer#669 OPEN** |
-| the same question, by the file tree's digest | `GET /v1/builds/hash/{hash}` | CIRISServer `src/registry_legacy.rs` | **served since 0.7.7**, on every node, without a session. Not called: which of the two this screen asks is open on CIRISServer#669 (gap `registry-lookup-not-served`) |
 
 **The `null` vs `[]` distinction is not merely documented, it is pinned.**
 `src/conformance.rs:481-495` states it and
@@ -439,13 +429,16 @@ conferred `registry:lookup` on would draw the form and answer its every check
 with a 404: that is the defect #669 names, and the card's gap
 `registry-lookup-not-served`.
 
-**A build read the node serves, and this screen doesn't ask.** Since 0.7.7 every node serves the build registry
-(CIRISServer#867) and, beside it, the old registry's read paths answered from edition-2 rows, among them
-`GET /v1/builds/hash/{hash}`, a build found by its file tree's digest (`src/registry_legacy.rs`, `build_by_hash`:
-200 with the build's record, 404 when this node holds no standing tree of that digest), and `GET /v1/revocation/{id}`.
-Until 0.7.6 a node mounted them only with `CIRIS_REGISTRY_BUILDS=1`. Whether that read is the one this screen should ask,
-and whether its hash is the build hash a person types here, is open: CIRISServer decides, on #669. Until then the card
-keeps the client's call.
+**A build read the node carries, not mounted.** v0.7.5 has the build registry
+(0.7.0, CIRISServer#867) and, beside it, the old registry's read paths answered
+from edition-2 rows, among them `GET /v1/builds/hash/{hash}` (a build found by
+its file tree's digest) and `GET /v1/revocation/{id}`
+(`src/registry_builds.rs:892-904`, `src/registry_legacy.rs:1-26`). A node
+mounts them only when `CIRIS_REGISTRY_BUILDS=1` (`src/registry_builds.rs:864-873`,
+`src/compose.rs:1149-1157`); they are not in `routes.tsv`, so no released node
+serves them. Whether that read is the one this screen should ask, and whether
+its hash is the build hash a person types here, is open: CIRISServer decides,
+on #669. Until then the card keeps the client's call.
 
 **The card-vs-CC delta.** The Locked Spec has no "verify" tab. A build's
 registration and revocation status is an `Everyone`/`GLOBAL_COMMONS` fact —
@@ -493,7 +486,8 @@ expect:
 **Only the first step runs today**, and it runs on every platform because it is
 the only state any node can produce. The draft flow's tags are the card's
 derived tags unchanged (`check_csd5.py --tags CSD-087`: no `was:`), so the
-CSD/5 blocks change nothing it drives; its `state:` lines are CSD/3's.
+CSD/5 blocks change nothing it drives; its `state:` lines are CSD/3's, as no tag
+carries the state yet (gap `states-not-said`).
 
 ## 5. QA plan
 

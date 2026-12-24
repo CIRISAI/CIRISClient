@@ -1,12 +1,10 @@
 package ai.ciris.mobile.shared.api
 
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
@@ -55,37 +53,6 @@ fun parseRuntimeStepBody(raw: String): SingleStepResponse {
         message = message,
         processingTimeMs = ms?.toLong(),
         tokensUsed = (data["tokens_used"] as? JsonPrimitive)?.intOrNull,
-    )
-}
-
-/**
- * Parse a `GET /v1/system/tools` body (CSD-014). What the AI assistant did not send stays unsaid: a missing number is null
- * and no zero, and parameters that are null are none (one such tool failed the whole read). A body without a list is no
- * answer, which is not an answer that lists no tool.
- */
-fun parseToolsBody(raw: String): ToolsResult {
-    val root = lenient.parseToJsonElement(raw).jsonObject
-    val data = root["data"] as? JsonArray ?: throw RuntimeException("API returned no tool list")
-    val tools = data.mapNotNull { element ->
-        val tool = element as? JsonObject ?: return@mapNotNull null
-        val schema = tool["parameters"] as? JsonObject
-        val required = (schema?.get("required") as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
-        ToolInfoData(
-            name = tool.str("name") ?: return@mapNotNull null,
-            description = tool.str("description").orEmpty(),
-            provider = tool.str("provider").orEmpty(),
-            category = tool.str("category").orEmpty(),
-            cost = (tool["cost"] as? JsonPrimitive)?.doubleOrNull,
-            whenToUse = tool.str("when_to_use"),
-            parameters = (schema?.get("properties") as? JsonObject).orEmpty().keys.map { ToolParameterData(it, it in required) },
-        )
-    }
-    val metadata = root["metadata"] as? JsonObject
-    return ToolsResult(
-        tools = tools,
-        providers = (metadata?.get("providers") as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
-        providerCount = (metadata?.get("provider_count") as? JsonPrimitive)?.intOrNull,
-        totalTools = (metadata?.get("total_tools") as? JsonPrimitive)?.intOrNull,
     )
 }
 

@@ -437,7 +437,7 @@ row either and stops this device's side only, so the model has it as one step. T
   match code and the owner through a poll that is pending or fails, and `pathLocked`
   depends on the phase, not on the last read. That is the code's right behaviour; the
   model's blanking would be a model limit, not behaviour to build, and is why `poll`
-  is left out. Asked in CIRISConstitution#284 (§6): a re-read that keeps the answer drawn.
+  is left out. Raised with CIRISConstitution (§6): a re-read that keeps the answer drawn.
 * **A refused send replaces the progress** (the code's phase becomes REFUSED): the
   status, the match code, the owner line and Cancel go, and Try again (the same
   `btn_add_device_send`) is drawn with the refusal, the model's `shown` guard.
@@ -540,13 +540,11 @@ owner's half is CSD-094 §3.
 - id: send-disabled-no-reason
   card: 'a disabled Send and Send a new request say why, in a line drawn beside the button only while it is disabled'
   code: 'they are disabled while the code field is blank and draw no reason; the only text is the hint above the field, which is always drawn'
-  issue: 'CIRISClient#724'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AddDeviceScreens.kt
   open_until: 'mobile\.add_device_send_needs_code'
 - id: no-code-when-sent-at-apply
   card: 'the digits and words to compare are drawn wherever this device waits for the other one, including Apply when the request was first sent there'
   code: 'only the step-1 section draws them (AddDeviceProgressBlock); a request first sent by Apply''s join item waits on Review with the item''s line alone, so the person has nothing on this device to compare with the code the other device shows'
-  issue: 'CIRISClient#683'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/ReviewStep.kt
   open_until: 'AddDeviceProgressBlock|text_add_device_match_code'
 ```

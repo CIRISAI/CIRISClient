@@ -1,6 +1,8 @@
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.platform.TestAutomation
+import ai.ciris.mobile.shared.platform.rememberInputSinks
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.ui.components.AnnounceDecisionCard
@@ -8,7 +10,6 @@ import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
-import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.FederationIdentitySetupState
 import ai.ciris.mobile.shared.viewmodels.NodeSwitcherViewModel
 import androidx.compose.foundation.layout.Arrangement
@@ -112,6 +113,23 @@ fun AddFederationIdScreen(
     val alreadyHasFedId = ownerHasFedId == true
     val canConfirm = !labelHasError && !inProgress && !alreadyHasFedId
 
+    // Test automation: route /input requests into the label field (the pattern
+    // SetupScreen/LoginScreen/InteractScreen use — without this, /input on
+    // input_fed_label "succeeds" but the Compose state never updates).
+    val textInputRequest by TestAutomation.textInputRequests.collectAsState()
+    // The tags the dispatch below handles. Registration lives HERE, on the
+    // line after the collector, so it cannot be forgotten separately —
+    // check_ui_drivable.py fails the build if a dispatched tag is missing.
+    rememberInputSinks("input_fed_label")
+    LaunchedEffect(textInputRequest) {
+        textInputRequest?.let { request ->
+            if (request.testTag == "input_fed_label") {
+                label = if (request.clearFirst) request.text else label + request.text
+                TestAutomation.clearTextInputRequest()
+            }
+        }
+    }
+
     // Leave on a clean completion; re-arm for retry if the upgrade errored.
     LaunchedEffect(submitted, inProgress, error) {
         if (submitted && !inProgress) {
@@ -190,7 +208,6 @@ fun AddFederationIdScreen(
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            rememberTextInputDriver("input_fed_label", label, enabled = !inProgress) { label = it }
             OutlinedTextField(
                 value = label,
                 onValueChange = { label = it },
@@ -238,7 +255,6 @@ fun AddFederationIdScreen(
                 traceOptIn = false,
                 onTraceOptInChange = {},
                 showTraceOptIn = false,
-                costTestTag = "txt_fedid_join_cost",
             )
             Text(
                 text = localizedString("mobile.add_fedid_traces_elsewhere", mapOf("me" to localizedString("nav.destination.me"), "data" to localizedString("nav.surface.data"))),
@@ -264,15 +280,15 @@ fun AddFederationIdScreen(
             }
 
             // ── Step 3: confirm ──────────────────────────────────────────────
-            // The button opens the three-fact confirm; while it is greyed the
-            // keyboard cannot start it and a /click is refused.
+            // The button opens the three-fact confirm; the guard lives inside
+            // the lambda so a /click on a disabled button is a no-op.
             val onReview = { if (canConfirm) confirming = true }
             Button(
                 onClick = onReview,
                 enabled = canConfirm,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testableClickable("btn_add_fedid_confirm", enabled = canConfirm) { onReview() },
+                    .testableClickable("btn_add_fedid_confirm") { onReview() },
             ) {
                 if (inProgress) {
                     CircularProgressIndicator(

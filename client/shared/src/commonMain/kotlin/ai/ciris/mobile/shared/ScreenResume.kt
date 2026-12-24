@@ -42,8 +42,8 @@ internal fun heldAfter(held: Screen?, shown: Screen, landed: Boolean): Screen? =
  *
  * Not every held screen can be opened by its name alone, so:
  * - a call ended with the screen that held it, and returns to its room;
- * - a room, a group's page, a files list and Me's or More's own page carry
- *   everything their screen reads, and return as they are;
+ * - a room, a files list and Me's or More's own page carry everything
+ *   their screen reads, and return as they are;
  * - anything else returns as the card the shell opens for it, which is the
  *   screen itself when it is a card and its card when it is a leaf entered with
  *   state the old screen held (a peer's detail, a claim in progress);
@@ -62,9 +62,6 @@ internal fun resumeTarget(held: Screen?, backendAlreadyServing: Boolean): Screen
         when (held) {
             is Screen.Call -> held.room
             is Screen.UserChat, is Screen.Files -> held
-            // A group's page is one group's: without the group there is only the list it is opened from.
-            is Screen.CommunityRoster -> held.takeIf { it.group != null } ?: Screen.Contacts
-            is Screen.AffiliationsRoster -> held.takeIf { it.group != null } ?: Screen.Contacts
             // Me's and More's own pages: an entry's list returns while the shell still has that entry.
             is Screen.MePage -> held.takeIf { it.entry == null || ShellEntry.byId(ShellDestination.ME, it.entry) != null }
             is Screen.MorePage -> held.takeIf { it.row == null || ShellEntry.byId(ShellDestination.MORE, it.row) != null }

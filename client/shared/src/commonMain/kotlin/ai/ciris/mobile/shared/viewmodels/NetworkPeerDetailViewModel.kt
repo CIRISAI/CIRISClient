@@ -82,12 +82,6 @@ class NetworkPeerDetailViewModel(
     private val _writeNoAnswer = MutableStateFlow(false)
     val writeNoAnswer: StateFlow<Boolean> = _writeNoAnswer.asStateFlow()
 
-    /** Put the banner away, whichever sentence it says (CSD-104 `banner_dismiss`). */
-    fun dismissBanner() {
-        _error.value = null
-        _writeNoAnswer.value = false
-    }
-
     // ─── Trust state ────────────────────────────────────────────────────────
 
     private val _pendingTrust = MutableStateFlow<PeerTrustState?>(null)
@@ -114,7 +108,7 @@ class NetworkPeerDetailViewModel(
         viewModelScope.launch {
             _loading.value = true
             // A retry starts clean: the error it shows is the one this read produces.
-            dismissBanner()
+            _error.value = null
             try {
                 val resp = peers.getFederationPeer(keyId)
                 _detail.value = resp
@@ -286,7 +280,7 @@ class NetworkPeerDetailViewModel(
                     _writeNoAnswer.value = true
                     rereadAppearanceAfterNoAnswer()
                 } else {
-                    _error.value = ai.ciris.mobile.shared.api.declinedBecause(e) ?: msg
+                    _error.value = msg
                 }
             } finally {
                 _appearanceSaving.value = false
@@ -304,21 +298,15 @@ class NetworkPeerDetailViewModel(
 sealed interface PeerDetailFailure {
     /** `404 {"error":"peer not found"}` — the key is not in this node's directory. */
     data object NotFound : PeerDetailFailure
-
-    /** A 401 or 403: only this device's owner sees its peers. An answer, never a failed read. [textKey] says why. */
-    data class Refused(val textKey: String) : PeerDetailFailure
     data class Failed(val detail: String?) : PeerDetailFailure
 }
 
 fun peerDetailFailureOf(e: Throwable): PeerDetailFailure {
-    // The answer's own status, never its text: the message carries the key id, and a key may hold "404".
-    val status = (e as? ai.ciris.mobile.shared.api.AnsweredError)?.status ?: (e as? NodeRefusal)?.statusCode
-    // The route has existed since the peer card was built, so a 404 is the key, not the route.
-    if (status == 404) return PeerDetailFailure.NotFound
-    return when (val f = ai.ciris.mobile.shared.ui.screens.ReadFailure.of(e)) {
-        is ai.ciris.mobile.shared.ui.screens.ReadFailure.Refused -> PeerDetailFailure.Refused(f.textKey)
-        else -> PeerDetailFailure.Failed(e.message ?: e::class.simpleName)
-    }
+    val msg = e.message
+    // `getFederationPeer` throws "… failed: 404 Not Found for <key>"; the route
+    // has existed since the peer card was built, so a 404 is the key, not the route.
+    return if (msg != null && Regex("""\b404\b""").containsMatchIn(msg)) PeerDetailFailure.NotFound
+    else PeerDetailFailure.Failed(msg ?: e::class.simpleName)
 }
 
 /** What reading the code produced. Error and "nothing to compare" never look alike. */

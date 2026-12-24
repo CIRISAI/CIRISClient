@@ -329,11 +329,11 @@ dim chip that says why when tapped (`receipt_act_unavailable`); it never acts.
 **One room's files.** The same card, in room mode, is the files panel of a chat
 room: it lists exactly that room (`cohort=community&room_id`) and adds into it.
 
-**A held file (since server 0.7.7).** The row stays and says why it is held, in CSD-065 §2.4's words
-(`files_withheld_{id}`), with no name, type, size or preview, and nothing about where its bytes are. It
-is opened by the viewer's own choice where `moderation.may_reveal` is not false, and not at all
-otherwise. A file held since the list was read says the same in place of opening: its read answers 200
-with `data_base64: null`. On edition 2 the receipt draws no flag, clear, appeal or ruling.
+**A held file (server 0.7.7: pending, CIRISServer).** The row stays and says why it is held, in CSD-065
+§2.4's words (`files_withheld_{id}`), with no name, type, size or preview, and nothing about where its
+bytes are. It is opened by the viewer's own choice where `moderation.may_reveal` is not false, and not at
+all otherwise. A file held since the list was read says the same in place of opening: its read answers
+200 with `data_base64: null`. On edition 2 the receipt draws no flag, clear, appeal or ruling.
 
 **In a room (server 0.5.243).** A row a moderator of the room flagged carries
 `moderation`. While `withheld` it shows "Withheld by a moderator" (`files_withheld_{id}`);
@@ -441,14 +441,6 @@ byte leaves nothing: the node seals nothing it did not receive whole. A Stop aft
 cannot recall the file; if the node kept it, it is a row of the list, which is read
 again, and it is withdrawn from its receipt like any other. On 0.6 the whole file goes
 in one request, so a Stop can come after the last byte (read from source, not observed).
-The screen then says so, until it is closed or the next add starts: "Stopped, but the
-whole of {name} had already been sent. It may have been kept; it is in the list if so.
-The list is read again." (`mobile.files_add_stopped_remains`, `FilesScreen.kt:797`; the
-part `add_stopped`). A Stop before the last byte leaves no line. Which of the two it was
-is this device's own count: the bytes sent have reached the file's length, or the upload
-gives no length (`FilesViewModel.kt:624`). The model holds that count as `whole_sent`,
-and the act that sets it, `last_byte`, stands for the upload's progress: it is NOT a
-control, and its derived tag `btn_files_last_byte` must never be driven by a flow.
 
 **A write with no answer is not known.** An add or a withdraw that gets no answer, or a
 5xx, is `failed`: the sheet says "No answer from the node, so it isn't known whether
@@ -505,9 +497,6 @@ terminal: "circle = federation"
 terminal_why: "CSD-007 section 2.1, What the model covers: Everyone has no Files tab, so nothing is drawn there and there is nothing to press"
 local:
   add_result:      {type: enum, values: [none, refused, failed]}
-  # This device's own count says the whole file has left it (or the upload gives no length, FilesViewModel.kt:624). A Stop
-  # after that cannot recall the file, and the line `add_stopped` says so. Answered or failed, the count means nothing.
-  whole_sent:      {type: bool, lives_while: "add in [idle, pending]"}
   receipt_open:    {type: bool, lives_while: has_rows}
   # How the screen was opened: to choose a file for a chat message (`onPick`). The opener sets it, not a control
   # on this screen; the model starts it from `picker_open` only so the gate reaches the hint (see the card text).
@@ -534,7 +523,6 @@ reads:
   # Answers: {self_rooms, files, total}, files being file:v1 rows in rooms (observed on a
   # 0.6 node, 2026-12-02); there is no drive object.
   drive:
-    via: {verb: GET, path: /v1/drive}
     of: []
     carries:
       refused: {type: bool}
@@ -554,7 +542,6 @@ reads:
   # blob_no_candidate_holder (a large file's parts are still arriving on this node); each is the named wait
   # with Check again, worded for a key or for parts by its id.
   file:
-    via: {verb: GET, path: "/v1/files/{attestation_id}"}
     of: []
     carries:
       outcome: {type: enum, values: [opened, waiting, refused]}
@@ -615,8 +602,6 @@ defs:
   can_add_household: "circle = family and (households = ok and not households.refused) and households.picked"
   can_add_room:      "circle in [community, affiliations] and has_rows"
   opened:    "file = ok and file.outcome = opened"
-  # The add was stopped after its last byte. `idle` is also an add never started, where `whole_sent` is false.
-  stopped_late: "add = idle and whole_sent"
 ```
 
 `picked` stands for "a household was chosen in the hub, or there is one to fall back
@@ -655,9 +640,9 @@ instances:
   - {id: pick_hint, primitive: FieldRow, present: "on_screen and picker", was: files_pick_hint}
   - {id: room_header, primitive: FieldRow, per: room, present: "has_rows and circle in [community, affiliations]", was: "files_room_$roomId"}
   - {id: file_row, primitive: ItemRow, per: file, present: has_rows, was: "files_row_$attestationId"}
-  # The row is held behind a moderator's notice, and says why (CSD-065 §2.4): 0.5.243, and on 0.6 since 0.7.7.
+  # The row is held behind a moderator's notice, and says why (CSD-065 §2.4): 0.5.243, and 0.7.7 (pending, CIRISServer).
   - {id: withheld, primitive: FieldRow, of: drive, per: file, present: "has_rows and drive.withheld", was: "files_withheld_$attestationId"}
-  - {id: bytes, primitive: FieldRow, of: drive, per: file, present: has_rows, was: "txt_files_bytes.$attestationId"}
+  - {id: bytes, primitive: FieldRow, of: drive, per: file, present: has_rows}
   # "This file may not open on other devices yet.", only where the node said both things.
   - {id: other_devices, primitive: FieldRow, of: drive, per: file, present: "has_rows and drive.limited", was: "txt_files_other_devices.$attestationId"}
   - {id: receipt, primitive: ReceiptSheet, per: file, present: "has_rows and receipt_open"}
@@ -697,14 +682,14 @@ instances:
       refused:   "file = ok and file.outcome = refused"
       waiting:   "file = ok and file.outcome = waiting"
       populated: opened
-    was: {root: sheet_file, loading: file_opening, error: [file_not_opened, file_unreadable], refused: file_too_large, waiting: file_awaiting_key, populated: [file_preview_text, file_not_rendered]}
+    was: {root: sheet_file, loading: file_opening, error: [file_not_opened, file_unreadable], refused: file_too_large, waiting: file_awaiting_key}
     was_why: "the sheet drew a failed open and bytes that do not hash to the digest (file_unreadable) as two tags; both are a read that could not be used, so the model has one error state"
   - {id: digest, primitive: FieldRow, of: file, present: opened, was: [file_digest_verified, file_digest_not_sent], was_why: "the sheet drew one tag for a matching digest and another for none sent; the model has one line whose words follow file.digest"}
   - {id: policy, primitive: FieldRow, of: file, present: "opened and file.builtin", was: file_policy_builtin}
   # "A saved copy is the picture without that data.": drawn with Save a copy, only where the bytes carry
   # data after the picture's end marker that is no camera's own (CIRISClient#474).
   - {id: picture_only, primitive: FieldRow, of: file, present: "opened and file.extra"}
-  - {id: add_status, primitive: CardShell, present: "on_screen and (add_result != none or add != idle or stopped_late)", was: files_add_status}
+  - {id: add_status, primitive: CardShell, present: "on_screen and (add_result != none or add != idle)", was: files_add_status}
   # The progress of the write in flight: drawn only while it is pending (L3).
   - {id: uploading, primitive: FieldRow, of: add, present: "on_screen and add = pending"}
   # "Sent of total": this device's own count of the bytes it has sent, drawn as sent (L3).
@@ -718,8 +703,6 @@ instances:
   # Which answer says so is not modelled; that a 0.6 node never draws it is.
   - {id: written_nobody, primitive: FieldRow, present: "on_screen and add = done and add_result = none and edition = ok and not edition.two"}
   - {id: add_refusal, primitive: FieldRow, present: "on_screen and add_result != none"}
-  # A Stop that came too late: the whole file had been sent, and the node may have kept it (AddState.StoppedRemains).
-  - {id: add_stopped, primitive: FieldRow, present: "on_screen and stopped_late"}
 ```
 
 ```yaml csd:acts
@@ -730,25 +713,23 @@ acts:
   - id: add
     present: "circle = self"
     effect:
-      - set: {add_result: none, whole_sent: false}
+      - set: {add_result: none}
       - issue: add
         on_ok: [{ask: drive}, {drop: [meta, holders]}]   # the screen re-reads the list after an add (FilesViewModel.addStream: refresh)
         on_refused: [{set: {add_result: refused}}]
         on_fail: [{set: {add_result: failed}}, {ask: drive}, {drop: [meta, holders]}]
   - id: add_household
     present: can_add_household
-    was: btn_files_add
     effect:
-      - set: {add_result: none, whole_sent: false}
+      - set: {add_result: none}
       - issue: add
         on_ok: [{ask: drive}, {drop: [meta, holders]}]   # the screen re-reads the list after an add (FilesViewModel.addStream: refresh)
         on_refused: [{set: {add_result: refused}}]
         on_fail: [{set: {add_result: failed}}, {ask: drive}, {drop: [meta, holders]}]
   - id: add_room
     present: can_add_room
-    was: btn_files_add
     effect:
-      - set: {add_result: none, whole_sent: false}
+      - set: {add_result: none}
       - issue: add
         on_ok: [{ask: drive}, {drop: [meta, holders]}]   # the screen re-reads the list after an add (FilesViewModel.addStream: refresh)
         on_refused: [{set: {add_result: refused}}]
@@ -756,25 +737,22 @@ acts:
   # Stands for the chat's Attach opening this panel in picker mode (CSD-091). No such control is drawn here.
   - {id: picker_open, present: "on_screen and not picker", effect: [{set: {picker: true}}]}
   # More than one room: the chooser opens first (FilesScreen `choosingRoomFor`); exactly one room is `add_room`.
-  - {id: add_room_choose, present: can_add_room, effect: [{set: {choosing: true}}], was: btn_files_add}
+  - {id: add_room_choose, present: can_add_room, effect: [{set: {choosing: true}}]}
   - id: pick_room
     per: room
     present: "has_rows and choosing"
     was: "btn_files_room_$roomId"
     effect:
       - set: {choosing: false}
-      - set: {add_result: none, whole_sent: false}
+      - set: {add_result: none}
       - issue: add
         on_ok: [{ask: drive}, {drop: [meta, holders]}]   # the screen re-reads the list after an add (FilesViewModel.addStream: refresh)
         on_refused: [{set: {add_result: refused}}]
         on_fail: [{set: {add_result: failed}}, {ask: drive}, {drop: [meta, holders]}]
-  # The upload's own progress reaching the file's length. Not a control, and nothing draws it.
-  - {id: last_byte, present: "on_screen and add = pending and not whole_sent", effect: [{set: {whole_sent: true}}]}
-  # The Stop of the write in flight: present only while it is pending, one step (L13). The list is read again
-  # (FilesViewModel.cancelAdd: refresh).
-  - {id: add_cancel, present: "on_screen and add = pending", effect: [{drop: [add]}, {ask: drive}, {drop: [meta, holders]}]}
-  - {id: add_status_close, present: "on_screen and (add_result != none or add in [done, failed] or stopped_late)", effect: [{drop: [add]}, {set: {add_result: none, whole_sent: false}}]}
-  - {id: open, per: file, present: has_rows, effect: [{ask: file}], was: "files_row_$attestationId"}
+  # The Stop of the write in flight: present only while it is pending, one step (L13).
+  - {id: add_cancel, present: "on_screen and add = pending", effect: [{drop: [add]}]}
+  - {id: add_status_close, present: "on_screen and (add_result != none or add in [done, failed])", effect: [{drop: [add]}, {set: {add_result: none}}]}
+  - {id: open, per: file, present: has_rows, effect: [{ask: file}]}
   - {id: check_again, present: "file = ok and file.outcome = waiting", effect: [{ask: file}], was: btn_file_check_again}
   - {id: close, present: "file != idle", effect: [{drop: [file]}], was: btn_file_close}
   - {id: receipt, per: file, present: has_rows, effect: [{set: {receipt_open: true}}, {ask: meta}, {ask: holders}]}
@@ -821,12 +799,11 @@ view:
         on_fail: [{set: {withdraw_result: failed}}, {ask: drive}, {drop: [meta, holders]}]
 ```
 
-**Old tags.** They are under `was:`, and the table says which derived tag stands for each.
-The receipt's (`btn_receipt_<id>`, `sheet_receipt`, `btn_receipt_close`) are drawn by the
-shared `ItemRow.kt` and `ReceiptSheet.kt`, which `kotlin:` does not name, so they are
-listed here only.
-Nothing is renamed with this card. The root of each state block is drawn under its derived
-name beside these, with the state's name as its text.
+**Old tags.** Three tags on this screen are already the derived ones
+(`btn_files_add_cancel`, `btn_files_add_status_close`, `txt_files_picture_only`), and the literals the scan can
+read are under `was:`. The rest are built from `FilesTags` constants, which the tag
+scan cannot read (it reads only a literal at the call), so they are listed here.
+Nothing is renamed with this card.
 
 | today | derived |
 |---|---|
@@ -834,11 +811,10 @@ name beside these, with the state's name as its text.
 | `files_no_household`, `files_households_*`, `files_household` | `state_files_household`, value `empty` / `error` / `refused` / `populated` |
 | `files_row_<id>` | `row_files_file_row.<id>`, with `txt_files_bytes.<id>` for its third line |
 | `btn_files_add`, `btn_files_refresh` | the same names; in a household or a room the add is `btn_files_add_household` / `btn_files_add_room`, one step |
-| `files_add_status` | `card_files_add_status`, with `txt_files_uploading` and its count `stat_files_sent`, `txt_files_written`, `txt_files_written_nobody`, `txt_files_add_refusal` (all drawn), and `txt_files_add_stopped` for a Stop that came too late |
+| `files_add_status` | `card_files_add_status`, with `txt_files_uploading` (today the card's own text while the bytes go), `txt_files_written`, `txt_files_written_nobody`, `txt_files_add_refusal` |
 | `sheet_file`, `file_opening` / `file_not_opened` / `file_unreadable` / `file_too_large` / `file_awaiting_key` | `state_files_file`, value `loading` / `error` / `error` / `refused` / `waiting` |
 | `file_digest_verified` / `file_digest_not_sent`, `btn_file_check_again`, `btn_file_close` | `txt_files_digest`, `btn_files_check_again`, `btn_files_close` |
-| `btn_receipt_<id>`, `sheet_receipt`, `btn_receipt_close` | `btn_files_receipt.<id>`, `receipt_files_receipt.<id>`, `btn_files_receipt_close` |
-| `btn_file_act_withdraw_<id>` (`FilesScreen.kt:1073`) | `btn_files_withdraw.<id>`, which opens the confirm (`dialog_file_withdraw`, under `was:` in the draft above) |
+| `btn_receipt_<id>`, `btn_receipt_act_withdraw…` | `btn_files_receipt.<id>`, `btn_files_withdraw.<id>`, which opens the confirm (`dialog_file_withdraw`, under `was:`) |
 
 ## 3. Contracts (who)
 
@@ -1108,13 +1084,11 @@ commit that closes it.
 - id: refusal-drawn-as-not-opened
   card: 'a refusal by id (0.5 drive.not_fetched, drive.not_granted, drive.not_in_room; 0.6 files.withdrawn, files.bytes_not_held, files.not_found, files.digest_mismatch) is the `refused` state, in the node''s words, apart from a failed read; only drive.too_large_for_whole_read is file_too_large'
   code: 'every refusal but too-large is OpenState.NotOpened, drawn under file_not_opened, the tag of a read with no answer'
-  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/FilesViewModel.kt
   open_while: 'else -> OpenState\.NotOpened\(entry, e, e\.detail \?: entry\.detail\)'
 - id: second-add-loses-first
   card: 'a second Add while one is going up is its own write: each start has its own progress, Stop and outcome drawn (CIRISConstitution, 2026-12-02)'
   code: 'FilesViewModel holds one AddState and one addJob; a second addStream overwrites both, so the first upload runs on with no line, no Stop and no outcome drawn'
-  issue: 'CIRISClient#725'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/FilesViewModel.kt
   open_while: 'private var addJob: kotlinx\.coroutines\.Job\? = null'
 - id: picture-not-drawn
@@ -1127,7 +1101,6 @@ commit that closes it.
 - id: receipt-open-over-list-reread
   card: 'the receipt is drawn only while the list has rows, and its two reads are let go when the list is read again (section 2.1: receipt_open lives while has_rows; meta and holders are taken over it)'
   code: 'the screen holds the open receipt itself and nothing closes it when the list is read again, so it stays open with its answers over a reload'
-  issue: 'CIRISClient#725'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/files/FilesScreen.kt
   open_while: 'LaunchedEffect\(receiptId\) \{'
 - id: receipt-subject-not-served
@@ -1151,7 +1124,6 @@ commit that closes it.
 - id: withdraw-wording
   card: 'the withdraw confirm says what the node does with the bytes, following withdraw_effect.file: on 0.6 they are removed from every holder but the author''s own node, which keeps its copy and shows it to no one; on 0.5 this node''s copy is deleted unless another live file uses the same bytes; and the file on the person''s own disk, outside CIRIS, is untouched'
   code: 'files_withdraw_explain says only "The others here will no longer see it."'
-  issue: 'CIRISClient#692'
   where: client/shared/src/desktopMain/resources/localization/en.json
   open_while: '"files_withdraw_explain": "Withdraw \{name\}\? The others here will no longer see it\."'
 ```
@@ -1182,8 +1154,9 @@ commit that closes it.
    cut (CIRISConstitution, 2026-12-02). Until then the model draws one answered line
    and bounds where "reached nobody" may be drawn (never on a 0.6 node). Open; owner:
    CIRISConstitution.
-3. **Tags the scan cannot see. Closed**: `check_csd5.py` reads the `FilesTags`
-   constants too, and they are named under `was:` (§2.1).
+3. **Tags the scan cannot see.** `check_csd5.py` reads a tag only where it is a
+   literal at the call, so the `FilesTags` constants cannot be named under `was:`.
+   Who decides: CIRISClient (the checker), or the rename that inlines them.
 4. **What a body and a file together become on 0.6.** CIRISServer#922: a message
    with a body and a file loses the body. Owner: CIRISServer. It is the chat's
    (CSD-091) to draw, and named here because the file plane is where it lands.

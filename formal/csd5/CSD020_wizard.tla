@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 11340 distinct states with this model; TLC
+   The Python explorer reaches 10368 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -36,7 +36,6 @@ Start_authorize(s) == [s EXCEPT !.w_authorize = "pending"]
 Drop_adapters(s) == [s EXCEPT !.r_adapters = "idle", !.c_adapters_answer = "-", !.c_adapters_rows = "-", !.c_adapters_reauth = "-"]
 Drop_at(s) == [s EXCEPT !.l_at = "catalog"]
 Drop_authorize(s) == [s EXCEPT !.w_authorize = "idle"]
-Drop_ticks(s) == [s EXCEPT !.l_ticks = "as_served"]
 Drop_types(s) == [s EXCEPT !.r_types = "idle", !.c_types_answer = "-", !.c_types_rows = "-", !.c_types_setup = "-"]
 Drop_wizard_error(s) == [s EXCEPT !.l_wizard_error = "none"]
 Match_adapters(s) == TRUE
@@ -46,14 +45,12 @@ Match_types(s) == TRUE
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
 Norm(s) ==
     LET n1 == IF (s.l_dialog = "wizard") THEN s ELSE Drop_at(s)
-        n2 == IF ((n1.l_dialog = "wizard") /\ (n1.l_at = "select")) THEN n1 ELSE Drop_ticks(n1)
-        n3 == IF (n2.l_dialog = "wizard") THEN n2 ELSE Drop_wizard_error(n2)
-    IN  n3
+        n2 == IF (n1.l_dialog = "wizard") THEN n1 ELSE Drop_wizard_error(n1)
+    IN  n2
 
 Init == st =
         [l_dialog |-> "closed",
          l_at |-> "catalog",
-         l_ticks |-> "as_served",
          l_wizard_error |-> "none",
          r_adapters |-> "idle",
          c_adapters_answer |-> "-",
@@ -83,13 +80,6 @@ Answer_types ==
 Outcome_authorize ==
     /\ st.w_authorize = "pending"
     /\ st' \in {Norm(t) : t \in ({Ask_adapters(Set_wizard_error_unknown([st EXCEPT !.w_authorize = "failed"]))} \cup {Set_at_discovery([st EXCEPT !.w_authorize = "done"])} \cup {Set_at_discovery_empty([st EXCEPT !.w_authorize = "done"])} \cup {Set_at_oauth([st EXCEPT !.w_authorize = "done"])} \cup {Set_at_device_auth([st EXCEPT !.w_authorize = "done"])} \cup {Set_at_select([st EXCEPT !.w_authorize = "done"])} \cup {Set_at_confirm([st EXCEPT !.w_authorize = "done"])} \cup {Set_at_input([st EXCEPT !.w_authorize = "done"])} \cup {Set_at_ready([st EXCEPT !.w_authorize = "done"])} \cup {Set_wizard_error_declined([st EXCEPT !.w_authorize = "done"])})}
-
-Pick_option ==
-    /\ st.sheet = "none"
-    /\ ((st.l_dialog = "wizard") /\ (st.l_at = "select"))
-    /\ TRUE
-    /\ \E v \in {"as_served", "changed"} \ {st.l_ticks} :
-         st' \in {Norm(t) : t \in {[st EXCEPT !.l_ticks = v]}}
 
 Pick_free_at ==
     /\ st.sheet = "none"
@@ -172,12 +162,6 @@ Press_stop_sign_in ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Drop_types(Set_dialog_closed(Drop_authorize(st)))}}
 
-Press_open_browser ==
-    /\ st.sheet = "none"
-    /\ (((st.l_dialog = "wizard") /\ (st.l_at = "oauth")) /\ (st.w_authorize = "pending"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {st}}
-
 Press_pick_setup ==
     /\ st.sheet = "none"
     /\ ((((st.l_dialog = "wizard") /\ (st.l_at = "catalog")) /\ (((st.r_types = "ok") /\ (st.c_types_answer = "listed")) /\ (st.c_types_rows = "true"))) /\ (st.c_types_setup = "true"))
@@ -242,7 +226,6 @@ Next ==
     \/ Answer_adapters
     \/ Answer_types
     \/ Outcome_authorize
-    \/ Pick_option
     \/ Pick_free_at
     \/ Pick_free_dialog
     \/ Pick_free_wizard_error
@@ -256,7 +239,6 @@ Next ==
     \/ Press_wizard_back
     \/ Press_wizard_dismiss
     \/ Press_stop_sign_in
-    \/ Press_open_browser
     \/ Press_pick_setup
     \/ Press_pick_load
     \/ Press_discovered

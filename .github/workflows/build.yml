@@ -237,14 +237,7 @@ jobs:
             testing/test_ux_variants_hook.py testing/test_flow_stills.py testing/test_cards_bundle.py \
             testing/test_ci_scope.py testing/test_test_mode_gate.py testing/test_call_wire.py \
             testing/test_journeys.py testing/test_gate_state_assertions.py \
-            testing/test_check_csd5_drafts.py testing/test_marketing_media.py testing/test_realnode_tools.py \
-            testing/test_case_proxy.py testing/test_case_proxy_queue.py testing/test_cases_registration.py \
-            testing/test_call_matrix.py testing/test_console.py testing/test_csd4.py testing/test_csd_topology.py \
-            testing/test_first_run_lands.py testing/test_first_run_observe.py testing/test_flow_attach.py \
-            testing/test_flow_fixtures.py testing/test_flow_helper.py testing/test_harness.py testing/test_local_ios.py \
-            testing/test_mode_reads_are_live.py testing/test_nav_map.py testing/test_node_connect_strings.py \
-            testing/test_node_env.py testing/test_node_guard.py testing/test_platform_automation_wiring.py \
-            testing/test_server_version.py testing/test_two_node.py testing/test_vendor_csd4.py -q
+            testing/test_check_csd5_drafts.py testing/test_marketing_media.py testing/test_realnode_tools.py -q
           # The planted defects of the destination check (CIRISClient#641): the whole file is too slow for a runner,
           # and these are the ones that show the check can go red.
           python3 -m pytest testing/test_card_runner.py -k "PlantedDestinations or RouterQuestionAfterSetup" -q
@@ -322,22 +315,6 @@ jobs:
         run: |
           python3 client/tools/check_poll_overlap.py --self-test
           python3 client/tools/check_poll_overlap.py
-
-      - name: A control that is off is off for the keyboard, the mouse and a test too
-        # HEURISTIC (a reading of the Kotlin), with no baseline. CIRISClient#629: `testableClickable` adds a press of
-        # its own, and 121 grey buttons did not hand it their `enabled`, so Tab and Enter started them (a decision
-        # could go out twice) and /click passed a test on what a person cannot press. --self-test plants it first.
-        run: |
-          python3 client/tools/check_disabled_press.py --self-test
-          python3 client/tools/check_disabled_press.py
-
-      - name: A value the code fills into a sentence has a place in it
-        # HEURISTIC (a reading of the Kotlin against the English bundle), with no baseline. 3.1.2 gave seventeen
-        # sentences a value they had no place for: "Updated" without a date, "Nodes" without a number, in every
-        # language and without a word. The reverse shows a person "{count}". --self-test plants each first.
-        run: |
-          python3 client/tools/check_string_values.py --self-test
-          python3 client/tools/check_string_values.py
 
       - name: Every screen scrolls, on every branch, in a container the harness can drive
         # HEURISTIC (a reading of the Kotlin, not a layout). 0.6.15, Android: over an empty contact

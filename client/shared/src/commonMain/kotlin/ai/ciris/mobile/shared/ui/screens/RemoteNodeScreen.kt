@@ -115,9 +115,7 @@ fun RemoteNodeScreen(
             OutlinedButton(
                 onClick = { viewModel.load(targetKeyId) },
                 enabled = state !is RemoteNodeState.Loading,
-                modifier = Modifier.testableClickable("btn_remote_node_refresh", enabled = state !is RemoteNodeState.Loading) {
-                    viewModel.load(targetKeyId)
-                },
+                modifier = Modifier.testableClickable("btn_remote_node_refresh") { viewModel.load(targetKeyId) },
             ) { Text(localizedString("mobile.remote_node_refresh")) }
         }
     }

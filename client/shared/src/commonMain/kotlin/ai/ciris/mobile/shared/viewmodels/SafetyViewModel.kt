@@ -2,7 +2,6 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.NodeRefusal
-import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.models.federation.OwnedNodesDto
 import ai.ciris.mobile.shared.models.safety.AgeAssurance
 import ai.ciris.mobile.shared.models.safety.AgeBand
@@ -198,7 +197,7 @@ sealed interface WatchlistRead {
 
 /**
  * Why the node did not take a watchlist enable/disable. [Unsigned] is the
- * node asking for the moderate-holder's request signature (`x-ciris-signing-key-id` +
+ * node asking for the moderate-holder's request signature (`x-ciris-key-id` +
  * Ed25519/ML-DSA), which this app does not produce: not a wrong password, and
  * not "not a holder" — that is [NotAHolder], the 403.
  */
@@ -355,11 +354,6 @@ class SafetyViewModel(
      * If the node holds no identity yet, the cards surface that honestly.
      */
     fun probeIdentityAndStatus() {
-        // What the last visit read is let go: until this one is answered nobody knows whose posture it is, or what it says.
-        _state.value = _state.value.copy(
-            identityProbed = false, subjectKeyId = null, subjectIsOwner = false, subjectFailure = null,
-            ageAssurance = null, postureOwnStatementOnly = false, statusHonesty = null, statusFailure = null,
-        )
         viewModelScope.launch {
             var keyFailure: Throwable? = null
             val keyId = try {
@@ -513,9 +507,16 @@ class SafetyViewModel(
                 _state.value = _state.value.copy(flagging = false, lastFlagId = id)
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: ai.ciris.mobile.shared.api.NodeRefusal) {
+                if (e.reasonId != null) {
+                    _state.value = _state.value.copy(flagging = false, error = e.reasonId)
+                } else {
+                    _state.value = _state.value.copy(flagging = false, noAnswer = true)
+                    rereadAfterFlagNoAnswer(s.communityKeyId.trim())
+                }
             } catch (e: Exception) {
-                _state.value = _state.value.copy(flagging = false).notTaken(e)
-                if (_state.value.noAnswer) rereadAfterFlagNoAnswer(s.communityKeyId.trim())
+                _state.value = _state.value.copy(flagging = false, noAnswer = true)
+                rereadAfterFlagNoAnswer(s.communityKeyId.trim())
             }
         }
     }
@@ -584,9 +585,16 @@ class SafetyViewModel(
                 )
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: ai.ciris.mobile.shared.api.NodeRefusal) {
+                if (e.reasonId != null) {
+                    _state.value = _state.value.copy(filing = false, error = "Couldn't file report: ${e.reasonId}")
+                } else {
+                    _state.value = _state.value.copy(filing = false, noAnswer = true)
+                    rereadAfterReportNoAnswer(s.communityKeyId.trim())
+                }
             } catch (e: Exception) {
-                _state.value = _state.value.copy(filing = false).notTaken(e)
-                if (_state.value.noAnswer) rereadAfterReportNoAnswer(s.communityKeyId.trim())
+                _state.value = _state.value.copy(filing = false, noAnswer = true)
+                rereadAfterReportNoAnswer(s.communityKeyId.trim())
             }
         }
     }
@@ -603,20 +611,6 @@ class SafetyViewModel(
             return
         }
         readNamedModerator(community, clearError = true)
-    }
-
-    /**
-     * What a report or a flag is told as that this device did not take. An answer that says no is a
-     * refusal, and nothing was recorded: also the 404 with no reason of a device that has no such
-     * route (0.6 and later). Only a failure of the device (5xx), or no answer at all, leaves open
-     * whether it was recorded.
-     */
-    private fun SafetyState.notTaken(e: Exception): SafetyState {
-        val refusal = (e as? NodeRefusal)?.takeIf { it.reasonId != null || it.statusCode in 400..499 }
-            ?: return copy(noAnswer = true)
-        val id = refusal.reasonId ?: if (refusal.statusCode == 404) "moderation.ladder.not_on_this_node" else "ceremony.refused"
-        val said = LocalizationHelper.getString(id).takeIf { it != id }
-        return copy(error = (if (refusal.reasonId == null && refusal.statusCode != 404) refusal.detail else said) ?: said ?: refusal.detail ?: id)
     }
 
     /**

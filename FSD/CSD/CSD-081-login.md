@@ -126,13 +126,14 @@ button could do nothing but refuse.
 ```yaml csd:states
 populated: {tag: btn_local_login, renders: "the chooser: the owner line, the line that says what a new account would get, the provider button (or its greyed self plus txt_google_unavailable), then 'Local Login'"}
 empty:     {tag: "proposed:txt_login_owner", renders: "the node answered and names no owner, or one whose certificate carries neither a name nor an email: the owner line says the node did not name one, never blank"}
-loading:   {tag: txt_login_signing_in, renders: "a sign-in in flight: only its progress is drawn (Logging in..., then the wait for the assistant; Signing in with Google...; on a computer, finish in the browser), and NO error sentence"}
+loading:   {tag: "proposed:txt_login_signing_in", renders: "a sign-in in flight: only its progress is drawn (Logging in..., then the wait for the assistant; Signing in with Google...; on a computer, finish in the browser), and NO error sentence"}
 error:     {tag: txt_oauth_error, renders: "the node's refusal in the person's language; and card_observer_blocked for the one refusal that has a remedy — wrong account on an owned node"}
 ```
 
-`empty` is `proposed:` because the code does not draw it: when
+`empty` and `loading` are `proposed:` because the code does not draw them: when
 the node names nobody the hint is simply absent and nothing takes its place
-(`LoginScreen.kt:990`). Nothing composed and nothing said look
+(`LoginScreen.kt:990`), and a sign-in's progress is a spinner and a status line
+with no tag (`LoginScreen.kt:291-305`). Nothing composed and nothing said look
 identical from outside, which is the shape `screen_startup` exists to prevent.
 A device with no owner no longer meets this screen at all: it opens the wizard
 (CIRISClient#384).
@@ -237,8 +238,8 @@ reads:
       offered: {type: bool, facet: data}
   # GET /v1/auth/owner-hint on the node (`getOwnerHint`, `CIRISApp.kt:5220-5240`). 0.7.5 `src/auth/session.rs:1273`
   # answers 200 `{owner_hint: null | {masked_email, first_name, auth_type, oauth_provider}}` from the earliest owner
-  # certificate, and 503 when its store cannot be read, which is `failed` (`auth.owner_hint.store_unavailable` from 0.7.7,
-  # no reason id before; CIRISServer#1063). Who is named, or that nobody is, is the words of one line.
+  # certificate, and 503 `{error}` with no reason id when its store cannot be read, which is `failed`. Who is named, or that
+  # nobody is, is the words of one line.
   hint:
     via: {verb: GET, path: /v1/auth/owner-hint}
     of: []
@@ -342,8 +343,8 @@ acts:
   # (`ui/components/LanguageSelector.kt`, whose tags are that file's); a pick changes the words, which the model does not follow.
   - {id: language, effect: [], was: login_language_selector}
   # The status badge: Connected, Connecting or Disconnected, and a press opens Server connection (CSD-084). Drawn on a computer
-  # only (`isDesktopMode`, `LoginScreen.kt:660-668`); the registry has no context for the kind of device
-  # (CIRISConstitution#291), so the model draws it on every one (section 2.1, what the model leaves out).
+  # only (`isDesktopMode`, `LoginScreen.kt:660-668`); the registry has no context for the platform, so the model draws it on
+  # every one (section 2.1, what the model leaves out).
   - {id: server, effect: [{leave: true}], was: btn_server_status}
   # "This device has no federation identity", and Create: the catch-up (CSD-086) on a device with an owner. Over the form and
   # the chooser, never under a sign-in in flight.
@@ -410,9 +411,9 @@ acts:
   branch for a sign-in the node holds until an owner exists (0.7.5
   `owner_pending_held`, `src/auth/oauth.rs:2653`); the code's held branches are
   in §2.2.
-* *The platform.* The registry has no context for it (CIRISConstitution#291), so
-  the status badge (a computer's only) is drawn everywhere, and the provider's
-  button is one control whichever provider it opens.
+* *The platform.* The registry has no context for it, so the status badge (a
+  computer's only) is drawn everywhere, and the provider's button is one
+  control whichever provider it opens.
 * *Refusals told apart.* A write has one refused outcome in the standard, so
   the model cannot draw the recovery card for `auth.oauth.no_local_identity`
   alone: it draws it over every refused provider sign-in. The ruling is the
@@ -448,13 +449,13 @@ acts:
 
 **Tags.** The section renames nothing in the code: every instance whose Kotlin
 tag differs from the name the registry derives carries that tag in `was:`
-(`python3 packaging/check_csd5.py --tags CSD-081`), and the rest that is drawn
-has its derived name already: `btn_login_back`, `btn_login_submit`,
-`btn_login_reset_device`, `txt_login_signin_outcome`, a sign-in's progress
-(`txt_login_signing_in`, `txt_login_waiting`) and the form's own error line
-(`txt_login_refusal`). The line under Login, the reset confirmation itself (`sheet_login_reset`, whose title and two
-buttons carry their old tags) and the outcomes the code draws through those error
-lines (no answer, not linked, a reset that did not complete) are
+(`python3 packaging/check_csd5.py --tags CSD-081`), and four are drawn under
+their derived names already: `btn_login_back`, `btn_login_submit`,
+`btn_login_reset_device` and `txt_login_signin_outcome`. The lines the code
+draws with no tag (a sign-in's progress, the form's own error line, the line
+under Login, the reset confirmation itself, `sheet_login_reset`, whose two
+buttons carry their old tags) and the outcomes it draws through
+`txt_oauth_error` (no answer, not linked, a reset that did not complete) are
 named here and owed by the code (§2.2, `outcome-lines-untagged`). The model
 walks 22,768 states.
 
@@ -468,133 +469,111 @@ The two at the end are §4's.
 - id: providers-failed-as-not-offered
   card: 'the provider''s button is off, with its reason, only when the node answered and does not offer the provider; when the providers read fails it stays pressable, and the sign-in itself says that no answer came (`with_provider`)'
   code: 'getOAuthProviders answers an empty list for any failure (a status that is not 2xx, a body it cannot read, no answer; CIRISApiClient.kt:3977-4001), and the Login arm greys the button when the read throws as well (onFailure, CIRISApp.kt:5203-5205), so a node that did not answer is drawn as one that does not offer Google: the button greys and says it is not available on this install (Android, a computer)'
-  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/**/CIRISAp*.kt
   open_while: 'v1/auth/oauth/providers"\)\s*\n\s*if \(!response\.status\.isSuccess\(\)\) return emptyList\(\)|\.onFailure \{ e ->\s*googleOAuthAvailable = isIOS\(\)'
 - id: provider-refusal-reason-dropped
   card: 'a provider sign-in the node refuses is drawn from its reason id in the person''s language (`refusal`, CIRISClient#70), and the recovery card is drawn for auth.oauth.no_local_identity'
   code: 'googleAuth throws the status and the raw body as one message, appleAuth the status alone (CIRISApiClient.kt:9358, :9447), and the Login arm draws Token exchange failed: and that message (CIRISApp.kt:5424), which the chooser''s line cuts to 100 characters (LoginScreen.kt:380): no reason id is read, and the person reads raw JSON or a status code'
-  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'throw Exception\("Token exchange failed \(\$\{response\.status\}\): \$errorBody"\)|throw Exception\("Apple auth failed: \$\{response\.status\}"\)'
 - id: wrong-account-card-unreachable
   card: 'the recovery card (who owns this device, and two ways out) is drawn over a refused provider sign-in, the refusal auth.oauth.no_local_identity that has a remedy, and goes when the next sign-in starts (`with_provider`, `submit` and `other_account` set `result` none)'
   code: 'on Android and an iPhone it is drawn only when the error text holds auth_personal_install_observer_blocked (CIRISApp.kt:5394), a code no node sends (CIRISServer 0.7.5 answers 403 auth.oauth.no_local_identity; in CIRISAgent 3.0.13 only a comment names it), so it is never drawn; on a computer the browser path''s refusal never asks for it (CIRISApp.kt:5501-5512). Latent beside it: observerBlocked is set back only by the card''s own two ways out (CIRISApp.kt:5733, :5773), not by the provider button, a password sign-in or a sign-in that succeeds, so a drawn card would hide a later outcome, on this visit and the next'
-  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'errText\.contains\("auth_personal_install_observer_blocked"\)|is BrowserSignInResult\.Refused -> \{(?:(?!no_local_identity|observerBlocked|return@launch)[\s\S])*return@launch'
 - id: hint-hidden-by-refusal
   card: 'the owner line stays drawn beside a refusal and beside a sign-in with no answer, over the form as over the chooser, the whole difference between a wrong door and a broken lock (section 1)'
   code: 'the chooser draws the recovery card, else the error line, else the owner line: any error hides the owner hint (LoginScreen.kt:359-403), and the form is not given it and never draws it (LocalLoginForm, :722-903)'
-  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LoginScreen.kt
   open_while: '\} else if \(ownerHint != null\) \{|private fun LocalLoginForm\((?:(?!ownerHint)[^{])*\)\s*\{'
 - id: owner-unsent-drawn-blank
   card: 'when the node answered, the owner line is drawn: the owner''s name and masked email, or that the node names nobody (csd:states `empty`)'
   code: 'OwnerHintRow is drawn only for a hint that is not null and returns when its line is blank (LoginScreen.kt:392, :990); getOwnerHint gives null for owner_hint null, for a refusal and for no answer alike (CIRISApiClient.kt:9294-9337), so a node that names nobody cannot be told from one that did not answer'
-  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/**/*.kt
   open_while: 'if \(hintLine\.isBlank\(\)\) return|override suspend fun getOwnerHint\(nodeUrl: String\?\): OwnerHint\? \{'
 - id: failed-signin-not-said
   card: 'a sign-in with no answer, one the app cannot read, a 5xx, or an answer with no reason id says that no answer came, in the person''s language (`no_answer`), never a raw message and never on the refusal''s line'
   code: 'the Login arm draws Login failed:, Token exchange failed: or Sign-in failed: and then the exception''s own message, in English (CIRISApp.kt:5424, :5448, :5719, :5751); the chooser and the form then each guess a sentence from words in it (LoginScreen.kt:367-381, :776-785); loginRefusalText reads no status (CIRISApp.kt:7690-7697), so a 5xx that carries an id (503 auth.login.store_unavailable) is drawn on the refusal''s line as one, and an answer with no id (400 {error}) draws the node''s own English detail'
-  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: '"Login failed: \$\{e\.message\}"|"Token exchange failed: \$\{e\.message\}"|"Sign-in failed: \$\{result\.message\}"|NodeRefusal \?: return null\s*\n\s*refusal\.reasonId\?\.let'
 - id: unreadable-answer-drawn-as-refusal
   card: 'an answer the app cannot read is no answer (`failed`), never drawn as a refusal'
   code: 'the form turns a message that names LoginResponse or missing at path (a session answer the app could not decode) into Invalid username or password, a refusal the node never made (LoginScreen.kt:776-780)'
-  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LoginScreen.kt
   open_while: 'errorMessage\.contains\("missing at path", ignoreCase = true\) ->\s*localizedString\("mobile\.login_error_invalid_credentials"\)'
 - id: refusal-line-rewritten
   card: 'a refusal, a sign-in not linked to the owner, a held sign-in and a reset that left a node running are each drawn whole, as the sentence their id names in the person''s language (`refusal`, `not_linked`, `reset_failed`)'
   code: 'the chooser''s and the form''s error lines rewrite what they are given (LoginScreen.kt:367-381, :776-785). A sentence over 100 characters is cut mid-word: in English mobile.signin_not_linked_to_owner ends at rather than signed in and auth.login.ambiguous_name at would be a gu, each losing its way out, and the same sentences are cut in most of the 29 bundles. A sentence that holds connect, timeout or cancel becomes a stock one: in French auth.oauth.no_local_identity, auth.oauth.native_token_invalid, mobile.signin_not_linked_to_owner and auth.login.ambiguous_name read as Cannot connect to server'
-  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LoginScreen.kt
   open_while: 'else -> errorMessage\.take\(100\)|errorMessage\.contains\("connect", ignoreCase = true\)|errorMessage\.contains\("cancel", ignoreCase = true\)'
 - id: failed-signin-not-reread
   card: 'after a sign-in with no answer the screen asks the node again who owns it, so the owner line says what the node says now, and goes when the node is not there'
   code: 'the owner hint is asked once, when the screen is drawn (LaunchedEffect(Unit), CIRISApp.kt:5220-5240), and a failed sign-in asks nothing'
-  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'LaunchedEffect\(Unit\) \{\s*(?://[^\n]*\n\s*)*runCatching \{ apiClient\.getOwnerHint\(nodeRoutes\.value\) \}'
 - id: native-exchange-not-pending
   card: 'a provider sign-in is pending from the press until the node has answered and the session is in: only its progress is drawn'
   code: 'on Android and an iPhone isLoginLoading goes false when the provider''s sheet returns, before the token reaches the node (CIRISApp.kt:5264-5265): the setup check, the exchange and the wait for the assistant run under a live chooser, and their status lines are set but not drawn'
-  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'Got result from native sign-in: \$\{result::class\.simpleName\}"\)\s*isLoginLoading = false'
 - id: unanswered-setup-check-opens-wizard
   card: 'a provider sign-in on a device that has been set up is sent to the node; a setup question the node did not answer decides nothing, and the sign-in says that no answer came'
   code: 'after the provider''s sheet returns the app asks whether setup is done (checkFirstRunStatus, null when the node does not answer) and opens the setup wizard with the sign-in for anything but false (CIRISApp.kt:5276-5279, :5427-5443), so an owner signing in to their own device while the node is slow is sent to the wizard'
-  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'val setupRequired = checkFirstRunStatus\((?:(?!setupRequired == null|setupRequired == true|setupRequired != false|setupRequired \?:)[\s\S])*?\} else \{\s*// Setup needed - go through wizard'
 - id: choose-other-drops-sign-in
   card: 'the card''s first way out runs the provider''s sign-in again with its account chooser open, and its outcome is a sign-in''s (`other_account`)'
   code: 'onChooseDifferentAccount clears the card and opens the chooser, then keeps nothing of a sign-in that succeeded (its comment says the person runs the ordinary flow next time) and draws a failure in English; on a computer, with no native sign-in, it clears the card and does nothing else (CIRISApp.kt:5724-5759)'
-  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'if \(result is NativeSignInResult\.Error\) \{\s*loginErrorMessage = "Sign-in failed: \$\{result\.message\}"'
 - id: browser-held-as-invalid-link
   card: 'a computer''s browser sign-in that the node keeps until the device has an owner is said as kept (mobile.signin_held_until_owner), as a phone''s is (section 3)'
   code: 'BrowserSignInResult.Held is drawn as mobile.auth_oauth_intent_invalid, That sign-in link was not valid (CIRISApp.kt:5531-5533)'
-  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'is BrowserSignInResult\.Held -> \{\s*loginErrorMessage = LocalizationHelper\.getString\("mobile\.auth_oauth_intent_invalid"\)'
 - id: create-id-returns-past-login
   card: 'Create opens the catch-up (CSD-086), which interrupts and does not relocate: its Back and its Done come back to this screen (whether Login offers Create at all is open, section 5)'
   code: 'onCreateFederationIdentity sets addFederationIdReturnScreen = homeTarget() (CIRISApp.kt:6027-6029), so Back and Done take a person who is not signed in past Login to Chats; and the catch-up''s upgrade is owner-gated (POST /v1/self/upgrade-owner, require_owner, CIRISServer 0.7.5 src/claim_remote.rs:1168), so opened from this screen, which holds no session, it can only be refused'
-  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'configured node — fed-ID catch-up"\)\s*\n\s*addFederationIdReturnScreen = homeTarget\(\)'
 - id: marketing-checkbox-unsent
   card: 'the screen asks for no choice it does not keep: the model draws no product-updates checkbox, because nothing on this tree keeps or sends the answer (an open question, section 5)'
   code: 'Send me product updates and announcements is drawn under the buttons and ticks, and its value is a remember nothing reads: no route is sent and nothing is stored (LoginScreen.kt:139, :551-572)'
-  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LoginScreen.kt
   open_while: 'var marketingOptIn by remember'
 - id: privacy-link-opens-nothing
   card: 'View Privacy Policy opens the privacy policy in the browser, and the screen stays (`privacy`)'
   code: 'no caller passes onPrivacyPolicy, so the link runs its default, which logs that it is opening https://ciris.ai/privacy and opens nothing (LoginScreen.kt:80-82)'
-  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_until: 'onPrivacyPolicy\s*='
 - id: english-on-screen
   card: 'every sentence this screen draws is in the person''s language'
   code: 'the Login arm sets English directly: progress (Running in limited mode (no LLM), Connecting to backend..., Limited mode - configure LLM; CIRISApp.kt:5346, :5366, :5373, :5679, :5699, :5706)'
-  issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'loginStatusMessage = "[A-Z]'
 - id: setup-banner-never-clears
   card: 'the after-setup sentence is drawn on the visit a finished setup opened, and on no later one'
   code: 'justCompletedSetup and setupNoticeKey are set when setup finishes (CIRISApp.kt:2116, :6133) and never set back, so the sentence is drawn on every later visit of Login in that run, after a sign-out included'
-  issue: 'CIRISClient#701'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_until: '\A(?=[\s\S]*justCompletedSetup = false)(?=[\s\S]*setupNoticeKey = null)'
 - id: outcome-lines-untagged
   card: 'each line this card names is drawn under its name: txt_login_signing_in, txt_login_waiting, txt_login_no_answer, txt_login_not_linked, txt_login_reset_failed, the reason under Login (btn_login_submit__reason) and the reset confirmation (sheet_login_reset)'
-  code: 'the reset dialog (EraseEverythingDialog) carries no tag of its own (its title, its text and its two buttons do), and no answer, not linked and a reset that did not complete are drawn through the one error line, txt_oauth_error over the buttons and txt_login_refusal over the form: the screen is handed one sentence and not which outcome it is'
-  issue: 'CIRISClient#702'
+  code: 'a sign-in''s progress (a spinner and its status line, LoginScreen.kt:291-305), the form''s own error line (:774-793), the line under Login (:895-900) and the reset dialog (:675-712, its two buttons tagged) carry no tag, and no answer, not linked and a reset that did not complete are drawn through the one error line txt_oauth_error, or the form''s untagged one'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LoginScreen.kt
   open_until: '\A(?=[\s\S]*txt_login_no_answer)(?=[\s\S]*txt_login_signing_in)(?=[\s\S]*txt_login_waiting)(?=[\s\S]*txt_login_not_linked)(?=[\s\S]*txt_login_reset_failed)(?=[\s\S]*btn_login_submit__reason)(?=[\s\S]*"sheet_login_reset")'
 - id: owner-line-words
   card: 'the owner line names who owns this device (the owner''s name and masked email)'
   code: 'mobile.login_owner_hint reads Last signed in: {owner}, which says who used the device last; the node''s hint is the earliest owner certificate, not the last sign-in (CIRISServer 0.7.5 src/auth/session.rs:1273)'
-  issue: 'CIRISClient#723'
   where: client/shared/src/desktopMain/resources/localization/en.json
   open_while: '"login_owner_hint": "Last signed in'
 - id: signin-link-settings
   card: 'once signed in as the owner, Settings lists the sign-ins that reach the owner and adds or removes one (an account may have several, Eric 2026-12-13)'
-  code: 'no Settings control: the server has no route that lists or removes a linked sign-in (CIRISServer#1064); a sign-in is linked only at setup (CSD-147 `run_link`). A client and server gap, host-local, not owed by the model (CIRISConstitution, 2026-12-13)'
-  issue: 'CIRISClient#739'
+  code: 'no Settings control: the server''s list and unlink routes are not designed yet (CIRISServer#992); a sign-in is linked only at setup (CSD-147 `run_link`). A client and server gap, host-local, not owed by the model (CIRISConstitution, 2026-12-13)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_until: 'btn_settings_link_signin'
 - id: desktop-session-not-in-keychain
   card: 'a session a computer opens without asking is kept where other users of the computer cannot read it: the OS keychain (macOS Keychain, Windows Credential Manager, Secret Service on Linux)'
   code: 'it is kept in java.util.prefs under the user''s account, offered only when the account''s permissions shut the store to other accounts (sessionStoreIsPrivate); an administrator, or anyone holding a copy of the account''s files, can read it'
-  issue: 'CIRISClient#723'
   where: client/shared/src/desktopMain/kotlin/ai/ciris/mobile/shared/platform/SecureStorage.desktop.kt
   open_while: 'Preferences\.userNodeForPackage'
 ```
@@ -603,12 +582,12 @@ The two at the end are §4's.
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| owner hint | `GET /v1/auth/owner-hint` | CIRISServer 0.7.5 (`src/auth/session.rs:1273`, route `:1328`) | live — `getOwnerHint` (`CIRISApiClient.kt:9294`), asked when the screen is drawn (`CIRISApp.kt:5220-5240`). 200 `{owner_hint: null \| {masked_email, first_name, auth_type, oauth_provider}}` from the earliest owner certificate; 503 when the store cannot be read: `auth.owner_hint.store_unavailable` from 0.7.7, `{error}` with no reason id before (CIRISServer#1063). The client reads a refusal and no answer as null, the same as a node that names nobody (§2.2 `owner-unsent-drawn-blank`) |
+| owner hint | `GET /v1/auth/owner-hint` | CIRISServer 0.7.5 (`src/auth/session.rs:1273`, route `:1328`) | live — `getOwnerHint` (`CIRISApiClient.kt:9294`), asked when the screen is drawn (`CIRISApp.kt:5220-5240`). 200 `{owner_hint: null \| {masked_email, first_name, auth_type, oauth_provider}}` from the earliest owner certificate; 503 `{error}`, with no reason id, when the store cannot be read. The client reads a refusal and no answer as null, the same as a node that names nobody (§2.2 `owner-unsent-drawn-blank`) |
 | sign in | `POST /v1/auth/login` | CIRISServer 0.7.5 (`src/auth/session.rs:939`, route `:1324`); CIRISAgent 3.0.13 forwards `/v1/auth/*` to the node (`routes/auth_proxy.py`) | live — refusals `auth.login.{invalid_credentials, ambiguous_name, store_unavailable, account_inactive, no_password_set}`, all in en.json; a body the node cannot read is 400 `{error}` with no id (`:942`). `login` (`CIRISApiClient.kt:9254`) throws the node's refusal typed (`NodeRefusal`), drawn from its id (`loginRefusalText`, `CIRISApp.kt:7690`), with no look at the status, so a 503 with an id is drawn as a refusal and a 400 with none as the node's English (§2.2 `failed-signin-not-said`) |
 | Google / Apple handoff | platform OAuth + the node's OAuth routes (`src/auth/oauth.rs`, `src/auth/oauth_link.rs`) | CIRISServer | live — the concrete legs are the rows below |
 | which providers to offer (drives `txt_google_unavailable`) | `GET /v1/auth/oauth/providers` | CIRISServer 0.7.5 `src/auth/oauth.rs:3786-3789` (handler `:1877`) | **live** — `getOAuthProviders` (`CIRISApiClient.kt:3977`), asked when the screen is drawn (`CIRISApp.kt:5196-5207`). Every failure reads as an empty list, so a node that did not answer greys the button (§2.2 `providers-failed-as-not-offered`) |
 | configure a provider | `POST /v1/auth/oauth/providers` | CIRISServer 0.7.5 `src/auth/oauth.rs:3788` (handler `configure_provider`, `:1957`) | live, **not called** — operator configuration, not a sign-in act; no card owns it |
-| desktop: open the browser leg | `GET /v1/auth/oauth/{provider}/login?app_nonce=…` | CIRISServer 0.7.5 `src/auth/oauth.rs:3790-3793` (handler `:2002`; callback `:3794-3797`, handler `:2301`) | **live** — the client builds the URL (`oauthBrowserLoginUrl`, `CIRISApiClient.kt:3914`) and hands it to the system browser; the callback is the provider's, never ours. A refusal at this door (an unknown provider, or one with no usable client id: `browser_refusal`, `:2011-2018`, `:2066-2073`) is a page in the browser. From 0.7.7 it is also parked for the nonce as `{status: "failed", reason_id}`, so the app's wait ends at once with the real reason (CIRISServer#1062); before, the wait ended as "your browser never reached the sign-in page" though it did |
+| desktop: open the browser leg | `GET /v1/auth/oauth/{provider}/login?app_nonce=…` | CIRISServer 0.7.5 `src/auth/oauth.rs:3790-3793` (handler `:2002`; callback `:3794-3797`, handler `:2301`) | **live** — the client builds the URL (`oauthBrowserLoginUrl`, `CIRISApiClient.kt:3914`) and hands it to the system browser; the callback is the provider's, never ours. A refusal at this door (an unknown provider, or one with no usable client id: `browser_refusal`, `:2011-2018`, `:2066-2073`) is a page in the browser and parks nothing for the nonce, so the app's wait ends as "your browser never reached the sign-in page" though it did (asked of CIRISServer, §5) |
 | desktop: collect the session | `GET /v1/auth/oauth/handoff?app_nonce=…&allow_unbound=…` | CIRISServer 0.7.5 `src/auth/oauth.rs:3837` (handler `:3285`) — **LOOPBACK-ONLY**, a layer not a comment (`:3838`) | **live** — `CIRISApiClient.pollOAuthHandoff` (`:3872`), polled by `collectBrowserSignIn` (`auth/BrowserSignIn.kt:79`) for about three minutes; 204 = pending. The whole desktop login rests on this row. The node parks a FAILED flow as a **200** `{status: "failed", reason_id, …}` and hands it over once; `OAuthHandoffPoll.classify` branches on `status`, so the person sees the real reason, never a later 410 `auth.oauth.flow_expired` (`OAuthHandoffPollTest`). The node answers 204 for a nonce it has not seen for 120 s from its first poll (`UNSEEN_NONCE_GRACE`, `:445`; CIRISServer#868) and then `410 {status: "unknown", reason_id: "auth.oauth.flow_unknown"}`, which ends the sign-in as `BrowserNeverArrived` at once (`auth.browser_signin.never_arrived`). Until the node has answered 204 for this nonce, a 410 `{status: "expired"}` means not yet, for up to ~60 s: the node learns the nonce only when the browser loads `/login`, and a cold browser start outlasts one poll (CIRISClient#284). After a 204 an expiry stops at once. An unreadable answer keeps waiting without counting as a 204 (`OAuthHandoffPoll.Unclear`). A flow parked as failed stops at once. Every poll is logged at INFO. If no browser accepts the URL (`openUrlInBrowser` returns false; desktop falls back to `xdg-open`/`open`), the screen shows the address (`auth.browser_signin.no_browser`) and keeps polling. There is no `handoff/begin` route, and none is planned |
 | Android: native Google token exchange | `POST /v1/auth/native/google` | CIRISServer 0.7.5 `src/auth/oauth.rs:3819` (handler `:3407`, then `native_login` `:2589`) | **live** — `googleAuth` (`CIRISApiClient.kt:9339`), and `AuthManager.android.kt:226`; a refusal's id is not read (§2.2 `provider-refusal-reason-dropped`) |
 | iOS: native Apple token exchange | `POST /v1/auth/native/apple` | CIRISServer 0.7.5 `src/auth/oauth.rs:3820` (handler `:3414`, then `native_login`) | **live** — `appleAuth` (`CIRISApiClient.kt:9413`, the post at `:9437`), and `AuthManager.ios.kt:138`; a refusal is thrown as its status alone, its id unread (§2.2 `provider-refusal-reason-dropped`) |
@@ -797,8 +776,9 @@ Spec complete and flow written (`testing/flows/drafts/csd-081-login.yaml`, floor
 / `btn_login_submit` are exactly the tags CIRISAgent's five-platform gate sends
 to this screen, and `session_fixture` cannot establish a session without them.
 `input_username` and `input_password` declare their sinks at
-`LoginScreen.kt:745`, so both are drivable by construction, and `btn_login_back`
-takes a `/click`.
+`LoginScreen.kt:745`, so both are drivable by construction. `btn_login_back` is
+registered with `testable` alone (`LoginScreen.kt:883`), so `/click` cannot press
+it; a flow that needs Back owes it `testableClickable`.
 
 **The redirect contract (CIRISServer#672).** A `commonTest` pins
 `oauthBrowserLoginUrl`: its query carries either no `redirect_uri`, or one that
@@ -843,8 +823,8 @@ only part a run presses, on every run that signs in; no run drives a state of
   standard's owner (CIRISConstitution) decides.
 * Should Login offer product updates at all, and where would the choice go
   (`marketing-checkbox-unsent`)? The owner (CIRISClient) decides.
-* The browser door's refusals: closed by 0.7.7 (CIRISServer#1062, §3). On an
-  older node the app still says the browser never arrived.
+* The browser door's refusals park nothing for the app's nonce (§3), so the
+  app says the browser never arrived: asked of CIRISServer.
 * Should Login offer Create at all? The catch-up it opens (CSD-086) upgrades
   the owner on the owner's session, which Login by definition does not hold,
   and the catch-up that follows a sign-in (CSD-086, entry 2) offers the same

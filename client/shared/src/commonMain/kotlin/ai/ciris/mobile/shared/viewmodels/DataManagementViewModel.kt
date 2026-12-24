@@ -4,8 +4,6 @@ import ai.ciris.mobile.shared.platform.answerForLog
 import ai.ciris.mobile.shared.models.federation.FederationConsentScopes
 
 import ai.ciris.mobile.shared.api.AccordSettingsData
-import ai.ciris.mobile.shared.api.AdapterLoadResult
-import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.CaptureSetting
 import ai.ciris.mobile.shared.api.CaptureWrite
@@ -17,17 +15,12 @@ import ai.ciris.mobile.shared.api.ResetAccountResult
 import ai.ciris.mobile.shared.api.WipeSigningKeyResult
 import ai.ciris.mobile.shared.auth.WipedNode
 import ai.ciris.mobile.shared.auth.forgetWipedNode
-import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.platform.AppRestarter
 import ai.ciris.mobile.shared.platform.EnvFileUpdater
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.SecureStorage
-import ai.ciris.mobile.shared.ui.screens.ReadFailure
-import ai.ciris.mobile.shared.ui.screens.servedEverywhere
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,7 +49,7 @@ fun accordOfferOf(
 ): AccordOffer = when {
     settings != null -> AccordOffer.Loaded
     failure is ai.ciris.mobile.shared.ui.screens.ReadFailure.NotOnThisNode -> AccordOffer.EnableAdapter
-    failure != null -> AccordOffer.Failure(failure)
+    failure is ai.ciris.mobile.shared.ui.screens.ReadFailure.Failed -> AccordOffer.Failure(failure)
     else -> AccordOffer.Unread
 }
 
@@ -127,23 +120,7 @@ class DataManagementViewModel(
     callDeleteLensTraces: (suspend (String?) -> LensDeletionResult)? = null,
     /** `PUT /v1/my-data/accord-settings`. The client's by default. */
     writeAccordSettings: (suspend (Boolean?, String?, NodeEdition) -> ai.ciris.mobile.shared.api.AccordSettingsUpdateResult)? = null,
-    /** `GET /v1/federation/peers?canonical_only=true`. The client's by default. */
-    readCanonicalPeers: (suspend () -> List<LocalPeerState>)? = null,
-    /** `POST /v1/system/adapters/ciris_accord_metrics`: load the adapter with consent given. The client's by default. */
-    loadAccordAdapter: (suspend () -> AdapterLoadResult)? = null,
 ) : ViewModel() {
-
-    private val canonicalPeersReader: suspend () -> List<LocalPeerState> =
-        readCanonicalPeers ?: { apiClient.listFederationPeers(canonicalOnly = true).peers }
-    private val accordAdapterLoader: suspend () -> AdapterLoadResult =
-        loadAccordAdapter ?: {
-            // Load adapter with consent_given=true and persist=true
-            apiClient.loadAdapterWithConfig(
-                adapterType = "ciris_accord_metrics",
-                config = mapOf("consent_given" to true, "trace_level" to "detailed"),
-                persist = true,
-            )
-        }
 
     private val lensTracesDeleter: suspend (String?) -> LensDeletionResult =
         callDeleteLensTraces ?: { r -> apiClient.deleteLensTraces(r) }
@@ -200,20 +177,8 @@ class DataManagementViewModel(
 
     // ========== State Flows ==========
 
-    /** The page's read is out. Before the first one is asked the page is idle, and that is not loading ([wasAsked]). */
-    private val _isLoading = MutableStateFlow(false)
+    private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
-
-    /** Whether the page was ever read. Until then there is nothing to draw, and nothing to say is missing. */
-    private val _wasAsked = MutableStateFlow(false)
-    val wasAsked: StateFlow<Boolean> = _wasAsked.asStateFlow()
-
-    /** Why the page's own read (the lens identifier) gave nothing. Only a read writes it: an act that failed says so on its own line. */
-    private val _pageFailure = MutableStateFlow<ReadFailure?>(null)
-    val pageFailure: StateFlow<ReadFailure?> = _pageFailure.asStateFlow()
-
-    /** The page's read. A new one ends the one before it, so that an answer to an earlier press or visit can't land in this one. */
-    private var readJob: Job? = null
 
     private val _lensIdentifier = MutableStateFlow<LensIdentifierData?>(null)
     val lensIdentifier: StateFlow<LensIdentifierData?> = _lensIdentifier.asStateFlow()
@@ -227,11 +192,7 @@ class DataManagementViewModel(
     private val _capture = MutableStateFlow(CaptureSetting.NOT_KNOWN)
     val capture: StateFlow<CaptureSetting> = _capture.asStateFlow()
 
-    /**
-     * How the last change of the capture setting ended, whichever way it was made: the device's switch, the AI
-     * assistant's on edition 1, or Enable. A no and no answer are two different lines, on the sharing card, and neither
-     * is the page's read error. Null until one is made, and after one the AI assistant took: the read then shows it.
-     */
+    /** How the last change of the switch ended, kept and drawn; null until one is made. */
     private val _captureWrite = MutableStateFlow<CaptureWrite?>(null)
     val captureWrite: StateFlow<CaptureWrite?> = _captureWrite.asStateFlow()
 
@@ -262,21 +223,13 @@ class DataManagementViewModel(
     val accordFailure: StateFlow<ai.ciris.mobile.shared.ui.screens.ReadFailure?> = _accordFailure.asStateFlow()
 
     // The canonical CIRIS community peer — the directed counterparty of the
-    // traces-consent object. None until the lens federates as a peer
+    // traces-consent object. Null until the lens federates as a peer
     // (lenscore 1.0); the card renders a graceful "federation pending" state.
-    private val _communityPeer = MutableStateFlow<CommunityPeerRead>(CommunityPeerRead.NotAsked)
-    val communityPeer: StateFlow<CommunityPeerRead> = _communityPeer.asStateFlow()
+    private val _communityPeer = MutableStateFlow<ai.ciris.mobile.shared.models.federation.LocalPeerState?>(null)
+    val communityPeer: StateFlow<ai.ciris.mobile.shared.models.federation.LocalPeerState?> = _communityPeer.asStateFlow()
 
-    /** What a refused Start over or Erase everything answered ([actRefusal]). Never a read's failure ([pageFailure]). */
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
-
-    /**
-     * A Start over or an Erase everything that the device did, after which this app could not go on by itself. Which of
-     * the two, so that the page can say what to do now. Kept through a refresh: only opening the app again ends it.
-     */
-    private val _stoppedAfter = MutableStateFlow<UnknownActKind?>(null)
-    val stoppedAfter: StateFlow<UnknownActKind?> = _stoppedAfter.asStateFlow()
 
     // Deletion state
     private val _isDeletingLensTraces = MutableStateFlow(false)
@@ -344,38 +297,17 @@ class DataManagementViewModel(
     }
 
     /**
-     * The page opened. A visit starts with what the last one said gone, and asks anew. Kept: a reset or a wipe that nobody
-     * answered, because it locks both until a read shows that it didn't happen. An act that is still out is left alone.
-     */
-    fun enter() {
-        _captureWrite.value = null
-        _lensDeletionResult.value = null
-        erasure.clearTraceErasure()
-        erasure.clearReceiptCheck()
-        refresh()
-    }
-
-    /**
      * Load lens identifier and accord settings.
      */
     fun refresh() {
         val method = "refresh"
         logInfo(method, "Refreshing data management info")
 
-        readJob?.cancel()
-        _wasAsked.value = true
-        _isLoading.value = true
-        _pageFailure.value = null
-        _errorMessage.value = null
-        _actRefusal.value = null
-        // Nothing of the last answer is held while this one is out.
-        _lensIdentifier.value = null
-        _accordSettings.value = null
-        _accordFailure.value = null
-        _capture.value = CaptureSetting.NOT_KNOWN
-        _communityPeer.value = CommunityPeerRead.NotAsked
+        viewModelScope.launch {
+            _isLoading.value = true
+            _errorMessage.value = null
+            _actRefusal.value = null
 
-        readJob = viewModelScope.launch {
             try {
                 // Load lens identifier (shows agent hash and trace count)
                 val lensData = lensIdentifierReader()
@@ -392,13 +324,11 @@ class DataManagementViewModel(
                     logInfo(method, "Accord settings loaded: " +
                             "level=${accordData.traceLevel}, eventsSent=${accordData.eventsSent}, " +
                             "agentIdHash=${accordData.agentIdHash.take(8)}...")
-                } catch (e: CancellationException) {
-                    throw e
                 } catch (e: Exception) {
                     // The accord adapter may not be loaded (the "Enable" button), or
                     // this host may not serve the route at all. Both are kept, typed.
                     _accordSettings.value = null
-                    _accordFailure.value = ReadFailure.of(e)
+                    _accordFailure.value = ai.ciris.mobile.shared.ui.screens.ReadFailure.of(e)
                     logWarn(method, "Accord settings not available (adapter not loaded?): ${e.message}")
                     logWarn(method, "Exception type: ${e::class.simpleName}, full: $e")
                 }
@@ -425,25 +355,19 @@ class DataManagementViewModel(
                 logInfo(method, "Capture setting: ${_capture.value} edition=$ed")
 
                 // Organic surface: the canonical CIRIS community peer (the directed
-                // counterparty for the traces-consent object). None named is an answer
-                // ("pending"); a read that failed is not that answer, and says so.
-                if (readsCommunityPeer(ed)) {
-                    _communityPeer.value = try {
-                        CommunityPeerRead.Answered(canonicalPeersReader().firstOrNull { it.canonical })
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        logDebug(method, "Canonical community peer could not be read: ${e.message}")
-                        CommunityPeerRead.Failed
-                    }
+                // counterparty for the traces-consent object). Best-effort — empty
+                // until the lens federates as a peer (lenscore 1.0).
+                try {
+                    val peers = apiClient.listFederationPeers(canonicalOnly = true)
+                    _communityPeer.value = peers.peers.firstOrNull { it.canonical }
+                } catch (e: Exception) {
+                    _communityPeer.value = null
+                    logDebug(method, "Canonical community peer not available yet: ${e.message}")
                 }
 
-            } catch (e: CancellationException) {
-                throw e
             } catch (e: Exception) {
                 logError(method, "Failed to load data: ${e.message}")
-                // Every device answers this read, so a 404 is a failure and not "it isn't here".
-                _pageFailure.value = ReadFailure.of(e).servedEverywhere()
+                _errorMessage.value = "Failed to load data management info: ${e.message}"
                 // The lens read failed BEFORE the accord route was asked, so
                 // this card has no accord answer at all. Recorded as a failed
                 // read for the card — never left null, which drew "Enable"
@@ -451,12 +375,12 @@ class DataManagementViewModel(
                 // on a 404 here: that 404 is the lens route's, not the
                 // affirmative adapter-not-loaded answer Enable requires.
                 _accordSettings.value = null
-                _accordFailure.value = ReadFailure.Failed(
+                _accordFailure.value = ai.ciris.mobile.shared.ui.screens.ReadFailure.Failed(
                     e.message ?: e::class.simpleName,
                 )
+            } finally {
+                _isLoading.value = false
             }
-            // Not in a `finally`: a read that was ended by a newer one must not say that the newer one is done.
-            _isLoading.value = false
         }
     }
 
@@ -488,17 +412,15 @@ class DataManagementViewModel(
                     logWarn(method, "lens-traces deletion got no answer: not known whether it was filed")
                     refresh()
                 } else {
-                    // Said once, on the sharing card, with the answer's own reason (the result carries it).
-                    logError(method, "Deletion request refused: ${result.message}")
+                    logError(method, "Deletion request failed: ${result.message}")
+                    _errorMessage.value = result.message
                 }
 
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Nothing readable came back: the request may have been filed.
                 logError(method, "Failed to request deletion: ${e::class.simpleName}")
-                _lensDeletionResult.value = LensDeletionResult(false, null, "error", "No answer", false, false, noAnswer = true)
-                refresh()
+                _errorMessage.value = "Failed to request trace deletion: ${e.message}"
             } finally {
                 _isDeletingLensTraces.value = false
             }
@@ -523,7 +445,6 @@ class DataManagementViewModel(
         viewModelScope.launch {
             _isResetting.value = true
             _errorMessage.value = null
-            _stoppedAfter.value = null
             _actRefusal.value = null
             _unknownAct.value = null
 
@@ -616,7 +537,7 @@ class DataManagementViewModel(
                 throw e
             } catch (e: Exception) {
                 logError(method, "Failed to reset after the answer: ${e::class.simpleName}")
-                _stoppedAfter.value = UnknownActKind.RESET_ACCOUNT
+                _errorMessage.value = "Starting over stopped after the answer: ${e.message}"
                 _isResetting.value = false
             }
         }
@@ -722,7 +643,6 @@ class DataManagementViewModel(
         viewModelScope.launch {
             _isWipingSigningKey.value = true
             _errorMessage.value = null
-            _stoppedAfter.value = null
             _actRefusal.value = null
             _unknownAct.value = null
 
@@ -798,7 +718,7 @@ class DataManagementViewModel(
                 throw e
             } catch (e: Exception) {
                 logError(method, "Failed to wipe signing key after the answer: ${e::class.simpleName}")
-                _stoppedAfter.value = UnknownActKind.WIPE_KEY
+                _errorMessage.value = "The erase stopped after the answer: ${e.message}"
                 _isWipingSigningKey.value = false
             }
         }
@@ -842,7 +762,7 @@ class DataManagementViewModel(
                         }
                         else -> {
                             logError(method, "Failed to update consent: ${result.message}")
-                            _captureWrite.value = endedWithout(result.refusal, result.noAnswer)
+                            _errorMessage.value = result.message
                         }
                     }
                 }
@@ -863,16 +783,11 @@ class DataManagementViewModel(
             } catch (e: Exception) {
                 logError(method, "Failed to update capture: ${e::class.simpleName}")
                 _captureWrite.value = CaptureWrite.NoAnswer
-                refresh()
             } finally {
                 _captureWriting.value = false
             }
         }
     }
-
-    /** A change of the setting that the AI assistant did not take: its no, or nothing readable. */
-    private fun endedWithout(refusal: AnsweredError?, noAnswer: Boolean): CaptureWrite =
-        if (noAnswer || refusal == null) CaptureWrite.NoAnswer else CaptureWrite.Refused(refusal.status, refusal.refusal.reasonId)
 
     // Loading adapter state
     private val _isLoadingAdapter = MutableStateFlow(false)
@@ -888,10 +803,19 @@ class DataManagementViewModel(
 
         viewModelScope.launch {
             _isLoadingAdapter.value = true
-            _captureWrite.value = null
+            _errorMessage.value = null
 
             try {
-                val result = accordAdapterLoader()
+                // Load adapter with consent_given=true and persist=true
+                val config = mapOf(
+                    "consent_given" to true,
+                    "trace_level" to "detailed"
+                )
+                val result = apiClient.loadAdapterWithConfig(
+                    adapterType = "ciris_accord_metrics",
+                    config = config,
+                    persist = true
+                )
 
                 if (result.success) {
                     logInfo(method, "Accord metrics adapter loaded: ${result.adapterId}")
@@ -917,17 +841,11 @@ class DataManagementViewModel(
                     refresh()
                 } else {
                     logError(method, "Failed to load adapter: ${result.message}")
-                    val ended = endedWithout(result.refusal, result.noAnswer)
-                    _captureWrite.value = ended
-                    // It may have been loaded: read what is so.
-                    if (ended == CaptureWrite.NoAnswer) refresh()
+                    _errorMessage.value = result.message ?: "Failed to load accord metrics adapter"
                 }
-            } catch (e: CancellationException) {
-                throw e
             } catch (e: Exception) {
                 logError(method, "Failed to load adapter: ${e.message}")
-                _captureWrite.value = CaptureWrite.NoAnswer
-                refresh()
+                _errorMessage.value = "Failed to enable accord metrics: ${e.message}"
             } finally {
                 _isLoadingAdapter.value = false
             }
@@ -952,18 +870,6 @@ class DataManagementViewModel(
         _wipeSigningKeySuccess.value = false
     }
 }
-
-/** The read of the canonical community peer. That the device names none is its answer; that the read failed is not. */
-sealed interface CommunityPeerRead {
-    data object NotAsked : CommunityPeerRead
-
-    /** [peer] null: the device answered, and names no canonical peer. */
-    data class Answered(val peer: LocalPeerState?) : CommunityPeerRead
-    data object Failed : CommunityPeerRead
-}
-
-/** Nothing that a server of edition 2 serves names a canonical peer for this person's traces, so none is read there (CSD-039 §6 O2). */
-internal fun readsCommunityPeer(edition: NodeEdition): Boolean = edition != NodeEdition.EDITION_2
 
 /** What a reset or wipe that answered is said to have left (CSD-039). */
 enum class ActOutcomeState {

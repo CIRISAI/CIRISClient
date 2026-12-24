@@ -103,42 +103,39 @@ fields:
     use: display-only
     type: float
     example: 0.0184
-    renders: "Cost Last Hour $ 0.02 · CO2 Last Hour 0.004 kg · Energy Last Hour 0.0120 kWh (the labels mobile.telemetry_cost_hour, mobile.telemetry_co2_hour, mobile.telemetry_energy_hour; the units mobile.unit_dollars, mobile.unit_kg, mobile.unit_kwh) — AGENT-ONLY (§3)"
+    renders: "Cost Last Hour $0.018 · CO2 Last Hour 4.1 g · Energy Last Hour 0.012 kWh (the labels mobile.telemetry_cost_hour, mobile.telemetry_co2_hour, mobile.telemetry_energy_hour; the units are written in code today, gap words-built-in-code) — AGENT-ONLY (§3)"
     tag: system_environmental
   - ceg: x_private:channels
     use: display-only
     type: "list[string]"
     example: ["discord:general"]
     renders: "Where it is listening — `GET /v1/agent/channels`. AGENT-ONLY (§3)."
-    tag: "row_system_channel.${channel.channelId}"
+    tag: system_channels
 ```
 
 ```yaml csd:states
 populated: {tag: node_state_headline, renders: "the node's reading. From a 0.5 node, 0.5's composed surface: the headline band and its wire token, then the trace plane, the ingest plane and whatever else the answer carried. From an edition-2 node, one card per block the node sent (proposed:card_system_plane). That is not built: the code draws an edition-2 answer as an empty 0.5 reading (section 2.2, planes-drawn-as-composed)"}
 empty:     {renders: "the node's reading has no empty state: every answer carries its blocks, and a block the node could not read says so by name. Without an AI assistant the agent half is not drawn and the screen says why (system_agent_half_absent); that says what this install is, it is not an empty answer"}
-loading:   {tag: node_state_loading, renders: "'Still asking' (operator_ui.reading_title, operator_ui.reading_body) while the read the opening or a press of Refresh asked is out. A timed read keeps the last answer drawn (section 2.2, poll-keeps-answer)"}
-error:     {tag: state_system_node_state__error, renders: "a read that failed, with the words that fit: no answer or a timeout ('Not reached', operator_ui.unreachable_title), an answer that is not the reading, a 5xx or a bare 404 (mobile.state_read_failed, and the sentence for a cause the node named by id), or a body that does not decode ('Answer not understood', operator_ui.malformed_title). No status and no English of the node's"}
-refused:   {tag: node_state_refused, renders: "the node's no, a 401 or a 403 from its operator gate: 'Read refused' (operator_ui.refused_title), and the sentence that fits what this device sent (section 2.1, reading the blocks)"}
+loading:   {tag: node_state_loading, renders: "'Still asking' (operator_ui.reading_title, operator_ui.reading_body) while the read is out. Drawn today only before the first answer the view model ever held: a timed read and a press of Refresh keep the last answer drawn (section 2.2)"}
+error:     {tag: node_state_unreachable, renders: "a read that failed: no answer, a timeout or a 5xx ('Not reached', operator_ui.unreachable_title), a body that does not decode (node_state_malformed, 'Answer not understood'), or a bare 404 (node_state_not_offered, 'No operator surface'). Three cards for one state, merged in section 2.1"}
+refused:   {tag: node_state_refused, renders: "the node's no, a 401 or a 403 from its operator gate: 'Read refused' (operator_ui.refused_title, operator_ui.refused_body), with the status and the node's own English under it. The sentence that fits what this device sent is not built (section 2.2)"}
 idle:      {tag: "proposed:state_system_node_state__idle", renders: "before the screen's first ask. The reads are asked as the screen opens, so nothing rests here"}
 ```
 
 **One state per question, and the node's own words.** `NodeStateReadout` is a
-sealed hierarchy (`Loading`, `Present`, `Refused`, `Failed`, `Unreachable`,
-`Malformed`), so "the node is unwell" (a band), "the node could not read
-itself" (0.5's `unknown` signals, v62's named `unreadable`), "you may not ask"
-(refused) and "it did not answer" (error) are never drawn alike. Section 2.1
-models it as one block with one state per outcome: the last three are all a read
-that failed, one state whose words say which. What v62 changed is
+sealed hierarchy (`Loading`, `Present`, `Refused`, `NotOffered`, `Unreachable`,
+`Malformed`), each drawn with its own tag, so "the node is unwell" (a band),
+"the node could not read itself" (0.5's `unknown` signals, v62's named
+`unreadable`), "you may not ask" (refused) and "no answer" (error) are never
+drawn alike. Section 2.1 models it as one block with one state per outcome, and
+the three cards a failed read can draw are one state there. What v62 changed is
 the answer itself: an edition-2 node sends six blocks and none of 0.5's
 readings, and the client does not read them yet (section 2.2).
 
-Every tag this card named before CSD/5 is drawn by `SystemScreen.kt` today, but
-`system_channels`, which every channel row shared (each row now has its own,
-`row_system_channel`), and the three cards a failed read of the node's state
-used to have (`node_state_unreachable`, `node_state_malformed`,
-`node_state_not_offered`), now one, `state_system_node_state__error`. The
-section 2.1 view accounts for every tag
-the file draws (`check_csd5.py --tags CSD-025` prints old → derived).
+Every tag this card named before CSD/5 is drawn by `SystemScreen.kt` today,
+`node_state_loading`, `node_state_not_offered` and `node_state_unreachable`
+included. The section 2.1 view accounts for every tag the file draws
+(`check_csd5.py --tags CSD-025` prints old → derived).
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
@@ -156,10 +153,10 @@ this section was observed on a node.
 **The screen reads `mode`.** `SystemViewModel.loadSystemData` stops after the
 health when no AI assistant is attached (`agentAttached`, which the screen's arm
 in `CIRISApp.kt` sets from the probed `ClientMode`), and the screen then draws
-`system_agent_half_absent` where the agent half would be. Until the mode is known
-it draws neither. A mode that changes while the screen is open resets the agent
-half and asks again (`LaunchedEffect(clientMode)`); the model takes the mode as
-settled when the screen opens (CSD5 §1).
+`system_agent_half_absent` where the agent half would be. A mode that changes
+while the screen is open resets the agent half and asks again
+(`LaunchedEffect(clientMode)`); the model takes the mode as settled when the
+screen opens (CSD5 §1).
 
 **Which answer a node sends is its edition's.** An edition-2 node (v62,
 CIRISServer v0.7.5) answers the state read with six blocks, `node`, `owner`,
@@ -286,7 +283,9 @@ instances:
       populated: state_drawn
     was:
       loading: node_state_loading
+      error: [node_state_unreachable, node_state_malformed, node_state_not_offered]
       refused: node_state_refused
+    was_why: 'a read that failed is one state whatever failed: no answer, a timeout or a 5xx (node_state_unreachable), a body that does not decode (node_state_malformed), and a bare 404 (node_state_not_offered), which no node this client serves sends, since every one mounts the route. The code draws a card of its own for each, and the words of two of them are wrong (section 2.2)'
   # Edition 2: one card per block the node sent, with its facts, or the reason it could not read that block. Not built.
   - {id: plane, primitive: CardShell, of: node_state, per: block, present: planes}
   - {id: plane_facts, primitive: FieldRow, of: node_state, per: block, present: "planes and not node_state.unreadable"}
@@ -368,7 +367,7 @@ instances:
     was:
       error: system_channels_error
       not_on_this_node: system_channels_not_on_this_node
-  - {id: channel, primitive: ItemRow, of: channels, per: channel, present: channels_listed, was: "row_system_channel.${channel.channelId}"}
+  - {id: channel, primitive: ItemRow, of: channels, per: channel, present: channels_listed, was: system_channels}
 ```
 
 ```yaml csd:acts
@@ -385,8 +384,8 @@ acts:
   - {id: poll_agent, present: "mode = agent and health in [ok, failed] and telemetry in [ok, failed] and channels in [ok, failed]", effect: [{ask: health}, {ask: telemetry}, {ask: channels}]}
   # The top bar's refresh: every read again. Disabled while the health or the AI assistant's reads are out, and it says
   # why. Two acts stand for one button because the gate has no ask guarded by the mode (as CSD-039 has it).
-  - {id: refresh, present: "mode = agent", slots: [reason], enabled: "not data_out", reason: mobile.state_loading, effect: [{ask: node_state}, {ask: health}, {ask: telemetry}, {ask: channels}]}
-  - {id: refresh_node, present: "mode = node", slots: [reason], enabled: "health != pending", reason: mobile.state_loading, effect: [{ask: node_state}, {ask: health}], was: {root: btn_system_refresh, reason: btn_system_refresh__reason}}
+  - {id: refresh, present: "mode = agent", enabled: "not data_out", reason: mobile.state_loading, effect: [{ask: node_state}, {ask: health}, {ask: telemetry}, {ask: channels}]}
+  - {id: refresh_node, present: "mode = node", enabled: "health != pending", reason: mobile.state_loading, effect: [{ask: node_state}, {ask: health}]}
   # The processor card's way to Runtime (CSD-024), the one runtime control. This screen has none.
   - {id: open_runtime, present: agent_read, effect: [{leave: true}]}
 ```
@@ -416,36 +415,27 @@ follows the same rule as the node's. By then the client's session gate
 for a new session where the node refused it, and sent the read once more; a
 401 for a session the node still holds live, which the gate lets stand, has no
 sentence in the bundle. Its 429 carries `error: rate_limit_exceeded` and a
-`Retry-After` and draws `mobile.state_too_many_requests`; the client's own
-pacing holds the next timed read until the pause is over, for up to a minute
-(`AgentRateGovernor.kt`, `UNCLASSIFIED_MAX_WAIT_MS`). A 5xx, the node's 502
+`Retry-After`, and the client's own pacing holds the next timed read until the
+pause is over, for up to a minute (`AgentRateGovernor.kt`,
+`UNCLASSIFIED_MAX_WAIT_MS`); it has no sentence either. A 5xx, the node's 502
 and a timeout are `error`, never a refusal.
-
-*The verdict is the health read's and nobody else's.* `ok` is a well node's word
-(`src/degradation.rs`) and is drawn as "Healthy", `degraded` as "Degraded"; a
-word this app does not know is drawn as it was sent. A health read that is out
-or failed draws its own state and no verdict: none is made from the AI
-assistant's service counts.
 
 *The agent half hangs on the overview.* While the overview is out, has failed
 or was refused, nothing of the agent half is drawn but its block: not the
 figures, not the processor and not the channels, which the code draws only
 beside an overview it read. The channel list is never empty when it is read,
 because the agent always lists its own API channels, so the block has no empty
-state. A bare 404 on them, from an AI assistant that has just answered, says
-that it does not list its channels (`mobile.system_channels_not_listed`), not
-that there is none. A figure the AI assistant sent is drawn as it sent it, and
-one it did not send is an em dash; the agent sends 0 for what it could not
-measure, so a 0 here cannot be told from a figure not measured (an ask of
-CIRISAgent, §6).
+state. A figure the AI assistant sent is drawn as it sent it; the agent sends 0
+for what it could not measure, so a 0 here cannot be told from a figure not
+measured (an ask of CIRISAgent, §6).
 
 *Timed reads keep their answer.* Each timed read is modelled as an `ask`, and
 the model's `ask` drops the answer first, so as modelled each block is loading
 on every cycle. The code keeps the last answer drawn while a timed read is out,
 which is right for a timed read and which the model cannot say yet (gap
-`poll-keeps-answer`). A press of Refresh is the person asking, and so is
-opening the screen: every block is loading until its own answer lands, and what
-was asked before is cancelled.
+`poll-keeps-answer`). A press of Refresh is the person asking, and there the
+code is behind the card: it keeps the last answer drawn too (gap
+`refresh-keeps-answer`).
 
 **The back arrow is a draft.** The fence below is not checked by the gate,
 which reads only the `id:` it names.
@@ -492,38 +482,125 @@ fails when an entry's pattern stops holding, so closing a gap means deleting its
 entry in the same commit.
 
 ```yaml csd:code_gaps
+- id: states-not-said
+  card: 'each of the four blocks says its state on its root tag, whose value is the state: state_system_node_state, state_system_health, state_system_agent and state_system_channels'
+  code: 'the node''s reading draws one tag per outcome (node_state_loading, node_state_unreachable, node_state_refused, node_state_not_offered, node_state_malformed, node_state_headline); the health and its first-load spinner, which stands in for the health and the agent half together, draw no tag; the agent half and the channels tag only a failure (system_agent_error, system_channels_error and their not_on_this_node twins), so a flow cannot ask either block whether it is loading or read'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SystemScreen.kt
+  open_until: '(?s)\A(?=.*state_system_node_state)(?=.*state_system_health)(?=.*state_system_agent)(?=.*state_system_channels)'
 - id: planes-drawn-as-composed
   card: 'an edition-2 node answers the state read with six blocks (node, owner, mesh, rooms, disk, lifecycle), drawn one card per block (card_system_plane.<block>) with its facts or the reason the node could not read it; 0.5''s composed cards are drawn only for a 0.5 answer, told apart by the node''s edition'
   code: 'getNodeOperatorState decodes every 200 as 0.5''s NodeOperatorState (decodeFederationEnvelope, which ignores unknown keys, and every member has a default), so a v0.7.5 answer is drawn as a 0.5 reading with nothing in it: a band chip that says UNKNOWN, the client''s default and not the node''s word, "Read at" with no time, and trace plane and ingest cards that say the answer carried no such reading. The six blocks the node sent are drawn nowhere'
-  issue: 'CIRISClient#729'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SystemScreen.kt
   open_until: 'card_system_plane'
   blocked_on: 'CIRISClient: how the six blocks are drawn is open (section 6)'
+- id: node-refusal-one-sentence
+  card: 'the node''s no is the reading''s refused state, with the sentence that fits what this device sent: auth.not_signed_in when it sent no session, auth.session_expired when the node refused the one it sent, auth.not_the_owner for the 403'
+  code: 'NodeStateSection draws one card for every 401 and 403, "Read refused" (operator_ui.refused_title, operator_ui.refused_body), with "HTTP 401 — " and the node''s own English body under it (getNodeOperatorState keeps its first 300 characters), in every language'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SystemScreen.kt
+  open_while: 'body = localizedString\("operator_ui\.refused_body"\)'
+- id: not-offered-says-old-build
+  card: 'a bare 404 from the state read is a read that failed (error): every node this client serves mounts the route'
+  code: 'getNodeOperatorState answers a 404 with NotOffered, drawn as "No operator surface" (operator_ui.not_offered_title, operator_ui.not_offered_body), which tells the person the device runs a build from before this reading existed; a v0.7.5 node mounts the route on every listener'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'status == 404 -> ai\.ciris\.mobile\.shared\.models\.NodeStateReadout\.NotOffered'
+- id: error-says-no-answer
+  card: 'a 5xx from the state read is a read that failed (error) and an answer the node gave: the node''s 503 says it could not read its sessions'
+  code: 'every status but 2xx, 401, 403 and 404 is Unreachable, drawn as "Not reached" (operator_ui.unreachable_title, operator_ui.unreachable_body: "This device did not answer at all"), with "HTTP 503: " and the node''s body under it'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: '!response\.status\.isSuccess\(\) ->\s*ai\.ciris\.mobile\.shared\.models\.NodeStateReadout\.Unreachable\(\s*detail = "HTTP \$status'
+- id: refresh-keeps-answer
+  card: 'a press of Refresh asks every read again, and each block is loading until its answer lands (CSD/5 L3)'
+  code: 'refresh calls loadSystemData and loadNodeState, and neither sets the node''s reading back to Loading nor drops the health, the overview or the channels, so the last answers stay drawn until the new ones land, with nothing but a greyed Refresh to say a read is out'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SystemViewModel.kt
+  open_while: 'fun refresh\(\) \{\s*loadSystemData\(\)\s*loadNodeState\(\)\s*\}'
 - id: poll-keeps-answer
   card: 'the timed reads are `ask`s, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled each block is loading on every timed read'
-  code: 'startPolling asks the health and the AI assistant''s reads every REFRESH_INTERVAL_MS (5 s) and the node''s state every NODE_STATE_EVERY_N_POLLS-th time, and keeps the last answer drawn while a read is out; the answer replaces it, and Refresh stays enabled while a timed read is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005, CSD-016 and CSD-084 have it)'
-  issue: 'CIRISClient#735'
+  code: 'startPolling asks the health and the AI assistant''s reads every REFRESH_INTERVAL_MS (5 s) and the node''s state every NODE_STATE_EVERY_N_POLLS-th time, and keeps the last answer drawn while a read is out; the answer replaces it. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005, CSD-016 and CSD-084 have it)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SystemViewModel.kt
   open_while: 'pace\.pause\(REFRESH_INTERVAL_MS\)'
   blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
+- id: answer-outlives-visit
+  card: 'each time the screen opens it has asked nothing yet, and draws no reading, health or agent half until this visit''s reads answer (each read idle, then pending)'
+  code: 'the view model is the app''s (CIRISApp.kt, `viewModel { SystemViewModel(apiClient) }`), and leaving the screen only stops the poll, so the screen opening again draws the last visit''s reading, health and agent half as the answer until this visit''s reads land'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SystemViewModel.kt
+  open_while: 'pollingStarted = true\s*logInfo\(method, "Starting auto-refresh polling[^\n]*\n\s*// Fetch initial data\s*val firstData = loadSystemData\(\)'
+- id: health-failure-drawn-as-a-word
+  card: 'a health read that failed is the health block''s error state, and no verdict is drawn for it'
+  code: 'SystemOverviewCard draws "UNKNOWN", in English in every language, in the place of the verdict when it has none'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SystemScreen.kt
+  open_while: 'text = health\?\.uppercase\(\) \?: "UNKNOWN"'
+- id: health-verdict-invented
+  card: 'the health verdict is the node''s own (CC 3.4.3: the node speaking about itself), drawn only from a health read that answered'
+  code: 'when the health read fails, loadSystemData draws the overview''s own word in its place: getUnifiedTelemetry sets health to "healthy" when the AI assistant counts no degraded service and "degraded" otherwise, a verdict of this device''s, drawn as the node''s'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SystemViewModel.kt
+  open_while: 'health = healthResponse\?\.status \?: t\?\.health'
+- id: ok-drawn-as-unknown
+  card: 'the node''s verdict is drawn as the node sent it: ok in the colour and with the mark of a well node, degraded as a warning'
+  code: 'getHealthColor and getHealthIcon know only healthy, degraded and unhealthy, so the node''s ok, the verdict of every well v0.7.5 node, is drawn grey with a question mark, as a word the app does not know'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SystemScreen.kt
+  open_until: '"ok" ->'
+- id: overview-read-twice
+  card: 'the overview is one read per cycle, and every figure of the agent half comes from that one answer'
+  code: 'loadSystemData asks GET /v1/telemetry/overview twice per cycle (getUnifiedTelemetry, then getEnvironmentalMetrics), every 5 s; when the second fails its figures are drawn as 0 kg, 0 kWh, $0.00 and 0 tokens beside a first read that answered, and the two answers can disagree'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SystemViewModel.kt
+  open_while: 'apiClient\.getEnvironmentalMetrics\(\)'
+- id: missing-drawn-as-a-value
+  card: 'a figure or a state the AI assistant did not send is drawn as an em dash, never as 0 or as active (CSD/5 L4)'
+  code: 'getUnifiedTelemetry draws a missing cpu, memory or disk figure as 0, and getChannelsOrThrow draws a channel whose is_active is missing as active'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'val cpuPercent = data\.cpuPercent \?: 0\.0\s*val memoryMb = data\.memoryMb \?: 0\.0\s*val diskUsedMb = data\.diskUsedMb \?: 0\.0|isActive = channel\.isActive \?: true'
+- id: agent-refusals-drawn-as-failed
+  card: 'the AI assistant''s no is the block''s refused state, each with its own sentence: the owner''s stop (423, detail.kind stopped_by_owner) with notice.stop.text; a 401 with auth.not_signed_in or auth.session_expired; the rate limiter''s 429 (error: rate_limit_exceeded) with a sentence the bundle does not hold yet'
+  code: 'getUnifiedTelemetry and getChannelsOrThrow throw on every status but 2xx with the status alone in the message and never read the body, so each is drawn as a read that failed (system_agent_error, system_channels_error): "Couldn''t read this", with "API error: HTTP 423" (or 401, or 429) under it'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'getTelemetryOverviewV1TelemetryOverviewGet\(authHeader\(\)\)\s*logDebug\(method, "Response: status=\$\{response\.status\}"\)\s*if \(!response\.success\) \{\s*logError\(method, "API returned non-success status: \$\{response\.status\}"\)\s*throw RuntimeException|channels read failed: HTTP \$\{response\.status\}"\)\s*throw RuntimeException'
+- id: not-here-says-no-assistant
+  card: 'on an install with an AI assistant, a bare 404 says this AI assistant does not report it: mobile.telemetry_not_on_this_node for the overview, a sentence the bundle does not hold yet for the channels'
+  code: 'both draw mobile.state_not_on_this_node, "It belongs to an AI assistant, and this device runs without one", on a device whose AI assistant the screen has just asked: the agent half names it, and the channels take it as ReadFailureBlock''s default'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SystemScreen.kt
+  open_while: 'tagPrefix = "system_agent",\s*notOnThisNode = localizedString\("mobile\.state_not_on_this_node"\)|tagPrefix = "system_channels",\s*inline = true,\s*\)'
+- id: channel-rows-share-a-tag
+  card: 'each channel is its own row, row_system_channel.<channel> (CSD/5 L1)'
+  code: 'every ChannelCard is tagged system_channels, one tag for every row, so a flow cannot tell two channels apart'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SystemScreen.kt
+  open_while: 'ChannelCard\(channel = channel, modifier = Modifier\.testable\("system_channels"\)\)'
+- id: parts-untagged
+  card: 'the health''s verdict is chip_system_verdict and the AI assistant''s uptime stat_system_uptime; the resources are card_system_resources with stat_system_cpu, stat_system_memory and stat_system_disk; the last hour''s cost is stat_system_carbon, stat_system_energy, stat_system_cost, stat_system_tokens_24h and stat_system_tokens_hour; the cognitive state is chip_system_cognitive_state'
+  code: 'SystemOverviewCard, ResourceUsageCard, ResourceBar, ImpactCard and TokenMetric register no tag, and the processor card carries the cognitive state only as its own automation text, so a flow can read none of the figures'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SystemScreen.kt
+  open_until: '(?s)\A(?=.*chip_system_verdict)(?=.*stat_system_uptime)(?=.*card_system_resources)(?=.*stat_system_cpu)(?=.*stat_system_memory)(?=.*stat_system_disk)(?=.*stat_system_carbon)(?=.*stat_system_energy)(?=.*stat_system_cost)(?=.*stat_system_tokens_24h)(?=.*stat_system_tokens_hour)(?=.*chip_system_cognitive_state)'
+- id: refresh-reason
+  card: 'Refresh, disabled while a read is out, says why (mobile.state_loading)'
+  code: 'the refresh glyph is disabled while loadSystemData runs, with no words'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SystemScreen.kt
+  open_until: 'mobile\.state_loading'
 - id: services-grid-never-drawn
   card: 'the AI assistant''s services are summed up on this screen (section 2, health:liveness:{version}, proposed:system_services_health), from what the node''s health carries of them; whether this screen or Services (CSD-016) draws them is open (section 6)'
   code: 'getUnifiedTelemetry sets services to an empty map (the overview carries none), so systemData.services is always empty and ServicesHealthGrid is never drawn; the node''s health carries the AI assistant''s services summary (CIRISServer src/health.rs, folded_health) and getSystemHealth does not read it'
-  issue: 'CIRISClient#729'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'services = emptyMap\(\) // Not available from overview'
+- id: words-built-in-code
+  card: 'every word and unit the screen draws is in the person''s language, from the bundle'
+  code: 'the figures'' units are written in code ("$cpuPercent%", "$memoryMb MB", " GB", " kg", " kWh", and the cost in dollars), and the health verdict is the wire token upper-cased'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SystemScreen.kt
+  open_while: '"\$memoryMb MB"|\} kWh"'
+- id: uptime-built-in-code
+  card: 'the AI assistant''s uptime is drawn in the person''s language, from the bundle'
+  code: 'getUnifiedTelemetry writes the uptime as English hours and minutes ("3h 12m") before the screen sees it'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'uptime = "\$\{\(data\.uptimeSeconds / 3600\)\.toInt\(\)\}h '
 ```
 
 **Strings these need that the English bundle does not hold.** The words for
 the six blocks of an edition-2 reading and their facts, and a line for a block
 the node could not read (the node's own reason is English and is drawn as its
-detail). A sentence for a 401 on a session the node still holds live (the AI
-assistant did not accept this device's session). Strings that exist and fit:
-`auth.not_signed_in`, `auth.session_expired` and `auth.not_the_owner` for the
-node's no and the AI assistant's 401, `notice.stop.text` for the owner's stop,
-`mobile.state_too_many_requests` for the rate limiter's no,
-`mobile.system_channels_not_listed` for channels the AI assistant does not list,
-`mobile.unit_*` and `mobile.setup_privacy_unit_*` for the figures,
+detail). The rate limiter's sentence (the AI assistant is answering too many
+requests just now, and this is asked again shortly). A sentence for a 401 on a
+session the node still holds live (the AI assistant did not accept this
+device's session). A sentence for channels the AI assistant does not list. Units
+for the figures. Strings that exist and fit: `auth.not_signed_in`,
+`auth.session_expired` and `auth.not_the_owner` for the node's no and the
+AI assistant's 401, `notice.stop.text` for the owner's stop,
 `mobile.telemetry_not_on_this_node` for an overview the AI assistant does not
 serve, `mobile.state_read_failed` and `mobile.state_read_failed_body` for a
 failed read of the agent half, `mobile.state_loading` for Refresh's reason,
@@ -536,7 +613,7 @@ for an install without an AI assistant.
 |---|---|---|---|
 | the node's reading | `GET /v1/node/state` | CIRISServer | live, operator-gated (loopback or the owner's session). Edition 2 answers six blocks (`src/operator_surface.rs`, 0.6 rev 20, CIRISServer#912); 0.5 answered the composed surface (#356 / #369 / #370). The client draws only the 0.5 shape (§2.2) |
 | the node's health, and the AI assistant's cognitive state | `GET /v1/system/health` | CIRISServer | live, public: the node's own verdict (`ok` / `degraded`), with four members of a folded AI assistant's health copied in (`src/health.rs`, `folded_health`) |
-| uptime, resources, the last hour's tokens, cost, carbon and energy | `GET /v1/telemetry/overview` | CIRISAgent | live (`routes/telemetry.py:682`), passed on by the node; asked only with an AI assistant, once a cycle |
+| uptime, resources, the last hour's tokens, cost, carbon and energy | `GET /v1/telemetry/overview` | CIRISAgent | live (`routes/telemetry.py:682`), passed on by the node; asked only with an AI assistant, and twice a cycle today (§2.2) |
 | channels | `GET /v1/agent/channels` | CIRISAgent | live (`routes/agent.py:2280`), passed on by the node; asked only with an AI assistant |
 
 Not called here: the AI assistant's processor list, its resources read and its
@@ -553,7 +630,7 @@ Open More → This device → System on an install without an AI assistant, on a
 expect:
   state: populated
   visible: [node_state_headline, node_state_ingest, node_state_trace_plane, node_state_signals, system_agent_half_absent]
-  absent: [state_system_channels, system_environmental, btn_pause_runtime]
+  absent: [system_channels, system_environmental, btn_pause_runtime]
 ```
 
 Open it on a v0.7.5 node (edition 2). Today the code draws the six blocks as an
@@ -566,14 +643,23 @@ expect:
   absent: [node_state_trace_plane, node_state_ingest]
 ```
 
-Point the app at something that answers the state read with a bare 404, or at a
-node that is down. Each is a read that failed (§2.1), and its words say which.
+Point the app at something that answers the state read with a bare 404. It is
+a read that failed (§2.1); the code draws its own card for it.
 
 ```yaml
 expect:
   state: error
-  visible: [state_system_node_state__error]
+  visible: [node_state_not_offered]
   absent: [node_state_headline]
+```
+
+Point it at a node that is down.
+
+```yaml
+expect:
+  state: error
+  visible: [node_state_unreachable]
+  absent: [node_state_not_offered, node_state_headline]
 ```
 
 Reach a node over the network with a session that is not its owner's, and open
@@ -668,7 +754,7 @@ default."
 
 ## 7. Review — runtime group
 
-Card checked against CIRISAgent v3.0.13 and CIRISServer v0.7.5, in source (§2.1). Tests: `client/shared/src/desktopTest/.../viewmodels/RuntimeGroupReviewTest.kt` and `.../ui/screens/SystemPageTest.kt`.
+Card checked against CIRISAgent v3.0.13 and CIRISServer v0.7.5, in source (§2.1). Tests: `client/shared/src/desktopTest/.../viewmodels/RuntimeGroupReviewTest.kt`.
 
 **One runtime control (System ↔ Runtime CSD-024).** This card has no
 pause/resume; Runtime is the one runtime control. The processor card is
@@ -687,17 +773,15 @@ read-only (`system_processor`, the cognitive state or "—") with
 - *No processor status from health.* Health never carries a `"paused"` status or
   a queue depth, so this card derives neither; Runtime owns processor state and
   queue depth.
-- *Channels:* a read that failed (the role check's 403 cannot be reached, §2.1)
-  is `system_channels_error` (`getChannelsOrThrow`), not an empty list; `row_system_channel` / `system_environmental` are real tags.
+- *Channels:* a read that failed (any status but 2xx; the role check's 403
+  cannot be reached, §2.1) is `system_channels_error` (`getChannelsOrThrow`),
+  not an empty list; `system_channels` / `system_environmental` are real tags.
 - *Every route goes to the node.* The app sends each route to the node's read
   API, the AI assistant's included (`NodeRoutes.baseFor`, CIRISServer#1041), and
   a v0.7.5 node answers the state read itself, so the old question of which host
   `getNodeOperatorState` asks is closed.
-- *A read of the node's state that failed* is one card, and says whether the node
-  did not answer, answered with something else, or was not understood (§2).
-- *No verdict and no figure nobody sent.* The verdict comes from the health read
-  alone, the overview is read once a cycle, and what it does not carry is "—"
-  (§2.1).
+- *The three tags* this card once said were not drawn (`node_state_loading`,
+  `node_state_not_offered`, `node_state_unreachable`) are drawn (§2).
 
 **Still open**
 - The services health grid never renders (§2.2, `services-grid-never-drawn`).

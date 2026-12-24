@@ -5,7 +5,6 @@ import ai.ciris.mobile.shared.models.federation.FederationIdentityAggregate
 import ai.ciris.mobile.shared.models.federation.FederationIdentityResponse
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.ui.theme.CIRISColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -251,7 +250,7 @@ internal fun FederationCapabilityChips(items: List<Pair<String, String>>) {
                             containerColor = CIRISColors.SignetTeal.copy(alpha = 0.15f),
                             labelColor = CIRISColors.AccentCyan,
                         ),
-                        modifier = Modifier.testableResting("chip_federation_id_$tag"),
+                        modifier = Modifier.testable("chip_federation_id_$tag"),
                     )
                 }
             }

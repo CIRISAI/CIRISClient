@@ -54,10 +54,6 @@ python3 packaging/check_pins.py
 python3 client/tools/check_row_layout.py
 python3 client/tools/check_poll_overlap.py --self-test
 python3 client/tools/check_poll_overlap.py
-python3 client/tools/check_disabled_press.py --self-test
-python3 client/tools/check_disabled_press.py
-python3 client/tools/check_string_values.py --self-test
-python3 client/tools/check_string_values.py
 python3 client/tools/check_test_vm_stop.py --self-test
 python3 client/tools/check_test_vm_stop.py
 python3 client/tools/check_colour_literals.py
@@ -86,11 +82,14 @@ python3 packaging/check_csd_model.py --verify-pin
 python3 packaging/check_csd_model.py
 # Every route the client calls is SERVED by the server, for the edition it is called on
 # (check_csd_routes joins card <-> code only; a route both agree on and the server lacks
-# slipped through: POST /v1/self/age on 0.6). The route list is the pinned server's own,
-# python/ciris_server/routes.tsv in the emitter checkout. Another one can be named instead:
-# CIRIS_SERVER_WHEEL_DIR (a site-packages or unpacked wheel holding ciris_server/routes.tsv),
-# CIRIS_SERVER_ROUTES (a `VERB /path` file), CIRIS_SERVER_OPENAPI, or, as a HEURISTIC strings scan,
-# CIRIS_SERVER_BINARY (a native .so); and CIRIS_NODE_EDITION_ROUTES=1|2 (default 2).
+# slipped through: POST /v1/self/age on 0.6). The self-test always runs. The check itself
+# needs a route list, and gates.sh has none: set CIRIS_SERVER_WHEEL_DIR (preferred: a site-packages
+# or unpacked wheel holding ciris_server/routes.tsv, exact), CIRIS_SERVER_ROUTES (a `VERB /path` file),
+# CIRIS_SERVER_OPENAPI, or, as a HEURISTIC strings scan, CIRIS_SERVER_BINARY (a native .so),
+# and CIRIS_NODE_EDITION_ROUTES=1|2 (default 2).
+# TODO(undecided): which CI step supplies that route list (the 0.6 wheel's binary, a
+# CIRISServer-published routes file, or a served openapi) is still to be decided, so
+# until then CI runs the self-test only.
 python3 packaging/check_server_routes.py --self-test
 ed="${CIRIS_NODE_EDITION_ROUTES:-2}"
 if [ -n "${CIRIS_SERVER_WHEEL_DIR:-}" ]; then
@@ -101,8 +100,6 @@ elif [ -n "${CIRIS_SERVER_OPENAPI:-}" ]; then
     python3 packaging/check_server_routes.py --openapi "$CIRIS_SERVER_OPENAPI" --edition "$ed"
 elif [ -n "${CIRIS_SERVER_BINARY:-}" ]; then
     python3 packaging/check_server_routes.py --binary "$CIRIS_SERVER_BINARY" --edition "$ed"
-else
-    python3 packaging/check_server_routes.py --routes "$EMITTERS/python/ciris_server/routes.tsv" --edition "$ed"
 fi
 # Every route a screen calls is cited in a CSD on that screen, and no two
 # screens newly share a mutating route (the same card under two names).

@@ -267,13 +267,13 @@ affiliation in its path.
 
 | What the page does | Route | On CIRISServer v0.7.5 |
 |---|---|---|
-| read the body and its members (`group`) | `GET /v1/communities/{community_id}` | Served, for a community room. Every room is `tier: community` (`src/communities.rs:281`), and founding with another tier is refused 400 `community.tier_unknown` (`:401`), so there is no affiliation to read: **0.6: pending (CIRISServer#752)**. Affiliations are not in 0.6.0 (the owner's ruling of 2026-12-02 on CIRISServer#919). The answer sends `joined_at: null` for every member (`:306`, CIRISServer#650), the role words `founder` and `member` and no `officer` (`role_of`, `:256`), and nothing of the charter (no `role_term`, no designated official, no `overseen_by`; CIRISServer#649). |
-| read the roles of the body, each with its chain, term and state (`roles`) | none | **0.6: pending (CIRISServer#663)**. `GET /v1/auth/device/grants` is a device's own grants, and v0.7.5 answers it 501 `auth.delegation_unavailable` (`src/compose.rs:1345`, `src/not_in_0_6.rs:25`). |
-| confer a role (`confer`) | none | **0.6: pending (CIRISServer#752)**. `POST /v1/auth/device/delegate` answers the same 501. |
-| accept a role offered to you (`accept`) | none | **0.6: pending (CIRISServer#752)**. |
-| end a role, or lay down your own (`end_role`) | none | **0.6: pending (CIRISServer#752)**. `POST /v1/auth/device/revoke` answers the same 501. |
-| remove a member (`remove`) | `DELETE /v1/communities/{community_id}/members/{key_id}` | Served, for a community room (CSD-103 sections 3 and 3.2, A3; `remove_member`, `src/communities.rs:549`). Naming the reader's own key is a resignation (`:562`), so the page offers Remove on other people's rows only. Short of the room's count the node has already signed and stored the reader's voice (in a private room it also carries it to the other members), and answers 409 `community.quorum_pending` with no envelope; the member stays on the roster (`src/rooms.rs:7658-7688`). That answer is the write's `held` kind, drawn as a removal that waits and never as a refusal, as the client already sorts it (`CIRISApiClient.kt`, `communityChangeOutcome`, which returns `CommunityChangeOutcome.Pending` for that reason id). That an affiliation with one deciding seat holds the act for an outside countersign, and says who may give it: **0.6: pending (CIRISServer#752, CIRISPersist#1143)**. |
-| the outside key's countersign | none | **0.6: pending (CIRISServer#752, CIRISPersist#1143)**. Not an act of this page (6.7, question 5). |
+| read the body and its members (`group`) | `GET /v1/communities/{community_id}` | Served, for a community room. Every room is `tier: community` (`src/communities.rs:281`), and founding with another tier is refused 400 `community.tier_unknown` (`:401`), so there is no affiliation to read: **0.6: pending (CIRISServer)**. The answer sends `joined_at: null` for every member (`:306`), the role words `founder` and `member` and no `officer` (`role_of`, `:256`), and nothing of the charter (no `role_term`, no designated official, no `overseen_by`). |
+| read the roles of the body, each with its chain, term and state (`roles`) | none | **0.6: pending (CIRISServer)**; section 3 cites CIRISServer#663. `GET /v1/auth/device/grants` is a device's own grants, and v0.7.5 answers it 501 `auth.delegation_unavailable` (`src/compose.rs:1345`, `src/not_in_0_6.rs:25`). |
+| confer a role (`confer`) | none | **0.6: pending (CIRISServer)**; section 3 cites CIRISServer#752. `POST /v1/auth/device/delegate` answers the same 501. |
+| accept a role offered to you (`accept`) | none | **0.6: pending (CIRISServer)**. |
+| end a role, or lay down your own (`end_role`) | none | **0.6: pending (CIRISServer)**; section 3 cites CIRISServer#752. `POST /v1/auth/device/revoke` answers the same 501. |
+| remove a member (`remove`) | `DELETE /v1/communities/{community_id}/members/{key_id}` | Served, for a community room (CSD-103 sections 3 and 3.2, A3; `remove_member`, `src/communities.rs:549`). Naming the reader's own key is a resignation (`:562`), so the page offers Remove on other people's rows only. Short of the room's count the node has already signed and stored the reader's voice (in a private room it also carries it to the other members), and answers 409 `community.quorum_pending` with no envelope; the member stays on the roster (`src/rooms.rs:7658-7688`). That answer is the write's `held` kind, drawn as a removal that waits and never as a refusal, as the client already sorts it (`CIRISApiClient.kt`, `communityChangeOutcome`, which returns `CommunityChangeOutcome.Pending` for that reason id). That an affiliation with one deciding seat holds the act for an outside countersign, and says who may give it: **0.6: pending (CIRISServer)**; section 3 cites CIRISPersist#1143. |
+| the outside key's countersign | none | **0.6: pending (CIRISServer)**. Not an act of this page (6.7, question 5). |
 
 ### 6.2 What the model says, and what that changes on this page
 
@@ -368,17 +368,16 @@ The cells below are cited from the pinned model, not retyped;
   but admitting a member. For a removal the table has that case
   (`leaf=removal & group=affiliations & seats=one`). For the conferral or
   withdrawal of a `license` seat, which the same section counts, the family
-  model's `count` cell for `trust:{job}:{version}` is a gap
-  (CIRISConstitution#286), so the model does not say it (6.7, question 4).
-  Ending has the same gap from the other side: the table's `withdraw` cell is
-  one signature by the author or the subject (`selfAct`, its source
-  `code-v61`), and CC 2.7.5 says of a duty a body placed that "the bound voice
-  that ends the relation alone is the body, never one of its members". So an
-  officer who was one of the voices of a conferral does not end it alone
-  (CIRISConstitution#287), and the draft's End by its conferrer is taken and
-  may then wait (`ending_held`, 6.3). The page states no number of seats or of
-  signatures; the node says what an act needs (`group.countersign`, and a
-  role's `held` and `ending_held` states).
+  model's `count` cell for `trust:{job}:{version}` is a gap, so the model does
+  not say it (6.7, question 4). Ending has the same gap from the other side:
+  the table's `withdraw` cell is one signature by the author or the subject
+  (`selfAct`, its source `code-v61`), and CC 2.7.5 says of a duty a body
+  placed that "the bound voice that ends the relation alone is the body,
+  never one of its members". So an officer who was one of the voices of a
+  conferral does not end it alone, and the draft's End by its conferrer is
+  taken and may then wait (`ending_held`, 6.3). The page states no number of
+  seats or of signatures; the node says what an act needs
+  (`group.countersign`, and a role's `held` and `ending_held` states).
 
 ### 6.3 Notes on the blocks
 
@@ -438,16 +437,13 @@ The cells below are cited from the pinned model, not retyped;
   not listed.
 * **`roles.mine`, `roles.by_me`.** The role is the reader's own, or the
   reader conferred it (alone, or as one of the seats whose count did). They
-  are the table's `subject` and `author`, the two who may end it. On a role
-  that a body's count conferred the row's author is null (CC 2.6.1.3), so
-  there `by_me` says only that the reader was one of the voices and is not
-  the withdraw cell's `author` (CIRISConstitution#287; 6.7, question 4). A
-  person does not confer a role on themselves: one conferrer's edge to
-  itself is a cycle, which the door refuses (section 3), and in a count "no
-  key admits itself" (CC 2.7.5). So the draft reads the two as never both
-  true, and the form is offered neither on the reader's own row nor for the
-  reader's own expired role. Whether a body's count may confer a role on one
-  of the officers who sign it is not settled (6.7, question 10).
+  are the table's `subject` and `author`, the two who may end it. A person
+  does not confer a role on themselves: one conferrer's edge to itself is a
+  cycle, which the door refuses (section 3), and in a count "no key admits
+  itself" (CC 2.7.5). So the draft reads the two as never both true, and the
+  form is offered neither on the reader's own row nor for the reader's own
+  expired role. Whether a body's count may confer a role on one of the
+  officers who sign it is not settled (6.7, question 10).
 * **A role's own lines.** `role_open` opens them, one role at a time. Accept
   and End are drawn only with them open, so what is accepted or ended (the
   scope set, the term, who conferred it, and what ending it severs) is on the
@@ -605,7 +601,7 @@ reads:
       - "roles.any or (roles.state = live and not roles.mine and not roles.by_me)"
       - "not (roles.mine and roles.by_me)"
 writes:
-  # No route (6.1): 0.6: pending (CIRISServer#752). The row is the model's reading, provisional (6.2).
+  # No route (6.1): 0.6: pending (CIRISServer). The row is the model's reading, provisional (6.2).
   # The scope set sent is the one `preset` and `scopes` say; the preset's name is not sent.
   confer:   {sends: [preset, scopes, until], row: {family: "trust:{job}:{version}", verb: authorize, scope: affiliations}, entered_at: affiliations, confirm: false, observed_by: roles}
   # The member's own yes to a role offered to them: their statement over the same row, provisional (6.2). No route (6.1).
@@ -917,8 +913,7 @@ what 6.2 marks provisional.
 1. **Which family a role edge names** (`self:delegates_to`, or
    `trust:{job}:{version}` as `trust:confers:v1`), and with it which cells
    its conferral and its ending are read against. Decides: CIRISConstitution
-   (CIRISConstitution#285; its own `may_carry_under` cell is `open`). The
-   evidence is in 6.2.
+   (its own `may_carry_under` cell is `open`). The evidence is in 6.2.
 2. **The form of the member's yes**: a second statement over the offer's
    payload, or a `membership:acceptance:v1` row answering it (CC 2.6.1.9
    allows both). It decides whether Accept is one step or the confirm of a
@@ -936,8 +931,7 @@ what 6.2 marks provisional.
    who was a voice of the body's conferral may end it alone: the `withdraw`
    cell is one signature (`selfAct`), and CC 2.7.5 says the body ends a
    relation the body placed (6.2). Decides: CIRISConstitution for the states
-   and the cells (CIRISConstitution#286 for the count, CIRISConstitution#287
-   for an ending by the body), CIRISServer for the read.
+   and the cell, CIRISServer for the read.
 5. **Where the outside key countersigns**, where that person is told an act
    waits for them, and where a held conferral gets its further voices. No
    card draws either. Decides: CIRISRegistry (this card or another),
@@ -948,8 +942,8 @@ what 6.2 marks provisional.
    Decides: CIRISConstitution and CIRISPersist.
 7. **Where the presets' scope sets are published**, and what conferring
    `Viewer` writes, when section 1 gives it "nothing but membership". Decides:
-   CIRISConstitution (CIRISConstitution#289; CC 3.3.9 says the family model
-   manifest), CIRISRegistry for `Viewer`.
+   CIRISConstitution (CC 3.3.9 says the family model manifest),
+   CIRISRegistry for `Viewer`.
 8. **Two things called "role" on one page.** The roster's word (`founder`,
    `member`, `officer`) is a "role" in CSD-102 and CSD-103, and the bundle
    says of it "A role is the roster's word ... It is not a duty"
@@ -968,8 +962,8 @@ what 6.2 marks provisional.
     (CC 4.5.4), says a deputy needs no membership (CC 4.5.5), and the table's
     `change` cell for a removal names no cascade of `trust:{job}:{version}`
     (6.3, "The removal sheet"). The removal sheet says what ends only as a
-    read says it. Decides: CIRISConstitution (CIRISConstitution#288);
-    CIRISServer for what the removal's answer or the roles read says ended.
+    read says it. Decides: CIRISConstitution; CIRISServer for what the
+    removal's answer or the roles read says ended.
 12. **Which card draws an affiliation's members and Remove.** CSD-103's page
     draws them today, for every kind of group (`CommunityRosterScreen`, opened
     as `Screen.AffiliationsRoster` for a group whose tier is `affiliations`),

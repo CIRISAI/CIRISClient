@@ -14,73 +14,53 @@ owner: CIRISClient
 - id: duty-from-accord
   card: 'duties come from the trust root (trust:confers:v1), not the accord'
   code: 'the client confers duties through accord duty/propose and duty/cosign on edition-1 nodes; on v62 and unknown nodes the card is not offered and the screen shows the edition note (AccordEditionGate), and no trust-root conferral is built'
-  issue: 'CIRISClient#441'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'v1/accord/duty/(propose|cosign)'
   blocked_on: 'O3'
 - id: checks-at-press
   card: 'Propose is offered once a subject, at least one duty, a holder and a USB folder are given and no call is out; Cosign once a partial is held and not yet adopted, a holder and a USB folder are given and no call is out; a disabled one says why beside it (section 2.1)'
   code: 'Propose is enabled whenever no call is out and Cosign whenever a partial is held and no call is out; each checks the form at the press and writes an English sentence into the duty_error line ("Enter the fed-ID (key_id) of the self ...", "Pick at least one duty ...", "Enter the accord holder''s key_id and the ML-DSA USB folder ..."); neither draws a reason, and the keys section 2.1 names are the closest ones the bundle has'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DutyConferralViewModel.kt
   open_while: 'if \(subject\.isEmpty\(\)\) \{'
 - id: cosign-after-adopted
   card: 'once the grant is adopted there is nothing left to co-sign: Cosign is disabled'
   code: 'applyResult keeps the partial the adopting answer returns (the 0.5.x node always sends one, src/accord_duty.rs:582-591), so Cosign stays enabled after adoption and a further holder''s press sends the adopted partial again'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DutyConferralViewModel.kt
   open_while: 'result\.partial\?\.let \{ _partial\.value = it \}'
 - id: cosign-no-confirm
   card: 'the co-signature that can adopt the grant puts the duty edge down at the federation, which CC''s cell confirms (trust:{job}:{version} authorize, provisional), so Cosign opens a confirm sheet that states the grant (subject, duties, depth), the holder and the USB folder, and the sheet''s confirm sends (section 2.1)'
   code: 'btn_duty_cosign calls viewModel.cosign() at the press; no sheet stands in front of it'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DutyConferralScreen.kt
   open_while: 'onClick = \{ viewModel\.cosign\(\) \}'
   decides: 'whether the YubiKey touch is itself the confirm (confirm: step): Eric / CIRISConstitution (the same question as CSD-068 and CSD-069 provision-no-confirm)'
 - id: partial-outlives-form
   card: 'the held partial was signed over the subject, duties and depth of its propose; editing any of them lets go of it, so a co-signature never signs values the form no longer shows (CSD5.md L12)'
   code: 'setSubjectKeyId, toggleDuty and setDelegationDepth change the form and keep the partial; Cosign then signs the partial''s subject, duties and depth while the form shows the new ones'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DutyConferralViewModel.kt
   open_while: 'fun setSubjectKeyId\(value: String\) \{\s*_subjectKeyId\.value = value\s*\}'
 - id: duty-outcome-by-text
   card: 'a refusal is drawn by its reason id (the 0.5.x node answers `{error, reason_id}`, src/accord_duty.rs:160-166); a call that got no answer (a timeout, no connection, a 5xx) is drawn apart from a refusal as not known, and the token is asked again'
   code: 'propose and cosign throw on any non-2xx with the status and up to 200 characters of the raw body; friendly() picks an English sentence by matching "401", "403", "404" or "timed out" in that text and otherwise draws "<prefix>: <message>", raw body included, in the one duty_error line; two of its sentences say "node" to the person, and the 403 one tells them to sign in as the owner, where the 0.5.x route''s 403 is its loopback guard (src/compose.rs:1959-1961); nothing is read again'
-  issue: 'CIRISClient#732'
-  cases: 'cosign=failed cosign=refused propose=failed propose=refused'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DutyConferralViewModel.kt
   open_while: 'private fun friendly\(e: Exception, prefix: String\)'
-- id: outcome-out-of-view
-  card: 'what a proposal or a co-signature came to is said where the person who pressed looks'
-  code: 'duty_error is drawn at the top of the page, above the token''s banner, and Propose and Cosign stand at its end: in a window of 1200 by 800 a refused press changes nothing in view (seen in the app on 2026-12-24)'
-  issue: 'CIRISClient#732'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DutyConferralScreen.kt
-  open_while: 'testable\("duty_error", said\)[\s\S]{0,260}Token readiness FIRST'
 - id: roster-failure-as-none
   card: 'a holder roster not answered yet is said to be read, and one that could not be read is said as such, each apart from a roster the node answered empty'
   code: 'the screen provides no LocalAccordRosterRead, so HolderSignInputs reads ANSWERED and draws "No accord holders on this device yet." while the roster is still being read and for a failed read too; the view model logs the failure and leaves the list empty'
-  issue: 'CIRISClient#732'
-  cases: 'holders=failed'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DutyConferralScreen.kt
   open_until: 'LocalAccordRosterRead'
 - id: menu-source-unsaid-while-asking
   card: 'the duty menu says it is this app''s own copy whenever it is not the node''s set, which includes before the node has answered'
   code: 'DutySourceLine draws nothing for CatalogueSource.NotLoaded, so until GET /v1/vocabulary answers the compiled list is drawn as if it were the node''s'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DutyConferralScreen.kt
   open_while: 'CatalogueSource\.Node, CatalogueSource\.NotLoaded -> return'
 - id: ladder-source-unsaid
   card: 'the "what this unlocks" read-out says when it is this app''s compiled ladder (GET /v1/operations not answered, or failed)'
   code: 'the read-out is drawn from LadderRung.fallback() until the node answers and after a failed read, under duty.ladder_note, which says the rungs are this device''s own; the view model''s ladderSource is read by no screen'
-  issue: 'CIRISClient#732'
-  cases: 'ladder=failed'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DutyConferralScreen.kt
   open_until: 'ladderSource'
 - id: source-stale-on-return
   card: 'each visit asks who is conferring afresh and draws the loading line until it is answered'
   code: 'the view model lives as long as the app (CIRISApp.kt:1694); load() asks the family again without clearing the last answer, so on a later visit the family (or the last error) is drawn while the new read is out'
-  issue: 'CIRISClient#732'
-  cases: 'source=loading'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DutyConferralViewModel.kt
   open_while: 'if \(!served\(\)\) return@launch\s*runCatching \{ apiClient\.getAccordFamily\(\) \}'
 ```
@@ -572,8 +552,6 @@ defs:
 flow: duty
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DutyConferralScreen.kt
-  # The YubiKey banner with its Re-check is drawn by this file and shared (YubiKeyStatusBanner).
-  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordCeremonyScreen.kt
 instances:
   # Off edition 1 the router draws AccordEditionNoticeScreen (AccordScreen.kt) in place of this screen
   # (see (c) above: the Kotlin tag is CSD-068's).
@@ -633,14 +611,14 @@ instances:
   - {id: holder_card, primitive: CardShell, present: form, was: duty_holder_card}
   - {id: holder, primitive: Choice, var: holder, present: form, enabled: "holders = ok and holders.any", was: [dd_scrub_holder_duty, "mi_scrub_holder_duty_$h"]}
   # The dropdown's one line when there is nothing to pick: the roster is still being read, the node listed no
-  # holder, or the roster could not be read. The code draws the second for all three (gap
+  # holder, or the roster could not be read. The code draws the second, untagged, for all three (gap
   # roster-failure-as-none).
   - {id: holder_asking, primitive: FieldRow, present: "form and holders != ok and holders != failed"}
   - {id: holder_none, primitive: FieldRow, present: "form and holders = ok and not holders.any"}
   - {id: holder_unread, primitive: FieldRow, present: "form and holders = failed"}
   - {id: usb, primitive: Field, var: usb, present: form, was: input_scrub_usb_duty}
   - {id: pin, primitive: Field, var: pin, present: form, was: input_scrub_pin_duty}
-  # The spinner beside the buttons while a call (and its YubiKey touch) is out.
+  # The spinner beside the buttons while a call (and its YubiKey touch) is out. Untagged in the code.
   - {id: progress, primitive: FieldRow, present: "form and busy"}
   # The co-signature's confirm: what the grant puts down (on whom, which duties, how far they travel; the
   # held partial was signed over exactly these, since editing any of them lets go of it), who signs and from
@@ -687,7 +665,7 @@ acts:
   - {id: load_holders, present: "form and holders = idle", effect: [{ask: holders}]}
   - {id: load_owner, present: "form and owner = idle", effect: [{ask: owner}]}
   # Re-check, on the token banner (its Kotlin is CSD-069's; see (b) above).
-  - {id: recheck, present: form, effect: [{ask: yubikey}], was: btn_yubikey_recheck}
+  - {id: recheck, present: form, effect: [{ask: yubikey}]}
   # Browse opens the platform folder chooser, which fills the USB field; the field's edit stands for it.
   - {id: browse, present: form, effect: [], was: btn_scrub_browse_duty}
   # Show or hide the PIN as typed.

@@ -7,8 +7,10 @@
  "card": "CSD-066",
  "surface": "child_safety",
  "registry_draft": 7,
- "distinct_states": 98992,
- "context": [],
+ "distinct_states": 197984,
+ "context": [
+  "window"
+ ],
  "locals": {
   "group": {
    "type": "text",
@@ -89,11 +91,7 @@
    },
    "where": [
     "subject.who != node or subject.signer"
-   ],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/setup/owned-nodes"
-   }
+   ]
   },
   "status": {
    "of": [],
@@ -120,11 +118,7 @@
    "where": [
     "status.kind = answered or (status.band = none and not status.unfalsifiable)",
     "status.kind = not_mounted or status.unfalsifiable"
-   ],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/safety/status/{}"
-   }
+   ]
   },
   "watchlist": {
    "of": [
@@ -144,11 +138,7 @@
    },
    "where": [
     "watchlist.kind = answered or not watchlist.any"
-   ],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/safety/watchlist/{}"
-   }
+   ]
   }
  },
  "previews": {},
@@ -205,11 +195,7 @@
       }
      ]
     }
-   ],
-   "via": {
-    "verb": "POST",
-    "path": "/v1/safety/watchlist"
-   }
+   ]
   },
   "restate": {
    "family": "age_self_declared:band:{band}:{version}",
@@ -262,11 +248,7 @@
       }
      ]
     }
-   ],
-   "via": {
-    "verb": "POST",
-    "path": "/v1/self/age"
-   }
+   ]
   }
  },
  "drawn": [
@@ -278,6 +260,16 @@
    "present": null,
    "tags": {
     "root": "card_child_safety_honesty"
+   }
+  },
+  {
+   "id": "back_row",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "window = wide",
+   "tags": {
+    "root": "card_child_safety_back_row"
    }
   },
   {

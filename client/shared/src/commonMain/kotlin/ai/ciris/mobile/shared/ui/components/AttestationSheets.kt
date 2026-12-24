@@ -11,7 +11,6 @@ import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.ui.icons.CIRISMaterialIcons
 import ai.ciris.mobile.shared.ui.icons.Visibility
 import ai.ciris.mobile.shared.ui.icons.VisibilityOff
-import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -49,7 +48,6 @@ import androidx.compose.ui.unit.sp
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
-import ai.ciris.mobile.shared.platform.testableWithHandler
 
 /**
  * The shared sign / confirm sub-flows for the Trust Root — defined ONCE, opened by
@@ -94,8 +92,6 @@ fun ColumnScope.HolderSignInputs(
     pin: String,
     onPin: (String) -> Unit,
     tagPrefix: String,
-    /** The tag of the picker's sentence when it has nobody to offer. */
-    rosterNoteTag: String? = null,
 ) {
     val rosterRead = LocalAccordRosterRead.current
     val rosterReread = LocalAccordRosterReread.current
@@ -104,13 +100,12 @@ fun ColumnScope.HolderSignInputs(
     var usbPicker by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxWidth()) {
-        val openHolders = {
-            if (rosterRead != AccordRead.ANSWERED && rosterRead != AccordRead.NOT_ON_NODE) rosterReread()
-            holderMenu = true
-        }
         OutlinedButton(
-            onClick = openHolders,
-            modifier = Modifier.fillMaxWidth().testableWithHandler("dd_scrub_holder_$tagPrefix") { openHolders() },
+            onClick = {
+                if (rosterRead != AccordRead.ANSWERED && rosterRead != AccordRead.NOT_ON_NODE) rosterReread()
+                holderMenu = true
+            },
+            modifier = Modifier.fillMaxWidth().testable("dd_scrub_holder_$tagPrefix"),
         ) {
             Text(holderKeyId.ifBlank { localizedString("mobile.accord_scrub_holder_select") })
         }
@@ -118,16 +113,17 @@ fun ColumnScope.HolderSignInputs(
             if (holders.isEmpty()) {
                 DropdownMenuItem(
                     text = {
-                        val note = localizedString(
-                            when (rosterRead) {
-                                AccordRead.ASKING -> "mobile.state_loading"
-                                AccordRead.FAILED, AccordRead.REFUSED -> "mobile.accord_section_error"
-                                AccordRead.NOT_ON_NODE -> "mobile.accord_section_not_on_node"
-                                AccordRead.NOT_JUDGED -> "mobile.accord_holders_not_judged"
-                                else -> "mobile.accord_scrub_no_holders"
-                            },
+                        Text(
+                            localizedString(
+                                when (rosterRead) {
+                                    AccordRead.ASKING -> "mobile.state_loading"
+                                    AccordRead.FAILED, AccordRead.REFUSED -> "mobile.accord_section_error"
+                                    AccordRead.NOT_ON_NODE -> "mobile.accord_section_not_on_node"
+                                    AccordRead.NOT_JUDGED -> "mobile.accord_holders_not_judged"
+                                    else -> "mobile.accord_scrub_no_holders"
+                                },
+                            ),
                         )
-                        Text(note, modifier = if (rosterNoteTag != null) Modifier.testable(rosterNoteTag, note) else Modifier)
                     },
                     onClick = { holderMenu = false },
                 )
@@ -145,17 +141,15 @@ fun ColumnScope.HolderSignInputs(
     }
     LocalAccordKeyLabel.current?.let { label ->
         Spacer(Modifier.height(6.dp))
-        rememberTextInputDriver("input_scrub_key_label_$tagPrefix", label.value, onValueChange = label.onChange)
         OutlinedTextField(
             value = label.value,
             onValueChange = label.onChange,
             singleLine = true,
             label = { Text(localizedString("mobile.accord_key_label_label")) },
-            modifier = Modifier.fillMaxWidth().testable("input_scrub_key_label_$tagPrefix", label.value),
+            modifier = Modifier.fillMaxWidth().testable("input_scrub_key_label_$tagPrefix"),
         )
     }
     Spacer(Modifier.height(6.dp))
-    rememberTextInputDriver("input_scrub_usb_$tagPrefix", usbPath, onValueChange = onUsb)
     OutlinedTextField(
         value = usbPath,
         onValueChange = onUsb,
@@ -167,7 +161,7 @@ fun ColumnScope.HolderSignInputs(
                 modifier = Modifier.testableClickable("btn_scrub_browse_$tagPrefix") { usbPicker = true },
             ) { Text(localizedString("mobile.accord_scrub_browse")) }
         },
-        modifier = Modifier.fillMaxWidth().testable("input_scrub_usb_$tagPrefix", usbPath),
+        modifier = Modifier.fillMaxWidth().testable("input_scrub_usb_$tagPrefix"),
     )
     DirectoryPickerDialog(
         show = usbPicker,
@@ -176,8 +170,6 @@ fun ColumnScope.HolderSignInputs(
         onDismiss = { usbPicker = false },
     )
     Spacer(Modifier.height(6.dp))
-    // The PIN takes no `/input`, on purpose. A halt, a drill and an announcement are signed from this form and cannot be
-    // taken back; without the PIN the button stays grey, so a test run cannot raise a real one.
     OutlinedTextField(
         value = pin,
         onValueChange = onPin,
@@ -219,7 +211,6 @@ fun HardwareScrubSheet(
     submitLabel: String,
     submitBusyLabel: String,
     tagPrefix: String,
-    rosterNoteTag: String? = null,
     extraReady: Boolean = true,
     extras: (@Composable ColumnScope.() -> Unit)? = null,
     onSubmit: (holderKeyId: String, usbPath: String, pin: String?, modulePath: String?) -> Unit,
@@ -265,17 +256,15 @@ fun HardwareScrubSheet(
                     pin = pin,
                     onPin = { pin = it },
                     tagPrefix = tagPrefix,
-                    rosterNoteTag = rosterNoteTag,
                 )
                 Spacer(Modifier.height(6.dp))
-                rememberTextInputDriver("input_scrub_module_$tagPrefix", modulePath) { modulePath = it }
                 OutlinedTextField(
                     value = modulePath,
                     onValueChange = { modulePath = it },
                     singleLine = true,
                     label = { Text(localizedString("mobile.accord_scrub_module_label")) },
                     placeholder = { Text(localizedString("mobile.accord_scrub_module_hint")) },
-                    modifier = Modifier.fillMaxWidth().testable("input_scrub_module_$tagPrefix", modulePath),
+                    modifier = Modifier.fillMaxWidth().testable("input_scrub_module_$tagPrefix"),
                 )
             }
         },
@@ -285,8 +274,10 @@ fun HardwareScrubSheet(
                     onSubmit(holderKeyId, usbPath, pin.ifBlank { null }, modulePath.ifBlank { null })
                 },
                 enabled = ready,
-                modifier = Modifier.testableClickable("btn_scrub_submit_$tagPrefix", enabled = ready) {
-                    onSubmit(holderKeyId, usbPath, pin.ifBlank { null }, modulePath.ifBlank { null })
+                modifier = Modifier.testableClickable("btn_scrub_submit_$tagPrefix") {
+                    if (ready) {
+                        onSubmit(holderKeyId, usbPath, pin.ifBlank { null }, modulePath.ifBlank { null })
+                    }
                 },
             ) {
                 Text(if (busy) submitBusyLabel else submitLabel)
@@ -326,7 +317,6 @@ fun CosignSheet(
         submitLabel = localizedString("mobile.accord_cosign_submit"),
         submitBusyLabel = localizedString("mobile.accord_cosign_submit_busy"),
         tagPrefix = "cosign_$invocationId",
-        rosterNoteTag = "txt_accord_holder_roster_note",
         onSubmit = onSubmit,
         onDismiss = onDismiss,
         extras = {
@@ -421,7 +411,6 @@ fun CanonicalCosignSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(6.dp))
-                rememberTextInputDriver("input_coscrub_paste", pasted) { pasted = it }
                 OutlinedTextField(
                     value = pasted,
                     onValueChange = { pasted = it },
@@ -430,7 +419,7 @@ fun CanonicalCosignSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 96.dp)
-                        .testable("input_coscrub_paste", pasted),
+                        .testable("input_coscrub_paste"),
                 )
             }
         },
@@ -486,13 +475,12 @@ fun ConfirmDestructive(
                 )
                 if (showDigest) {
                     Spacer(Modifier.height(10.dp))
-                    rememberTextInputDriver("input_destructive_digest_$tagPrefix", digest) { digest = it }
                     OutlinedTextField(
                         value = digest,
                         onValueChange = { digest = it },
                         singleLine = true,
                         label = { Text(digestLabel) },
-                        modifier = Modifier.fillMaxWidth().testable("input_destructive_digest_$tagPrefix", digest),
+                        modifier = Modifier.fillMaxWidth().testable("input_destructive_digest_$tagPrefix"),
                     )
                 }
             }
@@ -504,8 +492,8 @@ fun ConfirmDestructive(
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.error,
                 ),
-                modifier = Modifier.testableClickable("btn_destructive_confirm_$tagPrefix", enabled = ready) {
-                    onConfirm(digest)
+                modifier = Modifier.testableClickable("btn_destructive_confirm_$tagPrefix") {
+                    if (ready) onConfirm(digest)
                 },
             ) { Text(confirmLabel) }
         },

@@ -6,16 +6,13 @@ import ai.ciris.mobile.shared.models.NodeProfile
 import ai.ciris.mobile.shared.platform.DirectoryPickerDialog
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
-import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.screens.graph.NodeGraphView
 import ai.ciris.mobile.shared.viewmodels.BootstrapPhase
 import ai.ciris.mobile.shared.viewmodels.ConsentObjectsState
 import ai.ciris.mobile.shared.viewmodels.ConsentObjectsViewModel
 import ai.ciris.mobile.shared.viewmodels.DelegationsViewModel
-import ai.ciris.mobile.shared.viewmodels.NodeBootstrapState
 import ai.ciris.mobile.shared.viewmodels.NodeSwitcherViewModel
 import ai.ciris.mobile.shared.viewmodels.NodesListBody
 import ai.ciris.mobile.shared.viewmodels.OwnedNodesRead
@@ -67,28 +64,6 @@ import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
 /**
- * The owned-nodes read's state, as CSD-035 names it, whichever view is open. Null is the read the view model asked
- * when it was made; whether an answer is `empty` is what [nodesListBody] says of the rows.
- */
-private fun ownedState(read: OwnedNodesRead?, rows: List<NodeProfile>): String = when (read) {
-    null, OwnedNodesRead.Loading -> "loading"
-    is OwnedNodesRead.Failed -> "error"
-    is OwnedNodesRead.Refused -> "refused"
-    OwnedNodesRead.Read -> if (nodesListBody(read, rows) == NodesListBody.EMPTY) "empty" else "populated"
-}
-
-/**
- * The pin's state, as CSD-035 names it. A code this device turns down by itself is `refused`; a node that serves
- * another key and one that did not answer leave a sentence and nothing to tell them apart, so both are `error`.
- */
-private fun pinState(pin: NodeBootstrapState): String = when {
-    pin.inProgress -> "loading"
-    pin.error != null -> if (pin.decoded == null || pin.phase == BootstrapPhase.NEED_URL) "refused" else "error"
-    pin.pinnedProfile != null -> "populated"
-    else -> "idle"
-}
-
-/**
  * Manage Nodes (CRUD) — the management surface for every saved fabric node.
  *
  * In fabric terms there is no "server list" — the user participates in several
@@ -131,8 +106,6 @@ fun ManageNodesScreen(
 ) {
     // graph ⇄ list toggle — defaults to GRAPH (the headline node-mesh view).
     var view by remember { mutableStateOf("graph") }
-    val ownedRead by viewModel.ownedNodesRead.collectAsState()
-    val rows by viewModel.profiles.collectAsState()
 
     Scaffold(
         topBar = {
@@ -142,7 +115,7 @@ fun ManageNodesScreen(
                     if (!LocalIsCompactWindow.current) {
                         IconButton(
                             onClick = onBack,
-                            modifier = Modifier.testableWithHandler("btn_manage_nodes_back") { onBack() },
+                            modifier = Modifier.testable("btn_manage_nodes_back"),
                         ) {
                             Icon(
                                 imageVector = CIRISIcons.arrowBack,
@@ -157,8 +130,7 @@ fun ManageNodesScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .testable("state_nodes_owned", ownedState(ownedRead, rows)),
+                .padding(padding),
         ) {
             // ── Graph / List segmented selector ──────────────────────────────
             Row(
@@ -286,7 +258,7 @@ private fun NodesListView(
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer,
                     shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.fillMaxWidth().testable("card_nodes_banner", msg),
+                    modifier = Modifier.fillMaxWidth().testable("nodes_error", msg),
                 ) {
                     Row(
                         modifier = Modifier.padding(10.dp),
@@ -298,10 +270,7 @@ private fun NodesListView(
                             color = MaterialTheme.colorScheme.onErrorContainer,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(
-                            onClick = { viewModel.clearError() },
-                            modifier = Modifier.testableWithHandler("btn_nodes_banner_close") { viewModel.clearError() },
-                        ) {
+                        TextButton(onClick = { viewModel.clearError() }) {
                             Text(localizedString("mobile.common_close"))
                         }
                     }
@@ -312,7 +281,7 @@ private fun NodesListView(
             Surface(
                 color = MaterialTheme.colorScheme.tertiaryContainer,
                 shape = RoundedCornerShape(6.dp),
-                modifier = Modifier.fillMaxWidth().testable("card_nodes_notice", msg),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
                     modifier = Modifier.padding(10.dp),
@@ -324,10 +293,7 @@ private fun NodesListView(
                         color = MaterialTheme.colorScheme.onTertiaryContainer,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(
-                        onClick = { viewModel.clearNotice() },
-                        modifier = Modifier.testableWithHandler("btn_nodes_notice_close") { viewModel.clearNotice() },
-                    ) {
+                    TextButton(onClick = { viewModel.clearNotice() }) {
                         Text(localizedString("mobile.common_close"))
                     }
                 }
@@ -346,7 +312,6 @@ private fun NodesListView(
                 ReadFailureBlock(
                     failure = failed.failure,
                     tagPrefix = "nodes",
-                    refusedTag = "state_nodes_owned__refused",
                     notOnThisNode = localizedString("mobile.manage_nodes_owned_not_on_this_node"),
                     inline = true,
                 )
@@ -395,26 +360,24 @@ private fun NodesListView(
 
             // ── Add actions ──────────────────────────────────────────────────
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val toggleByCode = {
-                    showAddByCode = !showAddByCode
-                    showAddByUrl = false
-                    viewModel.clearBootstrap()
-                }
-                val toggleByUrl = {
-                    showAddByUrl = !showAddByUrl
-                    showAddByCode = false
-                }
                 OutlinedButton(
-                    onClick = toggleByCode,
-                    modifier = Modifier.testableWithHandler("btn_add_node_by_code") { toggleByCode() },
+                    onClick = {
+                        showAddByCode = !showAddByCode
+                        showAddByUrl = false
+                        viewModel.clearBootstrap()
+                    },
+                    modifier = Modifier.testable("btn_add_node_by_code"),
                 ) {
                     Icon(CIRISIcons.add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(localizedString("mobile.manage_nodes_add_by_code"))
                 }
                 OutlinedButton(
-                    onClick = toggleByUrl,
-                    modifier = Modifier.testableWithHandler("btn_add_node_by_url") { toggleByUrl() },
+                    onClick = {
+                        showAddByUrl = !showAddByUrl
+                        showAddByCode = false
+                    },
+                    modifier = Modifier.testable("btn_add_node_by_url"),
                 ) {
                     Text(localizedString("mobile.manage_nodes_add_by_url"))
                 }
@@ -426,32 +389,27 @@ private fun NodesListView(
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(
-                        Modifier.testable("state_nodes_pin", pinState(bootstrap)).padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             localizedString("mobile.manage_nodes_add_by_code"),
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 13.sp,
                         )
-                        rememberTextInputDriver("input_add_node_code", codeInput) { codeInput = it }
                         OutlinedTextField(
                             value = codeInput,
                             onValueChange = { codeInput = it },
                             label = { Text(localizedString("mobile.manage_nodes_node_code")) },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth().testable("input_add_node_code"),
+                            modifier = Modifier.fillMaxWidth().testable("field_add_node_code"),
                         )
                         // Shown when the code carries no transport hint.
                         if (bootstrap.phase == BootstrapPhase.NEED_URL) {
-                            rememberTextInputDriver("input_add_node_code_url", codeUrlOverride) { codeUrlOverride = it }
                             OutlinedTextField(
                                 value = codeUrlOverride,
                                 onValueChange = { codeUrlOverride = it },
                                 label = { Text(localizedString("mobile.manage_nodes_node_url")) },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth().testable("input_add_node_code_url"),
+                                modifier = Modifier.fillMaxWidth().testable("field_add_node_code_url"),
                             )
                         }
                         bootstrap.error?.let {
@@ -464,19 +422,15 @@ private fun NodesListView(
                                 fontSize = 12.sp,
                             )
                         }
-                        val connect = {
-                            viewModel.connectByNodeCode(
-                                code = codeInput.trim(),
-                                overrideUrl = codeUrlOverride.trim().takeIf { it.isNotBlank() },
-                            )
-                        }
                         Button(
-                            onClick = connect,
+                            onClick = {
+                                viewModel.connectByNodeCode(
+                                    code = codeInput.trim(),
+                                    overrideUrl = codeUrlOverride.trim().takeIf { it.isNotBlank() },
+                                )
+                            },
                             enabled = codeInput.isNotBlank() && !bootstrap.inProgress,
-                            modifier = Modifier.testableWithHandler(
-                                "btn_add_node_code_connect",
-                                enabled = codeInput.isNotBlank() && !bootstrap.inProgress,
-                            ) { connect() },
+                            modifier = Modifier.testable("btn_add_node_code_connect"),
                         ) {
                             if (bootstrap.inProgress) {
                                 CircularProgressIndicator(
@@ -508,32 +462,29 @@ private fun NodesListView(
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        rememberTextInputDriver("input_add_node_name", urlName) { urlName = it }
                         OutlinedTextField(
                             value = urlName,
                             onValueChange = { urlName = it },
                             label = { Text(localizedString("mobile.manage_nodes_name")) },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth().testable("input_add_node_name"),
+                            modifier = Modifier.fillMaxWidth().testable("field_add_node_name"),
                         )
-                        rememberTextInputDriver("input_add_node_url", urlInput) { urlInput = it }
                         OutlinedTextField(
                             value = urlInput,
                             onValueChange = { urlInput = it },
                             label = { Text(localizedString("mobile.manage_nodes_node_url")) },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth().testable("input_add_node_url"),
+                            modifier = Modifier.fillMaxWidth().testable("field_add_node_url"),
                         )
-                        val save = {
-                            viewModel.saveProfile(name = urlName, baseUrl = urlInput)
-                            urlName = ""
-                            urlInput = ""
-                            showAddByUrl = false
-                        }
                         Button(
-                            onClick = save,
+                            onClick = {
+                                viewModel.saveProfile(name = urlName, baseUrl = urlInput)
+                                urlName = ""
+                                urlInput = ""
+                                showAddByUrl = false
+                            },
                             enabled = urlInput.isNotBlank(),
-                            modifier = Modifier.testableWithHandler("btn_add_node_url_save", enabled = urlInput.isNotBlank()) { save() },
+                            modifier = Modifier.testable("btn_add_node_url_save"),
                         ) {
                             Text(localizedString("mobile.manage_nodes_save"))
                         }
@@ -614,13 +565,13 @@ private fun NodesListView(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = { showSaveUsbPicker = true },
-                    modifier = Modifier.weight(1f).testableWithHandler("btn_nodes_save_usb") { showSaveUsbPicker = true },
+                    modifier = Modifier.weight(1f).testable("btn_nodes_save_usb"),
                 ) {
                     Text(localizedString("mobile.manage_nodes_save_usb"))
                 }
                 OutlinedButton(
                     onClick = { showRestoreUsbPicker = true },
-                    modifier = Modifier.weight(1f).testableWithHandler("btn_nodes_restore_usb") { showRestoreUsbPicker = true },
+                    modifier = Modifier.weight(1f).testable("btn_nodes_restore_usb"),
                 ) {
                     Text(localizedString("mobile.manage_nodes_restore_usb"))
                 }
@@ -680,12 +631,11 @@ private fun NodeRow(
                 )
                 Spacer(Modifier.width(8.dp))
                 if (isEditing) {
-                    rememberTextInputDriver("input_edit_node_name", editName, onValueChange = onEditNameChange)
                     OutlinedTextField(
                         value = editName,
                         onValueChange = onEditNameChange,
                         singleLine = true,
-                        modifier = Modifier.weight(1f).testable("input_edit_node_name"),
+                        modifier = Modifier.weight(1f).testable("field_edit_node_name"),
                     )
                 } else {
                     Text(
@@ -723,13 +673,10 @@ private fun NodeRow(
             // Action row.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (isEditing) {
-                    Button(onClick = onSaveEdit, modifier = Modifier.testableWithHandler("btn_node_save_${profile.id}") { onSaveEdit() }) {
+                    Button(onClick = onSaveEdit, modifier = Modifier.testable("btn_node_save_${profile.id}")) {
                         Text(localizedString("mobile.manage_nodes_save"))
                     }
-                    OutlinedButton(
-                        onClick = onCancelEdit,
-                        modifier = Modifier.testableWithHandler("btn_nodes_rename_cancel.${profile.id}") { onCancelEdit() },
-                    ) {
+                    OutlinedButton(onClick = onCancelEdit) {
                         Text(localizedString("mobile.common_cancel"))
                     }
                 } else {
@@ -737,14 +684,14 @@ private fun NodeRow(
                         OutlinedButton(
                             onClick = onSwitch,
                             enabled = !isSwitching,
-                            modifier = Modifier.testableWithHandler("btn_node_switch_${profile.id}", enabled = !isSwitching) { onSwitch() },
+                            modifier = Modifier.testable("btn_node_switch_${profile.id}"),
                         ) {
                             Text(localizedString("mobile.manage_nodes_set_active"))
                         }
                     }
                     OutlinedButton(
                         onClick = onStartEdit,
-                        modifier = Modifier.testableWithHandler("btn_node_edit_${profile.id}") { onStartEdit() },
+                        modifier = Modifier.testable("btn_node_edit_${profile.id}"),
                     ) {
                         Icon(CIRISIcons.edit, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
@@ -752,7 +699,7 @@ private fun NodeRow(
                     }
                     OutlinedButton(
                         onClick = onRemove,
-                        modifier = Modifier.testableWithHandler("btn_node_remove_${profile.id}") { onRemove() },
+                        modifier = Modifier.testable("btn_node_remove_${profile.id}"),
                     ) {
                         Icon(CIRISIcons.delete, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))

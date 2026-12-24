@@ -10,7 +10,6 @@ import ai.ciris.mobile.shared.ui.primitives.CirisTextField
 import ai.ciris.mobile.shared.viewmodels.IdentityManagementViewModel
 import ai.ciris.mobile.shared.viewmodels.ReleaseState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -93,10 +92,6 @@ fun OwnedAgentsScreen(
                 modifier = Modifier.testableClickable("btn_owned_agents_claim") { onClaim() },
             ) { Text(localizedString("mobile.owned_agents_claim")) }
 
-            Column(
-                modifier = Modifier.fillMaxWidth().testable("state_owned_agents_list", ownedNodesState(read, body)),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
             OwnedNodesReadBlock(
                 body = body,
                 read = read,
@@ -116,36 +111,28 @@ fun OwnedAgentsScreen(
             rows.forEach { (node, kind) ->
                 Card(modifier = Modifier.fillMaxWidth().testable("row_owned_agent_${node.keyId}")) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val name = node.label ?: localizedString("mobile.owned_agents_unnamed")
                         Text(
-                            name,
+                            node.label ?: localizedString("mobile.owned_agents_unnamed"),
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.testable("txt_owned_agents_name.${node.keyId}", name),
                         )
-                        Box(Modifier.testable("txt_owned_agents_key.${node.keyId}", node.keyId)) {
-                            Text(node.keyId, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
-                        }
-                        val runs = localizedString(
-                            if (kind == OwnedAgentKind.AGENT) "mobile.owned_agents_kind_agent"
-                            else "mobile.owned_agents_kind_maybe",
-                        )
+                        Text(node.keyId, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
                         Text(
-                            runs,
+                            localizedString(
+                                if (kind == OwnedAgentKind.AGENT) "mobile.owned_agents_kind_agent"
+                                else "mobile.owned_agents_kind_maybe",
+                            ),
                             fontSize = 12.sp,
-                            modifier = Modifier.testable("txt_owned_agents_kind.${node.keyId}", runs),
-                        )
-                        val announced = localizedString(
-                            when (node.announced) {
-                                true -> "mobile.owned_agents_announced"
-                                false -> "mobile.owned_agents_not_announced"
-                                null -> "mobile.owned_agents_announced_unknown"
-                            },
                         )
                         Text(
-                            announced,
+                            localizedString(
+                                when (node.announced) {
+                                    true -> "mobile.owned_agents_announced"
+                                    false -> "mobile.owned_agents_not_announced"
+                                    null -> "mobile.owned_agents_announced_unknown"
+                                },
+                            ),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testable("txt_owned_agents_announced_state.${node.keyId}", announced),
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(
@@ -158,8 +145,8 @@ fun OwnedAgentsScreen(
                                 TextButton(
                                     onClick = { viewModel.announceNode(node.keyId) },
                                     enabled = announcing == null,
-                                    modifier = Modifier.testableClickable("btn_owned_agent_announce_${node.keyId}", enabled = announcing == null) {
-                                        viewModel.announceNode(node.keyId)
+                                    modifier = Modifier.testableClickable("btn_owned_agent_announce_${node.keyId}") {
+                                        if (announcing == null) viewModel.announceNode(node.keyId)
                                     },
                                 ) { Text(localizedString("mobile.owned_agents_announce")) }
                             }
@@ -170,9 +157,7 @@ fun OwnedAgentsScreen(
                             TextButton(
                                 onClick = { viewModel.askRelease(node.keyId) },
                                 enabled = release !is ReleaseState.Working,
-                                modifier = Modifier.testableClickable(
-                                    "btn_owned_agent_release_${node.keyId}", enabled = release !is ReleaseState.Working,
-                                ) {
+                                modifier = Modifier.testableClickable("btn_owned_agent_release_${node.keyId}") {
                                     viewModel.askRelease(node.keyId)
                                 },
                             ) {
@@ -184,7 +169,6 @@ fun OwnedAgentsScreen(
                         }
                     }
                 }
-            }
             }
 
             announceRefusal?.let {
@@ -229,12 +213,10 @@ fun OwnedAgentsScreen(
                             placeholder = localizedString("mobile.owned_agents_name_label"),
                         )
                         labelRefusal?.let {
-                            val why = it.reasonId ?: it.detail ?: "HTTP ${it.statusCode}"
                             Text(
-                                why,
+                                it.reasonId ?: it.detail ?: "HTTP ${it.statusCode}",
                                 color = MaterialTheme.colorScheme.error,
                                 fontSize = 12.sp,
-                                modifier = Modifier.testable("txt_owned_agents_label_refusal", why),
                             )
                         }
                     }
@@ -243,8 +225,8 @@ fun OwnedAgentsScreen(
                     TextButton(
                         onClick = { viewModel.saveLabel(name.trim()) },
                         enabled = name.isNotBlank() && !busy,
-                        modifier = Modifier.testableClickable("btn_owned_agent_rename_save", enabled = name.isNotBlank() && !busy) {
-                            viewModel.saveLabel(name.trim())
+                        modifier = Modifier.testableClickable("btn_owned_agent_rename_save") {
+                            if (name.isNotBlank() && !busy) viewModel.saveLabel(name.trim())
                         },
                     ) { Text(localizedString("mobile.owned_agents_save")) }
                 },

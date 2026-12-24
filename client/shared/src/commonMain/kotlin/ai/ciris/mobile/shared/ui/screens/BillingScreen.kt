@@ -1,78 +1,80 @@
 package ai.ciris.mobile.shared.ui.screens
 
-import ai.ciris.mobile.shared.ProductInfo
-import ai.ciris.mobile.shared.PurchaseResultType
-import ai.ciris.mobile.shared.api.CreditStatusData
-import ai.ciris.mobile.shared.localization.localizedString
-import ai.ciris.mobile.shared.platform.getAppBuildNumber
-import ai.ciris.mobile.shared.platform.getAppVersion
-import ai.ciris.mobile.shared.platform.testable
-import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableVerticalScroll
-import ai.ciris.mobile.shared.platform.testableWithHandler
-import ai.ciris.mobile.shared.ui.components.BillingCredentialBanner
-import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.components.SessionExpiredBanner
-import ai.ciris.mobile.shared.ui.components.billingWaitingLine
-import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
-import ai.ciris.mobile.shared.ui.primitives.ListState
-import ai.ciris.mobile.shared.ui.primitives.OffReason
-import ai.ciris.mobile.shared.ui.primitives.OutcomeLine
-import ai.ciris.mobile.shared.ui.primitives.RefreshAction
-import ai.ciris.mobile.shared.ui.primitives.StateBlock
-import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
-import ai.ciris.mobile.shared.viewmodels.BillingAccount
-import ai.ciris.mobile.shared.viewmodels.BillingState
-import ai.ciris.mobile.shared.viewmodels.StorePackages
-import ai.ciris.mobile.shared.viewmodels.lineKey
-import ai.ciris.mobile.shared.viewmodels.word
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import ai.ciris.mobile.shared.ui.icons.*
+import ai.ciris.mobile.shared.ui.components.CIRISIcons
+import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
+import androidx.compose.material3.*
+import ai.ciris.mobile.shared.ui.components.BillingCredentialBanner
+import ai.ciris.mobile.shared.ui.components.SessionExpiredBanner
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ai.ciris.mobile.shared.platform.testable
+import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.getAppVersion
+import ai.ciris.mobile.shared.platform.getAppBuildNumber
+import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
 /**
- * Billing (CSD-056): what is left to spend on the AI assistant, and what the platform's store sells.
+ * Billing screen for purchasing CIRIS credits
+ * Based on PurchaseActivity.kt
  *
- * Every line is an answer somebody gave. The balance is the paid credits as the AI assistant sent them, with the free uses on
- * lines of their own; the packages and their prices are the store's; a purchase that was not paid and credited is a line that
- * says whether the person was charged, and stays until the next Buy.
+ * Features:
+ * - Display current credit balance
+ * - Show available credit packages
+ * - Google Play purchase flow (platform-specific)
+ * - Purchase history
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BillingScreen(
-    state: BillingState,
-    onBuy: (productId: String) -> Unit,
+    currentBalance: Int,
+    products: List<CreditProduct>,
+    isLoading: Boolean,
+    errorMessage: String? = null,
+    onProductClick: (CreditProduct) -> Unit,
     onRefresh: () -> Unit,
     onNavigateBack: () -> Unit,
-    /** The SESSION's door: only a sign-in renews it (CIRISClient#59). */
+    onDismissError: () -> Unit = {},
+    /** The SESSION is no longer valid and only Login renews it (CIRISClient#59). */
+    sessionExpired: Boolean = false,
     onSignInAgain: () -> Unit = {},
-    /** The credits' door: renews the billing credential and leaves the session alone (CIRISClient#171, #172). */
+    /**
+     * The BILLING credential is stale and only a fresh provider sign-in renews
+     * it — a credits state, not a session one (CIRISClient#171, #172).
+     */
+    billingCredentialStale: Boolean = false,
+    billingRefreshInProgress: Boolean = false,
     onRefreshBillingCredential: () -> Unit = {},
-    /** The sign-in provider billing rides on, for the sentences that name it: Google, or Apple on iOS. */
+    /** The sign-in provider billing rides on — Google, or Apple on iOS — for the sentences that name it. */
     billingProvider: String = "Google",
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier
 ) {
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Show error in snackbar
+    LaunchedEffect(errorMessage) {
+        if (errorMessage != null) {
+            snackbarHostState.showSnackbar(
+                message = errorMessage,
+                duration = SnackbarDuration.Long
+            )
+            onDismissError()
+        }
+    }
+
     Scaffold(
         topBar = {
             ScreenTopBar(
@@ -98,202 +100,232 @@ fun BillingScreen(
                         Spacer(Modifier.width(56.dp))
                     }
                 },
-                actions = {
-                    // Nothing to ask again on a device without an AI assistant.
-                    if (!state.noBilling) RefreshAction("btn_billing_refresh", reading = state.reading, onRefresh = onRefresh)
-                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary,
+                    titleContentColor = MaterialTheme.colorScheme.onPrimary
                 )
             )
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { paddingValues ->
-        Column(
+        Box(
             modifier = modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(16.dp)
-                .testableVerticalScroll("billing_list"),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // The two credentials are told apart: the session's door is the shell's sign-in, the credits' door renews the
-            // token the AI assistant spends and nothing else (CIRISClient#171).
-            if (state.sessionExpired) {
-                SessionExpiredBanner(
-                    onSignInAgain = onSignInAgain,
-                    tag = "btn_billing_sign_in_again",
-                    modifier = Modifier.testable("txt_billing_session_expired", localizedString("auth.session_expired")),
-                )
-            }
-            if (state.stale) {
-                val staleLine = localizedString("mobile.billing_credential_stale", "provider", billingProvider)
-                val waiting = billingWaitingLine(billingProvider)
-                BillingCredentialBanner(
-                    onRefresh = onRefreshBillingCredential,
-                    refreshing = state.renewing,
-                    tag = "btn_billing_refresh_signin",
-                    provider = billingProvider,
-                    modifier = Modifier
-                        .testable("txt_billing_stale_line", staleLine)
-                        .then(if (state.renewing) Modifier.testable("txt_billing_waiting", waiting) else Modifier),
-                )
-            }
-            state.renewLine?.let { OutcomeLine(localizedString(it), tag = "txt_billing_renew_outcome") }
-
-            AccountBlock(state.account)
-
-            state.purchase?.let { result ->
-                result.lineKey()?.let {
-                    OutcomeLine(
-                        localizedString(it, "provider", billingProvider),
-                        tag = "txt_billing_purchase_outcome",
-                        // Paid, and no credits for it.
-                        urgent = result is PurchaseResultType.NotCredited || result == PurchaseResultType.CreditUnknown,
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                // FIRST, ABOVE THE BALANCE. When the credential is stale the
+                // balance below is not a fact about the account — it rendered
+                // as 0 for 25 hours against 398 real credits — so the banner
+                // outranks it, and the button is the only fix money cannot
+                // buy (CIRISClient#59).
+                if (sessionExpired) {
+                    SessionExpiredBanner(
+                        onSignInAgain = onSignInAgain,
+                        tag = "btn_billing_sign_in_again",
                     )
                 }
-            }
+                // THE CREDITS STATE, NOT THE SESSION ONE (CIRISClient#171).
+                // The agent's 401 here is `billing_auth_expired`: the provider
+                // token it spends at the hosted proxy lapsed. The person is
+                // still signed in; the button renews the token and nothing else.
+                if (billingCredentialStale) {
+                    BillingCredentialBanner(
+                        onRefresh = onRefreshBillingCredential,
+                        refreshing = billingRefreshInProgress,
+                        tag = "btn_billing_refresh_signin",
+                        provider = billingProvider,
+                    )
+                }
 
-            if (state.shop) Packages(state.packages, buying = state.buying, onBuy = onBuy)
-
-            Text(
-                text = "CIRIS v${getAppVersion()} (${getAppBuildNumber()})",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(vertical = 8.dp)
-                    .testable("txt_billing_version")
-            )
-        }
-    }
-}
-
-/** The balance block: one state, and the balance only when the AI assistant sent one. */
-@Composable
-private fun AccountBlock(account: BillingAccount) {
-    Column(modifier = Modifier.fillMaxWidth().testable("state_billing_account", account.word)) {
-        when (account) {
-            BillingAccount.Idle -> Unit
-            BillingAccount.Loading -> StateBlock(ListState.Loading, tag = "state_billing_account__loading")
-            is BillingAccount.NotRead -> ReadFailureBlock(
-                failure = account.failure,
-                tagPrefix = "state_billing_account_",
-                refusedTag = "state_billing_account__refused",
-                notOnThisNode = localizedString("mobile.billing_not_on_this_node"),
-            )
-            is BillingAccount.Read -> Balance(account.credits, unlimited = account.unlimited)
-        }
-    }
-}
-
-/**
- * The paid credits as sent, the free uses and the daily ones on their own lines, and the plan. Where nothing is billed the
- * counts are made up (999), so the plan stands alone.
- */
-@Composable
-private fun Balance(credits: CreditStatusData, unlimited: Boolean) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val ink = MaterialTheme.colorScheme.onPrimaryContainer
-            Text(localizedString("mobile.billing_balance"), style = MaterialTheme.typography.titleMedium, color = ink)
-            if (unlimited) {
-                val plan = localizedString("mobile.billing_plan_unlimited")
-                Text(plan, style = MaterialTheme.typography.bodyLarge, color = ink, modifier = Modifier.testable("txt_billing_plan", plan))
-            } else {
-                val paid = localizedString("mobile.billing_credits", "count", credits.creditsRemaining.toString())
-                Text(
-                    text = paid,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = ink,
-                    modifier = Modifier.testable("stat_billing_balance", paid),
-                )
-                val free = listOfNotNull(
-                    localizedString("mobile.billing_free_uses", "count", credits.freeUsesRemaining.toString()),
-                    credits.dailyFreeUsesRemaining?.let { localizedString("mobile.billing_daily_free_uses", "count", it.toString()) },
-                )
-                Column(
-                    modifier = Modifier.testable("stat_billing_free_uses", free.joinToString("\n")),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                if (currentBalance == BALANCE_NOT_ON_THIS_NODE) {
+                    // This node has no billing route. Say THAT — not a balance:
+                    // the old node path fabricated hasCredit=true, 0 credits,
+                    // which is a fact about an account nobody asked about
+                    // (CSD-056). No balance, no packages to buy.
+                    ReadFailureBlock(
+                        failure = ReadFailure.NotOnThisNode(),
+                        tagPrefix = "billing",
+                        notOnThisNode = localizedString("mobile.billing_not_on_this_node"),
+                    )
+                } else {
+                // Current balance card
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                    )
                 ) {
-                    free.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = ink) }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = localizedString("mobile.billing_balance"),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Text(
+                            text = if (currentBalance >= 0) "$currentBalance credits" else localizedString("mobile.login_signin_provider").replace("{provider}", ""),
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.testable("text_billing_balance")
+                        )
+                    }
                 }
-                credits.planName?.takeIf { it.isNotBlank() }?.let { name ->
-                    val plan = localizedString("mobile.billing_plan", "plan", name)
-                    Text(plan, style = MaterialTheme.typography.bodyMedium, color = ink, modifier = Modifier.testable("txt_billing_plan", plan))
+
+                // Products section header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = localizedString("mobile.billing_packages"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        TextButton(
+                            onClick = onRefresh,
+                            modifier = Modifier.testableClickable("btn_billing_refresh") { onRefresh() }
+                        ) {
+                            Text(localizedString("mobile.common_refresh"))
+                        }
+                    }
                 }
+
+                // Product list
+                if (products.isEmpty() && !isLoading) {
+                    // Empty state
+                    Card(
+                        modifier = Modifier.fillMaxWidth().testable("text_billing_no_products")
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = localizedString("mobile.billing_no_products"),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = localizedString("mobile.billing_check_connection"),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                        state = rememberTestableLazyListState(name = "billing_list"),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(products) { product ->
+                            ProductCard(
+                                product = product,
+                                onClick = { onProductClick(product) }
+                            )
+                        }
+                    }
+                }
+                } // not BALANCE_NOT_ON_THIS_NODE
+
+                // Version info at bottom
+                Spacer(modifier = Modifier.weight(if (products.isEmpty() && !isLoading) 1f else 0.01f))
+                Text(
+                    text = "CIRIS v${getAppVersion()} (${getAppBuildNumber()})",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .padding(vertical = 8.dp)
+                        .testable("txt_billing_version")
+                )
+            }
+
+            // Loading overlay
+            if (isLoading && products.isEmpty()) {
+                CircularProgressIndicator(
+                    modifier = Modifier.align(Alignment.Center).testable("billing_loading")
+                )
             }
         }
     }
 }
 
-/** What the store sells, in its own words and at its own prices. */
 @Composable
-private fun Packages(packages: StorePackages, buying: Boolean, onBuy: (productId: String) -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxWidth().testable("state_billing_packages", packages.word),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(localizedString("mobile.billing_packages"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        OffReason("btn_billing_buy", off = buying, reason = localizedString("mobile.billing_purchase_running"))
-        when (packages) {
-            StorePackages.Idle, StorePackages.NoStore -> Unit
-            StorePackages.Loading -> StateBlock(ListState.Loading, tag = "state_billing_packages__loading")
-            StorePackages.NotRead -> StateBlock(
-                ListState.Error(localizedString("mobile.state_read_failed"), localizedString("mobile.state_read_failed_body")),
-                tag = "state_billing_packages__error",
-            )
-            is StorePackages.Listed ->
-                if (packages.rows.isEmpty()) {
-                    StateBlock(ListState.Empty(localizedString("mobile.billing_no_products")), tag = "state_billing_packages__empty")
-                } else packages.rows.forEach { PackageRow(it, buying = buying, onBuy = { onBuy(it.id) }) }
-        }
-    }
-}
-
-/** One package. The row only shows; Buy is the one control that opens the store's sheet. */
-@Composable
-private fun PackageRow(product: ProductInfo, buying: Boolean, onBuy: () -> Unit) {
+private fun ProductCard(
+    product: CreditProduct,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Card(
-        modifier = Modifier.fillMaxWidth().testable("row_billing_package.${product.id}", "${product.displayName}\n${product.displayPrice}"),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .testableClickable("item_product_${product.productId}") { onClick() },
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(product.displayName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                if (product.description.isNotBlank()) {
-                    Text(
-                        product.description,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 Text(
-                    product.displayPrice,
+                    text = "${product.credits} CIRIS Credits",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = product.description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = product.price,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.primary
                 )
                 Button(
-                    onClick = onBuy,
-                    enabled = !buying,
-                    modifier = Modifier.testableWithHandler("btn_billing_buy.${product.id}", enabled = !buying) { onBuy() },
-                    shape = RoundedCornerShape(8.dp),
+                    onClick = onClick,
+                    modifier = Modifier.testableClickable("btn_buy_${product.productId}") { onClick() },
+                    shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(localizedString("mobile.billing_buy"))
                 }
@@ -301,3 +333,21 @@ private fun PackageRow(product: ProductInfo, buying: Boolean, onBuy: () -> Unit)
         }
     }
 }
+
+/**
+ * [BillingScreen]'s `currentBalance` when this node serves no billing route.
+ * Distinct from -1 ("not loaded / sign in"): it is a fact about the node, and
+ * the screen draws neither a balance nor anything to buy.
+ */
+const val BALANCE_NOT_ON_THIS_NODE = -2
+
+/**
+ * Data class for credit products
+ * Matches ProductDetails from BillingManager.kt
+ */
+data class CreditProduct(
+    val productId: String,
+    val credits: Int,
+    val price: String,
+    val description: String
+)

@@ -413,7 +413,7 @@ acts:
   # screen's own values do not survive the trip (they are `remember`ed in it), so the return is a new visit.
   - {id: choose, present: "offer_pane and mode = existing", effect: [{leave: true}], was: btn_delegation_choose_identity}
   # Generate offer code, one button whose act is the mode's (two writes because they send different things).
-  # Disabled with no words today (gap `disabled-reasons-unsaid`).
+  # Disabled with no words today (gap `disabled-reasons-unsaid`), and pressable while disabled (gap `disabled-pressable`).
   - id: create
     present: "offer_pane and mode = create"
     enabled: "label != blank"
@@ -578,85 +578,76 @@ entry in the same commit.
 - id: edition-wait-drawn-as-unread
   card: 'while the app''s probe of the edition waits for its first answer the door is loading; "could not be read" is only a probe that got no answer, or an edition this app does not know (section 2.1, the StateBlock door)'
   code: 'the app''s capabilities start as NodeCapabilities.UNREACHABLE, whose edition is UNKNOWN, and offer() maps UNKNOWN to UNREAD, so before the first answer the screen says mobile.delegations_edition_unread ("could not be read")'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DelegationsViewModel.kt
   open_while: 'NodeEdition\.UNKNOWN -> Offer\.UNREAD'
 - id: reread-keeps-rows
   card: 'while the list is asked again it is loading, and nothing of an earlier answer is drawn as the answer; a read that failed is the failure alone (CSD/5 L3)'
   code: 'refresh keeps the last rows: they stay drawn beside the spinner while a read is out, and under "Couldn''t read your delegations ..." when it fails; while the first read is out the list''s root (delegations_list) is drawn empty beside the spinner'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DelegationsScreen.kt
   open_while: 'Stale rows under a failed refresh: keep them, and say so'
 - id: state-outlives-visit
   card: 'each time the screen opens it has asked nothing and drawn nothing of an earlier visit: no list, no message, no offer''s answer'
   code: 'the view model is the app''s (CIRISApp.kt, `viewModel { DelegationsViewModel(...) }`), so the last visit''s rows or list failure, its notice or error, and the offer''s answer (host, PIN, claim URL) are drawn again on opening, the list until the first read of this visit lands, the rest until the next act or Done'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'val delegationsViewModel: ai\.ciris\.mobile\.shared\.viewmodels\.DelegationsViewModel = viewModel \{'
 - id: list-refusal-as-failure
   card: 'the node''s no to the list (401, 403, 409) is the list''s refused state, said in the node''s terms; a read with no answer is its error state, and the two are told apart (state_delegations_list)'
   code: 'every exception of the list read, a refusal or no answer, becomes one listError string drawn as "Couldn''t read your delegations from this device, so this list is not complete: ..." under delegations_list_error'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DelegationsViewModel.kt
   open_while: '_listError\.value = failure\(e, "read your delegations"\)'
 - id: write-no-answer-as-refusal
   card: 'a write with no answer (nothing back, a 5xx) is drawn as not known, never as the node''s no, and the list is read again, since the grant may have been signed (CSD/5 section 5.1, three outcomes)'
   code: 'act() turns every exception into one error line, delegations_error, "Couldn''t <act>: <message>" for anything but 401, 403 and a code''s 404; nothing is read again after a write that failed, so a grant signed before a later error (v0.5.255 delegate emits the edge, then can still answer 500) is not shown'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DelegationsViewModel.kt
   open_while: 'else -> "Couldn.t \$action: \$\{e\.message\}"'
 - id: code-cleared-before-answer
   card: 'Approve and Refuse take the code (and Approve its constraints) only when the node answered yes; a declined or unanswered act keeps them on screen'
   code: 'onApprove and onDeny empty the code (and the approve constraints) at the press, before any answer, so a mistyped, expired or unanswered code is gone and must be typed again'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DelegationsScreen.kt
   open_while: 'viewModel\.deny\(userCode\)\s*\n\s*userCode = ""'
 - id: key-sent-in-create-mode
   card: 'an offer in mode create sends the label, the mode and the constraints, and no key: the key field is not drawn in that mode (CSD/5 L12)'
   code: 'DelegationBodies.delegate puts `existing_key_id` whenever the key field holds text, so a key typed in mode existing rides along after the mode goes back to create, unseen (the node ignores it there)'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/DelegationBodies.kt
   open_while: 'existingKeyId\?\.trim\(\)\?\.takeIf \{ it\.isNotEmpty\(\) \}\?\.let \{ put\("existing_key_id", it\) \}'
 - id: constraints-folded-away
   card: 'the constraints an offer or an approval sends are on screen when it is sent: the goal, the allow switch and its chips, the deny chips (CSD/5 L12)'
   code: 'ConstraintsEditor folds its body away (`expanded`, false each time the pane is drawn), and folded it says only "Constrained — tap to review or edit." while Generate and Approve still send what is set'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DelegationsScreen.kt
   open_while: 'var expanded by remember \{ mutableStateOf\(false\) \}'
 - id: rows-keyed-by-client
   card: 'one row per live grant, keyed by its signed record (`attestation_id`), so two grants never share a tag (CSD/5 L1); a Revoke on a row says that it withdraws every live grant to that client, which is what the route does (v0.5.255 revoke filters by actor, device_grant.rs :1270-1275)'
   code: 'the list draws one row per live `delegates_to` edge (live_delegations pushes each edge, :1188-1204) but keys row_delegation_ and text_delegation_record_ by the client id, so two grants to one client (two offers to the same existing key while both are live) draw two rows under one tag; the revoke sheet names the client and not that its other rows go too'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DelegationsScreen.kt
   open_while: 'testable\("row_delegation_\$\{d\.clientId\}"\)'
 - id: permits-taken-at-press
   card: '"What this delegation permits" under an offer, and the block Copy all hands over, are the constraints that offer was made with, taken when the node answered it (section 2.1, the permits line)'
   code: 'onCreate sets lastConstraints from the form at the press, before any answer and before the view model''s own checks; when that Generate is refused, unanswered or stopped for a blank label, the offer still on screen from an earlier Generate is drawn, and copied, with constraints it was never made with'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DelegationsScreen.kt
   open_while: 'lastConstraints = constraints\.takeIf \{ !it\.isUnconstrained\(\) \}\s*\n\s*viewModel\.createDelegation\('
 - id: existing-mode-needs-label
   card: 'in mode existing an offer needs the key and nothing else: the label is an echo there, which the node reads only in mode create (section 2.1, create_existing)'
   code: 'the screen enables Generate on the key alone, and createDelegation still refuses a blank label first, sends nothing and draws "Give it a label" (a key pasted by hand comes with no label; one picked from Contacts gets one made from it)'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DelegationsViewModel.kt
   open_while: 'if \(name\.isEmpty\(\)\) \{\s*\n\s*_error\.value = ai\.ciris\.mobile\.shared\.localization\.LocalizationHelper\.getString\("mobile\.delegations_label_required"\)'
+- id: disabled-pressable
+  card: 'a disabled control cannot be pressed (Generate with no label or key, Approve and Refuse with no code, every control while an act is out)'
+  code: 'each of them passes `enabled` to its Button, Switch or FilterChip and not to testableClickable, which then adds a clickable that is always enabled (TestAutomation.kt:340-353): the press runs the act anyway, and the view model''s own checks are what stop an empty one'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DelegationsScreen.kt
+  open_while: 'testableClickable\("btn_delegation_create"\) \{ onCreate\(\) \}'
 - id: disabled-reasons-unsaid
   card: 'a disabled Generate says why (mobile.delegations_label_required in mode create; in mode existing a sentence the bundle does not hold yet, mobile.community_add_key_needed standing in), and a disabled Approve or Refuse says mobile.delegations_code_required'
-  code: 'the buttons are greyed with no words'
-  issue: 'CIRISClient#732'
+  code: 'the buttons are greyed with no words; the sentences are drawn only by the view model after a press'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DelegationsScreen.kt
   open_until: 'mobile\.delegations_code_required'
 - id: revoke-behind-confirm
   card: 'Revoke is a way out and takes one step, with no sheet in front (CC exit_is_one_step; section 2.1, the draft)'
   code: 'Revoke opens a ConfirmSheet (who, what changes, who signs) and only its confirm sends the revoke'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DelegationsScreen.kt
   open_while: 'tagPrefix = "revoke_delegation"'
 - id: words-built-in-code
   card: 'every word the screen draws is in the person''s language, from the bundle, and names no wire id'
   code: 'English literals in code: the pane titles ("Offer a code", "Approve a code", "Manage"), "Generate an offer code", "New fed-ID", "Existing fed-ID", "Choose from Contacts", "Change identity (...)", "Or paste a key_id manually", "Existing fed-ID key_id", the Copy buttons'' "Copy <label>", "Generate offer code", "Host", "PIN", "Claim URL", "Client", "Hand this URL + PIN over; it expires in N minutes.", "Done", "Copied", the arrow''s "Back", and the view model''s "Sign in as the owner first.", "Enter the existing fed-ID key_id, or switch to creating a new one.", "Enter the code you want to refuse (e.g. ABCD-1234).", "Couldn''t <act>: ...", "Refused — the code ... can no longer be used to act for you." (untrue on 0.5.x, where a refused code can still be approved, section 3) and "Revoked <id>."; each row draws its raw scope id (owner:act-on-behalf)'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DelegationsScreen.kt
   open_while: 'PaneTab\("Offer a code"'
 ```

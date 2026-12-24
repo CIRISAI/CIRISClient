@@ -43,19 +43,19 @@ fields:
     type: string
     example: "net.radio.frequency_hz = 915000000"
     renders: "net.radio.frequency_hz — 915000000. The dotted key, its value, and when and by whom it changed."
-    tag: "row_config_setting.${item.key}"
+    tag: "proposed:row_config_net_radio_frequency_hz"
   - ceg: x_private:config_updated_by
     use: display-only
     type: string
     example: "wa-owner-4a19c2"
     renders: "Changed by you, 3 days ago — `updated_by` / `updated_at` on the list route. CC 3.4.5 makes the emitter the whole claim, so this row is not decoration."
-    tag: "txt_config_changed_by.${item.key}"
+    tag: "proposed:row_config_attester"
   - ceg: x_private:config_is_sensitive
     use: display-only
     type: bool
     example: true
     renders: "******** with a `mobile.config_sensitive` chip in the warning tone, and a Show press (`btn_config_reveal_{key}`) that draws the value until Hide (ConfigScreen.kt:479-505, :530-533). Masked when `is_sensitive` is true, or, when the answer has no `is_sensitive` (this device's never does: ConfigEntry has no such member, src/graph_config.rs:258-271 at v0.7.5; pending (CIRISServer)), when the key's name says secret (`configMasked`, `ConfigWire.kt`), so `auth.admin_key_ids` is masked by its name. The edit field of a masked value is dots until Show (`btn_config_edit_reveal`, ConfigScreen.kt:583-601)"
-    tag: "txt_config_sensitive.${item.key}"
+    tag: "proposed:chip_config_sensitive"
   - ceg: x_private:config_cohort_scope
     use: display-only
     type: unconfirmed
@@ -91,10 +91,10 @@ peers) **MUST** be `self`; `load` may go wider. A screen that lets an owner
 edit a config key without showing which of those it is cannot warn them.
 
 ```yaml csd:states
-populated: {tag: state_config_settings__populated}
-empty:     {tag: state_config_settings__empty, renders: "ConfigScreen.kt:230-245 — 'No configurations found': an answered list with no setting, or a search or category that matches none of the settings answered (the narrowing is this device's own; §2.1)"}
-loading:   {tag: state_config_settings__loading, renders: "ConfigScreen.kt:136-145 — a progress affordance while `configData.sections` is empty; no sentence"}
-error:     {tag: state_config_settings__error, renders: "ConfigScreen.kt:219-229 — `ReadFailureBlock` ('Couldn't read this'), carried in `ConfigScreenData.readFailure`, so a failed read no longer lands on the search-miss sentence. An answer that is no draws state_config_settings__refused with its own sentence, and a store the device says it could not read draws state_config_settings__unknown"}
+populated: {tag: "proposed:config_sections"}
+empty:     {tag: "proposed:config_empty", renders: "ConfigScreen.kt:230-245 — 'No configurations found': an answered list with no setting, or a search or category that matches none of the settings answered (the narrowing is this device's own; §2.1)"}
+loading:   {tag: "proposed:config_loading", renders: "ConfigScreen.kt:136-145 — a progress affordance while `configData.sections` is empty; no sentence"}
+error:     {tag: "proposed:config_error", renders: "ConfigScreen.kt:219-229 — `ReadFailureBlock` ('Couldn't read this'), carried in `ConfigScreenData.readFailure`, so a failed read no longer lands on the search-miss sentence. Every non-2xx is drawn here too, refusals included (§2.1, gap `list-answers-one-error`)"}
 ```
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
@@ -161,14 +161,14 @@ reads:
   #     (:138, :166-172), or 500 config.read_failed when the config plane cannot be listed (:267-270). Both are
   #     answers with an id: the node says its own store did not read.
   #   not_served: a 404 with no reason id, from a node that does not mount /v1/config. v0.7.5 mounts it, so this is a
-  #     node older than the route: "This isn't available on this device yet."
+  #     node older than the route (gap `not-served-words`).
   # A 401 (config.missing_bearer, config.invalid_session) is the session layer's (SessionRetry, installed on
   # agentHttpClient). A body that cannot be read is `failed`.
   list:
     via: {verb: GET, path: /v1/config}
     of: []
     carries:
-      kind: {type: enum, values: [listed, refused, unreadable, not_served], keyed_on: reason_id, served_by: node}
+      kind: {type: enum, values: [listed, refused, unreadable, not_served], keyed_on: reason_id}
       # The node holds at least one setting. A fresh node may hold none: nothing in list_configs promises a row.
       rows: {type: bool, facet: data}
       # The setting drawn is masked (ConfigViewModel.organizeConfigs -> configMasked, ConfigWire.kt): the row's
@@ -265,23 +265,23 @@ instances:
       not_on_this_node: "list = ok and list.kind = not_served"
       empty:            "listed and not list.rows"
       populated:        listed_rows
-    was: {loading: config_loading, error: config_error, not_on_this_node: config_not_on_this_node, empty: config_empty, populated: "item_config_section_$section"}
+    was: {loading: config_loading, error: config_error, not_on_this_node: config_not_on_this_node, empty: config_empty}
   # The list under the top bar (search, chips, the mesh plane, the self plane), drawn whenever the list is not out.
   - {id: body, primitive: CardShell, present: "list != pending", was: config_sections}
   - {id: search, primitive: Field, var: query, present: "list != pending and not editing", was: input_config_search}
   - {id: category, primitive: Choice, var: category, present: "list != pending and not editing", was: [chip_config_category_all, "chip_config_category_${category.id}"]}
   # One section (the key's first dotted word, or adapter.<name>), with its count of settings.
-  - {id: section, primitive: ItemRow, of: list, per: section, present: listed_rows, was: "row_config_section.${section.name}"}
+  - {id: section, primitive: ItemRow, of: list, per: section, present: listed_rows}
   # One setting of an open section: its dotted key, its value, and who changed it ("Updated: {date} by {user}"; the
   # node sends `updated_by` and no time, gap `changed-at-not-sent`).
-  - {id: setting, primitive: ItemRow, of: list, per: setting, present: setting_rows, was: "row_config_setting.${item.key}"}
+  - {id: setting, primitive: ItemRow, of: list, per: setting, present: setting_rows}
   # The value: in clear when the setting is not masked or Show was pressed; else ******** (configValueShown,
-  # ConfigScreen.kt:441-442, :530-533; the `was:` tag is on both, its text is the drawn one). A masked setting also
-  # carries the `mobile.config_sensitive` chip (:479-491).
+  # ConfigScreen.kt:441-442, :530-533; one tag for both, its text is the drawn one). A masked setting also carries the
+  # `mobile.config_sensitive` chip (:479-491).
   - {id: value, primitive: FieldRow, of: list, per: setting, present: "setting_rows and (not list.masked or value_shown)", was: "txt_config_value_$tagKey"}
-  - {id: value_masked, primitive: FieldRow, of: list, per: setting, present: "masked_row and not value_shown", was: "txt_config_value_masked.${item.key}"}
-  - {id: sensitive, primitive: FieldRow, of: list, per: setting, present: masked_row, was: "txt_config_sensitive.${item.key}"}
-  - {id: changed_by, primitive: FieldRow, of: list, per: setting, present: setting_rows, was: "txt_config_changed_by.${item.key}"}
+  - {id: value_masked, primitive: FieldRow, of: list, per: setting, present: "masked_row and not value_shown"}
+  - {id: sensitive, primitive: FieldRow, of: list, per: setting, present: masked_row}
+  - {id: changed_by, primitive: FieldRow, of: list, per: setting, present: setting_rows}
   # The edit dialog: the key, and the value to write. For a masked setting the field is one line of dots until the
   # dialog's Show (`masked_row and not edit_shown`, ConfigScreen.kt:583, :598-601): one field and one tag either way,
   # and its text is never held by the automation surface while the setting is masked, shown or not
@@ -319,14 +319,13 @@ instances:
       idle:             "mesh = idle"
       loading:          "mesh = pending"
       error:            "mesh = failed"
-      # A 0.6 node: the plane is not served here (gap `mesh-asked-ungated`).
+      # A 0.6 node: the plane is not served here (gaps `mesh-asked-ungated`, `mesh-not-served-unsaid`).
       not_on_this_node: "mesh = ok and mesh.kind = not_served"
       populated:        mesh_answered
-    was: {populated: "item_mesh_config_key_${setting.key}"}
   # One key the plane answers, its effective value beside its consumption label (MeshConfigSection.kt:495-625);
   # unfolded, its provenance, its roots and their TTLs. The rest of the plane's body is the draft below.
-  - {id: mesh_key, primitive: ItemRow, of: mesh, per: key, present: "mesh_drawn and mesh_answered and mesh.keys", was: "row_config_mesh_key.${setting.key}"}
-  - {id: mesh_key_provenance, primitive: FieldRow, of: mesh, per: key, present: "mesh_drawn and mesh_answered and mesh.keys and mesh_key_open", was: "txt_config_mesh_key_provenance.${setting.key}"}
+  - {id: mesh_key, primitive: ItemRow, of: mesh, per: key, present: "mesh_drawn and mesh_answered and mesh.keys"}
+  - {id: mesh_key_provenance, primitive: FieldRow, of: mesh, per: key, present: "mesh_drawn and mesh_answered and mesh.keys and mesh_key_open"}
   # "Below: this device's own configuration, set by its owner." (surfaces.mesh_config.self_plane_below).
   - {id: self_plane_below, primitive: FieldRow, present: "list != pending"}
 ```
@@ -341,8 +340,8 @@ acts:
   # answers, not beside it. The section asks again each time it comes back into the composition; the model asks once,
   # and the plane's own Refresh is the way to ask again.
   - {id: entry_mesh, present: "list != idle and list != pending and mesh = idle", effect: [{ask: mesh}]}
-  # Off while the list is out, and says why. The app turns it off for a save or a delete that is out, too.
-  - {id: refresh, present: "not editing", enabled: "list != pending", reason: mobile.state_loading, effect: [{ask: list}]}
+  # Off while the list is out, and says why (gap `refresh-off-no-reason`).
+  - {id: refresh, present: "not editing", enabled: "list != pending", reason: mobile.common_loading, effect: [{ask: list}]}
   - {id: section_toggle, per: section, present: "listed_rows and not editing", effect: [{toggle: section_open}], was: "item_config_section_$section"}
   # Show / Hide on a masked setting's row (ConfigScreen.kt:494-505). It asks nothing.
   - {id: value_reveal, per: setting, present: "masked_row and not editing", effect: [{toggle: value_shown}], was: "btn_config_reveal_$tagKey"}
@@ -354,7 +353,7 @@ acts:
   - {id: delete_open, per: setting, present: "setting_rows and not editing", effect: [{set: {write_result: none}}, {open: delete}], was: "btn_config_delete_$tagKey"}
   # The mesh plane's header folds and unfolds it; its Refresh asks the plane again.
   - {id: mesh_toggle, present: "list != pending and not editing", effect: [{toggle: mesh_open}], was: item_mesh_config_header}
-  - {id: mesh_refresh, present: "list != pending and not editing", enabled: "mesh != pending", reason: mobile.state_loading, effect: [{ask: mesh}], was: btn_mesh_config_refresh}
+  - {id: mesh_refresh, present: "list != pending and not editing", enabled: "mesh != pending", reason: mobile.common_loading, effect: [{ask: mesh}], was: btn_mesh_config_refresh}
   - {id: mesh_key_unfold, per: key, present: "mesh_drawn and mesh_answered and mesh.keys and not editing", effect: [{toggle: mesh_key_open}], was: "item_mesh_config_key_${setting.key}"}
 ```
 
@@ -362,7 +361,7 @@ acts:
 opens, and the mesh plane once its section is drawn, after the list has
 answered. While the list is out the
 whole body is one progress affordance; Refresh is off then and says why
-("Loading", `mobile.state_loading`). An answer is one of five things, each
+("Loading...", `mobile.common_loading`). An answer is one of five things, each
 its own state: the settings, none, a refusal by its id (not the owner's
 session, or a node with no owner), the node saying its own store did not read,
 or a bare 404 from a node without the route. The search and the chips narrow
@@ -397,6 +396,17 @@ it answers, and each key is drawn with its value and its consumption label; a
 press unfolds the key's provenance. What else the answered plane draws, and its
 two write paths, are the draft below.
 
+*The back arrow is a draft.* `ConfigScreen` passes `btn_config_back` as
+`ScreenTopBar`'s `navigationIcon`, and `ScreenTopBar` drops `navigationIcon`
+inside the shell (`ui/shell/ScreenTopBar.kt`, `LocalInsideShell`), which wraps
+this screen, so the button is never drawn; the shell's own arrow leaves.
+Deleting the button closes gap `back-never-drawn`; then delete this fence too.
+
+```yaml csd5-draft
+acts:
+  - {id: back, effect: [{leave: true}]}
+```
+
 *The mesh plane's body and its writes are a draft* (whose: CIRISServer, which
 rebuilds the plane for 0.6; what moves it: the 0.6 routes, read at a pinned
 source). The gated read above stops at "answered". What the Kotlin draws of an
@@ -411,6 +421,8 @@ attest when it widens; the row's scope is not read here, so `confirm:` is
 provisional. The Kotlin sends either write straight from the dialog, with no
 sheet, and the durable write's Submit is enabled before its dry run is taken and
 sends values the dry run did not cover when they were edited after it (L7, L11).
+The dry run's and the submit's `testableClickable` handlers are empty (`{}`,
+MeshConfigSection.kt:954, :968), so a driven press does nothing.
 
 ```yaml csd5-draft
 reads:
@@ -446,80 +458,98 @@ acts:
 source today, not observed on a node.
 
 ```yaml csd:code_gaps
+- id: back-never-drawn
+  card: 'the screen draws no back of its own: inside the shell the shell''s arrow leaves'
+  code: 'ConfigScreen passes btn_config_back as ScreenTopBar''s navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
+  open_while: 'testableClickable\("btn_config_back"\)'
+- id: list-answers-one-error
+  card: 'each answer that is not a list is its own state: a refusal by its reason id (refused: config.not_owner, config.node_unowned), the node''s own store not read (unknown: config.store_unavailable, config.read_failed); only a reply that cannot be read is error'
+  code: 'listConfigs sends through configList, which throws "API error: HTTP <status>" for every non-2xx without reading the body, so ReadFailure.of makes each one but a 404 Failed (a 404 is NotOnThisNode by the status in the message, whatever its body) and the screen draws "Couldn''t read this" for a refusal as for no answer'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'private suspend fun configList\([\s\S]{0,500}if \(!response\.status\.isSuccess\(\)\) \{\s*\n[^\n]*\n\s*throw RuntimeException\("API error: HTTP \$\{response\.status\.value\}"\)'
+- id: not-served-words
+  card: 'a bare 404 on the list (the read `list` carries kind = not_served: a node without the route) is drawn as not on this device, in words that say this device does not have the setting list yet'
+  code: 'ConfigScreen passes no notOnThisNode to ReadFailureBlock, so the default mobile.state_not_on_this_node is drawn: it says the screen belongs to an AI assistant and this device runs without one, which is false of the node''s own config'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
+  open_while: 'tagPrefix = "config",\s*\n\s*\)'
 - id: reread-keeps-list
   card: 'a read in flight draws loading and nothing of the previous answer (L3)'
   code: 'the progress affordance is drawn only while sections is empty, so Refresh, a write''s re-read and every opening after the first keep the previous list drawn, with no loading, until the answer; a masked value Show revealed stays revealed through the re-read (ConfigItemRow''s remember(item.key) stays with the row)'
-  issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
   open_while: 'if \(isLoading && configData\.sections\.isEmpty\(\)\)'
+- id: refresh-off-no-reason
+  card: 'Refresh is off while the list is out, and says why (mobile.common_loading, L5)'
+  code: 'the IconButton is disabled on isLoading, which a write also sets, and draws no reason; testableClickable is not passed enabled, so a driven press refreshes while it is off'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
+  open_while: 'enabled = !isLoading,\s*\n\s*modifier = Modifier\.testableClickable\("btn_config_refresh"\)'
 - id: edit-no-sheet
   card: 'Save puts the change in front of the person (sheet_config_edit) and the PUT is sent only from its confirm: the gate reads a supersede by its cell''s boolean (CSD5.md §4). CC''s cell confirms a supersede only when it widens the row''s scope, and a config row stays at self, so when the gate reads by_scope_change this sheet leaves the card and the gap closes with it'
   code: 'the dialog''s Save calls onUpdateConfig at once and closes the dialog'
-  issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
   open_until: 'sheet_config_edit'
   decides: 'CIRISConstitution (the gate reading by_scope_change, after the cut)'
 - id: save-off-no-reason
   card: 'a Save that is off says why (L5); the model keeps no equality of texts (CSD5.md §6 item 4), so it holds Save on'
   code: 'Save is disabled while the text equals the value the dialog opened with, draws no reason, and en.json has no key that says the value is unchanged'
-  issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
   open_while: 'enabled = editedValue != currentValue'
 - id: edit-field-label
   card: 'the edit field is labelled as the setting''s value'
   code: 'the field is labelled with mobile.tickets_notes_hint, "Optional - additional context", a support ticket''s note label'
-  issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
   open_while: 'label = \{ Text\(localizedString\("mobile\.tickets_notes_hint"\)\) \}'
 - id: write-outcome-not-drawn
   card: 'a change or a delete the node refuses leaves a line with its reason id (write_refused); one with no answer leaves a line that says it is not known whether it was made (write_not_known), and the list is read again'
   code: 'updateConfig and deleteConfig throw "API error: HTTP <status>" without reading the reason id; the view model puts an English sentence in _error, which CIRISApp only logs, and reads the list again only on success. A refused or failed write draws nothing: the dialog has closed and the old value stays. A list or object edited into text that is not its JSON is refused on this device (configValueFor) the same silent way'
-  issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ConfigViewModel.kt
   open_while: '_error\.value = "Failed to update configuration: \$\{e\.message\}"'
 - id: edit-type-not-kept
   card: 'an edit is written with the JSON type the value was read with; text that is not of that type is not sent, and the screen says so'
   code: 'configValueFor sends text that does not parse as the number or boolean a key was read as as a JSON string (the fall-through return), so a typo in a number or boolean setting changes the key''s type on the node, where the reader of that key (snap.i64(), snap.bool(), no coercion, src/graph_config.rs:385-397 at v0.7.5) no longer finds its value'
-  issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/ConfigWire.kt
   open_while: 'toDoubleOrNull\(\)\?\.let \{ return JsonPrimitive\(it\) \}\s*\n\s*\}\s*\n\s*return JsonPrimitive\(text\)'
 - id: delete-says-no-way-back
   card: 'the delete sheet says what deleting does (the setting will read as unset on this device) and never that it cannot be undone: CC''s undo cell for the row is a supersede, not gap, the node keeps the history (a tombstone, src/graph_config.rs:1160-1176), and setting the key again sets it, though not from this screen (§2.1)'
   code: 'the sheet draws mobile.config_delete_confirm, which ends "This cannot be undone."'
-  issue: 'CIRISClient#711'
   where: client/androidApp/src/main/assets/localization/en.json
   open_while: '"config_delete_confirm": "[^\n]*This cannot be undone'
 - id: changed-at-not-sent
   card: 'when a setting changed is drawn only when the node sent it; the node sends updated_by and no time (ConfigEntry, src/graph_config.rs:258-271)'
   code: 'organizeConfigs fills a missing updated_at with the English word "Unknown", and the row reads "Updated: Unknown by <id>"'
-  issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ConfigViewModel.kt
   open_while: 'updatedAt = config\.updatedAt \?: "Unknown"'
 - id: english-in-code
   card: 'every word drawn is in the person''s language'
   code: 'a section''s count is the English "<n> items", and the category chips and badges are the English labels of CONFIG_CATEGORIES (Adapters, Services, Security, ...)'
-  issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
   open_while: 'text = "\$\{section\.items\.size\} items"'
 - id: mesh-asked-ungated
   card: 'the mesh plane is asked of a 0.5.x node; a node that reports "edition": 2 has no mesh-config route, and the section says the plane is not on this device'
   code: 'MeshConfigViewModel asks GET /v1/mesh-config of every node, edition 2 included (docs/handoff/server-routes-v0.7.5-2026-12-21.txt lists the call as unserved)'
-  issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/MeshConfigViewModel.kt
   open_while: '_read\.value = apiClient\.getMeshConfig\(\)'
   blocked_on: 'CIRISServer (the 0.6 mesh-config routes: 0.6 pending)'
+- id: mesh-not-served-unsaid
+  card: 'a 404 on the mesh plane (mesh.kind = not_served) draws not on this device'
+  code: 'decodeSurfaceBody decodes the body whatever the status: a bare node''s empty 404 body becomes an exception whose text is drawn raw, and an AI assistant''s forwarded 404 {"detail": "Not Found"} decodes as a MeshConfigRead with every default, so the plane is drawn as an unknown-values plane with an empty standing, and Write and History are offered'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'return try \{\s*\n\s*jsonConfig\.decodeFromString\(serializer, raw\)'
 - id: mesh-error-raw
   card: 'a failed read of the mesh plane draws the read-failed words (error)'
   code: 'the section draws the exception''s message in the error colour, as English or as a status line'
-  issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MeshConfigSection.kt
   open_while: 'error\?\.let \{\s*\n\s*Text\(\s*\n\s*text = it,'
 - id: mesh-reread-keeps-plane
   card: 'a read of the mesh plane in flight draws loading and nothing of the previous answer (L3)'
   code: 'the progress affordance is drawn only while no plane is held; a re-read keeps the previous plane, and a failed re-read keeps it drawn under the error text'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MeshConfigSection.kt
   open_while: 'if \(loading && read == null\)'
+- id: mesh-refresh-off-no-reason
+  card: 'the mesh plane''s Refresh is off while its read is out, and says why (mobile.common_loading, L5)'
+  code: 'the IconButton is disabled on loading and draws no reason; testableClickable is not passed enabled'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MeshConfigSection.kt
+  open_while: 'enabled = !loading,\s*\n\s*modifier = Modifier\.testableClickable\("btn_mesh_config_refresh"\)'
 ```
 
 ## 3. Contracts (who)
@@ -551,13 +581,12 @@ expect:
   visible: [input_config_search, btn_config_refresh]
 ```
 
-Search for a key that exists (`net.announce_ownership`, on a node its owner announced)
-and unfold its section; a search does not unfold it.
+Search for a key that exists.
 
 ```yaml
 expect:
   state: populated
-  visible: ["row_config_setting.net.announce_ownership"]
+  visible: [row_config_net_radio_frequency_hz]
 ```
 
 Search for one that does not → the empty state; clear → the list again.
@@ -599,13 +628,15 @@ fold (CC 3.1.9.2) needs two, which the gate does not stand up.
 
 1. **Placement is right and the two-plane split is already documented in
    code** (`ConfigScreen.kt:52`–`60`). The mesh plane has genuinely good tags
-   (twenty of them, including the dry-run and the confirm). The self plane had
-   five and no row tag; its sections and settings now carry their own
-   (`row_config_section`, `row_config_setting`).
-2. **The self plane's error state and its refusals are drawn; its writes'
-   outcomes are not.** A failed list read is `ReadFailureBlock`
-   (`config_error`), a refusal is drawn by its id, and a refused or failed
-   change or delete draws nothing at all (`write-outcome-not-drawn`, §2.1). The node's list marks no
+   (twenty of them, including the dry-run and the confirm). The self plane has
+   five. That asymmetry is backwards: the plane an owner edits is the one with
+   no row tags.
+2. **The self plane's error state is drawn; its refusals and its writes'
+   outcomes are not.** A failed list read is now `ReadFailureBlock`
+   (`config_error`), no longer the search-miss sentence. But every non-2xx is
+   drawn as that same failure, a refusal by its id included
+   (`list-answers-one-error`), and a refused or failed change or delete draws
+   nothing at all (`write-outcome-not-drawn`, §2.1). The node's list marks no
    value sensitive (v0.7.5 `ConfigEntry` has no `is_sensitive`), so the screen
    masks by the key's name (`configMasked`; `auth.admin_key_ids` is masked by
    it) and draws Show beside a masked value. **Ask (CIRISServer):** whether to
@@ -657,8 +688,7 @@ Transport into Config would lose the typing.
 - *Values keep their type.* The node reads `snap.bool()` / `snap.i64()` without
   coercion, so an edit writes the type the value had (`configValueFor`), not a
   string.
-- *Back arrow* goes to This node. Since superseded: the screen has no arrow of its own any more, and the shell's arrow
-  leaves.
+- *Back arrow* goes to This node. Since superseded: inside the destinations shell the screen's own arrow is never drawn and the shell's arrow leaves (§2.1, gap `back-never-drawn`).
 
 **Still open**
 - No cohort envelope on `GET /v1/config`, and one PUT per key:
@@ -675,7 +705,7 @@ Transport into Config would lose the typing.
   `/v1/agent/config` (pending (CIRISAgent 3.1)), and this device's
   `/v1/config` when the AI assistant answers 404 there (remembered until the
   mode or the address changes) or there is none. `ConfigSourceTest`.
-- Error bodies differ (`{detail}` agent, `{error}` + `reason_id` node). On the node, which is all this screen reads, the list draws a refusal by its id and the writes draw none (§2.1 gap `write-outcome-not-drawn`).
+- Error bodies differ (`{detail}` agent, `{error}` + `reason_id` node). On the node, which is all this screen reads, the list draws every refusal as a failed read and the writes draw none (§2.1 gaps `list-answers-one-error`, `write-outcome-not-drawn`).
 - **Host rule: This node › Config always edits THE NODE's
   config**, at the node URL, whatever the app is attached to. The agent's
   `GraphConfigService` is a separate store: `ConfigNode`s in the agent's own

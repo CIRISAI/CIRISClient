@@ -87,8 +87,8 @@ fields:
     use: display-only
     type: "enum[WORK,DREAM,PLAY,SOLITUDE,WAKEUP,SHUTDOWN]"
     example: "WORK"
-    renders: "the cognitive-state word in the status bar — tap opens Cognitive Sessions (CSD-011). `btn_agent_state` is a different control: the processing-state icon beside the composer, which opens the emoji legend"
-    tag: btn_interact_open_sessions
+    renders: "the cognitive-state word in the status bar — tap opens Cognitive Sessions (CSD-011). It has no tag today. `btn_agent_state` is a different control: the processing-state icon beside the composer, which opens the emoji legend"
+    tag: "proposed:interact_cognitive_state"
   - ceg: x_private:pending_deferrals
     use: display-only
     type: int
@@ -129,15 +129,15 @@ it back into the agent's context would be the violation. The client reads it at
 
 ```yaml csd:states
 populated: {tag: interact_transcript, renders: "the list of bubbles; the AI-hallucination banner sits above it permanently"}
-empty:     {tag: state_interact_history__empty, renders: "the first-run panel (EmptyStateView)"}
-loading:   {tag: state_interact_history__loading, renders: "the first read in flight: a spinner above the list, and the first-run panel is NOT drawn"}
-error:     {tag: "proposed:state_interact_history__error", renders: "a first read that failed: not drawn today, the first-run panel stands in for it (gap history-failure-drawn-as-empty). A send with no known outcome is a system row, msg_system_<n>, beside the person's own bubble"}
+empty:     {tag: "proposed:state_interact_history", renders: "the first-run panel: EmptyStateView carries NO tag today, so an empty transcript is invisible to /tree"}
+loading:   {tag: "proposed:state_interact_history", renders: "the first read in flight: a spinner above the list, and the first-run panel is NOT drawn"}
+error:     {tag: "proposed:state_interact_history", renders: "a first read that failed: not drawn today, the first-run panel stands in for it (gap history-failure-drawn-as-empty). A send with no known outcome is a system row, msg_system_<n>, beside the person's own bubble"}
 ```
 
-`error` and `empty` must not look alike, and today they do: a failed first read
-draws the empty panel, and the block's tag then says `empty`, so "the agent has
-never spoken to me" and "the history could not be read" are the same observation
-to the gate and to the person (gap `history-failure-drawn-as-empty`).
+`error` and `empty` must not look alike, and today they do: **the empty panel has
+no tag at all**, and a failed first read draws it, so "the agent has never spoken
+to me" and "the history could not be read" are the same observation to the gate
+and to the person (gaps `history-failure-drawn-as-empty`, `history-state-untagged`).
 A message the agent's history marks as an error is a transcript row (`ErrorMessage`,
 `msg_error_<n>`); a send with no known outcome is not that: it is a system row
 (`msg_system_<n>`).
@@ -242,33 +242,26 @@ prints the same). A tag the scan cannot read is listed here and not under `was:`
 
 | derived (this model) | the Kotlin today |
 |---|---|
-| `state_interact_history` (value: the state) | the same name, on the box that holds the list or the first-run panel; it says `empty` for a first read that failed (gap `history-failure-drawn-as-empty`) |
-| `state_interact_history__populated` | `interact_transcript` (`was:`): the list, drawn while it has rows or the first read is pending |
-| `state_interact_history__loading`, `__empty` | the same names, on the spinner and the first-run panel |
-| `state_interact_history__idle`, `__error` | none: the spinner is drawn from the start, before the read is asked |
+| `state_interact_history` (value: the state) | `interact_transcript` (the list, drawn while it has rows or the first read is pending); the spinner and the first-run panel carry no tag (gap `history-state-untagged`) |
 | `msg_interact_row.<message>`, `msg_interact_added_row.<message>`, `msg_interact_system_row.<message>` | `msg_<role>_<n>`: `ChatTranscriptTags.kt` builds it as a string template over a role word and a count, which the scan cannot read, plus `msg_user_latest`, `msg_reply_latest` and `msg_user_latest_attachment_<i>`; a file chip is `msg_user_<n>_attachment_<i>` and its note `..._note`; the not-confirmed mark of a send of unknown outcome is `msg_user_<n>_unconfirmed` (built as `${rowTag}_unconfirmed`; `msg_user_latest_unconfirmed` is not drawn) |
 | `input_interact_input` | `input_message` (`was:`) |
 | `btn_interact_send` | `btn_send` (`was:`) |
-| `btn_interact_attach` | `btn_attach` (`was:`); the chosen files are `attachment_strip` (`txt_interact_attached`, `was:`), a file is `attachment_chip_<i>` and its remove button `btn_interact_remove_attachment.<i>` |
+| `btn_interact_attach` | `btn_attach` (`was:`); a chosen file is `attachment_strip` and `attachment_chip_<i>` |
 | `txt_interact_attachment_policy`, `txt_interact_attachment_too_large`, `..._unsupported_type`, `..._too_many` | `interact_attachment_policy` (a probe: where the paperclip's limits came from), `interact_attachment_too_large`, `..._unsupported_type`, `..._too_many` (`was:`); each refusal has `<tag>_dismiss` |
 | `txt_interact_shed` and its two buttons | `chat_shed_notice`, `chat_shed_retry`, `chat_shed_dismiss` (`was:`) |
 | `btn_interact_toggle_timeline`, `btn_interact_clear_timeline` | `btn_toggle_timeline`, `btn_clear_timeline` (`was:`) |
-| `btn_interact_legend_toggle`, `btn_interact_legend_close` | `btn_agent_state`, `btn_close_legend` (`was:`). **`btn_agent_state` is the processing-state icon beside the composer and opens the emoji legend**; it does not open Cognitive Sessions: the cognitive-state word in the status bar does (`btn_interact_open_sessions`, the same) |
+| `btn_interact_legend_toggle`, `btn_interact_legend_close` | `btn_agent_state`, `btn_close_legend` (`was:`). **`btn_agent_state` is the processing-state icon beside the composer and opens the emoji legend**; it does not open Cognitive Sessions: the cognitive-state word in the status bar does (`open_sessions`, no tag today) |
 | `btn_interact_debug_toggle` | `btn_interact_debug_toggle` (the same) |
 | `btn_interact_refresh_billing_signin` | the same |
-| `card_interact_timeline`, `card_interact_legend` | the same |
-| `state_interact_runtime` (value: the state) | the same name, on the status bar, which holds the brake (gap `runtime-state-untagged-while-quiet`) |
-| `state_interact_runtime__populated`, `__refused` | the same names, on the sentence under the bar: the paused note, or that this sign-in cannot read it |
-| `state_interact_runtime__idle`, `__loading`, `__error` | none |
-| `txt_interact_runtime_refusal` | the same name: the refusal, drawn in place of the paused or unreadable sentence (gap `runtime-state-untagged-while-quiet`) |
+| `state_interact_runtime` (value: the state) | `state_interact_runtime`, today a text row that carries the sentence and exists only while there is one (gap `runtime-state-untagged-while-quiet`) |
+| `txt_interact_runtime_refusal` | none today: the refusal is drawn as the text of `state_interact_runtime`, in place of the paused or unreadable note (gap `runtime-state-untagged-while-quiet`) |
 | `btn_interact_pause`'s old name, `btn_interact_resume` | `btn_emergency_stop` (`was:`, the pause), `btn_interact_resume` (the same) |
 
 `load`, `reload`, `poll`, `stream_step` and `runtime_read` are not presses: they
 are the screen asking, and the model's own moves. The `btn_interact_*` tags
 derived for them exist in no Kotlin and are never drawn. `billing_signin`
-derives `txt_interact_billing_signin`, the banner; its sentence is read under
-`btn_interact_refresh_billing_signin_text`, and its button is
-`btn_interact_refresh_billing_signin`, the same name.
+derives `txt_interact_billing_signin`, which the banner does not carry;
+the banner's button is `btn_interact_refresh_billing_signin`, the same name.
 
 ```yaml csd:inputs
 local:
@@ -292,13 +285,11 @@ local:
   billing_stale:   {type: bool}
 reads:
   history:
-    via: {verb: GET, path: /v1/agent/history}
     of: []
     carries:
       # GET /v1/agent/history names at least one message.
       any: {type: bool}
   runtime:
-    via: {verb: POST, path: "/v1/system/runtime/{action}"}
     of: []
     carries:
       # POST /v1/system/runtime/state says `processor_state: paused`. Anything else reads as running (RuntimeHold.of).
@@ -309,10 +300,10 @@ reads:
       - "not runtime.forbidden or not runtime.paused"
 writes:
   # The agent's own channel, not a CEG row: no row, one step.
-  send:   {via: {verb: POST, path: /v1/agent/interact}, sends: [input, attached], row: null, confirm: false}
+  send:   {sends: [input, attached], row: null, confirm: false}
   # POST /v1/system/runtime/pause and /resume (§2.3). Neither writes a row. One step each (Eric, 2026-12-02).
-  pause:  {via: {verb: POST, path: "/v1/system/runtime/{action}"}, sends: [], row: null, confirm: false}
-  resume: {via: {verb: POST, path: "/v1/system/runtime/{action}"}, sends: [], row: null, confirm: false}
+  pause:  {sends: [], row: null, confirm: false}
+  resume: {sends: [], row: null, confirm: false}
 defs:
   runtime_paused: "runtime = ok and runtime.paused"
   runtime_closed: "runtime = ok and runtime.forbidden"
@@ -337,7 +328,7 @@ instances:
   - {id: added_row, primitive: Transcript, per: message, present: added}
   - {id: system_row, primitive: Transcript, per: message, present: send_failed}
   - {id: input, primitive: Field, var: input, was: input_message}
-  - {id: attached, primitive: FieldRow, present: attached, was: attachment_strip}
+  - {id: attached, primitive: FieldRow, present: attached}
   - {id: attachment_policy, primitive: FieldRow, was: interact_attachment_policy}
   - {id: attachment_too_large, primitive: FieldRow, present: "pick_refusal = too_large", was: interact_attachment_too_large}
   - {id: attachment_unsupported_type, primitive: FieldRow, present: "pick_refusal = unsupported_type", was: interact_attachment_unsupported_type}
@@ -357,7 +348,7 @@ instances:
       refused:   runtime_closed
       populated: "runtime = ok and not runtime.forbidden"
   # The agent's reason for a pause or resume it declined.
-  - {id: runtime_refusal, primitive: FieldRow, present: "runtime_refused in [pause, resume] or (runtime_refused = unconfirmed and runtime != ok)"}
+  - {id: runtime_refusal, primitive: FieldRow, present: "runtime_refused != none"}
 ```
 
 ```yaml csd:acts
@@ -395,9 +386,7 @@ acts:
   - {id: attach_refused_type, effect: [{set: {pick_refusal: unsupported_type}}]}
   - {id: attach_refused_count, effect: [{set: {pick_refusal: too_many}}]}
   - {id: dismiss_attachment_refusal, present: "pick_refusal != none", effect: [{set: {pick_refusal: none}}]}
-  # One per attached file; its tag ends in the file's place in the strip, from 0. The model follows one file, so
-  # removing it leaves none.
-  - {id: remove_attachment, per: file, present: attached, effect: [{set: {attached: false}}], was: "btn_interact_remove_attachment.$index"}
+  - {id: remove_attachment, present: attached, effect: [{set: {attached: false}}]}
   - {id: toggle_timeline, present: events, effect: [{toggle: timeline_open}], was: btn_toggle_timeline}
   # Clears the steps; the panel stays marked open, and draws again when a step arrives.
   - {id: clear_timeline, present: "events and timeline_open", effect: [{set: {events: false}}], was: btn_clear_timeline}
@@ -597,15 +586,12 @@ another act (§2.3.1).
   | Held | Drawn |
   |---|---|
   | no answer yet, or `RUNNING` | `btn_emergency_stop`, text `mobile.interact_stop`: the pause (`pauseAgent`). The tag keeps its old name so existing flows still find the brake |
-  | `PAUSED` | `btn_interact_resume`, text `mobile.runtime_resume` (`resumeAgent`), in place of the stop; and the note `state_interact_runtime__populated` with `mobile.interact_paused_note`: the agent is paused, messages wait until it is resumed, and restarting the agent also resumes it |
-  | `UNREADABLE` | neither button; the note `state_interact_runtime__refused` with `mobile.interact_runtime_unreadable` |
+  | `PAUSED` | `btn_interact_resume`, text `mobile.runtime_resume` (`resumeAgent`), in place of the stop; and the note `state_interact_runtime` with `mobile.interact_paused_note`: the agent is paused, messages wait until it is resumed, and restarting the agent also resumes it |
+  | `UNREADABLE` | neither button; the note with `mobile.interact_runtime_unreadable` |
 
-  A pause or resume the agent declines is drawn in place of that note
-  (`txt_interact_runtime_refusal`), with the agent's own reason:
-  `mobile.interact_pause_refused` or `mobile.interact_resume_refused`. It
-  stands until the next press. One that got no answer says there that it isn't
-  known (`mobile.interact_runtime_unconfirmed`), until the next read of the
-  agent's state answers: from then on the button says how it is. A read
+  A pause or resume the agent declines is drawn in the same note, with the
+  agent's own reason: `mobile.interact_pause_refused` or
+  `mobile.interact_resume_refused`. It stands until the next press. A read
   that fails without a 403 changes nothing on screen, as the fourth-state row
   above says. The button follows the press's own answer, and the read that
   follows confirms it. No Interact control calls the shutdown; the shell's Stop everything does, through `InteractViewModel.shutdown(emergency = true)`, and its sheet shows sending, sent or not confirmed (CSD-145 §6.1). The client opens no WebSocket to the agent, so the 1008 close of `/v1/agent/stream` while stopped does not reach it. A 423 on a send says "stopped by its owner" for that kind and a general "held" line for any other (§2.2); a 423's `kind` may be any condition type (`stopped_by_owner`, `paused`, `halted`, `setup_incomplete`), not only the owner's stop.
@@ -626,31 +612,31 @@ another act (§2.3.1).
 - id: accord-halt-unread
   card: 'the screen reads the accord halt and keys on it: a halt is drawn as held by an accord halt, with no resume, and with the invocation_id and lapses_at where present. On 0.5 the read is accord_halt on GET /v1/agent/status; on 0.6 it is unverified (CIRISAgent, provisional: the agent lists a halt in its conditions, reported only) and the node serves GET /v1/accord/halt-status in the open'
   code: 'InteractViewModel reads only POST /v1/system/runtime/state, so a halt is not drawn; a resume the agent refuses under a halt shows the agent''s refusal text and the Resume button stays'
-  issue: 'CIRISClient#693'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
   open_until: 'accord_halt'
 - id: pause-step-not-drawn
   card: 'a pause draws what it acts on: the step the agent is held at (current_step in the pause answer)'
   code: 'runtimeAct keeps only processor_state from the answer; the paused note says nothing of the step'
-  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
   open_until: 'currentStep|current_step'
 - id: history-failure-drawn-as-empty
   card: 'a first read of the history that failed is error, never the first-run panel (CSD/5 L3)'
-  code: 'fetchHistory swallows a non-auth failure, and the screen draws EmptyStateView whenever messages is empty and not loading, with the block''s tag saying empty'
-  issue: 'CIRISClient#703'
+  code: 'fetchHistory swallows a non-auth failure, and the screen draws EmptyStateView whenever messages is empty and not loading'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InteractScreen.kt
   open_while: 'if \(messages\.isEmpty\(\) && !isLoading\)'
+- id: history-state-untagged
+  card: 'the transcript block says its state: state_interact_history, whose value is idle, loading, error, empty or populated'
+  code: 'only interact_transcript is tagged, and it is drawn whenever the list is, including while the first read is in flight with no rows; the spinner and the first-run panel (EmptyStateView) register no tag, so an empty transcript, a pending one and a failed one are the same observation to /tree'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InteractScreen.kt
+  open_until: 'state_interact_history'
 - id: runtime-state-untagged-while-quiet
   card: 'the runtime block is always drawn: state_interact_runtime has the state as its value (idle, loading, error, refused, populated), and the agent''s refusal of a pause or resume is its own row'
-  code: 'the tag says idle, loading, refused or populated only: refreshRuntimeHold logs a read that failed and keeps nothing of it, so a first read that failed says loading, and while a later one is out, and after it failed, the tag says the last answer''s state. The agent''s refusal of a pause or resume is drawn in place of the paused or unreadable sentence, not as a row beside it'
-  issue: 'CIRISClient#702'
+  code: 'the tag is drawn only while there is a sentence to say (paused, cannot be read, or a refusal), and its value is that sentence; a running agent, a pending read and a failed read draw no tag at all'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InteractScreen.kt
   open_while: 'runtimeNote\?\.let \{ note ->'
 - id: send-off-without-reason
   card: 'Send says why it is off: with nothing typed and nothing attached the reason is mobile.interact_send_needs_content, drawn only then (CSD/5 L5); the other causes of the composer being off (an earlier send waiting for its answer, no connection) are not part of this gap: it closes on the content reason only'
   code: 'btn_send is disabled with no sentence, and so is the paperclip when a message already carries as many files as the agent takes'
-  issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InteractScreen.kt
   open_until: 'interact_send_needs_content'
 ```
@@ -724,7 +710,7 @@ under `ciris_engine/logic/adapters/api/routes/`, node handlers in CIRISServer
 | provider rows when the LLM arc is tapped; the card is CSD-021 | `GET /v1/system/llm/providers` | CIRISAgent `system/llm_routes.py:399` | called: `InteractViewModel.kt:2416`; fields match `llm_schemas.py:109-114`. **Defect:** a failure shows an empty list | path in the provisional OpenAPI (`GET`, `POST`); body unverified |
 | the trust shield (`btn_trust_shield`) and its one reader, which never stops for the session: every 5 s while an attestation is pending for its first minute and then doubling to 60 s (a level that stays pending is not read at 5 s for the session, CIRISClient#476), every 60 s once the level is settled, backing off (5 s doubling to 60 s) after a read that failed, and at once when the screen opens or the app returns to the foreground. A read that failed draws the shield as not read ("…"), never as a level (CIRISClient#456). A read that answers "pending" asks the host for the device attestation: at once the first time, then again while the level stays pending, one minute after the ask before and doubling to an hour (`DeviceAttestationAsk`; it was asked once per process, so an ask that failed was the last). Nothing on this card waits on the shield, its read or the attestation: the composer, the send and every other control are drawn and usable whatever the shield says. The launch makes no trust read of its own (`LaunchWiringTest`); the card is CSD-052 | with an AI assistant `GET /v1/agent/verify-status`; node-only, and the fallback, `GET /v1/system/verify-status` | `/v1/agent/verify-status`: CIRISAgent 3.1 (`release/3.1.0`), the assistant's merged answer, passed through by the node. `/v1/system/verify-status`: CIRISServer `health.rs:612` (route `:706`), the node's own | called: `TrustChipPoll` (`InteractViewModel.trustPoll`), on `baseUrl` (`CIRISApiClient.getVerifyStatus`), which reads the assistant's route whenever the probed mode is AGENT and the node's on a node-only install, or on a 404 from an assistant before 3.1; `TrustChipPollTest`, `VerifyStatusSourceTest`. `?refresh=true` rides on either | **Decided with CIRISAgent (CIRISClient#476).** The node answers `/v1/system/verify-status` itself with `max_level: 2` and `level_pending: false` as literals and cannot forward it (a loop), so read with an assistant it never said "pending" and the device attestation was never asked for (a phone held level 1 pending on agent 3.0.6 to 3.0.9; the owner's phone read 1 of 5 on 3.0.13). From CIRISAgent 3.1 the assistant serves its merged `{data: {loaded, max_level, level_pending, ...}}` at `/v1/agent/verify-status`, the same shape, and the app reads it; a pending answer asks the host for the device attestation (`onPending`). |
 | a tapped non-LLM bus arc's health and counts; the card is CSD-030 | `GET /v1/telemetry/unified` | CIRISAgent `telemetry.py:1854` | called: `InteractViewModel.kt:2443`. **Defect:** any failure is swallowed into zero counts (`CIRISApiClient.kt:9994`) | path and verb in the provisional OpenAPI; body unverified |
-| the pending-deferrals banner count (tap opens Wise Authority); the card is CSD-041 | `GET /v1/wa/deferrals` | CIRISAgent `wa.py:264` | called: `InteractViewModel.fetchHealthData`; the pending deferrals that page lists, so a shipped template's base link is not counted (CSD-041 §2.1); a failure keeps the previous count | path and verb in the provisional OpenAPI; body as `getDeferralList` reads it. The node forwards `/v1/wa` |
+| the pending-deferrals banner count (tap opens Wise Authority); the card is CSD-041 | `GET /v1/wa/status` | CIRISAgent `wa.py:440` | called: `InteractViewModel.kt:1249`; `pending_deferrals` matches; a failure keeps the previous count | path and verb in the provisional OpenAPI; body unverified. The node forwards `/v1/wa` |
 | the fleet-coherence cell signal (composite, fragility, category); the card is CSD-004 | `GET /v1/my-data/capacity` | CIRISAgent `my_data.py` (`_compute_local_capacity`) | called: `InteractViewModel.kt:630` (`refreshCapacity`, agent-only, skipped in node mode) | path and verb in the provisional OpenAPI; body unverified. The node does not forward `/v1/my-data`; the client calls the agent's port |
 | report a message (`btn_moderation_*` → `sheet_moderation_proposal`); the card is CSD-065 | `POST /v1/safety/reports` | **no handler on either host** | called: `ModerationViewModel.kt:96` → `CIRISApiClient.kt:1778`, and it fails every time: the agent forwards the unknown path to the node, which 404s. `blocked_by: CIRISServer#665`. Two more defects for CSD-065: the body puts a chat MESSAGE id into `target_key_id` (`InteractScreen.kt:1924` → `CIRISApiClient.kt:1784`), and the adult-only gate is not enforced (`ModerationViewModel.kt:55`) | `0.6: pending (CIRISServer)`. `/v1/safety/*` is not mounted on 0.6 and whether it returns is not stated (server owner, 2026-12-04); an unmounted route answers a bare 404, observed on the 0.6 candidate. The screen shows CSD-065's `not_on_this_node`, not a report that failed |
 

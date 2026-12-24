@@ -2,19 +2,11 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.api.ToolInfoData
-import ai.ciris.mobile.shared.api.ToolsResult
+import ai.ciris.mobile.shared.api.ToolsMetadataData
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableResting
-import ai.ciris.mobile.shared.platform.testableWithHandler
-import ai.ciris.mobile.shared.ui.primitives.RefreshAction
-import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
-import ai.ciris.mobile.shared.viewmodels.Reading
 import ai.ciris.mobile.shared.viewmodels.ToolsScreenState
-import ai.ciris.mobile.shared.viewmodels.answer
-import ai.ciris.mobile.shared.viewmodels.failure
-import ai.ciris.mobile.shared.viewmodels.stateWord
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Spacer
@@ -23,12 +15,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
+import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -61,6 +56,7 @@ fun ToolsScreen(
     onSearchQueryChange: (String) -> Unit,
     onCategoryFilter: (String?) -> Unit,
     onProviderFilter: (String?) -> Unit,
+    onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var expandedToolId by remember { mutableStateOf<String?>(null) }
@@ -71,17 +67,43 @@ fun ToolsScreen(
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.nav_tools")) },
+                navigationIcon = {
+                    // Suppressed on compact viewports — the global 3-state
+                    // overlay button in CIRISApp handles back navigation
+                    // there to avoid the prior "back arrow + signet stacked"
+                    // bug. Wider viewports (tablet/desktop) keep this arrow.
+                    if (!LocalIsCompactWindow.current) {
+                        IconButton(
+                            onClick = onNavigateBack,
+                            modifier = Modifier.testableClickable("btn_tools_back") { onNavigateBack() }
+                        ) {
+                            Icon(
+                                imageVector = CIRISIcons.arrowBack,
+                                contentDescription = localizedString("mobile.common_back")
+                            )
+                        }
+                    } else {
+                        // Reserve the global signet/back overlay's footprint so the
+                        // TopAppBar title doesn't slide underneath it on compact.
+                        Spacer(Modifier.width(56.dp))
+                    }
+                },
                 actions = {
-                    RefreshAction(
-                        "btn_tools_refresh",
-                        reading = state.list == Reading.Pending,
-                        onRefresh = onRefresh,
-                        reason = localizedString("mobile.common_loading")
-                    )
+                    IconButton(
+                        onClick = onRefresh,
+                        enabled = !state.isLoading && !state.isRefreshing,
+                        modifier = Modifier.testableClickable("btn_tools_refresh") { onRefresh() }
+                    ) {
+                        Icon(
+                            imageVector = CIRISIcons.refresh,
+                            contentDescription = localizedString("mobile.common_refresh")
+                        )
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
                     actionIconContentColor = MaterialTheme.colorScheme.onPrimary
                 )
             )
@@ -93,13 +115,12 @@ fun ToolsScreen(
             modifier = modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .testable("tools_list")
-                .testable("state_tools_list", state.list.stateWord { if (it.tools.isEmpty()) "empty" else "populated" }),
+                .testable("tools_list"),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Loading state
-            if (state.list == Reading.Pending) {
+            if (state.isLoading || state.isRefreshing) {
                 item {
                     Box(
                         modifier = Modifier
@@ -113,27 +134,30 @@ fun ToolsScreen(
                 }
             }
 
-            // Why there is no list: a failure, a refusal, or no AI assistant here. Each in its own words.
-            state.list.failure()?.let { failure ->
+            // Error message
+            state.error?.let { error ->
                 item {
-                    ReadFailureBlock(failure, tagPrefix = "tools", refusedTag = "state_tools_list__refused")
+                    Card(
+                        modifier = Modifier.fillMaxWidth().testable("tools_error", error),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer
+                        )
+                    ) {
+                        Text(
+                            text = error,
+                            modifier = Modifier.padding(16.dp),
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
                 }
             }
 
             // Stats Card
-            state.list.answer()?.let { answer ->
+            state.metadata?.let { metadata ->
                 item {
-                    ToolsStatsCard(answer = answer)
+                    ToolsStatsCard(metadata = metadata)
                 }
             }
-
-            // Whatever the filters say: they are for the tools listed
-            if (state.list.answer()?.tools?.isEmpty() == true) {
-                item {
-                    WordsCard("tools_empty", localizedString("mobile.tools_no_tools"))
-                }
-            }
-            if (state.tools.isEmpty()) return@LazyColumn
 
             // Search and Filters
             item {
@@ -141,11 +165,10 @@ fun ToolsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     // Search
-                    rememberTextInputDriver("input_tools_query", state.searchQuery) { onSearchQueryChange(it) }
                     OutlinedTextField(
                         value = state.searchQuery,
                         onValueChange = onSearchQueryChange,
-                        modifier = Modifier.fillMaxWidth().testable("input_tools_query", state.searchQuery),
+                        modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text(localizedString("mobile.tools_search_placeholder")) },
                         leadingIcon = {
                             Icon(CIRISIcons.search, contentDescription = null)
@@ -167,8 +190,6 @@ fun ToolsScreen(
                                     Text(state.selectedCategory ?: localizedString("mobile.common_category"))
                                 },
                                 modifier = Modifier.fillMaxWidth()
-                                    .testableWithHandler("opt_tools_category") { showCategoryDropdown = !showCategoryDropdown }
-                                    .testable("opt_tools_category", state.selectedCategory ?: "all")
                             )
                             DropdownMenu(
                                 expanded = showCategoryDropdown,
@@ -179,20 +200,12 @@ fun ToolsScreen(
                                     onClick = {
                                         onCategoryFilter(null)
                                         showCategoryDropdown = false
-                                    },
-                                    modifier = Modifier.testableWithHandler("opt_tools_category.all") {
-                                        onCategoryFilter(null)
-                                        showCategoryDropdown = false
                                     }
                                 )
                                 categories.forEach { category ->
                                     DropdownMenuItem(
                                         text = { Text(category) },
                                         onClick = {
-                                            onCategoryFilter(category)
-                                            showCategoryDropdown = false
-                                        },
-                                        modifier = Modifier.testableWithHandler("opt_tools_category.$category") {
                                             onCategoryFilter(category)
                                             showCategoryDropdown = false
                                         }
@@ -214,8 +227,6 @@ fun ToolsScreen(
                                     )
                                 },
                                 modifier = Modifier.fillMaxWidth()
-                                    .testableWithHandler("opt_tools_provider") { showProviderDropdown = !showProviderDropdown }
-                                    .testable("opt_tools_provider", state.selectedProvider ?: "all")
                             )
                             DropdownMenu(
                                 expanded = showProviderDropdown,
@@ -226,20 +237,12 @@ fun ToolsScreen(
                                     onClick = {
                                         onProviderFilter(null)
                                         showProviderDropdown = false
-                                    },
-                                    modifier = Modifier.testableWithHandler("opt_tools_provider.all") {
-                                        onProviderFilter(null)
-                                        showProviderDropdown = false
                                     }
                                 )
                                 providers.forEach { provider ->
                                     DropdownMenuItem(
                                         text = { Text(provider) },
                                         onClick = {
-                                            onProviderFilter(provider)
-                                            showProviderDropdown = false
-                                        },
-                                        modifier = Modifier.testableWithHandler("opt_tools_provider.$provider") {
                                             onProviderFilter(provider)
                                             showProviderDropdown = false
                                         }
@@ -256,8 +259,7 @@ fun ToolsScreen(
                 Text(
                     text = localizedString("mobile.tools_count", mapOf("count" to filteredTools.size.toString())),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("stat_tools_count", filteredTools.size.toString())
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -272,47 +274,43 @@ fun ToolsScreen(
                 )
             }
 
-            // The search and the filters leave none of the tools listed
-            if (filteredTools.isEmpty()) {
+            // Empty state
+            if (filteredTools.isEmpty() && !state.isLoading && state.error == null) {
                 item {
-                    WordsCard("txt_tools_no_match", localizedString("mobile.tools_no_match"))
+                    Card(
+                        modifier = Modifier.fillMaxWidth().testable("tools_empty"),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(32.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (state.searchQuery.isNotBlank() || state.selectedCategory != null || state.selectedProvider != null) {
+                                    localizedString("mobile.tools_no_match")
+                                } else {
+                                    localizedString("mobile.tools_no_tools")
+                                },
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-/** A card that says one thing in the place of rows. */
-@Composable
-private fun WordsCard(tag: String, words: String) {
-    Card(
-        modifier = Modifier.fillMaxWidth().testable(tag, words),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(32.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = words,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
 @Composable
 private fun ToolsStatsCard(
-    answer: ToolsResult,
+    metadata: ToolsMetadataData,
     modifier: Modifier = Modifier
 ) {
-    val total = answer.totalTools?.toString() ?: NOT_READ
-    val providers = answer.providerCount?.toString() ?: NOT_READ
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -327,15 +325,13 @@ private fun ToolsStatsCard(
         ) {
             StatColumn(
                 label = localizedString("mobile.tools_total"),
-                value = total,
-                color = SemanticColors.Default.success,
-                modifier = Modifier.testable("stat_tools_total", total)
+                value = metadata.totalTools.toString(),
+                color = SemanticColors.Default.success
             )
             StatColumn(
                 label = localizedString("mobile.tools_providers"),
-                value = providers,
-                color = SemanticColors.Default.info,
-                modifier = Modifier.testable("stat_tools_providers", providers)
+                value = metadata.providerCount.toString(),
+                color = SemanticColors.Default.info
             )
         }
     }
@@ -385,8 +381,7 @@ private fun ToolCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .testableClickable("tool_${tool.name}") { onToggleExpand() }
-            .testableWithHandler("btn_tools_expand.${tool.name}") { onToggleExpand() },
+            .testableClickable("tool_${tool.name}") { onToggleExpand() },
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         )
@@ -417,12 +412,10 @@ private fun ToolCard(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
-                        val provider = tool.provider.ifBlank { NOT_READ }
                         Text(
-                            text = provider,
+                            text = tool.provider,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testable("txt_tools_tool_provider.${tool.name}", provider)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -432,14 +425,12 @@ private fun ToolCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Category Badge
-                    val category = tool.category.ifBlank { NOT_READ }
                     Surface(
                         shape = RoundedCornerShape(4.dp),
-                        color = categoryColor.copy(alpha = 0.15f),
-                        modifier = Modifier.testableResting("chip_tools_tool_category.${tool.name}", category)
+                        color = categoryColor.copy(alpha = 0.15f)
                     ) {
                         Text(
-                            text = category,
+                            text = tool.category,
                             style = MaterialTheme.typography.labelSmall,
                             color = categoryColor,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -463,8 +454,7 @@ private fun ToolCard(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = if (isExpanded) Int.MAX_VALUE else 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testable("txt_tools_tool_description.${tool.name}", tool.description)
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
@@ -476,9 +466,8 @@ private fun ToolCard(
                 ) {
                     HorizontalDivider()
 
-                    // Cost. The AI assistant sends 0 for a tool that states none, so a 0 says nothing and is not drawn.
-                    if (tool.cost == null || tool.cost > 0) {
-                        val cost = tool.cost?.toString() ?: NOT_READ
+                    // Cost
+                    if (tool.cost > 0) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -488,10 +477,9 @@ private fun ToolCard(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = cost,
+                                text = "${tool.cost} credits",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = SemanticColors.Default.warning,
-                                modifier = Modifier.testable("stat_tools_tool_cost.${tool.name}", cost)
+                                color = SemanticColors.Default.warning
                             )
                         }
                     }
@@ -508,16 +496,14 @@ private fun ToolCard(
                             Text(
                                 text = whenToUse,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.testable("txt_tools_tool_when_to_use.${tool.name}", whenToUse)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
 
-                    // Parameters, by name
-                    tool.parameters.let { params ->
+                    // Parameters
+                    tool.parameters?.let { params ->
                         if (params.isNotEmpty()) {
-                            val required = localizedString("mobile.common_required")
                             Column {
                                 Text(
                                     text = localizedString("mobile.tools_parameters"),
@@ -527,31 +513,26 @@ private fun ToolCard(
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant,
-                                    modifier = Modifier.testable(
-                                        "txt_tools_tool_parameters.${tool.name}",
-                                        params.joinToString("\n") { if (it.required) "${it.name} ($required)" else it.name }
-                                    )
+                                    color = MaterialTheme.colorScheme.surfaceVariant
                                 ) {
                                     Column(
                                         modifier = Modifier.padding(12.dp),
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        params.forEach { parameter ->
-                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        params.forEach { (key, value) ->
+                                            Row {
                                                 Text(
-                                                    text = parameter.name,
+                                                    text = "$key: ",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     fontWeight = FontWeight.Medium,
                                                     fontFamily = FontFamily.Monospace
                                                 )
-                                                if (parameter.required) {
-                                                    Text(
-                                                        text = "($required)",
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
+                                                Text(
+                                                    text = value,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    fontFamily = FontFamily.Monospace
+                                                )
                                             }
                                         }
                                     }
