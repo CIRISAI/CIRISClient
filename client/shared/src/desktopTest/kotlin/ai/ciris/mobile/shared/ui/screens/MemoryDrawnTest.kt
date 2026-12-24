@@ -20,7 +20,7 @@ class MemoryDrawnTest {
 
     private fun memory(id: String, changed: String? = "2026-12-24T10:00:00Z") =
         MemoryNodeData(id = id, type = "concept", scope = "local", contentPreview = "words of $id", attributesJson = "content: words of $id", updatedAt = changed)
-    private fun recent(vararg memories: MemoryNodeData, cut: Boolean = false) = MemoryRead.Got(MemoryList(memories.toList(), cut))
+    private fun list(vararg memories: MemoryNodeData, cut: Boolean = false) = MemoryRead.Got(MemoryList(memories.toList(), cut))
     private val unreadable = MemoryRead.No(ReadFailure.Failed("HTTP 503", because = "memory.graph_unreadable"))
     private val broken = MemoryRead.No(ReadFailure.Failed("HTTP 500"))
     private val refused = MemoryRead.No(ReadFailure.Refused("auth.not_the_owner"))
@@ -80,8 +80,8 @@ class MemoryDrawnTest {
         show(MemoryScreenState(recent = notKept)); shows("not_on_this_node", "${block}__not_on_this_node")
         assertTrue("This device's store has no memory graph to read." in text("${block}__not_on_this_node").orEmpty(), text("${block}__not_on_this_node"))
         show(MemoryScreenState(recent = unreadable)); shows("unknown", "${block}__unknown")
-        show(MemoryScreenState(recent = recent())); shows("empty", "memory_empty")
-        show(MemoryScreenState(recent = recent(memory("m1")))); shows("populated", "memory_list")
+        show(MemoryScreenState(recent = list())); shows("empty", "memory_empty")
+        show(MemoryScreenState(recent = list(memory("m1")))); shows("populated", "memory_list")
         assertEquals("2026-12-24 10:00:00", text("txt_memory_recent_changed.m1"))
         assertEquals("Local", text("chip_memory_recent_scope.m1"))
         assertFalse("txt_memory_recent_cut" in drawn, "the device says that this is all")
@@ -89,9 +89,17 @@ class MemoryDrawnTest {
 
     /** CIRISClient#627. */
     @Test
-    fun aListThatIsCutSaysSo() = page(MemoryScreenState(recent = recent(memory("m1"), memory("m2", changed = null), cut = true))) {
+    fun aListThatIsCutSaysSo() = page(MemoryScreenState(recent = list(memory("m1"), memory("m2", changed = null), cut = true))) {
         assertEquals("Showing the newest 2 memories. There are more in this time range.", text("txt_memory_recent_cut"))
         assertEquals("Unknown", text("txt_memory_recent_changed.m2"))
+    }
+
+    /** "Search Results (50)" stood over the first fifty of any number, and nothing said that there were more. */
+    @Test
+    fun aSearchThatFoundMoreThanIsDrawnSaysSo() = page(MemoryScreenState(found = list(memory("m1"), memory("m2"), cut = true))) {
+        assertEquals("Showing 2 memories. There are more that match this search.", text("txt_memory_found_cut"))
+        show(MemoryScreenState(found = list(memory("m1"), memory("m2"))))
+        assertTrue("item_memory_node_m2" in drawn && "txt_memory_found_cut" !in drawn, "these are all")
     }
 
     /** Totals that nobody had counted were not drawn at all, so nothing said that they were missing. */
@@ -109,7 +117,7 @@ class MemoryDrawnTest {
 
     /** A search that found nothing drew the recent list, as if those were what it had found. */
     @Test
-    fun aSearchIsAnsweredInPlaceOfTheRecentList() = page(MemoryScreenState(recent = recent(memory("m1")), found = MemoryRead.Got(emptyList()))) {
+    fun aSearchIsAnsweredInPlaceOfTheRecentList() = page(MemoryScreenState(recent = list(memory("m1")), found = list())) {
         val rest = state
         assertEquals("empty", text("state_memory_found"))
         assertEquals("No memories match this search.", text("state_memory_found__empty"))
@@ -118,7 +126,7 @@ class MemoryDrawnTest {
         assertTrue("state_memory_found__loading" in drawn && "item_memory_node_m1" !in drawn)
         show(rest.copy(found = broken))
         assertTrue("state_memory_found__error" in drawn && "item_memory_node_m1" !in drawn)
-        show(rest.copy(found = MemoryRead.Got(listOf(memory("m2")))))
+        show(rest.copy(found = list(memory("m2"))))
         assertEquals("populated", text("state_memory_found"))
         assertTrue("item_memory_node_m2" in drawn && "item_memory_node_m1" !in drawn)
         assertEquals("words of m2", text("txt_memory_found_words.m2"))
@@ -127,7 +135,7 @@ class MemoryDrawnTest {
     }
 
     @Test
-    fun theSearchsAnswerGoesWhenItsWordsAreEdited() = page(MemoryScreenState(recent = recent(memory("m1")))) {
+    fun theSearchsAnswerGoesWhenItsWordsAreEdited() = page(MemoryScreenState(recent = list(memory("m1")))) {
         type("note")
         press("btn_memory_search")
         assertEquals("note", searched.last())
@@ -141,7 +149,7 @@ class MemoryDrawnTest {
 
     /** Nothing was drawn while a memory was asked for, and a memory that could not be read looked like a press without effect. */
     @Test
-    fun aMemoryThatWasOpenedIsInOneStateAndCanBeClosedInEach() = page(MemoryScreenState(recent = recent(memory("m1")), opened = MemoryRead.Asking)) {
+    fun aMemoryThatWasOpenedIsInOneStateAndCanBeClosedInEach() = page(MemoryScreenState(recent = list(memory("m1")), opened = MemoryRead.Asking)) {
         val rest = state
         var closes = 0
         fun shows(word: String, part: String) {
@@ -170,7 +178,7 @@ class MemoryDrawnTest {
         assertEquals("Loading...", text("btn_memory_refresh__reason"))
         assertFalse(TestAutomation.triggerClick("btn_memory_refresh"))
         assertFalse("btn_memory_back" in drawn, "CSD-149 section 2.1, 1")
-        show(MemoryScreenState(stats = broken, recent = recent()))
+        show(MemoryScreenState(stats = broken, recent = list()))
         assertFalse("btn_memory_refresh__reason" in drawn)
         press("btn_memory_refresh")
     }
