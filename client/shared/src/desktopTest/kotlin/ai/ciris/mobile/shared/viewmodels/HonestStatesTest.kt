@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.api.CapacityPayloadUnrecognised
 import ai.ciris.mobile.shared.api.RouteNotOnThisHost
 import ai.ciris.mobile.shared.models.ClientMode
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
+import ai.ciris.mobile.shared.ui.screens.RuntimeRead
 import androidx.lifecycle.ViewModel
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.Dispatchers
@@ -97,30 +98,21 @@ class HonestStatesTest {
 
     // ── Runtime (CSD-024) ────────────────────────────────────────────────────
 
-    @Test
-    fun runtime_a_failed_read_is_not_WORK_with_an_empty_queue() = withServer(serving()) { client ->
-        val vm = RuntimeViewModel(client).also { made += it }
+    private suspend fun runtimeFailure(vm: RuntimeViewModel): ReadFailure {
         vm.refresh()
-        awaitThat("runtime read failure") { vm.runtimeData.value.readFailure != null }
-        val data = vm.runtimeData.value
-        assertNull(data.cognitiveState, "a failed read must not draw a cognitive state")
-        assertNull(data.queueDepth, "a failed read must not draw a queue depth")
-        assertIs<ReadFailure.Failed>(data.readFailure)
+        awaitThat("runtime read failure") { vm.runtimeData.value.read is RuntimeRead.NotRead }
+        return (vm.runtimeData.value.read as RuntimeRead.NotRead).failure
     }
 
+    /** What was read is in the answer, so a read that failed has no cognitive state and no queue depth to draw. */
     @Test
-    fun runtime_before_any_read_claims_nothing() {
-        val data = ai.ciris.mobile.shared.ui.screens.RuntimeData()
-        assertNull(data.cognitiveState)
-        assertNull(data.queueDepth)
+    fun runtime_a_failed_read_is_not_WORK_with_an_empty_queue() = withServer(serving()) { client ->
+        assertIs<ReadFailure.Failed>(runtimeFailure(RuntimeViewModel(client).also { made += it }))
     }
 
     @Test
     fun runtime_a_404_is_this_node_not_a_broken_agent() = withServer(serving(fallback = 404 to "{}")) { client ->
-        val vm = RuntimeViewModel(client).also { made += it }
-        vm.refresh()
-        awaitThat("runtime read failure") { vm.runtimeData.value.readFailure != null }
-        assertIs<ReadFailure.NotOnThisNode>(vm.runtimeData.value.readFailure)
+        assertIs<ReadFailure.NotOnThisNode>(runtimeFailure(RuntimeViewModel(client).also { made += it }))
     }
 
     // ── Telemetry (CSD-030) ──────────────────────────────────────────────────
@@ -224,7 +216,7 @@ class HonestStatesTest {
     @Test
     fun config_a_failed_read_is_not_a_search_miss() = withServer(serving()) { client ->
         val vm = ConfigViewModel(client).also { made += it }
-        vm.loadConfigs()
+        vm.startPolling()
         awaitThat("config read failure") { vm.configData.value.readFailure != null }
         assertIs<ReadFailure.Failed>(vm.configData.value.readFailure)
     }

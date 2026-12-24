@@ -31,8 +31,25 @@ actual fun saveDebugBundle(fileName: String, content: String): String? = runCatc
     val dir = dirs.firstOrNull() as? String ?: return null
     val path = "$dir/$fileName"
     val ok = (content as NSString).writeToFile(path, true, NSUTF8StringEncoding, null)
-    if (ok) path else null
+    if (ok) placeInWords(path) else null
 }.getOrNull()
+
+/** Where the person finds the file at [path] in this app's Documents ([placeOnIphone]). */
+private fun placeInWords(path: String): String {
+    val info = platform.Foundation.NSBundle.mainBundle
+    fun on(key: String): Boolean = when (val v = info.objectForInfoDictionaryKey(key)) {
+        is Boolean -> v
+        is platform.Foundation.NSNumber -> v.boolValue
+        else -> false
+    }
+    return placeOnIphone(
+        // Files lists the folder only with both.
+        listed = on("UIFileSharingEnabled") && on("LSSupportsOpeningDocumentsInPlace"),
+        device = platform.UIKit.UIDevice.currentDevice.model,
+        app = info.objectForInfoDictionaryKey("CFBundleDisplayName") as? String ?: "CIRIS",
+        fileName = path.substringAfterLast('/'),
+    )
+}
 
 actual fun copyToClipboard(text: String): Boolean = runCatching {
     UIPasteboard.generalPasteboard.string = text
@@ -53,16 +70,15 @@ actual fun saveFileCopy(fileName: String, mediaType: String, bytes: ByteArray): 
     val data = bytes.usePinned { pinned ->
         platform.Foundation.NSData.create(bytes = pinned.addressOf(0), length = bytes.size.toULong())
     }
-    if (data.writeToFile(path, true)) path else null
+    if (data.writeToFile(path, true)) placeInWords(path) else null
 }.getOrNull()
 
 /**
  * **iOS hands a file over through the system share sheet** (CIRISClient#477).
  *
- * It is the only way a file leaves this app on an iPhone: [saveFileCopy] writes
- * to Documents, which Files cannot see, and the host will not turn on
- * `UIFileSharingEnabled` because the node's home (identity seeds, databases) is
- * in Documents. So the bytes are written to a directory of their own under the
+ * It is the only way a file leaves an app that keeps `UIFileSharingEnabled` off, as CIRISAgent's does because the
+ * node's home (identity seeds, databases) is in Documents: [saveFileCopy] writes there, and Files then doesn't list
+ * it. So the bytes are written to a directory of their own under the
  * app's TEMPORARY directory ([shareCopyDirectory], never Documents), and a
  * `UIActivityViewController` on that file is presented from the key window's
  * top-most view controller: AirDrop, Mail, Messages, Save to Files.

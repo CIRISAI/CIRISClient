@@ -1,13 +1,13 @@
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
+import ai.ciris.mobile.shared.platform.rememberTestableScrollState
 import ai.ciris.mobile.shared.api.ScheduledTaskData
 import ai.ciris.mobile.shared.api.SchedulerStatsData
 import ai.ciris.mobile.shared.ceg.messageTime
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableResting
-import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -559,13 +560,14 @@ private fun ScheduledTaskCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Header row
+            // Header row. The name takes what the status leaves it: a long one goes on in the next line.
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -609,14 +611,14 @@ private fun ScheduledTaskCard(
             // Schedule info
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 val runs = taskTimeWords(task)
                 Text(
                     text = runs,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.testable("txt_scheduler_task_when.$id", runs)
+                    modifier = Modifier.weight(1f).testable("txt_scheduler_task_when.$id", runs)
                 )
                 if (task.deferralCount > 0) {
                     val deferred = localizedString("mobile.scheduler_deferred", "count", task.deferralCount.toString())
@@ -664,15 +666,23 @@ private fun ScheduledTaskCard(
     }
 }
 
-/** The form's fields, which scroll, and [below] them the lines that stay in sight above the buttons. */
+/**
+ * What the last create came to and the form's fields, which scroll together, and [below] them the line that stays in sight above
+ * the buttons. The notice is the first line and is shown when it comes. It must not be pinned: with large text it is as high as
+ * the form. [presses] of Create, because a second no that comes within a frame equals the first and is no change of [result] here.
+ */
 @Composable
-private fun FormFields(below: @Composable () -> Unit, fields: @Composable ColumnScope.() -> Unit) {
+private fun FormFields(result: NotDone?, presses: Int, below: @Composable () -> Unit, fields: @Composable ColumnScope.() -> Unit) {
+    val scroll = rememberTestableScrollState(name = "card_scheduler_create_form")
+    LaunchedEffect(presses, result) { if (result != null) scroll.animateScrollTo(0) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(
-            modifier = Modifier.weight(1f, fill = false).testableVerticalScroll(name = "card_scheduler_create_form"),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            content = fields
-        )
+            modifier = Modifier.weight(1f, fill = false).verticalScroll(scroll),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            result?.let { CreateNotDoneLine(it) }
+            fields()
+        }
         below()
     }
 }
@@ -691,6 +701,7 @@ private fun CreateTaskDialog(
     var isRecurring by remember { mutableStateOf(false) }
     var scheduleCron by remember { mutableStateOf("") }
     var deferHours by remember { mutableStateOf("") }
+    var presses by remember { mutableIntStateOf(0) }
     val isFilledIn = name.isNotBlank() && goalDescription.isNotBlank() && triggerPrompt.isNotBlank() &&
         (if (isRecurring) scheduleCron.isNotBlank() else deferHours.isNotBlank())
     val submitTag = if (isRecurring) "btn_scheduler_submit_repeating" else "btn_scheduler_submit_once"
@@ -701,8 +712,9 @@ private fun CreateTaskDialog(
         title = { Text(localizedString("mobile.scheduler_create_title")) },
         text = {
             FormFields(
+                result = result,
+                presses = presses,
                 below = {
-                    result?.let { CreateNotDoneLine(it) }
                     if (!isFilledIn && !isCreating) {
                         val reason = localizedString("mobile.scheduler_create_reason")
                         Text(
@@ -833,6 +845,7 @@ private fun CreateTaskDialog(
                 val deferUntilValue = if (isRecurring) null else timeInHours(deferHours, kotlinx.datetime.Clock.System.now())
                 val cronValue = if (isRecurring) scheduleCron else null
 
+                presses++
                 onCreate(name, goalDescription, triggerPrompt, deferUntilValue, cronValue)
             }
             val canSubmit = !isCreating && isFilledIn

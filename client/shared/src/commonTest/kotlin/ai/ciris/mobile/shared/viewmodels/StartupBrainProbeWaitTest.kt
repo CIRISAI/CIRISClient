@@ -56,6 +56,7 @@ class StartupBrainProbeWaitTest {
     private fun TestScope.await(vm: StartupViewModel, gate: FakeGateProbe) =
         async { vm.awaitBrainProbe(target, gate::probe, deadlineSeconds = 90) { currentTime } }
 
+    // csd-case: CSD-080 gate=ok
     @Test
     fun a_probe_that_fails_then_resolves_is_retried_on_the_backoff() = runTest(dispatcher) {
         val vm = vm()

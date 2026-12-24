@@ -86,11 +86,14 @@ section: "Someone who says they are {who}" ({who} from the row's `claims_to_be` 
 else; where this device knows no name for it, "Someone wants to connect", and never "Someone you haven't named yet",
 which is what a real contact with no name is called), "Wants to talk with you", and "This device
 can't tell whether it's really them." It has an invitation's glyph, no key, no trust chip and no
-receipt, and it is keyed by its proposal. Accept and Decline each open a sheet of their own that
+receipt, and it is keyed by its proposal. Accept opens a sheet of its own that
 says the same before anything is signed, in three facts: *From* (whom it says it is from, and that this
 device can't tell), what the answer does, and *Who signs*. What accepting does is said of the room and
 of this person's own key ("You say yes with your own key. You're in the room once it seats you. …"),
-and nothing on the sheet says it is the contact. They are answered by
+and nothing on the sheet says it is the contact. Decline is a way out, one step (CC 4.5.13), and whoever
+invited is told of it, so the row says that before the press: "If you decline, they will be told." A node
+goes on listing an invitation for some seconds after it took the answer; one this person has answered is
+not offered again. They are answered by
 `POST /v1/self/invites/{proposal_id}/accept` and `/decline`: never by `POST /v1/chat`, which
 names the person. It stops nothing else: a request to the real person goes out while one waits in
 their name, and leaves it as it is, because a stranger must not be able to keep two people apart
@@ -122,7 +125,6 @@ back to the requests, with the notice "Back in your requests." Ignore is drawn
 only on a request whose entry carries the node's own `ignore` member: a 0.5.237
 entry does, and so does every waiting entry from v0.7.7 on. A 0.6 entry up to
 v0.7.6 does not, because that node keeps no ignore (§3).
-The code draws the chip on every row (§2.1, gap `ignore-drawn-without-offer`).
 
 **Polling, because the node has no push for requests (§3).** Requests arrive
 by replication, typically 10–30 s after the other person acts. The section reads
@@ -131,8 +133,11 @@ by replication, typically 10–30 s after the other person acts. The section rea
 leaves. People's own Refresh does not read the requests again (this card used
 to say it does; `ContactRequestsViewModel.load()` has no caller). In the code, a
 quiet read that fails or is refused keeps the rows it has and says nothing new,
-and the error state is only for a first read; the rows are kept for the next
-visit too (§2.1, gaps `requests-poll-keeps-answer` and `requests-outlive-visit`).
+and the error state is only for a first read (§2.1, gap `requests-poll-keeps-answer`).
+Each time People opens is a visit of its own (`startPolling`): the section has asked
+nothing yet, and no row, no open sheet and no outcome line of an earlier visit is
+drawn. An answer still out when People was left goes on, and is not said on a later
+visit.
 
 **Old nodes show nothing new, and say nothing false.** A bare 404 (no
 `reason_id`) on `GET /v1/contacts/requests` is a node older than 0.5.237: the
@@ -156,7 +161,7 @@ fields:
     use: display-only
     type: string
     example: "Someone who says they are Anna"
-    renders: "one row per two-person invitation whose `inviter_proven` is null or false: 'Someone who says they are {who}' from `claims_to_be` ('Someone wants to connect' where no name is known for it), 'Wants to talk with you', 'This device can't tell whether it's really them.', with Accept and Decline, each behind its own sheet. Never the contact's row, key, picture or name alone. A node sends both members since 0.7.7"
+    renders: "one row per two-person invitation whose `inviter_proven` is null or false: 'Someone who says they are {who}' from `claims_to_be` ('Someone wants to connect' where no name is known for it), 'Wants to talk with you', 'This device can't tell whether it's really them.', with Accept behind a sheet of its own and Decline in one step, 'If you decline, they will be told.' beside them. Never the contact's row, key, picture or name alone. A node sends both members since 0.7.7"
     tag: "row_contacts_unproven.*"
   - ceg: x_private:contact_request_accept
     use: emit
@@ -168,7 +173,7 @@ fields:
     use: emit
     type: string
     example: "grant-att-7"
-    renders: "Ignore, one tap, no confirm: POST …/{grant_attestation_id}/ignore. Notice 'Ignored. They aren't told.'; the row moves to the Ignored section on the re-read. Drawn only on an entry that carries the node's own `ignore` member; a 0.6 entry up to v0.7.6 carries none, one from v0.7.7 on does (§2.1; the code draws it on every row, gap ignore-drawn-without-offer)"
+    renders: "Ignore, one tap, no confirm: POST …/{grant_attestation_id}/ignore. Notice 'Ignored. They aren't told.'; the row moves to the Ignored section on the re-read. Drawn only on an entry that carries the node's own `ignore` member; a 0.6 entry up to v0.7.6 carries none, one from v0.7.7 on does (§2.1)"
     tag: "btn_contact_request_ignore_*"
   - ceg: x_private:contact_request_ignored
     use: display-only
@@ -246,11 +251,8 @@ nothing here was observed on a running node):
   answers one request: when the same person adds you again, that is a new
   request, and it waits.
 
-**What the model says that the code does not do** is the entries of
-`csd:code_gaps` below. In short: Ignore is drawn where the node does not offer
-it; the outcome line has no Close and is still there on the next visit, and so
-are the last visit's rows; and the accept sheet stays open over a request that
-has left the list.
+**What the model says that the code does not do** is the one entry of
+`csd:code_gaps` below: the section's own read, every 15 s, keeps the rows it has.
 
 **No answer is said in the bundle's words**. An accept, an ignore or an
 un-ignore with no usable reply (none, a dropped connection, a 5xx with no reason) says "No
@@ -322,7 +324,7 @@ reads:
       waiting: {type: bool, facet: data}
 writes:
   # The two answers to an unproven invitation, by its own id. The acceptance is confirmed always; the decline's cell is one
-  # step, and the code asks first (gap `unproven-decline-confirmed`).
+  # step.
   accept_unproven:  {via: {verb: POST, path: "/v1/self/invites/{proposal_id}/accept"}, sends: [], row: {family: "membership:{stage}", verb: attest, scope: community}, stage: acceptance, confirm: true, observed_by: unproven.waiting}
   decline_unproven: {via: {verb: POST, path: "/v1/self/invites/{proposal_id}/decline"}, sends: [], row: {family: "membership:{stage}", verb: attest, scope: community}, stage: decline, confirm: false, observed_by: unproven.waiting}
   # Accept: the entry's own `accept` route, POST /v1/contacts {key_id} (CSD-005's add). The client sends it only
@@ -384,6 +386,8 @@ instances:
   - {id: request, primitive: ItemRow, of: requests, per: request, present: has_waiting, was: "row_contact_request_$id"}
   # An invitation whose sender was not proven: a row of its own, never the contact's.
   - {id: unproven, primitive: ItemRow, of: unproven, per: invite, present: has_unproven, was: "row_contacts_unproven.$id"}
+  # Decline takes one step, so the row says before it that whoever invited is told.
+  - {id: unproven_decline_told, primitive: FieldRow, of: unproven, per: invite, present: has_unproven, was: "txt_contacts_unproven_decline_told.$id"}
   # The Ignored section, opened by its toggle: one row per ignored request.
   - {id: requests_ignored, primitive: CardShell, of: requests, present: ignored_open, was: contact_requests_ignored_list}
   - {id: request_ignored, primitive: ItemRow, of: requests, per: ignored, present: ignored_open, was: "row_contact_request_ignored_$id"}
@@ -463,20 +467,6 @@ acts:
   - {id: request_result_close, present: "result != none", effect: [{set: {result: none}}]}
 ```
 
-The sheet the code puts in front of declining an unproven invitation, held in a draft fence (gap
-`unproven-decline-confirmed`):
-
-```yaml csd5-draft
-sheets:
-  - {id: unproven_decline, tag: sheet_contacts_unproven_decline}
-  - {id: unproven_decline_confirm, tag: btn_contacts_unproven_decline_confirm}
-  - {id: unproven_decline_cancel, tag: btn_contacts_unproven_decline_cancel}
-  - {id: contacts_unproven_decline_note, tag: contacts_unproven_decline_note}
-  - {id: contacts_unproven_decline_fact_1, tag: contacts_unproven_decline_fact_1}
-  - {id: contacts_unproven_decline_fact_2, tag: contacts_unproven_decline_fact_2}
-  - {id: contacts_unproven_decline_fact_3, tag: contacts_unproven_decline_fact_3}
-```
-
 **Old tags.** Every tag `ContactRequestsSection.kt` draws is claimed by a `was:`
 above (`python3 packaging/check_csd5.py --tags CSD-109` prints the rename list).
 None of them carries the surface id, so each is renamed when the section moves
@@ -490,36 +480,6 @@ checked against the tree by `packaging/check_csd_code_gaps.py`, and is deleted
 in the commit that closes it.
 
 ```yaml csd:code_gaps
-- id: unproven-decline-confirmed
-  card: 'declining an unproven invitation is a way out, one step (CC 4.5.13), as CSD-005 decline-confirmed'
-  code: 'Decline opens a sheet first. It is where the person is told, before they press, that the one who invited is told of a decline (CIRISClient#646)'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactRequestsSection.kt
-  open_while: 'viewModel\.requestUnproven\(inv, accept = false\)'
-- id: ignore-drawn-without-offer
-  card: 'Ignore is drawn on a request only when its entry carries the node''s own `ignore` member (`requests.ignorable`); a 0.6 entry up to v0.7.6 carries none, and its row has Accept alone'
-  code: 'the Ignore chip is drawn on every waiting row and the entry''s `ignore` member is read by nothing. On a CIRISServer node up to v0.7.6 the entry has no such member and the route answers 503 contacts.store_unavailable every time, so each press draws "This device could not read its contact records. Nothing was changed. Try again shortly." From v0.7.7 on every waiting entry carries the member and the node keeps the ignore, so there the chip is right on every row'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactRequestsSection.kt
-  open_until: 'req\.ignore\b'
-- id: outcome-line-close
-  card: 'the outcome line has one Close (`request_result_close`) that puts it away and changes nothing else'
-  code: 'the notice and the refusal line have no Close; each stays until the next Accept, Ignore or Un-ignore is pressed'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactRequestsSection.kt
-  open_until: 'request_result_close'
-- id: outcome-outlives-visit
-  card: 'the outcome line is a value of the screen: it is empty each time People opens'
-  code: 'the notice and the refusal are kept in the app-wide ContactRequestsViewModel and cleared only by the next press, a change of node or the end of the session. Leaving People stops the poll and keeps them, so a line from an earlier visit is drawn again'
-  issue: 'CIRISClient#701'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactRequestsSection.kt
-  open_while: 'DisposableEffect\(viewModel\) \{\n\s*viewModel\.startPolling\(\)\n\s*onDispose \{ viewModel\.stopPolling\(\) \}\n\s*\}'
-- id: accept-sheet-outlives-request
-  card: 'the accept sheet is open only over a list that holds its request: a read that no longer lists it closes the sheet'
-  code: '`confirming` is cleared only by Cancel and by Confirm. A read that drops the request leaves the sheet open, and Confirm then sends the add for a person who is no longer asking'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactRequestsViewModel.kt
-  open_until: 'private suspend fun reload[\s\S]*?_confirming[\s\S]*?fun requestAccept'
 - id: requests-poll-keeps-answer
   card: 'the 15 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the rows go on every quiet read, a failed one draws the error state, a refused one the refusal, and an open accept sheet closes'
   code: 'ContactRequestsViewModel.reload keeps the rows across a quiet read and after one that failed or was refused (a refusal with an id is then drawn nowhere), and sets loading only over a list it has not read yet; only a bare 404, or a 503 naming `awaits_persist`, replaces them. The code is right for a timed read that failed; the model cannot say so (CSD5 section 6, as CSD-005 `poll-keeps-answer`)'
@@ -527,12 +487,6 @@ in the commit that closes it.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactRequestsViewModel.kt
   open_while: 'before is ContactRequestsRead\.Loaded -> before'
   blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
-- id: requests-outlive-visit
-  card: 'each time People opens, the section has asked nothing yet and draws no request until the node answers (`requests = idle`, then `pending`)'
-  code: 'the read is kept in the app-wide ContactRequestsViewModel, and leaving People only stops the poll, so People opening again draws the last visit''s rows, with their Accept and Ignore, until the first read answers'
-  issue: 'CIRISClient#701'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactRequestsViewModel.kt
-  open_while: 'fun startPolling\(\) \{\n\s*if \(polling\?\.isActive == true\) return\n\s*val e = epoch\n\s*polling = viewModelScope\.launch \{[\s\S]*?fun stopPolling\(\) \{\n\s*polling\?\.cancel\(\)\n\s*polling = null\n\s*\}'
 ```
 
 ## 3. Contracts (who)

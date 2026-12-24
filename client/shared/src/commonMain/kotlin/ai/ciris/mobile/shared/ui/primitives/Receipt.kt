@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.ui.primitives
 
 import ai.ciris.mobile.shared.ceg.Dimension
+import ai.ciris.mobile.shared.ui.nav.CohortScope
 import androidx.compose.runtime.Immutable
 
 /**
@@ -19,7 +20,8 @@ import androidx.compose.runtime.Immutable
  * A fact is one of three things, and the sheet says which: the node SENT it
  * ([Fact.Wire]); the constitution FIXES it for this kind of record so it is
  * true without being sent ([Fact.ByRule], with the section); or the node did
- * not send it ([Fact.NotSent]). Never a guess, never blank, never reduced —
+ * not send it ([Fact.NotSent], and [Fact.InOurWords] where the app has a line of
+ * its own to put under that). Never a guess, never blank, never reduced —
  * all five rows render every time.
  */
 sealed interface Fact {
@@ -31,6 +33,9 @@ sealed interface Fact {
     data class Wire(val value: String, val gloss: String? = null) : Fact
     data class ByRule(val value: String, val ccRef: String) : Fact
     data object NotSent : Fact
+
+    /** Not sent either. [words] are this app's own about the record: they stand under "not provided", never as a value the node sent. */
+    data class InOurWords(val words: String) : Fact
 }
 
 @Immutable
@@ -55,7 +60,7 @@ data class Receipt(
     val id: String,
     val subject: Fact,
     val attester: Fact,
-    /** A wire `cohort_scope`; rendered as a ScopePill when it folds to a circle. */
+    /** A wire `cohort_scope`, named by [circleSent]. */
     val scope: Fact,
     val dimension: Dimension,
     /** The bound wire dimension, e.g. `consent:replication:v1`. */
@@ -68,11 +73,29 @@ data class Receipt(
      */
     val forAgent: Fact? = null,
     val holders: Int? = null,
-    val notes: List<ReceiptNote> = emptyList(),
+    /** What others wrote about it. Null when the node sent no such member, which is not the same as nobody having written. */
+    val notes: List<ReceiptNote>? = null,
     val acts: List<ReceiptAct> = emptyList(),
     /** One sentence the sheet adds under the scope row when the honest answer surprises. */
     val scopeNote: String? = null,
 ) {
     /** How many of the five facts came off the wire. */
     val wireFacts: Int get() = listOf(subject, attester, scope, dimensionValue, rule).count { it is Fact.Wire }
+}
+
+/**
+ * The circle a record was sent at, by the bundle key of its name, with the pill it wears (CSD-006). It names what the node
+ * sent: `community` and `affiliations` are two circles, though they share a place in the app's own list of circles
+ * ([ai.ciris.mobile.shared.ceg.cohortScopeOf]). `species` and `biosphere` have no circle of their own and are said in words,
+ * without a pill (CIRISConstitution#292). Null for any other token: that is drawn as it was sent.
+ */
+fun circleSent(wire: String): Pair<CohortScope?, String>? = when (wire.trim().lowercase()) {
+    "self" -> CohortScope.AGENT to "nav.circle.agent"
+    "family" -> CohortScope.FAMILY to "nav.circle.family"
+    "community" -> CohortScope.GLOBAL_COMMUNITIES to "nav.surface.community_chats"
+    "affiliations" -> CohortScope.GLOBAL_COMMUNITIES to "nav.surface.layer_affiliations"
+    "federation" -> CohortScope.GLOBAL_COMMONS to "nav.circle.global_commons"
+    "species" -> null to "mobile.claim_node_cohort_species"
+    "biosphere" -> null to "mobile.claim_node_cohort_biosphere"
+    else -> null
 }

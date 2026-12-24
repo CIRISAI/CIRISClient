@@ -134,14 +134,14 @@ Every control carries `<prefix>_<name>`:
 
 | prefix | count | meaning |
 |---|---|---|
-| `btn_` | 425 | a button; `btn_wizard_next`, `btn_wizard_complete`, `btn_nav_drawer_open` |
+| `btn_` | 425 | a button; `btn_adapters_choose_next`, `btn_adapters_submit_form`, `btn_nav_drawer_open` |
 | `input_` | 138 | a text field; the wizard's are `input_config_<field.name>` |
 | `card_`, `chip_`, `item_`, `menu_`, `txt_`, `text_`, `screen_` | 20–40 each | containers, choices, list rows, drawer items, labels, screen markers |
 | `opt_` | | one of a mutually exclusive set; `opt_run_without_ai` / `opt_run_with_ai` |
 
 Wizard tags: `item_adapter_type_<type>`, `item_discovered_<id>`,
 `input_manual_url`, `btn_submit_manual_url`, `btn_oauth_sign_in`,
-`input_config_<name>`, `btn_wizard_next`, `btn_wizard_complete`,
+`input_config_<name>`, `btn_adapters_choose_next`, `btn_adapters_submit_form`,
 `btn_wizard_confirm`, `btn_wizard_dismiss`.
 
 ### 3.2 Proofs

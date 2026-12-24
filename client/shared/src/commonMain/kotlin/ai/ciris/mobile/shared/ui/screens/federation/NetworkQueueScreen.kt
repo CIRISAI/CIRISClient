@@ -2,9 +2,14 @@ package ai.ciris.mobile.shared.ui.screens.federation
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.models.federation.FederationMetricsResponse
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
+import ai.ciris.mobile.shared.viewmodels.Reading
+import ai.ciris.mobile.shared.viewmodels.answer
+import ai.ciris.mobile.shared.viewmodels.failure
+import ai.ciris.mobile.shared.viewmodels.stateWord
 import ai.ciris.mobile.shared.viewmodels.federation.NetworkQueueViewModel
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -62,35 +67,32 @@ import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 fun NetworkQueueScreen(
     apiClient: CIRISApiClient,
     onIssueClick: (String) -> Unit = {},
+    vm: NetworkQueueViewModel = remember { NetworkQueueViewModel(apiClient) },
 ) {
-    val vm = remember { NetworkQueueViewModel(apiClient) }
     val metrics by vm.metrics.collectAsState()
-    val loading by vm.loading.collectAsState()
-    val error by vm.error.collectAsState()
-    val readFailure by vm.readFailure.collectAsState()
-    // The read's state, whatever is still drawn; the 5 s read is one too (CSD-049 `snapshot`).
-    val snapshotState = when {
-        loading -> "loading"
-        readFailure != null -> "error"
-        metrics == null -> "idle"
-        else -> "populated"
-    }
 
+    // Asked as the screen opens and every 5 s after; stopped when the screen leaves composition.
     DisposableEffect(vm) {
-        vm.refreshNow()
         vm.startAutoRefresh(5_000L)
         onDispose { vm.stopAutoRefresh() }
     }
 
+    QueuePage(metrics, onRefresh = { vm.refreshNow() })
+}
+
+/** What the read came to (CSD-049 `snapshot`): one state at a time, and a figure only of an answer. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun QueuePage(metrics: Reading<FederationMetricsResponse>, onRefresh: () -> Unit) {
     Scaffold(
-        modifier = Modifier.testable("state_federation_queue_snapshot", snapshotState),
+        modifier = Modifier.testable("state_federation_queue_snapshot", metrics.stateWord { "populated" }),
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("network.tiles.queue")) },
                 actions = {
                     IconButton(
-                        onClick = { vm.refreshNow() },
-                        modifier = Modifier.testableClickable("btn_federation_queue_refresh") { vm.refreshNow() },
+                        onClick = onRefresh,
+                        modifier = Modifier.testableClickable("btn_federation_queue_refresh") { onRefresh() },
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -101,30 +103,27 @@ fun NetworkQueueScreen(
             )
         },
     ) { padding ->
-        if (metrics == null && loading) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .testable("state_federation_queue_snapshot__loading"),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator()
-            }
-            return@Scaffold
-        }
-        // No snapshot was ever read: which failure, never a row of zeros
-        // (CSD-049). A later poll that fails keeps the last reading beneath
-        // the transient error card instead.
-        val unread = metrics == null && readFailure != null
-        if (unread) {
+        val snapshot = metrics.answer()
+        if (snapshot == null) {
             Box(modifier = Modifier.fillMaxSize().padding(padding).testable("screen_federation_queue")) {
-                ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
-                    failure = readFailure!!,
-                    tagPrefix = "federation_queue",
-                    refusedTag = "state_federation_queue_snapshot__refused",
-                    modifier = Modifier.padding(16.dp),
-                )
+                val failure = metrics.failure()
+                if (failure != null) {
+                    ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
+                        failure = failure,
+                        tagPrefix = "federation_queue",
+                        refusedTag = "state_federation_queue_snapshot__refused",
+                        modifier = Modifier.padding(16.dp),
+                    )
+                } else if (metrics == Reading.Pending) {
+                    Box(
+                        modifier = Modifier.fillMaxSize().testable("state_federation_queue_snapshot__loading"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                } else {
+                    Box(Modifier.fillMaxSize().testable("state_federation_queue_snapshot__idle"))
+                }
             }
             return@Scaffold
         }
@@ -137,27 +136,11 @@ fun NetworkQueueScreen(
                 .testable("screen_federation_queue"),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            error?.let { msg ->
-                ElevatedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.elevatedCardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                    ),
-                ) {
-                    Text(
-                        text = msg,
-                        modifier = Modifier.padding(12.dp),
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
-
             // ── Section 1: top stats ────────────────────────────────────────
             SectionLabel(localizedString("network.queue.stats.title"))
-            val depth = vm.queueDepth?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ
-            val sent = vm.envelopesSent?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ
-            val received = vm.envelopesReceived?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ
+            val depth = snapshot.getQueueDepth()?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ
+            val sent = snapshot.getEnvelopesSent().toString()
+            val received = snapshot.getEnvelopesReceived().toString()
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -184,7 +167,7 @@ fun NetworkQueueScreen(
             // records without touching them (the node's own plane_note), so a
             // node carrying records can show 0 sent there. These say whether
             // records are actually moving.
-            ReplicationPlaneCard(metrics)
+            ReplicationPlaneCard(snapshot)
 
             // ── Section 2: failures ─────────────────────────────────────────
             SectionLabel(localizedString("network.queue.failures.title"))
@@ -194,15 +177,13 @@ fun NetworkQueueScreen(
             ) {
                 FailureCard(
                     label = localizedString("network.queue.failures.send"),
-                    count = vm.sendFailures,
-                    modifier = Modifier.weight(1f)
-                        .testable("text_send_failures", vm.sendFailures?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ),
+                    count = snapshot.getSendFailures(),
+                    modifier = Modifier.weight(1f).testable("text_send_failures", snapshot.getSendFailures().toString()),
                 )
                 FailureCard(
                     label = localizedString("network.queue.failures.verify"),
-                    count = vm.verifyFailures,
-                    modifier = Modifier.weight(1f)
-                        .testable("text_verify_failures", vm.verifyFailures?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ),
+                    count = snapshot.getVerifyFailures(),
+                    modifier = Modifier.weight(1f).testable("text_verify_failures", snapshot.getVerifyFailures().toString()),
                 )
             }
 
@@ -216,8 +197,8 @@ fun NetworkQueueScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(8.dp))
-                    val bytesIn = vm.bytesIn?.let { formatBytes(it) } ?: ai.ciris.mobile.shared.ui.screens.NOT_READ
-                    val bytesOut = vm.bytesOut?.let { formatBytes(it) } ?: ai.ciris.mobile.shared.ui.screens.NOT_READ
+                    val bytesIn = formatBytes(snapshot.getBytesIn())
+                    val bytesOut = formatBytes(snapshot.getBytesOut())
                     Row(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -251,7 +232,7 @@ fun NetworkQueueScreen(
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    SentReceivedBar(sent = vm.envelopesSent ?: 0L, received = vm.envelopesReceived ?: 0L)
+                    SentReceivedBar(sent = snapshot.getEnvelopesSent(), received = snapshot.getEnvelopesReceived())
                 }
             }
         }
@@ -260,11 +241,11 @@ fun NetworkQueueScreen(
 
 /** The replication plane's two standings and totals, or a line saying the node does not report them. */
 @Composable
-private fun ReplicationPlaneCard(m: ai.ciris.mobile.shared.models.federation.FederationMetricsResponse?) {
+private fun ReplicationPlaneCard(m: FederationMetricsResponse) {
     SectionLabel(localizedString("network.queue.replication.title"))
     ElevatedCard(modifier = Modifier.fillMaxWidth().testable("card_queue_replication")) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (m == null || (m.carriageStanding == null && m.receiveStanding == null)) {
+            if (m.carriageStanding == null && m.receiveStanding == null) {
                 Text(
                     text = localizedString("network.queue.replication.not_reported"),
                     style = MaterialTheme.typography.bodySmall,
@@ -361,8 +342,8 @@ private fun BigStatCard(label: String, value: String, modifier: Modifier = Modif
 }
 
 @Composable
-private fun FailureCard(label: String, count: Long?, modifier: Modifier = Modifier) {
-    val warn = (count ?: 0L) > 0L
+private fun FailureCard(label: String, count: Long, modifier: Modifier = Modifier) {
+    val warn = count > 0L
     ElevatedCard(
         modifier = modifier,
         colors = CardDefaults.elevatedCardColors(
@@ -380,7 +361,7 @@ private fun FailureCard(label: String, count: Long?, modifier: Modifier = Modifi
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = count?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ,
+                text = count.toString(),
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,

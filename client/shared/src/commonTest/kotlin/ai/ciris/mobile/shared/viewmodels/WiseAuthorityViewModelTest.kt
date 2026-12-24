@@ -412,7 +412,7 @@ class WiseAuthorityViewModelTest {
 
         // Three reads, each drawn from its own answer: the list stands, and what is not known is not "none".
         assertEquals(listOf("d1"), vm.deferrals.value.map { it.deferralId })
-        assertEquals(ApprovalsReads(listRead = true, proposalsRead = false), vm.reads.value)
+        assertEquals(ApprovalsReads(listRead = true, proposalsFailure = ReadFailure.Failed("API error: HTTP 500")), vm.reads.value)
     }
 
     // ─── Notification ──────────────────────────────────────────────────────

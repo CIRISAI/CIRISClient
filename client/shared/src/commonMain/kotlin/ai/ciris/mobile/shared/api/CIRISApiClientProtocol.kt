@@ -466,7 +466,9 @@ data class RuntimeTaskData(
  */
 data class RuntimeControlResponse(
     val processorState: String,
-    val message: String?
+    val message: String?,
+    /** The pipeline step a pause holds the agent at, in the agent's own word (`gather_context`); null when it names none. */
+    val currentStep: String? = null,
 )
 
 /**
@@ -476,7 +478,9 @@ data class SingleStepResponse(
     val stepPoint: String?,
     val message: String?,
     val processingTimeMs: Long?,
-    val tokensUsed: Int?
+    val tokensUsed: Int?,
+    /** The action the next step carries out, when this step says it (`selected_action`, CSD-024). */
+    val selectedAction: String? = null
 )
 
 // ===== Location Search API Data Models =====

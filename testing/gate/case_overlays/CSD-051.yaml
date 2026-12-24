@@ -1,5 +1,5 @@
-# The Federation ID card is a shared one (ui/components/FederationIdCard.kt:70). The app draws it for every answer of the assistant, a no
-# and silence too (the card's gap federation-id-drawn-initializing); no case can say so, because the page has no such card before either.
+# The Federation ID card is a shared one (ui/components/FederationIdCard.kt:70). The hub draws it beside the assistant's own answer and
+# not after a no or silence; a case of those can't tell that from the page before it asked, which has no such card either.
 tags:
   federation_id: [federation_id_card]
 merge:
@@ -14,7 +14,7 @@ merge:
                           peer_count_total: 0, peer_count_canonical: 0, peer_counts_standing: mesh_not_running}}
             carries: {kind: unnamed}
       aggregate:
-        only_with: agent                        # asked only with an assistant (CIRISApiClient.kt:3780)
+        only_with: agent                        # asked only with an assistant (NetworkScreen.kt:83)
         answers:                                # the card says no sentence for a no: no card is drawn
           held:         {real: assistant, carries: {kind: held}}
           initializing: {status: 503, body: {error: FEDERATION_IDENTITY_UNAVAILABLE, detail: "persist local_identity_aggregate unavailable: RuntimeError"}, carries: {kind: initializing}}   # peers.py:219

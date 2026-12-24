@@ -47,6 +47,8 @@ class ApproveDeviceViewModelTest {
         var closeAnswer: () -> Unit = {}
         var confirmAnswer: (Long) -> Unit = {}
         var denyAnswer: (Long) -> Unit = {}
+        /** The band on record for the person signed in here. Null = none can be asked for. */
+        var ageAnswer: () -> String? = { null }
 
         override suspend fun open(seconds: Long?): OpenAddDeviceResponse {
             calls += "open:${seconds ?: "default"}"
@@ -73,6 +75,8 @@ class ApproveDeviceViewModelTest {
             listing = listing.copy(requests = listing.requests.map { if (it.link == link) it.copy(state = "confirmed") else it })
             return ConfirmAddDeviceResponse(confirmed = true, link = link)
         }
+
+        override suspend fun ageOnRecord(): String? { calls += "age"; return ageAnswer() }
 
         override suspend fun deny(link: Long): DenyAddDeviceResponse {
             calls += "deny:$link"
@@ -295,6 +299,52 @@ class ApproveDeviceViewModelTest {
         assertEquals(1, node.calls.count { it == "confirm:7" })
         assertNull(s.confirming)
         assertEquals("confirmed", s.requests.single().state, "the row says where it stands, never 'added' here")
+    }
+
+    /** The confirm makes this person the new device's owner, so their own age on record is read first (CC 3.2, CIRISClient#684). */
+    @Test
+    fun aPersonRecordedAsUnderEighteenApprovesNothingAndIsToldWhy() = runBlocking {
+        for (band in MINOR_BANDS) {
+            val node = OwnerNode().apply {
+                listing = AddDeviceList(open = true, windowSecsLeft = 100, requests = listOf(held))
+                ageAnswer = { band }
+            }
+            val vm = vm(node)
+            vm.refreshNow()
+            vm.askApprove(held)
+            vm.confirm()
+
+            val s = vm.until("refused") { it.refusal != null && it.working == null }
+            assertEquals(ApproveDeviceViewModel.ADULT_REQUIRED, s.refusal?.reasonId)
+            assertNull(s.outcome)
+            assertEquals(listOf("list", "age"), node.calls, "$band: nothing is sent")
+            assertEquals(listOf(held), s.requests, "$band: the code stays, for the person to deny")
+
+            vm.deny(held)
+            assertNull(vm.until("denied") { it.outcome is DeviceRequestOutcome.Denied }.refusal, "$band: turning it down is not asked about")
+        }
+    }
+
+    @Test
+    fun anAdultAndAnAgeThatIsNotKnownSendTheConfirmOnce() = runBlocking {
+        val ages = mapOf<String, () -> String?>(
+            "an adult" to { "adult" }, "none on record" to { "unknown" }, "none to ask for" to { null },
+            "no answer" to { throw RuntimeException("timeout") },
+            "refused" to { throw NodeRefusal(statusCode = 401, reasonId = "auth.not_signed_in", detail = null) },
+        )
+        for ((case, age) in ages) {
+            val node = OwnerNode().apply {
+                listing = AddDeviceList(open = true, windowSecsLeft = 100, requests = listOf(held))
+                ageAnswer = age
+            }
+            val vm = vm(node)
+            vm.refreshNow()
+            vm.askApprove(held)
+            vm.confirm()
+            val s = vm.until("confirmed") { it.outcome is DeviceRequestOutcome.Confirmed && it.working == null }
+            assertNull(s.refusal, case)
+            assertEquals(listOf("list", "age", "confirm:7", "list"), node.calls, "$case: read once, then sent once")
+        }
     }
 
     @Test

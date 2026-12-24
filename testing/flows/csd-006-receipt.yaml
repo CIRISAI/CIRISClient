@@ -10,7 +10,7 @@ description: >-
   (testing/gate/two_node.py) seeds the contact whose receipt this opens: the
   peer's person, added by their contact code. On 0.6 that is an entry this
   node keeps and no signed row (CSD-005 §3.1), so this is the receipt at its
-  barest: one fact stated, three said to be unsent, and still five rows.
+  barest: four facts said to be unsent, one of them with the app's own line under it, and still five rows.
 # Floor: sheet_receipt and the five receipt_* tags are `testable*` literals in
 # ui/primitives/ReceiptSheet.kt at 0.5.225, and the hamburger is derived by
 # ItemRow from the receipt id (PeopleTags.receipt, PeopleSupport.kt). The rule
@@ -60,16 +60,17 @@ steps:
         - receipt_rule
 
   - step_id: what_it_is_names_no_consent
-    title: What it is says a contact kept on this device, and claims no signed row
+    title: What it is was not provided, says the app's own line under that, and claims no signed row
     description: >-
       CSD-005 §3.1, "the receipt on a row": 0.6 has no grant, and on any
       edition other than 1 the receipt does not name a consent. The sentence is
-      `receipt_contact_local`. A `consent:replication` string here would be the
-      0.5 dimension shown for a row nobody signed.
+      `receipt_contact_local`: the app's own words, so it stands under "This was not
+      provided." and is not drawn as a value the node sent (CSD-006 §3). A
+      `consent:replication` string here would be the 0.5 dimension shown for a row nobody signed.
     requires:
       visible: [sheet_receipt]
     expect:
-      text: {receipt_dimension: "A contact kept on this device only. Nothing was signed."}
+      text: {receipt_dimension: "This was not provided. A contact kept on this device only. Nothing was signed."}
 
   - step_id: what_was_not_sent_says_so_never_a_guess
     title: Who sent it, who can see it and the rule each say they were not provided

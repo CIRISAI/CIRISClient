@@ -76,7 +76,8 @@ class LaunchWiringTest {
     fun everySessionPutOnTheClientIsAlsoGivenToTheHost() {
         // The host keeps a client of its own (purchases, the device attestation), fed only by onTokenUpdated.
         val sets = Regex("""apiClient\.setAccessToken\(([A-Za-z.]+)\)""").findAll(code).toList()
-        assertTrue(sets.size >= 6, "only ${sets.size} setAccessToken calls parsed: the test is wrong, not the app")
+        // Four, and each says it: every way through the sign-in screen goes through the app's one `adoptSession`.
+        assertTrue(sets.size >= 4, "only ${sets.size} setAccessToken calls parsed: the test is wrong, not the app")
         val missing = sets.filter { m ->
             val arg = m.groupValues[1]
             val near = code.substring((m.range.first - 600).coerceAtLeast(0), (m.range.last + 2600).coerceAtMost(code.length))
