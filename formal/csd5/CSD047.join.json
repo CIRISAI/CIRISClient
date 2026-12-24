@@ -7,7 +7,7 @@
  "card": "CSD-047",
  "surface": "federation_content",
  "registry_draft": 7,
- "distinct_states": 49,
+ "distinct_states": 98,
  "context": [],
  "locals": {
   "step": {
@@ -16,6 +16,10 @@
     "pick",
     "fetch"
    ],
+   "lives_while": null
+  },
+  "search": {
+   "type": "text",
    "lives_while": null
   },
   "content_id": {
@@ -93,7 +97,9 @@
   {
    "id": "search",
    "primitive": "Field",
-   "bound_to": null,
+   "bound_to": {
+    "local": "search"
+   },
    "per": null,
    "present": "step = pick",
    "tags": {
@@ -136,6 +142,18 @@
    "present": "step = pick and has_peers",
    "tags": {
     "root": "row_federation_content_peer.<peer>"
+   }
+  },
+  {
+   "id": "no_match",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "peers"
+   },
+   "per": null,
+   "present": "step = pick and has_peers and search != blank",
+   "tags": {
+    "root": "txt_federation_content_no_match"
    }
   },
   {
