@@ -14462,8 +14462,9 @@ class CIRISApiClient internal constructor(
         }
     }
 
-    override suspend fun queryEnvironmentItems(): List<EnvironmentGraphNodeData> {
+    override suspend fun queryEnvironmentItems(): EnvironmentItems {
         val method = "queryEnvironmentItems"
+        val limit = 500 // the most a device answers with; the AI assistant would send more
         logInfo(method, "Querying environment items")
 
         return try {
@@ -14478,7 +14479,7 @@ class CIRISApiClient internal constructor(
                 contentType(ContentType.Application.Json)
                 setBody(buildJsonObject {
                     put("scope", "environment")  // GraphScope enum values are lowercase
-                    put("limit", 100)
+                    put("limit", limit)
                 })
             }
 
@@ -14524,7 +14525,7 @@ class CIRISApiClient internal constructor(
             }.filter { it.id.isNotBlank() && it.category != null } // the scope also holds nodes that are no items
 
             logInfo(method, "Fetched ${items.size} environment items")
-            items
+            EnvironmentItems(items, cut = dataArray.size >= limit)
         } catch (e: Exception) {
             logException(method, e)
             throw e

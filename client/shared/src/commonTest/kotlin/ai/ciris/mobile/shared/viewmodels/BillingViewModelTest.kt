@@ -577,7 +577,7 @@ class FakeCIRISApiClientForBilling(
                 hitRatePct = 0.0, startupPopulated = false,
             ),
         )
-    override suspend fun queryEnvironmentItems(): List<EnvironmentGraphNodeData> = emptyList()
+    override suspend fun queryEnvironmentItems() = EnvironmentItems(emptyList())
     override suspend fun createEnvironmentItem(
         name: String,
         category: String,
