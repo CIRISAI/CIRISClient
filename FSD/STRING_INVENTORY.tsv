@@ -1719,6 +1719,7 @@ mobile.adapter_state_running	client	client	literal	-	153	differs:5	-
 mobile.adapter_state_stopped	client	client	literal	-	-	-	-
 mobile.adapter_step_count	client	client	literal	-	-	-	-
 mobile.adapter_step_required_reason	client	client	literal	-	-	-	-
+mobile.adapter_step_taken	client	client	literal	-	-	-	-
 mobile.adapter_steps_count	client	client	literal	-	-	-	-
 mobile.adapter_tap_add	client	client	literal	-	-	-	-
 mobile.adapter_tap_signin	client	client	literal	-	-	-	-
