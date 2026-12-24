@@ -1,6 +1,6 @@
-"""leg ver[,ver of the new device] base tp [dead] [hold [sheet]]: a person's second desktop taps their contact in its first moments, before its chats have come. Nobody may be asked twice, and the old chat must open by itself. dead: an older invitation of theirs that nobody can use any more is among the rows. hold: the first device stops answering as soon as the contact is there, and comes back a minute after the tap. sheet: it stays away until a tap opens the start sheet; the chat must then open in the sheet's place."""
+"""leg ver[,ver of the new device] base tp [dead] [hold [sheet] | away=90]: a person's second desktop taps their contact in its first moments, before its chats have come. Nobody may be asked twice, and the old chat must open by itself. dead: an older invitation of theirs that nobody can use any more is among the rows. hold: the first device stops answering as soon as the contact is there, and comes back a minute after the tap. away: it is gone for that many seconds from the moment the new device is the person's, without a word in between; how long until the chat is there once it is back. sheet: it stays away until a tap opens the start sheet; the chat must then open in the sheet's place."""
 from legs import *
-leg, (ver, verd), base, tp = sys.argv[1], (sys.argv[2].split(",") * 2)[:2], int(sys.argv[3]), int(sys.argv[4]); dl = [f"127.0.0.1:{base}"]; DEAD, HOLD = "dead" in sys.argv, "hold" in sys.argv
+leg, (ver, verd), base, tp = sys.argv[1], (sys.argv[2].split(",") * 2)[:2], int(sys.argv[3]), int(sys.argv[4]); dl = [f"127.0.0.1:{base}"]; DEAD, HOLD, AWAY, OPEN = "dead" in sys.argv, "hold" in sys.argv, next((int(x[5:]) for x in sys.argv if x.startswith("away=")), 0), "input_chat_body"; BACK = []
 s = Dev(leg, "s", base, ver=ver); s.node_up(); s.claim_cli(); a = Dev(leg, "a", base + 4, tp, ver=ver, dial=dl); settle(a); reopen(a); assert a.setup() == 0; a.login()
 c = Dev(leg, "c", base + 12, ver=ver, dial=dl); c.node_up(); c.claim_cli(); time.sleep(5); st, r = c.api("POST", "/v1/contacts", {"key_id": code_of(a)["code"]})
 if DEAD:
@@ -21,9 +21,13 @@ tapc(a, r"btn_approve_device_(?!open|deny|close|copy|send|show)[^_].*", 120); ti
 def freeze(on):
     """The first device, app and node: the app would start a node that stands still again."""
     for q in ((a._pid("app"), a.listen_pid()) if on else (a.listen_pid(), a._pid("app"))): q and os.kill(q, signal.SIGSTOP if on else signal.SIGCONT)
-if HOLD:
+def comes_back(): freeze(False); BACK.append(time.monotonic()); d.say(f"the first device is back after {AWAY} s without a word")
+if HOLD or AWAY:
     # Between "this device is the person's" and the rows of their chats there is about half a second.
     until("the new device to be the person's", lambda: "this node is now the person's" in (d.dir / "app.log").read_text(errors="replace"), 90, .01); freeze(True); d.say("the first device is frozen")
+    if AWAY:
+        import threading
+        threading.Timer(AWAY, comes_back).start()
 for tag in ("step_setup_you__next.you", "step_setup_secure__next.secure", "step_setup_private__next.private", "step_setup_review__next.review"): until(tag, lambda: d.has(re.escape(tag)), 90, .2); time.sleep(1.5); d.tap(tag)
 SHELL = "destination_chats|btn_direct_connect_not_now"
 if not until("the shell on the new device", lambda: d.has(SHELL), 15, .2, soft=True) and d.has(r"row_setup_apply__act\..*"):
@@ -44,22 +48,24 @@ def contact():
     f = d.has(r"btn_contacts_chat_(?!accept|decline).*")
     if not f and HOLD: freeze(False); time.sleep(.3); freeze(True)
     return f
-f = until("the contact", contact, 180, .2, soft=True); d.still("early-people")
+f = until("the contact", contact, 180 + 3 * AWAY, .2, soft=True); d.still("early-people")
 d.say(f"the contact is on People after {time.monotonic()-t0:.1f}s: {[e.test_tag[:48] for e in f or []]}; catching up said: {[e.text for e in d.has('txt_contacts_catching_up')]}")
 if not f: (HOLD and freeze(False)); print(d.text()[:3000]); raise SystemExit(1)
-d.tap(f[0].test_tag); d.say(f"tapped after {time.monotonic()-t0:.1f}s")
+d.tap(f[0].test_tag); d.say(f"tapped after {time.monotonic()-t0:.1f}s" + (f", {time.monotonic()-BACK[0]:.0f}s after the first device was back" if BACK else ""))
 PATS = r"(chat_|btn_chat|txt_chat|state_chat|sheet_|input_chat|btn_.*confirm).*"
 if HOLD: watch([d], 60, "early-held", every=.5, pats=PATS); d.still("early-held-end")
 if "sheet" in sys.argv:
     SHEET = "sheet_community_chats_start"; end = time.monotonic() + 200
-    while not d.has(SHEET) and time.monotonic() < end: d.tap(contact_there()[0].test_tag); until("the sheet", lambda: d.has(SHEET), 12, .5, soft=True)
+    while not d.has(SHEET + "|" + OPEN) and time.monotonic() < end: d.tap(contact_there()[0].test_tag); until("the sheet", lambda: d.has(SHEET + "|" + OPEN), 12, .5, soft=True)
     d.say(f"the start sheet: {[e.text for e in d.has('(sheet|txt)_community_chats_start.*')]}"); d.still("early-sheet")
-    if not d.has(SHEET): freeze(False); raise SystemExit("no sheet")
+    if d.has(OPEN): d.say("the chat was there before anything had to be asked: no sheet")
+    elif not d.has(SHEET): freeze(False); raise SystemExit("no sheet")
 if HOLD: freeze(False); d.say("the first device answers again")
 LINE = r"txt_contacts_look\..*"
 back = time.monotonic(); watch([d], 300, "early", stop=lambda: d.has("chat_msg_.*") or not (d.has(LINE) or d.has("sheet_community_chats_start")), every=.5, pats=PATS[:-3] + "|txt_contacts_look.*).*"); d.say(f"the line on the row: {[e.text for e in d.has(LINE)] or 'gone'} {time.monotonic()-back:.0f}s after the first device was back")
-if not d.has("chat_msg_.*"): time.sleep(8); d.still("early-line-gone"); d.tap(until("the contact again", contact, 30)[0].test_tag); d.say("nothing opened by itself; tapped a second time")
-old = until("the old messages", lambda: sum(f"before the device {i}" in d.text() for i in range(3)) == 3, 60, 1, soft=True); d.say(f"the old chat is open with its messages: {bool(old)} after {time.monotonic()-t0:.0f}s"); d.still("early-end")
+if not d.has("chat_msg_.*"): time.sleep(8); d.still("early-line-gone")
+if not d.has(OPEN): d.tap(until("the contact again", contact, 30)[0].test_tag); d.say("nothing opened by itself; tapped a second time")
+old = until("the old messages", lambda: sum(f"before the device {i}" in d.text() for i in range(3)) == 3, 60, 1, soft=True); d.say(f"the old chat is open with its messages: {bool(old)} after {time.monotonic()-t0:.0f}s" + (f", {time.monotonic()-BACK[0]:.0f}s after the first device was back" if BACK else "")); d.still("early-end")
 time.sleep(5); after = {x.name: reads(x, "early-after") for x in (a, c)}
 for x in (a, c): x.say(f"chats {members(x)}; invitations {len((after[x.name]['/v1/self/invites'][1] or {}).get('invites', []))}")
 if d.has("input_chat_body"):

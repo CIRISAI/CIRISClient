@@ -13,6 +13,8 @@ overlay is deleted. `check_csd5.py` never reads this directory.
 * `merge:` members merged into the card's own blocks (CSD-005, CSD-008).
 * `given:` which thing of the home makes a name of the card true (below).
 * `tags:` what the app draws an instance as today, where the card's own `was:` cannot say it.
+* `opened_by:` for a card that is a part of its page and that another card's control opens.
+* `about:` what a name of the card's own `context:` is in a run (`circle: community`).
 
 ## Writing one
 
@@ -30,18 +32,30 @@ merge:
     reads:
       contacts:
         only_with: agent                        # only for a route of the AI assistant (this one is the node's: leave it out)
-        asked: [refresh]                        # which act asks it, where the module picks a wrong one; `open`: opening the page
+        asked: [refresh]                        # which act asks it, where the module picks a wrong one; `open`: opening the page. An act
+                                                # named here may also drop the read, where the page then asks it again by itself
         also: ["GET /v1/contacts/connect-requests"]   # another request the card folds into this read, in its own words
         answers:
           populated: {real: contact, carries: {refused: false, rows: true}}     # the node's own answer, on a home that holds one
           empty:     {absent: contact, carries: {refused: false, rows: false}}  # its own answer, on a home that holds none
           refused:   {status: 403, keyed_on: reason_id, reasons: [contacts.owner_only], carries: {refused: true, rows: false}}
+          held:      {route: "GET /v1/contacts/connect-requests", status: 200, body: {...}, carries: {held: true}}   # said for one of `also:`
+        failed: all                             # only where the page falls back to the `also:` requests: then none of them is answered
+        needs: request_in                       # only where the page asks it on a home that holds such a thing and on no other
     writes:
       remove:
         refused: {status: 409, keyed_on: reason_id, reasons: [contacts.not_yours]}
         then_press: [btn_contacts_remove_confirm]   # the app still asks where the card has one press; name the gap that says so
+        sent_by: opener                         # the other way round: the card asks first and the app sends at once; name the gap
+        needs: request_sent                     # its control is drawn only where the home holds such a thing; its row is the one pressed
+        first: [device_open]                    # acts pressed for real before anything is armed, when the control is not there yet
+        never: "it opens a sign-in page"        # no run lets it through to the node, whatever is armed
+        done: {status: 200, body: {...}}        # what the server says for `done`, said by the proxy, where a run can't have the node's own yes
+        route: "POST /v1/system/runtime/pause"  # where several members share one `via:` with a name in it
     local:
       add_key: {example: "..."}                 # a value the real node takes
+      group_key: {filled_by: group}             # on a home that holds one, the way in has filled the field already
+opened_by: {press: [btn_contact_code_open], close: [btn_contact_code_close]}   # the presses that open this part of the page
 ```
 
 - **The node's own answer first** (`real:`, `absent:`). A written body (`status:`, `body:`) is for what a healthy home can't be
@@ -51,8 +65,16 @@ merge:
 - `only_with: agent`, on a read or a write, says that only a device with the AI assistant serves the route: all its cases, "no answer"
   and "still loading" too, are then run there. Without it a case is run in the first round that can run it, and a device without the
   assistant answers 404 or never asks.
-- `keyed_on:` is the member of the answer that holds the reason id; `reasons:` the ids the server really sends there. The case then
-  looks for the id's sentence on the screen, not only for a line.
+- `keyed_on:` is the member of the answer that holds the reason id (`detail.reason_id` where it lies deeper, the rest of the answer in
+  `body:`); `reasons:` the ids the server really sends there. The case then looks for the id's sentence on the screen, not only for a
+  line. `keyed_on: none` is a server that says no in a sentence and sends no id: then the refusal must be drawn, and `words:` are
+  looked for only where they are given.
+- **The way to a control is found from the card**: what has to be opened, picked or typed first, up to four steps. Nothing is written
+  for it here. A case that says `the card shows no way to it` lacks a row (`given:`), a state (`first:`), or the card lacks an act.
+- **A write whose card names kinds of answers** (`answers: [user, node]`) has a case per kind. Say when the node gives which: an
+  `example:` per kind (`{user: "...", node: "..."}`), `done: {user: {real: <thing>}}`, or an answer said by the proxy per kind.
+- **Whose row**: where a control stands in a row and `given:` names the thing, the run presses the row of that very thing (the home
+  says its ids), not the first one on the page.
 - `then_press:` only while the gap that says so stands in the card.
 - Nothing the card says is changed here. A card that is wrong is corrected in the card; a card and an app that disagree are a gap.
 

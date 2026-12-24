@@ -32,10 +32,11 @@ else:
     if reopen(a) == "Setup" and a.setup("new_id") != 0: raise SystemExit("the first run did not finish; nothing was judged")
     a.login(); close_all(a); a.node_up()
 listen, control = base + 60, base + 61
-px = cf.hold_passes(CaseProxy(a.url, listen, control)).start()
+never, beside = [], {}; px = cf.hold_passes(CaseProxy(a.url, listen, control), never, beside).start()
 try:
     reopen(a, node_url=f"http://127.0.0.1:{listen}"); a.login()
     frozen, own = cf.round_cases(kind, ids, lambda build: nav_map.hops_for(has_agent=build == "agent"))
+    never += {tuple(n) for c in frozen for n in c["never"] or []}; beside.update({c["case_id"]: c["armed"]["beside"] for c in frozen if c["derivable"] and c["armed"].get("beside")})
     cases, digest = [c for c in frozen if c["case_id"] in own - SKIP], cf.write_frozen(frozen, a.ev / "cases.jsonl")
     kept = {c["case_id"] for c in cases}; kept |= {c["same_run_as"] for c in cases if c["same_run_as"]}
     a.say(f"{len(frozen)} cases on {len(ids)} cards, {len(cases)} derivable, {sum(not c['same_run_as'] for c in cases)} runs")

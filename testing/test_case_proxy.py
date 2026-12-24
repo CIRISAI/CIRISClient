@@ -391,6 +391,8 @@ class Derivation(unittest.TestCase):
         closers = [tag for p in cf._to_rest(card.model) for tag in p]
         self.assertTrue(any("new_chat_close" in c for c in closers), closers)
         self.assertFalse([c for c in closers if c.endswith("_refresh") or c.endswith("new_chat")])
+        # CSD-027's Close lets go of the open memory and sets nothing: left open, it hid the lists from every case after it
+        self.assertTrue(any("close_details" in c for p in cf._to_rest(cf.load_card("CSD-027").model) for c in p))
 
     def test_a_press_comes_after_the_screen_opened(self) -> None:
         # My keys keeps the key its first answer named (`list`, an act the app takes by itself): a Refresh that then gets no answer
@@ -448,6 +450,237 @@ class Derivation(unittest.TestCase):
     def test_a_screen_nav_cannot_reach_is_underivable(self) -> None:
         _, rows = cf.survey("CSD-005", {"Notes": ["circle_agent", "tab_chats"]})
         self.assertTrue(all(isinstance(r, cf.Underivable) and r.reason == cf.R_NAV for _, r in rows))
+
+
+def with_overlay(cid: str, text: str, hops: dict | None = None, **about) -> dict:
+    """Every case of a card under an overlay written here: {case id: Plan | Underivable}."""
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / f"{cid}.yaml"
+        f.write_text(text, encoding="utf-8")
+        return {c.id: r for c, r in cf.survey(cid, hops or {**HOPS, card_screen(cid): ["destination_more"], "Elsewhere": ["destination_me"]}, f, about)[1]}
+
+
+def frozen_with(cid: str, text: str, case: str, **about) -> dict:
+    """One case as it is frozen under an overlay written here."""
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / f"{cid}.yaml"
+        f.write_text(text, encoding="utf-8")
+        hops = {**HOPS, card_screen(cid): ["destination_more"], "Elsewhere": ["destination_me"]}
+        card, rows = cf.survey(cid, hops, f, about)
+        c, r = next((c, r) for c, r in rows if c.id == case)
+        return cf.freeze_case(card, c, r, hops, None, about.get("mode", "node"))
+
+
+def steps(doc: dict) -> list[str]:
+    return [p["id"] for p in doc["check"]["probes"]]
+
+
+class WhatAnOverlayMaySay(unittest.TestCase):
+    """Each member an overlay may add, on a card of the tree that needs it."""
+
+    def test_the_way_to_a_control_is_walked(self) -> None:
+        """CSD-035's look-up by code: open the list, open the form, type a code, press Connect. The card shows every step."""
+        doc = frozen_with("CSD-035", "{}", "CSD-035 pin=failed", mode="node", window="wide")
+        self.assertEqual(steps(doc), ["open-view_list", "open-add_by_code", "fill-code", "act"])
+        self.assertEqual(doc["check"]["probes"][2]["act"]["text"], cf.PLACEHOLDER)     # nobody answers: filler words will do
+        self.assertEqual(doc["armed"]["answer"], {"kind": "drop"})
+
+    def test_a_read_over_typed_words_needs_words_the_node_knows(self) -> None:
+        rows = with_overlay("CSD-087", "{}", mode="node")
+        self.assertIsInstance(rows["CSD-087 lookup=failed"], cf.Plan)
+        self.assertEqual((rows["CSD-087 lookup=ok"].reason, "local.hash.example" in rows["CSD-087 lookup=ok"].missing), (cf.R_EXAMPLE, True))
+        rows = with_overlay("CSD-087", "merge: {inputs: {local: {hash: {example: abc123}}}}", mode="node")
+        self.assertEqual(rows["CSD-087 lookup=ok"].words, {"hash": "abc123"})
+
+    def test_a_control_nothing_leads_to_is_a_debt_and_no_run(self) -> None:
+        """CSD-037's name editor opens from a device's row. Without that row the run would wait for a Save that never comes."""
+        r = with_overlay("CSD-037", "{}", mode="node")["CSD-037 label=failed"]
+        self.assertEqual((r.reason, "row of a `occurrence`" in r.missing), (cf.R_GIVEN, True))
+        plan = with_overlay("CSD-037", "given: {occurrence: device}", mode="node", have={"device"})["CSD-037 label=failed"]
+        self.assertEqual(plan.keeps, {"label_draft": True})          # the editor stays open: the name stays in it
+
+    def test_a_text_goes_with_the_part_it_lives_in(self) -> None:
+        """CSD-092 closes the rename when the answer comes, whatever it is: the name is not looked for in a field that is gone."""
+        plan = with_overlay("CSD-092", "{}", mode="node", window="wide")["CSD-092 rename=failed"]
+        self.assertEqual(plan.keeps, {"draft": False})
+
+    def test_an_answer_of_a_kind_takes_that_kinds_branch(self) -> None:
+        rows = with_overlay("CSD-005", "merge: {inputs: {local: {add_key: {example: {user: CIRIS-A, node: CIRIS-B}}}}}")
+        for kind, words, shown in (("user", "CIRIS-A", "added"), ("node", "CIRIS-B", "device_code")):
+            plan = rows[f"CSD-005 add=done:{kind}"]
+            self.assertEqual((plan.fills[0][2], plan.answer), (words, {"kind": "pass"}))
+            self.assertEqual({v for c in [rows[f"CSD-005 result={shown}"]] for v in [c.fills[0][2]]}, {words})      # the line it sets is the same run
+        only = with_overlay("CSD-005", "merge: {inputs: {local: {add_key: {example: {user: CIRIS-A}}}}}")
+        self.assertEqual(only["CSD-005 add=done:node"].reason, cf.R_EXAMPLE)
+        self.assertEqual(with_overlay("CSD-005", "merge: {inputs: {local: {add_key: {example: CIRIS-A}}}}")["CSD-005 add=done:user"].reason, cf.R_ANSWER)
+
+    def test_a_yes_may_be_said_by_the_proxy(self) -> None:
+        """A write no run lets through is `done` all the same when the overlay says what the server answers; the node never sees it."""
+        never = "merge: {inputs: {writes: {renew: {never: it opens a sign-in page%s}}}}"
+        self.assertEqual(with_overlay("CSD-056", never % "", mode="node")["CSD-056 renew=done"].reason, cf.R_NEVER)
+        doc = frozen_with("CSD-056", never % ", done: {status: 200, body: {ok: true}}", "CSD-056 renew=done", mode="node")
+        self.assertEqual(doc["armed"]["answer"], {"kind": "status", "status": 200, "body": {"ok": True}})
+        self.assertEqual(doc["never"], [[doc["armed"]["verb"], doc["armed"]["path"]]])
+        self.assertNotIn("node_answered", [f["kind"] for f in doc["check"]["probes"][-1]["facts"]])
+
+    def test_a_read_or_a_write_may_need_a_thing(self) -> None:
+        over = "merge: {inputs: {reads: {contacts: {needs: request_in}}, writes: {add: {needs: request_sent}}}}"
+        rows = with_overlay("CSD-005", over)
+        for case, thing in (("contacts=failed", "request_in"), ("list=loading", "request_in"), ("add=failed", "request_sent")):
+            self.assertEqual((rows[f"CSD-005 {case}"].reason, f"holds a `{thing}`" in rows[f"CSD-005 {case}"].missing), (cf.R_GIVEN, True), case)
+        self.assertEqual(with_overlay("CSD-005", over, have={"request_in"})["CSD-005 contacts=failed"].given, {"request_in"})
+        with self.assertRaises(SystemExit):
+            with_overlay("CSD-005", "merge: {inputs: {reads: {contacts: {needs: unicorn}}}}")
+
+    def test_no_answer_may_mean_none_to_a_whole_group_of_requests(self) -> None:
+        over = "merge: {inputs: {reads: {contacts: {also: [GET /v1/contacts/requests], failed: all}}}}"
+        doc = frozen_with("CSD-005", over, "CSD-005 contacts=failed")
+        self.assertEqual(doc["armed"]["beside"], [["GET", "/v1/contacts/requests"]])
+        self.assertNotIn("beside", frozen_with("CSD-005", over.replace(", failed: all", ""), "CSD-005 contacts=failed")["armed"])
+        with self.assertRaises(SystemExit):
+            with_overlay("CSD-005", over.replace("failed: all", "failed: some"))
+
+    def test_an_answer_may_go_to_a_folded_request(self) -> None:
+        over = """merge: {inputs: {reads: {contacts: {also: [GET /v1/contacts/requests], answers: {empty:
+            {route: GET /v1/contacts/requests, status: 200, body: {}, carries: {refused: false, keys_missing: false, held: false, flagged: false, rows: false}}}}}}}"""
+        plan = with_overlay("CSD-005", over)["CSD-005 list=empty"]
+        self.assertEqual((plan.verb, plan.path), ("GET", "/v1/contacts/requests"))
+        with self.assertRaises(SystemExit):
+            with_overlay("CSD-005", over.replace("route: GET /v1/contacts/requests", "route: GET /v1/other"))
+
+    def test_an_act_that_drops_a_read_asks_it_when_the_overlay_says_so(self) -> None:
+        """My keys' Refresh drops the roster, and the page asks for it again: the app sends both."""
+        self.assertEqual(with_overlay("CSD-037", "merge: {inputs: {reads: {roster: {asked: [refresh]}}}}", mode="node")["CSD-037 roster=failed"].trigger["act"], "refresh")
+
+    def test_what_brings_the_home_into_the_right_state_is_pressed_first(self) -> None:
+        """Closing the window for a new device needs an open one: its opener is pressed for real, and only when Close is not there."""
+        over = "merge: {inputs: {writes: {close_window: {first: [device_open]}}}}"
+        doc = frozen_with("CSD-094", over, "CSD-094 close_window=failed", mode="node")
+        reveal = next(p["act"] for p in doc["check"]["probes"] if p["id"] == "reveal")
+        self.assertIn("btn_approve_device_open", [t for o in reveal["by_clicking"] for t in o])
+        self.assertEqual(doc["armed"]["before"], "act")
+        with self.assertRaises(SystemExit):
+            with_overlay("CSD-094", over.replace("device_open", "no_such_act"), mode="node")
+
+    def test_a_field_the_way_in_has_filled_is_not_typed_into(self) -> None:
+        over = "merge: {inputs: {local: {group_key: {filled_by: group}}}}"
+        plan = next(r for r in with_overlay("CSD-065", over, mode="node", have={"group"}).values() if isinstance(r, cf.Plan) and r.rest.get("group_key"))
+        self.assertEqual(plan.rest["group_key"], "filled")
+        self.assertNotIn("group_key", [n for n, _, _ in plan.fills])
+
+    def test_a_part_another_cards_control_opens(self) -> None:
+        """CSD-092 is the code sheet on People. What it asks as it opens is armed before the press that opens it."""
+        over = "opened_by: {press: [btn_contact_code_open], close: [btn_contact_code_close]}"
+        opening = frozen_with("CSD-092", over, "CSD-092 name=failed", mode="node", window="wide")
+        self.assertEqual((steps(opening), opening["check"]["probes"][-1]["act"]["tags"]), (["act"], ["btn_contact_code_open"]))
+        self.assertEqual(opening["setup"]["to_rest"][0], ["btn_contact_code_close"])
+        press = frozen_with("CSD-092", over, "CSD-092 rename=failed", mode="node", window="wide")
+        self.assertEqual(steps(press)[:2], ["part-1", "open-own_rename"])
+        r = with_overlay("CSD-107", 'opened_by: {press: ["btn_receipt_<file>"], close: []}\ngiven: {file: file}', mode="node")
+        self.assertTrue(all(x.reason == cf.R_GIVEN for x in r.values()))      # opened from a file's row: this home has none
+
+    def test_a_context_of_the_cards_own_may_be_said(self) -> None:
+        card = cf.load_card("CSD-007")
+        self.assertNotIn("circle", cf._base_env(card.model))
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "CSD-007.yaml"
+            f.write_text("about: {circle: community}", encoding="utf-8")
+            self.assertEqual(cf._base_env(cf.load_card("CSD-007", f, about={"mode": "node"}).model)["circle"], "community")
+
+    def test_a_request_is_the_one_that_is_sent(self) -> None:
+        """Reading the state, Pause and Resume share `/v1/system/runtime/{action}`: armed on that, a read of the state would count as the press."""
+        doc = frozen_with("CSD-024", "merge: {inputs: {writes: {pause: {route: POST /v1/system/runtime/pause}}}}\ngiven: {'/v1/system/runtime/{action}': device}",
+                          "CSD-024 pause=failed", mode="agent", have={"device"})
+        self.assertEqual(doc["armed"]["path"], "/v1/system/runtime/pause")
+        with self.assertRaises(SystemExit):
+            with_overlay("CSD-024", "merge: {inputs: {writes: {pause: {route: POST /v1/other}}}}", mode="agent")
+
+    def test_a_refusal_keeps_the_shape_the_server_gives_it(self) -> None:
+        case = cf.Case("X a=refused", "X", "a", "write", "refused", "state")
+        doc, reason = cf._wire({"status": 403, "keyed_on": "detail.reason_id", "reasons": ["a.b"], "body": {"detail": {"message": "No."}}}, case)
+        self.assertEqual((doc["body"]["detail"], reason["id"]), ({"reason_id": "a.b", "message": "No."}, "a.b"))
+        doc, reason = cf._wire({"status": 400, "keyed_on": "none", "body": {"detail": "Not now."}}, case)
+        self.assertEqual((doc["body"], reason), ({"detail": "Not now."}, None))
+        self.assertEqual(cf._wire({"status": 400, "keyed_on": "none", "words": "Not now."}, case)[1]["words"], "Not now.")
+
+    def test_one_run_shows_a_value_several_branches_set(self) -> None:
+        plan = with_overlay("CSD-054", "{}", mode="node")["CSD-054 write_result=failed"]
+        self.assertIsInstance(plan, cf.Plan)
+        self.assertEqual((plan.case.id, plan.answer), ("CSD-054 write_result=failed", {"kind": "drop"}))
+        self.assertIn("branches; run as", " ".join(plan.notes))
+
+    def test_two_parts_with_one_old_tag_are_told_apart_or_left(self) -> None:
+        """Recent memories and found ones were drawn as `memory_row_*`: a run that may draw one says nothing about the other."""
+        rows = with_overlay("CSD-027", "{}", mode="node")
+        gone = next(c for c in rows["CSD-027 recent=loading"].forbid if c.what == "ItemRow recent_memory")
+        self.assertNotIn("memory_row_.+", gone.patterns)
+        self.assertTrue(any("shares its tag" in u for u in rows["CSD-027 recent=loading"].indistinct))
+        doc = frozen_with("CSD-015", "{}", "CSD-015 scan=failed", mode="agent")           # `card_$id` also fits the editor's own cards
+        card = next(f for f in doc["check"]["probes"][-1]["facts"] if f.get("what") == "CardShell review_card")
+        self.assertIsNone(cf._fact_drawn(card, {"card_metadata": ""}))
+        self.assertEqual(cf._fact_drawn(card, {"card_x1": ""}), "card_x1")
+
+
+class WhoseRow(unittest.TestCase):
+    """A control that stands in a row is pressed in the row of the thing the case is about, not in the first one on the page."""
+
+    def live(self, tags: list[str], ids: dict) -> cf.Live:
+        app = mock.Mock(spec=["tree", "screen", "click", "scroll_to"])
+        app.tree.side_effect = lambda: [_El(t) for t in tags]
+        app.scroll_to.side_effect = DriverError("already at the bottom")
+        live = _Live(app, None)
+        live.ids = ids
+        return live
+
+    def test_the_things_own_row_comes_first(self) -> None:
+        rows = ["btn_chat_aaa", "btn_chat_mmm", "btn_chat_zzz"]
+        self.assertEqual(self.live(rows, {"contact": ["mmm"]}).look_for([r"btn_chat_.+"], 0.0, "contact"), "btn_chat_mmm")
+        self.assertEqual(self.live(rows, {"contact": ["mmm"]}).look_for([r"btn_chat_.+"], 0.0), "btn_chat_aaa")          # no thing named
+        self.assertEqual(self.live(rows, {}).look_for([r"btn_chat_.+"], 0.0, "contact"), "btn_chat_aaa")                 # a home that says no ids
+        self.assertEqual(self.live(rows, {"contact": ["qqq"]}).look_for([r"btn_chat_.+"], 0.0, "contact"), "btn_chat_aaa")   # its row does not offer it
+
+    def test_only_a_row_has_a_thing(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "CSD-005.yaml"
+            f.write_text("given: {contact: contact, '/v1/contacts/{key_id}': contact, '/v1/contacts/connect-requests/{request_id}': request_waiting}\n"
+                         "merge: {inputs: {writes: {remove: {then_press: [btn_contacts_remove_confirm]}, cancel_request: {needs: request_waiting}}}}", encoding="utf-8")
+            hops = {**HOPS, card_screen("CSD-005"): ["destination_people"], "Elsewhere": ["destination_me"]}
+            card, rows = cf.survey("CSD-005", hops, f, {"have": {"contact", "request_waiting"}})
+            docs = {c.id: cf.freeze_case(card, c, r, hops, None, "node") for c, r in rows}
+        acts = {p["id"]: p["act"] for p in docs["CSD-005 remove=failed"]["check"]["probes"]}
+        self.assertEqual((acts["open"].get("thing"), acts["act"].get("thing")), ("contact", None))      # the confirm is no row's
+        self.assertEqual(docs["CSD-005 cancel_request=failed"]["check"]["probes"][-1]["act"]["thing"], "request_waiting")   # not just any contact's row
+
+
+class WhatNeverPasses(ProxyCase):
+    """`hold_passes`: what no run lets through, and what goes without an answer beside the armed request."""
+    GONE = (ConnectionError, http.client.HTTPException)
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.never, self.beside = [], {}
+        cf.hold_passes(self.proxy, self.never, self.beside)
+
+    def test_nothing_armed_and_still_not_through(self) -> None:
+        self.assertEqual(self.call("GET", "/v1/renew")[0], 200)
+        self.never.append(("GET", "/v1/renew"))                       # filled later, from the frozen cases
+        self.assertRaises(self.GONE, self.call, "GET", "/v1/renew")
+        self.ctl.arm("x", "GET", "/v1/renew", {"kind": "status", "status": 200, "body": {"said": True}})
+        self.assertEqual(self.call("GET", "/v1/renew")[1], b'{"said": true}')      # the proxy's own words are no request to the node
+        self.ctl.arm("x", "GET", "/v1/renew", {"kind": "pass"})
+        self.assertRaises(self.GONE, self.call, "GET", "/v1/renew")
+        self.ctl.disarm()
+        self.assertRaises(self.GONE, self.call, "GET", "/v1/renew")    # a retry after the case is over
+        self.assertEqual(self.call("GET", "/v1/other")[0], 200)
+
+    def test_beside_the_armed_one(self) -> None:
+        self.beside["x"] = [["GET", "/v1/self/age"]]
+        self.assertEqual(self.call("GET", "/v1/self/age")[0], 200)
+        self.ctl.arm("x", "GET", "/v1/safety/status", {"kind": "drop"})
+        self.assertRaises(self.GONE, self.call, "GET", "/v1/self/age")
+        self.assertEqual(self.ctl.seen()["hits"], 0)                   # it is no hit of the armed request
+        self.ctl.arm("y", "GET", "/v1/safety/status", {"kind": "drop"})
+        self.assertEqual(self.call("GET", "/v1/self/age")[0], 200)
 
 
 class AgainstWhatIsKnown(unittest.TestCase):
@@ -571,7 +804,7 @@ class LongPage:
 
 class _Live(cf.Live):
     def __init__(self, app, control):
-        self.drv, self.control, self.timeout, self.settle = app, control, 1.0, 0.0
+        self.drv, self.control, self.timeout, self.settle, self.ids = app, control, 1.0, 0.0, {}
         self.helper = SyncFlowHelper(app)
 
     def go(self, screen, chain):
@@ -604,7 +837,7 @@ class Frozen(unittest.TestCase):
     def test_a_case_of_another_build_is_not_run(self) -> None:
         # CSD-002 reads its enrichment with an AI assistant only. On a node the driver waited 26 s for each of its cases.
         node, agent = ({c["case_id"]: c for c in cf.freeze(["CSD-002"], {**HOPS, "EnvironmentInfo": ["destination_me", "nav_row_environment"],
-                        "Settings": ["destination_me", "nav_row_settings"], card_screen("CSD-002"): ["destination_me", "nav_row_two"]}, b)}
+                        "Settings": ["destination_me", "nav_row_settings"], card_screen("CSD-002"): ["destination_me", "nav_row_two"]}, b, None)}
                        for b in ("node", "agent"))
         self.assertEqual(node["CSD-002 enrichment=ok"]["underivable"]["reason"], cf.R_BUILD)
         self.assertIn("mode = node", node["CSD-002 enrichment=ok"]["underivable"]["missing"])
@@ -781,7 +1014,8 @@ class Judge(ProxyCase):
         cid = "CSD-008 save_result=refused:notes.empty_body"
 
         def drawn(words: str) -> str:
-            tree = {"notes_write_error": words, "btn_notes_save_dismiss": "", "input_note": "csd-case", "notes_empty": ""}
+            typed = next(p["act"]["text"] for p in self.frozen[cid]["check"]["probes"] if p["id"] == "fill-draft")
+            tree = {"notes_write_error": words, "btn_notes_save_dismiss": "", "input_note": typed, "notes_empty": ""}
             return cf.score_case(self.frozen[cid], {"case_id": cid, "armed_hits": 1, "blocked": None, "requests": [], "events": [
                 {"probe": "reach", "did": "", "screen": "Notes", "tree": {}}, {"probe": "act", "did": "", "screen": "Notes", "tree": tree}]}).verdict
         self.assertEqual(drawn("A note needs some words in it."), "pass")
