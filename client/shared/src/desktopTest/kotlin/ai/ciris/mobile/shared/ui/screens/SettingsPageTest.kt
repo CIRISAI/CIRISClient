@@ -202,6 +202,16 @@ class SettingsPageTest {
         }
     }
 
+    /** The sentence had the smallest disk typed by hand, beside the one that was answered. */
+    @Test
+    fun theSmallestDiskIsTheOneTheAssistantAnswered() {
+        agent.answer(mode, data(status("proxy").replace("${256 * gib}", "${128 * gib}")))
+        visit {
+            until("the line") { "tooltip_mode_disk_gate" in this }
+            assertEquals("Needs 128 GB of free disk space. 100 GB is free.", this["tooltip_mode_disk_gate"])
+        }
+    }
+
     @Test
     fun withRoomForItServerCanBePressed() {
         agent.answer(mode, data(status("client", freeGiB = 300)))

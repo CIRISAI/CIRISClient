@@ -362,8 +362,7 @@ acts:
     was: btn_mode_proxy
   # Server needs the free space the read's answer names (server_minimum_disk_bytes) where the assistant keeps its
   # data, and the answer says whether it is there (server_eligible); below it the button is off, with the free and
-  # the needed space drawn (network.mode_card.server_disk_gate), from the read's answer. The English value of that
-  # key also types the minimum by hand ("Requires ≥256 GB free disk"), beside its {required} parameter.
+  # the needed space drawn (network.mode_card.server_disk_gate), both from the read's answer.
   - id: to_server
     present: "mode_read and agent_mode.current != server"
     slots: [reason]
