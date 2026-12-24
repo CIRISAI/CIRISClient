@@ -3,26 +3,19 @@
 The card is `FSD/CSD/CSD-134-calls.md` §2.8. This list is the review of the first pictures and the next steps. Delete a
 line in the commit that does it, and this file with the last one.
 
-## Seen on the first pictures
+## Looked at on 2026-12-24
 
-"Written" means the code is there and no picture of it has been looked at yet.
+All 30 pictures of `CallStagePreviewTest` were drawn on Linux and looked at. The ten points of the first review hold, in
+English. What that round found is fixed:
 
-| | What | State |
-|---|---|---|
-| 1 | On a phone the six controls stand in one row at 360 dp at normal text. Their height is taken first; the strip, one's own picture and the page buttons end above them. At 200 % text two rows are fine, and Leave never stands alone over a tile | written, not looked at |
-| 2 | Words that say the act: "Stop video" and "Start video". Under the icon "Share"; a screen reader hears "Share screen" | written; English only |
-| 3 | "12:40 · 5 people", not "12:40 · 5" | written |
-| 4 | The notice: about two lines at normal text, its act under it where narrow. It pushes the grid or the strip down and never covers a face, except on the one full picture. At 200 %: full width, act below, scrolls, never over the controls or the top line | written, not looked at |
-| 5 | "Stop everything" is on every picture, at the end of the top line, and can be read on any picture | written (`LocalShellStage`); the preview does not draw it yet: pass `stop` to `CallStage` in `CallStagePreviewTest` |
-| 6 | The page buttons stand between the grid and the controls | written, not looked at |
-| 7 | The sharing mark is part of the top area; it and the notice never overlap | written, not looked at |
-| 8 | The words under the icons were in the monospace face | written |
-| 9 | In small tiles the name covered the initials | written, not looked at |
-| 10 | A last row that is not full stands in the middle | written, not looked at |
+- The tiles without a size were real, on every page: `CirisTheme` round the stop filled the page, because it measures the
+  page for the layout band. A part of a page takes `CirisThemePart`.
+- At 200 % text the notice ran over the page buttons. It now leaves room for a row of pictures; its words scroll, its act
+  stays in sight.
+- "Stop everything" was 34 by 30 dp to press on a phone, in the whole app. It is 48 by 48 now, and looks the same.
+- "Reconnecting…" covered the initials in a small tile, and one's own name stood behind the controls when alone.
 
-**One test is red:** `CallStagePreviewTest`, at `desk-2`: `btn_call_pin.pretend-000` is reported 0 by 0. The stage takes
-the height of its top line and controls after the first frame, and a tile is laid out again then. Either the test reads
-too early, or the tile really has no size: find out which before changing the check.
+Still weak: at 200 % on a phone a call of five shows one face a page, and alone one's own name is dim under the shade.
 
 ## The next set of pictures, with the real screen
 
