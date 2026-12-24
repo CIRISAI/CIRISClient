@@ -51,9 +51,11 @@ class NetworkPeersPageTest {
     }
 
     private fun page(
-        api: CIRISApiClient = CIRISApiClient(wire.url, "tok"),
+        api: CIRISApiClient = wire.client(),
         words: LocalizationManager = FirstRunKit.english,
-    ) = DevicePageOnScreen(words, height = 1600) {
+        width: Int = 900,
+        textScale: Float = 1f,
+    ) = DevicePageOnScreen(words, width, height = 1600, textScale) {
         made += viewModel { NetworkPeersViewModel(api) } // the one the page then takes
         NetworkPeersScreen(apiClient = api, onNavigateBack = {}, onPeerClick = {})
     }
@@ -265,8 +267,22 @@ class NetworkPeersPageTest {
     }
 
     @Test
+    fun an_answer_the_device_lost_on_the_way_is_no_refusal() {
+        // The device's own words for it (0.7.8, src/proxy.rs): the AI assistant may have added the peer behind either.
+        for (id in listOf("proxy.agent_not_answering", "proxy.agent_answer_not_passed")) {
+            wire.answers[ADD] = 502 to """{"error":"x","reason_id":"$id"}"""
+            page().use { page ->
+                page.add(CODE)
+                page.await("it is said") { "text_add_peer_error" in page }
+                assertEquals(said("network.peers.add_error_not_known"), page["text_add_peer_error"], id)
+            }
+        }
+        assertEquals(2, wire.count(ADD), "and nothing is sent again by itself")
+    }
+
+    @Test
     fun a_device_without_an_assistant_is_asked_nothing() {
-        val api = CIRISApiClient(wire.url, "tok").also { it.setClientMode(ClientMode.NODE) }
+        val api = wire.client().also { it.setClientMode(ClientMode.NODE) }
         page(api).use { page ->
             page.add(CODE)
             page.await("it is said") { "text_add_peer_error" in page }
@@ -300,6 +316,24 @@ class NetworkPeersPageTest {
         page.type("input_add_peer_code", CODE)
         page.await("Add is on") { page.canPress("btn_add_peer_submit") }
         assertFalse("btn_add_peer_submit__reason" in page)
+    }
+
+    @Test
+    fun on_a_small_phone_no_button_of_the_sheet_breaks_its_word() = page(words = DevicePageOnScreen.german, width = 360).use { page ->
+        page.openWith(CODE)
+        for (button in listOf("btn_scan_qr", "btn_add_peer_cancel", "btn_add_peer_submit")) {
+            assertTrue(page.inSight(button) && page.box(button).h <= 48, "$button: ${page.box(button)}")
+        }
+    }
+
+    @Test
+    fun on_a_small_phone_in_large_text_the_mark_of_a_peer_leaves_its_name_the_room() {
+        wire.answers[PEERS] = 200 to peers(peer("harbour-1", canonical = true, trust = "trusted"), peer("harbour-2", canonical = false, trust = "trusted"))
+        page(words = DevicePageOnScreen.german, width = 360, textScale = 1.6f).use { page ->
+            page.list("populated")
+            val (marked, plain) = listOf("peer_row_harbour-1", "peer_row_harbour-2").map { page.box(it).h }
+            assertTrue(marked > plain, "the mark has a line of its own: $marked, and without a mark $plain")
+        }
     }
 
     @Test

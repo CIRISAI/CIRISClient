@@ -290,6 +290,7 @@ private fun FilterEntry(
 // Peer row
 // ═══════════════════════════════════════════════════════════════════════════
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PeerRow(peer: LocalPeerState, onClick: () -> Unit) {
     val (icon, tint) = trustGlyph(peer.trust)
@@ -327,18 +328,18 @@ private fun PeerRow(peer: LocalPeerState, onClick: () -> Unit) {
             }
 
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // The mark goes under the name where both don't fit: beside it, and with a long trust word, the name had no room.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = peer.aliasOverride ?: ai.ciris.mobile.shared.ceg.keyLabel(peer.keyId),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
+                        modifier = Modifier.align(Alignment.CenterVertically),
                     )
                     if (peer.canonical) {
-                        Spacer(Modifier.width(6.dp))
-                        CanonicalChip()
+                        CanonicalChip(Modifier.align(Alignment.CenterVertically))
                     }
                 }
                 Spacer(Modifier.height(2.dp))
@@ -361,9 +362,9 @@ private fun PeerRow(peer: LocalPeerState, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CanonicalChip() {
+private fun CanonicalChip(modifier: Modifier = Modifier) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(4.dp))
             .background(CIRISColors.SignetTeal.copy(alpha = 0.25f))
             .border(
@@ -416,6 +417,7 @@ private fun TrustPill(trust: PeerTrustState, tag: String) {
 // Add Peer bottom sheet
 // ═══════════════════════════════════════════════════════════════════════════
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AddPeerSheet(
     input: String,
@@ -488,32 +490,26 @@ private fun AddPeerSheet(
 
         Spacer(Modifier.height(12.dp))
 
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         ) {
             OutlinedButton(
                 onClick = { scanSaid = true },
-                modifier = Modifier
-                    .weight(1f)
-                    .testableClickable("btn_scan_qr") { scanSaid = true },
+                modifier = Modifier.testableClickable("btn_scan_qr") { scanSaid = true },
             ) {
                 Text(localizedString("network.peers.add_peer_scan_qr"))
             }
             OutlinedButton(
                 onClick = onCancel,
-                modifier = Modifier
-                    .weight(1f)
-                    .testableClickable("btn_add_peer_cancel") { onCancel() },
+                modifier = Modifier.testableClickable("btn_add_peer_cancel") { onCancel() },
             ) {
                 Text(localizedString("network.peers.add_peer_cancel"))
             }
             Button(
                 onClick = onSubmit,
                 enabled = canAdd,
-                modifier = Modifier
-                    .weight(1f)
-                    .testableClickable("btn_add_peer_submit", enabled = canAdd) { onSubmit() },
+                modifier = Modifier.testableClickable("btn_add_peer_submit", enabled = canAdd) { onSubmit() },
             ) {
                 if (busy) {
                     CircularProgressIndicator(
