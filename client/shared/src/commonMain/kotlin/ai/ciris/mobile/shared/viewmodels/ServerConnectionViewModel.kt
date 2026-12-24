@@ -176,11 +176,12 @@ internal fun addressOf(typed: String): String? {
     if (scheme != "http" && scheme != "https") return null
     val rest = given.substringAfter("://", given)
     val authority = rest.takeWhile { it != '/' && it != '?' && it != '#' }
-    val afterUser = authority.substringAfterLast('@')
-    val bracketed = afterUser.startsWith("[")
-    val host = if (bracketed) afterUser.substringBefore(']') + "]" else afterUser.substringBefore(':')
-    if (host.isEmpty() || host == "[]" || host.any { it.isWhitespace() } || (bracketed && ']' !in afterUser)) return null
-    val port = afterUser.removePrefix(host)
+    // An email address, or a name and a password before the host: the app asks with neither, and an address is logged and remembered.
+    if ('@' in authority) return null
+    val bracketed = authority.startsWith("[")
+    val host = if (bracketed) authority.substringBefore(']') + "]" else authority.substringBefore(':')
+    if (host.isEmpty() || host == "[]" || host.any { it.isWhitespace() } || (bracketed && ']' !in authority)) return null
+    val port = authority.removePrefix(host)
     if (port.isNotEmpty() && (port[0] != ':' || (port.drop(1).toIntOrNull() ?: 0) !in 1..65535)) return null
     val withPort = if (port.isEmpty()) authority + (if (scheme == "https") ":443" else ":8080") else authority
     return NodeRoutes.baseFor("$scheme://$withPort${rest.removePrefix(authority)}")

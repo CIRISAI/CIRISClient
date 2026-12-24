@@ -47,6 +47,7 @@ class ServerConnectionStatusTest {
         val typed = listOf(
             "", "   ", "my phone", "ftp://node.example", "http://", "http:///", ":4243", "node.example:", "node.example:port",
             "node.example:0", "node.example:70000", "[::1", "[]:4243", "node.example:4243:1",
+            "someone@node.example", "http://someone:word@node.example:4243",
         )
         for (t in typed) assertNull(addressOf(t), "\"$t\"")
     }

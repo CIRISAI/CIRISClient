@@ -60,9 +60,12 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import java.nio.file.Files
 import java.util.prefs.Preferences
 import kotlin.test.AfterTest
@@ -370,10 +373,11 @@ class GreyedControlDrawnTest {
     @Test
     fun enterStartsNoSecondConnectWhileTheFirstIsOut() {
         val asked = mutableListOf<String>()
+        val pressed = Job()
         val home = Files.createTempDirectory("greyed-").toFile()
         val kept = Preferences.userRoot().node("ai.ciris.test.greyed")
         try {
-            val viewModel = ServerConnectionViewModel(nodeThatNeverAnswers(asked), null, SecureStorage(home, home) { kept })
+            val viewModel = ServerConnectionViewModel(nodeThatNeverAnswers(asked, pressed), null, SecureStorage(home, home) { kept })
                 .also { made += it }
             draw({ ServerConnectionScreen(viewModel, onBack = {}) }) {
                 type("input_server_url", "http://other-device.test:4243")
@@ -390,6 +394,7 @@ class GreyedControlDrawnTest {
                 startNothing("btn_connect") { asked.size }
             }
         } finally {
+            pressed.complete()
             kept.removeNode()
             home.deleteRecursively()
         }
@@ -413,8 +418,11 @@ class GreyedControlDrawnTest {
         }
     }
 
-    /** A client whose every request waits, and is written to [asked]: nothing on this machine is asked. */
-    private fun nodeThatNeverAnswers(asked: MutableList<String> = mutableListOf()) = CIRISApiClient(
+    /**
+     * A client whose every request waits, and is written to [asked]: nothing on this machine is asked. The app gives a request
+     * up after ten seconds; with [over] it waits for that, for on a busy machine a page is drawn and pressed for longer.
+     */
+    private fun nodeThatNeverAnswers(asked: MutableList<String> = mutableListOf(), over: Job? = null) = CIRISApiClient(
         "http://no-node.test:1", null,
         object : HttpClientEngineBase("never-answers") {
             override val config = HttpClientEngineConfig()
@@ -424,6 +432,7 @@ class GreyedControlDrawnTest {
             @OptIn(InternalAPI::class)
             override suspend fun execute(data: HttpRequestData): HttpResponseData {
                 asked += data.url.toString()
+                if (over != null) withContext(NonCancellable) { over.join() }
                 awaitCancellation()
             }
         },

@@ -136,22 +136,24 @@ fun ServerConnectionScreen(
                 Remembered.Reading -> Unit
 
                 Remembered.Unread -> item {
+                    val unread = localizedString("mobile.server_recent_unread")
                     Text(
-                        text = localizedString("mobile.server_recent_unread"),
+                        text = unread,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(top = 8.dp).testable("txt_server_recent_unread"),
+                        modifier = Modifier.padding(top = 8.dp).testable("txt_server_recent_unread", unread),
                     )
                 }
 
                 is Remembered.Read -> if (remembered.addresses.isEmpty()) {
                     // Nothing to list is said, not implied by an absent section.
                     item {
+                        val none = localizedString("mobile.server_no_recent")
                         Text(
-                            text = localizedString("mobile.server_no_recent"),
+                            text = none,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp).testable("txt_server_no_recent"),
+                            modifier = Modifier.padding(top = 8.dp).testable("txt_server_no_recent", none),
                         )
                     }
                 } else {

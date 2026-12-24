@@ -42,7 +42,7 @@ import kotlin.test.assertTrue
 class ServerConnectionScreenDrawnTest {
 
     /** A node on this machine. [url] is this device's own address; [elsewhere] is one the app takes for another device's. */
-    private class Node(port: Int = 0) : AutoCloseable {
+    private class Node(at: Int = 0) : AutoCloseable {
         @Volatile var says = 200 to """{"data":{"status":"ok"}}"""
 
         /** While set, an answer is held back. */
@@ -50,7 +50,7 @@ class ServerConnectionScreenDrawnTest {
         val reads = AtomicInteger()
         val sessions = CopyOnWriteArrayList<String>()
         private val pool = Executors.newCachedThreadPool()
-        private val server = HttpServer.create(InetSocketAddress("127.0.0.1", port), 0).apply {
+        private val server = HttpServer.create(InetSocketAddress("127.0.0.1", at), 0).apply {
             executor = pool
             createContext("/") { ex ->
                 reads.incrementAndGet()
@@ -127,9 +127,14 @@ class ServerConnectionScreenDrawnTest {
     private inner class Page(val vm: ServerConnectionViewModel, private val scene: FirstRunKit.Scene) {
         fun text(tag: String): String? = FirstRunKit.registered[tag]?.text
         fun drawn(tag: String) = tag in FirstRunKit.registered
-        fun press(tag: String) = assertTrue(TestAutomation.triggerClick(tag), "$tag takes a press: ${FirstRunKit.registered.keys}")
+        fun press(tag: String) = until("$tag takes a press") { TestAutomation.triggerClick(tag) }
         fun takesNoPress(tag: String) = assertTrue(drawn(tag) && !TestAutomation.triggerClick(tag), "$tag is drawn and off")
-        fun type(address: String) { vm.type(address); scene.frames(2) }
+        /** Into the field, once it is there: opening the page empties it. */
+        fun type(address: String) {
+            until("the field") { drawn("input_server_url") }
+            TestAutomation.requestTextInput("input_server_url", address, clearFirst = true)
+            until("$address in the field") { text("input_server_url") == address }
+        }
 
         fun until(what: String, cond: Page.() -> Boolean) {
             val end = System.nanoTime() + 20_000_000_000
@@ -391,7 +396,7 @@ class ServerConnectionScreenDrawnTest {
         storageBroken = true
         page(model(client(here.url), Runtime(here.url))) {
             isIn("populated", ConnectionStatus.CONNECTED_LOCAL)
-            assertEquals("Couldn't read the addresses this device remembers.", text("txt_server_recent_unread"))
+            until("it is said") { text("txt_server_recent_unread") == "Couldn't read the addresses this device remembers." }
             listOf("txt_server_no_recent", "txt_server_url", "chip_server_place", "btn_restart_server", "btn_stop_server", "btn_disconnect")
                 .forEach { assertFalse(drawn(it), "$it is said of a record nobody read") }
         }
