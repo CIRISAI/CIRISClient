@@ -245,6 +245,10 @@ what is typed there is entered on that conversation (CSD-091).
   | the node is still checking who is in the room they share (`waiting_for_details`) | the row says so (`connect.someone_unproven`); nothing opens |
   | nobody can say (a list not read, a refusal, no answer) | the row says it isn't known yet; nothing opens |
 
+  "Still getting the chats" and "still checking" are so for a while only: while one of them
+  stands on a row the same question is asked again every 10 s, and the line goes when the answer
+  changes. Nothing opens by itself then; the next press does what the table says.
+
   The same press on a contact on People does the same (CSD-005);
 * where there is none, opens a sheet, in the words the bundle already has for
   an invitation to a chat: "Start a conversation with {who}?", then three

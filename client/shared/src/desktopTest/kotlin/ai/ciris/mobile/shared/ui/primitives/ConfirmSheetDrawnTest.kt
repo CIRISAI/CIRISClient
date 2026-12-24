@@ -148,7 +148,7 @@ class ConfirmSheetDrawnTest {
             override suspend fun find(keyId: String) = ai.ciris.mobile.shared.api.FoundChat(ai.ciris.mobile.shared.api.ChatWithPerson.NONE)
             override suspend fun startChat(keyId: String) = throw UnsupportedOperationException()
             override suspend fun leave(communityId: String) { left += communityId }
-        }, { false }).also { made += it }
+        }, hasAgent = { false }).also { made += it }
         val founding = CommunitiesViewModel(CIRISApiClient(baseUrl = "http://node.invalid:4243"), "community") { "http://node.invalid:4243" }.also { made += it }
         walk({ ChatsScreen(vm, founding, hasAgent = false, onOpenPairChat = { _, _ -> }, onOpenRoom = {}, onOpenNotes = {}, onOpenAgent = {}, onStarted = { _, _ -> }) }) { press ->
             val remove = drawn.keys.single { it.startsWith("btn_community_chats_unfinished_remove.") }

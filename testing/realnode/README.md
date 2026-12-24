@@ -30,6 +30,7 @@ rounds. Each script's first line gives its arguments. Results: `REALNODE_ROOT/ev
 | `filled_name.py`, `name_taken.py`, `erase_ids.py`, `small_window.py` | the name in setup after Start over; both confirms in a small window |
 | `closes.py`, `patient_start.py`, `home_lock.py`, `slept_node.py` | no node is left or doubled; a slow start; a home already in use; a computer that slept |
 | `claim_refused.py`, `second_device.py`, `confirms.py`, `chat_after_removal.py` | what a person reads and what the node then holds |
+| `second_device_early.py <round> <label>[,<label of the new device>] … [dead] [hold]` | a new device taps a contact before its chats have come: nobody is invited, and the old chat opens. `dead`: a left-over invitation is there too. `hold`: the first device is frozen in the half second before the chats |
 | `first_message.py`, `big_chat_make.py`, `big_chat_app.py`, `slow_lists.py`, `slow_field.py` | times after a restart, in long chats, and on a slow node |
 | `wheel_check.py` | macOS: a server wheel, compared from outside, installed, run once |
 | `assistant.sh fresh`, `assistant.sh again` | macOS: the AI assistant's desktop start, twice, and an older home with a newer build |

@@ -48,7 +48,7 @@ class NobodyIsInvitedUnaskedTest {
         override suspend fun find(keyId: String) = opens.look(node.url, keyId)
         override fun asked(keyId: String) = opens.states.value[ContactOpens.Key(node.url, keyId)].isUnfinished()
         override suspend fun startChat(keyId: String) = opens.openOrThrow(node.url, keyId, OpenWhy.NEW_CHAT)
-    }) { false }.also { made += it } }
+    }, lookMs = 50) { false }.also { made += it } }
 
     private val chat by lazy { UserChatViewModel(client, { node.url }, opens = opens).also { made += it } }
 
@@ -130,6 +130,28 @@ class NobodyIsInvitedUnaskedTest {
         press(ann)
         awaitThat("the plain sheet") { chats.confirming.value != null }
         assertEquals(false, chats.otherDeviceSilent.value)
+    }
+
+    /** Seen on real 0.7.8 nodes: the chat had come, and the row said for minutes that it was still coming. */
+    @Test
+    fun theLineThatSaysWaitGoesWhenTheChatHasComeAndNothingOpensByItself() = runBlocking {
+        chats.refresh()
+        awaitThat("the lists") { chats.rooms.value is ChatsRead.Ok }
+        for (over in listOf(FoundChat(ChatWithPerson.CHAT, "room-ann"), FoundChat(ChatWithPerson.NONE))) {
+            says = FoundChat(ChatWithPerson.GETTING_CHATS)
+            press(ann)
+            awaitThat("the line") { chats.lookedAt.value?.found == ChatWithPerson.GETTING_CHATS }
+            // One answer that did not come does not end the asking.
+            says = FoundChat(ChatWithPerson.NOT_KNOWN)
+            awaitThat("not known") { chats.lookedAt.value?.found == ChatWithPerson.NOT_KNOWN }
+            says = over
+            awaitThat("the line to go") { chats.lookedAt.value == null }
+            delay(200)
+            assertTrue(opened.isEmpty() && chats.confirming.value == null && node.chats.isEmpty(), "the press is long past")
+        }
+        says = FoundChat(ChatWithPerson.CHAT, "room-ann")
+        press(ann)
+        awaitThat("the chat") { opened == listOf("room-ann") }
     }
 
     @Test

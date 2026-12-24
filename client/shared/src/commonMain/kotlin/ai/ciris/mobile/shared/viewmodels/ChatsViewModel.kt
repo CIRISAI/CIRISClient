@@ -273,6 +273,8 @@ object ChatsList {
  */
 class ChatsViewModel(
     private val api: ChatsApi,
+    /** How long until a line that says "wait" is asked about again. */
+    private val lookMs: Long = POLL_MS,
     /** Whether an AI assistant is attached (the probed mode), read at each refresh. */
     private val hasAgent: () -> Boolean,
 ) : ViewModel() {
@@ -522,8 +524,26 @@ class ChatsViewModel(
                 found.state in OPENS && found.communityId != null ->
                     onChat(contact, found.communityId)
                 found.state.mayStart || silent -> askToStart(contact, silent)
-                else -> _lookedAt.value = LookedAt(contact.keyId, found.state)
+                else -> {
+                    _lookedAt.value = LookedAt(contact.keyId, found.state)
+                    if (found.state in WAITS) lookUntilItIsOver(contact.keyId, at)
+                }
             }
+        }
+    }
+
+    /**
+     * "Still getting your chats" is true for a while only, and it stood on the row for good. The node is asked again until
+     * it says something else. The press is long past by then: the line goes or changes, and nothing opens by itself.
+     */
+    private suspend fun lookUntilItIsOver(keyId: String, at: Long) {
+        val pace = ai.ciris.mobile.shared.platform.PollPace()
+        while (true) {
+            pace.pause(lookMs)
+            val now = api.find(keyId).state
+            if (at != epoch) return
+            _lookedAt.value = if (now in OPENS || now.mayStart) null else LookedAt(keyId, now)
+            if (now !in WAITS && now != ChatWithPerson.NOT_KNOWN) return
         }
     }
 
@@ -573,6 +593,9 @@ class ChatsViewModel(
     companion object {
         /** What a press opens: the chat's own screen says what it waits for. */
         private val OPENS = setOf(ChatWithPerson.CHAT, ChatWithPerson.WAITING_FOR_THEM, ChatWithPerson.ACCEPTED)
+
+        /** What is so for a while only, and ends without the person. */
+        private val WAITS = setOf(ChatWithPerson.GETTING_CHATS, ChatWithPerson.WAITING_FOR_DETAILS)
 
         /** How long after an answer the list reads itself again while it is on screen: People's interval (CSD-005). */
         const val POLL_MS = 10_000L
