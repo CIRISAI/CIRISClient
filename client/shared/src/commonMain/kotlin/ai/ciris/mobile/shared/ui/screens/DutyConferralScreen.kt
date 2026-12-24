@@ -185,7 +185,9 @@ fun DutyConferralScreen(
             // finding out from a failed signature wastes both holders' time.
             Spacer(Modifier.height(12.dp))
             Box(Modifier.fillMaxWidth().testable("duty_yubikey_banner")) {
-                YubiKeyStatusBanner(yubiKeyStatus) { viewModel.refreshYubiKeyStatus() }
+                Box(Modifier.fillMaxWidth().testable("state_duty_token", yubiKeyProbeState(yubiKeyStatus))) {
+                    YubiKeyStatusBanner(yubiKeyStatus) { viewModel.refreshYubiKeyStatus() }
+                }
             }
 
             // ── WHO IS CONFERRING — the source of the authority ────────────────
@@ -200,7 +202,12 @@ fun DutyConferralScreen(
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier.fillMaxWidth().testable("duty_source_card"),
             ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testable("state_duty_source", sourceState(sourceError, sourceAbsent, sourceFamilyKeyId))
+                        .padding(16.dp),
+                ) {
                     SectionHeader(CIRISIcons.shield, localizedString("duty.section_source"))
                     when {
                         // Could not ASK is not the same as "no accord" — say which.
@@ -479,6 +486,8 @@ fun DutyConferralScreen(
                         pin = userPin,
                         onPin = { viewModel.setUserPin(it) },
                         tagPrefix = "duty",
+                        // The one sentence the picker has here: this screen doesn't hand it the roster's read.
+                        rosterNoteTag = "txt_duty_holder_none",
                     )
                 }
             }
@@ -503,7 +512,7 @@ fun DutyConferralScreen(
                 }
                 if (inProgress) {
                     Spacer(Modifier.width(8.dp))
-                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                    CircularProgressIndicator(modifier = Modifier.size(14.dp).testable("txt_duty_progress"), strokeWidth = 2.dp)
                 }
             }
 
@@ -574,6 +583,14 @@ fun DutyConferralScreen(
             Spacer(Modifier.height(24.dp))
         }
     }
+}
+
+/** Who is conferring, as `state_duty_source` says it: the branches the source card draws by. */
+private fun sourceState(error: String?, absent: Boolean, familyKeyId: String?): String = when {
+    error != null -> "error"
+    absent -> "empty"
+    familyKeyId == null -> "loading"
+    else -> "populated"
 }
 
 /**

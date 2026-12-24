@@ -170,7 +170,7 @@ fields:
     type: string
     example: "pin_invalid"
     renders: "two DIFFERENT failures with two different remedies: 'Could not connect to that node' (bootstrap.error) and 'The claim was refused' (bootstrap.claimError)"
-    tag: "proposed:txt_claim_error"
+    tag: txt_claim_node_claim_error
 ```
 
 **The cohort picker offers what the node accepts, `self` first.** A claim is
@@ -189,7 +189,7 @@ label for is shown as the node names it.
 populated: {tag: field_claim_node_code, renders: "the three fields, the cohort picker and Claim; the progress row sits below and fills in as the phases advance"}
 empty:     {tag: card_claim_no_signer, renders: "this device's own node is not running: the form renders but Claim is disabled, and the card says why. A claim form with no signer behind it is an empty form in the only sense that matters here"}
 loading:   {tag: "proposed:txt_claim_phase", renders: "'Connecting…' then 'Claiming…' on the button, a spinner in it, and every field disabled"}
-error:     {tag: "proposed:txt_claim_error", renders: "the node's own refusal — 'pin_invalid', 'already owned', a transport failure — never folded into one sentence"}
+error:     {tag: txt_claim_node_claim_error, renders: "the node's own refusal — 'pin_invalid', 'already owned', a transport failure — never folded into one sentence"}
 ```
 
 ### 2.1 What the screen models (CSD/5)
@@ -406,7 +406,7 @@ Enter a NodeCode and a wrong PIN, submit.
 ```yaml
 expect:
   state: error
-  visible: ["proposed:txt_claim_error"]
+  visible: [txt_claim_node_claim_error]
 ```
 
 The refusal text is the bundle's, by `ClaimFailure.messageKey`
@@ -447,7 +447,7 @@ starts one node.
 
 **The ask, in order.** (1) `CirisTextField` for all three fields — drivable by
 construction (`ui/primitives/Controls.kt:91`). (2) Tags for the role, the phase
-and the two error kinds. (3) A two-node fixture, or an explicit statement in
+and a connection that failed. (3) A two-node fixture, or an explicit statement in
 `testing/README.md` that the remote claim is manual. (4) **CIRISServer**: an off-host claim-posture read.
 
 **One open defect.** `btn_claim_node_another` and

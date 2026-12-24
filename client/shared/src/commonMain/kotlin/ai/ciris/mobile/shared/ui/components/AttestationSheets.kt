@@ -92,6 +92,8 @@ fun ColumnScope.HolderSignInputs(
     pin: String,
     onPin: (String) -> Unit,
     tagPrefix: String,
+    /** The tag of the picker's sentence when it has nobody to offer. */
+    rosterNoteTag: String? = null,
 ) {
     val rosterRead = LocalAccordRosterRead.current
     val rosterReread = LocalAccordRosterReread.current
@@ -113,17 +115,16 @@ fun ColumnScope.HolderSignInputs(
             if (holders.isEmpty()) {
                 DropdownMenuItem(
                     text = {
-                        Text(
-                            localizedString(
-                                when (rosterRead) {
-                                    AccordRead.ASKING -> "mobile.state_loading"
-                                    AccordRead.FAILED, AccordRead.REFUSED -> "mobile.accord_section_error"
-                                    AccordRead.NOT_ON_NODE -> "mobile.accord_section_not_on_node"
-                                    AccordRead.NOT_JUDGED -> "mobile.accord_holders_not_judged"
-                                    else -> "mobile.accord_scrub_no_holders"
-                                },
-                            ),
+                        val note = localizedString(
+                            when (rosterRead) {
+                                AccordRead.ASKING -> "mobile.state_loading"
+                                AccordRead.FAILED, AccordRead.REFUSED -> "mobile.accord_section_error"
+                                AccordRead.NOT_ON_NODE -> "mobile.accord_section_not_on_node"
+                                AccordRead.NOT_JUDGED -> "mobile.accord_holders_not_judged"
+                                else -> "mobile.accord_scrub_no_holders"
+                            },
                         )
+                        Text(note, modifier = if (rosterNoteTag != null) Modifier.testable(rosterNoteTag, note) else Modifier)
                     },
                     onClick = { holderMenu = false },
                 )
@@ -211,6 +212,7 @@ fun HardwareScrubSheet(
     submitLabel: String,
     submitBusyLabel: String,
     tagPrefix: String,
+    rosterNoteTag: String? = null,
     extraReady: Boolean = true,
     extras: (@Composable ColumnScope.() -> Unit)? = null,
     onSubmit: (holderKeyId: String, usbPath: String, pin: String?, modulePath: String?) -> Unit,
@@ -256,6 +258,7 @@ fun HardwareScrubSheet(
                     pin = pin,
                     onPin = { pin = it },
                     tagPrefix = tagPrefix,
+                    rosterNoteTag = rosterNoteTag,
                 )
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
@@ -317,6 +320,7 @@ fun CosignSheet(
         submitLabel = localizedString("mobile.accord_cosign_submit"),
         submitBusyLabel = localizedString("mobile.accord_cosign_submit_busy"),
         tagPrefix = "cosign_$invocationId",
+        rosterNoteTag = "txt_accord_holder_roster_note",
         onSubmit = onSubmit,
         onDismiss = onDismiss,
         extras = {

@@ -57,6 +57,8 @@ object RosterTags {
     const val REREAD = "btn_identity_management_poll"
     const val HISTORY = "self_roster_history"
     const val CONFIRM_PREFIX = "confirm_roster_answer"
+    /** The same sheet when it asks for an objection. */
+    const val CONFIRM_OBJECT_PREFIX = "confirm_roster_object"
     fun row(id: String) = "self_roster_row_$id"
     fun kind(id: String) = "text_self_roster_kind_$id"
     fun signatures(id: String) = "text_self_roster_signatures_$id"
@@ -147,15 +149,16 @@ fun SelfRosterCard(viewModel: SelfRosterViewModel, labels: Map<String, String>, 
         Text(localizedString("mobile.roster_desc"), style = type.body, color = t.dim)
         Spacer(Modifier.height(10.dp))
 
+        Column(Modifier.testable("state_identity_management_roster_list", rosterListState(state, notOnV62))) {
         if (notOnV62) {
             val why = localizedString("mobile.roster_not_on_v62")
             Text(why, style = type.body, color = t.dim, modifier = Modifier.testable(RosterTags.UNAVAILABLE, why))
-            return@CardShell
+            return@Column
         }
         if (state.nodeTooOld) {
             val why = localizedString("mobile.roster_too_old")
             Text(why, style = type.body, color = t.dim, modifier = Modifier.testable(RosterTags.TOO_OLD, why))
-            return@CardShell
+            return@Column
         }
         state.refusal?.let { r ->
             RosterRefusalBlock(r.reasonId, r.detail, localizedString("mobile.roster_refused"), RosterTags.REFUSAL)
@@ -205,6 +208,7 @@ fun SelfRosterCard(viewModel: SelfRosterViewModel, labels: Map<String, String>, 
                 state.history.forEach { h -> SettledLine(h, labels, state) }
             }
         }
+        }
     }
 
     state.confirming?.let { c ->
@@ -223,9 +227,21 @@ fun SelfRosterCard(viewModel: SelfRosterViewModel, labels: Map<String, String>, 
             onConfirm = { viewModel.confirm() },
             onDismiss = { viewModel.dismissConfirm() },
             destructive = !c.assent,
-            tagPrefix = RosterTags.CONFIRM_PREFIX,
+            tagPrefix = if (c.assent) RosterTags.CONFIRM_PREFIX else RosterTags.CONFIRM_OBJECT_PREFIX,
         )
     }
+}
+
+/** The list, as `state_identity_management_roster_list` says it: `loading` while a read is out, though the rows stay drawn. */
+private fun rosterListState(state: SelfRosterUiState, notOnV62: Boolean): String = when {
+    notOnV62 -> "not_on_this_node"
+    state.loading -> "loading"
+    state.nodeTooOld -> "not_on_this_node"
+    // A refusal has the node's id; without one the read got no readable answer.
+    state.refusal != null -> if (state.refusal.reasonId != null) "refused" else "error"
+    !state.loaded -> "idle"
+    state.proposals.isEmpty() -> "empty"
+    else -> "populated"
 }
 
 /** A refusal by id: the bundle's words first, the node's English beneath; the English alone when the id is unknown. */

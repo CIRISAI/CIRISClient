@@ -623,14 +623,14 @@ instances:
   - {id: holder_card, primitive: CardShell, present: form, was: duty_holder_card}
   - {id: holder, primitive: Choice, var: holder, present: form, enabled: "holders = ok and holders.any", was: [dd_scrub_holder_duty, "mi_scrub_holder_duty_$h"]}
   # The dropdown's one line when there is nothing to pick: the roster is still being read, the node listed no
-  # holder, or the roster could not be read. The code draws the second, untagged, for all three (gap
+  # holder, or the roster could not be read. The code draws the second for all three (gap
   # roster-failure-as-none).
   - {id: holder_asking, primitive: FieldRow, present: "form and holders != ok and holders != failed"}
   - {id: holder_none, primitive: FieldRow, present: "form and holders = ok and not holders.any"}
   - {id: holder_unread, primitive: FieldRow, present: "form and holders = failed"}
   - {id: usb, primitive: Field, var: usb, present: form, was: input_scrub_usb_duty}
   - {id: pin, primitive: Field, var: pin, present: form, was: input_scrub_pin_duty}
-  # The spinner beside the buttons while a call (and its YubiKey touch) is out. Untagged in the code.
+  # The spinner beside the buttons while a call (and its YubiKey touch) is out.
   - {id: progress, primitive: FieldRow, present: "form and busy"}
   # The co-signature's confirm: what the grant puts down (on whom, which duties, how far they travel; the
   # held partial was signed over exactly these, since editing any of them lets go of it), who signs and from

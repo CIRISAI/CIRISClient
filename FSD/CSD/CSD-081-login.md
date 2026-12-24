@@ -126,14 +126,13 @@ button could do nothing but refuse.
 ```yaml csd:states
 populated: {tag: btn_local_login, renders: "the chooser: the owner line, the line that says what a new account would get, the provider button (or its greyed self plus txt_google_unavailable), then 'Local Login'"}
 empty:     {tag: "proposed:txt_login_owner", renders: "the node answered and names no owner, or one whose certificate carries neither a name nor an email: the owner line says the node did not name one, never blank"}
-loading:   {tag: "proposed:txt_login_signing_in", renders: "a sign-in in flight: only its progress is drawn (Logging in..., then the wait for the assistant; Signing in with Google...; on a computer, finish in the browser), and NO error sentence"}
+loading:   {tag: txt_login_signing_in, renders: "a sign-in in flight: only its progress is drawn (Logging in..., then the wait for the assistant; Signing in with Google...; on a computer, finish in the browser), and NO error sentence"}
 error:     {tag: txt_oauth_error, renders: "the node's refusal in the person's language; and card_observer_blocked for the one refusal that has a remedy — wrong account on an owned node"}
 ```
 
-`empty` and `loading` are `proposed:` because the code does not draw them: when
+`empty` is `proposed:` because the code does not draw it: when
 the node names nobody the hint is simply absent and nothing takes its place
-(`LoginScreen.kt:990`), and a sign-in's progress is a spinner and a status line
-with no tag (`LoginScreen.kt:291-305`). Nothing composed and nothing said look
+(`LoginScreen.kt:990`). Nothing composed and nothing said look
 identical from outside, which is the shape `screen_startup` exists to prevent.
 A device with no owner no longer meets this screen at all: it opens the wizard
 (CIRISClient#384).
@@ -449,13 +448,13 @@ acts:
 
 **Tags.** The section renames nothing in the code: every instance whose Kotlin
 tag differs from the name the registry derives carries that tag in `was:`
-(`python3 packaging/check_csd5.py --tags CSD-081`), and four are drawn under
-their derived names already: `btn_login_back`, `btn_login_submit`,
-`btn_login_reset_device` and `txt_login_signin_outcome`. The lines the code
-draws with no tag (a sign-in's progress, the form's own error line, the line
-under Login, the reset confirmation itself, `sheet_login_reset`, whose two
-buttons carry their old tags) and the outcomes it draws through
-`txt_oauth_error` (no answer, not linked, a reset that did not complete) are
+(`python3 packaging/check_csd5.py --tags CSD-081`), and the rest that is drawn
+has its derived name already: `btn_login_back`, `btn_login_submit`,
+`btn_login_reset_device`, `txt_login_signin_outcome`, a sign-in's progress
+(`txt_login_signing_in`, `txt_login_waiting`) and the form's own error line
+(`txt_login_refusal`). The line under Login, the reset confirmation itself (`sheet_login_reset`, whose title and two
+buttons carry their old tags) and the outcomes the code draws through those error
+lines (no answer, not linked, a reset that did not complete) are
 named here and owed by the code (§2.2, `outcome-lines-untagged`). The model
 walks 22,768 states.
 
@@ -576,7 +575,7 @@ The two at the end are §4's.
   open_until: '\A(?=[\s\S]*justCompletedSetup = false)(?=[\s\S]*setupNoticeKey = null)'
 - id: outcome-lines-untagged
   card: 'each line this card names is drawn under its name: txt_login_signing_in, txt_login_waiting, txt_login_no_answer, txt_login_not_linked, txt_login_reset_failed, the reason under Login (btn_login_submit__reason) and the reset confirmation (sheet_login_reset)'
-  code: 'a sign-in''s progress (a spinner and its status line, LoginScreen.kt:291-305), the form''s own error line (:774-793), the line under Login (:895-900) and the reset dialog (:675-712, its two buttons tagged) carry no tag, and no answer, not linked and a reset that did not complete are drawn through the one error line txt_oauth_error, or the form''s untagged one'
+  code: 'the line under Login carries no tag, the reset dialog (EraseEverythingDialog) carries no tag of its own (its title, its text and its two buttons do), and no answer, not linked and a reset that did not complete are drawn through the one error line, txt_oauth_error over the buttons and txt_login_refusal over the form: the screen is handed one sentence and not which outcome it is'
   issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LoginScreen.kt
   open_until: '\A(?=[\s\S]*txt_login_no_answer)(?=[\s\S]*txt_login_signing_in)(?=[\s\S]*txt_login_waiting)(?=[\s\S]*txt_login_not_linked)(?=[\s\S]*txt_login_reset_failed)(?=[\s\S]*btn_login_submit__reason)(?=[\s\S]*"sheet_login_reset")'

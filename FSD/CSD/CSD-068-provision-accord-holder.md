@@ -329,8 +329,7 @@ Browse opens writes into the same path the field holds; the field's edit stands 
 
 **The token banner's Kotlin.** The banner is `YubiKeyStatusBanner`, drawn by
 `AccordCeremonyScreen.kt` (CSD-069's screen, which models the banner's tags) for both
-screens. That file is not named under `kotlin:`, because naming it would bring the
-ceremony's tags into this card. So `token` and `recheck` derive tags with no `was:`; the Kotlin's are
+screens. This screen draws `token`'s state tag around it; the banner's own tags are
 `yubikey_status_banner`, `yubikey_status_state` (value `loading`, `loaded`,
 `not_on_this_node` or `failed`), `txt_yubikey_probe_reason` and `btn_yubikey_recheck`.
 They are claimed when the banner moves to a file of its own or CSD-069 adopts. Most of the

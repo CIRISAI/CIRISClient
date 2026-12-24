@@ -508,7 +508,7 @@ fun ApproveDeviceCard(
                 localizedString("mobile.common_loading"), style = type.body, color = t.dim,
                 modifier = Modifier.testable(AddDeviceTags.APPROVE_STATE, "loading"),
             )
-            state.listFailed -> {
+            state.listFailed -> Column(Modifier.testable(AddDeviceTags.APPROVE_STATE, "error")) {
                 StateBlock(
                     ListState.Error(title = localizedString("mobile.approve_device_list_failed")),
                     tag = AddDeviceTags.APPROVE_STATE_ERROR,
@@ -516,7 +516,7 @@ fun ApproveDeviceCard(
                 )
                 CirisTextButton(label = localizedString("mobile.common_try_again"), tag = AddDeviceTags.APPROVE_RETRY, onClick = { viewModel.refresh() })
             }
-            state.listRefusal != null -> {
+            state.listRefusal != null -> Column(Modifier.testable(AddDeviceTags.APPROVE_STATE, "refused")) {
                 val r = state.listRefusal!!
                 RefusalBlock(r.reasonId, r.detail, localizedString("mobile.approve_device_list_failed"), AddDeviceTags.APPROVE_STATE_REFUSED)
                 CirisTextButton(label = localizedString("mobile.common_try_again"), tag = AddDeviceTags.APPROVE_RETRY, onClick = { viewModel.refresh() })

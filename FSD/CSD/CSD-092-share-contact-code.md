@@ -361,7 +361,7 @@ instances:
   - {id: share_text, primitive: FieldRow, of: code, present: shown, was: text_contact_code}
   # 'This code includes 1 device: Phone.', read back from `included_nodes`, never from the picker.
   - {id: share_included, primitive: FieldRow, of: code, present: shown, was: text_contact_code_included}
-  # 'Anyone with this code can ask to add you, and can see which of your devices it names.' (untagged today)
+  # 'Anyone with this code can ask to add you, and can see which of your devices it names.'
   - {id: share_disclosure, primitive: FieldRow, present: shown}
   - {id: share_nodes, primitive: Choice, var: nodes, present: shown, on_change: [{ask: code}], was: [opt_contact_code_nodes_all, opt_contact_code_nodes_list, opt_contact_code_nodes_none]}
   - {id: share_private_note, primitive: FieldRow, present: shown, was: text_contact_code_private_note}
@@ -405,7 +405,7 @@ instances:
     primitive: ConfirmSheet
     while: "renaming and draft != blank"
     shows: [draft]
-    was: {root: sheet_own_id_rename, note: own_id_rename_note, fact_1: own_id_rename_fact_1, fact_2: own_id_rename_fact_2, fact_3: own_id_rename_fact_3, confirm: btn_own_id_rename_confirm}
+    was: {root: sheet_own_id_rename, note: own_id_rename_note, fact_1: own_id_rename_fact_1, fact_2: own_id_rename_fact_2, fact_3: own_id_rename_fact_3, confirm: btn_own_id_rename_confirm, cancel: btn_own_id_rename_cancel}
     confirm:
       - issue: rename
         on_ok:      [{set: {renaming: false, rename_result: done}}]
@@ -433,8 +433,7 @@ acts:
   - {id: own_copy_urn, present: own_known, effect: [{set: {own_copied: true}}], was: btn_own_id_copy_urn}
   # The field opens holding the current name, and Save stays disabled until it differs: modelled as blank.
   - {id: own_rename, present: "own_known and not renaming", effect: [{set: {renaming: true, draft: blank, rename_result: none}}], was: btn_own_id_rename}
-  # The sheet's Cancel draws the same tag today (gap rename-cancel-tag-twice); this act claims the field's.
-  - {id: own_rename_cancel, present: renaming, effect: [{set: {renaming: false, rename_result: none}}], was: btn_own_id_rename_cancel}
+  - {id: own_rename_cancel, present: renaming, effect: [{set: {renaming: false, rename_result: none}}]}
   - {id: own_rename_save, present: renaming, enabled: "draft != blank", reason: names.not_a_name, effect: [{open: own_rename_sheet}], was: btn_own_id_rename_save}
 ```
 
@@ -538,12 +537,6 @@ in the same commit.
   issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/OwnIdentityBlock.kt
   open_while: 'enabled = rename is OwnRename\.Editing && draft\.isNotBlank\(\)'
-- id: rename-cancel-tag-twice
-  card: 'the field''s Cancel and the confirm''s Cancel are two controls with two tags'
-  code: 'the field''s Cancel is tagged btn_own_id_rename_cancel, and the ConfirmSheet with tagPrefix own_id_rename tags its Cancel btn_own_id_rename_cancel too; while the sheet is open both are drawn under one tag'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/OwnIdentityBlock.kt
-  open_while: 'tag = "btn_own_id_rename_cancel"'
 ```
 
 ## 3. Contracts (who)

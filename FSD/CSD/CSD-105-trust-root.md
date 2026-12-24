@@ -619,8 +619,8 @@ instances:
   - {id: drill, primitive: FieldRow, of: roots, per: root, present: "has_rows and roots.drill", was: "row_trust_root_drill_$s"}
   - {id: halt, primitive: FieldRow, of: roots, per: root, present: "has_rows and not roots.eval_error", was: "row_trust_root_halt_$s"}
   - {id: bounded, primitive: FieldRow, of: roots, per: root, present: "has_rows and not roots.eval_error", was: "row_trust_root_bounded_$s"}
-  # One line per held key; the Kotlin builds its tag with a call inside the template, which the scan cannot read.
-  - {id: holder, primitive: FieldRow, of: roots, per: holder, present: "has_rows and roots.holders"}
+  # One line per held key.
+  - {id: holder, primitive: FieldRow, of: roots, per: holder, present: "has_rows and roots.holders", was: "row_trust_root_holder_${s}_$hs"}
   # The last un-trust: in flight, its answer, or the node's no.
   - {id: untrust_sending, primitive: FieldRow, of: withdraw, present: "withdraw = pending", was: trust_root_untrust_sending}
   - {id: untrust_result, primitive: CardShell, present: "untrust_at = done"}

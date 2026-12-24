@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.viewmodels.ConnectionStatus
 import ai.ciris.mobile.shared.viewmodels.ServerConnectionViewModel
 import ai.ciris.mobile.shared.viewmodels.recentConnectionTagSuffix
@@ -145,7 +146,10 @@ fun ServerConnectionScreen(
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.weight(1f).testable("txt_server_error", errorMessage)
                             )
-                            IconButton(onClick = { viewModel.clearError() }) {
+                            IconButton(
+                                onClick = { viewModel.clearError() },
+                                modifier = Modifier.testableWithHandler("btn_server_error_close") { viewModel.clearError() },
+                            ) {
                                 Icon(
                                     imageVector = CIRISIcons.close,
                                     contentDescription = "Dismiss",
@@ -176,9 +180,12 @@ fun ServerConnectionScreen(
                             Text(
                                 text = statusMessage ?: "",
                                 color = Color(0xFF388E3C),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).testable("txt_server_outcome", statusMessage)
                             )
-                            IconButton(onClick = { viewModel.clearStatus() }) {
+                            IconButton(
+                                onClick = { viewModel.clearStatus() },
+                                modifier = Modifier.testableWithHandler("btn_server_outcome_close") { viewModel.clearStatus() },
+                            ) {
                                 Icon(
                                     imageVector = CIRISIcons.close,
                                     contentDescription = "Dismiss",
@@ -631,7 +638,8 @@ private fun RecentConnectionItem(
                 ) {
                     Text(
                         text = localizedString("mobile.server_current"),
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        modifier = Modifier.testable("chip_server_current.$tagSuffix", localizedString("mobile.server_current"))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
                         fontSize = 11.sp,
                         color = Color(0xFF10B981)
                     )

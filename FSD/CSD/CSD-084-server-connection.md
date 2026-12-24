@@ -102,7 +102,7 @@ controls are per row and drivable (`testableClickable`). The node's own status
 word is not drawn at all (the code reads it to choose its enum word), and the
 badge carries no tag, so both stay `proposed:`; a flow reads the place through
 `txt_server_status` (`_LOCAL` / `_REMOTE`). The outcome line, both close
-controls and the Current chip carry no tag either (`lines-untagged`).
+controls and the Current chip carry tags too; the badge does not (`lines-untagged`).
 
 ```yaml csd:states
 populated: {tag: "proposed:row_server_recent", renders: "the status row, the local controls when this device's own node is the one set, the address field, and the remembered addresses"}
@@ -214,7 +214,7 @@ instances:
   - {id: place, primitive: Chip, of: setting, present: known}
   - {id: url, primitive: Field, var: address}
   - {id: recent, primitive: ItemRow, of: setting, per: connection, present: has_rows, was: "row_server_recent_$tagSuffix"}
-  - {id: current, primitive: Chip, of: setting, per: connection, present: "has_rows and setting.row_current"}
+  - {id: current, primitive: Chip, of: setting, per: connection, present: "has_rows and setting.row_current", was: "chip_server_current.$tagSuffix"}
   - {id: no_recent, primitive: FieldRow, of: setting, present: "setting = ok and not setting.any"}
 ```
 
@@ -440,10 +440,10 @@ neither the poll nor the app's own watcher starts it again.
   open_while: '_statusMessage\.value = "Server stopped"'
 - id: lines-untagged
   card: 'the outcome line is txt_server_outcome with its close btn_server_outcome_close, the error line''s close is btn_server_error_close, the Local or Remote badge is chip_server_place and a remembered address''s Current is chip_server_current.<connection>'
-  code: 'none of them registers a tag, so a flow can neither read what a press came to nor close either line'
+  code: 'the Local or Remote badge registers no tag; the others do'
   issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ServerConnectionScreen.kt
-  open_until: 'txt_server_outcome'
+  open_until: 'chip_server_place'
 - id: health-sends-session
   card: 'the health read carries no session: the route is unauthenticated, and the address may be one the person has just typed'
   code: 'getSystemStatus sends authHeader(), the session''s bearer token, on every health read. It goes only to the node that issued it: Connect and the node switcher call CIRISApiClient.keepSessionWithCurrentNode before they move the base, and authHeader withholds a session pinned to another node (SessionStaysWithItsNodeTest). Before 2026-12-21 the first read after Connect sent the old node''s session to the typed address'
@@ -586,8 +586,7 @@ reading of that source.
 the status word, the address, the error line, the remembered rows and the empty
 list. (3) Per-row tags on the remembered list. (4) ERROR has its own word. Open:
 the node's status word and the assistant's state are not drawn (§2.1); the
-outcome line, both close controls, the badge and the Current chip carry no tag
-(`lines-untagged`); and the card-vs-CC delta in §3 — a URL and a dot where the
+badge carries no tag (`lines-untagged`); and the card-vs-CC delta in §3 — a URL and a dot where the
 spec wants the node's identity — is unchanged.
 
 **Open questions.** Each stays open until the one named answers it.

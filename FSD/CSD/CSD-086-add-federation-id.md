@@ -279,7 +279,7 @@ instances:
   # The name (:211-229). Greyed while the chain runs (enabled = !inProgress), modelled as not offered.
   - {id: name, primitive: Field, var: name, present: "form and not running", was: input_fed_label}
   # Join the federation? The switch (AnnounceDecisionCard.kt:135-141) and the sentence above it that says what each
-  # answer costs (:109-118, body_on / body_off, untagged). Not offered while the chain runs (gap announce-live-while-running).
+  # answer costs (:109-118, body_on / body_off). Not offered while the chain runs (gap announce-live-while-running).
   - {id: join, primitive: Choice, var: announce, present: "form and not running", was: toggle_announce_ownership}
   - {id: join_cost, primitive: FieldRow, present: "form and not running"}
   # Sending reasoning traces is the Data card's (CSD-039): one line says where (:259-264).

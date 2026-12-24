@@ -19,6 +19,7 @@ import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
+import ai.ciris.mobile.shared.ui.components.PickTooLargeNotice
 import ai.ciris.mobile.shared.ui.glyphs.Glyph
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
@@ -147,7 +148,10 @@ fun TrustRootScreen(
         ) {
             Text(localizedString("mobile.trust_root_intro"), style = type.body, color = t.dim)
 
-            when (val r = read) {
+            Column(
+                modifier = Modifier.testable("state_trust_root_roots", rootsState(read)),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) { when (val r = read) {
                 TrustRootRead.Loading -> StateBlock(ListState.Loading, tag = "trust_root_loading")
                 is TrustRootRead.Failed -> TrustRootFailureBlock(r.failure, tagPrefix = "trust_root", readFailure = true)
                 is TrustRootRead.Loaded -> {
@@ -159,7 +163,7 @@ fun TrustRootScreen(
                     }
                     r.roots.forEach { root -> RootCard(root, onUntrust = { viewModel.beginUntrust(root) }) }
                 }
-            }
+            } }
 
             UntrustResult(untrustStage, onDismiss = { viewModel.dismissResults() })
 
@@ -200,7 +204,10 @@ fun TrustRootScreen(
                     )
                 }
                 pickRefused?.let { r ->
-                    ai.ciris.mobile.shared.ui.components.PickTooLargeNotice(r, tag = "trust_root_pick_too_large", onDismiss = { pickRefused = null })
+                    PickTooLargeNotice(
+                        r, tag = "trust_root_pick_too_large", onDismiss = { pickRefused = null },
+                        dismissTag = "btn_trust_root_too_large_dismiss",
+                    )
                 }
                 ImportResult(importStage)
             }
@@ -265,6 +272,18 @@ fun TrustRootScreen(
             tagPrefix = "trust_root_untrust",
         )
     }
+}
+
+/** The listing, as `state_trust_root_roots` says it. A no without an id is no readable answer. */
+private fun rootsState(read: TrustRootRead): String = when (read) {
+    TrustRootRead.Loading -> "loading"
+    is TrustRootRead.Failed -> when (val f = read.failure) {
+        TrustRootFailure.NotOnThisNode -> "not_on_this_node"
+        is TrustRootFailure.LoopbackOnly -> "refused"
+        is TrustRootFailure.Refused -> if (f.reasonId != null) "refused" else "error"
+        is TrustRootFailure.Failed -> "error"
+    }
+    is TrustRootRead.Loaded -> if (read.roots.isEmpty()) "empty" else "populated"
 }
 
 /**
@@ -519,6 +538,7 @@ private fun RootCard(root: TrustRootView, onUntrust: () -> Unit) {
         val fail = localizedString("mobile.trust_root_layer_fail")
         val unchecked = localizedString("mobile.trust_root_layer_unchecked")
         root.holders.forEach { h ->
+            val hs = trustTagSlug(h.keyId)
             val layer = { v: Boolean? -> when (v) { true -> pass; false -> fail; null -> unchecked } }
             FieldRow(
                 label = localizedString("mobile.trust_root_holder_label", "key", h.keyId),
@@ -532,7 +552,7 @@ private fun RootCard(root: TrustRootView, onUntrust: () -> Unit) {
                 ),
                 tone = if (!h.layerA || h.layerB == false) Tone.DANGER else Tone.INK,
                 gloss = h.refusal,
-                tag = "row_trust_root_holder_${s}_${trustTagSlug(h.keyId)}",
+                tag = "row_trust_root_holder_${s}_$hs",
             )
         }
         // Un-trust is offered unless the node says this root is NOT accepted —

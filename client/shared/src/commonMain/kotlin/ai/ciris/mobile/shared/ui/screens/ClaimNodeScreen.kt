@@ -396,6 +396,7 @@ fun ClaimNodeScreen(
                     body = bootstrap.claimFailure?.messageKey?.let { localizedString(it) }
                         ?: bootstrap.claimError!!,
                     success = false,
+                    bodyTag = "txt_claim_node_claim_error",
                 )
             }
         }
@@ -575,7 +576,7 @@ private fun StepRow(label: String, done: Boolean) {
 }
 
 @Composable
-private fun ResultCard(title: String, body: String, success: Boolean) {
+private fun ResultCard(title: String, body: String, success: Boolean, bodyTag: String? = null) {
     val accent = if (success) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
     Surface(
         color = accent.copy(alpha = 0.10f),
@@ -594,6 +595,7 @@ private fun ResultCard(title: String, body: String, success: Boolean) {
                 text = body,
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurface,
+                modifier = if (bodyTag != null) Modifier.testable(bodyTag, body) else Modifier,
             )
         }
     }

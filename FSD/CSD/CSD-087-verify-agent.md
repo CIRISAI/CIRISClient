@@ -213,7 +213,7 @@ instances:
   # What the declaration says, in exactly one state. `unknown` is the node's own "I could not read my record"
   # (undetermined); `not_on_this_node` is a node that said it does not do this (absent) and one too old to say
   # (undeclared), each with its own title and sentence (mobile.verify_absent_*, mobile.verify_undeclared_*), because
-  # their remedies differ: another device, or an upgrade. No tag carries this state today (gap states-not-said).
+  # their remedies differ: another device, or an upgrade.
   - id: declared
     primitive: StateBlock
     of: caps
@@ -234,7 +234,7 @@ instances:
   # (`result = null`, :271, :274).
   - {id: hash, primitive: Field, var: hash, present: form, on_change: [{drop: [lookup]}]}
   # What the lookup came to, in exactly one state, under the form. `refused` is the AI assistant's rate limiter,
-  # keyed on its `error`. No tag carries it today (gap states-not-said).
+  # keyed on its `error`.
   - id: lookup
     primitive: StateBlock
     of: lookup
@@ -358,12 +358,6 @@ a gap means deleting its entry in the same commit.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'client\.get\("\$nodeUrl/v1/registry/lookup"\)'
   blocked_on: 'CIRISServer#669'
-- id: states-not-said
-  card: 'the declaration and the lookup each say which state they are in, on state_verify_declared and state_verify_lookup (the states of the `declared` and `lookup` blocks of section 2.1), each with the state as its value'
-  code: 'no tag carries either state: card_verify_capability is drawn for every answer but the capability, with no value, so a flow cannot tell no answer from null from an older node; card_verify_result has no value, and nothing is drawn while a check is out'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VerifyAgentScreen.kt
-  open_until: '(?s)\A(?=.*state_verify_declared)(?=.*state_verify_lookup)'
 - id: unanswered-drawn-as-unreachable
   card: 'until the declaration is answered the notice says it is being asked (CSD/5 L3), and a re-ask (Check again, or the backoff) drops the last answer while it is out'
   code: 'the app''s probe starts as NodeCapabilities.UNREACHABLE, so before the first answer the notice says this device did not answer (mobile.verify_unreachable_*) and offers Check again; and every re-ask leaves the last answer drawn until the next one lands'
@@ -501,8 +495,7 @@ expect:
 **Only the first step runs today**, and it runs on every platform because it is
 the only state any node can produce. The draft flow's tags are the card's
 derived tags unchanged (`check_csd5.py --tags CSD-087`: no `was:`), so the
-CSD/5 blocks change nothing it drives; its `state:` lines are CSD/3's, as no tag
-carries the state yet (gap `states-not-said`).
+CSD/5 blocks change nothing it drives; its `state:` lines are CSD/3's.
 
 ## 5. QA plan
 

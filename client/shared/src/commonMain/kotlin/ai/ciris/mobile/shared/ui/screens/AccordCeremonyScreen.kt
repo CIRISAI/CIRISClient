@@ -244,7 +244,9 @@ private fun ProvisionPhase(viewModel: AccordCeremonyViewModel, busy: Boolean, er
     val tierLabelKey = if (slot.primary) "mobile.accord_ceremony_tier_seat" else "mobile.accord_ceremony_tier_vault"
 
     Spacer(Modifier.height(8.dp))
-    YubiKeyStatusBanner(yubiKeyStatus) { viewModel.refreshYubiKeyStatus() }
+    Column(Modifier.fillMaxWidth().testable("state_accord_ceremony_token", yubiKeyProbeState(yubiKeyStatus))) {
+        YubiKeyStatusBanner(yubiKeyStatus) { viewModel.refreshYubiKeyStatus() }
+    }
     Spacer(Modifier.height(8.dp))
     Text(
         localizedString("mobile.accord_ceremony_progress")
@@ -467,7 +469,9 @@ private fun CosignPhase(viewModel: AccordCeremonyViewModel, busy: Boolean, error
             modifier = Modifier.fillMaxWidth().testableClickable("btn_ceremony_assemble") { viewModel.assemble() },
         ) {
             if (busy) {
-                CircularProgressIndicator(modifier = Modifier.size(14.dp).testable("spinner_ceremony_step"), strokeWidth = 2.dp)
+                // One tag on the screen: while the co-sign form is drawn, its button's spinner has it.
+                val tagged = if (allSigned) Modifier.testable("spinner_ceremony_step") else Modifier
+                CircularProgressIndicator(modifier = Modifier.size(14.dp).then(tagged), strokeWidth = 2.dp)
                 Spacer(Modifier.width(8.dp))
             } else {
                 Icon(CIRISIcons.shield, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -651,6 +655,13 @@ private fun SlotRow(label: String, holderName: String, primary: Boolean, done: B
 
 
 // ── YubiKey readiness banner + the "touch now" prompt (0.5.33) ────────────────
+
+/** The probe's state as the `state_…` tag around the banner says it. */
+internal fun yubiKeyProbeState(probe: YubiKeyProbe): String = when (probe) {
+    YubiKeyProbe.Loading -> "loading"
+    is YubiKeyProbe.Failed -> "error"
+    is YubiKeyProbe.Loaded -> if (probe.status.detected) "populated" else "empty"
+}
 
 /**
  * "YUBI DETECTED — FIPS COMPLIANT — 9C PROVISIONED — READY TO PROCEED" — the at-a-

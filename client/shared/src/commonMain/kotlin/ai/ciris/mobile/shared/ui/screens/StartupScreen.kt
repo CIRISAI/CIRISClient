@@ -12,6 +12,7 @@ import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.ui.components.CIRISSignet
 import ai.ciris.mobile.shared.ui.theme.CIRISColors
 import ai.ciris.mobile.shared.viewmodels.NodeWait
+import ai.ciris.mobile.shared.viewmodels.StartupError
 import ai.ciris.mobile.shared.viewmodels.StartupPhase
 import ai.ciris.mobile.shared.viewmodels.StartupViewModel
 import ai.ciris.mobile.shared.viewmodels.localizedText
@@ -191,6 +192,7 @@ fun StartupScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .testable("state_startup_runtime", runtimeState(phase, startupError))
                 .testableVerticalScroll()
                 .padding(24.dp),  // 24dp padding to match Android
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -216,7 +218,7 @@ fun StartupScreen(
                     else -> CIRISColors.SignetTeal
                 },
                 letterSpacing = 0.15.sp,
-                modifier = Modifier.padding(bottom = 8.dp)
+                modifier = Modifier.padding(bottom = 8.dp).testable("txt_startup_phase", line.phase.displayName)
             )
 
             // Elapsed time (positioned right after phase like Android)
@@ -224,7 +226,7 @@ fun StartupScreen(
                 text = "${elapsedSeconds}.0s",
                 fontSize = 10.sp,
                 color = CIRISColors.TextDim,
-                modifier = Modifier.padding(bottom = 24.dp)
+                modifier = Modifier.padding(bottom = 24.dp).testable("txt_startup_elapsed", "${elapsedSeconds}.0s")
             )
 
             // Prep lights row (6 lights for pydantic/native lib setup)
@@ -233,6 +235,7 @@ fun StartupScreen(
                     prepStepsCompleted = prepStepsCompleted,
                     hasError = hasError,
                     modifier = Modifier.padding(bottom = 8.dp)
+                        .testable("stat_startup_prep", "$prepStepsCompleted/${StartupViewModel.TOTAL_PREP_STEPS}")
                 )
             }
 
@@ -272,7 +275,7 @@ fun StartupScreen(
                         text = currentLangInfo.nativeName,
                         fontSize = 9.sp,
                         color = CIRISColors.SignetTeal.copy(alpha = 0.7f),
-                        modifier = Modifier.padding(top = 2.dp)
+                        modifier = Modifier.padding(top = 2.dp).testable("txt_startup_language", currentLangInfo.nativeName)
                     )
                 }
             }
@@ -284,6 +287,7 @@ fun StartupScreen(
                     verifyStepsCompleted = verifyStepsCompleted,
                     hasError = hasError,
                     modifier = Modifier.padding(bottom = 8.dp)
+                        .testable("stat_startup_verify", "$verifyStepsCompleted/${StartupViewModel.TOTAL_VERIFY_STEPS}")
                 )
 
                 // Verify label
@@ -331,6 +335,7 @@ fun StartupScreen(
                     totalServices = totalServices,
                     hasError = hasError,
                     modifier = Modifier.padding(bottom = 32.dp)
+                        .testable("stat_startup_services", "$servicesOnline/$totalServices")
                 )
             }
 
@@ -342,7 +347,7 @@ fun StartupScreen(
                         fontSize = 14.sp,
                         color = CIRISColors.TextTertiary,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(bottom = 8.dp)
+                        modifier = Modifier.padding(bottom = 8.dp).testable("txt_startup_status", line.text)
                     )
 
                     // Current service name (shown during startup, cyan colored).
@@ -495,6 +500,8 @@ private fun AfterSetupHold(viewModel: StartupViewModel, modifier: Modifier) {
     val statusMessage by viewModel.statusMessage.collectAsState()
     val nodeWait by viewModel.nodeWait.collectAsState()
     val brainWait by viewModel.brainWait.collectAsState()
+    val phase by viewModel.phase.collectAsState()
+    val startupError by viewModel.startupError.collectAsState()
     var slow by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         delay(HOLD_LINE_AFTER_MS)
@@ -516,6 +523,7 @@ private fun AfterSetupHold(viewModel: StartupViewModel, modifier: Modifier) {
             Modifier
                 .widthIn(max = STEP_READING_WIDTH)
                 .fillMaxWidth()
+                .testable("state_startup_runtime", runtimeState(phase, startupError))
                 .padding(horizontal = 24.dp)
                 .padding(top = 8.dp, bottom = 48.dp),
         ) {
@@ -529,7 +537,7 @@ private fun AfterSetupHold(viewModel: StartupViewModel, modifier: Modifier) {
             Spacer(Modifier.height(32.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CircularProgressIndicator(color = t.brand, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                if (slow) Text(statusMessage, style = type.body, color = t.mute)
+                if (slow) Text(statusMessage, style = type.body, color = t.mute, modifier = Modifier.testable("txt_startup_status", statusMessage))
             }
             NodeWaitBlock(nodeWait = nodeWait, onRetry = viewModel::retryNodeWait)
             BrainWaitBlock(brainWait = brainWait, onRetry = viewModel::retryBrainProbe)
@@ -537,11 +545,24 @@ private fun AfterSetupHold(viewModel: StartupViewModel, modifier: Modifier) {
     }
 }
 
+/**
+ * The start as the `state_startup_runtime` tag says it. A cause the AI assistant named is its own refusal. What stops
+ * the launch after the start is drawn as the start's failure, and is said as it is drawn.
+ */
+private fun runtimeState(phase: StartupPhase, error: StartupError?): String = when {
+    phase == StartupPhase.ERROR -> if (error is StartupError.Fatal) "refused" else "error"
+    phase.settled -> "populated"
+    phase == StartupPhase.INITIALIZING -> "idle"
+    else -> "loading_known"
+}
+
 /** How long the pass after the wizard runs before its status line is drawn ([AfterSetupHold]). */
 private const val HOLD_LINE_AFTER_MS = 4_000L
 
 /** Test tags for the node wait (CIRISClient#149). */
 object StartupNodeTags {
+    /** The wait's state, `loading` or `error`: there while it waits and once it has given up. */
+    const val STATE = "state_startup_node"
     /** While waiting: carries the "Waiting for the node to start" line as text. */
     const val WAITING = "startup_waiting_node"
     /** Past the deadline: the error StateBlock. */
@@ -552,6 +573,8 @@ object StartupNodeTags {
 
 /** Test tags for the gate-probe wait that Setup holds on (CIRISClient#149). */
 object StartupBrainTags {
+    /** The wait's state, `loading` or `error`: there while it waits and once it has given up. */
+    const val STATE = "state_startup_brain"
     /** While waiting: the visible "checking whether this node has an agent" line. */
     const val WAITING = "startup_waiting_brain"
     /** Past the deadline: the error StateBlock, naming the failure. */
@@ -565,6 +588,7 @@ internal class StartupWaitTags(
     val waiting: String,
     val unreachable: String,
     val retry: String,
+    val state: String? = null,
 )
 
 /**
@@ -578,7 +602,7 @@ internal class StartupWaitTags(
 internal fun NodeWaitBlock(nodeWait: NodeWait, onRetry: () -> Unit) =
     StartupWaitBlock(
         state = nodeWait,
-        tags = StartupWaitTags(StartupNodeTags.WAITING, StartupNodeTags.UNREACHABLE, StartupNodeTags.RETRY),
+        tags = StartupWaitTags(StartupNodeTags.WAITING, StartupNodeTags.UNREACHABLE, StartupNodeTags.RETRY, StartupNodeTags.STATE),
         drawWaitingLine = false,
         waiting = { s -> localizedString("mobile.startup_waiting_node", mapOf("seconds" to s)) },
         title = { localizedString("mobile.startup_node_unreachable_title") },
@@ -595,7 +619,7 @@ internal fun NodeWaitBlock(nodeWait: NodeWait, onRetry: () -> Unit) =
 internal fun BrainWaitBlock(brainWait: NodeWait, onRetry: () -> Unit) =
     StartupWaitBlock(
         state = brainWait,
-        tags = StartupWaitTags(StartupBrainTags.WAITING, StartupBrainTags.UNREACHABLE, StartupBrainTags.RETRY),
+        tags = StartupWaitTags(StartupBrainTags.WAITING, StartupBrainTags.UNREACHABLE, StartupBrainTags.RETRY, StartupBrainTags.STATE),
         drawWaitingLine = true,
         waiting = { s -> localizedString("mobile.startup_waiting_brain", mapOf("seconds" to s)) },
         title = { localizedString("mobile.startup_brain_unreachable_title") },
@@ -623,6 +647,10 @@ internal fun StartupWaitBlock(
     onRetry: () -> Unit,
 ) {
     val t = CirisTheme.tokens
+    // The state's name for `/tree`; like the waiting marker below, it draws nothing.
+    if (tags.state != null && state != NodeWait.Idle) {
+        Box(Modifier.testable(tags.state, if (state is NodeWait.TimedOut) "error" else "loading"))
+    }
     when (state) {
         NodeWait.Idle -> Unit
         is NodeWait.Waiting -> {

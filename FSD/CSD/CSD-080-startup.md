@@ -84,33 +84,33 @@ fields:
     type: string
     example: "18/22"
     renders: "18 of the 22 service lights lit and, while the count is below its total, '18/22 services online': the AI assistant's own count of its services, from the line it prints as each one starts, repeated and never worked out. Not drawn when the runtime reported no count this launch, nor once the node has said there is no AI assistant (§2.2: `services`). Not built: the grid is drawn whatever was counted (`service-lights-without-count`), and a start that counted none ends with all of them lit (`startup-lights-filled-in`)"
-    tag: "proposed:stat_startup_services"
+    tag: stat_startup_services
     assert:
-      matches: {proposed:stat_startup_services: "^[0-9]+/[0-9]+$"}
+      matches: {stat_startup_services: "^[0-9]+/[0-9]+$"}
   - ceg: x_private:startup_prep_steps
     use: display-only
     type: string
     example: "5/8"
     renders: "5 of the 8 prep lights lit and 'Preparing Environment... 5/8'; all 8 and 'Environment Ready' in green when done. The runtime's own count of its prep steps (§2.2: `prep`). Not built: a start that printed none ends with all 8 lit (`startup-lights-filled-in`)"
-    tag: "proposed:stat_startup_prep"
+    tag: stat_startup_prep
   - ceg: x_private:startup_verify_steps
     use: display-only
     type: string
     example: "7/11"
     renders: "7 of the 11 attestation lights lit and 'Platform Attestation... 7/11'; 'Platform Attestation Complete' in green at 11. It counts the runtime's start-up lines and says nothing about what the attestation found (§3; §2.2: `verify`). Not built: a start that printed none ends with all 11 lit and the green line (`startup-lights-filled-in`)"
-    tag: "proposed:stat_startup_verify"
+    tag: stat_startup_verify
   - ceg: x_private:startup_phase
     use: display-only
     type: "enum[INITIALIZING,LOADING_RUNTIME,PREPARING,VERIFYING,STARTING_SERVER,LOADING_SERVICES,READY,ERROR]"
     example: "LOADING_SERVICES"
     renders: "LOADING SERVICES — the phase word of the start of CIRIS on this device, teal; green at READY, red at ERROR. In the language the screen is drawn in (not built: `phase-word-english`). What it reads after the start is open (§5)"
-    tag: "proposed:txt_startup_phase"
+    tag: txt_startup_phase
   - ceg: x_private:startup_status_line
     use: display-only
     type: string
     example: "Checking setup status..."
     renders: "one line under the lights saying what the app is doing now, in the language the screen is drawn in (not built for every line: `status-line-english`, `status-line-english-launch`)"
-    tag: "proposed:txt_startup_status"
+    tag: txt_startup_status
   - ceg: x_private:client_mode
     use: display-only
     type: "enum[NODE,AGENT,unprobed]"
@@ -121,7 +121,7 @@ fields:
     type: int
     example: 7
     renders: "7.0s"
-    tag: "proposed:txt_startup_elapsed"
+    tag: txt_startup_elapsed
   - ceg: x_private:setup_required
     use: display-only
     type: bool
@@ -146,21 +146,20 @@ fields:
     tag: txt_startup_error_reason
 ```
 
-**Ten tags on this screen are real**, all in `StartupScreen.kt`: the root
+**Ten older tags on this screen are real**, all in `StartupScreen.kt`: the root
 `screen_startup` (line 165); under the error, `txt_startup_error_reason` (379),
 `txt_startup_error_hint` (387) and `btn_startup_retry` (394); and the two waits
 (`StartupNodeTags`, `StartupBrainTags`, lines 457-474): `startup_waiting_node`,
 `startup_node_unreachable`, `btn_startup_node_retry`, `startup_waiting_brain`,
 `startup_brain_unreachable`, `btn_startup_brain_retry`. The phase word, the
-elapsed counter, the status line (and the `[CONSOLIDATOR]` line the runtime
-prints, repeated under it while one is open), the language name, the prep,
-attestation and service lights and their counts are untagged, so those rows
-above are `proposed:` (`startup-lines-untagged`). `screen_startup` exists
+elapsed counter, the status line, the language name, the prep, attestation and
+service lights (each with its count) and the state of the start, of the node's
+wait and of the kind-of-node question carry the tags §2.2 derives. The
+`[CONSOLIDATOR]` line the runtime prints, repeated under the status line while
+one is open, and the labels beside the lights are untagged. `screen_startup` exists
 because "/tree is empty" is indistinguishable from "nothing composed", and the
-same argument applies one level down: a harness can today assert that Startup
-composed, that it is waiting on the node or on the kind-of-node question, and
-that it stopped with an error, and nothing about the phase, the counts or the
-status line. The tags §2.2 derives are the names the rows above use; the five
+same argument applies one level down.
+The tags §2.2 derives are the names the rows above use; the five
 old names (the root's, `screen_startup`, and the four of the two waits) map to
 them under `was:` and nothing is renamed now.
 
@@ -577,12 +576,6 @@ observed on a node.
   issue: 'CIRISClient#723'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StartupScreen.kt
   open_while: 'text = line\.phase\.displayName'
-- id: startup-lines-untagged
-  card: 'the phase word, the elapsed counter, the status line, the language name and the three counts each carry the tag section 2.2 derives: `txt_startup_phase`, `txt_startup_elapsed`, `txt_startup_status`, `txt_startup_language`, `stat_startup_prep`, `stat_startup_verify`, `stat_startup_services`'
-  code: 'none of them is tagged: a runner can read that Startup composed, that it waits on the node or on the kind-of-node question, and that it stopped with an error, and nothing about the phase, the counts or the status line'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StartupScreen.kt
-  open_until: '\A(?=[\s\S]*txt_startup_phase)(?=[\s\S]*txt_startup_elapsed)(?=[\s\S]*txt_startup_status)(?=[\s\S]*txt_startup_language)(?=[\s\S]*stat_startup_prep)(?=[\s\S]*stat_startup_verify)(?=[\s\S]*stat_startup_services)'
 - id: released-device-not-said
   card: 'after a release, while the node is unclaimed, GET /v1/setup/status carries `wiped_after_release_at` and the person is told that the device was released by its previous owner and erased (section 3)'
   code: 'no Kotlin reads the field, which CIRISServer 0.7.5 sends (`src/auth/bootstrap.rs:1802-1808`), and the bundle has no string for the sentence'
@@ -799,11 +792,9 @@ the person was on.
 `wait_for_ui` (`testing/driver.py:346`) waits for a tree that is not empty,
 and while Startup counts, `screen_startup` is the one element that makes it so.
 
-**Not tested here.** The phase sequence (untagged — a flow can assert arrival at
-Startup and nothing about what it says); the prep and service lights (untagged);
-the language rotation; the HA-addon branch (no fixture). Every `proposed:` tag
-above is a one-line `.testable(...)` away and none of them is asserted until
-it is tagged.
+**Not tested here.** The phase sequence; the prep and service lights;
+the language rotation; the HA-addon branch (no fixture). The `proposed:` tag
+above is not asserted until it is tagged.
 
 **The recreated screen (§2.1) is unit-tested and not yet driven.**
 `StartupAlreadyServingTest` holds the rule and the view model to it on a test

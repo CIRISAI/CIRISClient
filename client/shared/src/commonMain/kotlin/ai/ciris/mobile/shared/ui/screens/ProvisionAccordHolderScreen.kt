@@ -290,7 +290,12 @@ fun ProvisionAccordHolderScreen(
             // Whether a token is plugged in at all is the node's to say
             // (`GET /v1/accord/yubikey-status`); FIPS approval stays the person's claim.
             Spacer(Modifier.height(8.dp))
-            YubiKeyStatusBanner(yubiKeyStatus) { viewModel.refreshYubiKeyStatus() }
+            Column(
+                Modifier.fillMaxWidth()
+                    .testable("state_provision_accord_holder_token", yubiKeyProbeState(yubiKeyStatus)),
+            ) {
+                YubiKeyStatusBanner(yubiKeyStatus) { viewModel.refreshYubiKeyStatus() }
+            }
 
             // ── key_id ─────────────────────────────────────────────────────────
             Spacer(Modifier.height(16.dp))

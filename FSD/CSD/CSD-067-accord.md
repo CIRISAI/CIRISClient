@@ -394,8 +394,8 @@ tell us about its accord" are, on a kill switch, opposite facts), `txt_accord_ho
 `accord_history_empty`.
 
 `loading` is genuinely handled — `SectionHeader(title, loading)` suppresses each
-section's empty sentence while the read is in flight (`:330`, `:404`) — and it
-is untagged.
+section's empty sentence while the read is in flight (`:330`, `:404`) — and each
+section's `state_accord_*` tag says `loading`.
 
 ### 2.1 What the halt banner already gets right
 
@@ -656,9 +656,9 @@ instances:
   # re-read of the halt shows): in force (`mobile.accord_halt_raised_notice`), recorded but not in force
   # (`mobile.accord_halt_recorded_not_in_force`), and accepted with the standing not known yet
   # (`mobile.accord_halt_accepted_reading`; halt and drill stay off until the halt read answers).
-  - {id: halt_in_force, primitive: FieldRow, present: "write_outcome = halt_sent and halt = ok and halt.standing = in_force"}
-  - {id: halt_recorded, primitive: FieldRow, present: "write_outcome = halt_sent and halt = ok and halt.standing = clear"}
-  - {id: halt_reading, primitive: FieldRow, present: "write_outcome = halt_sent and (halt = pending or halt = failed or (halt = ok and halt.standing = unreadable))"}
+  - {id: halt_in_force, primitive: FieldRow, present: "write_outcome = halt_sent and halt = ok and halt.standing = in_force", was: accord_notice}
+  - {id: halt_recorded, primitive: FieldRow, present: "write_outcome = halt_sent and halt = ok and halt.standing = clear", was: accord_notice}
+  - {id: halt_reading, primitive: FieldRow, present: "write_outcome = halt_sent and (halt = pending or halt = failed or (halt = ok and halt.standing = unreadable))", was: accord_notice}
   # The one error banner. The code sets it from a failed or refused chain and from a refused write.
   - {id: error, primitive: FieldRow, present: "write_outcome = error or any_failed", was: accord_error}
   # The halt banner: one state for each outcome of the halt read. A read that failed or that the node
@@ -703,7 +703,7 @@ instances:
       unknown:          "roster = ok and roster.kind = not_judged"
       empty:            "roster_listed and not roster.holders"
       populated:        has_holders
-  - {id: holder, primitive: ItemRow, of: roster, per: holder, present: has_holders}
+  - {id: holder, primitive: ItemRow, of: roster, per: holder, present: has_holders, was: "row_accord_holder.${h.keyId}"}
   - id: pending
     primitive: StateBlock
     of: roster
@@ -715,7 +715,7 @@ instances:
       not_on_this_node: "roster = ok and (roster.kind = not_mounted or roster.kind = not_judged)"
       empty:            "roster_listed and not roster.pending"
       populated:        has_pending
-  - {id: invocation, primitive: ItemRow, of: roster, per: invocation, present: has_pending}
+  - {id: invocation, primitive: ItemRow, of: roster, per: invocation, present: has_pending, was: "row_accord_invocation.${inv.invocationId}"}
   # The binding sentence under an invocation (CC 4.2.1.2): one per kind, exhaustive in the code.
   - {id: binding, primitive: FieldRow, of: roster, per: invocation, present: has_pending, was: "txt_invocation_binding_${inv.invocationId}"}
   # The earlier mesh's three lists, on edition one only: 0.6 is not asked them.
@@ -761,7 +761,11 @@ instances:
   - {id: details, primitive: CardShell, per: card, present: "dialog = details", was: "accord_details_${att.id}"}
   - {id: coscrub_export, primitive: FieldRow, present: export_held, was: accord_coscrub_export}
   # Inside a 0.5.x dialog: the picked node's keys were read.
-  - {id: earlier_sheet, primitive: CardShell, present: "dialog = earlier"}
+  - id: earlier_sheet
+    primitive: CardShell
+    present: "dialog = earlier"
+    was: [scrub_sheet_admit, scrub_sheet_canonical, scrub_sheet_bless_ci, sheet_remint_trust_root]
+    was_why: "`earlier` stands for any 0.5.x sheet, and the code names each one"
   - {id: target_resolved, primitive: FieldRow, present: "dialog = earlier and target_keys", was: ["accord_canonical_target_resolved", "accord_target_resolved_admit", "accord_target_resolved_canonical"], was_why: "the picked node's keys were read is one fact; the code draws it once for the canonical sheet and once per other sheet (admit, propose), under a tag built from the sheet's prefix, and the model does not tell those sheets apart"}
   # The two dialog inputs that carry a value to the node. Their tags are the code's own.
   - {id: drill_id, primitive: Field, var: drill_id, present: "dialog = drill and edition_one", was: input_accord_drill_id}
@@ -769,10 +773,24 @@ instances:
   # The holder's inputs, on every holder sheet (`HolderSignInputs`, AttestationSheets.kt, tags
   # `dd_scrub_holder_*`, `input_scrub_usb_*`): the holder is chosen from the roster the node listed;
   # when it listed none, or could not be read, the sheet says so in words and offers nothing to pick.
-  - {id: holder_pick, primitive: Choice, var: holder, present: "dialog in [drill, announce, halt, cosign] and has_holders"}
+  - id: holder_pick
+    primitive: Choice
+    var: holder
+    present: "dialog in [drill, announce, halt, cosign] and has_holders"
+    was: [dd_scrub_holder_drill, dd_scrub_holder_announce, dd_scrub_holder_halt, "mi_scrub_holder_drill_$h", "mi_scrub_holder_announce_$h", "mi_scrub_holder_halt_$h"]
   - {id: holder_roster_note, primitive: FieldRow, present: "dialog in [drill, announce, halt, cosign] and not has_holders"}
-  - {id: key_label, primitive: Field, var: key_label, present: "dialog in [drill, halt]"}
-  - {id: usb_folder, primitive: Field, var: usb_folder, present: "dialog in [drill, announce, halt, cosign]"}
+  - id: key_label
+    primitive: Field
+    var: key_label
+    present: "dialog in [drill, halt]"
+    was: [input_scrub_key_label_drill, input_scrub_key_label_halt]
+    was_why: "one field, and the code names it after the dialog it is drawn in"
+  - id: usb_folder
+    primitive: Field
+    var: usb_folder
+    present: "dialog in [drill, announce, halt, cosign]"
+    was: [input_scrub_usb_drill, input_scrub_usb_announce, input_scrub_usb_halt]
+    was_why: "one field, and the code names it after the dialog it is drawn in"
   # The holder dialogs. Each is the code's HardwareScrubSheet: one dialog that names the act, carries
   # the holder's inputs and has one button, disabled until they are filled (gap
   # holder-sheet-disabled-no-reason). CC's cell for all four writes is confirmed, so that button opens
@@ -865,16 +883,28 @@ acts:
   - {id: announce_submit, present: "dialog = announce and has_holders", enabled: announce_ready, reason: mobile.accord_sign_as_holder_needed, effect: [{open: announce}]}
   - {id: halt_submit,     present: "dialog = halt and has_holders",     enabled: halt_ready,     reason: mobile.accord_sign_as_holder_needed, effect: [{open: halt_sheet}]}
   - {id: cosign_submit,   present: "dialog = cosign and has_holders",   enabled: cosign_ready,   reason: mobile.accord_sign_as_holder_needed, effect: [{open: cosign}]}
-  - {id: sheet_close, present: "dialog in [drill, announce, halt, cosign]", effect: [{set: {dialog: none}}]}
+  - id: sheet_close
+    present: "dialog in [drill, announce, halt, cosign]"
+    effect: [{set: {dialog: none}}]
+    was: [btn_scrub_cancel_drill, btn_scrub_cancel_announce, btn_scrub_cancel_halt]
+    was_why: "one way out, and the code names it after the dialog it is drawn in"
   - {id: cosign_open, per: invocation, present: "has_pending and has_holders", effect: [{set: {dialog: cosign}}]}
   # Inside a 0.5.x sheet.
-  - {id: earlier_pick, present: "dialog = earlier", effect: [{set: {target_keys: true}}]}
+  - id: earlier_pick
+    present: "dialog = earlier"
+    effect: [{set: {target_keys: true}}]
+    was: ["mi_target_admit_$n", "mi_target_canonical_$n"]
+    was_why: "the node is picked in two of the 0.5.x sheets, and the code names the list after the sheet"
   - {id: earlier_partial, present: "dialog = earlier", effect: [{set: {dialog: none, export_held: true}}]}
-  - {id: earlier_close, present: "dialog = earlier", effect: [{set: {dialog: none}}]}
-  - {id: export_dismiss, present: export_held, effect: [{set: {export_held: false}}]}
+  - id: earlier_close
+    present: "dialog = earlier"
+    effect: [{set: {dialog: none}}]
+    was: [btn_scrub_cancel_admit, btn_scrub_cancel_canonical, btn_scrub_cancel_bless_ci, btn_remint_close]
+    was_why: "`earlier` stands for any 0.5.x sheet, and the code names each one's way out"
+  - {id: export_dismiss, present: export_held, effect: [{set: {export_held: false}}], was: btn_coscrub_export_dismiss}
   # On every card.
   - {id: details_open, per: card, present: a_card, effect: [{set: {dialog: details}}]}
-  - {id: details_close, present: "dialog = details", effect: [{set: {dialog: none}}]}
+  - {id: details_close, present: "dialog = details", effect: [{set: {dialog: none}}], was: "btn_details_close_${att.id}"}
 ```
 
 The second composable in `AccordScreen.kt`, `AccordEditionNoticeScreen`, is a different
@@ -905,7 +935,7 @@ says the route writes. Where the three disagree the card does not choose.
 **Tags.** The blocks derive `prefix_accord_instance` tags. Where the code has an older
 one the instance says `was:`. These have none to name, because the code builds them
 outside `AccordScreen.kt` (`NewAttestationMenu` in `Attestation.kt`,
-`HardwareScrubSheet` in `AttestationSheets.kt`) or from a template, so a flow that drives
+`HardwareScrubSheet` in `AttestationSheets.kt`), so a flow that drives
 them today keeps the code's name until the rename lands with the flows
 (`testing/flows/drafts/csd-067-*.yaml`, CIRISAgent, CEWPOS):
 
@@ -913,12 +943,11 @@ them today keeps the code's name until the rename lands with the flows
 |---|---|
 | `mi_accord_open_drill`, `mi_accord_open_announce`, `mi_accord_open_halt` | `mi_new_drill`, `mi_new_announce`, `mi_new_halt` |
 | `mi_accord_open_admit`, `_open_add_canonical`, `_open_bless_ci`, `_open_remint`, `_open_rescrub`, `_open_cosign_paste`, `_open_found`, `_open_confer` | `mi_new_admit_node`, `mi_new_add_canonical`, `mi_new_bless_ci_workers`, `mi_new_remint_trust_root`, `mi_new_rescrub_trust_root`, `mi_new_cosign_paste`, `mi_new_found_accord`, `mi_new_confer_duty` |
-| the `holder_pick` and `usb_folder` instances (derived tags) | `dd_scrub_holder_<drill\|announce\|halt\|cosign_<id>>`, `input_scrub_usb_*` (the PIN field, `input_scrub_pin_*`, is not modelled) |
+| the `holder_pick` and `usb_folder` instances (derived tags), in the concurrence dialog | `dd_scrub_holder_cosign_<id>`, `input_scrub_usb_cosign_<id>` (the PIN field, `input_scrub_pin_*`, is not modelled) |
 | `btn_accord_drill_submit` (and `_announce_`, `_halt_`, `_cosign_`) | `btn_scrub_submit_<drill\|announce\|halt\|cosign_<id>>` |
 | `sheet_accord_drill` (and `_announce`, `_halt_sheet`, `_cosign`), with `__confirm` and `__cancel` | none: the code has no confirm sheet (gap `holder-sheet-no-confirm`) |
-| `btn_accord_sheet_close` | `btn_scrub_cancel_*` |
-| `btn_accord_details_close` | `btn_details_close_${att.id}` |
-| `btn_accord_export_dismiss` | `btn_coscrub_export_dismiss` |
+| `btn_accord_sheet_close`, in the concurrence dialog | `btn_scrub_cancel_cosign_<id>` |
+| `btn_accord_details_open.<card>`, `btn_accord_cosign_open.<invocation>` | `card_<kind>_<id>` (the card itself, pressed), `mi_op_cosign_<id>` (in the card's menu) |
 
 ## 3. Contracts (who)
 

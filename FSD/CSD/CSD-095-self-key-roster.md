@@ -367,8 +367,8 @@ instances:
         on_ok:      [{set: {result: assent, answered: true}}, {ask: proposals}]
         on_refused: [{set: {result: refused}}, {ask: proposals}]
         on_fail:    [{set: {result: unknown}}, {ask: proposals}]
-    # One sheet in the Kotlin, drawn for either answer with the prefix `confirm_roster_answer`; the model has one per answer
-    # because its confirm issues one write. The Kotlin's tags are claimed on the first; the second has none until the rename.
+    # One sheet in the Kotlin, drawn for either answer; the model has one per answer because its confirm issues one write.
+    # An objection's has a prefix of its own, `confirm_roster_object`.
     was: {fact_1: confirm_roster_answer_fact_1, fact_2: confirm_roster_answer_fact_2, fact_3: confirm_roster_answer_fact_3, note: confirm_roster_answer_note, confirm: btn_confirm_roster_answer_confirm, cancel: btn_confirm_roster_answer_cancel, root: sheet_confirm_roster_answer}
   - id: object_sheet
     primitive: ConfirmSheet
@@ -380,6 +380,7 @@ instances:
         on_ok:      [{set: {result: object, answered: true}}, {ask: proposals}]
         on_refused: [{set: {result: refused}}, {ask: proposals}]
         on_fail:    [{set: {result: unknown}}, {ask: proposals}]
+    was: {fact_1: confirm_roster_object_fact_1, fact_2: confirm_roster_object_fact_2, fact_3: confirm_roster_object_fact_3, note: confirm_roster_object_note, confirm: btn_confirm_roster_object_confirm, cancel: btn_confirm_roster_object_cancel, root: sheet_confirm_roster_object}
 ```
 
 ```yaml csd:acts
@@ -429,15 +430,9 @@ acts:
   issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'val path = if \(assent\) "/v1/self/roster/proposals/\$id/assent"'
-- id: sheet-one-tag-set
-  card: 'the confirm sheet has one tag set per answer, sheet_identity_management_assent_sheet and _object_sheet, because its confirm issues one write'
-  code: 'one ConfirmSheet is drawn for either answer with the one prefix confirm_roster_answer'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfRosterCard.kt
-  open_while: 'tagPrefix = RosterTags\.CONFIRM_PREFIX'
 - id: state-root-undrawn
   card: 'one root tag whose value is the state (idle, loading, error, refused, not_on_this_node, empty, populated)'
-  code: 'refused, empty and too-old are three separate tags, idle and loading draw nothing, and error is the refused block (failure-drawn-as-refusal)'
+  code: 'the root says each of them; idle and loading still draw nothing, so only the tag tells that a read is out'
   issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfRosterCard.kt
   open_until: 'ListState\.Loading'

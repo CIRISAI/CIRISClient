@@ -52,7 +52,7 @@ owner: CIRISClient
   open_while: '_provisioned\.value = _provisioned\.value \+ ProvisionedKey\(slot'
 - id: spinner-tag-twice
   card: 'one progress line, drawn once (L1)'
-  code: 'spinner_ceremony_step is drawn inside whichever button is busy; while the last co-sign runs with Assemble already offered, both the co-sign and the assemble buttons draw it, so the tag is on screen twice'
+  code: 'the spinner is drawn inside whichever button is busy; while the last co-sign runs with Assemble already offered, both the co-sign and the assemble buttons draw it (only the co-sign one is tagged then)'
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordCeremonyScreen.kt
   open_while: 'testable\("spinner_ceremony_step"\)'

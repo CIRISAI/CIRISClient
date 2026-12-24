@@ -97,7 +97,7 @@ fun StopSheet(hasAgent: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit, o
                 inline = true,
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                CirisTextButton(localizedString("common_close"), tag = "btn_stop_cancel", onClick = onDismiss)
+                CirisTextButton(localizedString("common_close"), tag = "btn_stop_nothing_close", onClick = onDismiss)
             }
         }
     }

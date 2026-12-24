@@ -255,6 +255,7 @@ fun AddFederationIdScreen(
                 traceOptIn = false,
                 onTraceOptInChange = {},
                 showTraceOptIn = false,
+                costTestTag = "txt_fedid_join_cost",
             )
             Text(
                 text = localizedString("mobile.add_fedid_traces_elsewhere", mapOf("me" to localizedString("nav.destination.me"), "data" to localizedString("nav.surface.data"))),

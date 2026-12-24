@@ -301,7 +301,9 @@ fun LoginScreen(
                             text = statusMessage,
                             color = LoginColors.White.copy(alpha = 0.9f),
                             fontSize = 14.sp,
+                            // The name and password are sent from the form, a provider's sign-in from the buttons.
                             modifier = Modifier.padding(top = 16.dp)
+                                .testable(if (showLoginForm) "txt_login_signing_in" else "txt_login_waiting", statusMessage)
                         )
                     }
                 } else if (showLoginForm) {
@@ -810,7 +812,7 @@ private fun LocalLoginForm(
                 color = LoginColors.Error,
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(bottom = 16.dp)
+                modifier = Modifier.padding(bottom = 16.dp).testable("txt_login_refusal", displayError)
             )
         }
 
