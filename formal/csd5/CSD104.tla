@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 10370 distinct states with this model; TLC
+   The Python explorer reaches 5185 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -39,9 +39,8 @@ Norm(s) ==
         n3 == IF (n2.l_appearance_open = "true") THEN n2 ELSE Drop_bg(n2)
     IN  n3
 
-Init == st \in {
-        [x_window |-> window0,
-         l_appearance_open |-> "false",
+Init == st =
+        [l_appearance_open |-> "false",
          l_icon |-> "blank",
          l_fg |-> "blank",
          l_bg |-> "blank",
@@ -54,8 +53,7 @@ Init == st \in {
          r_sas |-> "idle",
          c_sas_kind |-> "-",
          c_sas_verified |-> "-",
-         sheet |-> "none"] :
-        window0 \in {"compact", "wide"}}
+         sheet |-> "none"]
 
 Answers_peer == {a \in [kind : {"found", "not_found", "refused"}, trust : {"trusted", "untrusted", "blocked", "unknown"}] : ((a.kind = "found") \/ (a.trust = "trusted"))}
 
@@ -94,12 +92,6 @@ Edit_bg ==
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_bg /\ (c = "blank"))
          /\ st' \in {Norm(t) : t \in {[st EXCEPT !.l_bg = c]}}
-
-Press_back ==
-    /\ st.sheet = "none"
-    /\ (st.x_window = "wide")
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {st}}
 
 Press_refresh ==
     /\ st.sheet = "none"
@@ -161,7 +153,6 @@ Next ==
     \/ Edit_icon
     \/ Edit_fg
     \/ Edit_bg
-    \/ Press_back
     \/ Press_refresh
     \/ Press_copy_key
     \/ Press_sas_match

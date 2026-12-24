@@ -68,11 +68,7 @@ class TestModeDevices(
  * of the latest loud frame. The runner reads these from the screen's test tags,
  * so "the call works" is a measurement, not a connection.
  */
-class MeasuringSink(
-    private val inner: AudioSink?,
-    /** How loud each frame is, for who speaks (CSD-134 §2.8): kept nowhere, sent nowhere. */
-    private val onLevel: ((publisher: String, level: Double) -> Unit)? = null,
-) : AudioSink {
+class MeasuringSink(private val inner: AudioSink?) : AudioSink {
     class Heard(val frames: Int, val hz: Double?)
 
     private val heard = mutableMapOf<String, Heard>()
@@ -82,7 +78,6 @@ class MeasuringSink(
     override fun play(publisher: String, pcm: ShortArray) {
         val prior = heard[publisher]
         heard[publisher] = Heard((prior?.frames ?: 0) + 1, pitchOf(pcm) ?: prior?.hz)
-        onLevel?.invoke(publisher, ai.ciris.mobile.shared.calls.stage.SpeakingSense.level(pcm))
         inner?.play(publisher, pcm)
     }
 

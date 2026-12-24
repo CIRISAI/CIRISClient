@@ -2,16 +2,32 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.api.models.DocumentPayload
 import ai.ciris.api.models.ImagePayload
-import ai.ciris.mobile.shared.PurchaseError
+import ai.ciris.mobile.shared.ProductInfo
+import ai.ciris.mobile.shared.PurchaseLauncher
+import ai.ciris.mobile.shared.PurchaseResultCallback
 import ai.ciris.mobile.shared.PurchaseResultType
 import ai.ciris.mobile.shared.api.*
+import ai.ciris.mobile.shared.auth.BillingCredentialRefreshOutcome
 import ai.ciris.mobile.shared.models.*
-import ai.ciris.mobile.shared.ui.screens.CreditProduct
+import ai.ciris.mobile.shared.notRedeemed
+import ai.ciris.mobile.shared.redeemed
+import ai.ciris.mobile.shared.ui.screens.ReadFailure
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.*
 import kotlin.test.*
 
+/**
+ * **What the money page says is what somebody answered** (CSD-056, CIRISClient#679).
+ *
+ * The balance is the AI assistant's paid credits, never a sum; a no is told apart from a silence; only the 401 that names
+ * the billing credential opens the credits' door; and a purchase says whose answer it got, so that a payment that was
+ * taken and not credited is never called a failed purchase. Nothing is bought here: the store is a stand-in.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BillingViewModelTest {
 
@@ -28,496 +44,450 @@ class BillingViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun createViewModel(
-        apiClient: FakeCIRISApiClientForBilling = FakeCIRISApiClientForBilling()
-    ): BillingViewModel {
-        return BillingViewModel(apiClient)
+    private fun answered(status: Int, body: String) = AnsweredError.of("API error: HTTP $status", status, body, carriedSession = true)
+    private val lapsed = answered(401, """{"detail":{"error":"billing_auth_expired","message":"m","reason":"token_expired"}}""")
+    private val endedSession = answered(401, """{"detail":"Invalid session token"}""")
+
+    private fun sent(paid: Int = 50, free: Int = 10, daily: Int? = 5, plan: String? = "CIRIS Mobile") =
+        CreditStatusData(hasCredit = true, creditsRemaining = paid, freeUsesRemaining = free, dailyFreeUsesRemaining = daily, totalUses = 0, planName = plan, purchaseRequired = false)
+
+    /** A platform store that sells what it is given and records what it is asked. It never takes a payment. */
+    private class StoreStandIn(var rows: List<ProductInfo> = emptyList(), var error: String? = null, var silent: Boolean = false) : PurchaseLauncher {
+        val opened = mutableListOf<Pair<String, String?>>()
+        val redeemedWith = mutableListOf<String>()
+        var asked = 0
+        override fun launchPurchase(productId: String) { opened += productId to null }
+        override fun launchPurchaseWithAuth(productId: String, authToken: String) { opened += productId to authToken }
+        override fun redeemUnfinished(authToken: String) { redeemedWith += authToken }
+        override fun loadProducts(onResult: (List<ProductInfo>) -> Unit) { asked++; if (!silent) onResult(rows) }
+        override fun getErrorMessage(): String? = error
+        override fun setOnPurchaseResult(callback: PurchaseResultCallback) = Unit
     }
 
-    // --- loadBalance tests ---
+    private val small = ProductInfo("credits_100", "100 Credits", "For a month", "9,49 €", 9.49)
 
+    /** The token layer as these tests need it: which token it has, and how often it was told that one was refused. */
+    private class Tokens(var valid: String? = "tok") { var rejected = 0 }
+
+    private fun viewModel(api: FakeCIRISApiClientForBilling, tokens: Tokens = Tokens()) =
+        BillingViewModel(api, validToken = { tokens.valid }, credentialRejected = { tokens.rejected++ })
+
+    private val BillingViewModel.failure get() = assertIs<BillingAccount.NotRead>(state.value.account).failure
+
+    // ── The balance ─────────────────────────────────────────────────────────
+
+    // csd-case: CSD-056 credits.answer=balance
     @Test
-    fun loadBalance_success_updatesBalance() = runTest {
-        val apiClient = FakeCIRISApiClientForBilling(
-            creditStatus = CreditStatusData(
-                hasCredit = true,
-                creditsRemaining = 50,
-                freeUsesRemaining = 10,
-                dailyFreeUsesRemaining = 5,
-                totalUses = 100,
-                planName = "basic",
-                purchaseRequired = false
-            )
-        )
-        val viewModel = createViewModel(apiClient)
-
-        viewModel.loadBalance()
+    fun theBalanceIsThePaidCreditsAsSentAndTheFreeUsesStandApart() = runTest(testDispatcher) {
+        val vm = viewModel(FakeCIRISApiClientForBilling(sent(paid = 50, free = 10, daily = 5)))
+        vm.enter(null)
+        assertEquals("loading", vm.state.value.account.word, "nothing is drawn as a balance before the answer")
         advanceUntilIdle()
 
-        assertEquals(65, viewModel.currentBalance.value) // 50 + 10 + 5
-        assertNull(viewModel.errorMessage.value)
-        assertFalse(viewModel.isByokMode.value)
+        val read = assertIs<BillingAccount.Read>(vm.state.value.account)
+        assertEquals(listOf<Int?>(50, 10, 5), read.credits.run { listOf(creditsRemaining, freeUsesRemaining, dailyFreeUsesRemaining) }, "nothing is added up")
+        assertFalse(read.unlimited)
     }
 
+    // csd-case: CSD-056 credits.answer=unlimited
     @Test
-    fun loadBalance_byokMode_showsUnlimited() = runTest {
-        val apiClient = FakeCIRISApiClientForBilling(
-            creditStatus = CreditStatusData(
-                hasCredit = true,
-                creditsRemaining = 0,
-                freeUsesRemaining = 0,
-                dailyFreeUsesRemaining = 0,
-                totalUses = 0,
-                planName = "unlimited",
-                purchaseRequired = false
-            )
-        )
-        val viewModel = createViewModel(apiClient)
-
-        viewModel.loadBalance()
+    fun whereNothingIsBilledThereIsNothingToBuy() = runTest(testDispatcher) {
+        val vm = viewModel(FakeCIRISApiClientForBilling(sent(paid = 999, free = 999, daily = 0, plan = "unlimited")))
+        vm.enter(StoreStandIn(listOf(small)))
         advanceUntilIdle()
 
-        assertTrue(viewModel.isByokMode.value)
-        assertEquals(-1, viewModel.currentBalance.value) // -1 means unlimited
-        assertNull(viewModel.errorMessage.value)
+        assertTrue(assertIs<BillingAccount.Read>(vm.state.value.account).unlimited)
+        assertFalse(vm.state.value.shop, "no package and no Buy where nothing is billed")
     }
 
+    // csd-case: CSD-056 credits=failed
     @Test
-    fun loadBalance_networkError_showsErrorMessage() = runTest {
-        val apiClient = FakeCIRISApiClientForBilling(
-            getCreditsException = Exception("Connection refused")
-        )
-        val viewModel = createViewModel(apiClient)
-
-        viewModel.loadBalance()
+    fun aReadWithNoAnswerIsAFailureAndNoBalance() = runTest(testDispatcher) {
+        val vm = viewModel(FakeCIRISApiClientForBilling(getCreditsException = RuntimeException("Connection refused")))
+        vm.enter(null)
         advanceUntilIdle()
 
-        assertNotNull(viewModel.errorMessage.value)
-        assertTrue(viewModel.errorMessage.value!!.contains("Connection refused"))
-        assertEquals(-1, viewModel.currentBalance.value)
+        assertIs<ReadFailure.Failed>(vm.failure)
+        assertEquals("error", vm.state.value.account.word)
+        assertFalse(vm.state.value.stale, "a silence is no sign-in that lapsed")
+    }
+
+    // csd-case: CSD-056 credits.answer=unavailable
+    // csd-case: CSD-056 credits.answer=stopped
+    // csd-case: CSD-056 credits.answer=limited
+    @Test
+    fun everyNoHasItsOwnSentence() = runTest(testDispatcher) {
+        val sentences = mapOf(
+            answered(503, """{"detail":{"error":"billing_unavailable","message":"m"}}""") to "mobile.billing_unavailable",
+            answered(423, """{"detail":{"kind":"stopped_by_owner","message":"stopped","since":"2026-12-24T10:00:00Z"}}""") to RefusedText.STOPPED,
+            answered(429, """{"error":"rate_limit_exceeded","detail":"Too many requests"}""") to RefusedText.TOO_MANY_REQUESTS,
+        )
+        for ((answer, sentence) in sentences) {
+            val tokens = Tokens()
+            val vm = viewModel(FakeCIRISApiClientForBilling(getCreditsException = answer), tokens)
+            vm.enter(null)
+            advanceUntilIdle()
+            assertEquals(sentence, assertIs<ReadFailure.Refused>(vm.failure, "HTTP ${answer.status}").textKey)
+            assertEquals("refused", vm.state.value.account.word)
+            assertEquals(0, tokens.rejected, "HTTP ${answer.status} is no lapsed credential, so nothing is renewed for it")
+        }
+        // A 503 that names no outage is a read that failed: nothing says that the balance is unchanged.
+        val vm = viewModel(FakeCIRISApiClientForBilling(getCreditsException = answered(503, """{"detail":"Credit check failed"}""")))
+        vm.enter(null)
+        advanceUntilIdle()
+        assertIs<ReadFailure.Failed>(vm.failure)
+    }
+
+    // csd-case: CSD-056 credits.answer=expired
+    @Test
+    fun theLapsedBillingCredentialIsRenewedOnceAndThenSaidAsACreditsState() = runTest(testDispatcher) {
+        val tokens = Tokens()
+        val api = FakeCIRISApiClientForBilling(getCreditsException = lapsed)
+        val vm = viewModel(api, tokens)
+        vm.enter(null)
+        advanceUntilIdle()
+
+        assertEquals(2, api.getCreditsCallCount, "asked, renewed silently, asked once more")
+        assertEquals(1, tokens.rejected)
+        assertTrue(vm.state.value.stale, "the credits' banner and its door")
+        assertFalse(vm.state.value.sessionExpired, "never the session's (CIRISClient#171)")
+        assertEquals("mobile.billing_balance_needs_sign_in", assertIs<ReadFailure.Refused>(vm.failure).textKey)
+
+        api.getCreditsException = null
+        vm.refresh()
+        advanceUntilIdle()
+        assertFalse(vm.state.value.stale, "the balance is read, so the credential counts")
     }
 
     @Test
-    fun loadBalance_401Error_triggersRetry() = runTest {
-        // First call throws 401, second succeeds
-        val apiClient = FakeCIRISApiClientForBilling(
-            getCreditsException = Exception("HTTP 401 Unauthorized")
-        )
-        val viewModel = createViewModel(apiClient)
+    fun aSilentRenewalThatWorksIsNotSeen() = runTest(testDispatcher) {
+        val api = FakeCIRISApiClientForBilling(sent(paid = 7), getCreditsException = lapsed)
+        val vm = BillingViewModel(api, validToken = { null }, credentialRejected = { api.getCreditsException = null })
+        vm.enter(null)
+        advanceUntilIdle()
 
-        viewModel.loadBalance()
-        // Advance past the initial call
-        advanceTimeBy(100)
+        assertEquals(7, assertIs<BillingAccount.Read>(vm.state.value.account).credits.creditsRemaining)
+        assertFalse(vm.state.value.stale)
+    }
+
+    // csd-case: CSD-056 credits.answer=declined
+    @Test
+    fun aRefusedSessionIsNotTheBillingCredential() = runTest(testDispatcher) {
+        val tokens = Tokens()
+        val api = FakeCIRISApiClientForBilling(getCreditsException = endedSession)
+        val vm = viewModel(api, tokens)
+        vm.enter(null)
+        advanceUntilIdle()
+
+        assertEquals(RefusedText.SESSION_ENDED, assertIs<ReadFailure.Refused>(vm.failure).textKey)
+        assertFalse(vm.state.value.stale, "a 401 that doesn't name billing_auth_expired is the session's")
+        assertEquals(0, tokens.rejected)
+        assertEquals(1, api.getCreditsCallCount, "and nothing is asked twice for it")
+    }
+
+    // csd-case: CSD-056 credits.answer=not_here
+    @Test
+    fun aDeviceWithoutAnAssistantHasNoBalanceAndNoShop() = runTest(testDispatcher) {
+        val vm = viewModel(FakeCIRISApiClientForBilling(getCreditsException = answered(404, "")))
+        vm.enter(StoreStandIn(listOf(small)))
+        advanceUntilIdle()
+
+        assertIs<ReadFailure.NotOnThisNode>(vm.failure)
+        assertTrue(vm.state.value.noBilling)
+        assertFalse(vm.state.value.shop)
+    }
+
+    // ── A visit ─────────────────────────────────────────────────────────────
+
+    @Test
+    fun aVisitStartsWithNothingOfTheLastOne() = runTest(testDispatcher) {
+        val api = FakeCIRISApiClientForBilling(sent(paid = 50), answersAfterMs = 100)
+        val store = StoreStandIn(listOf(small))
+        val vm = viewModel(api)
+        vm.enter(store)
+        advanceUntilIdle()
+        vm.onBillingRefreshFinished(BillingCredentialRefreshOutcome.Cancelled)
+        assertNotNull(vm.state.value.renewLine)
+
+        // A second visit, and a third while the second's read is still out: the late answer is nobody's.
+        vm.enter(store)
+        assertEquals("loading", vm.state.value.account.word, "the last visit's 50 is not drawn as this visit's")
+        assertNull(vm.state.value.renewLine)
         runCurrent()
+        api.creditStatus = sent(paid = 80)
+        vm.enter(store)
+        advanceTimeBy(99)
+        assertEquals("loading", vm.state.value.account.word)
+        advanceUntilIdle()
+        assertEquals(80, assertIs<BillingAccount.Read>(vm.state.value.account).credits.creditsRemaining)
+    }
 
-        // After 401, it should trigger retry after delay
-        // Change the mock to succeed on retry
-        apiClient.getCreditsException = null
-        apiClient.creditStatus = CreditStatusData(
-            hasCredit = true,
-            creditsRemaining = 100,
-            freeUsesRemaining = 0,
-            dailyFreeUsesRemaining = 0,
-            totalUses = 10,
-            planName = "basic",
-            purchaseRequired = false
-        )
+    @Test
+    fun whatAPurchaseCameToOutlivesTheVisitAndItsReadDoesNot() = runTest(testDispatcher) {
+        val vm = viewModel(FakeCIRISApiClientForBilling())
+        vm.enter(StoreStandIn(listOf(small)))
+        advanceUntilIdle()
+        vm.handlePurchaseResult(PurchaseResultType.NotCredited())
+        vm.enter(StoreStandIn(listOf(small)))
+        advanceUntilIdle()
+        assertEquals(PurchaseResultType.NotCredited(), vm.state.value.purchase, "the payment is still taken and not credited")
+    }
 
-        // Advance past the 2000ms delay
-        advanceTimeBy(3000)
+    // ── What the store sells ────────────────────────────────────────────────
+
+    // csd-case: CSD-056 store=ok
+    @Test
+    fun thePackagesAndTheirPricesAreTheStoresOwn() = runTest(testDispatcher) {
+        val store = StoreStandIn(listOf(small))
+        val vm = viewModel(FakeCIRISApiClientForBilling())
+        assertEquals(StorePackages.Idle, vm.state.value.packages, "no package is known before the store is asked")
+        vm.enter(store)
         advanceUntilIdle()
 
-        // Should have retried and succeeded
-        assertEquals(100, viewModel.currentBalance.value)
-        assertNull(viewModel.errorMessage.value)
+        assertEquals(StorePackages.Listed(listOf(small)), vm.state.value.packages)
+        assertTrue(vm.state.value.shop)
+
+        store.rows = emptyList()
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals("empty", vm.state.value.packages.word, "Refresh asks the store too")
+    }
+
+    // csd-case: CSD-056 store=failed
+    @Test
+    fun aStoreThatDoesNotAnswerIsNotAnEmptyOne() = runTest(testDispatcher) {
+        val refusing = StoreStandIn(error = "billing unavailable")
+        val vm = viewModel(FakeCIRISApiClientForBilling())
+        vm.enter(refusing)
+        advanceUntilIdle()
+        assertEquals("error", vm.state.value.packages.word)
+
+        vm.enter(StoreStandIn(silent = true))
+        advanceTimeBy(BillingViewModel.STORE_ANSWER_MS - 1)
+        assertEquals("loading", vm.state.value.packages.word)
+        assertTrue(vm.state.value.reading, "Refresh waits for it")
+        advanceUntilIdle()
+        assertEquals("error", vm.state.value.packages.word, "a silence ends as a silence")
+        assertFalse(vm.state.value.reading)
     }
 
     @Test
-    fun loadBalance_401Error_retryAlsoFails_isABillingStateNotASessionOne() = runTest {
-        // Both calls throw 401 — the refresh produced no usable token.
-        val apiClient = FakeCIRISApiClientForBilling(
-            getCreditsException = Exception("HTTP 401 Unauthorized")
-        )
-        val viewModel = createViewModel(apiClient)
+    fun aPlatformWithoutAStoreHasNoPackages() = runTest(testDispatcher) {
+        val vm = viewModel(FakeCIRISApiClientForBilling())
+        vm.enter(null)
+        advanceUntilIdle()
+        assertEquals(StorePackages.NoStore, vm.state.value.packages)
+        assertFalse(vm.state.value.shop)
+        vm.buy("credits_100")
+        advanceUntilIdle()
+        assertFalse(vm.state.value.buying)
+    }
 
-        viewModel.loadBalance()
-        advanceTimeBy(5000) // Past both attempt + retry delay
+    // ── Buy ─────────────────────────────────────────────────────────────────
+
+    @Test
+    fun buyOpensTheStoreOnceAndWaitsForItsAnswer() = runTest(testDispatcher) {
+        val store = StoreStandIn(listOf(small))
+        val vm = viewModel(FakeCIRISApiClientForBilling())
+        vm.enter(store)
         advanceUntilIdle()
 
-        // THIS USED TO ASSERT THE BUG, TWICE. First the raw exception text was
-        // the screen's error and it rendered an empty balance with a
-        // Buy button (CIRISClient#59). Then the fix said "Your session is no
-        // longer valid" — but the agent's 401 here is `billing_auth_expired`
-        // (routes/billing.py): the GOOGLE token the agent sends to the hosted
-        // proxy is stale, not the person's session with their own agent, and
-        // the banner's button signed them out of an agent that was answering
-        // them (CIRISClient#171). So the contract is the BILLING state, with
-        // the sentence that names what expired and what renews it.
-        assertTrue(viewModel.billingCredentialStale.value, "exhausted auth retry means the billing credential is stale")
-        assertFalse(viewModel.sessionExpired.value, "the session is not in question")
-        assertNotNull(viewModel.errorMessage.value)
-        assertEquals(
-            ai.ciris.mobile.shared.localization.LocalizationHelper.getString(
-                "mobile.billing_credential_stale", mapOf("provider" to "Google"),
-            ),
-            viewModel.errorMessage.value,
-            "the error names the billing credential, not the session",
-        )
-        assertNotEquals(
-            ai.ciris.mobile.shared.localization.LocalizationHelper.getString("auth.session_expired"),
-            viewModel.errorMessage.value,
-            "a billing 401 must never read as a session failure",
-        )
-    }
-
-    @Test
-    fun sessionExpired_isTheSessionState_andLeavesCreditsAlone() = runTest {
-        val viewModel = createViewModel()
-
-        viewModel.onSessionExpired()
-
-        assertTrue(viewModel.sessionExpired.value)
-        assertFalse(viewModel.billingCredentialStale.value)
-        assertEquals(
-            ai.ciris.mobile.shared.localization.LocalizationHelper.getString("auth.session_expired"),
-            viewModel.errorMessage.value,
-        )
-    }
-
-    @Test
-    fun aRefreshedCredential_clearsTheBillingState_andReloads() = runTest {
-        val apiClient = FakeCIRISApiClientForBilling(
-            getCreditsException = Exception("HTTP 401 Unauthorized")
-        )
-        val viewModel = createViewModel(apiClient)
-        viewModel.loadBalance()
-        advanceTimeBy(5000)
+        vm.buy("credits_100")
+        vm.buy("credits_100")
         advanceUntilIdle()
-        assertTrue(viewModel.billingCredentialStale.value)
+        assertEquals(listOf<Pair<String, String?>>("credits_100" to "tok"), store.opened, "one purchase at a time")
+        assertTrue(vm.state.value.buying, "Buy is off until this one is answered")
 
-        // The hand-off landed and .env was rewritten; the agent now answers.
-        apiClient.getCreditsException = null
-        apiClient.creditStatus = CreditStatusData(
-            hasCredit = true, creditsRemaining = 398, freeUsesRemaining = 0,
-            dailyFreeUsesRemaining = 0, totalUses = 10, planName = "basic", purchaseRequired = false,
-        )
-        viewModel.onBillingRefreshStarted()
-        assertTrue(viewModel.billingRefreshInProgress.value)
-        viewModel.onBillingRefreshFinished(ai.ciris.mobile.shared.auth.BillingCredentialRefreshOutcome.Refreshed)
+        vm.handlePurchaseResult(PurchaseResultType.Cancelled)
+        assertFalse(vm.state.value.buying)
+        assertNull(vm.state.value.purchase, "closing the store's sheet leaves no line")
+    }
+
+    @Test
+    fun withoutAValidSignInTheStoreIsNeverOpened() = runTest(testDispatcher) {
+        val store = StoreStandIn(listOf(small))
+        val tokens = Tokens(valid = null)
+        val vm = viewModel(FakeCIRISApiClientForBilling(), tokens)
+        vm.enter(store)
+        advanceUntilIdle()
+        vm.buy("credits_100")
         advanceUntilIdle()
 
-        assertFalse(viewModel.billingRefreshInProgress.value)
-        assertFalse(viewModel.billingCredentialStale.value, "the stale state is retired")
-        assertNull(viewModel.errorMessage.value)
-        assertEquals(398, viewModel.currentBalance.value, "the balance is re-read after the refresh")
+        assertTrue(store.opened.isEmpty())
+        assertEquals("mobile.billing_purchase_sign_in_first", vm.state.value.purchase?.lineKey())
+        assertEquals(1, tokens.rejected, "the credits' door, asked for once")
+        assertFalse(vm.state.value.buying)
     }
 
     @Test
-    fun aRefreshThatCannotComplete_saysWhichWay_andStaysStale() = runTest {
-        val viewModel = createViewModel()
-        viewModel.onBillingCredentialStale()
-        val L = ai.ciris.mobile.shared.localization.LocalizationHelper
-
-        viewModel.onBillingRefreshFinished(ai.ciris.mobile.shared.auth.BillingCredentialRefreshOutcome.NodeTooOld)
-        assertEquals(L.getString("mobile.billing_refresh_node_too_old"), viewModel.errorMessage.value)
-        assertTrue(viewModel.billingCredentialStale.value)
-
-        viewModel.onBillingRefreshFinished(ai.ciris.mobile.shared.auth.BillingCredentialRefreshOutcome.Refused("auth.oauth.flow_expired"))
-        assertEquals(L.getString("auth.oauth.flow_expired"), viewModel.errorMessage.value, "the node's reason, by id")
-
-        viewModel.onBillingRefreshFinished(ai.ciris.mobile.shared.auth.BillingCredentialRefreshOutcome.TimedOut(180))
-        assertEquals(L.getString("auth.browser_signin.timed_out"), viewModel.errorMessage.value)
-
-        viewModel.onBillingRefreshFinished(ai.ciris.mobile.shared.auth.BillingCredentialRefreshOutcome.Cancelled)
-        assertNull(viewModel.errorMessage.value, "a person who closed the picker needs no lecture")
-        assertTrue(viewModel.billingCredentialStale.value, "but credits are still paused")
-    }
-
-    @Test
-    fun loadBalance_503_isAnOutageNotAnExpiredSignIn() = runTest {
-        // The agent's 503 is `billing_unavailable`: the credit service was
-        // unreachable, the balance is unchanged. It used to be classed as an
-        // auth error and, after the retry, shown as "session expired".
-        val apiClient = FakeCIRISApiClientForBilling(
-            getCreditsException = Exception("HTTP 503 Service Unavailable: billing_unavailable")
-        )
-        val viewModel = createViewModel(apiClient)
-
-        viewModel.loadBalance()
-        advanceTimeBy(5000)
+    fun aStoreThatCannotOpenTookNothing() = runTest(testDispatcher) {
+        val store = object : PurchaseLauncher {
+            override fun launchPurchase(productId: String) = throw IllegalStateException("no billing service")
+            override fun loadProducts(onResult: (List<ProductInfo>) -> Unit) = onResult(listOf(small))
+            override fun setOnPurchaseResult(callback: PurchaseResultCallback) = Unit
+        }
+        val vm = viewModel(FakeCIRISApiClientForBilling())
+        vm.enter(store)
         advanceUntilIdle()
-
-        assertFalse(viewModel.billingCredentialStale.value, "a 503 must not be read as a stale credential")
-        assertFalse(viewModel.sessionExpired.value)
-        assertNotNull(viewModel.errorMessage.value)
-        assertTrue(viewModel.errorMessage.value!!.contains("503"))
-    }
-
-    // --- Purchase flow tests ---
-
-    @Test
-    fun onProductSelected_byokMode_showsError() = runTest {
-        val apiClient = FakeCIRISApiClientForBilling(
-            creditStatus = CreditStatusData(
-                hasCredit = true, creditsRemaining = 0, freeUsesRemaining = 0,
-                dailyFreeUsesRemaining = 0, totalUses = 0,
-                planName = "unlimited", purchaseRequired = false
-            )
-        )
-        val viewModel = createViewModel(apiClient)
-        viewModel.loadBalance()
+        vm.buy("credits_100")
         advanceUntilIdle()
-
-        var callbackInvoked = false
-        val product = CreditProduct("test", 100, "$9.99", "Test product")
-        viewModel.onProductSelected(product) { callbackInvoked = true }
-
-        assertFalse(callbackInvoked)
-        assertNotNull(viewModel.errorMessage.value)
-        assertTrue(viewModel.errorMessage.value!!.contains("BYOK", ignoreCase = true))
+        assertEquals(PurchaseResultType.NotTaken, vm.state.value.purchase)
+        assertFalse(vm.state.value.buying)
     }
 
+    // ── What a purchase came to ─────────────────────────────────────────────
+
+    // csd-case: CSD-056 purchase=done
+    // csd-case: CSD-056 purchase=refused
+    // csd-case: CSD-056 purchase=failed
+    // csd-case: CSD-056 purchase_result=declined
+    // csd-case: CSD-056 purchase_result=unknown
     @Test
-    fun onProductSelected_alreadyPurchasing_ignores() = runTest {
-        val viewModel = createViewModel()
-        val product = CreditProduct("test", 100, "$9.99", "Test product")
-
-        // Simulate purchase in progress
-        viewModel.onPurchaseStarted("test")
-
-        var callbackCount = 0
-        viewModel.onProductSelected(product) { callbackCount++ }
-
-        assertEquals(0, callbackCount)
-    }
-
-    @Test
-    fun onProductSelected_normal_callsOnPurchaseReady() = runTest {
-        val viewModel = createViewModel()
-        val product = CreditProduct("test", 100, "$9.99", "Test product")
-
-        var readyProduct: CreditProduct? = null
-        viewModel.onProductSelected(product) { readyProduct = it }
-
-        assertNotNull(readyProduct)
-        assertEquals("test", readyProduct!!.productId)
-    }
-
-    // --- handlePurchaseResult tests ---
-
-    @Test
-    fun handlePurchaseResult_success_updatesBalance() = runTest {
-        // Set fake to return 200 credits so background refresh matches
-        val apiClient = FakeCIRISApiClientForBilling(
-            creditStatus = CreditStatusData(
-                hasCredit = true, creditsRemaining = 200, freeUsesRemaining = 0,
-                dailyFreeUsesRemaining = 0, totalUses = 10,
-                planName = "basic", purchaseRequired = false
-            )
+    fun everyOutcomeSaysWhetherThePersonWasCharged() = runTest(testDispatcher) {
+        // result -> its line, and whether the balance is asked again
+        val outcomes = mapOf(
+            PurchaseResultType.Success(100, 150) to (null to true),
+            PurchaseResultType.Cancelled to (null to false),
+            PurchaseResultType.NotTaken to ("mobile.billing_purchase_not_taken" to false),
+            PurchaseResultType.SignInFirst to ("mobile.billing_purchase_sign_in_first" to false),
+            PurchaseResultType.StoreSilent to ("mobile.billing_purchase_store_silent" to true),
+            PurchaseResultType.Pending to ("mobile.billing_purchase_pending" to true),
+            PurchaseResultType.NotCredited() to ("mobile.billing_purchase_not_credited" to false),
+            PurchaseResultType.CreditUnknown to ("mobile.billing_purchase_credit_unknown" to true),
         )
-        val viewModel = createViewModel(apiClient)
-        viewModel.onPurchaseStarted("test")
+        for ((result, expected) in outcomes) {
+            val api = FakeCIRISApiClientForBilling(sent(paid = 50))
+            val vm = viewModel(api)
+            vm.enter(StoreStandIn(listOf(small)))
+            advanceUntilIdle()
+            vm.buy("credits_100")
+            advanceUntilIdle()
+            val before = api.getCreditsCallCount
+            vm.handlePurchaseResult(result)
+            advanceUntilIdle()
+            assertEquals(expected, vm.state.value.purchase?.lineKey() to (api.getCreditsCallCount > before), "$result")
+            assertFalse(vm.state.value.buying, "$result: Buy is on again")
+            assertEquals(50, assertIs<BillingAccount.Read>(vm.state.value.account).credits.creditsRemaining, "$result: the balance is the AI assistant's, not the redeem's")
+        }
+    }
 
-        viewModel.handlePurchaseResult(
-            PurchaseResultType.Success(creditsAdded = 100, newBalance = 200)
-        )
+    @Test
+    fun aRedeemRefusedForTheCredentialOpensTheCreditsDoor() = runTest(testDispatcher) {
+        val tokens = Tokens()
+        val vm = viewModel(FakeCIRISApiClientForBilling(), tokens)
+        vm.enter(StoreStandIn(listOf(small)))
         advanceUntilIdle()
-
-        assertEquals(200, viewModel.currentBalance.value)
-        assertFalse(viewModel.isPurchasing.value)
-        assertNotNull(viewModel.successMessage.value)
-        assertTrue(viewModel.successMessage.value!!.contains("100"))
+        vm.handlePurchaseResult(PurchaseResultType.NotCredited())
+        assertEquals(0, tokens.rejected)
+        vm.handlePurchaseResult(PurchaseResultType.NotCredited(credentialLapsed = true))
+        assertEquals(1, tokens.rejected)
+        assertEquals("mobile.billing_purchase_not_credited", vm.state.value.purchase?.lineKey())
     }
 
     @Test
-    fun handlePurchaseResult_cancelled_clearsState() = runTest {
-        val viewModel = createViewModel()
-        viewModel.onPurchaseStarted("test")
-
-        viewModel.handlePurchaseResult(PurchaseResultType.Cancelled)
-
-        assertFalse(viewModel.isPurchasing.value)
-        assertNull(viewModel.errorMessage.value)
+    fun aPaymentCreditedLaterTakesItsLineAway() = runTest(testDispatcher) {
+        val vm = viewModel(FakeCIRISApiClientForBilling())
+        vm.handlePurchaseResult(PurchaseResultType.NotCredited())
+        vm.handlePurchaseResult(PurchaseResultType.Cancelled)
+        assertEquals(PurchaseResultType.NotCredited(), vm.state.value.purchase, "a closed sheet says nothing about the earlier payment")
+        vm.handlePurchaseResult(PurchaseResultType.Success(100, 100))
+        assertNull(vm.state.value.purchase)
     }
 
+    /** The redeem's answer, as Android asks it. Only a success adds credits, and only an answer is a no. */
     @Test
-    fun handlePurchaseResult_authExpired_showsRetryMessage() = runTest {
-        val viewModel = createViewModel()
-        viewModel.onPurchaseStarted("test")
-
-        viewModel.handlePurchaseResult(
-            PurchaseResultType.Error("auth_expired", PurchaseError.TokenExpired())
-        )
-
-        assertFalse(viewModel.isPurchasing.value)
-        assertNotNull(viewModel.errorMessage.value)
-        assertTrue(viewModel.errorMessage.value!!.contains("expired", ignoreCase = true))
+    fun aRedeemIsANoOnlyWhenItWasAnswered() = runTest(testDispatcher) {
+        assertEquals(PurchaseResultType.Success(100, 150), redeemed { GooglePlayVerifyData(true, 100, 150, false, null) })
+        assertEquals(PurchaseResultType.NotCredited(), redeemed { GooglePlayVerifyData(false, 0, 0, false, "Billing service unavailable") })
+        assertEquals(PurchaseResultType.NotCredited(), redeemed { throw endedSession }, "the session's 401 is a no, and no billing credential")
+        assertEquals(PurchaseResultType.NotCredited(credentialLapsed = true), redeemed { throw lapsed })
+        assertEquals(PurchaseResultType.CreditUnknown, redeemed { throw answered(502, "upstream: timed out") })
+        assertEquals(PurchaseResultType.CreditUnknown, redeemed { throw RuntimeException("timeout") })
+        assertFailsWith<CancellationException> { redeemed { throw CancellationException("left") } }
+        assertEquals(PurchaseResultType.CreditUnknown, notRedeemed(0))
+        assertEquals(PurchaseResultType.CreditUnknown, notRedeemed(500))
+        assertEquals(PurchaseResultType.NotCredited(true), notRedeemed(401, credentialLapsed = true))
     }
 
+    /** What the store took and nobody credited is redeemed again as soon as somebody is signed in (iPhone, CIRISClient#629). */
     @Test
-    fun handlePurchaseResult_authRequired_showsSignInMessage() = runTest {
-        val viewModel = createViewModel()
-        viewModel.onPurchaseStarted("test")
-
-        viewModel.handlePurchaseResult(
-            PurchaseResultType.Error("No auth", PurchaseError.AuthRequired())
-        )
-
-        assertFalse(viewModel.isPurchasing.value)
-        assertNotNull(viewModel.errorMessage.value)
-        assertTrue(viewModel.errorMessage.value!!.contains("sign in", ignoreCase = true))
-    }
-
-    @Test
-    fun handlePurchaseResult_serverError_showsServerMessage() = runTest {
-        val viewModel = createViewModel()
-        viewModel.onPurchaseStarted("test")
-
-        viewModel.handlePurchaseResult(
-            PurchaseResultType.Error("Server error: 500", PurchaseError.ServerError(500, "Internal error"))
-        )
-
-        assertFalse(viewModel.isPurchasing.value)
-        assertNotNull(viewModel.errorMessage.value)
-        assertTrue(viewModel.errorMessage.value!!.contains("500"))
-    }
-
-    @Test
-    fun handlePurchaseResult_networkError_showsNetworkMessage() = runTest {
-        val viewModel = createViewModel()
-        viewModel.onPurchaseStarted("test")
-
-        viewModel.handlePurchaseResult(
-            PurchaseResultType.Error("timed out", PurchaseError.NetworkError("Connection timed out"))
-        )
-
-        assertFalse(viewModel.isPurchasing.value)
-        assertNotNull(viewModel.errorMessage.value)
-        assertTrue(viewModel.errorMessage.value!!.contains("network", ignoreCase = true) ||
-            viewModel.errorMessage.value!!.contains("connection", ignoreCase = true))
-    }
-
-    @Test
-    fun handlePurchaseResult_storeError_showsStoreMessage() = runTest {
-        val viewModel = createViewModel()
-        viewModel.onPurchaseStarted("test")
-
-        viewModel.handlePurchaseResult(
-            PurchaseResultType.Error("Product not found", PurchaseError.StoreError("Product not found"))
-        )
-
-        assertFalse(viewModel.isPurchasing.value)
-        assertNotNull(viewModel.errorMessage.value)
-        assertTrue(viewModel.errorMessage.value!!.contains("Product not found"))
-    }
-
-    @Test
-    fun handlePurchaseResult_untypedError_fallsBackToGeneric() = runTest {
-        val viewModel = createViewModel()
-        viewModel.onPurchaseStarted("test")
-
-        viewModel.handlePurchaseResult(
-            PurchaseResultType.Error("Something went wrong", errorType = null)
-        )
-
-        assertFalse(viewModel.isPurchasing.value)
-        assertNotNull(viewModel.errorMessage.value)
-        assertTrue(viewModel.errorMessage.value!!.contains("Something went wrong"))
-    }
-
-    // --- Formatting tests ---
-
-    @Test
-    fun getFormattedBalance_byok_showsUnlimited() = runTest {
-        val apiClient = FakeCIRISApiClientForBilling(
-            creditStatus = CreditStatusData(
-                hasCredit = true, creditsRemaining = 0, freeUsesRemaining = 0,
-                dailyFreeUsesRemaining = 0, totalUses = 0,
-                planName = "unlimited", purchaseRequired = false
-            )
-        )
-        val viewModel = createViewModel(apiClient)
-        viewModel.loadBalance()
+    fun aValidSignInRedeemsWhatWasPaidAndASessionTokenNeverDoes() = runTest(testDispatcher) {
+        val store = StoreStandIn()
+        val held = MutableStateFlow<String?>(null)
+        val job = launch { redeemWhenSignedIn(held, { it != null && it.startsWith("eyJ") }, store) }
         advanceUntilIdle()
-
-        val formatted = viewModel.getFormattedBalance()
-        assertTrue(formatted.contains("Unlimited", ignoreCase = true))
-    }
-
-    @Test
-    fun getFormattedBalance_negative_showsSignIn() = runTest {
-        val viewModel = createViewModel()
-        // Default balance is -1 (not loaded)
-
-        val formatted = viewModel.getFormattedBalance()
-        assertTrue(formatted.contains("Sign in", ignoreCase = true))
-    }
-
-    @Test
-    fun getFormattedBalance_positive_showsCredits() = runTest {
-        val apiClient = FakeCIRISApiClientForBilling(
-            creditStatus = CreditStatusData(
-                hasCredit = true, creditsRemaining = 42, freeUsesRemaining = 0,
-                dailyFreeUsesRemaining = 0, totalUses = 10,
-                planName = "basic", purchaseRequired = false
-            )
-        )
-        val viewModel = createViewModel(apiClient)
-        viewModel.loadBalance()
+        assertTrue(store.redeemedWith.isEmpty())
+        held.value = "ciris_observer_session"
         advanceUntilIdle()
-
-        val formatted = viewModel.getFormattedBalance()
-        assertTrue(formatted.contains("42"))
-        assertTrue(formatted.contains("credits", ignoreCase = true))
-    }
-
-    // --- Clear tests ---
-
-    @Test
-    fun clearError_removesErrorMessage() = runTest {
-        val viewModel = createViewModel()
-        viewModel.onPurchaseError("test error")
-        assertNotNull(viewModel.errorMessage.value)
-
-        viewModel.clearError()
-        assertNull(viewModel.errorMessage.value)
-    }
-
-    @Test
-    fun clearSuccess_removesSuccessMessage() = runTest {
-        val viewModel = createViewModel()
-        viewModel.handlePurchaseResult(
-            PurchaseResultType.Success(creditsAdded = 10, newBalance = 20)
-        )
+        assertTrue(store.redeemedWith.isEmpty(), "a session is no provider token")
+        held.value = "eyJ.fresh.1"
         advanceUntilIdle()
-        assertNotNull(viewModel.successMessage.value)
-
-        viewModel.clearSuccess()
-        assertNull(viewModel.successMessage.value)
+        held.value = "eyJ.fresh.1"
+        advanceUntilIdle()
+        assertEquals(listOf("eyJ.fresh.1"), store.redeemedWith, "once per token")
+        held.value = "eyJ.fresh.2"
+        advanceUntilIdle()
+        assertEquals(listOf("eyJ.fresh.1", "eyJ.fresh.2"), store.redeemedWith)
+        job.cancel()
     }
 
-    // --- Credit breakdown test ---
+    // ── The two credentials ─────────────────────────────────────────────────
 
     @Test
-    fun getCreditBreakdown_returnsCorrectValues() = runTest {
-        val apiClient = FakeCIRISApiClientForBilling(
-            creditStatus = CreditStatusData(
-                hasCredit = true, creditsRemaining = 50, freeUsesRemaining = 10,
-                dailyFreeUsesRemaining = 5, totalUses = 200,
-                planName = "premium", purchaseRequired = false
-            )
-        )
-        val viewModel = createViewModel(apiClient)
-        viewModel.loadBalance()
-        advanceUntilIdle()
+    fun theSessionsDoorAndTheCreditsDoorAreToldApart() = runTest(testDispatcher) {
+        val vm = viewModel(FakeCIRISApiClientForBilling())
+        vm.onSessionExpired()
+        assertTrue(vm.state.value.sessionExpired)
+        assertFalse(vm.state.value.stale)
+        vm.onSessionRestored()
+        vm.onBillingCredentialStale()
+        assertFalse(vm.state.value.sessionExpired)
+        assertTrue(vm.state.value.stale)
+        vm.onBillingCredentialRefreshed()
+        assertFalse(vm.state.value.stale)
+    }
 
-        val breakdown = viewModel.getCreditBreakdown()
-        assertEquals(50, breakdown.paidCredits)
-        assertEquals(10, breakdown.freeUses)
-        assertEquals(5, breakdown.dailyFreeUses)
-        assertEquals(200, breakdown.totalUses)
-        assertEquals("premium", breakdown.planName)
-        assertEquals(65, breakdown.total)
+    // csd-case: CSD-056 renew=done
+    @Test
+    fun aRenewedCredentialReadsTheBalanceAgain() = runTest(testDispatcher) {
+        val api = FakeCIRISApiClientForBilling(sent(paid = 12))
+        val vm = viewModel(api)
+        vm.onBillingCredentialStale()
+        vm.onBillingRefreshStarted()
+        assertTrue(vm.state.value.renewing)
+        vm.onBillingRefreshFinished(BillingCredentialRefreshOutcome.Refreshed)
+        advanceUntilIdle()
+        assertFalse(vm.state.value.renewing || vm.state.value.stale)
+        assertNull(vm.state.value.renewLine)
+        assertEquals(12, assertIs<BillingAccount.Read>(vm.state.value.account).credits.creditsRemaining)
+    }
+
+    // csd-case: CSD-056 renew=refused
+    // csd-case: CSD-056 renew=failed
+    // csd-case: CSD-056 renew_result=refused
+    // csd-case: CSD-056 renew_result=unknown
+    @Test
+    fun aRenewalThatDidNotRenewSaysWhichWayAndStaysStale() = runTest(testDispatcher) {
+        val lines = mapOf(
+            BillingCredentialRefreshOutcome.Cancelled to "mobile.billing_refresh_cancelled",
+            BillingCredentialRefreshOutcome.TimedOut(180) to "mobile.billing_refresh_not_done",
+            BillingCredentialRefreshOutcome.Failed("12500: raw SDK text") to "mobile.billing_refresh_not_done",
+            BillingCredentialRefreshOutcome.WriteFailed("EACCES /data/.env") to "mobile.billing_refresh_not_saved",
+            BillingCredentialRefreshOutcome.NodeTooOld to "mobile.billing_refresh_node_too_old",
+            BillingCredentialRefreshOutcome.Refused("no.such.id") to "mobile.billing_refresh_not_done",
+        )
+        for ((outcome, line) in lines) {
+            val api = FakeCIRISApiClientForBilling()
+            val vm = viewModel(api)
+            vm.onBillingCredentialStale()
+            vm.onBillingRefreshStarted()
+            vm.onBillingRefreshFinished(outcome)
+            advanceUntilIdle()
+            assertEquals(line, vm.state.value.renewLine, "$outcome")
+            assertTrue(vm.state.value.stale && !vm.state.value.renewing, "$outcome")
+            assertEquals(0, api.getCreditsCallCount, "$outcome: nothing changed, so nothing is asked")
+        }
+        assertEquals("auth.known", BillingCredentialRefreshOutcome.Refused("auth.known").lineKey { it == "auth.known" }, "the device's own reason, where the bundle has words for it")
     }
 }
 
@@ -536,7 +506,9 @@ class FakeCIRISApiClientForBilling(
         planName = "Test Plan",
         purchaseRequired = false
     ),
-    var getCreditsException: Exception? = null
+    var getCreditsException: Exception? = null,
+    /** How long the answer takes, on the test's clock. */
+    var answersAfterMs: Long = 0,
 ) : CIRISApiClientProtocol {
 
     var getCreditsCallCount = 0
@@ -544,8 +516,12 @@ class FakeCIRISApiClientForBilling(
 
     override suspend fun getCredits(): CreditStatusData {
         getCreditsCallCount++
-        getCreditsException?.let { throw it }
-        return creditStatus
+        // What was true when it was asked, so that an answer that comes late is an old one.
+        val refused = getCreditsException
+        val sent = creditStatus
+        if (answersAfterMs > 0) delay(answersAfterMs)
+        refused?.let { throw it }
+        return sent
     }
 
     // Stub implementations — not used by BillingViewModel
@@ -601,21 +577,15 @@ class FakeCIRISApiClientForBilling(
                 hitRatePct = 0.0, startupPopulated = false,
             ),
         )
-    override suspend fun queryEnvironmentItems(): List<EnvironmentGraphNodeData> = emptyList()
+    override suspend fun queryEnvironmentItems() = EnvironmentItems(emptyList())
     override suspend fun createEnvironmentItem(
         name: String,
         category: String,
-        quantity: Int,
-        condition: String,
+        quantity: Int?,
+        condition: String?,
         notes: String?,
-    ): EnvironmentGraphNodeData = EnvironmentGraphNodeData(
-        id = "stub",
-        type = "environment",
-        attributes = emptyMap(),
-        createdAt = null,
-        communityShared = false,
-    )
-    override suspend fun deleteEnvironmentItem(nodeId: String): Boolean = true
+    ) = Unit
+    override suspend fun deleteEnvironmentItem(nodeId: String) = Unit
     override suspend fun getCountries(): CountriesResponse =
         CountriesResponse(countries = emptyList(), count = 0)
     override suspend fun searchLocations(

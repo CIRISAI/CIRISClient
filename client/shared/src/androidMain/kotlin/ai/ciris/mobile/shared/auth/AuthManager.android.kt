@@ -133,7 +133,7 @@ actual class AuthManager {
     ): Result<AuthResponse> = withContext(Dispatchers.IO) {
         try {
             _authState.value = AuthState.Loading
-            Log.i(TAG, "Authenticating user: $username")
+            Log.i(TAG, "Signing in with a name and a password")
 
             val url = URL("$serverUrl/v1/auth/login")
             val conn = url.openConnection() as HttpURLConnection

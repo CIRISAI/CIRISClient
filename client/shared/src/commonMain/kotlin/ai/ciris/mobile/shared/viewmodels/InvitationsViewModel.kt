@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.viewmodels
 import ai.ciris.mobile.shared.api.MembershipInvitesApi
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.federation.InboxInvite
+import ai.ciris.mobile.shared.models.federation.InviteAnswer
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.InviteSupport
 import ai.ciris.mobile.shared.ui.screens.isInviteRouteMissing
@@ -57,15 +58,16 @@ sealed interface GroupInvitesRead {
  */
 const val INVITES_NOT_ON_THIS_NODE = "mobile.invites_node_adds_directly"
 
-/** An answer waiting on its three-fact confirm. */
+/** An answer waiting on its three-fact confirm: accepting here, either answer to a contact request nobody proved (CSD-005). */
 data class InviteAnswerAsk(val invite: InboxInvite, val accept: Boolean)
 
 /**
  * What just happened, said once. [awaiting] is set on an accept: the group
  * still seats them, so the hub says "accepted, waiting for the group" and never
- * "joined" (CSD-106 §6, "Accepted is not joined").
+ * "joined" (CSD-106 §6, "Accepted is not joined"). [toldNobody]: a decline that
+ * stayed on this device.
  */
-data class InviteAnswered(val accepted: Boolean, val invite: InboxInvite, val awaiting: String?)
+data class InviteAnswered(val accepted: Boolean, val invite: InboxInvite, val awaiting: String?, val toldNobody: Boolean = false)
 
 /**
  * **The invitee's inbox** (CSD-106) — every invitation into a household or a
@@ -114,10 +116,17 @@ class InvitationsViewModel(private val api: MembershipInvitesApi) : ViewModel() 
         viewModelScope.launch { reload(epoch) }
     }
 
+    /** The latest time the inbox was asked for: an answer to an earlier one is dropped. */
+    private var inboxRequest = 0
+
+    /** Read the inbox. What was read before goes at once: a row just answered never offers itself again while the node is asked. */
     private suspend fun reload(epoch: Long) {
-        if (_inbox.value !is InboxRead.Loaded) _inbox.value = InboxRead.Loading
+        val request = ++inboxRequest
+        _inbox.value = InboxRead.Loading
         val next = try {
             InboxRead.Loaded(api.myInvites().invites)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             PlatformLogger.w(TAG, "[load] ${(e as? NodeRefusal)?.reasonId ?: e.message}")
             when {
@@ -126,7 +135,7 @@ class InvitationsViewModel(private val api: MembershipInvitesApi) : ViewModel() 
                 else -> InboxRead.Failed(null, null)
             }
         }
-        if (epoch != sessionEpoch) return
+        if (epoch != sessionEpoch || request != inboxRequest) return
         _inbox.value = next
         when (next) {
             is InboxRead.Loaded -> _support.value = InviteSupport.INVITES
@@ -135,21 +144,28 @@ class InvitationsViewModel(private val api: MembershipInvitesApi) : ViewModel() 
         }
     }
 
-    /** Ask to accept or decline; the confirm names who, into what, and what it means. */
-    fun request(invite: InboxInvite, accept: Boolean) {
+    /** Ask to accept; the confirm names who, into what, and what it means. */
+    fun askToAccept(invite: InboxInvite) {
         _refusal.value = null
         _answered.value = null
-        _confirming.value = InviteAnswerAsk(invite, accept)
+        _confirming.value = InviteAnswerAsk(invite, accept = true)
     }
+
+    /** Decline at the press: a way out takes one step (CC 4.5.13), and what it means stands beside the button. */
+    fun decline(invite: InboxInvite) = answer(InviteAnswerAsk(invite, accept = false))
 
     fun cancelConfirm() {
         _confirming.value = null
     }
 
-    /** Send the answer waiting on the confirm. Nothing is sent without one. */
+    /** Send the acceptance waiting on the confirm. Nothing is sent without one. */
     fun confirm() {
         val ask = _confirming.value ?: return
         _confirming.value = null
+        answer(ask)
+    }
+
+    private fun answer(ask: InviteAnswerAsk) {
         if (_busy.value) return
         _busy.value = true
         _refusal.value = null
@@ -159,7 +175,7 @@ class InvitationsViewModel(private val api: MembershipInvitesApi) : ViewModel() 
             try {
                 val answer = if (ask.accept) api.accept(ask.invite.proposalId) else api.decline(ask.invite.proposalId)
                 if (epoch != sessionEpoch) return@launch
-                _answered.value = InviteAnswered(ask.accept, ask.invite, answer.awaiting)
+                _answered.value = InviteAnswered(ask.accept, ask.invite, answer.awaiting, toldNobody = answer.state == InviteAnswer.DECLINED_HERE)
                 reload(epoch)
             } catch (e: NodeRefusal) {
                 if (epoch != sessionEpoch) return@launch
@@ -183,6 +199,7 @@ class InvitationsViewModel(private val api: MembershipInvitesApi) : ViewModel() 
         }
     }
 
+    /** What the last answer came to is said for one visit: the page that drew it calls this as it is left. */
     fun clearMessages() {
         _refusal.value = null
         _answered.value = null

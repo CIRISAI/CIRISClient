@@ -1,16 +1,13 @@
 {
- "state": "call",
+ "state": "take",
  "tests": [
-  "*.calls.*",
-  "*CallViewModelTest*",
-  "*CallRoutesWireTest*",
-  "*CallStage*",
-  "*CallPage*",
-  "*OverPicture*",
-  "*ChatCallOffered*",
-  "*IncomingCall*",
-  "*PretendCall*",
-  "*CallChatPlace*",
-  "*StageRoom*"
+  "DirectConnectTest",
+  "InteractOwnProxyTest",
+  "InteractSendOutcomeTest",
+  "NameBeforeLineTest",
+  "EnvironmentInfoDrawnTest",
+  "FlatPictureTest",
+  "ForceSimulationTest",
+  "FilesPageTest"
  ]
 }

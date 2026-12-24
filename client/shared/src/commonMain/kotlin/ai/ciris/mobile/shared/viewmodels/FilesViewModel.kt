@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.DriveApi
 import ai.ciris.mobile.shared.api.NodeRefusal
+import ai.ciris.mobile.shared.models.chat.WithdrawEffect
 import ai.ciris.mobile.shared.models.drive.DigestCheck
 import ai.ciris.mobile.shared.models.drive.DriveEntry
 import ai.ciris.mobile.shared.models.drive.FileWrite
@@ -14,10 +15,13 @@ import ai.ciris.mobile.shared.platform.PickedFile
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -66,13 +70,41 @@ sealed interface FileHoldersState {
     data class Failed(val attestationId: String) : FileHoldersState
 }
 
+/**
+ * What a withdraw does with the file's contents, as the device says it (`withdraw_effect.file`, CSD-007 section 2.1): the
+ * sheet says [beforeKey] before the press, and the line after the act says [afterKey].
+ */
+enum class ContentsAfterWithdraw(val beforeKey: String, val afterKey: String) {
+    /** Every device but the signer's removes them. The signer's keeps its copy and shows it to no one. */
+    REMOVED_EXCEPT_SIGNER("mobile.files_withdraw_contents_removed", "mobile.files_act_withdrawn_bytes_removed"),
+
+    /** This device's own copy is deleted, unless another file here has the same contents. */
+    CUT_HERE("mobile.files_withdraw_contents_cut_here", "mobile.files_act_withdrawn"),
+
+    /** The device didn't say, or said a word this app doesn't know: nothing is claimed of the contents. */
+    NOT_KNOWN("mobile.files_withdraw_contents_unknown", "mobile.files_act_withdrawn_unknown");
+
+    companion object {
+        /** An answer without the member is read as `bytes_cut_at_author` (CSD-091 section 2.3.1). */
+        fun of(effect: WithdrawEffect?): ContentsAfterWithdraw = when {
+            effect == null || effect.file == WithdrawEffect.BYTES_CUT -> CUT_HERE
+            effect.file == WithdrawEffect.BYTES_REMOVED -> REMOVED_EXCEPT_SIGNER
+            else -> NOT_KNOWN
+        }
+    }
+}
+
+/** The open withdraw sheet. [contents] is null while the read that says it is out: until then nothing can be withdrawn. */
+data class WithdrawAsk(val entry: DriveEntry, val contents: ContentsAfterWithdraw? = null)
+
 /** An act on one file (the author's withdraw, the room's moderation acts), and how it ended. */
 sealed interface FileActState {
     // No RENAME or MOVE: every node answers 501 `files.revision_awaits_persist` to both (CSD-007 §3.2).
     enum class Kind { WITHDRAW, REVEAL, FLAG, CLEAR_FLAG, APPEAL, RULE }
     data object Idle : FileActState
     data class Working(val entry: DriveEntry, val kind: Kind) : FileActState
-    data class Done(val entry: DriveEntry, val kind: Kind) : FileActState
+    /** [contents]: what the withdraw did with the file's contents, as its sheet said. Null for every other act. */
+    data class Done(val entry: DriveEntry, val kind: Kind, val contents: ContentsAfterWithdraw? = null) : FileActState
 
     /** No answer, or a 5xx: whether it happened is NOT known. The list is read again. Never drawn as a refusal. */
     data class Unknown(val entry: DriveEntry, val kind: Kind) : FileActState
@@ -111,8 +143,14 @@ sealed interface OpenState {
      */
     data class Unreadable(val entry: DriveEntry, val expected: String, val actual: String) : OpenState
 
-    /** The bytes did not open; [refusal] carries `drive.not_fetched` / `drive.not_granted`, which are answers, not failures. */
-    data class NotOpened(val entry: DriveEntry, val refusal: NodeRefusal?, val message: String) : OpenState
+    /**
+     * The node answered, and the answer is no: a reason id (`files.withdrawn`, `drive.not_fetched`, …), or, with no
+     * [refusal], a file held behind a moderator's notice, whose [entry] says why. An answer, never a failed read.
+     */
+    data class Refused(val entry: DriveEntry, val refusal: NodeRefusal?) : OpenState
+
+    /** Nothing readable arrived: no answer, a 5xx, or a status with no reason id. */
+    data class NotOpened(val entry: DriveEntry) : OpenState
 
     /**
      * The file is above the node's whole-read cap (64 MiB, ciris-server 0.5.218:
@@ -146,6 +184,12 @@ sealed interface OpenState {
         val WAITS = setOf(REASON_AWAITING_KEY, REASON_KEY_NOT_HELD) + ARRIVING
     }
 }
+
+/**
+ * One press of Add: its own progress, its own Stop and its own outcome (CSD-007 section 2.1). [id] is this app's own
+ * count of the presses, so that two files going up at once keep apart.
+ */
+data class FileAdd(val id: Int, val state: AddState)
 
 /** Adding a file. [Written] keeps the server's three facts apart: reached the audience, fetchable, fully granted. */
 sealed interface AddState {
@@ -187,13 +231,6 @@ class FilesViewModel(
      */
     val room: String? = null,
 ) : ViewModel() {
-
-    /**
-     * The node's `withdraw_effect` (CSD-091 §2.3.1), when the caller has read it
-     * (the room transcript carries it). Null: not read, and the withdraw sentence
-     * claims nothing of the bytes ([ai.ciris.mobile.shared.models.chat.WithdrawEffect.fileSentenceKey]).
-     */
-    var withdrawEffect: ai.ciris.mobile.shared.models.chat.WithdrawEffect? = null
 
     private val _act = MutableStateFlow<FileActState>(FileActState.Idle)
     /** The last withdraw or moderation act and how it ended. */
@@ -294,7 +331,10 @@ class FilesViewModel(
         (_details.value as? FileDetailsState.Failed)?.let { readDetails(it.attestationId) }
     }
 
-    /** The receipt closed: its details and its holders are let go, and a read still out is no longer this receipt's. */
+    /**
+     * The receipt closed, or the list it stands over is read again: its details and its holders are let go, and a read
+     * still out is no longer this receipt's. [details] is [FileDetailsState.Closed] exactly while no receipt is drawn.
+     */
     fun closeDetails() {
         detailsRequest++
         _details.value = FileDetailsState.Closed
@@ -302,9 +342,48 @@ class FilesViewModel(
         _holders.value = FileHoldersState.Closed
     }
 
-    /** Withdraw [entry]. Author only; the others in the room no longer see it. */
-    fun withdrawFile(entry: DriveEntry) =
-        runAct(entry, FileActState.Kind.WITHDRAW) { api.withdrawFile(entry.attestationId, entry.cohort, entry.roomId) }
+    private val _withdrawAsk = MutableStateFlow<WithdrawAsk?>(null)
+    /** The open withdraw sheet, or null. */
+    val withdrawAsk: StateFlow<WithdrawAsk?> = _withdrawAsk.asStateFlow()
+    private var effectJob: Job? = null
+
+    /**
+     * Open the withdraw sheet for [entry] and ask what this device does with the contents, so the sheet can say it
+     * before the press. No answer, or none within [WITHDRAW_EFFECT_WAIT_MS], and the sheet says that it isn't known.
+     */
+    fun askWithdraw(entry: DriveEntry) {
+        effectJob?.cancel()
+        _withdrawAsk.value = WithdrawAsk(entry)
+        effectJob = viewModelScope.launch {
+            val contents = try {
+                withTimeoutOrNull(WITHDRAW_EFFECT_WAIT_MS) { ContentsAfterWithdraw.of(api.readWithdrawEffect(entry.roomId)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                PlatformLogger.w(TAG, "withdraw effect not read: ${(e as? NodeRefusal)?.reasonId ?: e::class.simpleName}")
+                null
+            }
+            _withdrawAsk.value = WithdrawAsk(entry, contents ?: ContentsAfterWithdraw.NOT_KNOWN)
+        }
+    }
+
+    /** The sheet closed without a press: nothing is sent. */
+    fun cancelWithdraw() {
+        effectJob?.cancel()
+        _withdrawAsk.value = null
+    }
+
+    /** The sheet's confirm. It sends nothing until the sheet has said what happens to the contents. */
+    fun confirmWithdraw() {
+        val ask = _withdrawAsk.value ?: return
+        val contents = ask.contents ?: return
+        _withdrawAsk.value = null
+        withdrawFile(ask.entry, contents)
+    }
+
+    /** Withdraw [entry]. Author only; the others in the room no longer see it. [contents]: what its sheet said. */
+    fun withdrawFile(entry: DriveEntry, contents: ContentsAfterWithdraw = ContentsAfterWithdraw.NOT_KNOWN) =
+        runAct(entry, FileActState.Kind.WITHDRAW, contents) { api.withdrawFile(entry.attestationId, entry.cohort, entry.roomId) }
 
     /** See one file a moderator flagged: the viewer's own consent, for this file only (0.5.243). */
     fun revealFile(entry: DriveEntry) {
@@ -314,7 +393,7 @@ class FilesViewModel(
 
     /** A room moderator's flag on one file (0.5.246): `reported` or `infohazard`, signed by their own key. */
     fun flagFile(entry: DriveEntry, contentClass: String) =
-        runAct(entry, FileActState.Kind.FLAG) { api.moderateItem(entry.roomId, entry.attestationId, contentClass) }
+        runAct(entry, FileActState.Kind.FLAG, choice = contentClass) { api.moderateItem(entry.roomId, entry.attestationId, contentClass) }
 
     /** Lift the live flag on one file, by the version that carries it (the node's view names it). */
     fun clearFileFlag(entry: DriveEntry) {
@@ -325,28 +404,45 @@ class FilesViewModel(
     /** Appeal the flag on one file. The node says who has standing: its author, or a reviewer of the room. */
     fun appealFileFlag(entry: DriveEntry, grounds: String) {
         val item = entry.moderation?.itemAttestationId ?: return
-        runAct(entry, FileActState.Kind.APPEAL) { api.appealItem(entry.roomId, item, grounds, null) }
+        runAct(entry, FileActState.Kind.APPEAL, choice = grounds) { api.appealItem(entry.roomId, item, grounds, null) }
     }
 
     /** A reviewer's ruling on a file's filed appeal. */
     fun ruleOnFileAppeal(entry: DriveEntry, outcome: String) {
         val item = entry.moderation?.itemAttestationId ?: return
-        runAct(entry, FileActState.Kind.RULE) { api.appealItem(entry.roomId, item, null, outcome) }
+        runAct(entry, FileActState.Kind.RULE, choice = outcome) { api.appealItem(entry.roomId, item, null, outcome) }
     }
 
     fun dismissAct() {
         _act.value = FileActState.Idle
     }
 
-    private fun runAct(entry: DriveEntry, kind: FileActState.Kind, call: suspend () -> Unit) {
+    /** An act that is out: [of] is the file, what is done to it and the choice made for it, and [line] says that it is out. */
+    private class ActOut(val of: String, val line: FileActState.Working)
+
+    /** The acts that are out. The line of one can be closed; it is still out, and the same press sends nothing more. */
+    private val acting = mutableListOf<ActOut>()
+
+    /** Advanced by [leave]: what a press of an earlier visit came to is not said in this one. */
+    private var visit = 0L
+
+    private fun runAct(
+        entry: DriveEntry, kind: FileActState.Kind, contents: ContentsAfterWithdraw? = null, choice: String? = null,
+        call: suspend () -> Unit,
+    ) {
         if (_act.value is FileActState.Working) return
-        _act.value = FileActState.Working(entry, kind)
+        val of = "${entry.attestationId} $kind $choice"
+        // Its line was closed while it was out: it is said again, and not sent again.
+        acting.firstOrNull { it.of == of }?.let { _act.value = it.line; return }
+        val out = ActOut(of, FileActState.Working(entry, kind)).also { acting += it }
+        _act.value = out.line
+        val v = visit
         viewModelScope.launch {
-            _act.value = try {
+            val came = try {
                 call()
                 refresh(familyRoom)
-                FileActState.Done(entry, kind)
-            } catch (e: kotlinx.coroutines.CancellationException) {
+                FileActState.Done(entry, kind, contents)
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: NodeRefusal) {
                 // A 5xx is the node failing, not a "no": the write may have landed (rooms.rs retract).
@@ -358,7 +454,25 @@ class FilesViewModel(
                 refresh(familyRoom)
                 FileActState.Unknown(entry, kind)
             }
+            acting -= out
+            // Under its own line, or where no other act's line stands: the line names no file, so it is never said as another's.
+            if (_act.value === out.line || (v == visit && _act.value !is FileActState.Working)) _act.value = came
         }
+    }
+
+    /**
+     * The page is left (CIRISClient#701): the next visit starts with nothing read, open, asked or said. What is on its way
+     * goes on. An upload keeps its line, so its Stop and what became of it wait for the person; what an act did is in the list.
+     */
+    fun leave() {
+        visit += 1
+        listJob?.cancel()
+        closeDetails()
+        closeFile()
+        cancelWithdraw()
+        dismissAct()
+        clearEndedAdds()
+        _state.value = FilesState.Loading
     }
 
     private val _state = MutableStateFlow<FilesState>(FilesState.Loading)
@@ -371,8 +485,36 @@ class FilesViewModel(
     private val _open = MutableStateFlow<OpenState>(OpenState.Closed)
     val open: StateFlow<OpenState> = _open.asStateFlow()
 
+    private val _adds = MutableStateFlow<List<FileAdd>>(emptyList())
+    /** Every add that has a line, in the order they were pressed: each its own progress, Stop and outcome. */
+    val adds: StateFlow<List<FileAdd>> = _adds.asStateFlow()
+
     private val _add = MutableStateFlow<AddState>(AddState.Idle)
+    /** The line of the add pressed last. */
     val add: StateFlow<AddState> = _add.asStateFlow()
+
+    private var addSeq = 0
+
+    private fun startAdd(state: AddState): Int {
+        val id = ++addSeq
+        _adds.value = _adds.value + FileAdd(id, state)
+        _add.value = state
+        return id
+    }
+
+    /**
+     * Add was pressed, or the page is left. The lines of adds that had ended stood on the screen then, and go; one that
+     * ends later, while the picker covers the page or the person is elsewhere, keeps its line and so its outcome.
+     */
+    fun clearEndedAdds() {
+        _adds.value = _adds.value.filter { it.state is AddState.Uploading }
+        _add.value = _adds.value.lastOrNull()?.state ?: AddState.Idle
+    }
+
+    private fun sayAdd(id: Int, state: AddState) {
+        _adds.value = if (state is AddState.Idle) _adds.value.filterNot { it.id == id } else _adds.value.map { if (it.id == id) it.copy(state = state) else it }
+        _add.value = _adds.value.lastOrNull()?.state ?: AddState.Idle
+    }
 
     /** The render policy in force: the node's (`GET /v1/media/policy`) narrowed by [MediaPolicy.RECOMMENDED], or the built-in table with the reason. */
     private val _policy = MutableStateFlow<PolicySource>(PolicySource.BuiltIn(reason = null))
@@ -380,6 +522,9 @@ class FilesViewModel(
 
     /** The room a family tab was last refreshed with; a family add goes there. */
     private var familyRoom: String? = null
+
+    /** The list's read that is out. The next one takes its place, so an older answer never lands on a newer one. */
+    private var listJob: Job? = null
 
     /** The rooms this circle's files are in, for choosing where a new community file goes. */
     val rooms: List<String>
@@ -391,6 +536,10 @@ class FilesViewModel(
      * and ignored elsewhere, where the drive spans every room the cohort has.
      */
     fun refresh(roomId: String? = null) {
+        // The receipt stands over the rows of this list: with the list its two answers go, and it closes.
+        closeDetails()
+        // An older read of the list that is still out answers nothing any more.
+        listJob?.cancel()
         if (cohort == FilesCohort.FAMILY) {
             familyRoom = roomId
             if (roomId == null) {
@@ -399,7 +548,7 @@ class FilesViewModel(
             }
         }
         _state.value = FilesState.Loading
-        viewModelScope.launch {
+        listJob = viewModelScope.launch {
             readPolicyOnce()
             _state.value = try {
                 val entries = if (room != null) {
@@ -423,13 +572,16 @@ class FilesViewModel(
                     .map { (room, entries) -> FileGroup(room, entries.sortedByDescending { it.assertedAt }) }
                     .sortedBy { it.roomId }
                 if (groups.isEmpty()) FilesState.Empty else FilesState.Listed(groups)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: NodeRefusal) {
                 // A reason id makes it a refusal. Without one (a bare 404, a 5xx)
-                // nothing readable arrived: the read failed.
-                if (e.reasonId != null) FilesState.Refused(e) else FilesState.Failed(e.detail)
+                // nothing readable arrived: the read failed. What did arrive is for the log.
+                PlatformLogger.w(TAG, "readDrive ${if (e.reasonId != null) "refused" else "failed"} reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
+                if (e.reasonId != null) FilesState.Refused(e) else FilesState.Failed(null)
             } catch (e: Exception) {
                 PlatformLogger.w(TAG, "readDrive failed: ${e.message}")
-                FilesState.Failed(e.message ?: e::class.simpleName ?: "error")
+                FilesState.Failed(null)
             }
         }
     }
@@ -453,7 +605,7 @@ class FilesViewModel(
      * in the same words as the node's own cap, never dropped without a word.
      */
     fun refuseTooLarge(name: String, sizeBytes: Long, limitBytes: Long) {
-        _add.value = AddState.TooLarge(name, sizeBytes, limitBytes)
+        startAdd(AddState.TooLarge(name, sizeBytes, limitBytes))
     }
 
     /**
@@ -465,6 +617,8 @@ class FilesViewModel(
         if (_policy.value is PolicySource.FromNode) return
         _policy.value = try {
             PolicySource.FromNode(MediaPolicy.RECOMMENDED.narrowedBy(api.readMediaPolicy()))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: NodeRefusal) {
             PlatformLogger.w(TAG, "media policy: ${e.reasonId ?: e.statusCode}")
             PolicySource.BuiltIn(reason = if (e.statusCode == 404 && e.reasonId == null) "not_on_this_node" else (e.reasonId ?: "${e.statusCode}"))
@@ -474,9 +628,12 @@ class FilesViewModel(
         }
     }
 
+    private var openJob: Job? = null
+
     fun openFile(entry: DriveEntry) {
+        openJob?.cancel()
         _open.value = OpenState.Opening(entry)
-        viewModelScope.launch {
+        openJob = viewModelScope.launch {
             _open.value = try {
                 // The row's OWN scope, as the listing named it: a family file is
                 // asked in its household, never in the node's default (self).
@@ -487,20 +644,25 @@ class FilesViewModel(
                     is DigestCheck.Mismatch -> OpenState.Unreadable(entry, check.expected, check.actual)
                     else -> OpenState.Opened(entry, file, bytes, check)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: NodeRefusal) {
                 when (e.reasonId) {
+                    // A status with no reason names nothing: the read failed.
+                    null -> OpenState.NotOpened(entry)
                     OpenState.REASON_TOO_LARGE_FOR_WHOLE_READ -> OpenState.TooLarge(entry, e)
                     in OpenState.WAITS -> OpenState.AwaitingKey(entry, e)
-                    else -> OpenState.NotOpened(entry, e, e.detail ?: entry.detail)
+                    else -> OpenState.Refused(entry, e)
                 }
             } catch (e: ai.ciris.mobile.shared.models.drive.HeldFile) {
                 // Held since the list was read, or opened from a message: the row's own words say why.
-                OpenState.NotOpened(
+                OpenState.Refused(
                     entry.copy(filename = null, mediaType = null, bytes = "unopened", nameUnread = true, moderation = e.moderation, unopenedReason = e.unopenedReason),
-                    null, "",
+                    null,
                 )
             } catch (e: Exception) {
-                OpenState.NotOpened(entry, null, e.message ?: "error")
+                PlatformLogger.w(TAG, "readFile failed: ${e::class.simpleName}")
+                OpenState.NotOpened(entry)
             }
         }
     }
@@ -516,7 +678,7 @@ class FilesViewModel(
         (_state.value as? FilesState.Listed)?.let { s ->
             _state.value = FilesState.Listed(s.groups.map { g -> g.copy(entries = g.entries.map { held[it.attestationId] ?: it }) })
         }
-        (_open.value as? OpenState.Opened)?.let { o -> held[o.entry.attestationId]?.let { _open.value = OpenState.NotOpened(it, null, "") } }
+        (_open.value as? OpenState.Opened)?.let { o -> held[o.entry.attestationId]?.let { _open.value = OpenState.Refused(it, null) } }
     }
 
     fun openAttachment(attestationId: String) {
@@ -524,7 +686,9 @@ class FilesViewModel(
         openFile(DriveEntry(FilesCohort.COMMUNITY.wire, roomId, attestationId, authorKeyId = "", assertedAt = "", bytes = ""))
     }
 
+    /** The file closed. A read of it that is still out opens nothing any more. */
     fun closeFile() {
+        openJob?.cancel()
         _open.value = OpenState.Closed
     }
 
@@ -537,12 +701,12 @@ class FilesViewModel(
     fun addFile(picked: PickedFile, roomId: String? = null) {
         val limit = _policy.value.policy.uploadCap
         if (picked.sizeBytes > limit) {
-            _add.value = AddState.TooLarge(picked.name, picked.sizeBytes, limit)
+            startAdd(AddState.TooLarge(picked.name, picked.sizeBytes, limit))
             return
         }
-        _add.value = AddState.Uploading(picked.name)
+        val add = startAdd(AddState.Uploading(picked.name))
         viewModelScope.launch {
-            _add.value = try {
+            sayAdd(add, try {
                 val result = api.writeFile(
                     FileWrite(
                         cohort = cohort.wire,
@@ -562,12 +726,12 @@ class FilesViewModel(
                 AddState.Refused(picked.name, e)
             } catch (e: Exception) {
                 AddState.Failed(picked.name, e.message ?: "error")
-            }
+            })
         }
     }
 
-    /** The streamed upload in flight, so the person can stop it. */
-    private var addJob: kotlinx.coroutines.Job? = null
+    /** The streamed uploads in flight, each by its own add, so the person can stop any one of them. */
+    private val addJobs = mutableMapOf<Int, Job>()
 
     /**
      * Add [file] to this circle as a streamed upload, any size. The client checks
@@ -575,10 +739,10 @@ class FilesViewModel(
      * its words are what the screen says.
      */
     fun addStream(file: ai.ciris.mobile.shared.platform.PickedFileStream, roomId: String? = null) {
-        _add.value = AddState.Uploading(file.name, 0, file.sizeBytes)
-        addJob = viewModelScope.launch {
+        val add = startAdd(AddState.Uploading(file.name, 0, file.sizeBytes))
+        val job = viewModelScope.launch {
             var lastPercent = -1L
-            _add.value = try {
+            sayAdd(add, try {
                 val sniffed = RenderTier.typeToDeclare(file.head)
                 val result = api.writeFileStreamed(
                     cohort = cohort.wire,
@@ -594,13 +758,13 @@ class FilesViewModel(
                         val percent = if (total > 0) sent * 100 / total else 0
                         if (percent != lastPercent) {
                             lastPercent = percent
-                            _add.value = AddState.Uploading(file.name, sent, total)
+                            sayAdd(add, AddState.Uploading(file.name, sent, total))
                         }
                     },
                 )
                 refresh(familyRoom)
                 AddState.Written(file.name, result)
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: NodeRefusal) {
                 when {
@@ -611,23 +775,27 @@ class FilesViewModel(
             } catch (e: Exception) {
                 refresh(familyRoom)
                 AddState.Unknown(file.name)
-            }
+            })
         }
+        addJobs[add] = job
+        job.invokeOnCompletion { addJobs.remove(add) }
     }
 
-    /** Stop a streamed upload. The node seals nothing it did not receive whole. */
-    fun cancelAdd() {
-        val was = _add.value as? AddState.Uploading
-        addJob?.cancel()
-        addJob = null
+    /** Stop one streamed upload, the last one pressed when none is named. The node seals nothing it did not receive whole. */
+    fun cancelAdd(id: Int? = null) {
+        val add = _adds.value.lastOrNull { it.state is AddState.Uploading && (id == null || it.id == id) } ?: return
+        val was = add.state as AddState.Uploading
+        addJobs.remove(add.id)?.cancel()
         // Before the last byte the node seals nothing; after it, the file may stand. Either way the list is read again.
-        val afterLast = was != null && (was.total <= 0 || was.sent >= was.total)
-        _add.value = if (afterLast) AddState.StoppedRemains(was!!.name) else AddState.Idle
-        if (was != null) refresh(familyRoom)
+        val afterLast = was.total <= 0 || was.sent >= was.total
+        sayAdd(add.id, if (afterLast) AddState.StoppedRemains(was.name) else AddState.Idle)
+        refresh(familyRoom)
     }
 
-    fun dismissAdd() {
-        _add.value = AddState.Idle
+    /** Close the line of one add that has ended, the last one's when none is named. One still going up is stopped, not closed. */
+    fun dismissAdd(id: Int? = null) {
+        val add = _adds.value.lastOrNull { it.state !is AddState.Uploading && (id == null || it.id == id) } ?: return
+        sayAdd(add.id, AddState.Idle)
     }
 
     /**
@@ -647,6 +815,8 @@ class FilesViewModel(
         val ROW_ADMITTED_REASONS = setOf("files.bytes_not_kept", "files.blob_plane_failed")
 
         const val TAG = "FilesVM"
+        /** How long the withdraw sheet waits to be told what happens to the contents, before it says that it isn't known. */
+        const val WITHDRAW_EFFECT_WAIT_MS = 10_000L
         const val OCTET = "application/octet-stream"
         /** The node's `MAX_PAGE` (`src/drive.rs`); a larger limit is clamped to it. */
         const val PAGE = 500

@@ -7,7 +7,13 @@
  "card": "CSD-010",
  "surface": "interact",
  "registry_draft": 7,
- "distinct_states": 150528,
+ "sum_of_part_states": 7294,
+ "distinct_states": null,
+ "parts": {
+  "chat": 7168,
+  "runtime": 126
+ },
+ "crossings": [],
  "context": [],
  "locals": {
   "input": {
@@ -79,7 +85,11 @@
      "type": "bool"
     }
    },
-   "where": []
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/agent/history"
+   }
   },
   "runtime": {
    "of": [],
@@ -93,13 +103,38 @@
    },
    "where": [
     "not runtime.forbidden or not runtime.paused"
-   ]
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/runtime/{}"
+   }
+  },
+  "halt": {
+   "of": [],
+   "carries": {
+    "halted": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "in_effect": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "halt.halted or not halt.in_effect"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/agent/status"
+   }
   }
  },
  "previews": {},
  "defs": {
   "runtime_paused": "runtime = ok and runtime.paused",
-  "runtime_closed": "runtime = ok and runtime.forbidden"
+  "runtime_closed": "runtime = ok and runtime.forbidden",
+  "held": "halt = ok and halt.halted"
  },
  "writes": {
   "send": {
@@ -144,7 +179,11 @@
      "enabled": null,
      "per": null
     }
-   ]
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/agent/interact"
+   }
   },
   "pause": {
    "family": null,
@@ -169,7 +208,11 @@
      "enabled": null,
      "per": null
     }
-   ]
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/runtime/{}"
+   }
   },
   "resume": {
    "family": null,
@@ -190,11 +233,15 @@
      },
      "shows": [],
      "sent_from": "action",
-     "present": "runtime_paused",
+     "present": "runtime_paused and not held",
      "enabled": null,
      "per": null
     }
-   ]
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/runtime/{}"
+   }
   }
  },
  "drawn": [
@@ -381,11 +428,31 @@
    }
   },
   {
+   "id": "halt",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "held and halt.in_effect",
+   "tags": {
+    "root": "txt_interact_halt"
+   }
+  },
+  {
+   "id": "halt_unread",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "held and not halt.in_effect",
+   "tags": {
+    "root": "txt_interact_halt_unread"
+   }
+  },
+  {
    "id": "runtime_refusal",
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "runtime_refused != none",
+   "present": "runtime_refused in [pause, resume] or (runtime_refused = unconfirmed and runtime != ok)",
    "tags": {
     "root": "txt_interact_runtime_refusal"
    }

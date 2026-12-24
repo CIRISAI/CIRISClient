@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.primitives
 
+import ai.ciris.mobile.shared.platform.NeverReadBack
 import ai.ciris.mobile.shared.platform.SensitiveInputs
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.rememberInputSinks
@@ -118,9 +119,11 @@ fun rememberTextInputDriver(
     tag: String,
     value: String,
     enabled: Boolean = true,
+    /** A secret: typed into, and never read back, a greyed field included ([SensitiveInputs]). */
+    sensitive: Boolean = false,
     onValueChange: (String) -> Unit,
 ) {
-    if (enabled) rememberInputSinks(tag)
+    if (enabled) rememberInputSinks(tag, sensitive = sensitive) else if (sensitive) NeverReadBack(tag)
     val request by TestAutomation.textInputRequests.collectAsState()
     LaunchedEffect(request, enabled) {
         val r = request ?: return@LaunchedEffect
@@ -129,7 +132,7 @@ fun rememberTextInputDriver(
             TestAutomation.clearTextInputRequest()
         }
     }
-    LaunchedEffect(value) { if (!SensitiveInputs.isSensitive(tag)) TestAutomation.setInputValue(tag, value) }
+    LaunchedEffect(value) { if (!sensitive && !SensitiveInputs.isSensitive(tag)) TestAutomation.setInputValue(tag, value) }
 }
 
 /**
@@ -163,8 +166,7 @@ fun CirisTextField(
 ) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
-    if (sensitive && enabled) rememberInputSinks(tag, sensitive = true)
-    rememberTextInputDriver(tag, value, enabled, onValueChange)
+    rememberTextInputDriver(tag, value, enabled, sensitive, onValueChange)
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,

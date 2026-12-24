@@ -43,8 +43,7 @@ devices:
 stills_floor: {minimum: 0.0025}
 stills:
   # CSD-103's `group` answered: Community members, after the presses that reach it, with the group's section (the
-  # card's read is the one group, GET /v1/communities/{community_id}; today's app reads the tier's list and draws the
-  # same tags, gap `one-group-per-page`).
+  # card's read is the one group, GET /v1/communities/{community_id}).
   - {name: members, device: app, after: CSD-103.group, mask: [{tag: "row_community_member_*", why: "a member's row: its key id is minted each run"}], caption: "the group's members, from where the app opens"}
   # CSD-103's `contacts` answered: "Invite someone" pressed, the contacts to pick from.
   - {name: picker, device: app, after: CSD-103.contacts, mask: [{tag: "row_community_add_contact_*", why: "a contact's row: its key id is minted each run"}, {tag: "row_community_member_*", why: "a member's row: its key id is minted each run"}], caption: "Invite someone: the contacts to pick from"}

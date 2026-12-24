@@ -26,6 +26,8 @@ object PeopleTags {
     const val ADD_CARD = "card_contacts_add"
     const val ADD_KEY = "input_contacts_add_key"
     const val ADD_SUBMIT = "btn_contacts_add_submit"
+    /** What the field takes, over it. */
+    const val ADD_HINT = "txt_contacts_add_hint"
     /** Beside Add, before it is pressed: the add also sends the person a request (CIRISClient#646). */
     const val ADD_SENDS_REQUEST = "txt_contacts_add_sends_request"
     const val ADD_SUBMIT_REASON = "txt_contacts_add_submit_reason"
@@ -54,8 +56,10 @@ object PeopleTags {
     // ── A pending code (CIRISClient#188): its own row, never a contact row ──
     /** The row for a code the node accepted but could not complete; `<id>` is the key it named. */
     fun pending(id: String) = "contacts_pending_$id"
-    /** Ask the node again, now. */
+    /** Ask the node again, now: opens the ConfirmSheet of [RETRY_CONFIRM_PREFIX], never asks on its own. */
     fun pendingRetry(id: String) = "btn_contacts_pending_retry_$id"
+    /** ConfirmSheet prefix: `btn_contacts_retry_confirm` / `btn_contacts_retry_cancel` (CSD-005 `retry_confirm`). */
+    const val RETRY_CONFIRM_PREFIX = "contacts_retry"
     /** Forget the code. Nothing on the node changes — it never wrote a row. */
     fun pendingForget(id: String) = "btn_contacts_pending_forget_$id"
     /** How far adding a contact got, under its name (CSD-005 `x_private:contact_reach`, 0.5.245). */
@@ -97,19 +101,23 @@ object PeopleTags {
     fun requestRetry(keyId: String) = "btn_contacts_request_retry.$keyId"
     /** Cancel a request the node keeps, while nothing of it has left. */
     fun requestCancel(keyId: String) = "btn_contacts_request_cancel.$keyId"
+    /** The last Cancel or Try now on their request did not go through: refused, or no answer came. */
+    fun requestNotDone(keyId: String) = "txt_contacts_request_not_done.$keyId"
     fun pick(keyId: String) = "btn_contacts_pick_$keyId"
     fun ineligible(keyId: String) = "contacts_chat_ineligible_$keyId"
+    /** Under the name of a contact whose keys this node does not hold (CSD-005 `projection_missing`). */
+    fun projectionMissing(keyId: String) = "txt_contacts_projection_missing.$keyId"
     /** The hamburger; `ItemRow` derives it from the receipt id, which is the key id. */
     fun receipt(keyId: String) = "btn_receipt_$keyId"
     fun receiptActChat(keyId: String) = "btn_receipt_act_chat_$keyId"
-    /** Remove a contact (CSD-005): opens the ConfirmSheet, never removes on its own. */
+    /** Remove a contact (CSD-005): one step, a way out (CC 4.5.13). [REMOVE_MEANS] says what it does, [RESULT_ADD_AGAIN] is the way back. */
     fun receiptActRemove(keyId: String) = "btn_receipt_act_remove_$keyId"
+    /** On the receipt, under its acts: what Remove does, said before it is pressed. */
+    const val REMOVE_MEANS = "txt_contacts_remove_means"
     /** "Rename" on a contact's receipt (CIRISClient#380); the sheet it opens is [RENAME_PREFIX]. */
     fun receiptActRename(keyId: String) = "btn_receipt_act_rename_$keyId"
     const val RENAME_PREFIX = "contacts_rename"
 
-    /** ConfirmSheet prefix: `btn_contacts_remove_confirm` / `btn_contacts_remove_cancel`. */
-    const val REMOVE_CONFIRM_PREFIX = "contacts_remove"
     /** The grants still active after a removal — named, with why. Never "removed" while it shows. */
     const val REMOVE_REMAINING = "contacts_remove_remaining"
     const val REMOVE_DONE = "contacts_remove_done"
@@ -121,21 +129,23 @@ object PeopleTags {
     fun chatInvite(keyId: String) = "contacts_chat_invite_$keyId"
     /** Accept: opens the ConfirmSheet, never answers on its own. */
     fun chatAccept(keyId: String) = "btn_contacts_chat_accept_$keyId"
-    /** Decline: opens the ConfirmSheet, never answers on its own. */
+    /** Decline: one step, a way out (CC 4.5.13). [chatDeclineTold] says beforehand that they are told. */
     fun chatDecline(keyId: String) = "btn_contacts_chat_decline_$keyId"
-    /** ConfirmSheet prefixes: `btn_contacts_chat_accept_confirm` / `btn_contacts_chat_decline_confirm`. */
+    fun chatDeclineTold(keyId: String) = "txt_contacts_chat_decline_told.$keyId"
+    /** ConfirmSheet prefix: `btn_contacts_chat_accept_confirm` / `btn_contacts_chat_accept_cancel`. */
     const val ACCEPT_CONFIRM_PREFIX = "contacts_chat_accept"
-    const val DECLINE_CONFIRM_PREFIX = "contacts_chat_decline"
     const val DECLINE_REFUSAL = "contacts_chat_decline_refusal"
 
     // ── People under the destinations shell (CSD-005 §2, §2.1; CIRISClient#383). The names the card derives. ──
     /** The contacts' own state block under the destinations shell, by the names the card derives (CSD-005 `list`). */
+    const val LIST_STATE = "state_contacts_list"
     const val LIST_LOADING = "state_contacts_list__loading"
     const val LIST_ERROR = "state_contacts_list__error"
     const val LIST_REFUSED = "state_contacts_list__refused"
     const val LIST_EMPTY = "state_contacts_list__empty"
     const val LIST_POPULATED = "state_contacts_list__populated"
     /** The Groups section's own state block, one tag per state (CSD-005 `groups`). */
+    const val GROUPS_STATE = "state_contacts_groups"
     const val GROUPS_LOADING = "state_contacts_groups__loading"
     const val GROUPS_ERROR = "state_contacts_groups__error"
     const val GROUPS_REFUSED = "state_contacts_groups__refused"
@@ -151,7 +161,8 @@ object PeopleTags {
     fun groupScope(id: String) = "scope_contacts_group_scope.$id"
     /** Under the section where the notes read got no answer. */
     const val NOTES_UNREAD = "txt_contacts_notes_unread"
-    /** The paste sentence drawn in place of the scan control where `camera = none`. */
+    /** The paste sentence drawn in place of the scan control where `camera = none`: the part, and its one sentence. */
+    const val SCAN_NONE = "scan_contacts_code_paste"
     const val SCAN_PASTE = "scan_contacts_code_paste__paste"
     /** "New group" at the Groups section's header: it opens CSD-102's founding card, drawn here (CSD-005 `group_new`). */
     const val GROUP_NEW = "btn_contacts_group_new"
@@ -162,6 +173,8 @@ object PeopleTags {
     const val RESULT_REMOVE = "txt_contacts_remove_result"
     const val RESULT_DECLINE = "txt_contacts_chat_decline_refusal"
     const val RESULT_DISMISS = "btn_contacts_result_dismiss"
+    /** Under a removal's outcome: the add card again, with their ID in its field where they had one. */
+    const val RESULT_ADD_AGAIN = "btn_contacts_add_again"
 }
 
 /**
@@ -293,7 +306,7 @@ const val CONTACT_GRANT_CC = "CC 3.3.7"
  * - who sent it — `attesting_key_id`, which since 0.5.211 is the PERSON who
  *   consented (the owner's federation identity), NOT this node; [attesterGloss]
  *   says so under the key, because "who sent it" alone reads as "the node"
- * - who can see it — `cohort_scope`, folded to a circle by the sheet
+ * - who can see it — `cohort_scope`, whose circle the sheet names
  * - what it is — `dimension`
  * - the rule it follows — `consent_prefixes`
  * - which of my agents it is for — `for_key_id`
@@ -365,12 +378,13 @@ fun contactReceipt(
         dimension = Dim.consentKind,
         dimensionValue = if (g != null) wire(g.dimension)
         else if (receiptNamesConsentRule(edition)) Fact.ByRule(CONTACT_GRANT_DIMENSION, CONTACT_GRANT_CC)
-        else if (localDimension.isNotBlank()) Fact.Wire(localDimension) else Fact.NotSent,
+        else if (localDimension.isNotBlank()) Fact.InOurWords(localDimension) else Fact.NotSent,
         rule = if (g == null) Fact.NotSent else wire(g.consentPrefixes.filter { it.isNotBlank() }.joinToString(", ")),
         forAgent = if (g == null) null else wire(g.forKeyId),
         holders = null,
         acts = buildList {
-            add(ReceiptAct(openChatLabel, PeopleTags.receiptActChat(contact.keyId), onAct = onOpenChat))
+            // A device's row has no one to chat with ([contactPress]), so its receipt offers no chat either.
+            if (!contact.deviceOnly) add(ReceiptAct(openChatLabel, PeopleTags.receiptActChat(contact.keyId), onAct = onOpenChat))
             if (renameLabel != null && onRename != null) {
                 add(ReceiptAct(renameLabel, PeopleTags.receiptActRename(contact.keyId), onAct = onRename))
             }
@@ -389,13 +403,15 @@ enum class PeopleListState { IDLE, LOADING, ERROR, REFUSED, EMPTY, POPULATED }
  * Which state the list draws, from what the node said ([read]), whether a read is out
  * ([loading]) and whether there is a row to draw ([hasRows]: a contact or a held code).
  *
+ * A read that is out is [PeopleListState.LOADING], also over rows the app still holds: the last
+ * list is not drawn as the answer to a new ask (CSD/5 L3). The list's own quiet read
+ * ([ai.ciris.mobile.shared.viewmodels.ContactsViewModel.poll]) sets no [loading] and keeps them.
  * A failed read is [PeopleListState.ERROR] and a refusal [PeopleListState.REFUSED]; neither
  * is ever [PeopleListState.EMPTY], which needs an answer. A bare 404 is a failed read
- * ([ContactsRead.Failed]). One declared difference from the card stays (gap
- * `list-kept-under-error`): a re-read over rows keeps them and draws no loading.
+ * ([ContactsRead.Failed]). Rows are drawn only where the state is [PeopleListState.POPULATED].
  */
 fun peopleListState(read: ContactsRead, loading: Boolean, hasRows: Boolean): PeopleListState = when {
-    loading && !hasRows -> PeopleListState.LOADING
+    loading -> PeopleListState.LOADING
     read is ContactsRead.Failed -> PeopleListState.ERROR
     read is ContactsRead.Refused -> PeopleListState.REFUSED
     read == ContactsRead.NotAsked -> PeopleListState.IDLE

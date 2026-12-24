@@ -7,7 +7,7 @@
  "card": "CSD-007",
  "surface": "files",
  "registry_draft": 7,
- "distinct_states": 978653,
+ "distinct_states": 1370111,
  "context": [
   "circle"
  ],
@@ -20,6 +20,10 @@
     "failed"
    ],
    "lives_while": null
+  },
+  "whole_sent": {
+   "type": "bool",
+   "lives_while": "add in [idle, pending]"
   },
   "receipt_open": {
    "type": "bool",
@@ -83,7 +87,11 @@
     "not drive.refused or not drive.rows",
     "not drive.withheld or drive.rows",
     "not drive.limited or drive.rows"
-   ]
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/drive"
+   }
   },
   "file": {
    "of": [],
@@ -114,7 +122,11 @@
     "file.outcome = opened or file.digest = not_sent",
     "file.outcome = opened or not file.builtin",
     "file.outcome = opened or not file.extra"
-   ]
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/files/{}"
+   }
   },
   "meta": {
    "of": [
@@ -155,7 +167,8 @@
   "has_rows": "on_screen and has_room and listed and drive.rows",
   "can_add_household": "circle = family and (households = ok and not households.refused) and households.picked",
   "can_add_room": "circle in [community, affiliations] and has_rows",
-  "opened": "file = ok and file.outcome = opened"
+  "opened": "file = ok and file.outcome = opened",
+  "stopped_late": "add = idle and whole_sent"
  },
  "writes": {
   "add": {
@@ -497,7 +510,7 @@
    "primitive": "CardShell",
    "bound_to": null,
    "per": null,
-   "present": "on_screen and (add_result != none or add != idle)",
+   "present": "on_screen and (add_result != none or add != idle or stopped_late)",
    "tags": {
     "root": "card_files_add_status"
    }
@@ -557,6 +570,16 @@
    "present": "on_screen and add_result != none",
    "tags": {
     "root": "txt_files_add_refusal"
+   }
+  },
+  {
+   "id": "add_stopped",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "on_screen and stopped_late",
+   "tags": {
+    "root": "txt_files_add_stopped"
    }
   }
  ]

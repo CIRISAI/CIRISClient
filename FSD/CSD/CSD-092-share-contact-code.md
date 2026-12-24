@@ -81,7 +81,8 @@ screen: Contacts
 ```
 
 A card on People (the Contacts surface, CSD-005), opened from the People header
-by `proposed:btn_contact_code_open` and shown as `proposed:card_contact_code`.
+by `btn_contact_code_open` and shown as `card_contact_code` once it holds a code
+(`ContactCodeCard.kt:78`; its other states have tags of their own, below).
 The control is a labelled button, "Share my code" (`mobile.contact_code_open`), beside
 Add contact and drawn the same way: a bare glyph in the People header went unfound
 (Eric, 2026-12-05; the add control had the same history, CIRISClient#187).
@@ -168,7 +169,7 @@ concrete. The person is making a disclosure, and it is theirs to make.
 populated: {tag: card_contact_code, renders: "the QR, the code, Copy, the device picker and the included sentence; `btn_contact_code_close` shuts it"}
 empty:     {tag: contact_code_unreachable, renders: "No one can find you with this yet: none of your devices is reachable. Make this device reachable, or share a code that includes it. With `btn_contact_code_make_reachable` behind a confirm, and one line reporting the announce: done (what the node did, with no promise about the next start, CIRISServer#1059), refused by its id, or not known with what the binding read found (§2.1). NO QR is drawn in this state: a code that resolves to nobody is not shown as if it worked"}
 loading:   {tag: contact_code_loading, renders: "the card frame with a progress affordance and no sentence, and no QR placeholder"}
-error:     {tag: contact_code_error, renders: "'Could not get your contact code.' with the node's reason by id. A read that got no answer, or a status with no reason id (a 404 with no body included), is the same error with 'No answer came back for your contact code. Close this and try again.' (`mobile.contact_code_no_answer`): every node serves this route, so it is a read that failed and never a fact about the node"}
+error:     {tag: contact_code_error, renders: "'Could not get your contact code.' with 'No answer came back for your contact code. Close this and try again.' (`mobile.contact_code_no_answer`): a read that got no answer, or a status with no reason id (a 404 with no body included); every node serves this route, so it is a read that failed and never a fact about the node. A read the node refused is a state of its own, `state_contacts_share_code__refused`: the same first line, and the node's reason by its id with nothing else the answer said"}
 ```
 
 **`empty` is a decision, not a missing case.** When `available_nodes` is empty
@@ -189,8 +190,17 @@ does not read on v0.7.5; it does not change the kept choice. So after a done ann
 the code read still offers no device, and after a restart too. The card does not
 promise anything at the next start: its done line says what the announce did (your
 ownership of this device is now stated to the whole federation) and that it does not
-yet put this device in a code. Which fact makes a device eligible is
-CIRISServer's to decide (#1059); open question 2.
+yet put this device in a code.
+
+**Since v0.7.7 the announce also keeps the first-run choice** (CIRISServer#1059,
+`src/setup_options.rs` `keep_announce`), so this device can go in a code once its mesh has
+started again. The answer says each half: `mesh_announced`, the mesh that runs now is
+announced, which alone puts this device in a code; `next_start_announced`, its next start
+will be; `announce_choice_kept`, this announce changed the choice. The done line may promise
+the next start only where `next_start_announced` is true. An earlier node sends none of the
+three, and there nothing is promised. A device whose kept choice is anonymous refuses the
+announce before anything is signed (409 `setup_anonymous_requires_unannounced`), and the
+line then says why: an anonymous device can't be made reachable. Open question 2.
 
 **Make this device reachable is confirmed.** Its press has the owner sign a new owner
 binding of this device at `federation`, the whole federation
@@ -292,11 +302,10 @@ reads:
   # src/federation_peers.rs:538-565, routed :765-768; public): 200 {nodes: [...]}, the nodes whose owner binding from
   # this person is federation-placed (`announced_nodes_of`, src/auth/ownership.rs:2176-2191). `has_this`: this node's
   # key is in it, so the binding is at federation and another announce would sign nothing. `refused`: 501
-  # `federation.people_nodes_not_in_62` or 503 `federation.people_nodes_unavailable`, said as not known. The client
-  # makes no such call (gap announce-no-reread).
+  # `federation.people_nodes_not_in_62` or 503 `federation.people_nodes_unavailable`, said as not known. The owner's
+  # key and this node's own are read just before, from GET /v1/setup/owned-nodes (ContactsApi.thisDeviceIsAnnounced).
   bound:
-    via: none
-    gap: announce-no-reread
+    via: {verb: GET, path: '/v1/federation/people/{fed_id}/nodes'}
     of: []
     carries:
       kind:     {type: enum, values: [listed, refused], keyed_on: reason_id}
@@ -311,6 +320,7 @@ writes:
   # attest whose cell confirms always. The binding is a FRESH delegates_to at federation beside the `self` one, not
   # a supersedes (src/auth/ownership.rs:1584-1598, :1706-1725): the family's `authorize`, which widens from People,
   # so the cell confirms it (CSD-132's announce of an owned node is the same row).
+  # Since v0.7.7: 409 `setup_anonymous_requires_unannounced` from a device whose kept choice is anonymous (:1808-1817).
   # Refusals: 409 `federation.announce_refused` or a held change's token, 500 `federation.announce_failed`
   # (:1829-1843); the owner gate's 401/403/503, the delegate's `delegation_denied`, the 503 "no federation ID" and two
   # 500s carry no reason_id (CIRISServer#1058). Kept pending while it runs: the button is disabled and says so.
@@ -333,7 +343,7 @@ kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/OwnIdentityBlock.kt
 instances:
   # ── The code read, one block. Its loading, error and unreachable bodies and the populated card each carry a tag of
-  # their own today; a refusal and no answer are both drawn under contact_code_error, the first by its id. ──
+  # their own; a refusal is drawn under the block's own, by its id. ──
   - id: share_code
     primitive: StateBlock
     of: code
@@ -344,14 +354,14 @@ instances:
       refused:   "code = ok and code.kind = refused"
       empty:     unreach
       populated: shown
-    was: {loading: contact_code_loading, error: contact_code_error, refused: contact_code_error, empty: contact_code_unreachable, populated: card_contact_code}
+    was: {loading: contact_code_loading, error: contact_code_error, empty: contact_code_unreachable, populated: card_contact_code}
   # self.node_not_announced, said above the code that is true now ('Your list of reachable devices was reloaded').
   - {id: share_stale, primitive: FieldRow, of: code, present: "shown and code.stale", was: contact_code_refusal}
   - {id: share_qr, primitive: QrCode, prefix: qr, of: code, present: shown, was: qr_contact_code}
   - {id: share_text, primitive: FieldRow, of: code, present: shown, was: text_contact_code}
   # 'This code includes 1 device: Phone.', read back from `included_nodes`, never from the picker.
   - {id: share_included, primitive: FieldRow, of: code, present: shown, was: text_contact_code_included}
-  # 'Anyone with this code can ask to add you, and can see which of your devices it names.' (untagged today)
+  # 'Anyone with this code can ask to add you, and can see which of your devices it names.'
   - {id: share_disclosure, primitive: FieldRow, present: shown}
   - {id: share_nodes, primitive: Choice, var: nodes, present: shown, on_change: [{ask: code}], was: [opt_contact_code_nodes_all, opt_contact_code_nodes_list, opt_contact_code_nodes_none]}
   - {id: share_private_note, primitive: FieldRow, present: shown, was: text_contact_code_private_note}
@@ -365,6 +375,7 @@ instances:
   - id: share_reach_sheet
     primitive: ConfirmSheet
     while: "unreach and announce != pending"
+    was: {note: contacts_share_reach_sheet_note, fact_1: contacts_share_reach_sheet_fact_1, fact_2: contacts_share_reach_sheet_fact_2, fact_3: contacts_share_reach_sheet_fact_3, confirm: btn_contacts_share_reach_sheet_confirm, cancel: btn_contacts_share_reach_sheet_cancel}
     confirm:
       - issue: announce
         on_ok:      [{set: {reach_result: done}}, {ask: code}]
@@ -383,7 +394,7 @@ instances:
       refused:   "name = ok and name.kind = refused"
       empty:     "name = ok and name.kind = unnamed"
       populated: "name = ok and name.kind = named"
-    was: {idle: txt_own_id_name, loading: txt_own_id_name, error: txt_own_id_name, refused: txt_own_id_name, empty: txt_own_id_name, populated: txt_own_id_name}
+    was: {empty: txt_own_id_name, populated: txt_own_id_name}
   # The key's short form, in mono, under the name.
   - {id: own_short, primitive: FieldRow, of: name, present: own_known, was: txt_own_id_short}
   - {id: own_copied_line, primitive: FieldRow, present: own_copied, was: txt_own_id_copied}
@@ -395,7 +406,7 @@ instances:
     primitive: ConfirmSheet
     while: "renaming and draft != blank"
     shows: [draft]
-    was: {root: sheet_own_id_rename, note: own_id_rename_note, fact_1: own_id_rename_fact_1, fact_2: own_id_rename_fact_2, fact_3: own_id_rename_fact_3, confirm: btn_own_id_rename_confirm}
+    was: {root: sheet_own_id_rename, note: own_id_rename_note, fact_1: own_id_rename_fact_1, fact_2: own_id_rename_fact_2, fact_3: own_id_rename_fact_3, confirm: btn_own_id_rename_confirm, cancel: btn_own_id_rename_cancel}
     confirm:
       - issue: rename
         on_ok:      [{set: {renaming: false, rename_result: done}}]
@@ -423,9 +434,8 @@ acts:
   - {id: own_copy_urn, present: own_known, effect: [{set: {own_copied: true}}], was: btn_own_id_copy_urn}
   # The field opens holding the current name, and Save stays disabled until it differs: modelled as blank.
   - {id: own_rename, present: "own_known and not renaming", effect: [{set: {renaming: true, draft: blank, rename_result: none}}], was: btn_own_id_rename}
-  # The sheet's Cancel draws the same tag today (gap rename-cancel-tag-twice); this act claims the field's.
-  - {id: own_rename_cancel, present: renaming, effect: [{set: {renaming: false, rename_result: none}}], was: btn_own_id_rename_cancel}
-  - {id: own_rename_save, present: renaming, enabled: "draft != blank", reason: names.not_a_name, effect: [{open: own_rename_sheet}], was: btn_own_id_rename_save}
+  - {id: own_rename_cancel, present: renaming, effect: [{set: {renaming: false, rename_result: none}}]}
+  - {id: own_rename_save, present: renaming, slots: [reason], enabled: "draft != blank", reason: mobile.own_id_rename_needs_name, effect: [{open: own_rename_sheet}], was: {root: btn_own_id_rename_save, reason: btn_own_id_rename_save__reason}}
 ```
 
 **Reading the blocks.** The card asks for the code as it opens, and the block above it
@@ -455,75 +465,12 @@ button's "Copied" label, and the line `nodes_without_transport` would draw (alwa
 `[]` on v0.7.5, :1379; no tag). The rename is not a write in flight: the field is drawn
 disabled while the PUT is out, and its Cancel can close the field before the answer
 comes, which then draws the outcome line anyway. The block's view model is the app's
-and outlives the card (gap `own-block-holds-last-answer`); the model starts each
-opening with nothing asked and the picker at all, though the code keeps the last
-choice across a Close until the node or the session changes (any choice's code is one
-the model reaches). An announce still out when the card is closed is not modelled: the
-card has left (gap `announce-reopens-closed-card`).
-
-### 2.2 Where the code is behind the card
-
-Each entry is a place where the Kotlin does something other than what §2 and §2.1
-say, with a pattern that holds while it is so. Closing a gap means deleting its entry
-in the same commit.
-
-```yaml csd:code_gaps
-- id: announce-unconfirmed
-  card: 'Make this device reachable opens a confirm that says what it does, and only its confirm sends POST /v1/federation/announce: the owner signs a new owner binding of this device at federation (an `ownership` authorize beside the `self` binding, which widens), and the person''s device occurrence follows at federation (`identity:occurrence` attest, confirmed always)'
-  code: 'the button sends the announce at the press (onMakeReachable, ContactsViewModel.makeThisDeviceReachable), with no sheet in front of it'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactCodeCard.kt
-  open_until: 'ConfirmSheet\('
-- id: made-reachable-promises-next-boot
-  card: 'a done announce is said as what the node did (the ownership of this device is stated to the whole federation) and that this device does not yet go in a code; nothing is promised at the next start, because on v0.7.5 the mesh reads the kept first-run choice and not net.announce_ownership (CIRISServer#1059)'
-  code: 'the done line is mobile.contact_code_made_reachable, "This device is reachable now. Its network address is announced the next time CIRIS starts on it.", and the card under it still says none of your devices is reachable'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactCodeCard.kt
-  open_while: 'localizedString\("mobile\.contact_code_made_reachable"\)'
-- id: reach-outcome-not-told-apart
-  card: 'an announce the node refused is said by its reason id, and one that got no answer says it is not known whether this device was made reachable: two lines, never one under the other''s tag and never in an exception''s words'
-  code: 'every failure, a refusal or no answer, draws "Could not make this device reachable.", a refusal followed by the node''s own English, under text_contact_code_reachable_status. The bundle has no English for the node''s two ids, federation.announce_refused and federation.announce_failed (the rest of the route''s refusals carry none, CIRISServer#1058)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactCodeCard.kt
-  open_while: 'localizedString\("mobile\.contact_code_make_reachable_failed"\) \+'
-- id: announce-no-reread
-  card: 'an announce that got no answer asks GET /v1/federation/people/{fed_id}/nodes with the owner''s key and says whether this node''s key is in it (the owner binding is at federation) or not; 501 federation.people_nodes_not_in_62 and 503 federation.people_nodes_unavailable are said as not known'
-  code: 'no answer, like a refusal, sets the status to failed and reads nothing again; the client has no call to /v1/federation/people/{fed_id}/nodes'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_until: '/v1/federation/people/'
-- id: code-refusal-not-its-own-state
-  card: 'a code read the node refused is its own state, with the node''s reason by its id and nothing else; one that got no answer draws "No answer came back for your contact code. Close this and try again."'
-  code: 'a refusal and no answer are both drawn under contact_code_error, and a refusal draws the node''s own English (its `error` or `detail`: key ids, an encoder token) under its id'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactCodeCard.kt
-  open_while: 'detail = state\.detail\?\.takeIf \{ it\.isNotBlank\(\) \}'
-- id: own-name-not-by-outcome
-  card: 'the name line says loading until the name read answers, "No name yet" only when the node answered with no name, the node''s refusal by its id, and "could not be read" only when no answer came'
-  code: 'before the read answers the line already says "No name yet" (a name of null and no failure), and a refusal and no answer both say "Your name could not be read from this device."'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/OwnIdentityBlock.kt
-  open_while: 'if \(identity\.readFailed\) "mobile\.own_id_name_unread" else "mobile\.own_id_name_none"'
-- id: own-block-holds-last-answer
-  card: 'each opening of the card reads the name and both codes afresh, and nothing of an earlier answer is drawn while they are out or after one fails'
-  code: 'OwnIdentityViewModel is the app''s, shared with Devices & keys (CSD-037): a later opening draws the last name, key and codes while the new reads are out, and keeps them when a read fails (a failed name read keeps name and keyId; a failed code read keeps the old code, which Copy long code still copies); the rename is kept too, so a field left open, or the last outcome line, is drawn again on the next opening or on Devices & keys'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/OwnIdentityViewModel.kt
-  open_while: 'it\.copy\(loading = false, readFailed = true\)'
-- id: announce-reopens-closed-card
-  card: 'Close leaves the card: an announce still out when it closes changes nothing on People, and the card stays closed'
-  code: 'closeContactCode resets the status but does not orphan the announce; when it answers, makeThisDeviceReachable sets Done and calls loadContactCode, which sets the code Loading and so draws the card again over People (its only check is the session epoch)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactsViewModel.kt
-  open_while: 'MakeReachableState\.Done\(done\.announceTakesEffect\)\s*loadContactCode\(\)'
-- id: rename-no-reread
-  card: 'a rename that got no answer reads the name again and draws what the node holds, beside the line that says it is not known whether the name changed'
-  code: 'no answer draws "No answer came back, so your name may not have changed. Try again." and reads nothing'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/OwnIdentityViewModel.kt
-  open_while: 'OwnRename\.Refused\(null, draft\)'
-- id: rename-save-no-reason
-  card: 'Save name, disabled while the field is blank or still holds the current name, draws why'
-  code: 'the button is disabled and draws no reason; the bundle has no sentence for it, and the card names names.not_a_name, the closest key'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/OwnIdentityBlock.kt
-  open_while: 'enabled = rename is OwnRename\.Editing && draft\.isNotBlank\(\)'
-- id: rename-cancel-tag-twice
-  card: 'the field''s Cancel and the confirm''s Cancel are two controls with two tags'
-  code: 'the field''s Cancel is tagged btn_own_id_rename_cancel, and the ConfirmSheet with tagPrefix own_id_rename tags its Cancel btn_own_id_rename_cancel too; while the sheet is open both are drawn under one tag'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/OwnIdentityBlock.kt
-  open_while: 'tag = "btn_own_id_rename_cancel"'
-```
+and outlives the card, and puts itself back to its start each time the block is drawn
+(`OwnIdentityViewModel.load`); the model starts each opening with nothing asked and the
+picker at all, though the code keeps the last choice across a Close until the node or
+the session changes (any choice's code is one the model reaches). An announce still out
+when the card is closed is not modelled: the card has left. Its answer opens nothing; a
+card opened again before it comes says that it is still out, and can't send a second.
 
 ## 3. Contracts (who)
 
@@ -531,12 +478,12 @@ in the same commit.
 |---|---|---|---|
 | the contact code | `GET {nodeUrl}/v1/self/contact-code?nodes=` (owner session, at the NODE URL — `contactsNodeUrl`, which works on every agent version; reach through the agent works from agent 2.12.1, CIRISAgent#1213 closed by #1215): `nodes` absent = every announced device, a comma list = exactly those, `none` = the fed-ID only (resolved through the public directory) | CIRISServer | **0.5.218** (CIRISServer#673), then `src/self_devices.rs:611`, routed at `:869`; on v0.7.5 `contact_code` is `src/self_devices.rs:1263`, routed at `:1561`, behind `owner_caller` with a delegate admitted (a read, `:1268-1272`). The route map cannot read this call's verb (`contactCodeUrl` builds the URL), so §2.1's reads name no `via:` |
 | `nodes` encoding | comma list, trimmed, sorted, deduped; an empty list after trimming is 400 `self.bad_request` (v0.7.5 `:1289-1306`) | CIRISServer | readable |
-| which devices can go in | on v0.7.5 only this node: `available_nodes` is the running mesh filtered by `announced()`, a flag the mesh takes when it starts from the kept first-run choice (`src/self_devices.rs:1284-1288`, `src/mesh_runtime.rs:1163-1166`, `src/compose.rs:960`, `:981`), and every entry says `announced`, `has_transport` and `this_node` true | CIRISServer | readable; CIRISServer#1059 asks which fact should decide it |
+| which devices can go in | on v0.7.5 only this node: `available_nodes` is the running mesh filtered by `announced()`, a flag the mesh takes when it starts from the kept first-run choice (`src/self_devices.rs:1284-1288`, `src/mesh_runtime.rs:1163-1166`, `src/compose.rs:960`, `:981`), and every entry says `announced`, `has_transport` and `this_node` true | CIRISServer | readable; since v0.7.7 an announce keeps that choice, so a device made reachable goes in from its next start (CIRISServer#1059) |
 | the response | `key_id`, `code`, `qr_payload`, `format` (`fedcode-e2`), `available_nodes[{node_key_id,label?,announced,has_transport?,this_node}]`, `included_nodes[{key_id,dial_hints,transport_identity_hex}]`, `nodes_without_transport[]`, `reachable_without_directory` (as answered by ciris-server 0.6.0, server e06b8e71, 2026-12-05: `?nodes=none` answers `included_nodes: []` and `reachable_without_directory: false`; an empty `nodes=` is 400 `self.bad_request`) | CIRISServer | readable; decoded 1:1 by `ContactCodeResponse` (`ContactCodeWireTest`) |
 | refusal for a private or foreign device | `self.node_not_announced` (400, detail names the refused ids) | CIRISServer | readable (0.5.218 `:716-728`; v0.7.5 `:1307-1318`); bundle key present |
 | refusals about this identity | v0.7.5: `self.contact_code_unencodable` (409), when the owner is not an edition-2 identity or the code does not encode (`:1275-1282`, `:1355-1364`); the gate's `self.owner_session_required` (401, 403) and `self.store_unavailable` (503). 0.5.218 also sent `self.contact_code_owner_key_absent`, `self.contact_code_not_a_person`, `self.contact_code_key_not_derived`, `self.contact_code_no_pqc_half` (400s) | CIRISServer | readable; bundle keys present |
-| make this device reachable | `POST /v1/federation/announce` | CIRISServer | **live**: v0.7.5 `announce_self_handler`, `src/claim_remote.rs:1759`, routed at `:1998`, owner session (SYSTEM_ADMIN), idempotent. The owner signs a new owner binding of this node at `federation`, a fresh `delegates_to` beside the `self` one and not a `supersedes` (`promote_owner_binding_to_federation`, `src/auth/ownership.rs:1584-1598`; nothing is signed when it is already there, `:1785-1795`) and sets `net.announce_ownership`; the answer says `announce_takes_effect: "next_boot"` (`:1918`). On v0.7.5 the mesh's start does not read that key: it reads the kept first-run choice, which the announce does not change, so neither now nor after a restart does the code read offer this device (CIRISServer#1059). The mail pass it starts (`room_mail::poke`, `:1868`) then signs the person's device occurrence at `federation` (`ensure_federation_device_occurrence`, `src/rooms.rs:4998`). Refusals with an id: 409 `federation.announce_refused` or a held change's token, 500 `federation.announce_failed` (`:1829-1843`); the bundle has no English for either. The owner gate's 401/403/503, a delegate's `delegation_denied`, the 503 "no federation ID on this node" and two 500s carry no `reason_id` (CIRISServer#1058). The card says what the node did, and promises nothing at the next start |
-| was the announce recorded | `GET /v1/federation/people/{fed_id}/nodes` with the owner's key: `{nodes}`, the nodes whose owner binding from that person is placed at `federation`; 501 `federation.people_nodes_not_in_62`, 503 `federation.people_nodes_unavailable` | CIRISServer | v0.7.5 `person_nodes`, `src/federation_peers.rs:538-565`, routed at `:765-768`, public (`announced_nodes_of`, `src/auth/ownership.rs:2176-2191`). Asked after an announce that got no answer; this node's key in `nodes` means the binding is at `federation`. The client makes no such call (gap `announce-no-reread`) |
+| make this device reachable | `POST /v1/federation/announce` | CIRISServer | **live**: v0.7.5 `announce_self_handler`, `src/claim_remote.rs:1759`, routed at `:1998`, owner session (SYSTEM_ADMIN), idempotent. The owner signs a new owner binding of this node at `federation`, a fresh `delegates_to` beside the `self` one and not a `supersedes` (`promote_owner_binding_to_federation`, `src/auth/ownership.rs:1584-1598`; nothing is signed when it is already there, `:1785-1795`) and sets `net.announce_ownership`; the answer says `announce_takes_effect: "next_boot"` (`:1918`). On v0.7.5 the mesh's start does not read that key: it reads the kept first-run choice, which the announce does not change, so neither now nor after a restart does the code read offer this device; since v0.7.7 the announce keeps that choice too, and its answer says `mesh_announced`, `next_start_announced` and `announce_choice_kept` (CIRISServer#1059). The mail pass it starts (`room_mail::poke`, `:1868`) then signs the person's device occurrence at `federation` (`ensure_federation_device_occurrence`, `src/rooms.rs:4998`). Refusals with an id: 409 `federation.announce_refused` or a held change's token, 500 `federation.announce_failed` (`:1829-1843`); the bundle has no English for either. The owner gate's 401/403/503, a delegate's `delegation_denied`, the 503 "no federation ID on this node" and two 500s carry no `reason_id` (CIRISServer#1058). The card says what the node did, and promises the next start only where `next_start_announced` is true |
+| was the announce recorded | `GET /v1/federation/people/{fed_id}/nodes` with the owner's key: `{nodes}`, the nodes whose owner binding from that person is placed at `federation`; 501 `federation.people_nodes_not_in_62`, 503 `federation.people_nodes_unavailable` | CIRISServer | v0.7.5 `person_nodes`, `src/federation_peers.rs:538-565`, routed at `:765-768`, public (`announced_nodes_of`, `src/auth/ownership.rs:2176-2191`). Asked after an announce that got no answer; this node's key in `nodes` means the binding is at `federation`. The client's call is `getAnnouncedNodes`, behind `ContactsApi.thisDeviceIsAnnounced`, which takes the owner's key and this node's from `GET /v1/setup/owned-nodes` (`ShareCodeDrawnTest`) |
 | 16-device cap | CC 2.6.8 constraint 3: `node_count ≤ 16`, payload ≤ 1024 bytes | CIRISServer (encoder) | the route neither truncates nor refuses a count: it hands the chosen set to `fedcode::encode`, which fails past the payload bound and surfaces as `self.contact_code_unencodable` (409). The picker caps selection at 16 on this side, so the 409 is unreachable from the card |
 | the QR | `QrCode(value, contentDescription, tag)` | CIRISClient | **live**: `ui/primitives/QrCode.kt`, drawn from `qr_payload` |
 | copy to clipboard | platform clipboard | CIRISClient | live |
@@ -606,14 +553,13 @@ v0.7.5 (`src/self_devices.rs` `contact_code`, `src/claim_remote.rs`
 running v0.7.5 node.
 
 **CSD/5.** §2.1 is checked by `packaging/check_csd5.py`: 160,216 states (100,681
-stored), 31 instances, 57 tags, no dead end. Its eleven `csd:code_gaps` (§2.2) are what
-writing and reviewing it found.
+stored), 31 instances, 58 tags, no dead end.
 
 **Platforms.** All five for the card. The copy → paste → contact round trip
 needs two nodes and runs on desktop.
 
 **The scan round trip.** Show this card on one client and scan it with
-`proposed:btn_scan_contact_code` (CSD-005) on another. That needs a camera or
+`btn_scan_contact_code` (CSD-005) on another. That needs a camera or
 the QrScanAction primitive's test double. Until that double exists, the text
 path (Copy → paste) is the tested path, and paste stays present on every
 platform so that it always is one.
@@ -656,17 +602,17 @@ Each stays open until the one named answers it.
    second door to that row, for a person who answered Private then. This card holds it
    to its own confirm (§2). Who decides: CIRISClient (Eric), under CC 4.5.13's
    held-answer rule.
-2. **What makes this device eligible for a code, and what the card says after an
-   announce.** On v0.7.5 the code offers this node when its mesh started announced,
-   from the kept first-run choice; the announce signs an owner binding at
-   `federation` and sets `net.announce_ownership`, which the mesh's start does not
-   read. So after a done announce, and after a restart, the card still says "No one can
-   find you with this yet: none of your devices is reachable", with the done line
-   under it and the button offered again (§2). The other way round, a node with no kept
-   choice offers itself while its binding is still at `self`. Who decides: CIRISServer
-   (#1059) for which fact decides, and whether the announce answer says what it did not
-   change; CIRISClient (Eric) for the done line's words once it does.
+2. **What the card says after an announce.** On v0.7.5 a done announce changes nothing
+   for the code, not even after a restart (§2): the card still says "No one can find you
+   with this yet: none of your devices is reachable", with the done line under it and the
+   button offered again. Since v0.7.7 the next start is announced and the answer says so
+   (CIRISServer#1059). The other way round, a node with no kept choice offers itself while
+   its binding is still at `self`. The app draws one line for a next start that is
+   announced (`mobile.contact_code_reach_done_next_start`) and one for every other answer
+   (`mobile.contact_code_reach_done`). Who decides: CIRISClient (Eric) for their words.
 3. **The announce's refusals with no id.** The owner gate, a delegate without the
    announce verb, a device that holds no key of the person (503) and two 500s answer
-   with no `reason_id`, so the card can say they were refused but not why. Who decides:
+   with no `reason_id`, so the card can say they were refused but not why. A 401 or 403
+   is said as that; a 5xx without an id is said as not known, and the node is asked
+   whether the binding was placed. Who decides:
    CIRISServer (#1058) for the ids; the card says each by its id once sent.

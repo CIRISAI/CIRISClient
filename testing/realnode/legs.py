@@ -3,7 +3,10 @@ from rig import *
 def add_by_code(a, code, say="add"):
     a.tap("destination_people"); time.sleep(1.5)
     if not a.has("input_contacts_add_key"): a.tap("btn_contacts_add_open"); time.sleep(1)
-    a.d.input("input_contacts_add_key", code, verify=False); time.sleep(.5); a.still(f"{say}-0-typed"); a.tap("btn_contacts_add_submit"); return time.monotonic()
+    a.d.input("input_contacts_add_key", code, verify=False); time.sleep(.5); a.still(f"{say}-0-typed"); a.tap("btn_contacts_add_submit")
+    # Add asks first (CSD-005 `ask_add`); an app from before that sends at once.
+    if until("the add's question", lambda: a.has("btn_contacts_add_confirm"), 4, .2, soft=True): a.still(f"{say}-0-asked"); a.tap("btn_contacts_add_confirm")
+    return time.monotonic()
 def code_of(b):
     """B's own contact code, from the route the app's card reads."""
     st, r = b.api("GET", "/v1/self/contact-code")

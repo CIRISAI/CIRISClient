@@ -71,7 +71,7 @@ fun ConfirmSheet(
     outcome: (@Composable () -> Unit)? = null,
 ) {
     val fault = confirmFactsFault(facts, allowTwoFacts)
-    LaunchedEffect(title, fault) { if (fault != null) PlatformLogger.e("ConfirmSheet", "$fault: $title") }
+    LaunchedEffect(title, fault) { if (fault != null) PlatformLogger.e("ConfirmSheet", "$fault: sheet_$tagPrefix") }
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     ModalBottomSheet(

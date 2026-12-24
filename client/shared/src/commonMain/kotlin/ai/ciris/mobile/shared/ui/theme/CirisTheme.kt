@@ -55,21 +55,6 @@ fun CirisTheme(
     type: CirisType = CirisType.default(),
     content: @Composable () -> Unit,
 ) {
-    CirisThemePart(ground, accent, type) { LayoutBandProvider(content) }
-}
-
-/**
- * The theme for a part of a page: another ground under one button, say. [CirisTheme] is for a whole page, since it
- * measures the page for the layout band and so fills all the room it is given; a part takes the size of its content
- * and keeps the page's band.
- */
-@Composable
-fun CirisThemePart(
-    ground: Ground,
-    accent: ColorTheme,
-    type: CirisType = CirisType.default(),
-    content: @Composable () -> Unit,
-) {
     val tokens = ground.tokens
     val colorScheme = remember(ground, accent) { materialSchemeFor(ground, tokens, accent) }
     CompositionLocalProvider(
@@ -77,7 +62,9 @@ fun CirisThemePart(
         LocalCirisType provides type,
         LocalGround provides ground,
     ) {
-        MaterialTheme(colorScheme = colorScheme, content = content)
+        MaterialTheme(colorScheme = colorScheme) {
+            LayoutBandProvider(content)
+        }
     }
 }
 

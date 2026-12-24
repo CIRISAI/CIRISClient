@@ -1,0 +1,59 @@
+# CSD-030, the AI assistant's telemetry. Lines are ciris_agent 3.1.1's (the assistant of the test home): `telemetry.py` and
+# `telemetry_export.py` in ciris_engine/logic/adapters/api/routes/. The node serves neither route itself.
+given:
+  destination: export_destination
+  /v1/telemetry/export/destinations/{destination_id}: export_destination
+  /v1/telemetry/export/destinations/{destination_id}/test: export_destination
+merge:
+  inputs:
+    local:
+      # A destination the assistant takes (ExportDestinationCreate, telemetry_export.py:60-79) and that leads nowhere: the discard port
+      # of this computer, and switched off. The form shows both the credential and its header only for the type `header`.
+      name: {example: "Office collector"}
+      endpoint: {example: "http://127.0.0.1:9/v1/metrics"}
+      format: {example: otlp}
+      signals: {example: without_traces}
+      auth_type: {example: header}
+      secret: {example: "not-a-real-token"}
+      header: {example: "X-Test-Key"}
+      interval: {example: "3600"}
+      enabled: {example: "false"}
+    reads:
+      overview:
+        only_with: agent
+        answers:
+          read: {real: assistant, carries: {answer: read}}   # telemetry.py:682-696
+          # The owner's stop: every route but a few answers 423 (middleware/held_allowlist.py:76-81, the sentence of
+          # logic/utils/agent_conditions.py:41). Its id sits inside `detail`, where `keyed_on:` cannot reach: hence a written body.
+          stopped: {status: 423, body: {detail: {kind: stopped_by_owner, message: "This agent was stopped by its owner and stays stopped until the owner resumes it", since: "2026-12-24T07:40:00Z"}}, carries: {answer: refused}}
+          signed_out: {status: 401, body: {detail: "Invalid session token"}, carries: {answer: declined}}   # dependencies/auth.py:338
+          # middleware/rate_limiter.py:309-316
+          limited: {status: 429, body: {detail: "Too many requests. Please wait 1 seconds before trying again.", error: rate_limit_exceeded, retry_after: 1, message: "You're sending requests too quickly. The system will be ready again shortly."}, carries: {answer: limited}}
+          # A node whose assistant does not serve the route (srv078 src/proxy.rs:128, plain text).
+          not_here: {status: 404, body: "no such route on this node or its brain", carries: {answer: not_here}}
+      destinations:
+        only_with: agent
+        answers:
+          empty: {absent: export_destination, carries: {answer: listed, rows: false, active: false}}   # telemetry_export.py:131-137, :186-204
+          populated: {real: export_destination, carries: {answer: listed, rows: true, active: true}}
+          # The same list as the assistant writes it (ExportDestination, telemetry_export.py:60-87), until a home holds one.
+          populated_written:
+            status: 200
+            body:
+              data:
+                destinations: [{name: "Test collector", endpoint: "http://127.0.0.1:9/v1/metrics", format: otlp, signals: [metrics], auth_type: none, auth_value: null, auth_header: null, interval_seconds: 3600, enabled: true, id: "a3f9c1d7", created_at: "2026-12-24T07:41:00.000000+00:00", updated_at: null}]
+                total: 1
+            carries: {answer: listed, rows: true, active: true}
+          empty_written: {status: 200, body: {data: {destinations: [], total: 0}}, carries: {answer: listed, rows: false, active: false}}   # for a home that holds one
+          stopped: {status: 423, body: {detail: {kind: stopped_by_owner, message: "This agent was stopped by its owner and stays stopped until the owner resumes it", since: "2026-12-24T07:40:00Z"}}, carries: {answer: refused, rows: false, active: false}}
+          # Somebody signed in with a role below ADMIN (dependencies/auth.py:806-807).
+          admin_only: {status: 403, body: {detail: "Insufficient permissions. Requires ADMIN role or higher."}, carries: {answer: declined, rows: false, active: false}}
+          limited: {status: 429, body: {detail: "Too many requests. Please wait 1 seconds before trying again.", error: rate_limit_exceeded, retry_after: 1, message: "You're sending requests too quickly. The system will be ready again shortly."}, carries: {answer: limited, rows: false, active: false}}
+          not_here: {status: 404, body: "no such route on this node or its brain", carries: {answer: not_here, rows: false, active: false}}
+    writes:
+      create: {only_with: agent}
+      update: {only_with: agent}
+      enable: {only_with: agent}
+      disable: {only_with: agent}
+      delete: {only_with: agent}
+      test: {only_with: agent}

@@ -51,6 +51,9 @@ keeps `add` as that press, which was true of the grid and of nothing in the
 shell (gap `add-is-the-grids-press`): the window, the requests and their writes are
 CSD-094's model, not this one's.
 **Claim a device** is CSD-085.
+**This device's row has Open**, which leaves for this device's page, the one
+More's "This device" opens (CSD-149 §2.2: one page, two doors). No other row has
+it: this app shows no page of another device's.
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -86,8 +89,8 @@ offer it. Row: `0.6: pending (CIRISServer)`; §6.3 asks.
 
 The blocks below are the list of devices as a function of two reads: the owned nodes and the
 person's key roster. The gate (`packaging/check_csd5.py`) walks every state they allow and checks
-the thirteen laws in each (`FSD/CSD5.md`). What it walks is the list, its rows, Add a device and
-Claim a device. **Release is not walked**: it is a withdraw, one step in CC's table, where this
+the thirteen laws in each (`FSD/CSD5.md`). What it walks is the list, its rows, Open on this
+device's row, Add a device and Claim a device. **Release is not walked**: it is a withdraw, one step in CC's table, where this
 screen puts a confirm in front of it. The block that says what the screen does is under a draft
 fence with the reason beside it (§2.3).
 
@@ -141,8 +144,8 @@ instances:
       populated: has_rows
     was: {empty: identity_nodes_empty, populated: identity_node_list}
   - {id: device, primitive: ItemRow, of: owned, per: device, present: has_rows, was: "identity_node_row_${node.keyId}"}
-  - {id: label, primitive: FieldRow, of: owned, per: device, present: "has_rows and owned.labelled"}
-  - {id: this_device, primitive: FieldRow, of: owned, per: device, present: "has_rows and owned.is_self"}
+  - {id: label, primitive: FieldRow, of: owned, per: device, present: "has_rows and owned.labelled", was: "txt_my_devices_label.${node.keyId}"}
+  - {id: this_device, primitive: FieldRow, of: owned, per: device, present: "has_rows and owned.is_self", was: "txt_my_devices_this_device.${node.keyId}"}
 ```
 
 ```yaml csd:acts
@@ -157,6 +160,8 @@ acts:
   - {id: add, effect: [{leave: true}]}
   # Claim a device: opens CSD-085's screen.
   - {id: claim, effect: [{leave: true}]}
+  # On this device's row: opens the page More's "This device" row opens (CSD-149 §2.2).
+  - {id: open_this_device, per: device, present: "has_rows and owned.is_self", effect: [{leave: true}], was: "btn_my_devices_open_this_device.${node.keyId}"}
 ```
 
 ### 2.2 What the list holds after a device is added
@@ -196,23 +201,26 @@ Read against CIRISServer `e06b8e71` (`src/auth/bootstrap.rs` `owned_nodes_of`,
 ### 2.3 Release, under a draft fence
 
 Release is the act this card exists for, and the gate does not walk it, for one
-reason that is CC's and Eric's to settle. `POST /v1/self/nodes/{node_key_id}/release`
-puts a **withdraw**: the owner's signed withdrawal of the owner-binding the claim
-wrote and, since 0.5.218, of the node's occurrence of the owner (`evict_device`,
+reason that is Eric's to settle. `POST /v1/self/nodes/{node_key_id}/release` puts a
+**withdraw**: the owner's signed withdrawal of the owner-binding the claim wrote and,
+since 0.5.218, of the node's occurrence of the owner (`evict_device`,
 `src/self_devices.rs`). CC's table gives a withdraw `confirm: false` (one step,
-`undo` true by an authorize), and L6 refuses a confirm in front of one. The screen
-puts a confirm in front of Release (three facts: the device, what changes, who
-signs) and a second one in front of releasing the device being used (its third
-fact: this session ends), and Try again re-sends the act after an incomplete
-release with no confirm at all. The table does not know that the node reverts to
-unowned and, once the roster's quorum lands it, erases itself (CSD-037), and CC's
-own caution is that "has a way back" is about the row, not the world. So the
-pinned cell cannot hold what the screen does, and the gate cannot hold a
-`confirm: true` against it. The write stays confirmed in the model, as CSD-007's
-file withdraw does (`FSD/CSD5.md` §4, "not yet held by the gate"); **open question
-2** is whether Release is one step, as the table says, or confirmed, as the screen
-is (Eric rules; CIRISConstitution answers whether the cell needs a stage for it).
-No ruling covers it: the message-withdraw ruling (2026-12-02) is a message's.
+`undo` true by an authorize), and L6 refuses a confirm in front of one. The half that
+evicts the device is another row: an eviction is `identity:occurrence_revocation`
+attest at stage `user_self`, `confirm: true` with no way back, by the roster's
+two-path `self_roster_evict` (CC 3.3.6, 3.3.6.4). The node writes a `withdraws` of
+the `identity:occurrence` row instead (CSD-037 §2.2, CSD-095 §3). The screen puts a
+confirm in front of Release (three facts: the device, what changes, who signs) and a
+second one in front of releasing the device being used (its third fact: this session
+ends), and Try again re-sends the act after an incomplete release with no confirm at
+all. The table does not know that the node reverts to unowned and, once the roster's
+quorum lands it, erases itself (CSD-037), and CC's own caution is that "has a way
+back" is about the row, not the world. So the pinned cell cannot hold what the screen
+does, and the gate cannot hold a `confirm: true` against it. The write stays
+confirmed in the model, as CSD-007's file withdraw does (`FSD/CSD5.md` §4, "not yet
+held by the gate"); **open question 2** is whether the withdraw of the owner binding
+is one step, as the table says, or confirmed, as the screen is (Eric rules). No
+ruling covers it: the message-withdraw ruling (2026-12-02) is a message's.
 
 **A release that got no answer is its own state, not a refusal.** The node signs
 before it answers, so a lost answer can follow a release that happened. The outcome
@@ -275,7 +283,7 @@ view:
 ```
 
 Promoted into a scratch copy of the card with the other blocks, the fenced block
-walks 11,265 states and breaks one law, L6, and only for the confirm (the write's
+walks 529 states and breaks one law, L6, and only for the confirm (the write's
 `confirm: true` against the cell's false, or the two sheets against `confirm: false`);
 no other law is broken. Its disabled Release says why with `mobile.common_loading`,
 which the outcome block draws only while the release is pending.
@@ -303,7 +311,7 @@ needs no session and is loopback only; the writes need the owner's session. Sour
 | the owned nodes | `GET /v1/setup/owned-nodes` | 200 `{owner, nodes: [{key_id, is_self, roster_member, announced?, label?, agents?}]}`; `announced`, `label`, `agents` are left out when unknown, and `agents` absent means unknown, never none | 403 `auth.loopback_only` `{error, reason_id}` from a caller off the device |
 | release | `POST /v1/self/nodes/{node_key_id}/release` `{force_self?: bool}` (an empty body is no force) | 200 `{node_key_id, released, held, released_self, nodes, withdrawn, occurrences_revoked, occurrences_already_revoked, occurrences_held, bindings_pending_quorum, failed, replication_kicked, nodes_owned_by, history}`; `held` true is a proposal waiting for the roster, never done | `{error, reason_id, detail}`: 401 and 403 `self.owner_session_required`, 403 `self.delegate_may_not_author`, 403 `self.author_signer_unavailable`, 400 `self.bad_request`, 403 `self.not_your_node` (also for a node it never heard of), 409 `self.release_self_requires_force`, 503 `self.store_unavailable`, 500 `self.release_incomplete` and 500 `self.evict_incomplete` (both carry the report) |
 | the roster | `GET /v1/self/occurrences?identity_key_id=…&include_revoked=true` | 200 `{identity_key_id, audience, occurrences: [{occurrence_key_id, device_class, has_encryption_pubkeys, hardware_attestation?, asserted_at, revoked, agreed, label?}]}`; the owner's session adds labels, anyone else sees only announced devices | `{error}` 500 on a store failure |
-| shared reads of the view model (CSD-037), not drawn here | `GET /v1/federation/self-key-record` (a node with no minted record answers `200 null`), `GET /v1/system/health` | read on entry by `IdentityManagementViewModel.load()` | |
+| shared reads of the view model (CSD-037), not drawn here | `GET /v1/federation/self-key-record` (a node that holds no record of its own answers 404 `federation.self_key_record_not_held`), `GET /v1/system/health` | read on entry by `IdentityManagementViewModel.load()` | |
 | another owned node's metrics and logs | `POST /v1/mesh/relay` | **0.6: pending (CIRISServer).** Not served: a bare 404 | |
 
 **Under the destinations shell this page draws two more cards, and their routes are theirs.** CSD-094's card and
@@ -317,6 +325,7 @@ each write below has two doors (`packaging/csd_routes_baseline.json` records the
 | the window and the requests | `GET /v1/self/add-device` | CSD-094 |
 | Add a device (open the window, show the code) | `POST /v1/self/add-device` | CSD-094 |
 | Stop accepting | `DELETE /v1/self/add-device` | CSD-094 |
+| the age on record, asked before an Approve sends | `GET /v1/self/age` | CSD-094 |
 | Approve, behind CSD-094's sheet | `POST /v1/self/add-device/{link}/confirm` | CSD-094 |
 | Deny | `POST /v1/self/add-device/{link}/deny` | CSD-094 |
 | the held changes | `GET /v1/self/roster/proposals` | CSD-095 |
@@ -357,10 +366,10 @@ row of §3 and §2.2. Observed on candidate `25e82372` (2026-12-04): the bare 40
    `GET /v1/setup/owned-nodes` (a row linking the device's key to its node, CIRISPersist#1158)? If
    not, My devices never lists it. Also: does Release of that node withdraw the device's own
    `identity:occurrence` (`evict_device` takes the keys `occurrence_keys_of_node` finds for the node)?
-2. **Release's confirm** against CC's cell (§2.3): Eric rules whether it is one step or confirmed;
-   CIRISConstitution answers whether the cell needs a stage for it. CC's cell for the release
-   withdraws reads `selfAct` while the server holds the occurrence withdraw for the self roster's
-   quorum: which policy is right.
+2. **Release's confirm** against CC's cell (§2.3). For the device's occurrence CC answers it: the
+   eviction row is confirmed, has no way back and follows the roster's two-path policy (CC 3.3.6,
+   3.3.6.4), so the server is right to hold it for the roster's quorum. For the withdraw of the owner
+   binding alone it is open whether it is one step or confirmed: Eric rules.
 3. **View** is absent on 0.6; whether the relay or another read of a second owned node returns
    for 0.6.0 (Eric, CIRISServer). `GET /v1/self/sessions` says which of the person's devices answers
    each exchange (`this_device`, `handler_label`) and could mark "This device" in the roster; not drawn.

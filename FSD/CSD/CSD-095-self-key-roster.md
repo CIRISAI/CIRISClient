@@ -4,7 +4,7 @@
 **In the shell**: this card is drawn on the page My devices opens on, CSD-133's, under CSD-094's card (the client lead's decision of 2026-12-18, CSD-149 §6.3, 12; §2.5 there: a held change to your devices waits under My devices). Built in CIRISClient#544 and every app's since CIRISClient#547: `MyDevicesScreen` draws `SelfRosterCard`. (On the deleted grid it sat on My keys.)
 **Pairs with**: CSD-094 (Approve a new device: on a 0.5.x node, from two devices its approval IS an add proposal; on 0.6 it is not, §3.1) · CSD-037 (My keys: the revoke on the roster IS an evict proposal) · CSD-093 (the new device, which waits while the add is held)
 **Flow**: unwritten. The quorum path (three keys) can be driven; the lone path cannot until persist's `W_self` seam ships (CIRISPersist#1111, §5). The server QA runs it on T10, three tests (§5)
-**Card**: `ui/screens/SelfRosterCard.kt` (`SelfRosterCard`, `RosterTags`), placed on `ui/screens/IdentityManagementScreen.kt` directly below the Approve card; `viewmodels/SelfRosterViewModel.kt`; wire `api/SelfRosterApi.kt` + `CIRISApiClient.{getRosterProposals,answerRosterProposal}`; shapes `models/federation/SelfRoster.kt`; tests `SelfRosterViewModelTest` (commonTest), `SelfRosterWireTest`, `RosterHeldWireTest.aHeldApprovalAnswers202AndIsHeldNotApproved` (desktopTest)
+**Card**: `ui/screens/SelfRosterCard.kt` (`SelfRosterCard`, `RosterTags`), placed on `ui/screens/IdentityManagementScreen.kt` directly below the Approve card; `viewmodels/SelfRosterViewModel.kt`; wire `api/SelfRosterApi.kt` + `CIRISApiClient.{getRosterProposals,answerRosterProposal}`; shapes `models/federation/SelfRoster.kt`; tests `SelfRosterViewModelTest` (commonTest), `SelfRosterWireTest`, `RosterHeldWireTest.aHeldEvictionDecodesAsHeldNotRevoked` (desktopTest)
 
 ```yaml csd:stage
 stage: sketched
@@ -17,7 +17,7 @@ in-test node shaped from the handlers, but no run has driven it against a real
 node yet. **On a 0.6 node (edition 2) the three roster routes are mounted but not
 built: 0.6: pending (CIRISServer / CIRISPersist)** (§3.1, read from source, not
 observed). On edition 2 the card calls nothing, polls nothing and draws one
-not-yet line. Where the screen differs from this card, `csd:code_gaps` says so.
+not-yet line.
 
 ## 1. Mission (why)
 
@@ -85,10 +85,9 @@ proposal (`:1413-1414`).
   change, so another of your devices answers it." (`text_self_roster_own_<id>`).
 
 **Which changes are this device's.** The node knows: it compares the answering
-pen to the proposer (`:1506-1513`). The client learns it three ways: a held
-approval names its `proposal_id` (202, 0.5.x only); a held revoke names its
-target, which makes the one pending evict of that target this device's; and a 409
-`self.roster_own_proposal` that the node sent back. The node still refuses
+pen to the proposer (`:1506-1513`). The client learns it two ways: a held revoke
+names its target, which makes the one pending evict of that target this device's;
+and a 409 `self.roster_own_proposal` that the node sent back. The node still refuses
 anything the client missed, and the refusal renders by id. Each device answers a change once. After this device answers, Agree and Object
 are off for that change, with the reason "This device has answered this change."
 (`mobile.roster_already_answered`), drawn only then. **Open (CIRISConstitution):**
@@ -127,21 +126,22 @@ yours. When the change lands, the answer and the proposals read carry
 and `:1529-1537`, never reached while 0.6 answers 503 (§3.1); the unreleased
 `feat/release-by-roster-quorum` on 0.5): the nodes whose
 owner-binding your devices withdrew. The history entry for such a change then
-says so: "{device} will erase itself and return as a new node" (what a released
-node does, `src/device_release.rs`). **The code does not read `released_nodes`
-yet** (`csd:code_gaps`, `released-nodes-unread`). **Open (CIRISServer):** whether a
+says so: "Remove Old laptop: done. Old laptop will erase itself and come back as
+a new device." (what a released node does, `src/device_release.rs`).
+`released_nodes` names nodes and not changes, so the card says it only where it can
+tell which change it was: on the agreement that landed the removal, and on a read that
+names as many nodes as it shows removals done that were not before. Otherwise the
+entry reads as done and nothing more. **Open (CIRISServer):** whether a
 row of the proposals list says that its target is one of the person's nodes, so
 a confirm could say "erases itself" before the change lands. Nothing in
 `standing_view` says it today.
 
-**The held approval (CSD-094), 0.5.x only.** A 202 `{held: true}` answers "Held: adding
-Tablet is a proposal your other devices must agree to…", then "Held: another of your
-devices must agree, or it takes effect after 24 hours unless one of them
-objects." (`text_approve_device_held_window`). A "See changes to your devices"
-button (`btn_approve_device_held_roster`) scrolls to this card. The new
-device's waiting screen (CSD-093) says that a held addition can take up to a
-day, that the new device stops asking after 15 minutes, and that if it is
-added later the person sends a new request from there (`text_add_device_held_note`).
+**The held approval (CSD-094), 0.5.x only, and no longer in the app.** A 0.5.x node with
+#794 answers an approval from two or more devices with 202 `{held: true}`. The app from
+client 0.6.0 on asks the 0.6 route alone (CSD-094 §3.2), which never holds one, so it
+draws nothing about it: no held line and no button to this card on the approving device,
+and no note about a held addition on the new device's waiting screen (CSD-093). The words
+`mobile.approve_device_held`, `…_held_window` and `…_held_open` are still in the bundle.
 **On a 0.6 node the add-device approval is a different route that this
 card does not read** (CSD-094 §3): nothing there names a roster proposal, and no 0.6
 route is known to propose an add (§3.1).
@@ -216,7 +216,7 @@ fields:
 ```yaml csd:states
 populated: {tag: card_self_roster, renders: "one row per open change with kind, proposer, signatures, path, objectors, and Agree/Object or the own-proposal line"}
 empty:     {tag: self_roster_empty, renders: "'No change to your devices is waiting.'"}
-loading:   {tag: card_self_roster, renders: "the card's title and description before the first read; no rows and no empty line until the node has said"}
+loading:   {tag: state_identity_management_roster_list__loading, renders: "that the card is reading, under its title and description, before the first answer; no rows and no empty line until the node has said. A later read keeps what stands there"}
 error:     {tag: self_roster_refusal, renders: "the list's refusal by id (e.g. self.owner_session_required), inline"}
 ```
 
@@ -255,11 +255,10 @@ whether the card holds a change that left the open set (`history`). Which of
 only the words of the path line, not which controls are drawn, so the model does
 not split them.
 
-**What the model says the code does not do.** It says a failed read is its own
-state, `error`; the code draws it as the refusal block
-(`failure-drawn-as-refusal`). Under a refusal or a failed read no change and no
-history are drawn; the card keeps its history for the next good read. The model
-also blanks the rows while a re-read is out (§5, what the model leaves out).
+**What the model says the code does not do.** It blanks the rows while a re-read
+is out (§5, what the model leaves out). Under a refusal or a failed read no
+change and no history are drawn; the card keeps its history for the next good
+read.
 
 ```yaml csd:inputs
 terminal: "proposals = ok and proposals.kind in [not_mounted, unavailable]"
@@ -351,6 +350,9 @@ instances:
   - {id: roster_answered, primitive: FieldRow, per: change, present: "answerable and answered", was: "text_self_roster_answered_$id"}
   # The line under the buttons once this device has answered: the reason the two acts below are off. Drawn only then.
   - {id: roster_already_answered, primitive: FieldRow, per: change, present: "answerable and answered", was: "txt_self_roster_already_answered_$id"}
+  # The same place while an answer is being signed (mobile.roster_signing): one answer at a time, so every change's two
+  # buttons are off and each says why.
+  - {id: roster_signing, primitive: FieldRow, per: change, present: "answerable and signing", was: "txt_identity_management_roster_signing.$id"}
   - {id: roster_history, primitive: FieldRow, of: proposals, present: "proposals = ok and proposals.history", was: self_roster_history}
   - {id: roster_settled, primitive: FieldRow, of: proposals, per: change, present: "proposals = ok and proposals.history", was: "text_self_roster_settled_$id"}
   - {id: answer_outcome, primitive: FieldRow, present: "result in [assent, object]", was: text_self_roster_answer_outcome}
@@ -367,8 +369,8 @@ instances:
         on_ok:      [{set: {result: assent, answered: true}}, {ask: proposals}]
         on_refused: [{set: {result: refused}}, {ask: proposals}]
         on_fail:    [{set: {result: unknown}}, {ask: proposals}]
-    # One sheet in the Kotlin, drawn for either answer with the prefix `confirm_roster_answer`; the model has one per answer
-    # because its confirm issues one write. The Kotlin's tags are claimed on the first; the second has none until the rename.
+    # One sheet in the Kotlin, drawn for either answer; the model has one per answer because its confirm issues one write.
+    # An objection's has a prefix of its own, `confirm_roster_object`.
     was: {fact_1: confirm_roster_answer_fact_1, fact_2: confirm_roster_answer_fact_2, fact_3: confirm_roster_answer_fact_3, note: confirm_roster_answer_note, confirm: btn_confirm_roster_answer_confirm, cancel: btn_confirm_roster_answer_cancel, root: sheet_confirm_roster_answer}
   - id: object_sheet
     primitive: ConfirmSheet
@@ -380,6 +382,7 @@ instances:
         on_ok:      [{set: {result: object, answered: true}}, {ask: proposals}]
         on_refused: [{set: {result: refused}}, {ask: proposals}]
         on_fail:    [{set: {result: unknown}}, {ask: proposals}]
+    was: {fact_1: confirm_roster_object_fact_1, fact_2: confirm_roster_object_fact_2, fact_3: confirm_roster_object_fact_3, note: confirm_roster_object_note, confirm: btn_confirm_roster_object_confirm, cancel: btn_confirm_roster_object_cancel, root: sheet_confirm_roster_object}
 ```
 
 ```yaml csd:acts
@@ -404,39 +407,6 @@ acts:
     was: "btn_self_roster_object_$id"
 ```
 
-```yaml csd:code_gaps
-- id: failure-drawn-as-refusal
-  card: 'a read that got no readable answer is the error state; a refusal (the node answered no) is refused (CSD/5 L3)'
-  code: 'read() folds an exception into RosterRefusal(null, message, 0), so both draw self_roster_refusal and the exception text is the title'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SelfRosterViewModel.kt
-  open_while: 'loading = false, refusal = RosterRefusal\(null, e\.message, 0\)'
-- id: buttons-disabled-without-reason
-  card: 'Agree and Object are off while an answer is being signed, and say why (mobile.roster_signing; CSD/5 L5)'
-  code: 'both buttons are CirisButton / CirisTextButton with enabled = state.canAnswer(s), which is false while working is set, and draw no reason'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfRosterCard.kt
-  open_until: 'mobile\.roster_signing'
-- id: released-nodes-unread
-  card: 'when a change lands, the answer and the proposals read carry released_nodes and the history says those devices will erase themselves'
-  code: 'RosterProposalsResponse and RosterAnswerResponse have no released_nodes member and the history has no such line'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfRosterCard.kt
-  open_until: 'mobile\.roster_settled_released'
-- id: answer-routes-invisible-to-route-map
-  card: 'both answer routes are this card''s and the route map lists them as called (CSD/5 via)'
-  code: 'answerRosterProposal picks the path with val path = if (assent) ... else ..., which packaging/check_csd_routes.py cannot read, so neither POST route is in the map and the card cannot say via'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'val path = if \(assent\) "/v1/self/roster/proposals/\$id/assent"'
-- id: sheet-one-tag-set
-  card: 'the confirm sheet has one tag set per answer, sheet_identity_management_assent_sheet and _object_sheet, because its confirm issues one write'
-  code: 'one ConfirmSheet is drawn for either answer with the one prefix confirm_roster_answer'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfRosterCard.kt
-  open_while: 'tagPrefix = RosterTags\.CONFIRM_PREFIX'
-- id: state-root-undrawn
-  card: 'one root tag whose value is the state (idle, loading, error, refused, not_on_this_node, empty, populated)'
-  code: 'refused, empty and too-old are three separate tags, idle and loading draw nothing, and error is the refused block (failure-drawn-as-refusal)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfRosterCard.kt
-  open_until: 'ListState\.Loading'
-```
-
 ## 3. Contracts (who)
 
 Verified against CIRISServer#802 (`src/self_devices.rs`,
@@ -452,7 +422,7 @@ bearer, on the ACTIVE node read at call time (`ClientSelfRoster`, as
 | agree | `POST /v1/self/roster/proposals/{proposal_id}/assent` body `{}` → `{proposal_id, answer: "assent", answer_attestation_id, settled, proposal}` | CIRISServer `assent_proposal` `:1453-1459` → `answer_proposal` `:1478-1541`; route `:1576-1579` | **unreleased (#802)**, wired behind the ConfirmSheet. 404 `self.roster_proposal_unknown` ("There is no open change to your devices with that id.", `:1494-1501`); 409 `self.roster_own_proposal` ("This device proposed that change; another of your devices answers it.", `:1506-1513`) |
 | a release that landed | `released_nodes: [node_key_id]` on `GET /v1/self/roster/proposals` and on the assent/object answers | CIRISServer (`feat/release-by-roster-quorum`) | **unreleased.** Names the nodes whose owner-binding your devices withdrew when an evict of them landed; drawn in the history as released |
 | object | `POST /v1/self/roster/proposals/{proposal_id}/object` body `{}` → the same, `answer: "object"` | CIRISServer `object_proposal` `:1461-1467`; route `:1580-1583` | **unreleased (#802)**, wired; the same two refusals |
-| propose an add (0.5.x) | `POST /v1/self/device-requests/{id}/approve` → **202** `{approved: false, held: true, match_code, node_key_id, occurrence_key_id, proposal_id, detail}` | CIRISServer `approve`, `src/add_device.rs:1331-1408` (held arm `:1354-1400`); resumes the approval when the roster lands the key, `resume_when_landed` `:1460-1494` | **unreleased (#802)**; CSD-094's card. The 409 `add_device.roster_change_held` of 0.5.232 without #794 is still read as held, with no proposal id |
+| propose an add (0.5.x) | `POST /v1/self/device-requests/{id}/approve` → **202** `{approved: false, held: true, match_code, node_key_id, occurrence_key_id, proposal_id, detail}` | CIRISServer `approve`, `src/add_device.rs:1331-1408` (held arm `:1354-1400`); resumes the approval when the roster lands the key, `resume_when_landed` `:1460-1494` | **unreleased (#802)**; the app from client 0.6.0 on doesn't call it (§2), and nothing reads the 409 `add_device.roster_change_held` of 0.5.232 without #794 any more |
 | propose an evict | `POST /v1/self/occurrence/revoke` → `{revoked: false, held: true, occurrences_held: [{occurrence_key_id, door}]}` | CIRISServer `revoke_occurrence` (route `:1564-1567`) | live since 0.5.232 (CSD-037, `RevokeState.Held`); its target marks the evict proposal this device's |
 
 No route applies the window: the node's executor lands or cancels on a 30 s
@@ -503,7 +473,7 @@ release route, not these. `mobile.roster_not_on_v62` and `mobile.roster_already_
 |---|---|---|
 | `POST …/assent` | `objection:{state}` attest: roles `registered`, policy `selfAct`, widens by scope, confirm if it widens (true at federation, entered on the person's own screen) | one `scores` row, score +1, `cohort_scope: federation`, about the fedID, `objects_to_attestation_id` the proposal id, signed by this device's pen as the fedID (`:1498-1507`, `src/gone/retired.rs:281-298`). Dimension `objection:assent:v1` (persist v62.0.4 `self_roster.rs:205`) |
 | `POST …/object` | the same cell | the same row, score -1, dimension `objection:raised:v1` |
-| `POST /v1/self/occurrence/revoke` (CSD-037) | `identity:occurrence` withdraw: roles author or subject, policy `selfAct`, confirm false; and `identity:occurrence_revocation` attest at stage `user_self`: policy `two_path self_roster_evict`, confirm true | a signed `withdraws` of the device's `identity:occurrence` row, which the roster's door holds for the two-path decision (`withdraw_occurrence`, `:289-330`) |
+| `POST /v1/self/occurrence/revoke` (CSD-037) | `identity:occurrence` withdraw: roles author or subject, policy `selfAct`, confirm false; and `identity:occurrence_revocation` attest at stage `user_self`: policy `two_path self_roster_evict`, confirm true, no way back; an eviction is this row (CC 3.3.6, 3.3.6.4) | a signed `withdraws` of the device's `identity:occurrence` row, which the roster's door holds for the two-path decision (`withdraw_occurrence`, `:289-330`) |
 
 The family is `objection:{state}`: `STATE_TABLE.tsv:160-162` is the roster vote itself
 (`assent`, a +1 on an open proposal; `raised`, a -1; voter "any voter of the standing
@@ -518,9 +488,9 @@ owner-bindings, so a read writes (no cell).
 ## 4. Flow (how)
 
 Three devices of one person (the quorum path): A, B, C, with A and B on the
-roster. **This is the 0.5.x flow** and is not driven on 0.6 (§3.1). On A, approve C
-(CSD-094); A's card shows the held line. On B, open My
-things › Devices & keys (the badge reads 1) › My keys:
+roster. **This is the 0.5.x flow** and is not driven on 0.6 (§3.1). On A, approve C over
+the 0.5.x route, which the app's own Approve no longer asks (§2); the node holds it. On B,
+open Me › My devices:
 
 ```yaml
 expect:
@@ -548,7 +518,7 @@ the candidate's source at `eb88049b` and **not observed**: no flow has driven th
 answer on a 0.6 node, so the card is not `testable` on 0.6. The `where:` clauses of §2.1
 are the card's reading of `src/self_devices.rs` and the view model.
 
-**The CSD/5 model (§2.1).** `check_csd5.py` reaches 959 states and finds no law broken;
+**The CSD/5 model (§2.1).** `check_csd5.py` reaches 572 states and finds no law broken;
 TLC on `formal/csd5/CSD095.tla` is the coordinator's to generate and run. Not
 modelled, and so not tested by it: a re-read in flight keeps the rows on screen
 (the model blanks them; the standard's limit, no fix would remove it); the receipt
@@ -557,7 +527,8 @@ every answer); that the view model keeps the history through a refusal; the `set
 outcome line, not which line is drawn); a bare 404 on an answer, which the view
 model turns into the too-old state; which of `lands`, `refused` or `cancelled` a
 listed-but-decided row is in (it changes the path line's words only); the lines
-that carry no tag today ("Proposed by", the window sentence); and the order of the
+that carry no tag today (the card's title and description, "Proposed by", and the title
+"No longer waiting" over the history; `SelfRosterCard.kt:148-150,292,218`); and the order of the
 5 s and 30 s polls against an answer, which `SelfRosterViewModelTest` holds.
 
 **Unit and wire (green on this branch).** `SelfRosterViewModelTest`
@@ -580,8 +551,13 @@ handlers' shapes:
 * both refusals, in the server's English;
 * a bare 404.
 
-`RosterHeldWireTest.aHeldApprovalAnswers202AndIsHeldNotApproved`: a 202 held
-approval is held, never Approved.
+`RosterCardDrawnTest` (desktopTest, 4 cases) draws the card and presses it: that it reads before the
+first answer and keeps its rows on a later read; every button off with its reason while an answer is
+signed; either sheet puts the last answer's line away; and, over a socket, what `released_nodes`
+makes the history say.
+
+`RosterHeldWireTest.aHeldEvictionDecodesAsHeldNotRevoked` and `aHeldReleaseDecodesAsHeld`:
+an evict or a release the node held is held, never done.
 
 **A real run (T10, the server session's harness).** Three nodes, the quorum
 path. The drive tags, in order, are:
@@ -589,8 +565,8 @@ path. The drive tags, in order, are:
 2. `card_self_roster`;
 3. `self_roster_row_<id>`;
 4. `btn_self_roster_assent_<id>` → `btn_confirm_roster_answer_confirm`, read `text_self_roster_answer_outcome`;
-5. `btn_self_roster_object_<id>` → `btn_confirm_roster_answer_confirm`;
-6. on the approving device, `btn_approve_device_<id>` → `btn_confirm_device_request_confirm`, read `text_approve_device_outcome = held` and `text_approve_device_held_window`.
+5. `btn_self_roster_object_<id>` → `btn_confirm_roster_object_confirm`;
+6. on the approving device, `btn_approve_device_<id>` → `btn_confirm_device_request_confirm`, read `text_approve_device_outcome`. (The run read `held` there; from client 0.6.0 on the app has no such outcome, §2.)
 
 **The server's QA runs this card on topology T10** (CIRISServer `v0.5.233`,
 whose release asset is the catalogue, version 3,
@@ -644,12 +620,9 @@ window cannot be run.
     was watching appears nowhere here; the roster (CSD-037) shows the result.
   * The new device's poll stops at 15 minutes (REQUEST_TTL). An add that
     lands later by the lone path needs the new device to send a new request,
-    and its waiting screen says so.
+    and no screen says so (§2).
   * "Proposed here" is the client's best knowledge (§2). The node is the
     authority.
-* **Strings still to write** (the code work list names each): `mobile.roster_signing` ("Signing your
-  answer…"), `mobile.roster_answer_unknown` (§2, the unknown line) and
-  `mobile.roster_settled_released` ("{change}: done. {device} will erase itself and return as a new node.").
 * **Strings.** Every refusal and cancel token has a bundle string. The two
   server ids carry the server's English exactly. All other locales are
   machine-translated and MQM-reviewed by a judge of a different model family

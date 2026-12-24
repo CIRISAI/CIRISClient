@@ -1,0 +1,60 @@
+# The node's own settings. The writes are only ever pressed on a setting made for them, first in the list: the two every
+# node holds decide what it announces and whether it asks the router for a port.
+given:
+  "/v1/config/{key}": setting
+  section: setting
+  setting: setting
+merge:
+  inputs:
+    local:
+      edit_text: {example: two}      # the setting made for this holds "one"
+    reads:
+      list:
+        answers:
+          with_a_secret: {real: setting, carries: {kind: listed, rows: true, masked: true}}    # the app hides a value by its key's name (ConfigWire.kt:58)
+          listed:       {real: device, carries: {kind: listed, rows: true, masked: false}}     # net.announce_ownership, transport.port_mapping
+          none:         {status: 200, body: {}, carries: {kind: listed, rows: false, masked: false}}
+          not_owner:    {status: 403, keyed_on: reason_id, reasons: [config.not_owner], carries: {kind: refused, rows: false, masked: false}}            # config_api.rs:87
+          store_unread: {status: 503, keyed_on: reason_id, reasons: [config.store_unavailable], carries: {kind: unreadable, rows: false, masked: false}} # config_api.rs:90
+          not_mounted:  {status: 404, carries: {kind: not_served, rows: false, masked: false}}  # a node older than the route: no body
+      mesh:
+        answers:
+          not_mounted:  {real: device, carries: {kind: not_served, keys: false}}               # 0.6 took the route away: 404, no body
+          answered:                                                                            # an older server, 0.5.255 mesh_config_surface.rs:899, cut to one of its keys
+            status: 200
+            body:
+              source_locale: en
+              namespace_family: "mesh_config:{key}"
+              dimension_prefix: "mesh_config:"
+              generated_at: "2026-12-01T09:00:00+00:00"
+              standing: no_subscription
+              standing_message: {id: mesh_config.plane.no_subscription, text: "This node holds no live trust-root edge, so no root may configure it. The subscription IS the trust edge."}
+              registry:
+                - {key: backpressure.summary_only, dimension: "mesh_config:backpressure.summary_only:v1", polarity: lower_means_more_flow, unit: flag, min: 0, max: 1, owner_default: 0, consumer: serve_path, knob: summary_only, consumed: true, consumption: &wired {state: wired, message: {id: mesh_config.consumption.wired, text: A loop in this build reads this key and changes what it does. The effective value beside it is in force on this node.}, site: "EffectiveMeshConfig::serve_fidelity", effect: "ciris_lens_core::role::node (the frozen public read API)"}}
+              emergency: {max_ttl_hours: 72, message: {id: mesh_config.emergency.bound, text: "Emergency relief expires by construction. The maximum window is the substrate's, carried here so a form can bound its input; the substrate refuses anything longer at its own door."}}
+              durability: {id: mesh_config.durability.substrate_decides, text: "Which acts earn a durable setting is the substrate's ruling, re-read on every call and reported by its own refusal token. This node encodes no durability rule of its own."}
+              roots: []
+              unreadable_roots: []
+              node_key_id: node-9f3c2a71
+              rows_held: 0
+              settings:
+                - key: backpressure.summary_only
+                  unit: flag
+                  polarity: lower_means_more_flow
+                  consumer: serve_path
+                  knob: summary_only
+                  baseline: 0
+                  effective: 0
+                  relieved: false
+                  consumed: true
+                  consumption: *wired
+                  provenance: {source: baseline_unspoken, message: {id: mesh_config.provenance.baseline_unspoken, text: "No subscribed root holds a live row for this key, so the node runs the value its owner consented to."}, decided_by_root: null, row_id: null, decided_by: null, delegation_id: null, form: null, grounds: null}
+                  ttl: {bounded: false, message: {id: mesh_config.ttl.unbounded, text: This row carries no expiry. It applies until it is superseded.}}
+                  per_root: []
+                  clamped_roots: []
+              baseline: [{key: backpressure.summary_only, value: 0}]
+            carries: {kind: answered, keys: true}
+    writes:
+      # config_api.rs:52: the owner, not the node, wrote the row in force. The dialog's Save sends at once (gap edit-no-sheet).
+      edit:   {sent_by: opener, refused: {status: 409, keyed_on: reason_id, reasons: [config.owner_row_in_force, config.key_undecided]}}
+      delete: {refused: {status: 409, keyed_on: reason_id, reasons: [config.owner_row_in_force, config.key_undecided]}}

@@ -5,6 +5,8 @@ import ai.ciris.mobile.shared.models.federation.FederationIdentityAggregate
 import ai.ciris.mobile.shared.models.federation.FederationIdentityResponse
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
+import ai.ciris.mobile.shared.ui.screens.NOT_READ
 import ai.ciris.mobile.shared.ui.theme.CIRISColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -111,16 +113,16 @@ fun FederationIdCard(federationId: FederationIdentityResponse?) {
                             fontWeight = FontWeight.SemiBold,
                             color = CIRISColors.AccentCyan,
                         )
+                        // An answer that carries no transport key is no identity that is still initializing.
+                        val transportKey = aggregate.reticulumEd25519PubkeyB64 ?: aggregate.reticulumX25519PubkeyB64 ?: NOT_READ
                         SelectionContainer {
                             Text(
-                                text = aggregate.reticulumEd25519PubkeyB64
-                                    ?: aggregate.reticulumX25519PubkeyB64
-                                    ?: localizedString("network.federation_id.initializing"),
+                                text = transportKey,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.testable("federation_id_key"),
+                                modifier = Modifier.testable("federation_id_key", transportKey),
                             )
                         }
                         aggregate.reticulumX25519PubkeyB64?.let { x ->
@@ -250,7 +252,7 @@ internal fun FederationCapabilityChips(items: List<Pair<String, String>>) {
                             containerColor = CIRISColors.SignetTeal.copy(alpha = 0.15f),
                             labelColor = CIRISColors.AccentCyan,
                         ),
-                        modifier = Modifier.testable("chip_federation_id_$tag"),
+                        modifier = Modifier.testableResting("chip_federation_id_$tag"),
                     )
                 }
             }

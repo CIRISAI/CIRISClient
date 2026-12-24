@@ -7,7 +7,7 @@
  "card": "CSD-067",
  "surface": "accord",
  "registry_draft": 7,
- "distinct_states": 227950,
+ "distinct_states": 959150,
  "context": [],
  "locals": {
   "edition": {
@@ -110,17 +110,39 @@
     },
     "holders": {
      "type": "bool"
-    },
-    "pending": {
-     "type": "bool"
     }
    },
    "where": [
-    "roster.kind = listed or (not roster.holders and not roster.pending)"
+    "roster.kind = listed or not roster.holders"
    ],
    "via": {
     "verb": "GET",
-    "path": "/v1/accord-holders"
+    "path": "/v1/accord/holders"
+   }
+  },
+  "invocations": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "not_mounted",
+      "refused"
+     ],
+     "keyed_on": "reason_id"
+    },
+    "pending": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "invocations.kind = listed or not invocations.pending"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/accord/invocations"
    }
   },
   "halt": {
@@ -157,10 +179,11 @@
  },
  "previews": {},
  "defs": {
-  "a_card": "(family = ok and family.kind = live) or (roster = ok and roster.kind = listed and (roster.holders or roster.pending)) or (lists = ok and lists.any)",
+  "a_card": "(family = ok and family.kind = live) or (roster = ok and roster.kind = listed and roster.holders) or (invocations = ok and invocations.kind = listed and invocations.pending) or (lists = ok and lists.any)",
   "roster_listed": "roster = ok and roster.kind = listed",
   "has_holders": "roster = ok and roster.kind = listed and roster.holders",
-  "has_pending": "roster = ok and roster.kind = listed and roster.pending",
+  "invocations_listed": "invocations = ok and invocations.kind = listed",
+  "has_pending": "invocations_listed and invocations.pending",
   "drill_ready": "dialog = drill and edition = one and has_holders and holder = picked and key_label != blank and usb_folder != blank and drill_id != blank",
   "drill_node_ready": "dialog = drill and edition = other and has_holders and holder = picked and key_label != blank and usb_folder != blank",
   "announce_ready": "dialog = announce and has_holders and holder = picked and usb_folder != blank and announce_text != blank",
@@ -168,7 +191,7 @@
   "cosign_ready": "dialog = cosign and has_holders and holder = picked and usb_folder != blank",
   "halt_standing_known": "not (write_outcome = halt_sent and halt != ok)",
   "edition_one": "edition = one",
-  "any_failed": "family = failed or roster = failed or halt = failed or (edition = one and lists = failed)"
+  "any_failed": "family = failed or roster = failed or invocations = failed or (invocations = ok and invocations.kind = refused) or halt = failed or (edition = one and lists = failed)"
  },
  "writes": {
   "drill": {
@@ -583,7 +606,7 @@
    "id": "pending",
    "primitive": "StateBlock",
    "bound_to": {
-    "read": "roster"
+    "read": "invocations"
    },
    "per": null,
    "present": null,
@@ -592,16 +615,18 @@
     "idle": "state_accord_pending__idle",
     "loading": "state_accord_pending__loading",
     "error": "state_accord_pending__error",
+    "refused": "state_accord_pending__refused",
     "not_on_this_node": "state_accord_pending__not_on_this_node",
     "empty": "state_accord_pending__empty",
     "populated": "state_accord_pending__populated"
    },
    "states": {
-    "idle": "roster = idle",
-    "loading": "roster = pending",
-    "error": "roster = failed",
-    "not_on_this_node": "roster = ok and (roster.kind = not_mounted or roster.kind = not_judged)",
-    "empty": "roster_listed and not roster.pending",
+    "idle": "invocations = idle",
+    "loading": "invocations = pending",
+    "error": "invocations = failed",
+    "refused": "invocations = ok and invocations.kind = refused",
+    "not_on_this_node": "invocations = ok and invocations.kind = not_mounted",
+    "empty": "invocations_listed and not invocations.pending",
     "populated": "has_pending"
    }
   },
@@ -609,7 +634,7 @@
    "id": "invocation",
    "primitive": "ItemRow",
    "bound_to": {
-    "read": "roster"
+    "read": "invocations"
    },
    "per": "invocation",
    "present": "has_pending",
@@ -621,7 +646,7 @@
    "id": "binding",
    "primitive": "FieldRow",
    "bound_to": {
-    "read": "roster"
+    "read": "invocations"
    },
    "per": "invocation",
    "present": "has_pending",

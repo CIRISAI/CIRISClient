@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.InvocationKind
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -363,7 +364,7 @@ fun AttestationHamburger(
                     }
                 },
                 onClick = { onDismiss(); onOp(op) },
-                modifier = Modifier.testableClickable("mi_op_${op.verb()}_${att.id}") {
+                modifier = Modifier.testableClickable("mi_op_${op.verb()}_${att.id}", enabled = enabled) {
                     onDismiss(); onOp(op)
                 },
             )
@@ -386,8 +387,8 @@ fun AttestationHamburger(
                     }
                 },
                 onClick = { onDismiss(); extra.onClick() },
-                modifier = Modifier.testableClickable(extra.tag, extra.label) {
-                    if (why == null) { onDismiss(); extra.onClick() }
+                modifier = Modifier.testableClickable(extra.tag, extra.label, enabled = why == null) {
+                    onDismiss(); extra.onClick()
                 },
             )
         }
@@ -452,7 +453,7 @@ fun AttestationCard(
                 androidx.compose.foundation.text.selection.DisableSelection { Box {
                     IconButton(
                         onClick = { menu = true },
-                        modifier = Modifier.size(28.dp).testable("card_menu_${att.id}"),
+                        modifier = Modifier.size(28.dp).testableWithHandler("card_menu_${att.id}") { menu = true },
                     ) {
                         Icon(
                             CIRISIcons.moreVert,
@@ -682,7 +683,7 @@ fun NewAttestationMenu(
                 enabled = action.enabled,
                 text = { Text(localizedString(action.labelKey), color = tint) },
                 onClick = { onDismiss(); action.onSelect() },
-                modifier = Modifier.testableClickable("mi_new_${action.id}") {
+                modifier = Modifier.testableClickable("mi_new_${action.id}", enabled = action.enabled) {
                     onDismiss(); action.onSelect()
                 },
             )

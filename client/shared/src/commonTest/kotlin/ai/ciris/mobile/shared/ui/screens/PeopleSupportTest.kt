@@ -91,9 +91,21 @@ class PeopleSupportTest {
         assertEquals(Fact.NotSent, r.rule)
         assertNull(r.forAgent, "no grant, no for-agent row")
         assertEquals(null, r.holders)
+        assertNull(r.notes, "GET /v1/contacts sends no notes")
         assertEquals(1, r.wireFacts, "only the subject came off the wire")
         assertEquals("btn_receipt_act_chat_peer-1", r.acts.single().tag)
         assertEquals("note", r.scopeNote)
+    }
+
+    @Test
+    fun aDevicesReceiptOffersNoChat() {
+        fun acts(kind: String?) = contactReceipt(
+            Contact(keyId = "k", kind = kind), attesterGloss = PERSON, openChatLabel = "Open chat", scopeNote = "note",
+            onOpenChat = {}, removeLabel = "Remove", onRemove = {},
+        ).acts.map { it.tag }
+        assertEquals(listOf("btn_receipt_act_remove_k"), acts("node"), "no one is behind a device's row")
+        assertEquals(listOf("btn_receipt_act_chat_k", "btn_receipt_act_remove_k"), acts("user"))
+        assertEquals(listOf("btn_receipt_act_chat_k", "btn_receipt_act_remove_k"), acts(null), "no kind says nothing about being a device")
     }
 
     @Test
@@ -188,8 +200,10 @@ class PeopleEditionTest {
     @kotlin.test.Test
     fun aV06ReceiptNeverNamesAConsentRule() {
         for (e in listOf(ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2, ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN)) {
-            val v = receipt(e).dimensionValue
-            kotlin.test.assertTrue(v is ai.ciris.mobile.shared.ui.primitives.Fact.Wire && "Nothing was signed" in v.value, "edition $e")
+            val r = receipt(e)
+            // This app's own sentence, so it is not a value the node sent and is not counted as one.
+            assertEquals<Any>(Fact.InOurWords("A contact kept on this node only. Nothing was signed."), r.dimensionValue, "edition $e")
+            assertEquals(1, r.wireFacts, "only the subject came off the wire")
         }
     }
 

@@ -1,5 +1,7 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.ui.primitives.RefreshAction
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -271,7 +273,9 @@ fun MeshConfigSection(
     val history by viewModel.history.collectAsState()
     val loading by viewModel.loading.collectAsState()
     val busy by viewModel.busy.collectAsState()
+    val readFailure by viewModel.readFailure.collectAsState()
     val error by viewModel.error.collectAsState()
+    val notServed by viewModel.notServed.collectAsState()
     val writeResult by viewModel.writeResult.collectAsState()
 
     var expanded by remember { mutableStateOf(true) }
@@ -311,30 +315,43 @@ fun MeshConfigSection(
                         )
                     }
                 }
-                IconButton(
-                    onClick = { viewModel.refresh() },
-                    enabled = !loading,
-                    modifier = Modifier.testableClickable("btn_mesh_config_refresh") { viewModel.refresh() },
-                ) {
-                    Icon(CIRISIcons.refresh, contentDescription = localizedString("mobile.common_refresh"))
-                }
+                RefreshAction("btn_mesh_config_refresh", reading = loading, onRefresh = { viewModel.refresh() })
             }
 
             AnimatedVisibility(visible = expanded) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    modifier = Modifier.testable("state_config_mesh", meshPlaneState(loading, readFailure, read, notServed)),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     if (loading && read == null) {
-                        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().padding(24.dp).testable("state_config_mesh__loading"), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator()
                         }
                     }
+                    readFailure?.let { ReadFailureBlock(it, tagPrefix = "state_config_mesh_", refusedTag = null, inline = true) }
                     error?.let {
                         Text(
-                            text = it,
+                            text = localizedString(it),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
-                    read?.let { r -> MeshConfigBody(r) }
+                    if (notServed) {
+                        val absent = localizedString("mobile.chat_moderation_not_on_this_node")
+                        Text(
+                            text = absent,
+                            modifier = Modifier.testable("state_config_mesh__not_on_this_node", absent),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    read?.let { r ->
+                        // The plane's own state (CSD-023 `mesh`); the spacing is the outer column's.
+                        Column(
+                            modifier = Modifier.testable("state_config_mesh__populated"),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) { MeshConfigBody(r) }
+                    }
 
                     // ── Write paths ─────────────────────────────────────────
                     read?.let { r ->
@@ -342,7 +359,7 @@ fun MeshConfigSection(
                             Button(
                                 onClick = { showWriteDialog = true },
                                 enabled = !busy,
-                                modifier = Modifier.testableClickable("btn_mesh_config_write") { showWriteDialog = true },
+                                modifier = Modifier.testableClickable("btn_mesh_config_write", enabled = !busy) { showWriteDialog = true },
                             ) {
                                 Text(localizedString("surfaces.mesh_config.write_title"))
                             }
@@ -497,7 +514,7 @@ private fun SettingRow(setting: MeshConfigSetting, spec: MeshConfigRegistryEntry
     var open by remember { mutableStateOf(false) }
     val wired = setting.consumption?.state == "wired"
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().testable("row_config_mesh_key.${setting.key}", setting.key),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
         ),
@@ -560,8 +577,10 @@ private fun SettingRow(setting: MeshConfigSetting, spec: MeshConfigRegistryEntry
                         KeyValueLine("polarity", it.polarity)
                     }
                     setting.provenance?.let { p ->
+                        val provenance = localizedString("surfaces.mesh_config.provenance") + ": " + p.source
                         Text(
-                            text = localizedString("surfaces.mesh_config.provenance") + ": " + p.source,
+                            text = provenance,
+                            modifier = Modifier.testable("txt_config_mesh_key_provenance.${setting.key}", provenance),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -875,34 +894,38 @@ private fun MeshConfigWriteDialog(
                     KeyValueLine(localizedString("surfaces.mesh_config.domain"), "${spec.min} … ${spec.max}")
                     ConsumptionDetail(spec.consumption)
                 }
+                rememberTextInputDriver("input_mesh_config_value", value) { value = it }
                 OutlinedTextField(
                     value = value,
                     onValueChange = { value = it },
                     label = { Text(localizedString("surfaces.mesh_config.write_value")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testable("input_mesh_config_value"),
+                    modifier = Modifier.fillMaxWidth().testable("input_mesh_config_value", value),
                 )
+                rememberTextInputDriver("input_mesh_config_root", rootRef) { rootRef = it }
                 OutlinedTextField(
                     value = rootRef,
                     onValueChange = { rootRef = it },
                     label = { Text(localizedString("surfaces.mesh_config.write_root")) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testable("input_mesh_config_root"),
+                    modifier = Modifier.fillMaxWidth().testable("input_mesh_config_root", rootRef),
                 )
+                rememberTextInputDriver("input_mesh_config_delegation", delegationId) { delegationId = it }
                 OutlinedTextField(
                     value = delegationId,
                     onValueChange = { delegationId = it },
                     label = { Text(localizedString("surfaces.mesh_config.write_delegation")) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testable("input_mesh_config_delegation"),
+                    modifier = Modifier.fillMaxWidth().testable("input_mesh_config_delegation", delegationId),
                 )
+                rememberTextInputDriver("input_mesh_config_grounds", grounds) { grounds = it }
                 OutlinedTextField(
                     value = grounds,
                     onValueChange = { grounds = it },
                     label = { Text(localizedString("surfaces.mesh_config.write_grounds")) },
                     minLines = 2,
-                    modifier = Modifier.fillMaxWidth().testable("input_mesh_config_grounds"),
+                    modifier = Modifier.fillMaxWidth().testable("input_mesh_config_grounds", grounds),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
@@ -919,6 +942,7 @@ private fun MeshConfigWriteDialog(
                     )
                 }
                 if (emergency) {
+                    rememberTextInputDriver("input_mesh_config_ttl", ttlHours) { ttlHours = it }
                     OutlinedTextField(
                         value = ttlHours,
                         onValueChange = { ttlHours = it },
@@ -930,15 +954,16 @@ private fun MeshConfigWriteDialog(
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testable("input_mesh_config_ttl"),
+                        modifier = Modifier.fillMaxWidth().testable("input_mesh_config_ttl", ttlHours),
                     )
                 } else {
+                    rememberTextInputDriver("input_mesh_config_ratifies", ratifies) { ratifies = it }
                     OutlinedTextField(
                         value = ratifies,
                         onValueChange = { ratifies = it },
                         label = { Text(localizedString("surfaces.mesh_config.write_ratifies")) },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testable("input_mesh_config_ratifies"),
+                        modifier = Modifier.fillMaxWidth().testable("input_mesh_config_ratifies", ratifies),
                     )
                 }
             }
@@ -946,26 +971,29 @@ private fun MeshConfigWriteDialog(
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!emergency) {
+                    val dryRun = {
+                        onDurable(key, parsedValue ?: 0L, rootRef.trim(), delegationId.trim(), grounds.trim(), ratifies.trim().ifBlank { null }, true)
+                    }
                     TextButton(
-                        onClick = {
-                            onDurable(key, parsedValue ?: 0L, rootRef.trim(), delegationId.trim(), grounds.trim(), ratifies.trim().ifBlank { null }, true)
-                        },
+                        onClick = dryRun,
                         enabled = baseReady && !busy,
-                        modifier = Modifier.testableClickable("btn_mesh_config_dry_run") {},
+                        modifier = Modifier.testableClickable("btn_mesh_config_dry_run", enabled = baseReady && !busy) { dryRun() },
                     ) {
                         Text(localizedString("surfaces.mesh_config.write_dry_run"))
                     }
                 }
+                val submit = {
+                    if (emergency) {
+                        onRelief(key, parsedValue ?: 0L, rootRef.trim(), delegationId.trim(), grounds.trim(), parsedTtl ?: 0L)
+                    } else {
+                        onDurable(key, parsedValue ?: 0L, rootRef.trim(), delegationId.trim(), grounds.trim(), ratifies.trim().ifBlank { null }, false)
+                    }
+                }
+                val canSubmit = baseReady && !busy && (!emergency || parsedTtl != null)
                 TextButton(
-                    onClick = {
-                        if (emergency) {
-                            onRelief(key, parsedValue ?: 0L, rootRef.trim(), delegationId.trim(), grounds.trim(), parsedTtl ?: 0L)
-                        } else {
-                            onDurable(key, parsedValue ?: 0L, rootRef.trim(), delegationId.trim(), grounds.trim(), ratifies.trim().ifBlank { null }, false)
-                        }
-                    },
-                    enabled = baseReady && !busy && (!emergency || parsedTtl != null),
-                    modifier = Modifier.testableClickable("btn_mesh_config_submit") {},
+                    onClick = submit,
+                    enabled = canSubmit,
+                    modifier = Modifier.testableClickable("btn_mesh_config_submit", enabled = canSubmit) { submit() },
                 ) {
                     Text(
                         if (emergency) {
@@ -986,4 +1014,16 @@ private fun MeshConfigWriteDialog(
             }
         },
     )
+}
+
+/**
+ * What the plane's own tag says: how its read stands, by CSD-023's names. A failed read leaves the plane it held
+ * drawn under the error, and is said as the error.
+ */
+internal fun meshPlaneState(loading: Boolean, failure: ReadFailure?, read: MeshConfigRead?, notServed: Boolean): String = when {
+    loading -> "loading"
+    notServed || failure is ReadFailure.NotOnThisNode -> "not_on_this_node"
+    failure != null -> "error"
+    read != null -> "populated"
+    else -> "idle"
 }

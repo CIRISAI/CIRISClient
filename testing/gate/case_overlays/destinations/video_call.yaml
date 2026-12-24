@@ -32,6 +32,11 @@ cards:
     # The press that opens the call's screen is the chat's Call (CSD-091 `call`, btn_chat_call), taken on that card.
     # The model's `open` is the same press seen from this card, so it is not pressed twice.
     auto: [open]
+    # What the model draws on this path and the code does not, each by the `csd:code_gaps` entry that declares it.
+    not_drawn: {devices: state-blocks-untagged, clock: status-line-and-time, layout: stage-not-built,
+                h264: state-blocks-untagged, join: state-blocks-untagged,
+                tile: tile-tag-joined-in-code, connecting: connecting-only-until-ready,
+                relay: relay-row-only-while-relaying}
 
 # What a 0.7.7 node and the seed answer when the run says nothing else.
 node:

@@ -40,11 +40,11 @@ citation has its own check:
 | `csd:tests` | the server's topology catalogue | `check_csd4.py` |
 | `csd:inputs` / `csd:view` / `csd:acts` | the thirteen screen laws, model-checked with TLC | `check_csd5.py` (the cards listed in `formal/csd5/README.md`) |
 | §3 routes | the routes the code actually calls (layer 6) | `check_csd_routes.py` |
-| `csd:code_gaps` | the code (layer 6), where it does not match the card yet: what the card says, what the code does, and a pattern proving the gap is still open | `check_csd_code_gaps.py` |
+| `csd:code_gaps` | the code (layer 6), where it does not match the card yet: what the card says, what the code does, a pattern proving the gap is still open, and the issue that follows it | `check_csd_code_gaps.py` |
 
 The two last-added checks work as a pair.
 - **`check_csd_model.py`:** every modelled state a card cites must match something in the code, or be listed as a code gap.
-- **`check_csd_code_gaps.py`:** every listed gap must still be true. A gap that has closed fails CI until its entry is deleted.
+- **`check_csd_code_gaps.py`:** every listed gap must still be true, and an issue must follow it (`issue: 'CIRISClient#191'`). A gap that has closed fails CI until its entry is deleted. The same daily workflow as below fails when an issue is closed while gaps still name it.
 
 So the distance between what the model says and what the client does is a list in the card, kept current by CI. The roster's **Code gaps** column shows it per card.
 
@@ -286,11 +286,11 @@ client should say so, not produce something that installs and does nothing.
 
 ### The iOS XCFramework
 
-CI builds it: `publish.yml`'s `ios-xcframework` leg runs on `macos-15-intel` and
-is most of a publish's wall clock (about three hours). Release linking is
-whole-program LLVM optimisation over all of Compose Multiplatform, bound by
-single-core speed and memory. Building it on an Apple-silicon desktop first is an
-optional shortcut:
+CI builds it: `publish.yml` links the phone's and the simulator's half side by
+side on two `macos-15-intel` runners (`ios-link`, about an hour and a half each)
+and puts them together (`ios-xcframework`). Release linking is whole-program LLVM
+optimisation over all of Compose Multiplatform, bound by single-core speed and
+memory. Building it on an Apple-silicon desktop first is an optional shortcut:
 
 ```bash
 packaging/build_xcframework_local.sh     # ~45 min on Apple silicon; run it before pushing the tag
@@ -298,8 +298,9 @@ packaging/build_xcframework_local.sh     # ~45 min on Apple silicon; run it befo
 
 The script builds the same Gradle task and uploads the zip to the
 `xcframework-prebuilt` prerelease under a content-addressed name from
-`packaging/xcframework_key.py`. `publish.yml`'s `ios-xcframework` leg looks for
-that key and restores instead of linking, so the publish finishes in minutes.
+`packaging/xcframework_key.py`. `publish.yml` looks for that key first (`ios-have`)
+and restores instead of linking, so the publish finishes in minutes and asks for
+no Mac.
 
 Two things to know:
 
@@ -319,9 +320,11 @@ Two things to know:
 | `client/tools/check_localization_sync.py --strict` | do the four bundles agree, and does every key referenced in commonMain resolve in `en.json`? | seconds |
 | `packaging/check_vendoring.py` | does `client/` match the state digest in `VENDORING.md` §1, with no never-vendor class (§2) present? | seconds |
 | `packaging/check_wheel_size.py` | does each wheel fit under 104,857,600 bytes? | seconds |
+| `packaging/check_xcframework.py <dir>` · `--self-test` | does the iOS framework hold both slices, and this version in each? `publish.yml` asks it of what it is about to attach | seconds |
 | `packaging/check_method_size.py` (after the desktop and Android compiles) | is every method of `:shared`, read from both outputs' class files, under the budget, well below the JVM's 65,535 bytes of code? A parser that finds no class or no method fails, and so does an output much smaller than the other (a compile that failed); `--self-test` plants each defect | seconds |
 | `python -m readiness` | the build-readiness gates below | seconds |
 | `client/tools/check_test_vm_stop.py` | does every test that builds a view model and resets `Dispatchers.Main` call `stopViewModels(...)` (cancel AND join) first, or carry `// lint: test-scheduler-main` because its Main is a `StandardTestDispatcher`? A hard zero; `--self-test` plants the defect | seconds |
+| `client/tools/check_disabled_press.py` | does every control that can be off give its test modifier the same `enabled`, and does the handler of a control that is on do something? Heuristic: it reads the source (CIRISClient#629) | seconds |
 | `client/tools/check_colour_literals.py` | has any file outside `ui/theme/CirisTokens.kt` gained a colour literal? A baseline that can only fall | seconds |
 | `client/tools/gen_dimension_table.py --check` | is `ceg/Dimensions.kt` byte-identical to what the pinned registry (CC v1.0-rc6, 158 families) + glosses + renderer overrides generate, does the registry hash to its own `registry_sha256`, and does every emitted localization key resolve? | seconds |
 | `client/tools/gen_glyphs.py --check` | is `ui/glyphs/CirisGlyphs.kt` byte-identical to what `client/design/icon-paths.json` generates? | seconds |
@@ -329,7 +332,7 @@ Two things to know:
 | `packaging/check_csd_routes.py` | does every route a screen calls (heuristic closure over `CIRISApp.kt` → composables → view models → `CIRISApiClient`) appear in §3 of a CSD on that screen or a sibling screen (same host composable, e.g. the four `LayerHubScreen` hubs), and has no new pair of cards started calling the same mutating route? Every screen is drawn by exactly one arm of the screen switch (one `when (currentScreen)` per destination, CIRISClient#535), and none or two fails loudly. A baseline that can only fall and must be re-recorded when it does; `--report` is the route map, `--print CSD-NNN` generates §3 rows | seconds A `reset*`/`clear*`/`forget*`/`dismiss*` member call does not charge the model's init-time reads to the caller. |
 | `packaging/check_csd4.py --self-test` · `--verify-pin` (and, per card, through `check_csd_v3.py`) | does a card's CSD/4 `csd:tests` block name a catalogue entry in T0–T19, atoms in the pinned vocabulary, atoms some entry holds at one instant (the server model's own trace), and exactly the topology, tests, atoms and probes the server's `requirements.yaml` carries for that CSD? Catalogue pinned in `packaging/csd4/PIN.md` (re-vendor with `packaging/vendor_csd4.py --from-release <tag>`, which checks the `csd4-*` assets against the release's `SHA256SUMS` and cosign and runs no server code); `--self-test` plants each defect | seconds |
 | `packaging/check_csd_model.py --self-test` · `--verify-pin` · (gate) | does every card's `csd:model` block agree with the pinned CIRISConstitution model? Each cited variable's states must equal the model's. Each cited act's roles, policy and confirm must equal `transitions.json`. Each modelled state must be matched in the named code or declared as a code gap. `--verify-pin` also holds the four pinned files (the two model files, and `client/ceg/namespace_registry.json` with its match vectors) to CIRISConstitution's bytes at the pinned commit: one changed byte fails. `--upstream` (daily, `model-drift.yml`) asks whether the pin is CIRISConstitution's newest `v1.0-rc*` tag by creation date; `--vendor <commit>` re-pins all four; `--self-test` plants 12 card defects, a changed byte in each pinned file, a missing file, a missing pin row, and four drift cases | seconds |
-| `packaging/check_csd_code_gaps.py --self-test` · (gate) | is every `csd:code_gaps` entry still true of the tree? A gap whose pattern says it has closed fails until the entry is deleted, and an entry pointing at no file fails. `--list` prints every gap; `--self-test` plants 17 defects. On a day-one card (`DAY_ONE` in the checker) a gap whose `blocked_on` names an open question (`§6 Q3`, `Q2`) must also carry `decides:` (who) and `asked:` (YYYY-MM-DD), because `blocked_on: '§6 Q3'` sat unchased on CSD-082 while the 0.6 trace step shipped wrong | seconds |
+| `packaging/check_csd_code_gaps.py --self-test` · (gate) | is every `csd:code_gaps` entry still true of the tree? A gap whose pattern says it has closed fails until the entry is deleted, and an entry pointing at no file, or followed by no issue (`issue:`, or a `blocked_on` that names one), fails. `--list` prints every gap; `--issues` asks GitHub whether each of those issues is still open (daily, in `model-drift.yml`); `--self-test` plants a defect of every kind. On a day-one card (`DAY_ONE` in the checker) a gap whose `blocked_on` names an open question (`§6 Q3`, `Q2`) must also carry `decides:` (who) and `asked:` (YYYY-MM-DD), because `blocked_on: '§6 Q3'` sat unchased on CSD-082 while the 0.6 trace step shipped wrong | seconds |
 | `packaging/check_server_routes.py --self-test` · (gate, only when a route list is given: `--routes FILE`, `--openapi FILE`, or the heuristic `--binary .so`) | does the SERVER serve every route the client calls, for an edition? `check_csd_routes.py` joins card to code only, so a card and a client that agree on a route the server lacks both passed (`POST /v1/self/age` on 0.6). Reuses `check_csd_routes.build`; a route reached only behind a gate to the other edition is skipped, one it cannot classify is `unclassified`, and both are a ratchet (`packaging/server_routes_baseline.json`, both directions). A parser that finds nothing fails. `--binary` is a strings scan, matches by path only and says `heuristic: true` | seconds |
 | `packaging/gen_csd_roster.py --check` | is `FSD/CSD/README.md` — every card number, adopted, reserved (`FSD/CSD/numbers.tsv`) or retired — current, and does no card sit on a reserved or retired number? | seconds |
 | `packaging/gen_status_page.py --self-test` · `--check` | are the site's front page (`docs/index.html`, the feature status page) and `docs/status/status.json` what the cards, the CSD/5 models, the case join, the flows and `docs/status/runs.json` produce today? Per card it shows three separate facts (model-checked; cases a test claims, which must agree with the uncovered baseline; passed in a recorded run against a real server per platform, with where each leg ran: CI runner, Android emulator, iOS simulator). The page may not say a pass was on a real or physical device unless a recorded leg ran on one. `--ingest-run <id>` is the only writer of `runs.json`, from a harness run's per-leg records; a run naming a flow, card or platform that does not exist fails | seconds |

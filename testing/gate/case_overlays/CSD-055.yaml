@@ -1,0 +1,14 @@
+# CSD-055 (Delegations): the members the prototype proposes; nothing the card says is changed.
+# The app takes no delegation to a server of edition two: it sends nothing to /v1/auth/device/* and draws the explainer and one line
+# (DelegationsViewModel.kt:45-50, 128; DelegationsScreen.kt:248-264). The list, the offer and the approval need a server of the 0.5 line.
+# Left open: the door. The app asks for the edition once, when it starts (CIRISApp.kt:1466-1476), and this page never asks: an answer
+# armed for it while the app runs is asked for by nobody.
+merge:
+  inputs:
+    reads:
+      grants: {needs: edition_one}
+    writes:
+      create: {needs: edition_one}
+      create_existing: {needs: edition_one}
+      approve: {needs: edition_one}
+      deny: {needs: edition_one}

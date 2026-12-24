@@ -7,7 +7,7 @@
  "card": "CSD-005",
  "surface": "contacts",
  "registry_draft": 7,
- "distinct_states": 858688,
+ "distinct_states": 1263440,
  "context": [
   "window",
   "camera"
@@ -158,11 +158,11 @@
  },
  "writes": {
   "add": {
-   "family": null,
-   "verb": null,
-   "scope": null,
-   "confirm": false,
-   "confirm_mode": "none",
+   "family": "identity:occurrence",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": true,
+   "confirm_mode": "sheet",
    "sends": [
     "add_key"
    ],
@@ -171,18 +171,33 @@
    "preview_covers": [],
    "senders": [
     {
-     "id": "add_submit",
-     "primitive": "Action",
+     "id": "add_confirm",
+     "primitive": "ConfirmSheet",
      "tags": {
-      "root": "btn_contacts_add_submit"
+      "root": "sheet_contacts_add_confirm",
+      "fact_1": "sheet_contacts_add_confirm__fact_1",
+      "fact_2": "sheet_contacts_add_confirm__fact_2",
+      "fact_3": "sheet_contacts_add_confirm__fact_3",
+      "note": "sheet_contacts_add_confirm__note",
+      "confirm": "sheet_contacts_add_confirm__confirm",
+      "cancel": "sheet_contacts_add_confirm__cancel"
      },
      "shows": [
       "add_key"
      ],
-     "sent_from": "action",
-     "present": "add_card",
-     "enabled": "add_key != blank",
-     "per": null
+     "sent_from": "confirm",
+     "while": "add_card and add_key != blank",
+     "opened_by": [
+      {
+       "id": "add_submit",
+       "present": "add_card",
+       "enabled": "add_key != blank",
+       "per": null,
+       "tags": {
+        "root": "btn_contacts_add_submit"
+       }
+      }
+     ]
     }
    ],
    "via": {
@@ -191,27 +206,42 @@
    }
   },
   "retry": {
-   "family": null,
-   "verb": null,
-   "scope": null,
-   "confirm": false,
-   "confirm_mode": "none",
+   "family": "identity:occurrence",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": true,
+   "confirm_mode": "sheet",
    "sends": [],
    "adds": [],
    "previewed_by": null,
    "preview_covers": [],
    "senders": [
     {
-     "id": "pending_retry",
-     "primitive": "Action",
+     "id": "retry_confirm",
+     "primitive": "ConfirmSheet",
      "tags": {
-      "root": "btn_contacts_pending_retry.<pending>"
+      "root": "sheet_contacts_retry_confirm",
+      "fact_1": "sheet_contacts_retry_confirm__fact_1",
+      "fact_2": "sheet_contacts_retry_confirm__fact_2",
+      "fact_3": "sheet_contacts_retry_confirm__fact_3",
+      "note": "sheet_contacts_retry_confirm__note",
+      "confirm": "sheet_contacts_retry_confirm__confirm",
+      "cancel": "sheet_contacts_retry_confirm__cancel"
      },
      "shows": [],
-     "sent_from": "action",
-     "present": "has_held",
-     "enabled": null,
-     "per": "pending"
+     "sent_from": "confirm",
+     "while": "has_held",
+     "opened_by": [
+      {
+       "id": "pending_retry",
+       "present": "has_held",
+       "enabled": null,
+       "per": "pending",
+       "tags": {
+        "root": "btn_contacts_pending_retry.<pending>"
+       }
+      }
+     ]
     }
    ],
    "via": {
@@ -486,6 +516,16 @@
    }
   },
   {
+   "id": "add_hint",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "add_card",
+   "tags": {
+    "root": "txt_contacts_add_hint"
+   }
+  },
+  {
    "id": "add_sends_request",
    "primitive": "FieldRow",
    "bound_to": null,
@@ -655,6 +695,18 @@
    }
   },
   {
+   "id": "request_not_done",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "contacts"
+   },
+   "per": "contact",
+   "present": "has_rows and contacts.flagged",
+   "tags": {
+    "root": "txt_contacts_request_not_done.<contact>"
+   }
+  },
+  {
    "id": "stale",
    "primitive": "FieldRow",
    "bound_to": {
@@ -715,6 +767,18 @@
    }
   },
   {
+   "id": "chat_decline_told",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "invites"
+   },
+   "per": "contact",
+   "present": "invited",
+   "tags": {
+    "root": "txt_contacts_chat_decline_told.<contact>"
+   }
+  },
+  {
    "id": "receipt",
    "primitive": "ReceiptSheet",
    "bound_to": null,
@@ -722,6 +786,18 @@
    "present": "has_rows and receipt_open",
    "tags": {
     "root": "receipt_contacts_receipt.<contact>"
+   }
+  },
+  {
+   "id": "remove_means",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "contacts"
+   },
+   "per": null,
+   "present": "has_rows and receipt_open",
+   "tags": {
+    "root": "txt_contacts_remove_means"
    }
   }
  ]

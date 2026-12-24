@@ -19,16 +19,6 @@ export CIRIS_TEST_PORT=9000
 ./gradlew :desktopApp:run
 ```
 
-With a pretend call, to look at a call's page with more people than any node carries (CSD-134 §2.8): so many others as
-the number says, 0 to 200, drawn figures without sound or a socket. It stands in place of the app until Leave is pressed,
-and every picture of it says PREVIEW. A window under 600 dp wide shows a phone's page. Outside test mode it does nothing.
-
-```bash
-export CIRIS_TEST_MODE=true
-export CIRIS_TEST_PRETEND_CALL=34
-./gradlew :desktopApp:run
-```
-
 ## API Endpoints
 
 The server runs on `http://localhost:9091` by default.

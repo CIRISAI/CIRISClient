@@ -74,7 +74,8 @@ While the app is not visible, after a 30-second grace, the client sends nothing 
 1. **Top bar.** It names the open destination, or the opened thing with its
    circle. It never names one circle over a list that spans several. The stop
    (CSD-145, `btn_stop_everything`) is at its end, in every destination, in the
-   same place. This card adds nothing to the stop and changes nothing in it.
+   same place, for a session that can stop the assistant (CSD-145 §2.1). This
+   card adds nothing to the stop and changes nothing in it.
 2. **Conditions notice.** The place under the top bar is the shell's
    `notice` (CIRISConstitution#251, ruled 2026-12-19; registry draft 7, CC
    `csd/CSD.md` §5.2). A `notice_<kind>` is a standing state that the shell
@@ -289,8 +290,7 @@ registry draft 6 as L6 (`a6405c2c`); the pin, draft 7, keeps it unchanged.
    its cell reads there: one step when its row is placed at `self` or the
    cell says one step, a sheet when its row widens or has no way back. A
    ConfirmSheet is never put in front of a write the rule leaves to one step,
-   so a note to self, and an add that signs no row and can be undone, take
-   one step.
+   so a note to self takes one step.
    * **A pick places a row and decides nothing else.** A `DestinationPicker`
      chooses the scope a row is placed at, with its group. A pick never
      decides where a write is entered and is never the confirm; a pill on a
@@ -311,8 +311,9 @@ registry draft 6 as L6 (`a6405c2c`); the pin, draft 7, keeps it unchanged.
      both `always`, so it is confirmed whatever was picked. That sheet is
      where this section's "who will see it" is said. Whether the conversation
      exists is known only from a read that was answered (L3, L8).
-   * **Adding a contact by code takes one step.** On 0.6 it signs no row and
-     can be undone.
+   * **Adding a contact by code meets a sheet.** On 0.6 it signs, as the
+     person, the rows that introduce their devices to the one who is added
+     (CSD-005 §2.1), and removing the contact doesn't take back what was seen.
    * **Adding a file from Files** has two outcomes. Opened in the room, the
      add is entered on the room and takes one step. Started on the list, it
      is entered at `self`, whether a picker or a row names the room: one step
@@ -494,25 +495,27 @@ fields:
     type: "enum[chats,people,files,me,more]"
     example: "chats"
     renders: "the destination bar (compact) or rail (wide): Chats, People, Files, Me, More, always in that order, with the open one marked. The app opens on Chats. Drawn while a destination's list is read and when it could not be"
-    tag: "proposed:destination_*"
+    tag: "destination_*"
   - ceg: x_private:shell_more_row
     use: display-only
     type: "enum[agent,device,rules,decisions,record,help]"
     example: "device"
     renders: "More's six rows, each a list of its own (§2.2): the agent (only where an agent is attached), this device, rules, decisions, the record, help"
-    tag: "proposed:nav_more_*"
+    tag: "nav_more_*"
   - ceg: x_private:shell_me_entry
     use: display-only
     type: string
     example: "devices"
     renders: "Me's entries (§2.11): ID, My devices, sign-in and lock, age and safety, privacy and consent, your data, who may act for you, Billing, preferences"
-    tag: "proposed:nav_me_*"
+    tag: "nav_me_*"
 ```
 
 **Every field is `x_private:`.** The registry names families of signed rows,
 and a frame signs none. The `destination_` and `nav_` prefixes are the
-registry's shell prefixes (`shell_prefixes`, draft 6); the tags stay
-`proposed:` until the shell is built. What a row of a list draws (its circle,
+registry's shell prefixes (`shell_prefixes`, draft 6), and the app draws the
+tags (`ShellDestination.kt:81`, `:100-124`; §2.11 names the one it does not,
+`nav_me_sign_in`). `state_frame_list` stays `proposed:`: the frame draws no
+state of a list, the list's card does. What a row of a list draws (its circle,
 its group, its time, the AI mark, the count beside Waiting for you) is the
 list's card's: CSD-110 for Chats.
 
@@ -564,7 +567,7 @@ which no instance derives: the grammar derives an instance's tag from its
 primitive's prefix, and `destination` and `nav` are owned by the shell, not by
 a primitive. So the model's derived tags (`opt_frame_destination.<name>`,
 `btn_frame_more_<row>`, `btn_frame_open_entry.<entry>`) are the model's names
-for those controls and are not what the Kotlin will draw (§6.5, 8). And the
+for those controls and are not what the Kotlin draws (§6.5, 8). And the
 gate asks every CSD/5 card to name a Kotlin file it is tied to, and the file
 that draws the frame (`DestinationsShell.kt`) draws the shell tags above, which
 no instance derives, so naming it would make each a ratchet failure. `kotlin:` therefore names
@@ -598,8 +601,8 @@ defs:
 
 ```yaml csd:view
 flow: frame
-# The shell is not built (§6.1). StopSheet.kt is the sheet the frame's stop opens (CSD-145's); see "Two things the
-# model cannot say" above.
+# DestinationsShell.kt draws the frame, with the shell's tags, which no instance derives. StopSheet.kt is the sheet the
+# frame's stop opens (CSD-145's); see "Two things the model cannot say" above.
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/shell/StopSheet.kt
 instances:
@@ -624,7 +627,8 @@ instances:
 ```yaml csd:acts
 acts:
   # The stop (CSD-145, `btn_stop_everything`): in the top bar of every destination, in every state, in one place. It
-  # opens CSD-145's sheet, which is that card's.
+  # opens CSD-145's sheet, which is that card's. An observer's session has none where an assistant runs (CSD-145 §2.1):
+  # what a session may do is no input of this model.
   - {id: stop, effect: [{leave: true}]}
   # The list asks by itself when its destination opens (the placed card's own read). Not a control.
   - {id: load, present: "listed and list = idle", effect: [{ask: list}]}
@@ -707,8 +711,8 @@ decided): the tag is the one its `ItemRow` derives, and the app draws it
 its input; §6.3, 11, decided), and the page draws that one group: its members
 and invitations, and under them the group itself, CSD-102's rule, roles,
 moderators, held change, Moderation (CSD-065) and Leave (CIRISClient#547; §2.7,
-"the group's one page"). The page draws its group from the list read, not from
-the group's own read (CSD-103 gap `one-group-per-page`). A household's row is not
+"the group's one page"). The page draws its group from the group's own read,
+and the group stands in the page's route. A household's row is not
 drawn: `GET /v1/communities` lists no household and a 0.6 node founds none
 (CSD-103 gap `households-on-this-page`).
 
@@ -856,9 +860,9 @@ each list reads (the cards in §2.7).
 - id: files-one-list
   card: 'Files is one list of files across every circle, each row with its circle (section 2.2, 2.7)'
   code: 'Files opens on the self cohort (Screen.Files()), and a row of choices above it opens the household''s and the community rooms'' files as separate lists (FilesCohortSwitch, opt_files_cohort.<cohort>), each choice drawn once its read says the person has that circle: the interim the grid''s Files tabs left when it was deleted (CIRISClient#547)'
+  issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'ai\.ciris\.mobile\.shared\.ui\.screens\.files\.FilesCohortSwitch\('
-  blocked_on: 'CIRISClient#547'
 - id: shell-moderation-everyone
   card: 'Moderation''s Everyone form is under More, rules (section 2.7); its group form is on the group''s page'
   code: 'More''s rules row holds Accord, ProvisionAccordHolder and Constitutional only, so Moderation is reached from a group''s page and from a message in a chat, never in its Everyone form; the node does not serve that form yet'
@@ -961,7 +965,7 @@ CSD-110's. The registry is vendored byte for byte and is not edited here.
 10. **The group rows on People: decided** (the client lead, 2026-12-18, as
     recommended). People opens on contacts and groups (§2.2), and a group's row
     opens its page. CSD-005 draws a "Groups" section above the contacts, one
-    row per group, from the same read CSD-103 makes (`GET /v1/communities`),
+    row per group, from `GET /v1/communities`,
     each an `ItemRow` that leaves for CSD-103 (CSD-005 §2, its model's `groups`
     part). §2.11's row tag is the one that `ItemRow` derives, and it is drawn
     (CIRISClient#383).
@@ -970,8 +974,8 @@ CSD-110's. The registry is vendored byte for byte and is not edited here.
     (`GET /v1/communities/{community_id}`): its members, its invitations, add,
     invite and remove (CSD-103 §1 and its model). It is reached from the
     group's row on People and from a chat's details, which is how a group of
-    two reaches it (CIRISClient#523). The page still draws its group from the
-    list read, not the group's own (CSD-103 gap `one-group-per-page`).
+    two reaches it (CIRISClient#523). Built as decided, but for the door from a
+    chat's details (CSD-103 gap `chat-details-open-no-group-page`).
 12. **My devices as one page: decided** (the client lead, 2026-12-18, as
     recommended). My devices opens on CSD-133's list with "Add a device" on
     it, as the brief's Task 2 says, which takes one press off approving a new
@@ -1036,10 +1040,10 @@ is changed in this PR. Each names who would change it.
 |---|---|---|---|
 | 1 | No block for a card that is a frame and not a screen: `csd:surface` needs a `Screen`, so §2's block is plain `yaml` and the checker reads nothing from it (as on CSD-145 and CSD-108) | `CSD.md` §2.0, `check_csd_v3.py` | CSD/3, in this repo |
 | 2 | `csd:states` is four states of one read. A list drawn from several reads has no form for "one of them failed" | `CSD.md` §2.2; the registry's `StateBlock`, one per read | CSD/3, in this repo. The registry needs no change: one `StateBlock` per read, several on one surface (§6.3, 4) |
-| 3 | The standard encodes the grid this card retires: a surface's hop is derived as circle, tab, row, and `csd:surface` is resolved through the nav map of `CirclesNav.kt` | `CSD.md` §2.0, `check_csd_v3.py`, `testing/gate/nav_map.py` | CSD/3, in this repo, in the PR that changes the tree |
+| 3 | The standard encoded the grid this card retires: a surface's hop was derived as circle, tab, row, and `csd:surface` was resolved through the nav map of `CirclesNav.kt` | `CSD.md` §2.0, `check_csd_v3.py`, `testing/gate/nav_map.py` | done 2026-12-21, in phase 2 of CIRISClient#547: the hop is derived from §2.7 and §2.11 of this card |
 | 4 | The registry's circles and the client's are different lists, so "one per circle" cites two sources that disagree | `ui_primitives.json` `context.circle`; `CohortScope.kt` | nobody: ruled on #278 (§6.3, 2). The pill cites the registry's list and the filter the client's |
 | 5 | CSD-146 was cited by three cards with no row in `numbers.tsv`, so the roster listed it as free | `FSD/CSD/numbers.tsv` | done 2026-12-19: a `reserved` row (§6.3, 8) |
-| 6 | `csd:code_gaps` wants one pattern per mismatch. For a shell that is not built, most of this card's gaps are one fact about one file | `check_csd_code_gaps.py` | CSD/3, in this repo, if a card-wide "not built" form is wanted |
+| 6 | `csd:code_gaps` wants one pattern per mismatch. While the shell was not built, most of this card's gaps were one fact about one file | `check_csd_code_gaps.py` | CSD/3, in this repo, if a card-wide "not built" form is wanted |
 | 7 | AGENTS.md says every card has `csd:surface`, `csd:shows` and `csd:states`; the checker asks only for `csd:stage` at `envisioned`, and `CSD.md` §1 asks for the mission and the families touched | AGENTS.md, `check_csd_v3.py` `REQUIRED_AT` | CSD/3, in this repo: the three do not agree |
-| 8 | An instance's tag is derived from its primitive's prefix, and the shell's prefixes (`destination`, `nav`, `circle`, `tab`) are owned by no primitive. So the frame's bar and rows are a `Choice` and Actions whose derived tags are not the shell tags the Kotlin will draw (§2.10) | the registry's `grammar` and `shell_prefixes` | CIRISConstitution (the registry): a way for an instance to take a shell prefix, or a primitive that owns one. Not filed |
-| 9 | Every CSD/5 card must name a Kotlin file, and a card ahead of its code has none. `StopSheet.kt` is named so the gate has one, and it ties nothing (§2.10) | `check_csd5.py` `check_kotlin` | CSD/5, in this repo: a form for a modelled card with no code yet |
+| 8 | An instance's tag is derived from its primitive's prefix, and the shell's prefixes (`destination`, `nav`, `circle`, `tab`) are owned by no primitive. So the frame's bar and rows are a `Choice` and Actions whose derived tags are not the shell tags the Kotlin draws (§2.10) | the registry's `grammar` and `shell_prefixes` | CIRISConstitution (the registry): a way for an instance to take a shell prefix, or a primitive that owns one. Not filed |
+| 9 | Every CSD/5 card must name a Kotlin file, and a card ahead of its code has none. This card's frame is drawn now, but with the shell's tags alone (row 8). `StopSheet.kt` is named so the gate has one, and it ties nothing (§2.10) | `check_csd5.py` `check_kotlin` | CSD/5, in this repo: a form for a modelled card with no code yet |

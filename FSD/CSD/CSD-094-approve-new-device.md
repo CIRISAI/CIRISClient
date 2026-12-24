@@ -92,6 +92,17 @@ so the row says "Add this device?" with the two codes and no name, and never
 send a code's lifetime either, so the row draws "Shown 42 s ago" and the node's
 own `expired`, and no countdown from a constant the wire does not carry.
 
+**An approval is an adult's** (CIRISClient#684). The confirm makes the person the new
+device's owner, and CC 3.2 counts no binding whose owner a row on record places in a
+minor band. So the press first reads the person's own age on record
+(`GET /v1/self/age`, on the same device), as the claim by code does (CSD-085). Under 18
+nothing is sent and the result line says so: "This CIRIS ID is recorded as under 18, and
+the person responsible for a device has to be an adult. Nothing was sent and the device
+wasn't added." The request stays `held`, so Deny is still there to tell the new device;
+undecided, its code runs out. No age on record, and a read that got no answer, say
+nothing against the person, and the approval goes out. A device added by an app without
+this check reads the row itself once it has the person's session (CSD-147 §2.2).
+
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
 fields:
@@ -165,27 +176,28 @@ those tags are CSD-093's. The tags:
 
 | derived (this model) | the Kotlin today |
 |---|---|
-| `state_identity_management_device_requests` (value: the state) | the same root: `loading`, `error`, then `empty` or `populated` once the list answered; `approve_device_empty` beside the empty sentence |
+| `state_identity_management_device_requests` (value: the state) | the same root: `loading`, then `empty` or `populated` once the list answered, `error` or `refused` for a list that did not come; `__error` and `__refused` beside those two, whose text is the sentence; `approve_device_empty` beside the empty sentence |
 | `card_identity_management_device_card` | `card_approve_device` |
 | `txt_identity_management_device_window` | `text_approve_device_window` (value `open` or `closed`) |
-| `btn_identity_management_device_open`, `btn_identity_management_device_close` | `btn_approve_device_open`; no Stop accepting |
-| `btn_identity_management_device_show_code`, `txt_identity_management_device_contact_code`, `qr_identity_management_device_contact` | none (gap `open-shows-contact-code`) |
-| `btn_identity_management_device_retry` | none (gap `failed-read-no-retry`) |
+| `btn_identity_management_device_open`, `btn_identity_management_device_close` | `btn_approve_device_open`; Stop accepting is the same |
+| `btn_identity_management_device_show_code`, `txt_identity_management_device_contact_code`, `qr_identity_management_device_contact` | the same |
+| `btn_identity_management_device_retry` | the same, under a list that got no answer and under a refused one |
 | `btn_identity_management_device_copy_code`, `btn_identity_management_device_share_code`, `txt_identity_management_device_code_line` | the same (CIRISClient#375); Share is drawn only where the platform has a share sheet |
 | `row_identity_management_device_request.<link>` | `approve_device_request_<id>` |
-| `code_identity_management_device_match.<link>` | `text_approve_device_code_<id>` (digits only) |
-| `chip_identity_management_device_state.<link>`, `txt_identity_management_device_shown.<link>` | none (gap `six-row-shape`) |
+| `code_identity_management_device_match.<link>` | `text_approve_device_code_<id>` (digits only; the words are `txt_identity_management_device_words.<id>`, the same) |
+| `chip_identity_management_device_state.<link>`, `txt_identity_management_device_shown.<link>`, `txt_identity_management_device_reason.<link>` | the same |
 | `btn_identity_management_device_approve.<link>`, `btn_identity_management_device_deny.<link>` | `btn_approve_device_<id>`, `btn_deny_device_<id>` |
 | `sheet_identity_management_device_approve__confirm`, `__cancel` | `btn_confirm_device_request_confirm`, `btn_confirm_device_request_cancel` (`tagPrefix = CONFIRM_PREFIX`) |
-| `txt_identity_management_device_result` | `text_approve_device_outcome` (value `approved`, `denied`, `held`) and `approve_device_refusal` |
+| `txt_identity_management_device_result` | `text_approve_device_outcome` (value `confirmed`, `denied`, `closed` or `no_answer`) and `approve_device_refusal` |
 | `btn_identity_management_device_poll` | no control: the 3 s read is a timer, nothing is drawn for it |
 
 ```yaml csd:inputs
 local:
   # The last act's outcome line. A refusal is an answer and is keyed on its reason id; no answer is `no_answer`:
   # "No answer. It isn't known whether this was done", and the list is read again. The ids are every one the four
-  # owner routes can refuse with (§3.2); each has an English sentence in the bundle (the card's §6 table).
-  result: {type: enum, values: [none, confirmed, denied, closed, refused, no_answer], keyed_on: reason_id, reasons: [add_device.request_unknown, add_device.not_waiting, add_device.delegated_session, add_device.owner_pen_unavailable, add_device.no_transport, add_device.malformed_code, auth.owner_gate.invalid_session, auth.owner_gate.not_owner, auth.owner_gate.node_unowned]}
+  # owner routes can refuse with (§3.2); each has an English sentence in the bundle (the card's §6 table). The last one is
+  # the app's own no to a confirm: the age on record is under 18, and no approval was sent (§2, "An approval is an adult's").
+  result: {type: enum, values: [none, confirmed, denied, closed, refused, no_answer], keyed_on: reason_id, reasons: [add_device.request_unknown, add_device.not_waiting, add_device.delegated_session, add_device.owner_pen_unavailable, add_device.no_transport, add_device.malformed_code, auth.owner_gate.invalid_session, auth.owner_gate.not_owner, auth.owner_gate.node_unowned, mobile.approve_device_adult_required]}
   # The contact code the open press answered with. The list never carries it, so it is held from that answer only;
   # kept while the list is asked again and let go once the node answers that the window is closed.
   code:   {type: bool, lives_while: "requests != ok or requests.open"}
@@ -302,7 +314,7 @@ instances:
 acts:
   # The card's own 3 s read (awaited, never overlapping); it is not a control and no tag is drawn for it. NOTE: the model's
   # `ask` drops the old answer, so as modelled a read empties the list and closes the sheet. The code keeps the rows and the
-  # sheet across a read, and that is what to build (gap `poll-keeps-answer`; a model limit, CSD5 §6).
+  # sheet across a read, and that is what to build (gap `poll-keeps-answer`; a model limit, CSD5 §6, CIRISConstitution#284).
   - {id: device_poll, effect: [{ask: requests}]}
   # Try again: a list that got no answer, or none with a reason id, is read again by hand.
   - {id: device_retry, present: "requests = failed or (requests = ok and requests.kind = refused)", effect: [{ask: requests}]}
@@ -352,7 +364,9 @@ acts:
 widens: it makes another device of the person, with its own key and a seat at the
 person's private files, and CC's cell for `identity:occurrence` attest is confirmed
 at every scope (`confirm: true, when: always`, CC 3.3.6.4, 4.5.13), so it is sent
-only from the sheet's confirm. Deny puts nothing on the node (`deny_pairing`) and
+only from the sheet's confirm. The age the press reads before it sends is not in the
+model: under 18 is one of the refusals of `result`, and the only one with no request
+behind it. Deny puts nothing on the node (`deny_pairing`) and
 is a way out, so it takes one step, as CC 4.5.13 settled for declining an
 invitation (CSD-110 §2.1). The code asks a confirm before Deny today: gap
 `deny-confirmed`; Eric decides whether the card keeps the sheet (§6.2). Open and
@@ -374,7 +388,8 @@ the source cited beside them.
 ```yaml csd:code_gaps
 - id: poll-keeps-answer
   card: 'a re-read drops the old answer first (CSD/5 L3, and the model''s `ask`); the model therefore draws loading and closes the sheet on every read'
-  code: 'refreshNow sets only loading = true and keeps the rows and the open confirm across a read. The code is right for a 3 s read; the model cannot say so. Build the code''s behaviour, not the flicker; raised with CIRISConstitution (CSD5 §6)'
+  code: 'refreshNow sets only loading = true and keeps the rows and the open confirm across a read. The code is right for a 3 s read; the model cannot say so. Build the code''s behaviour, not the flicker; CIRISConstitution#284 (CSD5 §6)'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ApproveDeviceViewModel.kt
   open_while: '_state.value = _state.value.copy\(loading = true\)'
 ```
@@ -414,6 +429,7 @@ owner gate, and `{error, reason_id, detail}` from `by_id`; the client keys on
 | stop accepting | `DELETE /v1/self/add-device` (`close`, `:1390`) | none | 200 `{open: false}`. Held codes stay | gate; 503 `add_device.no_transport` |
 | confirm (the two screens match) | `POST /v1/self/add-device/{link}/confirm` (`confirm`, `:1406`; `AddDevice::confirm`, `:573`) | none; `link` is a number, any other text answers 404 `add_device.request_unknown` | 200 `{confirmed: true, link, digits}`. This is not "added": the join is released and the seat follows (`confirmed`, then `awaiting_voice`, then `seated`, or `failed` by id), read from the list | gate; 403 `add_device.delegated_session`; 403 `add_device.owner_pen_unavailable`; 404 `add_device.request_unknown` (no such link, or edge no longer holds it: the row is then `gone`); 409 `add_device.not_waiting` (already decided); `add_device.no_transport` as 503 when no mesh is installed and as **404** when the mesh stops mid-confirm (`:589`, mapped by the status rule `:1419`); a failure after the confirm is a row's, below |
 | deny | `POST /v1/self/add-device/{link}/deny` (`deny`, `:1424`; `AddDevice::deny`, `:606`) | none | 200 `{denied: true, link}`; nothing is written about the device | gate; 403 `add_device.delegated_session` (deny does not take the person's pen, so never `owner_pen_unavailable`); 404 `add_device.request_unknown`; 409 `add_device.not_waiting`; `add_device.no_transport` as 503 or 404 as above. The row reads `denied` before edge is told (`:617`), so a refusal can arrive for a row the list then shows `denied` |
+| the person's own age on record, read by the confirm before it sends | `GET /v1/self/age` (`src/self_age.rs`, 0.7.8) | none | 200 `{band, of, source}`: the lowest band the person ever stated, `unknown` when they stated none; `minor`, `under_13`, `13_15` and `16_17` stop the approval here | gate; any refusal or no answer lets the approval go out |
 | the new device in the roster | `GET /v1/self/occurrences` (CSD-037, CSD-133) | | the confirm's seat puts the person's voice of the device's `identity:occurrence` (`RoomsHost::seat_device`, `src/rooms/device_add.rs`); the device's `device_class` is the one it sent | |
 
 **A row's own reason id.** After the confirm a row can still end `failed`, and its
@@ -486,6 +502,8 @@ confirm sends nothing before the sheet; confirm and deny each answer `confirmed`
 a failed read with Try again; no answer after a confirm as `no_answer` and the list read
 again. `AddDeviceWireTest`: every owner route carries the bearer; confirm and deny
 carry the link as a number; the node switch sends the next confirm to the new node.
+Both, and `ApproveAgeDrawnTest`: under 18 on record sends no confirm and draws the
+sentence, no age on record and no answer send it.
 Copy and Share of the code (CIRISClient#375) are local and make no case:
 `ApproveDeviceViewModelTest` checks that Copy asks the node nothing and says "Copied",
 that the line survives the 3 s read and goes with the code when the window closes or the
@@ -494,7 +512,9 @@ share sheet itself (Android's chooser, iOS's activity sheet) is not run by any t
 
 **The CSD/5 model (§2.1).** `check_csd5.py` walks the card's states and finds no law
 broken. It leaves out what it cannot see (CSD5 §6): the Kotlin tie, the 3 s read's
-timing, and what an answer says beyond done, refused or unanswered. Read from source, not
+timing, what an answer says beyond done, refused or unanswered, and that Share is drawn
+only where the platform has a share sheet (`rememberTextShare`; a card has no key for the
+platform, CIRISClient#735). Read from source, not
 observed on a node: every `where:` clause and all of §3.
 
 **A real run** is CSD-093 §5's: two nodes, A claimed and signed in on this client, B

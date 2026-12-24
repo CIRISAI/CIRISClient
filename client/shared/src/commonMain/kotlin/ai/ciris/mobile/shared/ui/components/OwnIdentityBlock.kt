@@ -7,10 +7,13 @@ import ai.ciris.mobile.shared.ui.primitives.CirisTextButton
 import ai.ciris.mobile.shared.ui.primitives.CirisTextField
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
+import ai.ciris.mobile.shared.ui.primitives.OffReason
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.viewmodels.OwnIdentity
+import ai.ciris.mobile.shared.viewmodels.OwnNameRead
 import ai.ciris.mobile.shared.viewmodels.OwnRename
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -46,6 +49,20 @@ object OwnIdTags {
     const val OUTCOME = "txt_own_id_rename_outcome"
 }
 
+/** The name read, as `state_contacts_own_name` says it. */
+private fun ownNameState(identity: OwnIdentity): String = when (identity.read) {
+    OwnNameRead.Idle -> "idle"
+    OwnNameRead.Loading -> "loading"
+    OwnNameRead.Read -> if (identity.name != null) "populated" else "empty"
+    is OwnNameRead.Refused -> "refused"
+    OwnNameRead.Failed -> "error"
+}
+
+/** The sentence for a refusal: the bundle's for its id, else [otherwise]. Never the id and never the node's English. */
+@Composable
+private fun refusedLine(reasonId: String?, otherwise: String): String =
+    reasonId?.let { id -> localizedString(id).takeIf { it != id && it.isNotBlank() } } ?: localizedString(otherwise)
+
 /**
  * THE PERSON'S OWN FEDERATION ID, BY NAME (CIRISClient#405): the name the node serves
  * beside the ID's short form, with a copy button for each form a person hands out (the
@@ -79,11 +96,21 @@ fun OwnIdentityBlock(
         // The test-mode display override (TestDisplayName) changes only this line: the copy button, the rename's
         // draft and the PUT keep the node's name.
         val shownName = ai.ciris.mobile.shared.testing.TestDisplayName.shown(identity.name)
-        val name = shownName ?: localizedString(if (identity.readFailed) "mobile.own_id_name_unread" else "mobile.own_id_name_none")
-        Text(
-            name, style = type.title, color = if (shownName != null) t.ink else t.dim,
-            modifier = Modifier.testable(OwnIdTags.NAME, name),
-        )
+        val (nameTag, name) = when (val read = identity.read) {
+            OwnNameRead.Idle -> null to null
+            OwnNameRead.Loading -> "state_contacts_own_name__loading" to localizedString("mobile.common_loading")
+            is OwnNameRead.Refused -> "state_contacts_own_name__refused" to refusedLine(read.reasonId, "mobile.own_id_name_unread")
+            OwnNameRead.Failed -> "state_contacts_own_name__error" to localizedString("mobile.own_id_name_unread")
+            OwnNameRead.Read -> OwnIdTags.NAME to (shownName ?: localizedString("mobile.own_id_name_none"))
+        }
+        Box(Modifier.testable("state_contacts_own_name", ownNameState(identity))) {
+            if (nameTag != null && name != null) {
+                Text(
+                    name, style = type.title, color = if (identity.read == OwnNameRead.Read && shownName != null) t.ink else t.dim,
+                    modifier = Modifier.testable(nameTag, name),
+                )
+            }
+        }
         identity.keyId?.let { k ->
             val short = ai.ciris.mobile.shared.ceg.shortKey(k)
             Text(short, style = type.signed, color = t.dim, modifier = Modifier.testable(OwnIdTags.SHORT, short))
@@ -107,31 +134,38 @@ fun OwnIdentityBlock(
             Text(line, style = type.label, color = t.dim, modifier = Modifier.testable(OwnIdTags.COPIED, line))
         }
         when (rename) {
-            OwnRename.Closed, is OwnRename.Done, is OwnRename.Refused -> {
+            OwnRename.Closed, is OwnRename.Done, is OwnRename.Refused, is OwnRename.NotKnown -> {
                 when (rename) {
                     is OwnRename.Done -> localizedString("mobile.own_id_rename_done", "name", rename.name)
-                    is OwnRename.Refused -> localizedString(rename.reasonId ?: "mobile.own_id_rename_no_answer")
+                    is OwnRename.Refused -> refusedLine(rename.reasonId, "mobile.setup_apply_refused")
+                    is OwnRename.NotKnown -> localizedString("mobile.own_id_rename_no_answer")
                     else -> null
                 }?.let { line ->
                     Text(
-                        line, style = type.body, color = if (rename is OwnRename.Refused) t.danger else t.dim,
+                        line, style = type.body, color = if (rename is OwnRename.Done) t.dim else t.danger,
                         modifier = Modifier.testable(OwnIdTags.OUTCOME, line),
                     )
                 }
-                if (identity.keyId != null && !identity.readFailed) {
+                if (identity.keyId != null && identity.read == OwnNameRead.Read) {
                     CirisTextButton(localizedString("mobile.own_id_rename"), tag = OwnIdTags.RENAME, onClick = onStartRename)
                 }
             }
             is OwnRename.Editing, OwnRename.Saving -> {
                 val draft = (rename as? OwnRename.Editing)?.draft.orEmpty()
+                val hasNewName = draft.isNotBlank() && draft.trim() != identity.name
                 CirisTextField(tag = OwnIdTags.INPUT, value = draft, onValueChange = onEditDraft, enabled = rename is OwnRename.Editing)
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CirisTextButton(localizedString("common_cancel"), tag = "btn_own_id_rename_cancel", onClick = onCancel)
+                    CirisTextButton(localizedString("common_cancel"), tag = "btn_contacts_own_rename_cancel", onClick = onCancel)
                     CirisButton(
                         localizedString("mobile.own_id_rename_save"), tag = OwnIdTags.SAVE, onClick = onSave,
-                        enabled = rename is OwnRename.Editing && draft.isNotBlank() && draft.trim() != identity.name,
+                        enabled = rename is OwnRename.Editing && hasNewName,
                     )
+                    OffReason(OwnIdTags.SAVE, off = rename == OwnRename.Saving)
+                }
+                if (rename is OwnRename.Editing && !hasNewName) {
+                    val needs = localizedString("mobile.own_id_rename_needs_name")
+                    Text(needs, style = type.label, color = t.dim, modifier = Modifier.testable("btn_own_id_rename_save__reason", needs))
                 }
                 if (rename is OwnRename.Editing && rename.confirming) {
                     ConfirmSheet(

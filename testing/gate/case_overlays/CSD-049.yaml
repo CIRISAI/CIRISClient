@@ -1,0 +1,15 @@
+merge:
+  inputs:
+    reads:
+      snapshot:
+        answers:
+          # federation_surface.rs:186-214: since 0.6 a node sends no depth (null) and no standing of its replication
+          counted: {real: device, carries: {answer: figures, depth: false, plane: false}}
+          # auth/operator_gate.rs:35 and federation_peers.rs:201: only an app that reads another node is ever told this. No reason id
+          # is sent; the sentence is the bundle's `auth.not_the_owner`, which the card names for it.
+          not_the_owner:
+            status: 403
+            keyed_on: none
+            words: You are signed in, but not as this device's owner
+            body: {error: federation peer sideband writes require the owner (SYSTEM_ADMIN) role}
+            carries: {answer: denied, depth: false, plane: false}

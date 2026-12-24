@@ -263,24 +263,28 @@ of any version serves a post, its thread, its body or its quality to observe.
 - id: post-screen-not-built
   card: 'a page that draws one blog post: its title, where it was first published, its URL, whether it is from a known key, its tags and its AI marking, from the post record; or, where the node holds no such post, "On a post not on this device" above its comments (the draft''s read `post`)'
   code: 'no screen draws this card and no client call reads a post: CIRISApp.kt declares no screen for it, the route map has no post route, and no server serves one (CIRISServer v0.7.5 does not link NodeCore, Cargo.toml:123; NodeCore has only build_blog_payload and ingest_blog_post, src/ingest.rs:1756 and :3401, and exports neither to Python). So the read `post` is `via: none` and carries `kind = not_served`'
+  issue: 'CIRISClient#737'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_posts_post'
   blocked_on: 'CIRISServer: NodeCore folds in at Server 1.0 (Cargo.toml, the ciris-node-core line), then a route for a post; then a screen here'
 - id: post-body-not-fetched
   card: 'the post body, fetched by its digest and hashed before it is drawn (the draft''s read `body`)'
   code: 'no screen fetches a post body. The client''s one content fetch, fetchFederationContent (POST /v1/federation/content/{content_id}, CSD-047), is called by no screen of this card, and no node on 0.6 or later serves it: CIRISServer v0.7.5 routes.tsv lacks it and capabilities() drops fetch_content (src/federation_surface.rs:36-52). So the read `body` is `via: none` and carries `kind = not_served`'
+  issue: 'CIRISClient#737'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_posts_body'
   blocked_on: 'CIRISServer: serve a content fetch on edition 2 (CSD-047, gap content-route-not-served); then a screen here'
 - id: post-thread-not-composed
   card: 'the comments on a post and the replies to them, each with its handle, platform, time, body, AI marking and, for a reply, the comment it answers or that it answers one this node does not hold (the draft''s read `thread`)'
   code: 'no client call reads it, no route serves it and no NodeCore function composes it: nothing in NodeCore main 6d6a4ac src/compose.rs collects the Contributions whose topical_relations name a post (comments_on) or a comment (replies_to); CC 3.3.11 calls thread traversal "consumer-side composition over the existing edge set". So the read `thread` is `via: none` and carries `kind = not_served`'
+  issue: 'CIRISClient#737'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_posts_comments'
   blocked_on: 'CIRISNodeCore: a compose that returns a post''s comments and the replies to them; then CIRISServer: a route for it'
 - id: post-quality-not-read
   card: 'the post''s quality, one average per axis with its count of ratings (the draft''s read `quality`)'
   code: 'no client call reads it and no route serves it: NodeCore composes it (compose_article_quality with sub_kind blog_post, src/compose.rs:1358 and :1384; Python article_quality, src/python.rs:323), and CIRISServer v0.7.5 does not link NodeCore. So the read `quality` is `via: none` and carries `kind = not_served`'
+  issue: 'CIRISClient#737'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_posts_quality'
   blocked_on: 'CIRISServer: a route for NodeCore''s quality reading once NodeCore folds in (Server 1.0)'

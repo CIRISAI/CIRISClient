@@ -57,6 +57,8 @@ object RosterTags {
     const val REREAD = "btn_identity_management_poll"
     const val HISTORY = "self_roster_history"
     const val CONFIRM_PREFIX = "confirm_roster_answer"
+    /** The same sheet when it asks for an objection. */
+    const val CONFIRM_OBJECT_PREFIX = "confirm_roster_object"
     fun row(id: String) = "self_roster_row_$id"
     fun kind(id: String) = "text_self_roster_kind_$id"
     fun signatures(id: String) = "text_self_roster_signatures_$id"
@@ -65,6 +67,7 @@ object RosterTags {
     fun own(id: String) = "text_self_roster_own_$id"
     fun answered(id: String) = "text_self_roster_answered_$id"
     fun alreadyAnswered(id: String) = "txt_self_roster_already_answered_$id"
+    fun signing(id: String) = "txt_identity_management_roster_signing.$id"
     fun assent(id: String) = "btn_self_roster_assent_$id"
     fun objectTo(id: String) = "btn_self_roster_object_$id"
     fun settled(id: String) = "text_self_roster_settled_$id"
@@ -147,25 +150,36 @@ fun SelfRosterCard(viewModel: SelfRosterViewModel, labels: Map<String, String>, 
         Text(localizedString("mobile.roster_desc"), style = type.body, color = t.dim)
         Spacer(Modifier.height(10.dp))
 
+        Column(Modifier.testable("state_identity_management_roster_list", rosterListState(state, notOnV62))) {
         if (notOnV62) {
             val why = localizedString("mobile.roster_not_on_v62")
             Text(why, style = type.body, color = t.dim, modifier = Modifier.testable(RosterTags.UNAVAILABLE, why))
-            return@CardShell
+            return@Column
         }
         if (state.nodeTooOld) {
             val why = localizedString("mobile.roster_too_old")
             Text(why, style = type.body, color = t.dim, modifier = Modifier.testable(RosterTags.TOO_OLD, why))
-            return@CardShell
+            return@Column
         }
+        // Nothing has been read yet. A later read keeps what stands here.
+        if (!state.loaded) StateBlock(ListState.Loading, tag = "state_identity_management_roster_list__loading", inline = true)
         state.refusal?.let { r ->
             RosterRefusalBlock(r.reasonId, r.detail, localizedString("mobile.roster_refused"), RosterTags.REFUSAL)
         }
-        if (state.loaded && state.proposals.isEmpty() && state.refusal == null) {
+        if (state.readFailed) {
+            StateBlock(
+                ListState.Error(localizedString("mobile.state_read_failed"), localizedString("mobile.state_read_failed_body")),
+                tag = "state_identity_management_roster_list__error",
+                inline = true,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        if (state.loaded && state.proposals.isEmpty() && state.refusal == null && !state.readFailed) {
             StateBlock(ListState.Empty(localizedString("mobile.roster_empty")), tag = RosterTags.EMPTY, inline = true)
         }
         // Under a refused or failed read the rows would state who agreed and
         // what is waiting as of a read that is no longer true; the VM keeps them.
-        if (state.refusal == null) state.proposals.forEach { s -> ProposalRow(s, state, labels, viewModel) }
+        if (state.refusal == null && !state.readFailed) state.proposals.forEach { s -> ProposalRow(s, state, labels, viewModel) }
 
         state.answerRefusal?.let { r ->
             RosterRefusalBlock(r.reasonId, r.detail, localizedString("mobile.roster_answer_refused"), RosterTags.ANSWER_REFUSAL)
@@ -198,12 +212,13 @@ fun SelfRosterCard(viewModel: SelfRosterViewModel, labels: Map<String, String>, 
                 )
             }
         }
-        if (state.history.isNotEmpty() && state.refusal == null) {
+        if (state.history.isNotEmpty() && state.refusal == null && !state.readFailed) {
             Spacer(Modifier.height(10.dp))
             Column(modifier = Modifier.fillMaxWidth().testable(RosterTags.HISTORY)) {
                 Text(localizedString("mobile.roster_history_title"), style = type.label, color = t.mute)
                 state.history.forEach { h -> SettledLine(h, labels, state) }
             }
+        }
         }
     }
 
@@ -223,9 +238,21 @@ fun SelfRosterCard(viewModel: SelfRosterViewModel, labels: Map<String, String>, 
             onConfirm = { viewModel.confirm() },
             onDismiss = { viewModel.dismissConfirm() },
             destructive = !c.assent,
-            tagPrefix = RosterTags.CONFIRM_PREFIX,
+            tagPrefix = if (c.assent) RosterTags.CONFIRM_PREFIX else RosterTags.CONFIRM_OBJECT_PREFIX,
         )
     }
+}
+
+/** The list, as `state_identity_management_roster_list` says it: `loading` while a read is out, though the rows stay drawn. */
+private fun rosterListState(state: SelfRosterUiState, notOnV62: Boolean): String = when {
+    notOnV62 -> "not_on_this_node"
+    state.loading -> "loading"
+    state.nodeTooOld -> "not_on_this_node"
+    state.refusal != null -> "refused"
+    state.readFailed -> "error"
+    !state.loaded -> "idle"
+    state.proposals.isEmpty() -> "empty"
+    else -> "populated"
 }
 
 /** A refusal by id: the bundle's words first, the node's English beneath; the English alone when the id is unknown. */
@@ -335,6 +362,11 @@ private fun ProposalRow(s: RosterStanding, state: SelfRosterUiState, labels: Map
                     onClick = { viewModel.askObject(s) },
                 )
             }
+            // One answer at a time: while one is being signed, every change's two buttons are off.
+            if (state.working != null) {
+                val why = localizedString("mobile.roster_signing")
+                Text(why, style = type.label, color = t.dim, modifier = Modifier.testable(RosterTags.signing(id), why))
+            }
         }
     }
 }
@@ -344,7 +376,9 @@ private fun SettledLine(h: RosterSettled, labels: Map<String, String>, state: Se
     val t = CirisTheme.tokens
     val change = changeText(h.proposal, labels, state)
     val line = when (h.how) {
-        RosterSettledHow.LANDED -> localizedString("mobile.roster_settled_landed", "change", change)
+        RosterSettledHow.LANDED ->
+            if (h.released) localizedString("mobile.roster_settled_released", mapOf("change" to change, "device" to deviceName(h.proposal.target, labels, state)))
+            else localizedString("mobile.roster_settled_landed", "change", change)
         RosterSettledHow.CLOSED -> localizedString("mobile.roster_settled_closed", "change", change)
         RosterSettledHow.CANCELLED -> localizedString("mobile.roster_settled_cancelled", mapOf("change" to change, "reason" to cancelledReasonText(h.reason)))
         RosterSettledHow.REFUSED -> localizedString("mobile.roster_settled_refused", mapOf("change" to change, "reason" to refusedReasonText(h.reason)))
@@ -352,6 +386,6 @@ private fun SettledLine(h: RosterSettled, labels: Map<String, String>, state: Se
     Text(
         line, style = CirisTheme.type.label,
         color = if (h.how == RosterSettledHow.LANDED) t.ok else t.dim,
-        modifier = Modifier.padding(top = 2.dp).testable(RosterTags.settled(h.proposal.id), h.how.name.lowercase()),
+        modifier = Modifier.padding(top = 2.dp).testable(RosterTags.settled(h.proposal.id), if (h.released) "released" else h.how.name.lowercase()),
     )
 }
