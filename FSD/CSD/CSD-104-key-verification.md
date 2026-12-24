@@ -374,7 +374,7 @@ instances:
 
 ```yaml csd:acts
 acts:
-  - {id: refresh, enabled: "peer != pending", reason: mobile.state_loading, slots: [reason], was: {root: btn_federation_peer_detail_refresh, reason: btn_federation_peer_detail_refresh__reason},
+  - {id: refresh, enabled: "peer != pending", reason: mobile.state_loading, was: btn_federation_peer_detail_refresh,
      effect: [{set: {banner: false}}, {ask: peer}, {ask: sas}]}
   - {id: copy_key, present: body, was: btn_copy_peer_key, effect: []}
   - id: sas_match
@@ -452,7 +452,7 @@ acts:
    `text_reachability_<medium>` are never drawn from a node today), and the appearance
    fields' starting values (a text is blank or filled).
 7. **The shared error banner.** `ErrorBanner` is drawn from
-   `ui/screens/federation/ErrorBanner.kt` (`banner_federation_error`, `btn_dismiss_error`),
+   `NetworkIdentityScreen.kt` (`banner_federation_error`, `btn_dismiss_error`),
    not from a file this card names. This screen hands it the derived tags, so
    `banner` and `banner_dismiss` have those only.
 

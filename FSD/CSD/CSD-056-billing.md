@@ -454,7 +454,7 @@ acts:
   - {id: balance_again, present: "purchase_result in [credited, unknown] and credits in [ok, failed]", effect: [{ask: credits}]}
   # Refresh in the page's bar: asks the balance and the store again. It stands and waits while either is out, and it is
   # not drawn on a device with no AI assistant.
-  - {id: refresh, present: "not no_billing", enabled: "credits in [ok, failed] and not (shop and store = pending)", reason: mobile.state_loading, slots: [reason], effect: [{ask: credits}, {ask: store}]}
+  - {id: refresh, present: "not no_billing", enabled: "credits in [ok, failed] and not (shop and store = pending)", reason: mobile.state_loading, effect: [{ask: credits}, {ask: store}]}
   # The session banner's door: the shell's sign-in (Login on a desktop; on a phone, the sign-in sheet over the app,
   # CIRISApp.kt sessionEndedOnPhone).
   - {id: sign_in_again, present: session_dead, effect: [{leave: true}]}

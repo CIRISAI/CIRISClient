@@ -205,8 +205,7 @@ local:
   act_note: {type: enum, values: [none, pause_declined, resume_declined, step_declined, unconfirmed]}
   # A step was taken on this visit and the AI assistant has not been read as anything but paused since: the step
   # point it stopped at and the time it took are drawn. Any answer that is not `paused` ends it, but for "asked too
-  # often" (throttled), which says nothing of it. So does a Resume that was done, and a Resume or a step without an
-  # answer. What the next step will do (`next_step`) goes with it.
+  # often" (throttled), which says nothing of it.
   stepped: {type: bool, lives_while: "runtime != ok or runtime.answer in [paused, throttled]"}
   # What the next step will do, as the AI assistant's last step answer said it (the state read carries no step point,
   # CIRISAgent#1483), and lasting as long as the paused state it was read under:
@@ -356,9 +355,9 @@ acts:
     effect:
       - {set: {act_note: none}}
       - issue: resume
-        on_ok:      [{set: {stepped: false, next_step: unknown}}, {ask: runtime}]
+        on_ok:      [{set: {stepped: false}}, {ask: runtime}]
         on_refused: [{set: {act_note: resume_declined}}, {ask: runtime}]
-        on_fail:    [{set: {act_note: unconfirmed, stepped: false, next_step: unknown}}, {ask: runtime}]
+        on_fail:    [{set: {act_note: unconfirmed}}, {ask: runtime}]
   # One step, while it says it is paused and the next step is known not to perform an action. One press.
   - id: step
     present: "paused_now and next_step = thinking"
@@ -387,11 +386,8 @@ while the next step will perform the named action or this device cannot see
 whether it will (`next_step`, which also ends when the AI assistant is read as
 anything but paused). Every outcome of a
 press reads the state again, except a step that was taken: it leaves the paused
-state as read, and draws where the step stopped. After a Resume or a step that got
-no answer nobody knows where the AI assistant stands, so the step lines end, and
-what the next step will do is unknown again. A Resume that was done ends them too,
-even when the next read finds the AI assistant paused: it ran on in between.
-Otherwise the step lines last while the
+state as read, and draws where the step stopped. After a step that got no answer
+nobody knows where it stopped, so the step lines end. The step lines last while the
 AI assistant is still read as paused; any answer that is not `paused`, a resume
 from another screen or device included, ends them (`stepped`'s `lives_while`).
 Refresh clears the line about the last press.

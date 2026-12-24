@@ -72,11 +72,8 @@ class ConfigWireTest {
         settled()
     }
 
-    /** What [act] presses gets no answer in between, however quick the device is, and then the one it came to. */
     private suspend fun press(act: () -> Unit) {
-        device.keeps = { true }
         act()
-        device.keeps = { false }
         settled()
     }
 
