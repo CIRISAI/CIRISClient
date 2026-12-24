@@ -368,6 +368,7 @@ private fun AuditFiltersSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AuditStatsBar(
     /** Null when every entry is drawn. */
@@ -375,7 +376,8 @@ private fun AuditStatsBar(
     displayedEntries: Int,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    // It wraps: side by side, the total was left what the first count did not take, a letter or two to a line.
+    FlowRow(
         modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
@@ -387,7 +389,7 @@ private fun AuditStatsBar(
             text = showing,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testable("stat_audit_showing", showing)
+            modifier = Modifier.padding(end = 8.dp).testable("stat_audit_showing", showing)
         )
         if (totalEntries != null) {
             val total = localizedString("audit_total").replace("{count}", totalEntries.toString())
