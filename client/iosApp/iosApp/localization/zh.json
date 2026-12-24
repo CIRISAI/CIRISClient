@@ -1513,6 +1513,7 @@
     "adapter_reload_declined": "AI 助手未重新加载 {name}。",
     "adapter_remove_declined": "AI 助手未移除 {name}。",
     "adapter_wizard_declined": "AI 助手未接受此内容。",
+    "adapter_step_taken": "您第一次提供的内容仍然有效。要提供其他内容，请返回并重新设置适配器。",
     "adapter_admin_only": "只有此 AI 助手的管理员才能执行此操作。",
     "adapter_own_words": "原话：{words}",
     "adapter_scan_failed": "扫描未成功。请重新扫描，或输入地址。",

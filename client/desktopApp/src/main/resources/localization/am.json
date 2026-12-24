@@ -2234,6 +2234,7 @@
     "adapter_reload_declined": "AI ረዳቱ {name}ን እንደገና አልጫነም።",
     "adapter_remove_declined": "AI ረዳቱ {name}ን አላስወገደም።",
     "adapter_wizard_declined": "AI ረዳቱ ይህን አልተቀበለም።",
+    "adapter_step_taken": "በመጀመሪያው ጊዜ የሰጡት እንዳለ ይቆያል። ሌላ ነገር ለመስጠት፣ ተመልሰው አስተላላፊውን እንደገና ያዋቅሩ።",
     "adapter_admin_only": "ይህን ማድረግ የሚችሉት የዚህ AI ረዳት አስተዳዳሪዎች ብቻ ናቸው።",
     "adapter_own_words": "በራሱ ቃላት፦ {words}",
     "adapter_scan_failed": "ስካኑ አልሠራም። እንደገና ስካን ያድርጉ፣ ወይም አድራሻውን ይተይቡ።",

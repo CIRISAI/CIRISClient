@@ -2048,6 +2048,7 @@
     "adapter_reload_declined": "AIアシスタントは{name}を再読み込みしませんでした。",
     "adapter_remove_declined": "AIアシスタントは{name}を削除しませんでした。",
     "adapter_wizard_declined": "AIアシスタントはこれを受け付けませんでした。",
+    "adapter_step_taken": "最初に指定した内容が引き続き有効です。別の内容を指定するには、戻ってアダプターを再設定してください。",
     "adapter_admin_only": "この操作ができるのは、このAIアシスタントの管理者のみです。",
     "adapter_own_words": "原文のまま：{words}",
     "adapter_scan_failed": "スキャンできませんでした。もう一度スキャンするか、アドレスを入力してください。",

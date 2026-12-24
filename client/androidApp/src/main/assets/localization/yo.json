@@ -2061,6 +2061,7 @@
     "adapter_reload_declined": "Olùrànlọ́wọ́ AI náà kò ṣe ìgbékalẹ̀ {name} lẹ́ẹ̀kan sí.",
     "adapter_remove_declined": "Olùrànlọ́wọ́ AI náà kò yọ {name} kúrò.",
     "adapter_wizard_declined": "Olùrànlọ́wọ́ AI náà kò tẹ́wọ́ gba èyí.",
+    "adapter_step_taken": "Ohun tí o kọ́kọ́ fún un ni ó ṣì ń ṣiṣẹ́. Láti fún un ní nǹkan mìíràn, padà sẹ́yìn kí o sì tún atúnṣe náà ṣètò.",
     "adapter_admin_only": "Àwọn alábòójútó olùrànlọ́wọ́ AI yìí nìkan ni ó lè ṣe èyí.",
     "adapter_own_words": "Ní ọ̀rọ̀ ara rẹ̀: {words}",
     "adapter_scan_failed": "Ìwádìí náà kò ṣiṣẹ́. Tún ṣe ìwádìí, tàbí tẹ àdírẹ́sì náà.",

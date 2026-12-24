@@ -2128,6 +2128,7 @@
     "adapter_reload_declined": "Der KI-Assistent hat {name} nicht neu geladen.",
     "adapter_remove_declined": "Der KI-Assistent hat {name} nicht entfernt.",
     "adapter_wizard_declined": "Der KI-Assistent hat das nicht angenommen.",
+    "adapter_step_taken": "Es gilt weiterhin, was Sie beim ersten Mal angegeben haben. Um etwas anderes anzugeben, gehen Sie zurück und richten Sie den Adapter erneut ein.",
     "adapter_admin_only": "Nur die Administratoren dieses KI-Assistenten können das tun.",
     "adapter_own_words": "In seinen eigenen Worten: {words}",
     "adapter_scan_failed": "Der Scan hat nicht funktioniert. Wiederholen Sie den Scan, oder geben Sie die Adresse ein.",

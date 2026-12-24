@@ -2235,6 +2235,7 @@
     "adapter_reload_declined": "Msaidizi wa AI hakupakia {name} tena.",
     "adapter_remove_declined": "Msaidizi wa AI hakuondoa {name}.",
     "adapter_wizard_declined": "Msaidizi wa AI hakukubali hili.",
+    "adapter_step_taken": "Kile ulichotoa mara ya kwanza bado kinatumika. Ili kutoa kitu kingine, rudi nyuma na usanidi adapter tena.",
     "adapter_admin_only": "Ni wasimamizi wa msaidizi wa AI huyu tu wanaoweza kufanya hivi.",
     "adapter_own_words": "Kwa maneno yake mwenyewe: {words}",
     "adapter_scan_failed": "Uchambuzi wa mtandao haukufanikiwa. Jaribu tena, au andika anwani.",
