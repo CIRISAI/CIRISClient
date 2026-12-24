@@ -353,6 +353,7 @@
   "approval_start_work": "Approve & start work",
   "approval_summary": "Review these to unblock the AI assistant.",
   "approval_summary_with_budget": "{count} of these need a budget decision before the AI assistant can act.",
+  "approval_summary_with_budget_one": "1 of these needs a budget decision before the AI assistant can act.",
   "approval_tool_arguments": "Values the AI assistant proposes to pass",
   "approval_tool_arguments_omitted": "The AI assistant's arguments were too large to show here.",
   "approval_tool_capabilities": "What this tool can do",
@@ -399,7 +400,7 @@
       "pin_missing": "first-run ROOT claim must carry `claim_pin` (the one-time PIN printed on this node's console at boot)",
       "already_claimed": "root already claimed; first-run setup is closed",
       "body_invalid": "The setup request couldn't be read, so nothing was claimed.",
-      "cohort_invalid": "That setup scope isn't one this node knows. It must be self, family or community.",
+      "cohort_invalid": "This device can't be added to that circle. Choose another one.",
       "cohort_missing": "first-run ROOT claim must carry `cohort_scope` (one of self|family|community)",
       "no_pending_session": "no session is waiting: this device was not claimed by another device in the last 15 minutes, or its session was already collected",
       "node_code_invalid": "The node code couldn't be read. Check it and try again.",
@@ -567,7 +568,7 @@
   "claim": {
     "bad_request": "That claim request couldn't be read.",
     "binding_unsigned": "The owner binding couldn't be signed, so the other device wasn't claimed.",
-    "cohort_invalid": "That isn't a scope a device can be claimed into. It must be self, family or community.",
+    "cohort_invalid": "The other device can't be added to that circle. Choose another one.",
     "did_not_land": "This device still has no owner, so the claim didn't happen. Try again.",
     "no_identity": "no responsible-user identity yet — create your federation ID (POST /v1/self/identity) before claiming ownership",
     "no_route": "this node code carries no address this device can reach, and it is not this device — scan the code on the same network as the new device, or give its address",
@@ -1839,6 +1840,7 @@
     "adapter_sign_in": "Sign In",
     "adapter_step_count": "Step {current} of {total}",
     "adapter_steps_count": "{count} steps",
+    "adapter_steps_count_one": "1 step",
     "adapter_tap_add": "Tap + to add your first adapter",
     "adapter_tap_signin": "Tap below to sign in via your browser.",
     "adapter_tools": "Tools Provided",
@@ -1893,6 +1895,7 @@
     "audit_result": "Result:",
     "audit_security": "Security",
     "audit_showing": "Showing {count} entries",
+    "audit_showing_one": "Showing 1 entry",
     "audit_signature": "Signature",
     "audit_tool_execution": "Tool Execution",
     "audit_try_filters": "Try adjusting your filters",
@@ -2088,7 +2091,7 @@
     "consent_not_created_desc": "Your consent record will be automatically created after your first interaction with CIRIS. This ensures meaningful engagement before establishing a consent relationship.",
     "consent_partnership_pending": "Partnership request pending...",
     "consent_patterns": "Patterns",
-    "consent_pending_desc": "Your partnership request is being reviewed. You will be notified when a decision is made.",
+    "consent_pending_desc": "The AI assistant hasn't decided yet. You'll see its answer on this page.",
     "consent_pending_title": "Partnership Request Pending",
     "consent_reason_none": "No reason provided",
     "consent_request_partnership": "Request Partnership",
@@ -2278,6 +2281,7 @@
     "env_cond_poor": "Poor",
     "env_condition": "Condition",
     "env_context_enrichment": "Context Enrichment ({count} sources)",
+    "env_context_enrichment_one": "Context Enrichment (1 source)",
     "env_delete": "Delete",
     "env_delete_confirm": "Are you sure you want to delete \"{name}\"?",
     "env_delete_item": "Delete Item",
@@ -2362,7 +2366,7 @@
     "help_a_no_response": "Check your network connection and credit balance (if using CIRIS Proxy). Verify your API key is valid (if using BYOK). Check the Services screen to ensure all services are healthy.",
     "help_a_tools": "Tools depend on which adapters are enabled. Common tools include web search, weather, navigation, and home automation. View available tools in the Tools screen.",
     "help_a_what_is_ciris": "CIRIS (Core Identity, Integrity, Resilience, Incompleteness, and Signalling Gratitude) is an ethical AI assistant that runs on your device. It uses principled decision-making to help with tasks while maintaining transparency about its capabilities and limitations.",
-    "help_copyright": "© 2024 CIRIS AI. All rights reserved.",
+    "help_copyright": "© 2024 CIRIS AI. CIRIS is free software under the GNU AGPL, version 3.",
     "help_documentation": "View Documentation",
     "help_q_app_slow": "Why is the app running slowly?",
     "help_q_attestation": "What is device attestation?",
@@ -2997,6 +3001,7 @@
     "scheduler_state_wakeup_desc": "Starting up",
     "scheduler_state_work_desc": "Processing tasks normally",
     "scheduler_task_count": "{count} tasks",
+    "scheduler_task_count_one": "1 task",
     "scheduler_tasks": "Scheduled Tasks",
     "scheduler_trigger": "Trigger Prompt",
     "scheduler_trigger_hint": "What CIRIS should do when task triggers",
@@ -3534,6 +3539,7 @@
     "tools_all_providers": "All Providers",
     "tools_cost": "Cost:",
     "tools_count": "{count} tools",
+    "tools_count_one": "1 tool",
     "tools_no_match": "No tools match your filters",
     "tools_no_tools": "No tools available",
     "tools_parameters": "Parameters",
@@ -4548,12 +4554,13 @@
     "add_fedid_no_answer_none": "This device was asked again and shows none yet.",
     "add_fedid_no_answer_unread": "This device was asked again and couldn't say.",
     "add_fedid_added": "Your federation ID is added.",
+    "add_fedid_private": "This device stays private.",
     "add_fedid_announce_no_answer": "No answer came back, so it isn't known yet whether the federation can see this device.",
     "add_fedid_announce_not_sent": "The announcement wasn't sent, so nothing was made known.",
     "add_fedid_announce_later": "To check, or to try again: {people} › {share}.",
     "add_fedid_fact_changes_private": "A federation ID is minted under this name and this device is re-rooted on it; your login is preserved. This device stays private (self-scoped). The old root is superseded, not restored.",
     "add_fedid_fact_signs": "Who signs",
-    "add_fedid_fact_signs_value": "This device, on your owner session: it mints the key and signs the re-rooting with it. This app holds no keys.",
+    "add_fedid_fact_signs_value": "This device, while you're signed in as its owner. It makes the key and signs with it that this device is yours. This app holds no keys.",
     "storage_empty": "This device is not holding anything yet.",
     "storage_oldest_approx": "Oldest (approx.)",
     "storage_newest_approx": "Newest (approx.)",
@@ -6172,6 +6179,7 @@
       "none_reported": "This device reported no transports.",
       "not_measured": "Not yet measured",
       "peers": "peers",
+      "peers_one": "1 peer",
       "refresh": "Refresh",
       "row": {
         "bytes_in": "Bytes In",
@@ -6222,7 +6230,7 @@
       "proxy_description": "Local AI assistant with proxy federation surface.",
       "proxy_label": "Proxy",
       "server_description": "Full federation node.",
-      "server_disk_gate": "Requires ≥256 GB free disk · {available} free of {required} required",
+      "server_disk_gate": "Needs {required} of free disk space. {available} is free.",
       "set_in_settings": "Your AI assistant's network mode (Client, Proxy or Server) is set in Settings, with the rest of your AI assistant's configuration.",
       "server_label": "Server",
       "subtitle": "How this AI assistant participates in the federation. Edge will restart on change.",
@@ -6386,6 +6394,7 @@
       "clear": "Clear",
       "dismiss": "Dismiss",
       "event_count": "{count} events",
+      "event_count_one": "1 event",
       "last_event_id": "Last-Event-ID: {id}",
       "pause": "Pause",
       "reconnect": "Reconnect",
@@ -6423,7 +6432,7 @@
       "empty": "No peers to visualize.",
       "legend": {
         "blocked": "Blocked",
-        "canonical_hint": "Thicker ring outline = canonical (ships with the AI assistant).",
+        "canonical_hint": "Thicker ring outline = canonical (one of the CIRIS public servers).",
         "edge_hint": "Edge opacity reflects per-medium reachability.",
         "title": "Trust state",
         "trusted": "Trusted",
@@ -6431,7 +6440,8 @@
         "untrusted": "Untrusted"
       },
       "refresh": "Refresh",
-      "summary": "{count} peers · {canonical} canonical"
+      "summary": "{count} peers · {canonical} canonical",
+      "summary_one": "1 peer · {canonical} canonical"
     }
   },
   "network_ops": {
@@ -7617,7 +7627,10 @@
   },
   "deferral": {
     "unknown_request": "This device doesn't know this deferral's request.",
-    "no_identity": "Your decision wasn't recorded. It has to be signed with your federation ID, and that ID isn't on this device."
+    "no_identity": "Your decision wasn't recorded. It has to be signed with your federation ID, and that ID isn't on this device.",
+    "refused": "Your decision wasn't recorded. This device didn't accept it.",
+    "store": "Your decision wasn't recorded. This device couldn't sign or save it. Try again in a moment.",
+    "timeout": "Signing your decision took too long, so it isn't known whether it was recorded. The list was read again."
   },
   "binding": {
     "challenge_malformed": "The room's sign-in check couldn't be read.",
@@ -7680,7 +7693,7 @@
     "split_engine_awaits_persist": "This device can't sign for itself on a split home yet."
   },
   "self_identity": {
-    "alias_held": "This home already holds a key with that name.",
+    "alias_held": "This device already has a key with that name. Choose another name.",
     "owner_held": "This device already has its owner's key, so no new one was made.",
     "owner_unreadable": "This device couldn't read who owns it, so no key was made."
   },

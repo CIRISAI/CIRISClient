@@ -202,8 +202,11 @@ when the confirm opens, it also says that the AI assistants on it are paused. It
 app's own log is in the home, so it is paused for the delete and starts again after;
 on a computer a backend this app did not start is first asked to stop, and the
 erase goes ahead whatever it answers). An erase cannot be undone, so it is
-confirmed (`way_back: none`, CSD5 §5). Done, the app goes to Startup (a phone on
-Android restarts); not done, the screen says the erase did not complete.
+confirmed (`way_back: none`, CSD5 §5). It is pending from that press, as a
+sign-in is: "Erasing…" is drawn in the chooser's place (`txt_login_erasing`), and
+nothing but the language picker can be pressed, the status badge neither. Done,
+the app goes to Startup (a phone on Android restarts); not done, the screen says
+the erase did not complete.
 
 ```yaml csd:inputs
 context: []
@@ -291,10 +294,11 @@ writes:
   # Erase this device's CIRIS data (`onResetSetup`, `CIRISApp.kt:5605-5819`; `wipeLocalData`). On a computer, a backend this
   # app did not start is first asked to stop (POST /v1/system/local-shutdown, loopback only: 0.7.5 `src/local_shutdown.rs`, and
   # CIRISAgent's own) and the erase goes ahead whatever it answers. No row, and no way back.
-  reset:    {via: local, sends: [], row: null, way_back: none, confirm: true}
+  # Pending from the confirm until the app starts again or the erase is known not to be complete (`LoginSignIn.erase`).
+  reset:    {via: local, sends: [], row: null, way_back: none, confirm: true, in_flight: true}
 defs:
-  # A sign-in is out: its progress is drawn, and neither the form nor the chooser.
-  busy:    "login = pending or provider = pending"
+  # A sign-in or an erase is out: its progress is drawn, and neither the form nor the chooser.
+  busy:    "login = pending or provider = pending or reset = pending"
   chooser: "not form and not busy"
   # The screen has just been drawn and has asked nothing yet.
   fresh:   "providers = idle and hint = idle and signin = idle and federation = idle"
@@ -318,6 +322,8 @@ instances:
   # "Finish signing in with Google in your browser, then come back here." (with the address when no browser opened).
   - {id: signing_in, primitive: FieldRow, of: login, present: "login = pending"}
   - {id: waiting, primitive: FieldRow, of: provider, present: "provider = pending"}
+  # "Erasing…", for as long as the erase runs.
+  - {id: erasing, primitive: FieldRow, of: reset, present: "reset = pending"}
   # The form.
   - {id: username, primitive: Field, var: username, present: "form and not busy", was: input_username}
   - {id: password, primitive: Field, var: password, present: "form and not busy", was: input_password}
@@ -340,8 +346,8 @@ instances:
       - set: {result: none}
       - issue: reset
         # Erased: Startup (a computer, an iPhone) or a restart (Android).
-        on_ok:   [{leave: true}]
-        on_fail: [{set: {result: reset_failed}}]
+        on_ok:   [{leave: true}, {drop: [reset]}]
+        on_fail: [{set: {result: reset_failed}}, {drop: [reset]}]
     was: {root: txt_erase_dialog_title, fact_1: txt_erase_dialog_body, confirm: btn_reset_device_confirm, cancel: btn_reset_device_cancel}
 ```
 
@@ -355,8 +361,9 @@ acts:
   - {id: language, effect: [], was: login_language_selector}
   # The status badge: Connected, Connecting or Disconnected, and a press opens Server connection (CSD-084). Drawn on a computer
   # only (`isDesktopMode`, `LoginScreen.kt:610-618`); the registry has no context for the kind of device
-  # (CIRISConstitution#291), so the model draws it on every one (section 2.1, what the model leaves out).
-  - {id: server, effect: [{leave: true}], was: btn_server_status}
+  # (CIRISConstitution#291), so the model draws it on every one (section 2.1, what the model leaves out). It stays under a
+  # sign-in, and not under an erase: from Server connection CIRIS could be started in the home that is being erased.
+  - {id: server, present: "reset != pending", effect: [{leave: true}], was: btn_server_status}
   # "This device has no federation identity", and Create: the catch-up (CSD-086) on a device with an owner. Over the form and
   # the chooser, never under a sign-in in flight.
   - {id: create_id, present: "not busy and federation = ok and not federation.held", effect: [{leave: true}], was: btn_federation_create}
@@ -442,8 +449,7 @@ acts:
   press but the language picker and the status badge (§5).
 * *Time.* The wait for the assistant after a sign-in (up to 30 s), the reset's
   wait for an attached backend to stop (up to 30 s), and the federation
-  question asked again until it is answered are each one step. The reset is
-  drawn done or not done; while it runs the chooser stays as it was.
+  question asked again until it is answered are each one step.
 * *Words and other files.* Which sentence a line says (who is named, which
   outcome a new account would get, which progress message, which reason) is
   the words of one line. The language list, the backend banner and the debug
@@ -461,7 +467,7 @@ derives carries that tag in `was:` (`python3 packaging/check_csd5.py --tags
 CSD-081`); the rest has its derived name already, the outcomes of a sign-in and
 of an erase included, each on a line of its own (`txt_login_refusal`,
 `txt_login_no_answer`, `txt_login_not_linked`, `txt_login_reset_failed`; one tag
-used to stand for all four). The model walks 22,768 states.
+used to stand for all four). The model walks 23,952 states.
 
 ### 2.2 Where the code differs from this card
 

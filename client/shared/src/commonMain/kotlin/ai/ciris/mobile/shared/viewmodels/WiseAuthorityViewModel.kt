@@ -538,7 +538,7 @@ class WiseAuthorityViewModel(
                 send()
             } catch (e: CancellationException) {
                 currentCoroutineContext().ensureActive() // else the call was stopped, not we
-                IdentityResolveOutcome.Unknown
+                IdentityResolveOutcome.Unknown()
             } catch (e: Exception) {
                 logWarn(method, "Failed: ${e::class.simpleName}: ${e.message}")
                 IdentityResolveOutcome.of(e)
@@ -990,8 +990,8 @@ sealed interface IdentityResolveOutcome {
     ) : IdentityResolveOutcome {
         /**
          * The bundle's sentence for it, or null where only the AI assistant's own words say why: a 403 without an id is
-         * about this account's role or field, and one with an id the bundle has no words for can be the owner's own
-         * (`deferral.refused`), so neither is told as "not as this device's owner".
+         * about this account's role or field, and one with an id the bundle has no words for can be the owner's own, so
+         * neither is told as "not as this device's owner".
          */
         val textKey: String? get() {
             val key = refusedBecause(refusal, heldKind, carriedSession) ?: brokeBecause(refusal)
@@ -1003,8 +1003,8 @@ sealed interface IdentityResolveOutcome {
             val NOT_THE_OWNER_IDS = setOf(RefusedText.NOT_THE_OWNER, "deferral.delegated", "deferral.resolver_has_no_key")
         }
     }
-    /** No answer: it may have been recorded. */
-    data object Unknown : IdentityResolveOutcome
+    /** No answer, or only that nobody waited for one: it may have been recorded. */
+    data class Unknown(val textKey: String = "mobile.wa_decision_not_known") : IdentityResolveOutcome
 
     /** The decision is on record, so the deferral waits no longer. */
     val landed: Boolean get() = this is Approved || this == Rejected || this == PlainApproved || this == PlainRejected
@@ -1013,9 +1013,16 @@ sealed interface IdentityResolveOutcome {
         fun of(e: Exception): IdentityResolveOutcome {
             val answer = e as? AnsweredError
             val refusal = answer?.refusal ?: e as? NodeRefusal
-            if (refusal == null || noAnswerFor(refusal.statusCode, refusal.reasonId)) return Unknown
+            if (refusal == null || noAnswerFor(refusal.statusCode, refusal.reasonId)) return Unknown()
+            if (refusal.reasonId == NOBODY_WAITED) return Unknown(NOBODY_WAITED)
             return Refused(refusal, answer?.heldKind ?: heldKindOf(refusal.statusCode, refusal.body.orEmpty()),
                 answer?.carriedSession ?: true)
         }
+
+        /**
+         * The AI assistant waits 15 seconds for this device to sign the decision and then answers "not recorded". It does
+         * not stop the signing, so the decision may still be recorded (CIRISAgent v3.1.1 `deferral_rows._call_raw`).
+         */
+        private const val NOBODY_WAITED = "deferral.timeout"
     }
 }

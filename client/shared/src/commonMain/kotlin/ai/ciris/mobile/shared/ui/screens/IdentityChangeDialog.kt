@@ -313,7 +313,7 @@ internal fun IdentityOutcomeNotice(outcome: IdentityResolveOutcome, onDismiss: (
         IdentityResolveOutcome.NotResolved -> localizedString("mobile.wa_identity_not_resolved") to true
         is IdentityResolveOutcome.Refused -> (outcome.textKey?.let { localizedString(it) }
             ?: outcome.refusal.detail?.takeIf { it.isNotBlank() } ?: localizedString("mobile.wa_update_failed")) to true
-        IdentityResolveOutcome.Unknown -> localizedString("mobile.wa_decision_not_known") to true
+        is IdentityResolveOutcome.Unknown -> localizedString(outcome.textKey) to true
     }
     Surface(
         shape = RoundedCornerShape(8.dp),

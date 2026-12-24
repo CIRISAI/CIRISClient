@@ -24,6 +24,13 @@ class ExportAuthForTest {
         assertEquals("k" to "X-API-Key", exportAuthFor(AuthType.HEADER, "k", "X-API-Key"))
     }
 
+    /** The sheet that asks shows the name without the spaces around it, and the name went out with them. */
+    @Test
+    fun theHeadersNameIsSentAsItIsShown() {
+        assertEquals("k" to "X-API-Key", exportAuthFor(AuthType.HEADER, "k", " X-API-Key "))
+        assertEquals(" k " to "X-API-Key", exportAuthFor(AuthType.HEADER, " k ", "X-API-Key"), "the credential, which is drawn masked, goes as it was typed")
+    }
+
     @Test
     fun aBlankIsNeverSent() {
         assertEquals(null to null, exportAuthFor(AuthType.HEADER, "  ", ""))
