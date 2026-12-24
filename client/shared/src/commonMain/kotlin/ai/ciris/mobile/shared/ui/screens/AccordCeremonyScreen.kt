@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.AccordCeremonyViewModel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -156,7 +155,7 @@ private fun MessageCard(msg: String, container: androidx.compose.ui.graphics.Col
         color = container,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(msg, fontSize = 12.sp, color = on, modifier = Modifier.padding(10.dp).testable(tag, msg))
+        Text(msg, fontSize = 12.sp, color = on, modifier = Modifier.padding(10.dp).testable(tag))
     }
 }
 
@@ -220,7 +219,7 @@ private fun IntroPhase(viewModel: AccordCeremonyViewModel, busy: Boolean) {
     Button(
         onClick = { viewModel.begin() },
         enabled = !busy,
-        modifier = Modifier.fillMaxWidth().testableClickable("btn_accord_ceremony_begin", enabled = !busy) { viewModel.begin() },
+        modifier = Modifier.fillMaxWidth().testableClickable("btn_accord_ceremony_begin") { viewModel.begin() },
     ) {
         Icon(CIRISIcons.shield, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
@@ -297,7 +296,6 @@ private fun ProvisionPhase(viewModel: AccordCeremonyViewModel, busy: Boolean, er
     )
 
     Spacer(Modifier.height(16.dp))
-    rememberTextInputDriver("input_ceremony_holder_name", holderName, enabled = !busy) { viewModel.setHolderName(it) }
     OutlinedTextField(
         value = holderName,
         onValueChange = { viewModel.setHolderName(it) },
@@ -307,7 +305,6 @@ private fun ProvisionPhase(viewModel: AccordCeremonyViewModel, busy: Boolean, er
         modifier = Modifier.fillMaxWidth().testable("input_ceremony_holder_name"),
     )
     Spacer(Modifier.height(10.dp))
-    rememberTextInputDriver("input_ceremony_key_id", keyId, enabled = !busy) { viewModel.setKeyId(it) }
     OutlinedTextField(
         value = keyId,
         onValueChange = { viewModel.setKeyId(it) },
@@ -317,7 +314,6 @@ private fun ProvisionPhase(viewModel: AccordCeremonyViewModel, busy: Boolean, er
         modifier = Modifier.fillMaxWidth().testable("input_ceremony_key_id"),
     )
     Spacer(Modifier.height(10.dp))
-    rememberTextInputDriver("input_ceremony_usb_path", usbPath, enabled = !busy) { viewModel.setUsbPath(it) }
     OutlinedTextField(
         value = usbPath,
         onValueChange = { viewModel.setUsbPath(it) },
@@ -330,7 +326,6 @@ private fun ProvisionPhase(viewModel: AccordCeremonyViewModel, busy: Boolean, er
         modifier = Modifier.fillMaxWidth().testable("input_ceremony_usb_path"),
     )
     Spacer(Modifier.height(10.dp))
-    rememberTextInputDriver("input_ceremony_pin", userPin, enabled = !busy, sensitive = true) { viewModel.setUserPin(it) }
     OutlinedTextField(
         value = userPin,
         onValueChange = { viewModel.setUserPin(it) },
@@ -351,7 +346,7 @@ private fun ProvisionPhase(viewModel: AccordCeremonyViewModel, busy: Boolean, er
     Button(
         onClick = { viewModel.provisionCurrent() },
         enabled = canProvision,
-        modifier = Modifier.fillMaxWidth().testableClickable("btn_ceremony_provision", enabled = canProvision) { viewModel.provisionCurrent() },
+        modifier = Modifier.fillMaxWidth().testableClickable("btn_ceremony_provision") { viewModel.provisionCurrent() },
     ) {
         if (busy) {
             CircularProgressIndicator(modifier = Modifier.size(14.dp).testable("spinner_ceremony_step"), strokeWidth = 2.dp)
@@ -415,7 +410,6 @@ private fun CosignPhase(viewModel: AccordCeremonyViewModel, busy: Boolean, error
             fontWeight = FontWeight.Bold,
         )
         Spacer(Modifier.height(8.dp))
-        rememberTextInputDriver("input_ceremony_cosign_usb", cosignUsb, enabled = !busy) { viewModel.setCosignUsbPath(it) }
         OutlinedTextField(
             value = cosignUsb,
             onValueChange = { viewModel.setCosignUsbPath(it) },
@@ -428,7 +422,6 @@ private fun CosignPhase(viewModel: AccordCeremonyViewModel, busy: Boolean, error
             modifier = Modifier.fillMaxWidth().testable("input_ceremony_cosign_usb"),
         )
         Spacer(Modifier.height(10.dp))
-        rememberTextInputDriver("input_ceremony_cosign_pin", cosignPin, enabled = !busy, sensitive = true) { viewModel.setCosignUserPin(it) }
         OutlinedTextField(
             value = cosignPin,
             onValueChange = { viewModel.setCosignUserPin(it) },
@@ -442,8 +435,7 @@ private fun CosignPhase(viewModel: AccordCeremonyViewModel, busy: Boolean, error
         Button(
             onClick = { viewModel.cosignCurrent() },
             enabled = cosignUsb.isNotBlank() && !busy,
-            modifier = Modifier.fillMaxWidth()
-                .testableClickable("btn_ceremony_cosign", enabled = cosignUsb.isNotBlank() && !busy) { viewModel.cosignCurrent() },
+            modifier = Modifier.fillMaxWidth().testableClickable("btn_ceremony_cosign") { viewModel.cosignCurrent() },
         ) {
             if (busy) {
                 CircularProgressIndicator(modifier = Modifier.size(14.dp).testable("spinner_ceremony_step"), strokeWidth = 2.dp)
@@ -474,8 +466,7 @@ private fun CosignPhase(viewModel: AccordCeremonyViewModel, busy: Boolean, error
         Button(
             onClick = { viewModel.assemble() },
             enabled = viewModel.canAssemble(),
-            modifier = Modifier.fillMaxWidth()
-                .testableClickable("btn_ceremony_assemble", enabled = viewModel.canAssemble()) { viewModel.assemble() },
+            modifier = Modifier.fillMaxWidth().testableClickable("btn_ceremony_assemble") { viewModel.assemble() },
         ) {
             if (busy) {
                 // One tag on the screen: while the co-sign form is drawn, its button's spinner has it.
@@ -672,42 +663,10 @@ internal fun yubiKeyProbeState(probe: YubiKeyProbe): String = when (probe) {
     is YubiKeyProbe.Loaded -> if (probe.status.detected) "populated" else "empty"
 }
 
-/** The banner's first line, by its key: still asking, no token, one that is ready or not, or a probe that got no answer. */
-internal fun yubiKeyStateKey(probe: YubiKeyProbe): String = when (probe) {
-    YubiKeyProbe.Loading -> "mobile.yubikey_checking"
-    is YubiKeyProbe.Failed ->
-        if (probe.failure is ReadFailure.NotOnThisNode) "mobile.yubikey_probe_not_on_this_node" else "mobile.yubikey_probe_failed"
-    is YubiKeyProbe.Loaded -> when {
-        !probe.status.detected -> "mobile.yubikey_none"
-        probe.status.ready -> "mobile.yubikey_ready"
-        else -> "mobile.yubikey_not_ready"
-    }
-}
-
 /**
- * Why a token that is there is not ready, by its key, in the order the device looks: its own `hint` says the same in
- * English. Null for a ready one, and where the device names a cause this app has no sentence for.
- */
-internal fun yubiKeyCauseKey(status: YubiKeyStatus): String? = when {
-    !status.detected || status.ready -> null
-    // The slot is fine and the computer's ykcs11 is too old for an Ed25519 key: not a fault of the YubiKey.
-    status.pkcs11Ed25519Ok == false -> "mobile.yubikey_library_old"
-    !status.slot9cKey -> "mobile.yubikey_no_key"
-    !status.slot9cCert -> "mobile.yubikey_no_certificate"
-    !status.fipsApproved -> "mobile.yubikey_not_fips"
-    else -> null
-}
-
-/** What the device said of the token beside its state, each with the key of its sentence. One it didn't send has no line. */
-internal fun yubiKeyFacts(status: YubiKeyStatus): List<Pair<String, String>> = if (!status.detected) emptyList() else listOfNotNull(
-    status.pinTriesRemaining?.let { "mobile.yubikey_pin_tries" to it },
-    status.pukTriesRemaining?.let { "mobile.yubikey_puk_tries" to it },
-    status.slot9cKeyType?.let { "mobile.yubikey_key_type" to it },
-)
-
-/**
- * The at-a-glance YubiKey readiness banner (green when ready, error-tinted when something is
- * missing): its state, the tries left, what is missing, and Check again. Driven by
+ * "YUBI DETECTED — FIPS COMPLIANT — 9C PROVISIONED — READY TO PROCEED" — the at-a-
+ * glance YubiKey readiness banner (green when ready, error-tinted when something is
+ * missing) + PIN/PUK tries remaining + a Re-check button. Driven by
  * [AccordCeremonyViewModel.yubiKeyStatus] (GET /v1/accord/yubikey-status).
  */
 @Composable
@@ -731,7 +690,27 @@ internal fun YubiKeyStatusBanner(probe: YubiKeyProbe, onRefresh: () -> Unit) {
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = localizedString(yubiKeyStateKey(probe)),
+                    text = when {
+                        failure is ReadFailure.NotOnThisNode -> localizedString("mobile.yubikey_probe_not_on_this_node")
+                        failure != null -> localizedString("mobile.yubikey_probe_failed")
+                        status == null -> "CHECKING YUBIKEY…"
+                        !detected -> "NO YUBIKEY DETECTED"
+                        else -> buildString {
+                            append("YUBI DETECTED")
+                            append(if (status.fipsApproved) " — FIPS COMPLIANT" else " — NOT FIPS")
+                            append(
+                                when {
+                                    status.slot9cKey && status.slot9cCert -> " — 9C PROVISIONED"
+                                    status.slot9cKey -> " — 9C KEY (no cert)"
+                                    else -> " — 9C EMPTY"
+                                }
+                            )
+                            when {
+                                ready -> append(" — READY TO PROCEED")
+                                status.pkcs11Ed25519Ok == false -> append(" — ⚠ HOST PKCS#11 TOO OLD")
+                            }
+                        }
+                    },
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
                     fontFamily = FontFamily.Monospace,
@@ -748,11 +727,10 @@ internal fun YubiKeyStatusBanner(probe: YubiKeyProbe, onRefresh: () -> Unit) {
                 TextButton(
                     onClick = onRefresh,
                     modifier = Modifier.testableClickable("btn_yubikey_recheck") { onRefresh() },
-                ) { Text(localizedString("mobile.verify_retry")) }
+                ) { Text("Re-check") }
             }
-            // The probe's failure, with its reason — never a spinner that never ends. The device's words for a cause
-            // this app has no sentence for go the same way: no token (its tool is missing, or it saw none), or a new one.
-            (failure?.detail ?: status?.hint?.takeIf { !ready && yubiKeyCauseKey(status) == null })?.takeIf { it.isNotBlank() }?.let { reason ->
+            // The probe's failure, with its reason — never a spinner that never ends.
+            failure?.detail?.takeIf { it.isNotBlank() }?.let { reason ->
                 Spacer(Modifier.height(4.dp))
                 Text(
                     localizedString("mobile.yubikey_probe_reason", "detail", reason),
@@ -761,22 +739,33 @@ internal fun YubiKeyStatusBanner(probe: YubiKeyProbe, onRefresh: () -> Unit) {
                     modifier = Modifier.testable("txt_yubikey_probe_reason", reason),
                 )
             }
-            status?.let(::yubiKeyFacts)?.takeIf { it.isNotEmpty() }?.let { facts ->
+            status?.takeIf { it.detected }?.let { s ->
                 Spacer(Modifier.height(4.dp))
-                for ((key, value) in facts) {
-                    Text(
-                        localizedString(key, "value", value),
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Text(
+                    "PIN tries: ${s.pinTriesRemaining ?: "?"}    PUK tries: ${s.pukTriesRemaining ?: "?"}    " +
+                        "key: ${s.slot9cKeyType ?: "—"}",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            status?.let(::yubiKeyCauseKey)?.let { cause ->
+            // Stale-HOST alert: the slot is perfect but the host's ykcs11 is too old
+            // for Ed25519 — make this loud and actionable (it is NOT a YubiKey fault).
+            if (status?.pkcs11Ed25519Ok == false) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    localizedString(cause),
-                    fontWeight = FontWeight.Medium,
+                    "⚠ STALE HOST LIBRARY — UPGRADE REQUIRED",
+                    fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            status?.hint?.takeIf { !ready }?.let {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    it,
+                    fontSize = 11.sp,
+                    fontWeight = if (status.pkcs11Ed25519Ok == false) FontWeight.Medium else FontWeight.Normal,
                     color = MaterialTheme.colorScheme.error,
                 )
             }

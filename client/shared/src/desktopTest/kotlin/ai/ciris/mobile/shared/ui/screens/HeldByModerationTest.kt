@@ -139,7 +139,7 @@ class HeldByModerationTest {
         FirstRunKit.Scene(420, 900, 1f) {
             FirstRunKit.Themed {
                 ChatScreen(
-                    viewModel = vm, contactKeyId = null, communityId = "room-1", contactLabel = "Room", memberCount = 3,
+                    viewModel = vm, contactKeyId = null, communityId = "room-1", contactLabel = "Room", onBack = {}, memberCount = 3,
                     roomFiles = { FilesViewModel(drive(filesAt ?: none), FilesCohort.COMMUNITY, room = it).also { v -> made += v } },
                     onModerateItem = { _, _ -> },
                 )
@@ -327,8 +327,7 @@ class HeldByModerationTest {
         assertTrue(fileOpens(entryOf(vm)), "an unheld file opens as before")
         vm.openFile(entryOf(vm))
         until { vm.open.value !is OpenState.Opening }
-        val open = assertIs<OpenState.Refused>(vm.open.value)
-        assertNull(open.refusal, "it was answered: the row's own words say why it is held")
+        val open = assertIs<OpenState.NotOpened>(vm.open.value)
         assertNull(open.entry.filename)
         assertFalse(fileOpens(open.entry))
     }

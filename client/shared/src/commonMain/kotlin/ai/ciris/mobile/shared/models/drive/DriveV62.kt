@@ -30,12 +30,6 @@ data class V62RoomFiles(
     val files: List<V62FileRow> = emptyList(),
 )
 
-/**
- * Server 0.7.8: the row is here and its text (a file's name, a note's words) did not come with it; the node
- * asks for it again until it has it. "On another device", so, and not "can't be opened here".
- */
-private const val NOT_FETCHED = "not_fetched"
-
 /** One `file:v1` row (`file_json` in the server). */
 @Serializable
 data class V62FileRow(
@@ -63,7 +57,6 @@ data class V62FileRow(
     /** The 0.5 `bytes` token this row reads as: an unopened or non-live row is never `here`. */
     val bytesToken: String
         get() = when {
-            unopenedReason == NOT_FETCHED -> NOT_FETCHED
             unopenedReason != null || held -> "unopened"
             status != "live" -> status
             else -> "here"
@@ -229,7 +222,6 @@ data class V62NoteRow(
         authorKeyId = author ?: attestingKeyId.orEmpty(),
         body = body,
         state = when {
-            unopenedReason == NOT_FETCHED -> NOT_FETCHED
             unopenedReason != null -> "unopened"
             status != "live" -> status
             body == null -> "unopened"

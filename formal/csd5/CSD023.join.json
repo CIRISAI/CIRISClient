@@ -7,7 +7,7 @@
  "card": "CSD-023",
  "surface": "config",
  "registry_draft": 7,
- "distinct_states": 2828,
+ "distinct_states": 4032,
  "context": [],
  "locals": {
   "query": {
@@ -72,8 +72,7 @@
       "unreadable",
       "not_served"
      ],
-     "keyed_on": "reason_id",
-     "served_by": "node"
+     "keyed_on": "reason_id"
     },
     "rows": {
      "type": "bool",
@@ -162,11 +161,10 @@
       {
        "id": "edit_save",
        "present": "editing",
-       "enabled": "edit_text != blank",
+       "enabled": null,
        "per": null,
        "tags": {
-        "root": "btn_config_edit_save",
-        "reason": "btn_config_edit_save__reason"
+        "root": "btn_config_edit_save"
        }
       }
      ]
@@ -373,16 +371,6 @@
    "present": "editing",
    "tags": {
     "root": "input_config_edit_value"
-   }
-  },
-  {
-   "id": "edit_value_label",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "editing",
-   "tags": {
-    "root": "txt_config_edit_value_label"
    }
   },
   {

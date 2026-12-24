@@ -63,8 +63,6 @@ class AnsweredNoWireTest {
         "one peer" to { it.getFederationPeer("p-404") },
         "network figures" to { it.getFederationMetrics() },
         "scheduled tasks" to { it.getScheduledTasks() },
-        "the assistant's log lines" to { it.getSystemLogs() },
-        "the device's own log lines" to { it.getNodeOwnLogs() },
     )
 
     private fun outcomes(status: Int, body: String, token: String? = "tok"): Map<String, ReadFailure> {

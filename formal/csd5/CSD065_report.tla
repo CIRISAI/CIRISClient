@@ -62,6 +62,12 @@ Pick_duty ==
     /\ \E v \in {"moderate", "takedown", "review"} \ {st.l_duty} :
          st' \in {Norm(t) : t \in {[st EXCEPT !.l_duty = v]}}
 
+Press_back ==
+    /\ st.sheet = "none"
+    /\ TRUE
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
 Press_check ==
     /\ st.sheet = "none"
     /\ TRUE
@@ -90,6 +96,7 @@ Next ==
     \/ Answer_verdict
     \/ Edit_community
     \/ Pick_duty
+    \/ Press_back
     \/ Press_check
     \/ Press_file
     \/ Press_flag_send

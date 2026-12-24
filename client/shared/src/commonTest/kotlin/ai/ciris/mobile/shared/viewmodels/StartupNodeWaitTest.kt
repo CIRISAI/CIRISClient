@@ -57,7 +57,6 @@ class StartupNodeWaitTest {
     private fun TestScope.await(vm: StartupViewModel, node: FakeNode, deadlineSeconds: Int = 90) =
         async { vm.awaitNodeBound(nodeUrl, node::read, deadlineSeconds) { currentTime } }
 
-    // csd-case: CSD-080 node=ok
     @Test
     fun a_node_that_refuses_then_binds_is_waited_for_not_given_up_on() = runTest(dispatcher) {
         val vm = vm()

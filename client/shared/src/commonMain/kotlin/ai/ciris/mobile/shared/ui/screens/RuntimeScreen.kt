@@ -1,24 +1,17 @@
 package ai.ciris.mobile.shared.ui.screens
 
-import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableResting
-import ai.ciris.mobile.shared.platform.testableWithHandler
-import ai.ciris.mobile.shared.ui.glyphs.GlyphName
-import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
-import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
-import ai.ciris.mobile.shared.ui.primitives.ListState
-import ai.ciris.mobile.shared.ui.primitives.RefreshAction
-import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -39,7 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /**
- * Runtime control screen: pause the AI assistant, walk it on one step at a time, and let it run again (CSD-024).
+ * Runtime control screen for step-by-step debugging and pipeline visualization
  * Based on ~/CIRISGUI-Standalone/apps/agui/app/runtime/page.tsx
  *
  * Features:
@@ -47,42 +40,30 @@ import androidx.compose.ui.unit.dp
  * - H3ERE Pipeline visualization (11 step points)
  * - Cognitive state display
  * - Queue depth monitoring
+ * - Stream connection status
+ * - Task/Thought tracking
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RuntimeScreen(
     runtimeData: RuntimeData,
+    isLoading: Boolean,
+    isAdmin: Boolean,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onSingleStep: () -> Unit,
-    /** The sheet in front of a step opens: what the last press came to is no longer said. */
-    onAskStep: () -> Unit,
     onRefresh: () -> Unit,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * The agent answered 403: say "you may not drive this agent" — the admin
+     * card — instead of a failed read (CSD-024). Distinct from [isAdmin] being
+     * false before the first read has answered, when nothing is claimed.
+     */
+    adminRefused: Boolean = false,
 ) {
-    // What the AI assistant said of itself. Nothing of it while a press is out: the press may be changing it.
-    val answer = (runtimeData.read as? RuntimeRead.Answered)?.takeUnless { runtimeData.pressing }
-    val steps = runtimeData.steps?.takeIf { answer?.paused == true }
-    val nextStep = steps?.next ?: NextStep.Unseen
-
-    // A step that carries out an action, or may, is asked about first. The question goes when it is no longer the case.
-    val stepNeedsYes = answer?.paused == true && nextStep != NextStep.Thinking
-    var askingStep by remember { mutableStateOf(false) }
-    LaunchedEffect(stepNeedsYes) { if (!stepNeedsYes) askingStep = false }
-    if (askingStep && stepNeedsYes) {
-        StepSheet(
-            nextStep = nextStep,
-            onConfirm = {
-                askingStep = false
-                onSingleStep()
-            },
-            onDismiss = { askingStep = false }
-        )
-    }
-
     Scaffold(
-        modifier = Modifier.testable("state_runtime_processor", runtimeData.stateWord()),
+        modifier = Modifier.testable("state_runtime_processor", runtimeReadState(runtimeData, isLoading, isAdmin, adminRefused)),
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.screen_runtime_control")) },
@@ -108,7 +89,16 @@ fun RuntimeScreen(
                     }
                 },
                 actions = {
-                    RefreshAction("btn_runtime_refresh", reading = runtimeData.loading, onRefresh = onRefresh)
+                    IconButton(
+                        onClick = onRefresh,
+                        enabled = !isLoading,
+                        modifier = Modifier.testableClickable("btn_runtime_refresh", enabled = !isLoading) { onRefresh() }
+                    ) {
+                        Icon(
+                            imageVector = CIRISIcons.refresh,
+                            contentDescription = localizedString("mobile.common_refresh")
+                        )
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -126,44 +116,89 @@ fun RuntimeScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // The AI assistant's state, or why there is none: one of them, and nothing of an earlier answer beside it.
-            item {
-                if (answer != null) {
-                    Column(
-                        modifier = Modifier.testable("state_runtime_processor__populated"),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        PipelineControlCard(
-                            isPaused = answer.paused,
-                            stepNeedsYes = stepNeedsYes,
-                            onPause = onPause,
-                            onResume = onResume,
-                            onSingleStep = onSingleStep,
-                            onAskStep = {
-                                onAskStep()
-                                askingStep = true
-                            }
-                        )
-                        PipelineStatusCard(answer = answer, steps = steps)
-                    }
-                } else {
-                    NoAnswerBlock(runtimeData)
+            // FIRST, above every value: a read that failed or has no host is
+            // said, and the values below read "—" rather than a default that
+            // looks like a healthy agent in WORK with an empty queue (CSD-024).
+            runtimeData.readFailure?.let { failure ->
+                item {
+                    ReadFailureBlock(
+                        failure = failure,
+                        tagPrefix = "runtime",
+                        refusedTag = "state_runtime_processor__refused",
+                        notOnThisNode = localizedString("mobile.runtime_not_on_this_node"),
+                    )
                 }
             }
 
-            // What the last press came to, when the AI assistant did not confirm it
-            runtimeData.actNote?.let { note ->
-                item {
-                    ActNoteCard(note)
-                }
+            // Pipeline Control Card
+            item {
+                PipelineControlCard(
+                    processorState = runtimeData.processorState,
+                    isAdmin = isAdmin,
+                    isLoading = isLoading,
+                    onPause = onPause,
+                    onResume = onResume,
+                    onSingleStep = onSingleStep
+                )
+            }
+
+            // Pipeline Status Info
+            item {
+                PipelineStatusCard(
+                    cognitiveState = runtimeData.cognitiveState,
+                    queueDepth = runtimeData.queueDepth,
+                    currentStepPoint = runtimeData.currentStepPoint,
+                    lastStepTime = runtimeData.lastStepTimeMs,
+                    tokensUsed = runtimeData.tokensUsed
+                )
+            }
+
+            // Stream Connection Status
+            item {
+                StreamStatusCard(
+                    isConnected = runtimeData.streamConnected,
+                    updatesReceived = runtimeData.updatesReceived
+                )
             }
 
             // H3ERE Pipeline Visualization
             item {
                 H3EREPipelineCard(
-                    currentStep = steps?.point,
-                    completedSteps = steps?.passed.orEmpty()
+                    currentStep = runtimeData.currentStepPoint,
+                    completedSteps = runtimeData.completedSteps
                 )
+            }
+
+            // Admin warning: only once the agent has said no (a 403), never on a guess.
+            if (adminRefused) {
+                item {
+                    AdminWarningCard()
+                }
+            }
+
+            // Active Tasks Section
+            if (runtimeData.activeTasks.isNotEmpty()) {
+                item {
+                    Text(
+                        text = localizedString("mobile.runtime_active_tasks"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                items(runtimeData.activeTasks) { task ->
+                    TaskCard(task = task)
+                }
+            }
+
+            // Step Details (if available)
+            if (runtimeData.lastStepResult != null) {
+                item {
+                    StepDetailsCard(
+                        stepResult = runtimeData.lastStepResult,
+                        currentStep = runtimeData.currentStepPoint
+                    )
+                }
             }
 
             // Instructions
@@ -174,103 +209,19 @@ fun RuntimeScreen(
     }
 }
 
-/** Why nothing of the AI assistant is drawn: a read or a press is out, it would not say, or it was not reached. */
-@Composable
-private fun NoAnswerBlock(data: RuntimeData) {
-    val read = data.read
-    when {
-        data.pressing -> StateBlock(ListState.Loading, tag = "state_runtime_processor__loading") {
-            Text(
-                text = localizedString("mobile.files_act_working"),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        read == RuntimeRead.Pending -> StateBlock(ListState.Loading, tag = "state_runtime_processor__loading")
-        read == RuntimeRead.Forbidden -> RefusedBlock("txt_runtime_forbidden", localizedString("mobile.interact_runtime_unreadable"))
-        read == RuntimeRead.Held -> RefusedBlock("txt_runtime_held", localizedString("notice.stop.text"))
-        read is RuntimeRead.Lapsed ->
-            StateBlock(ListState.Empty(localizedString(read.textKey), glyph = GlyphName.LOCK), tag = "state_runtime_processor__lapsed")
-        read is RuntimeRead.NotRead -> ReadFailureBlock(
-            failure = read.failure,
-            tagPrefix = "state_runtime_processor_",
-            refusedTag = "state_runtime_processor__refused",
-            notOnThisNode = localizedString("mobile.runtime_not_on_this_node"),
-        )
-    }
-}
-
-/** The AI assistant answered, and would not say. [tag] is the line that says why. */
-@Composable
-private fun RefusedBlock(tag: String, words: String) {
-    Column(modifier = Modifier.testable("state_runtime_processor__refused")) {
-        StateBlock(ListState.Empty(words, glyph = GlyphName.LOCK), tag = tag)
-    }
-}
-
-/** What the last press came to: a no with its reason, or that nobody knows. */
-@Composable
-private fun ActNoteCard(note: RuntimeActNote) {
-    val words = when (note) {
-        RuntimeActNote.Unconfirmed -> localizedString("mobile.interact_runtime_unconfirmed")
-        is RuntimeActNote.Declined -> {
-            val mayNot = (note.why as? AnsweredError)?.status == 403
-            localizedString(
-                when (note.act) {
-                    RuntimeAct.PAUSE -> "mobile.interact_pause_refused"
-                    RuntimeAct.RESUME -> "mobile.interact_resume_refused"
-                    RuntimeAct.STEP -> "mobile.runtime_step_refused"
-                },
-                "reason", if (mayNot) localizedString("mobile.interact_runtime_unreadable") else declinedReason(note.why)
-            )
-        }
-    }
-    val colors = SemanticColors.Default
-    Card(
-        modifier = Modifier.fillMaxWidth().testable("txt_runtime_act_note", words),
-        colors = CardDefaults.cardColors(
-            containerColor = colors.warning.copy(alpha = 0.1f)
-        )
-    ) {
-        Text(
-            text = words,
-            modifier = Modifier.padding(16.dp),
-            style = MaterialTheme.typography.bodyMedium
-        )
-    }
-}
-
-/** Asked before a step that carries out an action, or may: nothing takes an action back. */
-@Composable
-private fun StepSheet(nextStep: NextStep, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    ConfirmSheet(
-        title = localizedString("mobile.runtime_step_sheet_title"),
-        facts = listOf(
-            ConfirmFact(
-                localizedString("mobile.runtime_next_action"),
-                if (nextStep is NextStep.Action) actionName(nextStep.action) else localizedString("mobile.runtime_next_action_unseen")
-            ),
-            ConfirmFact(localizedString("mobile.adapter_remove_fact_what"), localizedString("mobile.runtime_step_sheet_what")),
-            ConfirmFact(localizedString("mobile.adapter_remove_fact_who"), localizedString("mobile.runtime_step_sheet_who"))
-        ),
-        confirmLabel = localizedString("mobile.runtime_step"),
-        onConfirm = onConfirm,
-        onDismiss = onDismiss,
-        tagPrefix = "runtime_step_sheet",
-        note = localizedString("mobile.data_no_undo")
-    )
-}
-
 @Composable
 private fun PipelineControlCard(
-    isPaused: Boolean,
-    stepNeedsYes: Boolean,
+    processorState: String,
+    isAdmin: Boolean,
+    isLoading: Boolean,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onSingleStep: () -> Unit,
-    onAskStep: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isPaused = processorState.lowercase() == "paused"
+    val isRunning = processorState.lowercase() == "running" || processorState.lowercase() == "active"
+
     Card(modifier = modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
@@ -295,73 +246,81 @@ private fun PipelineControlCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val colors = SemanticColors.Default
-                    val color = if (isPaused) colors.warning else colors.success
-                    val word = localizedString(if (isPaused) "mobile.runtime_paused" else "mobile.runtime_running")
                     Box(
                         modifier = Modifier
                             .size(12.dp)
                             .clip(CircleShape)
-                            .background(color)
+                            .background(
+                                when {
+                                    isPaused -> colors.warning
+                                    isRunning -> colors.success
+                                    else -> colors.inactive
+                                }
+                            )
                     )
                     Text(
-                        text = word,
-                        modifier = Modifier.testableResting(tag = "chip_runtime_processor_state", text = word),
+                        text = processorState.uppercase(),
+                        modifier = Modifier.testableResting(tag = "chip_runtime_processor_state", text = processorState.uppercase()),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
-                        color = color
+                        color = when {
+                            isPaused -> colors.warning
+                            isRunning -> colors.success
+                            else -> colors.inactive
+                        }
                     )
                 }
             }
 
-            // Control buttons: only those that apply to what the AI assistant said
+            // Control buttons
             val colors = SemanticColors.Default
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (!isPaused) {
-                    Button(
-                        onClick = onPause,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testableWithHandler("btn_runtime_pause") { onPause() },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.warning
-                        )
-                    ) {
-                        Text(localizedString("mobile.runtime_pause"))
-                    }
-                } else {
-                    Button(
-                        onClick = onResume,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testableWithHandler("btn_runtime_resume") { onResume() },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.success
-                        )
-                    ) {
-                        Text(localizedString("mobile.runtime_resume"))
-                    }
+                Button(
+                    onClick = onPause,
+                    enabled = isAdmin && !isPaused && !isLoading,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testableClickable("btn_pipeline_pause", enabled = isAdmin && !isPaused && !isLoading) { onPause() },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.warning
+                    )
+                ) {
+                    Text(localizedString("mobile.runtime_pause"))
+                }
 
-                    val onStep = if (stepNeedsYes) onAskStep else onSingleStep
-                    Button(
-                        onClick = onStep,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testableWithHandler(if (stepNeedsYes) "btn_runtime_step_ask" else "btn_runtime_step") { onStep() },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.info
-                        )
-                    ) {
-                        Icon(
-                            imageVector = CIRISIcons.play,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(localizedString("mobile.runtime_step"))
-                    }
+                Button(
+                    onClick = onResume,
+                    enabled = isAdmin && isPaused && !isLoading,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testableClickable("btn_pipeline_resume", enabled = isAdmin && isPaused && !isLoading) { onResume() },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.success
+                    )
+                ) {
+                    Text(localizedString("mobile.runtime_resume"))
+                }
+
+                Button(
+                    onClick = onSingleStep,
+                    enabled = isAdmin && isPaused && !isLoading,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testableClickable("btn_pipeline_step", enabled = isAdmin && isPaused && !isLoading) { onSingleStep() },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.info
+                    )
+                ) {
+                    Icon(
+                        imageVector = CIRISIcons.play,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(localizedString("mobile.runtime_step"))
                 }
             }
         }
@@ -370,8 +329,11 @@ private fun PipelineControlCard(
 
 @Composable
 private fun PipelineStatusCard(
-    answer: RuntimeRead.Answered,
-    steps: StepsTaken?,
+    cognitiveState: String?,
+    queueDepth: Int?,
+    currentStepPoint: String?,
+    lastStepTime: Long?,
+    tokensUsed: Int?,
     modifier: Modifier = Modifier
 ) {
     Card(modifier = modifier.fillMaxWidth()) {
@@ -395,52 +357,46 @@ private fun PipelineStatusCard(
                 // Cognitive State
                 StatusMetric(
                     label = localizedString("system.system_cognitive_state"),
-                    value = answer.cognitiveState ?: NOT_READ,
-                    color = getCognitiveStateColor(answer.cognitiveState),
+                    value = cognitiveState ?: NOT_READ,
+                    color = getCognitiveStateColor(cognitiveState),
                     tag = "txt_runtime_cognitive_state",
                 )
 
                 // Queue Depth
                 StatusMetric(
                     label = localizedString("system.system_queue_depth"),
-                    value = answer.queueDepth?.toString() ?: NOT_READ,
+                    value = queueDepth?.toString() ?: NOT_READ,
                     color = MaterialTheme.colorScheme.onSurface,
-                    tag = "stat_runtime_queue_depth",
+                    tag = "txt_runtime_queue_depth",
                 )
             }
 
-            // Where the last step of this visit stopped, and what it cost; an AI assistant that did not say gets a dash
-            if (steps != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    // Current Step
-                    StatusMetric(
-                        label = localizedString("mobile.runtime_current_step"),
-                        value = steps.point?.let { point -> pipelineSteps().toMap()[point] ?: point } ?: NOT_READ,
-                        color = colors.info,
-                        tag = "txt_runtime_step_point",
-                    )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                // Current Step
+                StatusMetric(
+                    label = localizedString("mobile.runtime_current_step"),
+                    value = currentStepPoint?.let { getStepDisplayName(it) } ?: localizedString("mobile.common_none"),
+                    color = colors.info,
+                    tag = "txt_runtime_step_point",
+                )
 
-                    // Step Time
-                    StatusMetric(
-                        label = localizedString("mobile.runtime_step_time"),
-                        value = steps.timeMs?.let { localizedString("mobile.runtime_time", mapOf("ms" to it.toString())) } ?: NOT_READ,
-                        color = colors.success,
-                        tag = "txt_runtime_step_time",
-                    )
+                // Step Time
+                StatusMetric(
+                    label = localizedString("mobile.runtime_step_time"),
+                    value = lastStepTime?.let { localizedString("mobile.runtime_time", mapOf("ms" to it.toString())) } ?: "N/A",
+                    color = colors.success,
+                    tag = "txt_runtime_step_time",
+                )
 
-                    // The action the next step carries out
-                    if (steps.next is NextStep.Action) {
-                        StatusMetric(
-                            label = localizedString("mobile.runtime_next_action"),
-                            value = actionName(steps.next.action),
-                            color = colors.warning,
-                            tag = "txt_runtime_next_action",
-                        )
-                    }
-                }
+                // Tokens
+                StatusMetric(
+                    label = localizedString("mobile.runtime_tokens_label"),
+                    value = tokensUsed?.toString() ?: "N/A",
+                    color = colors.accent
+                )
             }
         }
     }
@@ -474,9 +430,63 @@ private fun StatusMetric(
 }
 
 @Composable
+private fun StreamStatusCard(
+    isConnected: Boolean,
+    updatesReceived: Int,
+    modifier: Modifier = Modifier
+) {
+    val colors = SemanticColors.Default
+    val statusColor = if (isConnected) colors.success else colors.error
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = statusColor.copy(alpha = 0.1f)
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = localizedString("mobile.runtime_realtime"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium
+                )
+
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(statusColor)
+                )
+
+                Text(
+                    text = if (isConnected) localizedString("mobile.interact_connected") else localizedString("mobile.interact_disconnected"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = statusColor
+                )
+            }
+
+            Text(
+                text = localizedString("mobile.runtime_updates", mapOf("count" to updatesReceived.toString())),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
 private fun H3EREPipelineCard(
     currentStep: String?,
-    completedSteps: Set<String>,
+    completedSteps: List<String>,
     modifier: Modifier = Modifier
 ) {
     val colors = SemanticColors.Default
@@ -495,7 +505,19 @@ private fun H3EREPipelineCard(
 
             // Pipeline steps visualization - 11 step points
             // H3ERE: 7 core steps + 2 optional recursive + setup + completion
-            val steps = pipelineSteps()
+            val steps = listOf(
+                "START_ROUND" to localizedString("mobile.step_start_round"),
+                "GATHER_CONTEXT" to localizedString("mobile.step_gather_context"),
+                "PERFORM_DMAS" to localizedString("mobile.step_perform_dmas"),
+                "PERFORM_ASPDMA" to localizedString("mobile.step_perform_aspdma"),
+                "CONSCIENCE_EXECUTION" to localizedString("mobile.step_conscience_execution"),
+                "RECURSIVE_ASPDMA" to localizedString("mobile.step_recursive_aspdma"),
+                "RECURSIVE_CONSCIENCE" to localizedString("mobile.step_recursive_conscience"),
+                "FINALIZE_ACTION" to localizedString("mobile.step_finalize_action"),
+                "PERFORM_ACTION" to localizedString("mobile.step_perform_action"),
+                "ACTION_COMPLETE" to localizedString("mobile.step_action_complete"),
+                "ROUND_COMPLETE" to localizedString("mobile.step_round_complete")
+            )
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 steps.forEach { (stepKey, stepName) ->
@@ -570,6 +592,170 @@ private fun H3EREPipelineCard(
 }
 
 @Composable
+private fun AdminWarningCard(
+    modifier: Modifier = Modifier
+) {
+    val colors = SemanticColors.Default
+    Card(
+        modifier = modifier.fillMaxWidth().testable("runtime_admin_required"),
+        colors = CardDefaults.cardColors(
+            containerColor = colors.warning.copy(alpha = 0.1f)
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = CIRISIcons.play,
+                contentDescription = null,
+                tint = colors.warning
+            )
+            Column {
+                Text(
+                    text = localizedString("mobile.runtime_admin_required"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.warning
+                )
+                Text(
+                    text = localizedString("mobile.runtime_admin_hint"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.warning.copy(alpha = 0.8f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TaskCard(
+    task: TrackedTask,
+    modifier: Modifier = Modifier
+) {
+    val colors = SemanticColors.Default
+    Card(modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = localizedString("mobile.runtime_task", mapOf("id" to task.taskId.take(12))),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold
+                )
+
+                val statusColor = when (task.status) {
+                    "completed" -> colors.success
+                    "processing" -> colors.info
+                    "failed" -> colors.error
+                    else -> colors.inactive
+                }
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = statusColor.copy(alpha = 0.2f)
+                ) {
+                    Text(
+                        text = task.status.uppercase(),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = statusColor
+                    )
+                }
+            }
+
+            Text(
+                text = localizedString("mobile.runtime_task_info", mapOf("count" to task.thoughtCount.toString(), "updated" to task.lastUpdated)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun StepDetailsCard(
+    stepResult: StepResult,
+    currentStep: String?,
+    modifier: Modifier = Modifier
+) {
+    val colors = SemanticColors.Default
+    Card(modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = localizedString("mobile.runtime_last_step"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+
+                currentStep?.let { step ->
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = colors.info.copy(alpha = 0.2f)
+                    ) {
+                        Text(
+                            text = getStepDisplayName(step),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.info
+                        )
+                    }
+                }
+            }
+
+            stepResult.message?.let { message ->
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (stepResult.processingTimeMs != null || stepResult.tokensUsed != null) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    stepResult.processingTimeMs?.let { time ->
+                        Text(
+                            text = localizedString("mobile.runtime_time", mapOf("ms" to time.toString())),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.success
+                        )
+                    }
+                    stepResult.tokensUsed?.let { tokens ->
+                        Text(
+                            text = localizedString("mobile.runtime_tokens", mapOf("count" to tokens.toString())),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.accent
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun InstructionsCard(
     modifier: Modifier = Modifier
 ) {
@@ -594,8 +780,11 @@ private fun InstructionsCard(
             )
 
             val instructions = listOf(
+                localizedString("mobile.runtime_instruction_1"),
                 localizedString("mobile.runtime_instruction_2"),
-                localizedString("mobile.runtime_instruction_4")
+                localizedString("mobile.runtime_instruction_3"),
+                localizedString("mobile.runtime_instruction_4"),
+                localizedString("mobile.runtime_instruction_5")
             )
 
             instructions.forEachIndexed { index, instruction ->
@@ -622,132 +811,74 @@ private fun getCognitiveStateColor(state: String?): Color {
     }
 }
 
-/** The AI assistant's step points in their order, each with its name in the person's language. */
-@Composable
-private fun pipelineSteps(): List<Pair<String, String>> = listOf(
-    "START_ROUND" to localizedString("mobile.step_start_round"),
-    "GATHER_CONTEXT" to localizedString("mobile.step_gather_context"),
-    "PERFORM_DMAS" to localizedString("mobile.step_perform_dmas"),
-    "PERFORM_ASPDMA" to localizedString("mobile.step_perform_aspdma"),
-    "CONSCIENCE_EXECUTION" to localizedString("mobile.step_conscience_execution"),
-    "RECURSIVE_ASPDMA" to localizedString("mobile.step_recursive_aspdma"),
-    "RECURSIVE_CONSCIENCE" to localizedString("mobile.step_recursive_conscience"),
-    "FINALIZE_ACTION" to localizedString("mobile.step_finalize_action"),
-    "PERFORM_ACTION" to localizedString("mobile.step_perform_action"),
-    "ACTION_COMPLETE" to localizedString("mobile.step_action_complete"),
-    "ROUND_COMPLETE" to localizedString("mobile.step_round_complete")
-)
-
-/** The name of an action the AI assistant chose; one this app has no word for is said as it was sent. */
-@Composable
-private fun actionName(action: String): String = when (action) {
-    "observe" -> localizedString("mobile.interact_action_observe")
-    "speak" -> localizedString("mobile.interact_action_speak")
-    "tool" -> localizedString("mobile.interact_action_tool")
-    "reject" -> localizedString("mobile.interact_action_reject")
-    "ponder" -> localizedString("mobile.interact_action_ponder")
-    "defer" -> localizedString("mobile.interact_action_defer")
-    "memorize" -> localizedString("mobile.interact_action_memorize")
-    "recall" -> localizedString("mobile.interact_action_recall")
-    "forget" -> localizedString("mobile.interact_action_forget")
-    "task_complete" -> localizedString("mobile.interact_action_task_complete")
-    else -> action
+private fun getStepDisplayName(step: String): String {
+    val names = mapOf(
+        "START_ROUND" to "0. Start Round",
+        "GATHER_CONTEXT" to "1. Gather Context",
+        "PERFORM_DMAS" to "2. Perform DMAs",
+        "PERFORM_ASPDMA" to "3. Perform ASPDMA",
+        "CONSCIENCE_EXECUTION" to "4. Conscience",
+        "RECURSIVE_ASPDMA" to "3B. Recursive ASPDMA",
+        "RECURSIVE_CONSCIENCE" to "4B. Recursive Conscience",
+        "FINALIZE_ACTION" to "5. Finalize Action",
+        "PERFORM_ACTION" to "6. Perform Action",
+        "ACTION_COMPLETE" to "7. Action Complete",
+        "ROUND_COMPLETE" to "8. Round Complete"
+    )
+    return names[step] ?: step
 }
 
 // Data classes
 
-/** What the last read of the AI assistant's runtime came to: exactly one of these (CSD-024). */
-sealed interface RuntimeRead {
-    /** Not asked yet. */
-    data object Idle : RuntimeRead
-
-    /** Asked, and not answered yet. */
-    data object Pending : RuntimeRead
-
-    data class Answered(
-        val paused: Boolean,
-        /** Null when the answer named none: never a default "WORK". */
-        val cognitiveState: String?,
-        /** Null when the answer carried none: never a default 0. */
-        val queueDepth: Int?,
-    ) : RuntimeRead
-
-    /** This sign-in may neither see nor change it (a 403). */
-    data object Forbidden : RuntimeRead
-
-    /** The owner's stop stands (a 423). */
-    data object Held : RuntimeRead
-
-    /** The session ended (a 401). [textKey] is the sentence that says so. */
-    data class Lapsed(val textKey: String) : RuntimeRead
-
-    /** No answer about the runtime, and why. */
-    data class NotRead(val failure: ReadFailure) : RuntimeRead
-
-    /** Any answer but "paused" ends what the steps of this visit left. No answer, or "asked too often", ends nothing. */
-    val endsSteps: Boolean
-        get() = when (this) {
-            Idle, Pending -> false
-            is Answered -> !paused
-            is NotRead -> failure is ReadFailure.NotOnThisNode
-            Forbidden, Held, is Lapsed -> true
-        }
-}
-
-/** What a person can press. */
-enum class RuntimeAct { PAUSE, RESUME, STEP }
-
-/** What the last press came to, when the AI assistant did not confirm it. */
-sealed interface RuntimeActNote {
-    /** It said no. [why] is its answer. */
-    data class Declined(val act: RuntimeAct, val why: Throwable) : RuntimeActNote
-
-    /** No answer: it may have been done. */
-    data object Unconfirmed : RuntimeActNote
-}
-
-/** What the next step does, as the last step's answer said it. */
-sealed interface NextStep {
-    /** Nothing says: no step was answered yet, or the answer did not say where it stopped. It may carry out an action. */
-    data object Unseen : NextStep
-
-    /** It only thinks. */
-    data object Thinking : NextStep
-
-    /** It carries out [action], the word the AI assistant gave. */
-    data class Action(val action: String) : NextStep
-}
-
-/** Where the steps of this visit left the AI assistant, for as long as it is read as paused. */
-data class StepsTaken(
-    /** Where the last one stopped; null when its answer did not say. */
-    val point: String?,
-    val timeMs: Long?,
-    /** Every step point named so far. */
-    val passed: Set<String>,
-    val next: NextStep,
+/**
+ * Runtime data model
+ */
+data class RuntimeData(
+    val processorState: String = "unknown",
+    /** Null until read, and again after a failed read — never a default "WORK". */
+    val cognitiveState: String? = null,
+    /** Null until read, and again after a failed read — never a default 0. */
+    val queueDepth: Int? = null,
+    /** Why the last read produced no reading; null after a successful one. */
+    val readFailure: ReadFailure? = null,
+    val currentStepPoint: String? = null,
+    val lastStepTimeMs: Long? = null,
+    val tokensUsed: Int? = null,
+    val streamConnected: Boolean = false,
+    val updatesReceived: Int = 0,
+    val completedSteps: List<String> = emptyList(),
+    val activeTasks: List<TrackedTask> = emptyList(),
+    val lastStepResult: StepResult? = null
 )
 
 /**
- * Runtime data model: what one visit of the page has read and pressed.
+ * Tracked task data
  */
-data class RuntimeData(
-    val read: RuntimeRead = RuntimeRead.Idle,
-    val steps: StepsTaken? = null,
-    val actNote: RuntimeActNote? = null,
-    /** A press is on its way. */
-    val pressing: Boolean = false,
-) {
-    /** A read is out, or a press, which may be changing what was read. */
-    val loading: Boolean get() = pressing || read == RuntimeRead.Pending
+data class TrackedTask(
+    val taskId: String,
+    val status: String,
+    val thoughtCount: Int,
+    val lastUpdated: String
+)
 
-    /** What the page's own tag says, by CSD-024's names. */
-    fun stateWord(): String = when {
-        loading -> "loading"
-        read is RuntimeRead.Answered -> "populated"
-        read == RuntimeRead.Forbidden || read == RuntimeRead.Held -> "refused"
-        read is RuntimeRead.Lapsed -> "lapsed"
-        read is RuntimeRead.NotRead -> read.failure.stateWord()
-        else -> "idle"
-    }
+/**
+ * Step result data
+ */
+data class StepResult(
+    val message: String? = null,
+    val processingTimeMs: Long? = null,
+    val tokensUsed: Int? = null,
+    val stepPoint: String? = null
+)
+
+/**
+ * What the runtime's own tag says: how its read stands, by CSD-024's names. `isLoading` is a press's too, and with
+ * nothing read yet the first read is out.
+ */
+private fun runtimeReadState(data: RuntimeData, isLoading: Boolean, isAdmin: Boolean, adminRefused: Boolean): String = when {
+    isLoading -> "loading"
+    data.readFailure != null -> data.readFailure.stateWord()
+    adminRefused -> "refused"
+    isAdmin -> "populated"
+    else -> "loading"
 }

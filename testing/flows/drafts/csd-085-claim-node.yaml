@@ -4,12 +4,12 @@ title: Claim a remote node, and refuse when this device has no signer
 description: >-
   CSD-085 §4, driven, minus the two steps whose tags do not exist. The form is
   four controls; with this device's own node down the screen says it has no signer
-  and Claim is off, because it cannot sign one. The claim itself is
+  instead of offering a claim it cannot sign. The claim itself is
   `POST {local}/v1/setup/claim-remote` (loopback-only, first-run-gated:
   CIRISServer src/claim_remote.rs:393-397) then `POST {target}/v1/setup/root`,
   which is structurally the ONE setup route reachable off-host
   (src/auth/bootstrap.rs:1478-1487).
-# Floor: input_claim_node_code/_pin/_displayname, radio_cohort_$value,
+# Floor: field_claim_node_code/_pin/_displayname, radio_cohort_$value,
 # card_claim_no_signer, btn_claim_node_submit/_another/_to_consent/_back are all
 # `testable*` literals in ui/screens/ClaimNodeScreen.kt at v0.5.224.
 # NOT asserted here: txt_claim_error, txt_claim_phase, txt_claim_role — still
@@ -29,9 +29,9 @@ steps:
     expect:
       state: populated
       visible:
-        - input_claim_node_code
-        - input_claim_node_pin
-        - input_claim_node_displayname
+        - field_claim_node_code
+        - field_claim_node_pin
+        - field_claim_node_displayname
         - radio_cohort_self
         - btn_claim_node_submit
       absent: [card_claim_no_signer]
@@ -39,9 +39,9 @@ steps:
   - step_id: the_three_fields_take_input
     title: A NodeCode, a PIN and a display name are all enterable
     do:
-      - input: {input_claim_node_code: "CIRIS-4A19-C2EF-0100"}
-      - input: {input_claim_node_pin: "000000"}
-      - input: {input_claim_node_displayname: "the shed node"}
+      - input: {field_claim_node_code: "CIRIS-4A19-C2EF-0100"}
+      - input: {field_claim_node_pin: "000000"}
+      - input: {field_claim_node_displayname: "the shed node"}
     expect:
       screen: ClaimNode
       visible: [btn_claim_node_submit]
@@ -59,19 +59,20 @@ steps:
       Optional: it needs the local node stopped, which no platform runner does
       mid-flow (isLocalNodeUp probes GET :4243/health,
       NodeSwitcherViewModel.kt:839). The assertion still stands on its own the
-      moment a fixture can produce it — `state: empty` AND the card. The form stays,
-      with Claim off (CSD-085 §4).
+      moment a fixture can produce it — `state: empty` AND the card, with the form
+      gone.
     optional_step: true
     requires:
       screen: ClaimNode
       visible: [card_claim_no_signer]
     expect:
       state: empty
-      visible: [card_claim_no_signer, btn_claim_node_submit]
+      visible: [card_claim_no_signer]
+      absent: [btn_claim_node_submit]
 
   - step_id: back_leaves_the_screen
     title: Back leaves the claim without submitting it
     do:
       - click: btn_claim_node_back
     expect:
-      absent: [input_claim_node_code]
+      absent: [field_claim_node_code]

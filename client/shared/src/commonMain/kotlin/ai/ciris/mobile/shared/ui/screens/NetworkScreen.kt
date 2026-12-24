@@ -1,19 +1,12 @@
 package ai.ciris.mobile.shared.ui.screens
 
-import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.theme.CIRISColors
 import ai.ciris.mobile.shared.ui.components.FederationIdCard
-import ai.ciris.mobile.shared.ui.glyphs.GlyphName
-import ai.ciris.mobile.shared.ui.primitives.ListState
-import ai.ciris.mobile.shared.ui.primitives.StateBlock
-import ai.ciris.mobile.shared.ui.screens.federation.ReadFailureWithoutRefresh
-import ai.ciris.mobile.shared.viewmodels.Reading
-import ai.ciris.mobile.shared.viewmodels.answer
-import ai.ciris.mobile.shared.viewmodels.federation.NetworkHubViewModel
+import ai.ciris.mobile.shared.viewmodels.NetworkViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,23 +42,23 @@ import ai.ciris.mobile.shared.platform.testableVerticalScroll
  *      The mode itself (`PUT /v1/system/agent-mode`, CIRISAgent-only) is set in
  *      Settings, its one door (CSD-022 §2.0.1, CSD-051 §3): this hub is on every
  *      build and a bare node 404s that route, so it no longer reads or writes it.
- *   3. 10 navigation tiles — Identity / Map / Trust Graph / Peers /
+ *   3. Live stats strip — 4 inline metrics (placeholders until Edge 1.0).
+ *   4. 10 navigation tiles — Identity / Map / Trust Graph / Peers /
  *      Interfaces / Paths / Announces / Queue / Diagnostics / Content.
- * It draws no figure (CSD-051): the hub reads none, and each tile's page draws its own.
  *
  * All ten sub-screens are live (T-E / T-E-D) — tiles navigate directly.
  * capability is *visible* to operators today, not deferred to "Edge 1.0 ships."
  */
 @Composable
 fun NetworkScreen(
-    apiClient: CIRISApiClient,
+    viewModel: NetworkViewModel,
     onTileClick: (NetworkTile) -> Unit,
     modifier: Modifier = Modifier,
     /**
      * An agent is attached. The Federation ID card reads the agent's persist
      * aggregate (`GET /v1/system/peers/federation-identity`, CIRISAgent-only):
-     * on a bare node that read can only fail, so it is asked, and the card
-     * drawn, only with an agent.
+     * on a bare node that read can only fail, and the card would say
+     * "Identity initializing…" for ever. So it is drawn only with an agent.
      */
     hasAgent: Boolean = false,
     /**
@@ -74,21 +67,24 @@ fun NetworkScreen(
      */
     onOpenModeSettings: (() -> Unit)? = null,
 ) {
-    // Made as the hub opens: each visit asks anew, and draws nothing an earlier one was answered (CSD-051).
-    val vm = remember { NetworkHubViewModel(apiClient) }
-    val key by vm.key.collectAsState()
-    val federationId by vm.federationId.collectAsState()
+    val federationAddress by viewModel.federationAddress.collectAsState()
+    val federationId by viewModel.federationId.collectAsState()
+    val identityFailure by viewModel.identityFailure.collectAsState()
 
-    LaunchedEffect(vm) { vm.readKey() }
-    LaunchedEffect(vm, hasAgent) { if (hasAgent) vm.readFederationId() }
+    LaunchedEffect(Unit) {
+        // Fetch the real federation identity (signer_key_id) from Edge. If Edge
+        // is degraded/unavailable the address stays null and the card shows "—"
+        // — never a fabricated key — and the failure is said under it.
+        viewModel.loadFederationIdentity()
+    }
 
-    // Bounded hub content (identity cards + mode link + ~10
+    // Bounded hub content (identity cards + mode link + stats strip + ~10
     // tiles) — uses `Column.verticalScroll` instead of `LazyColumn` so every
     // section composes eagerly regardless of viewport width. T-T2 / T-T3
     // wrapped the rows in a single `LazyColumn item { … }` for desktop, but
     // T-Q5 surfaced that the wrapper itself falls below the fold on Android's
     // narrower viewport (1080×2400 with sidebar consuming the left half), so
-    // the LazyColumn skips composing the tiles grid and its
+    // the LazyColumn skips composing the stats strip + tiles grid and 14
     // testTags don't appear in the test-automation tree. A bounded Column +
     // verticalScroll has the same UX (scrollable, padded, spaced) but
     // composes everything eagerly — testTags reach `/tree` on Android and
@@ -107,15 +103,28 @@ fun NetworkScreen(
         ScreenTitle()
 
         // ── Identity card ────────────────────────────────────────────────────
-        IdentityCard(key)
+        // The identity read's state (CSD-051 `identity`). The view model keeps no flag for this read, so one that
+        // has not ended yet is `loading`.
+        val identityState = when {
+            identityFailure != null -> "error"
+            federationAddress != null -> "populated"
+            else -> "loading"
+        }
+        IdentityCard(address = federationAddress, state = identityState)
 
         // ── Federation ID (persist identity aggregate) — top-level, not
         //    buried in the Identity sub-screen ─────────────────────────────────
-        // Beside its answer only: "Identity initializing…" is the assistant's own word, never a read that is out or failed.
-        if (hasAgent) (federationId as? Reading.Answered)?.let { FederationIdCard(federationId = it.value) }
+        if (hasAgent) FederationIdCard(federationId = federationId)
+
+        // Why the key reads "—": the node was asked and did not answer, or has
+        // no such route. Never a blank that reads as "no identity".
+        identityFailure?.let { ReadFailureBlock(it.servedEverywhere(), tagPrefix = "network_identity", refusedTag = null, inline = true) }
 
         // ── Network mode: set in Settings (CSD-051 §3) ───────────────────────
         if (hasAgent) onOpenModeSettings?.let { ModeSettingsLink(onOpen = it) }
+
+        // ── Live stats strip ─────────────────────────────────────────────────
+        StatsStrip()
 
         // ── 10 navigation tiles in a 2-column grid ───────────────────────────
         tilesGrid(onTileClick)
@@ -165,19 +174,16 @@ private fun ScreenTitle() {
 // Identity card
 // ═══════════════════════════════════════════════════════════════════════════
 
-/**
- * This device's key, and under it what the read of it came to (CSD-051 `identity`). The key row is always there: without
- * a key the device named it shows the not-read glyph, never a fabricated key.
- */
 @Composable
-internal fun IdentityCard(key: Reading<String?>) {
-    val state = when (key) {
-        Reading.Idle -> "idle"
-        Reading.Pending -> "loading"
-        // Nothing in the device's answer refuses this read, so whatever stopped it is a failure here.
-        is Reading.NotAnswered -> "error"
-        is Reading.Answered -> if (key.value == null) "unknown" else "populated"
-    }
+private fun IdentityCard(address: String?, state: String) {
+    val clipboardManager = LocalClipboardManager.current
+    // Always compose AddressRow so its `testable("text_network_identity_key")`
+    // + `testableClickable("btn_network_identity_copy")` modifiers fire
+    // `onGloballyPositioned` on first paint. When no real signer_key_id is
+    // available yet (Edge 1.0 wires it), render the honest "—" placeholder —
+    // the row still composes so the walk-test contract holds, but we never
+    // show a fabricated key.
+    val rendered: String = address?.takeIf { it.isNotBlank() } ?: "—"
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -194,66 +200,46 @@ internal fun IdentityCard(key: Reading<String?>) {
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Spacer(Modifier.height(12.dp))
-            AddressRow(address = key.answer())
-            when (key) {
-                Reading.Idle -> Spacer(Modifier.fillMaxWidth().testable("state_layer_global_commons_identity__idle"))
-                Reading.Pending ->
-                    StateBlock(ListState.Loading, tag = "state_layer_global_commons_identity__loading", inline = true)
-                // Opening the hub again is what asks again.
-                is Reading.NotAnswered -> ReadFailureWithoutRefresh(
-                    failure = key.failure, modifier = Modifier.padding(top = 8.dp),
-                    tag = "state_layer_global_commons_identity__error",
-                    again = localizedString("network.identity_card.read_failed_body"),
-                )
-                // The device answered that it has no key it can read: a state of its own, not a failure.
-                is Reading.Answered -> if (key.value == null) {
-                    StateBlock(
-                        ListState.Empty(localizedString("network.identity_card.key_unreadable"), glyph = GlyphName.INFO),
-                        tag = "state_layer_global_commons_identity__unknown",
-                        inline = true,
-                    )
-                }
-            }
+            AddressRow(address = rendered, clipboard = clipboardManager)
         }
     }
 }
 
 @Composable
-private fun AddressRow(address: String?) {
-    val clipboard = LocalClipboardManager.current
+private fun AddressRow(
+    address: String,
+    clipboard: androidx.compose.ui.platform.ClipboardManager,
+) {
     // Reticulum cribsheet: render full 32-char hex inside <...>, truncate to
     // <…last10> when tight. We render full + provide copy; truncation happens
     // in narrow column constraints downstream.
-    val rendered = address?.let { "<$it>" } ?: NOT_READ
+    val rendered = "<$address>"
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        SelectionContainer(modifier = Modifier.weight(1f, fill = false)) {
+        SelectionContainer(modifier = Modifier.weight(1f)) {
             Text(
                 text = rendered,
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 12.sp,
-                modifier = Modifier.testable("text_network_identity_key", rendered),
+                modifier = Modifier.testable("text_network_identity_key"),
             )
         }
-        // Beside a key only: there is nothing else here to copy.
-        if (address != null) {
-            IconButton(
-                onClick = { clipboard.setText(AnnotatedString(address)) },
-                modifier = Modifier.testableClickable("btn_network_identity_copy") {
-                    clipboard.setText(AnnotatedString(address))
-                },
-            ) {
-                Icon(
-                    imageVector = CIRISMaterialIcons.Filled.ContentCopy,
-                    contentDescription = localizedString("network.identity_card.copy_address"),
-                    tint = CIRISColors.AccentCyan,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+        IconButton(
+            onClick = { clipboard.setText(AnnotatedString(address)) },
+            modifier = Modifier.testableClickable("btn_network_identity_copy") {
+                clipboard.setText(AnnotatedString(address))
+            },
+        ) {
+            Icon(
+                imageVector = CIRISMaterialIcons.Filled.ContentCopy,
+                contentDescription = localizedString("network.identity_card.copy_address"),
+                tint = CIRISColors.AccentCyan,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }
@@ -263,9 +249,9 @@ private fun SelectionContainer(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    // In a box of its own: a row doesn't see the weight that the container is given, and the key took all the room there
-    // is, the copy button's too.
-    Box(modifier) { androidx.compose.foundation.text.selection.SelectionContainer { content() } }
+    androidx.compose.foundation.text.selection.SelectionContainer(modifier = modifier) {
+        content()
+    }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -307,6 +293,67 @@ private fun ModeSettingsLink(onOpen: () -> Unit) {
             ) { Text(localizedString("network.mode_card.open_settings")) }
         }
     }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Live stats strip (placeholders until Edge 1.0)
+// ═══════════════════════════════════════════════════════════════════════════
+
+@Composable
+private fun StatsStrip() {
+    val cells = listOf(
+        "text_stat_peers" to localizedString("network.stats_strip.peers"),
+        "text_stat_transports" to localizedString("network.stats_strip.transports"),
+        "text_stat_queue" to localizedString("network.stats_strip.queue"),
+        "text_stat_errors" to localizedString("network.stats_strip.errors"),
+    )
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
+        ) {
+            cells.forEachIndexed { idx, (tag, label) ->
+                StatCell(tag = tag, label = label, modifier = Modifier.weight(1f))
+                if (idx != cells.lastIndex) StatDivider()
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatCell(tag: String, label: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.padding(horizontal = 8.dp).testable(tag),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = "—",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 10.sp,
+        )
+    }
+}
+
+@Composable
+private fun StatDivider() {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(48.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
+    )
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

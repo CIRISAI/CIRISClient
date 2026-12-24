@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
+import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -34,7 +35,6 @@ import androidx.compose.ui.unit.sp
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableWithHandler
-import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 import kotlinx.coroutines.launch
@@ -65,6 +65,7 @@ fun LogsScreen(
     onFilterChange: (LogsFilter) -> Unit,
     onSearchChange: (String) -> Unit,
     onToggleAutoScroll: () -> Unit,
+    onNavigateBack: () -> Unit,
     /** Download the logs. Not optional: the action is drawn on every install, in every state. */
     onDownload: () -> Unit,
     modifier: Modifier = Modifier,
@@ -92,6 +93,27 @@ fun LogsScreen(
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.screen_system_logs")) },
+                navigationIcon = {
+                    // Suppressed on compact viewports — the global 3-state
+                    // overlay button in CIRISApp handles back navigation
+                    // there to avoid the prior "back arrow + signet stacked"
+                    // bug. Wider viewports (tablet/desktop) keep this arrow.
+                    if (!LocalIsCompactWindow.current) {
+                        IconButton(
+                            onClick = onNavigateBack,
+                            modifier = Modifier.testableClickable("btn_logs_back") { onNavigateBack() }
+                        ) {
+                            Icon(
+                                imageVector = CIRISIcons.arrowBack,
+                                contentDescription = localizedString("mobile.common_back")
+                            )
+                        }
+                    } else {
+                        // Reserve the global signet/back overlay's footprint so the
+                        // TopAppBar title doesn't slide underneath it on compact.
+                        Spacer(Modifier.width(56.dp))
+                    }
+                },
                 actions = {
                     // ALWAYS drawn (CIRISClient#477). 0.6.11 hid it whenever the
                     // source was Node, and a person could not send logs. It is
@@ -161,10 +183,7 @@ fun LogsScreen(
             // most half of what is left and scrolls inside it. Open above a list
             // that took everything, the filters left a phone's list no height
             // (the #427 pattern; check_scroll_reach.py).
-            Column(
-                Modifier.weight(1f, fill = false).fillMaxWidth().readState(logsState, LogOrigin.AGENT)
-                    .testableVerticalScroll(name = "logs_header"),
-            ) {
+            Column(Modifier.weight(1f, fill = false).fillMaxWidth().testableVerticalScroll(name = "logs_header")) {
             // Filters section
             if (showFilters) {
                 LogsFiltersSection(
@@ -179,23 +198,48 @@ fun LogsScreen(
                 )
             }
 
-            // An origin that did not answer, or said no: the lines that are shown
-            // are not all of them, and whose are missing is said, and the reason
-            // for a no (never an empty list offered as the answer).
-            logsState.unread.forEach { origin -> LogsMissing(logsState, origin) }
-
-            // Nothing answered. "Nothing here is a reading" is left out where lines read before it are still shown.
-            logsState.error?.let { why ->
-                ReadFailureBlock(
-                    why, tagPrefix = "logs", refusedTag = null, inline = true,
-                    failedBody = localizedString("mobile.state_read_failed_body").takeIf { logsState.logs.isEmpty() },
+            // An origin that was asked and did not answer, while another did:
+            // the lines that are shown are not all of them, and whose are
+            // missing is said (never an empty list offered as the answer).
+            logsState.unread.forEach { origin ->
+                val text = localizedString(
+                    if (origin == LogOrigin.AGENT) "mobile.logs_unread_agent" else "mobile.logs_unread_device"
                 )
+                Text(
+                    text = text,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .testable(LogsTags.unread(origin), text),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            // Error message
+            logsState.error?.let { error ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(8.dp)
+                        .testable("logs_error", error),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer
+                    )
+                ) {
+                    Text(
+                        text = error,
+                        modifier = Modifier.padding(12.dp),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
             } // logs_header
 
             // Stats bar
             LogsStatsBar(
-                totalLogs = logsCount(logsState),
+                totalLogs = logsState.logs.size,
                 autoScroll = logsState.autoScroll,
                 level = logsState.filter.level,
             )
@@ -207,7 +251,6 @@ fun LogsScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .readState(logsState, LogOrigin.DEVICE)
                     .padding(horizontal = 4.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 shape = MaterialTheme.shapes.small
@@ -270,13 +313,11 @@ fun LogsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else if (logsState.refreshIntervalSeconds > 0) {
-                val again = localizedString("mobile.logs_auto_refresh", mapOf("seconds" to logsState.refreshIntervalSeconds.toString()))
                 Text(
-                    text = again,
+                    text = localizedString("mobile.logs_auto_refresh", mapOf("seconds" to logsState.refreshIntervalSeconds.toString())),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(8.dp)
-                        .testable("txt_logs_auto_refresh", again),
+                        .padding(8.dp),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -284,33 +325,6 @@ fun LogsScreen(
         }
     }
 }
-
-/**
- * Whose lines are missing, and why (CSD-029 §2): [origin] did not answer while the other gave its lines, or it said
- * no ([LogsScreenState.refused]) and its reason is under the line. On an install with one origin the reason stands alone.
- */
-@Composable
-private fun LogsMissing(state: LogsScreenState, origin: LogOrigin) {
-    val agent = origin == LogOrigin.AGENT
-    if (origin !in state.refused && state.answered.isNotEmpty()) {
-        val text = localizedString(if (agent) "mobile.logs_unread_agent" else "mobile.logs_unread_device")
-        MissingLine(if (agent) LogsTags.UNREAD_AGENT else LogsTags.UNREAD_DEVICE, text)
-    } else if (state.refused.isNotEmpty() && state.origins.size > 1) {
-        val text = localizedString(if (agent) "mobile.logs_missing_agent" else "mobile.logs_missing_device")
-        MissingLine(if (agent) LogsTags.MISSING_AGENT else LogsTags.MISSING_DEVICE, text)
-    }
-    state.refused[origin]?.let {
-        ReadFailureBlock(it, tagPrefix = "logs", refusedTag = if (agent) LogsTags.REFUSED_AGENT else LogsTags.REFUSED_DEVICE, inline = true)
-    }
-}
-
-@Composable
-private fun MissingLine(tag: String, text: String) = Text(
-    text = text,
-    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testable(tag, text),
-    style = MaterialTheme.typography.bodySmall,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-)
 
 /** The words for where a line came from: "Device" and "Agent". Never "Node" (CIRISClient#477). */
 @Composable
@@ -346,7 +360,6 @@ private fun LogsFiltersSection(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Search field
-            rememberTextInputDriver("input_logs_search", searchQuery) { onSearchChange(it) }
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchChange,
@@ -378,7 +391,7 @@ private fun LogsFiltersSection(
                             selected = filter.level == level,
                             onClick = { onFilterChange(filter.copy(level = level)) },
                             label = { Text(logsLevelLabel(level), fontSize = 11.sp) },
-                            modifier = Modifier.testableClickable(LogsTags.level(level?.lowercase() ?: "all")) {
+                            modifier = Modifier.testableClickable(LogsTags.level(level)) {
                                 onFilterChange(filter.copy(level = level))
                             }
                         )
@@ -407,7 +420,7 @@ private fun LogsFiltersSection(
                             selected = filter.origin == null,
                             onClick = { onFilterChange(filter.copy(origin = null)) },
                             label = { Text(localizedString("mobile.common_all"), fontSize = 11.sp) },
-                            modifier = Modifier.testableClickable(LogsTags.origin("all")) {
+                            modifier = Modifier.testableClickable(LogsTags.origin(null)) {
                                 onFilterChange(filter.copy(origin = null))
                             }
                         )
@@ -416,7 +429,7 @@ private fun LogsFiltersSection(
                                 selected = filter.origin == origin,
                                 onClick = { onFilterChange(filter.copy(origin = origin)) },
                                 label = { Text(originLabel(origin), fontSize = 11.sp) },
-                                modifier = Modifier.testableClickable(LogsTags.origin(origin.name.lowercase())) {
+                                modifier = Modifier.testableClickable(LogsTags.origin(origin)) {
                                     onFilterChange(filter.copy(origin = origin))
                                 }
                             )
@@ -425,40 +438,40 @@ private fun LogsFiltersSection(
                 }
             }
 
-            // Service filter: every service of the lines read, by its whole name (the node's all
-            // begin alike, `ciris_server::…`). Always drawn: a service picked is never left on
-            // with nothing to take it off.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = localizedString("mobile.logs_service_label"),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.width(50.dp)
-                )
+            // Service filter
+            if (services.isNotEmpty()) {
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FilterChip(
-                        selected = filter.service == null,
-                        onClick = { onFilterChange(filter.copy(service = null)) },
-                        label = { Text(localizedString("mobile.common_all"), fontSize = 11.sp) },
-                        modifier = Modifier.testableClickable("chip_logs_service_all") {
-                            onFilterChange(filter.copy(service = null))
-                        }
+                    Text(
+                        text = localizedString("mobile.logs_service_label"),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.width(50.dp)
                     )
-                    services.forEach { service ->
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         FilterChip(
-                            selected = filter.service == service,
-                            onClick = { onFilterChange(filter.copy(service = service)) },
-                            label = { Text(service, fontSize = 11.sp) },
-                            modifier = Modifier.testableClickable("chip_logs_service_${service.lowercase().replace(" ", "_")}") {
-                                onFilterChange(filter.copy(service = service))
+                            selected = filter.service == null,
+                            onClick = { onFilterChange(filter.copy(service = null)) },
+                            label = { Text(localizedString("mobile.common_all"), fontSize = 11.sp) },
+                            modifier = Modifier.testableClickable("chip_logs_service_all") {
+                                onFilterChange(filter.copy(service = null))
                             }
                         )
+                        services.take(5).forEach { service ->
+                            FilterChip(
+                                selected = filter.service == service,
+                                onClick = { onFilterChange(filter.copy(service = service)) },
+                                label = { Text(service.take(12), fontSize = 11.sp) },
+                                modifier = Modifier.testableClickable("chip_logs_service_${service.lowercase().replace(" ", "_")}") {
+                                    onFilterChange(filter.copy(service = service))
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -510,8 +523,7 @@ private fun LogsFiltersSection(
 
 @Composable
 private fun LogsStatsBar(
-    /** Null until something was read: a zero would be a count nobody made. */
-    totalLogs: Int?,
+    totalLogs: Int,
     autoScroll: Boolean,
     level: String?,
     modifier: Modifier = Modifier
@@ -523,10 +535,8 @@ private fun LogsStatsBar(
             .padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        val entries = localizedString("mobile.logs_entries", mapOf("count" to (totalLogs?.toString() ?: NOT_READ)))
         Text(
-            text = entries,
-            modifier = Modifier.testable("txt_logs_count", entries),
+            text = localizedString("mobile.logs_entries", mapOf("count" to totalLogs.toString())),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Medium
         )
@@ -542,7 +552,6 @@ private fun LogsStatsBar(
         if (autoScroll) {
             Text(
                 text = localizedString("mobile.logs_auto_scroll_on"),
-                modifier = Modifier.testable("txt_logs_following"),
                 style = MaterialTheme.typography.labelSmall,
                 color = SemanticColors.Default.success
             )
@@ -582,7 +591,7 @@ private fun LogEntryRow(
 
         // The line's facts: when, how severe, where it came from, which part.
         Row(
-            modifier = Modifier.fillMaxWidth().testable("row_logs_line.${log.rowKey}"),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -603,8 +612,7 @@ private fun LogEntryRow(
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 color = levelColor,
-                fontSize = 10.sp,
-                modifier = Modifier.testable("chip_logs_line_level.${log.rowKey}", log.level)
+                fontSize = 10.sp
             )
 
             // Where it came from: this device, or the agent on it. One list,
@@ -629,7 +637,7 @@ private fun LogEntryRow(
                 fontSize = 10.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).testable("txt_logs_line_service.${log.rowKey}", log.service)
+                modifier = Modifier.weight(1f)
             )
 
             // Expand indicator
@@ -665,7 +673,7 @@ private fun LogEntryRow(
             ) {
                 Text(
                     text = log.metadata,
-                    modifier = Modifier.padding(8.dp).testable("txt_logs_line_more.${log.rowKey}"),
+                    modifier = Modifier.padding(8.dp),
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -702,20 +710,13 @@ object LogsTags {
     const val LEVEL_SHOWN = "txt_logs_level_shown"
 
     /** A level chip: `chip_logs_level_all`, `_info`, `_warn`, `_error`. */
-    fun level(which: String): String = "chip_logs_level_$which"
+    fun level(level: String?): String = "chip_logs_level_${level?.lowercase() ?: "all"}"
 
     /** A where-from chip: `chip_logs_origin_all`, `_device`, `_agent`. */
-    fun origin(which: String): String = "chip_logs_origin_$which"
+    fun origin(origin: LogOrigin?): String = "chip_logs_origin_${origin?.name?.lowercase() ?: "all"}"
 
-    /** The lines saying an origin was asked and did not answer, while the other's lines are shown. */
-    const val UNREAD_AGENT = "txt_logs_unread_agent"
-    const val UNREAD_DEVICE = "txt_logs_unread_device"
-
-    /** The lines saying whose lines are missing where an origin said no, and the block under them that says why. */
-    const val MISSING_AGENT = "txt_logs_missing_agent"
-    const val MISSING_DEVICE = "txt_logs_missing_device"
-    const val REFUSED_AGENT = "state_logs_agent__refused"
-    const val REFUSED_DEVICE = "state_logs_device__refused"
+    /** The line saying an origin was asked and did not answer: `txt_logs_unread_agent`, `txt_logs_unread_device`. */
+    fun unread(origin: LogOrigin): String = "txt_logs_unread_${origin.name.lowercase()}"
 
     /** A row's where-from label: `txt_logs_row_origin_<rowKey>`, its value `device` or `agent`. */
     fun rowOrigin(rowKey: String): String = "txt_logs_row_origin_$rowKey"
@@ -761,55 +762,24 @@ internal fun logsAfterDownload(
 
 /**
  * Pure: does [state] draw "No matching logs"? Only for a read that SUCCEEDED
- * and matched nothing: never under a failed read, never before the first one, and
- * not where all that was read is nothing and an origin did not answer (CSD-029).
+ * and matched nothing — never under a failed read (CSD-029).
  */
 internal fun logsShowsEmpty(state: LogsScreenState): Boolean =
-    !state.isLoading && state.logs.isEmpty() && state.error == null && state.answered.isNotEmpty() &&
-        (state.unread.isEmpty() || state.answered.values.any { it > 0 })
-
-/** Pure: how many lines the stats line says there are; null, drawn as "—", until something was read. */
-internal fun logsCount(state: LogsScreenState): Int? =
-    state.logs.size.takeIf { it > 0 || state.answered.isNotEmpty() }
-
-/**
- * Pure: what the read of one origin's lines came to, by the state's name (CSD-029 §2.6); null where
- * its lines are not asked for.
- */
-internal fun logsReadState(state: LogsScreenState, origin: LogOrigin): String? = when {
-    origin !in state.origins || (state.filter.origin ?: origin) != origin -> null
-    origin in state.refused -> "refused"
-    state.error != null || origin in state.silent -> "error"
-    origin in state.answered -> if (state.answered[origin] == 0) "empty" else "populated"
-    state.isLoading -> "loading"
-    else -> "idle"
-}
-
-/** The root tag of one origin's read, on a part that is always there; nothing where it is not asked for. */
-private fun Modifier.readState(state: LogsScreenState, origin: LogOrigin): Modifier =
-    logsReadState(state, origin)?.let { testable(if (origin == LogOrigin.AGENT) "state_logs_agent" else "state_logs_device", it) } ?: this
+    !state.isLoading && state.logs.isEmpty() && state.error == null
 
 /** State for the Logs screen. */
 data class LogsScreenState(
     /** The one stream: every origin's lines, oldest first, at most [LogsFilter.limit] of them. */
     val logs: List<LogEntryData> = emptyList(),
     val isLoading: Boolean = false,
-    /** No origin's route was listed, and why one of them did not answer; null where each of them said no ([refused]). */
-    val error: ReadFailure? = null,
+    val error: String? = null,
     val filter: LogsFilter = LogsFilter(),
     val searchQuery: String = "",
     val autoScroll: Boolean = true,
     val availableServices: List<String> = emptyList(),
-    /** How often the list reads itself again; 0 where nothing is left to ask by itself. */
     val refreshIntervalSeconds: Int = 10,
-    /** Origins that were asked and did not answer, or said no, and whose lines are not in [logs] by another way; one that said no first. */
+    /** Origins that were asked and did not answer while another did: their lines are not in [logs]. */
     val unread: Set<LogOrigin> = emptySet(),
-    /** How many lines each origin's own route gave at the last read, before the search and the cut to one page. */
-    val answered: Map<LogOrigin, Int> = emptyMap(),
-    /** Origins whose own route was asked at the last read and did not answer, wherever their lines came from in the end. */
-    val silent: Set<LogOrigin> = emptySet(),
-    /** Origins that answered no, and why: the owner's stop, too many requests, an account that may not. */
-    val refused: Map<LogOrigin, ReadFailure.Refused> = emptyMap(),
     /** The origins this install has. The where-from filter is drawn when there is more than one. */
     val origins: List<LogOrigin> = listOf(LogOrigin.DEVICE),
     /** The list is not re-reading itself because a call or a ring is live. */
@@ -908,21 +878,9 @@ private fun LogsDownloadResult(state: ai.ciris.mobile.shared.viewmodels.LogsDown
         ai.ciris.mobile.shared.viewmodels.LogsDownloadState.NotOwner -> localizedString("mobile.logs_download_not_owner")
         is ai.ciris.mobile.shared.viewmodels.LogsDownloadState.Failed -> localizedString("mobile.logs_download_failed", "why", state.why)
     }
-    val line = @Composable {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).testable("logs_download_result", text),
-        )
-    }
-    when {
-        state is ai.ciris.mobile.shared.viewmodels.LogsDownloadState.Working -> Box(Modifier.testable("txt_logs_downloading", text)) { line() }
-        state is ai.ciris.mobile.shared.viewmodels.LogsDownloadState.Saved ||
-            (state as? ai.ciris.mobile.shared.viewmodels.LogsDownloadState.SavedLocal)?.cause == ai.ciris.mobile.shared.viewmodels.LocalCause.NO_AGENT ->
-            Box(Modifier.testable("txt_logs_saved", text)) { line() }
-        (state as? ai.ciris.mobile.shared.viewmodels.LogsDownloadState.SavedLocal)?.cause == ai.ciris.mobile.shared.viewmodels.LocalCause.AGENT_SILENT ->
-            Box(Modifier.testable("txt_logs_saved_unanswered", text)) { line() }
-        state is ai.ciris.mobile.shared.viewmodels.LogsDownloadState.SavedLocal -> Box(Modifier.testable("txt_logs_saved_own_only", text)) { line() }
-        else -> line() // nothing was written: the web, or a device that could not
-    }
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).testable("logs_download_result", text),
+    )
 }

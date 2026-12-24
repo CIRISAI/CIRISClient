@@ -286,11 +286,11 @@ client should say so, not produce something that installs and does nothing.
 
 ### The iOS XCFramework
 
-CI builds it: `publish.yml` links the phone's and the simulator's half side by
-side on two `macos-15-intel` runners (`ios-link`, about an hour and a half each)
-and puts them together (`ios-xcframework`). Release linking is whole-program LLVM
-optimisation over all of Compose Multiplatform, bound by single-core speed and
-memory. Building it on an Apple-silicon desktop first is an optional shortcut:
+CI builds it: `publish.yml`'s `ios-xcframework` leg runs on `macos-15-intel` and
+is most of a publish's wall clock (about three hours). Release linking is
+whole-program LLVM optimisation over all of Compose Multiplatform, bound by
+single-core speed and memory. Building it on an Apple-silicon desktop first is an
+optional shortcut:
 
 ```bash
 packaging/build_xcframework_local.sh     # ~45 min on Apple silicon; run it before pushing the tag
@@ -298,9 +298,8 @@ packaging/build_xcframework_local.sh     # ~45 min on Apple silicon; run it befo
 
 The script builds the same Gradle task and uploads the zip to the
 `xcframework-prebuilt` prerelease under a content-addressed name from
-`packaging/xcframework_key.py`. `publish.yml` looks for that key first (`ios-have`)
-and restores instead of linking, so the publish finishes in minutes and asks for
-no Mac.
+`packaging/xcframework_key.py`. `publish.yml`'s `ios-xcframework` leg looks for
+that key and restores instead of linking, so the publish finishes in minutes.
 
 Two things to know:
 
@@ -320,7 +319,6 @@ Two things to know:
 | `client/tools/check_localization_sync.py --strict` | do the four bundles agree, and does every key referenced in commonMain resolve in `en.json`? | seconds |
 | `packaging/check_vendoring.py` | does `client/` match the state digest in `VENDORING.md` §1, with no never-vendor class (§2) present? | seconds |
 | `packaging/check_wheel_size.py` | does each wheel fit under 104,857,600 bytes? | seconds |
-| `packaging/check_xcframework.py <dir>` · `--self-test` | does the iOS framework hold both slices, and this version in each? `publish.yml` asks it of what it is about to attach | seconds |
 | `packaging/check_method_size.py` (after the desktop and Android compiles) | is every method of `:shared`, read from both outputs' class files, under the budget, well below the JVM's 65,535 bytes of code? A parser that finds no class or no method fails, and so does an output much smaller than the other (a compile that failed); `--self-test` plants each defect | seconds |
 | `python -m readiness` | the build-readiness gates below | seconds |
 | `client/tools/check_test_vm_stop.py` | does every test that builds a view model and resets `Dispatchers.Main` call `stopViewModels(...)` (cancel AND join) first, or carry `// lint: test-scheduler-main` because its Main is a `StandardTestDispatcher`? A hard zero; `--self-test` plants the defect | seconds |

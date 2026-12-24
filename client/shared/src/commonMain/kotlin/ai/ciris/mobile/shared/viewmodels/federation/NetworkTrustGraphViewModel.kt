@@ -2,13 +2,10 @@ package ai.ciris.mobile.shared.viewmodels.federation
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.federation.EdgePeerReachability
+import ai.ciris.mobile.shared.models.federation.FederationIdentity
 import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.viewmodels.BaseFederationViewModel
-import ai.ciris.mobile.shared.viewmodels.Reading
-import ai.ciris.mobile.shared.viewmodels.readingOf
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -66,37 +63,26 @@ class NetworkTrustGraphViewModel(
 
     override val tag: String = "NetworkTrustGraphVM"
 
-    private val _identity = MutableStateFlow<Reading<String>>(Reading.Idle)
+    private val _identity = MutableStateFlow<FederationIdentity?>(null)
+    val identity: StateFlow<FederationIdentity?> = _identity.asStateFlow()
 
-    /** The key id this device answered with, for its own vertex at the centre. An answer that names none is no reading of it. */
-    val identity: StateFlow<Reading<String>> = _identity.asStateFlow()
-
-    private val _peers = MutableStateFlow<Reading<List<PeerWithReachability>>>(Reading.Idle)
-    val peers: StateFlow<Reading<List<PeerWithReachability>>> = _peers.asStateFlow()
-
-    private var reads: Job? = null
+    private val _peers = MutableStateFlow<List<PeerWithReachability>>(emptyList())
+    val peers: StateFlow<List<PeerWithReachability>> = _peers.asStateFlow()
 
     private val _selectedPeerId = MutableStateFlow<String?>(null)
     val selectedPeerId: StateFlow<String?> = _selectedPeerId.asStateFlow()
 
-    /** Asks both reads anew: the ones still out are given up, and nothing of an earlier answer stays drawn. */
     fun load() {
-        reads?.cancel()
-        _peers.value = Reading.Pending
-        _identity.value = Reading.Pending
-        reads = viewModelScope.launch {
+        viewModelScope.launch {
             // The PEER LIST is the graph; the identity only labels its centre.
             // An identity failure used to fail the whole graph, so a readable
             // peer list was drawn as an error (CSD-046).
-            launch {
-                _identity.value = readingOf {
-                    requireNotNull(apiClient.getFederationSignerKeyId()) { "the answer names no key" }
-                }.servedEverywhere()
-            }
-            _peers.value = readingOf {
+            runRead("loadTrustGraph") {
                 val peerList = apiClient.listFederationPeers().peers
-                fetchReachabilityCapped(peerList)
-            }.servedEverywhere()
+                _peers.value = fetchReachabilityCapped(peerList)
+            }
+            runCatching { apiClient.getFederationIdentity() }
+                .onSuccess { _identity.value = it }
         }
     }
 
@@ -120,8 +106,6 @@ class NetworkTrustGraphViewModel(
                 semaphore.withPermit {
                     val reachability = try {
                         apiClient.getFederationPeer(peer.keyId).reachability
-                    } catch (e: CancellationException) {
-                        throw e
                     } catch (e: Exception) {
                         // Non-fatal: render node with default-opacity edge.
                         null

@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.viewmodels
 
-import ai.ciris.mobile.shared.api.AnsweredError
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -20,9 +19,8 @@ class RuntimeHoldTest {
 
     @Test
     fun only_a_refused_read_hides_the_brake() {
-        assertTrue(RuntimeHold.forbidden(AnsweredError.of("API error: HTTP 403", 403, "", carriedSession = true)))
-        assertFalse(RuntimeHold.forbidden(AnsweredError.of("API error: HTTP 500", 500, "", carriedSession = true)))
-        // The status is read from the answer, never out of a text that happens to hold the number.
-        assertFalse(RuntimeHold.forbidden(RuntimeException("Connection reset after 403 ms")))
+        assertTrue(RuntimeHold.forbidden("API error: HTTP 403"))
+        assertFalse(RuntimeHold.forbidden("timeout"))
+        assertFalse(RuntimeHold.forbidden(null))
     }
 }
