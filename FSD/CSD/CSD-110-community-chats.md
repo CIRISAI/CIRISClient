@@ -273,8 +273,9 @@ what is typed there is entered on that conversation (CSD-091).
 
 **While this device is still getting the chats** (`catching_up` beside the list, 0.7.8)
 the list says so under its rows, and an empty one never says "No chats yet.": "This device is
-still getting your chats and contacts from your other device.", or that the other device isn't
-answering. No time is given, because the node has no forecast. The model leaves it out, as it would
+still getting your chats and contacts from your other device.", or, when that one is silent, "This
+device is still getting your chats and contacts, but your other device isn't answering. Open CIRIS
+there." No time is given, because the node has no forecast. The model leaves it out, as it would
 double every state for one line; it is drafted here.
 
 ```yaml csd5-draft

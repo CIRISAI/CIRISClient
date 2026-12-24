@@ -185,7 +185,7 @@ class ConfirmSheetDrawnTest {
     /** On real nodes both sentences stood there: the row for the notes kept the check for an empty list from working. */
     @Test
     fun whileTheChatsAreStillComingItNeverSaysThereAreNone() {
-        for (coming in listOf(ai.ciris.mobile.shared.api.CatchingUp(reachable = true), null)) {
+        for (coming in listOf(ai.ciris.mobile.shared.api.CatchingUp(reachable = true), ai.ciris.mobile.shared.api.CatchingUp(reachable = false), null)) {
             val vm = ChatsViewModel(object : ChatsApi {
                 override val catchingUp = coming
                 override suspend fun rooms() = emptyList<CommunityRoom>()
@@ -197,7 +197,8 @@ class ConfirmSheetDrawnTest {
             }, hasAgent = { false }).also { made += it }
             val founding = CommunitiesViewModel(CIRISApiClient(baseUrl = "http://node.invalid:4243"), "community") { "http://node.invalid:4243" }.also { made += it }
             val on = draw { ChatsScreen(vm, founding, hasAgent = false, onOpenPairChat = { _, _ -> }, onOpenRoom = {}, onOpenNotes = {}, onOpenAgent = {}, onStarted = { _, _ -> }) }
-            assertEquals(coming != null, "txt_community_chats_catching_up" in on, "${on.keys}")
+            // A list speaks of the chats, never of "this person": there is none here.
+            assertEquals(coming?.let { if (it.reachable == false) "mobile.chats_getting_silent" else "mobile.chats_getting" }, on["txt_community_chats_catching_up"], "${on.keys}")
             assertEquals(coming == null, "txt_community_chats_list_empty" in on, "coming=$coming: ${on.keys}")
         }
     }

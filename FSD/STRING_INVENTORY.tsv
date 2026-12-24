@@ -2129,7 +2129,7 @@ mobile.chats_agent_read_failed	client	client	literal	-	-	-	-
 mobile.chats_empty	client	client	literal	-	-	-	-
 mobile.chats_filter_empty	client	client	literal	-	-	-	-
 mobile.chats_getting	client	client	literal	-	-	-	-
-mobile.chats_getting_silent	client	client	dynamic	-	-	-	-
+mobile.chats_getting_silent	client	client	literal	-	-	-	-
 mobile.chats_new_chat	client	client	literal	-	-	-	-
 mobile.chats_none_with_them	client	client	literal	-	-	-	-
 mobile.chats_not_known_with_them	client	client	literal	-	-	-	-
