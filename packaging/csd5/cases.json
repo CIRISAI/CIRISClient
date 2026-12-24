@@ -9,7 +9,7 @@
   "CSD-006": 2,
   "CSD-007": 20,
   "CSD-008": 41,
-  "CSD-010": 13,
+  "CSD-010": 15,
   "CSD-011": 16,
   "CSD-012": 29,
   "CSD-013": 22,
@@ -1487,6 +1487,24 @@
    "id": "CSD-010 runtime=failed",
    "card": "CSD-010",
    "member": "runtime",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-010 halt=ok",
+   "card": "CSD-010",
+   "member": "halt",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-010 halt=failed",
+   "card": "CSD-010",
+   "member": "halt",
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,
@@ -10692,6 +10710,7 @@
     "btn_server_outcome_close",
     "btn_server_poll",
     "btn_server_stop",
+    "btn_server_stop__reason",
     "chip_server_assistant",
     "chip_server_health",
     "txt_server_outcome"
@@ -10726,7 +10745,9 @@
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "txt_server_recent_unread"
+   ]
   },
   {
    "id": "CSD-084 connect=done",

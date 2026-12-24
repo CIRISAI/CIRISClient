@@ -152,7 +152,8 @@ reads:
   #   middleware/held_allowlist.py) is drawn by the shell's notice on every screen (registry draft 7, notice_stop);
   #   this card draws a read it refuses as one that could not be read, for this read and every read below.
   # `proxy`: the client's own reading, "CIRIS proxy" when the status says hosted is allowed and the base URL names
-  # ciris or proxy (CIRISApiClient.kt `urlIsCirisProxy`). It is who serves the requests, not whether hosted is allowed;
+  # ciris.ai or ciris-services, as the assistant itself tells its own (CIRISApiClient.kt `urlIsCirisProxy`; a person's own
+  # proxy is not CIRIS's). It is who serves the requests, not whether hosted is allowed;
   # but it is false whenever the status asked here said barred, so the Providers section's hosted card (and its Turn
   # back on) is drawn while hosted is barred only between a Disable on this visit and the next configuration read
   # (the next visit, or Refresh). The model keeps `proxy` and `hosted` apart, which allows that window.

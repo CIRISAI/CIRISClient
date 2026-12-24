@@ -44,6 +44,8 @@ lang	key	reason
 *	mobile.setup_privacy_unit_mb	MB, the unit
 *	mobile.unit_kg	kg, the unit
 *	mobile.unit_kwh	kWh, the unit
+*	mobile.viz_settings_unit_milliseconds	ms, the unit
+*	mobile.viz_settings_unit_pixels	px, the unit
 *	mobile.skill_req_platform_linux	Linux, an operating system's name
 *	mobile.skill_req_platform_macos	macOS, an operating system's name
 *	mobile.skill_req_platform_windows	Windows, an operating system's name

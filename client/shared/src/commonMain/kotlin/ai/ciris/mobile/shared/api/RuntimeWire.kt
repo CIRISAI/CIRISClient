@@ -27,8 +27,12 @@ import kotlinx.serialization.json.jsonObject
 /** A runtime action the agent answered with `success: false` — said, not drawn as done. */
 class RuntimeActionDeclined(message: String) : RuntimeException(message)
 
-/** A 423: the agent is held (`detail.kind`, e.g. `stopped_by_owner`). Its own answer, so a refusal, never "no answer". */
-class AgentHeldException(val kind: String?) : RuntimeException("API error: HTTP 423")
+/**
+ * A 423: the agent is held (`detail.kind`, e.g. `stopped_by_owner`). Its own answer, so a refusal, never "no answer".
+ * [heldTaskId]: the message was taken just before an accord halt and waits for the halt to end. It was not refused, and
+ * sending it again would have it answered twice.
+ */
+class AgentHeldException(val kind: String?, val heldTaskId: String? = null) : RuntimeException("API error: HTTP 423")
 
 private val lenient = Json { ignoreUnknownKeys = true; isLenient = true }
 

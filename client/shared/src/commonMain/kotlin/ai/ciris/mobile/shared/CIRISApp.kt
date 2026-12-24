@@ -605,6 +605,8 @@ private fun CIRISAppSession(
             heldAtCreation = null
         }
     }
+    // Which page opened Interface, for its way back (CSD-026).
+    LaunchedEffect(currentScreen) { InterfaceDoor.shown(currentScreen) }
     // Once signed in, the owner's own name is read from the node (0.6.7) or stated to it once.
     val pastSignIn = currentScreen != Screen.Startup && currentScreen != Screen.Login && currentScreen != Screen.Setup
     LaunchedEffect(pastSignIn) {
@@ -661,7 +663,9 @@ private fun CIRISAppSession(
             // for the manual entry, Interact for the post-login auto-present.
             is Screen.AddFederationId -> addFederationIdReturnScreen
 
-            is Screen.VizSettings -> Screen.Settings
+            is Screen.VizSettings -> interfaceBack(InterfaceDoor.from, hasAgent = clientMode?.isAgent ?: false)
+
+            is Screen.ServerConnection -> serverConnectionBack(hasSession = currentAccessToken != null, home = homeTarget())
 
             // Federation sub-screens (reached from Global Commons hub tiles) go
             // back to the Global Commons layer hub. Phase B (2026-05-31): retarget
@@ -1319,7 +1323,7 @@ private fun CIRISAppSession(
         ServicesViewModel(apiClient)
     }
     val serverConnectionViewModel: ServerConnectionViewModel = viewModel {
-        ServerConnectionViewModel(apiClient, pythonRuntime, secureStorage)
+        ServerConnectionViewModel(apiClient, pythonRuntimeProtocol, secureStorage)
     }
     // Node switcher (change #1) + consent-objects (change #3a)
     val nodeSwitcherViewModel: NodeSwitcherViewModel = viewModel {
@@ -3762,10 +3766,7 @@ private fun CIRISAppSession(
             Screen.VizSettings -> {
                 VizSettingsScreen(
                     viewModel = settingsViewModel,
-                    onBack = {
-                        PlatformLogger.i(TAG, "[Screen.VizSettings] Navigating back to Settings")
-                        currentScreen = Screen.Settings
-                    }
+                    onBack = { currentScreen = interfaceBack(InterfaceDoor.from, hasAgent = clientMode?.isAgent ?: false) },
                 )
             }
 
@@ -5917,11 +5918,7 @@ private fun CIRISAppSession(
                 PlatformLogger.d(TAG, "[Screen.ServerConnection] Rendering server connection screen")
                 ServerConnectionScreen(
                     viewModel = serverConnectionViewModel,
-                    // CSD-084: back returns to where a person can act. Without
-                    // a session that is Login (the chip that opened this);
-                    // with one it is home, which is Contacts on a node-only
-                    // install, never the agent's Interact.
-                    onBack = { currentScreen = if (currentAccessToken != null) homeTarget() else Screen.Login }
+                    onBack = { currentScreen = serverConnectionBack(hasSession = currentAccessToken != null, home = homeTarget()) }
                 )
             }
 
@@ -6043,7 +6040,7 @@ private fun CIRISAppSession(
                     // longer in. Their placement answers it now.
                     Screen.GraphMemory -> Screen.Memory
                     Screen.SkillStudio -> Screen.Adapters
-                    Screen.VizSettings -> Screen.Settings
+                    Screen.VizSettings -> interfaceBack(InterfaceDoor.from, hasAgentNow)
                     Screen.ServerConnection, Screen.ClaimNode -> Screen.Interact
                     Screen.VerifyAgent -> Screen.ManageNodes
                     else -> null
