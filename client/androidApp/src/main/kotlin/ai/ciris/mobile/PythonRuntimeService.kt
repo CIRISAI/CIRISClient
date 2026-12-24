@@ -136,6 +136,9 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
             Log.i(TAG, "a start is already under way — not starting a second node")
             return START_STICKY
         }
+        // It ended by itself and left `serverStarted` set: this command has to start it again. A node that still answers is
+        // found by isOrphanServerRunning().
+        if (mainEnded) serverStarted = false
         mainEnded = false
         answered = false
         startedAt = android.os.SystemClock.elapsedRealtime()
@@ -156,6 +159,12 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
                 mainEnded = true
                 updateNotification("Error: ${e.message}")
             } finally {
+                // What this start counted ends with it, before anybody can hear of the end: a Retry drew it as the new
+                // start's (CSD-080 section 2.2). One that still lives keeps its counts.
+                if (mainEnded) {
+                    ai.ciris.mobile.shared.platform.PythonRuntime.resetPrepCount()
+                    ai.ciris.mobile.shared.platform.PythonRuntime.resetServiceCount()
+                }
                 startUnderWay.set(false)
             }
         }

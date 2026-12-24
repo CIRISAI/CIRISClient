@@ -1,7 +1,6 @@
 package ai.ciris.mobile.shared.ui.components
 
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -54,13 +53,6 @@ fun LlmCheckIcon(
             modifier = modifier.size(18.dp),
         )
 
-        CheckState.NONE -> Icon(
-            imageVector = CIRISIcons.info,
-            contentDescription = message ?: localizedString("mobile.llm_check_models_none"),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = modifier.size(18.dp),
-        )
-
         CheckState.DEGRADED -> Icon(
             imageVector = CIRISIcons.warning,
             contentDescription = message ?: localizedString("mobile.llm_check_state_degraded"),
@@ -78,18 +70,18 @@ fun LlmCheckIcon(
 }
 
 /**
- * The icon plus the sentence for it, for placing under a field.
+ * The icon plus the provider's own words, for placing under a field.
  *
- * [messageKey] is the bundle's. The provider's own words are not drawn: they are English, and they can quote the key
- * that was asked about.
+ * The message is always the provider's if we have it — "Invalid API Key",
+ * "The model `default` does not exist" — because anything we write instead is
+ * a paraphrase of something more precise.
  */
 @Composable
 fun LlmCheckRow(
     state: CheckState,
-    messageKey: String?,
+    message: String?,
     modifier: Modifier = Modifier,
 ) {
-    val message = messageKey?.let { localizedString(it) }
     if (state == CheckState.UNKNOWN || message.isNullOrBlank()) {
         LlmCheckIcon(state = state, modifier = modifier, message = message)
         return
@@ -106,7 +98,7 @@ fun LlmCheckRow(
                 CheckState.OK -> semantic.success
                 else -> MaterialTheme.colorScheme.onSurfaceVariant
             },
-            modifier = Modifier.padding(start = 6.dp),
+            modifier = Modifier.size(width = 260.dp, height = 40.dp),
         )
     }
 }

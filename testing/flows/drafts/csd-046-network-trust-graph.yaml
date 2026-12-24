@@ -9,7 +9,8 @@ description: >-
   the same three tiers.
 # Floor: screen_federation_trust_graph, canvas_trust_graph, empty_trust_graph,
 # btn_trust_graph_refresh (ui/screens/federation/NetworkTrustGraphScreen.kt);
-# federation_trust_graph_error (ReadFailureBlock).
+# federation_trust_graph_error / federation_trust_graph_not_on_this_node
+# (ReadFailureBlock).
 client: ">=0.5.225"
 steps:
   - step_id: on_trust_graph

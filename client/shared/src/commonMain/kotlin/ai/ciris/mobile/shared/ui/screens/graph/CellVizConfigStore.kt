@@ -1,7 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens.graph
 
 import ai.ciris.mobile.shared.platform.SecureStorage
-import kotlinx.coroutines.CancellationException
 
 /**
  * Persistence helper for [CellVizConfig] — reads and writes every tunable
@@ -94,20 +93,6 @@ object CellVizConfigStore {
         KEY_BREATHE_PERIOD_SEC,
         KEY_BREATHE_SCALE_AMP,
         KEY_NUCLEUS_RADIUS_FRACTION,
-    )
-
-    /**
-     * The keys of the settings the page that tunes the cell offers. The others are kept and not offered, so a write that
-     * failed is counted over these: nobody is told about a setting they can't see.
-     */
-    val OFFERED_KEYS: List<String> = ALL_KEYS - setOf(
-        KEY_BUS_ARC_STROKE_WIDTH,
-        KEY_BUS_ARC_MID_HALO_WIDTH,
-        KEY_BUS_ARC_OUTER_HALO_WIDTH,
-        KEY_MEMORY_QUERY_PERIOD_SEC,
-        KEY_MAX_GRATITUDE_MOTES_IN_FLIGHT,
-        KEY_GRATITUDE_COOLDOWN_SEC,
-        KEY_MAX_CAUGHT_BUBBLES,
     )
 
     /**
@@ -227,7 +212,7 @@ object CellVizConfigStore {
         val sanitized = config.sanitized()
         val failed = mutableListOf<String>()
         for ((key, value) in toMap(sanitized)) {
-            if (!done { write(key, value) }) failed += key
+            if (write(key, value).isFailure) failed += key
         }
         return failed
     }
@@ -235,21 +220,11 @@ object CellVizConfigStore {
     /**
      * Remove every persisted viz-config key. Called by Reset-to-defaults
      * so the next load returns [CellVizConfig.DEFAULT] from scratch
-     * rather than re-reading a stale override. Returns the keys that were NOT
-     * removed: their old values are back at the next start.
+     * rather than re-reading a stale override.
      */
-    suspend fun clear(storage: SecureStorage): List<String> = clearWith { key -> storage.delete(key) }
-
-    /** [clear] against any storage. One key that stays does not keep the rest. */
-    suspend fun clearWith(remove: suspend (key: String) -> Result<Unit>): List<String> =
-        ALL_KEYS.filterNot { key -> done { remove(key) } }
-
-    /** A storage that throws did not do it either. */
-    private suspend fun done(act: suspend () -> Result<Unit>): Boolean = try {
-        act().isSuccess
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        false
+    suspend fun clear(storage: SecureStorage) {
+        for (key in ALL_KEYS) {
+            storage.delete(key)
+        }
     }
 }

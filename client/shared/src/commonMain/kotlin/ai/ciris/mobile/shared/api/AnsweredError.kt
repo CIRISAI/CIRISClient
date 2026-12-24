@@ -45,23 +45,6 @@ object RefusedText {
     const val TOO_MANY_REQUESTS = "mobile.state_too_many_requests"
 }
 
-/**
- * Reason ids whose sentence in the bundle is the server's own and speaks of roles and tokens ("contacts and chat are
- * owner (SYSTEM_ADMIN) surfaces"), each with the sentence this app has for the same answer. The bundle keeps what the
- * server emits; a person is shown this one.
- */
-private val SAID_PLAINLY = mapOf(
-    "auth.owner_gate.not_owner" to RefusedText.NOT_THE_OWNER,
-    "admin.refusal.not_owner" to RefusedText.NOT_THE_OWNER,
-    "commons_surface.refusal.not_owner" to RefusedText.NOT_THE_OWNER,
-    "mesh_config.refusal.not_owner" to RefusedText.NOT_THE_OWNER,
-    "auth.owner_gate.invalid_session" to RefusedText.SESSION_ENDED,
-    "auth.owner_gate.missing_bearer" to RefusedText.NOT_SIGNED_IN,
-)
-
-/** The bundle key that says [reasonId] to a person: its own, or the plain sentence for the few in [SAID_PLAINLY]. */
-fun sentenceKeyFor(reasonId: String): String = SAID_PLAINLY[reasonId] ?: reasonId
-
 /** Whether the bundle has a sentence under [id]. */
 fun bundleHas(id: String): Boolean = LocalizationHelper.getString(id).let { it != id && it.isNotBlank() }
 
@@ -78,7 +61,7 @@ fun refusedBecause(
 ): String? {
     val status = refusal.statusCode
     if (status !in 400..499) return null
-    refusal.reasonId?.takeIf(known)?.let { return sentenceKeyFor(it) }
+    refusal.reasonId?.takeIf(known)?.let { return it }
     return when {
         heldKind != null -> RefusedText.STOPPED
         status == 401 -> if (carriedSession) RefusedText.SESSION_ENDED else RefusedText.NOT_SIGNED_IN

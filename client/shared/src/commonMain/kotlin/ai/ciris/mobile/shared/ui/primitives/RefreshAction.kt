@@ -27,7 +27,7 @@ internal const val REFRESH_REASON_AFTER_MS = 300L
  * Why a control is off, in words, once it has been off for a moment (CSD/5 L5). Tag `<tagPrefix>__reason`, while it is drawn.
  */
 @Composable
-fun OffReason(tagPrefix: String, off: Boolean, reason: String = localizedString("mobile.state_loading"), maxLines: Int = 1) {
+fun OffReason(tagPrefix: String, off: Boolean, reason: String = localizedString("mobile.state_loading")) {
     var said by remember { mutableStateOf(false) }
     LaunchedEffect(off) {
         said = false
@@ -41,7 +41,7 @@ fun OffReason(tagPrefix: String, off: Boolean, reason: String = localizedString(
             reason,
             style = CirisTheme.type.label,
             color = LocalContentColor.current,
-            maxLines = maxLines,
+            maxLines = 1,
             modifier = Modifier.testable("${tagPrefix}__reason", reason),
         )
     }

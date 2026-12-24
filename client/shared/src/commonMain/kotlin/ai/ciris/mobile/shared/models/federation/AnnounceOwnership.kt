@@ -44,11 +44,4 @@ data class AnnounceOwnershipResponse(
     /** When the change takes effect — `"next_boot"`. */
     @SerialName("announce_takes_effect")
     val announceTakesEffect: String? = null,
-    /** Whether this device's next start is announced (v0.7.7 and later, CIRISServer#1059). Null: the node says nothing about it. */
-    @SerialName("next_start_announced")
-    val nextStartAnnounced: Boolean? = null,
 )
-
-/** The devices a person made known to the federation, by key (`GET /v1/federation/people/{fed_id}/nodes`). */
-@Serializable
-data class AnnouncedNodesResponse(val nodes: List<String> = emptyList())

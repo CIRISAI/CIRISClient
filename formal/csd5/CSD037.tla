@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 630 distinct states with this model; TLC
+   The Python explorer reaches 811 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -16,7 +16,6 @@ Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
 Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_owned(s) == [s EXCEPT !.r_owned = "pending", !.c_owned_refused = "-", !.c_owned_owner = "-"]
 Ask_roster(s) == [s EXCEPT !.r_roster = "pending", !.c_roster_public = "-", !.c_roster_rows = "-", !.c_roster_labelled = "-", !.c_roster_revoked = "-", !.c_roster_encryption = "-", !.c_roster_unagreed = "-"]
-Set_keyed_false(s) == [s EXCEPT !.l_keyed = "false"]
 Set_keyed_true(s) == [s EXCEPT !.l_keyed = "true"]
 Set_label_result_none(s) == [s EXCEPT !.l_label_result = "none"]
 Set_label_result_refused(s) == [s EXCEPT !.l_label_result = "refused"]
@@ -95,7 +94,7 @@ Press_refresh ==
     /\ st.sheet = "none"
     /\ TRUE
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_keyed_false(Drop_roster(Ask_owned(st)))}}
+    /\ st' \in {Norm(t) : t \in {Drop_roster(Ask_owned(st))}}
 
 Press_sign_out ==
     /\ st.sheet = "none"

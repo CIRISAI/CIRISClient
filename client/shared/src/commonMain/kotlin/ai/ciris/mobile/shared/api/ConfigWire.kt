@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 
 /**
@@ -82,9 +83,9 @@ fun unwrapConfigValue(value: JsonElement?): JsonElement {
     return value
 }
 
-/** How a config value reads on screen. One that is nothing is a dash. */
+/** How a config value reads on screen. */
 fun configDisplay(value: JsonElement): String = when (value) {
-    is JsonNull -> "—"
+    is JsonNull -> "(empty)"
     is JsonPrimitive -> value.content
     is JsonArray -> value.joinToString(", ") { configDisplay(it) }
     is JsonObject -> value.entries.joinToString(", ") { "${it.key}: ${configDisplay(it.value)}" }
@@ -92,11 +93,10 @@ fun configDisplay(value: JsonElement): String = when (value) {
 
 /**
  * What the text editor opens with: a primitive as it displays, a list or a
- * dict as its JSON — the one form [configEdit] can write back as the same
+ * dict as its JSON — the one form [configValueFor] can write back as the same
  * type. (`a, b` reads well and cannot be parsed back into anything but a string.)
  */
 fun configEditText(value: JsonElement): String = when (value) {
-    is JsonNull -> ""
     is JsonArray, is JsonObject -> value.toString()
     else -> configDisplay(value)
 }
@@ -146,46 +146,35 @@ fun parseConfigItemBody(key: String, raw: String): ConfigItemData {
     }
 }
 
-private val JSON_NUMBER = Regex("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?")
-
-/** The parser takes an unquoted word for a value too. */
-private fun JsonElement.isToTheLetter(): Boolean = when (this) {
-    is JsonArray -> all { it.isToTheLetter() }
-    is JsonObject -> values.all { it.isToTheLetter() }
-    is JsonPrimitive -> isString || content in setOf("null", "true", "false") || JSON_NUMBER.matches(content)
-}
-
-/** The form a setting takes its value in, when it is no plain text: the JSON type it was read with. */
-enum class ConfigForm { TRUE_OR_FALSE, WHOLE_NUMBER, NUMBER, LIST_OR_GROUP }
-
-/** What a typed text comes to for a setting. */
-sealed interface ConfigEdit {
-    /** It is of the setting's type: [value] is what is sent. */
-    data class Fits(val value: JsonElement) : ConfigEdit
-
-    /** It is not, and is not sent: whoever reads the setting on the device would no longer find a value there. */
-    data class Wants(val form: ConfigForm) : ConfigEdit
-}
-
 /**
- * What an edited text becomes on the wire: the JSON type the value HAD. A
- * boolean key stays a boolean and a number stays a number — the node does not
- * coerce, so a typo sent as a string would leave its reader without a value.
+ * What an edited text becomes on the wire: the JSON type the value HAD, when
+ * the text still parses as that type; otherwise a string. A boolean key stays a
+ * boolean and a number stays a number — the node does not coerce.
  *
- * A list or a dict is written back only as a list or a dict: the text must be
- * JSON of that type (the form [configEditText] opened it in), to the letter: an
- * unquoted word in it would go out as no JSON at all.
+ * A list or a dict is written back only as a list or a dict: the text must
+ * parse as JSON of that type (the form [configEditText] opened it in), or the
+ * edit is refused with the reason. Wrapping it as a string would replace the
+ * value with text that merely looks like it, which is what an unchanged save
+ * used to do.
  */
-fun configEdit(text: String, previous: JsonElement?): ConfigEdit {
+fun configValueFor(text: String, previous: JsonElement?): JsonElement {
     val t = text.trim()
-    fun fits(value: JsonElement?, form: ConfigForm) = if (value != null) ConfigEdit.Fits(value) else ConfigEdit.Wants(form)
-    val typed by lazy { runCatching { Json.parseToJsonElement(t) }.getOrNull()?.takeIf { it.isToTheLetter() } }
-    return when {
-        previous is JsonArray -> fits(typed as? JsonArray, ConfigForm.LIST_OR_GROUP)
-        previous is JsonObject -> fits(typed as? JsonObject, ConfigForm.LIST_OR_GROUP)
-        previous !is JsonPrimitive || previous is JsonNull || previous.isString -> ConfigEdit.Fits(JsonPrimitive(text))
-        previous.booleanOrNull != null -> fits(t.lowercase().toBooleanStrictOrNull()?.let { JsonPrimitive(it) }, ConfigForm.TRUE_OR_FALSE)
-        previous.longOrNull != null -> fits(t.toLongOrNull()?.let { JsonPrimitive(it) }, ConfigForm.WHOLE_NUMBER)
-        else -> fits(t.toDoubleOrNull()?.takeIf { it.isFinite() }?.let { JsonPrimitive(it) }, ConfigForm.NUMBER)
+    if (previous is JsonArray || previous is JsonObject) {
+        val kind = if (previous is JsonArray) "list" else "object"
+        val parsed = runCatching { lenient.parseToJsonElement(t) }.getOrNull()
+        if (parsed != null && parsed::class == previous::class) return parsed
+        throw IllegalArgumentException(
+            "this value is a $kind; edit it as JSON (a $kind), not as text — not written",
+        )
     }
+    val prev = previous as? JsonPrimitive
+    if (prev != null && !prev.isString) {
+        prev.booleanOrNull?.let { _ ->
+            if (t.equals("true", true)) return JsonPrimitive(true)
+            if (t.equals("false", true)) return JsonPrimitive(false)
+        }
+        if (prev.longOrNull != null) t.toLongOrNull()?.let { return JsonPrimitive(it) }
+        if (prev.doubleOrNull != null) t.toDoubleOrNull()?.let { return JsonPrimitive(it) }
+    }
+    return JsonPrimitive(text)
 }

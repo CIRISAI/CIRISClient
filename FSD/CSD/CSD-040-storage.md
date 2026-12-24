@@ -37,13 +37,13 @@ fields:
     use: display-only
     type: int
     example: 18422
-    renders: "In total — 18422 (mobile.storage_total), in the card titled Memories (mobile.storage_memories)"
+    renders: "Total nodes — 18422"
     tag: row_storage_total_nodes
   - ceg: "system:*"
     use: display-only
     type: int
     example: 96
-    renders: "Changed in the last 24 hours — 96 (mobile.storage_changed_24h). The node counts rows CHANGED in the last 24 hours (memory_api.rs:319-324, updated_after), not rows created, and the label says so"
+    renders: "New (24h) — 96. The node counts rows CHANGED in the last 24 hours (memory_api.rs:319-324, updated_after), not rows created; the label says new (§2.2, recent-called-new)"
     tag: row_storage_recent_nodes
   - ceg: "system:*"
     use: display-only
@@ -67,25 +67,25 @@ fields:
     use: display-only
     type: int
     example: 4102
-    renders: "one row per type of memory, e.g. Concepts — 4102 (mobile.memory_type_{type}); the card draws the histogram and never names it as corpus health"
+    renders: "one row per node type, e.g. `concept — 4102`; the card draws the histogram and never names it as corpus health"
     tag: "row_storage_type_{type}"
   - ceg: x_private:nodes_by_graph_scope
     use: display-only
     type: int
     example: 912
-    renders: "one row per GRAPH scope, e.g. Local — 912 (mobile.memory_scope_name_{scope}). NOT `cohort_scope`: these are the memory graph's own scopes, and the two vocabularies do not overlap."
+    renders: "one row per GRAPH scope, e.g. `local — 912`. NOT `cohort_scope`: these are the memory graph's own scopes, and the two vocabularies do not overlap."
     tag: "row_storage_scope_{scope}"
   - ceg: x_private:data_dir
     use: display-only
     type: string
     example: "/home/emoore/ciris"
-    renders: "Data folder — /home/emoore/ciris (mono; mobile.storage_data_folder)"
+    renders: "Data directory — /home/emoore/ciris (mono)"
     tag: row_storage_data_dir
   - ceg: x_private:available_disk_bytes
     use: display-only
     type: int
     example: 214748364800
-    renders: "Free space — 200.0 GB (mobile.storage_free_space)"
+    renders: "Available — 200.0 GB"
     tag: row_storage_available
 ```
 
@@ -104,8 +104,8 @@ them to `cohort_scope` would assert a mapping CC forbids.
 ```yaml csd:states
 populated: {tag: card_storage_graph, renders: "the graph-store card with its counters, the histograms, and the On disk card (or its failure line)"}
 empty:     {tag: storage_empty, renders: "This device is not holding anything yet. — an all-zero graph (storageGraphState, StorageEmptyTest). Until 2026-09-28 a fresh node rendered `Total nodes — 0`, a number where there is nothing"}
-loading:   {tag: storage_loading, renders: "'Memories · Loading' while the graph read is out; the disk facts say 'On disk · Loading' in their own place (state_storage_disk_read__loading), each for as long as its own read is out"}
-error:     {tag: storage_error, renders: "'Couldn't read this' (mobile.state_read_failed) and what can be done on a page with no refresh (mobile.storage_read_failed_body) — visible, distinct from empty. The device's no is not this state: state_storage_store__refused says it in its own sentence"}
+loading:   {tag: storage_loading, renders: "a CircularProgressIndicator with no cards and no sentence"}
+error:     {tag: storage_error, renders: "the errorContainer card, the read's message as the tag's text — visible, distinct from empty"}
 ```
 
 All four are real. Empty is a pure classifier (`storageGraphState`, pinned by
@@ -114,8 +114,8 @@ is the graph card rather than the screen frame, so a flow can tell a card from
 a page.
 
 **The eight `row_storage_*` tags, `card_storage_by_type` and
-`card_storage_by_scope` exist** as the tag parameter of `StatRow` and
-`StorageCard` (`StorageScreen.kt`), not as `testable("…")` literals, so a grep
+`card_storage_by_scope` exist** as the `tag` parameter of `StatRow`
+(`StorageScreen.kt:114-148`), not as `testable("…")` literals, so a grep
 for literals does not find them; the flow is written against them
 (`testing/flows/drafts/csd-040-storage.yaml`). The error card is tagged
 (`storage_error`); an all-zero graph renders `storage_empty`; a failed
@@ -128,13 +128,11 @@ default, not a reading — outside this card's reach.
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
-Two reads, two blocks, no write. The screen asks `GET /v1/memory/stats` and
-`GET /v1/system/agent-mode` once each, at the same time, when it opens
-(`StorageScreen.kt`, one effect for each; its state is `remember`ed in the
-composable, so each visit starts with nothing read). Neither waits for the other,
-and each block says how its own read went. It has no control of its own: no
-refresh, no row to open. The way out is the shell's (CSD-149 §2.7), and opening
-the page again is what reads again, which a failed read says.
+Two reads, two blocks, no write. The screen asks `GET /v1/memory/stats` and then
+`GET /v1/system/agent-mode` once, when it opens (`StorageScreen.kt`, one
+`LaunchedEffect(Unit)`; its state is `remember`ed in the composable, so each
+visit starts with nothing read). It has no control of its own: no refresh, no
+row to open. The way out is the shell's (CSD-149 §2.7).
 
 The first read is the node's own route, served before anything is passed to an
 AI assistant; the second is the AI assistant's, and a device without one answers
@@ -224,7 +222,7 @@ terminal_why: "CSD-040 section 2.1: the screen asks both reads once when it open
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StorageScreen.kt
 instances:
-  # The page: the scroll column that holds everything below.
+  # The page: the scroll column that holds everything below (StorageScreen.kt:78-86).
   - {id: page, primitive: CardShell, was: screen_storage}
   # The graph store's block. `refused` is the node's no: no graph on this device's store, a graph it could not read
   # (both keyed on reason_id), or the operator gate's 401/403 (prose, no id).
@@ -238,13 +236,12 @@ instances:
       refused:   "stats = ok and stats.answer in [refused, declined]"
       empty:     "counted and not stats.holds"
       populated: held
-    was_why: "every device serves this read itself, so a bare 404 is a read that failed (servedEverywhere): storage_not_on_this_node is what ReadFailureBlock would build for a missing route, and is never drawn here"
     was:
       loading: storage_loading
-      error: [storage_error, storage_not_on_this_node]
+      error: storage_error
       empty: storage_empty
       populated: card_storage_graph
-  # The graph-store card and its counters.
+  # The graph-store card and its counters (StorageScreen.kt:114-125).
   - {id: graph, primitive: CardShell, of: stats, present: held}
   - {id: total_nodes, primitive: Metric, of: stats, present: held, shown: held, was: row_storage_total_nodes}
   - {id: recent_nodes, primitive: Metric, of: stats, present: held, shown: held, was: row_storage_recent_nodes}
@@ -252,7 +249,7 @@ instances:
   - {id: oldest, primitive: FieldRow, of: stats, present: "held and stats.dated", was: row_storage_oldest}
   - {id: newest, primitive: FieldRow, of: stats, present: "held and stats.dated", was: row_storage_newest}
   - {id: dates_heuristic, primitive: FieldRow, of: stats, present: held, was: row_storage_dates_heuristic}
-  # One count per node type, and one per graph scope.
+  # One count per node type, and one per graph scope (StorageScreen.kt:128-142).
   - {id: by_type, primitive: CardShell, of: stats, present: "held and stats.typed"}
   - {id: node_type, primitive: Metric, of: stats, per: node_type, present: "held and stats.typed", shown: "held and stats.typed", was: "row_storage_type_$k"}
   - {id: by_scope, primitive: CardShell, of: stats, present: held}
@@ -280,7 +277,8 @@ instances:
 
 ```yaml csd:acts
 acts:
-  # Not a press: the screen asks both reads as it opens (StorageScreen.kt, one LaunchedEffect(Unit) for each).
+  # Not a press: the screen asks as it opens (StorageScreen.kt:54-70, LaunchedEffect(Unit)). The code asks the disk
+  # read after the graph read has ended; the model asks both at once (CSD5 section 6, item 1: order is not modelled).
   - {id: entry, present: "stats = idle", effect: [{ask: stats}, {ask: mode}]}
 ```
 
@@ -301,19 +299,14 @@ The node's refusal of the graph read has two ids, `memory.no_graph_backend`
 scope could not be counted), and the operator gate adds a 401 or 403 with prose
 and no id, for a caller who is neither on the node's own host nor its owner. The
 AI assistant's refusal of the disk read is its owner's stop (423, keyed on
-`detail.kind`), a 401, or its rate limiter's 429. Each is drawn as the block's
-`refused` state, by its sentence and nothing else: the id's own
-(`memory.no_graph_backend`, `memory.graph_unreadable`, `notice.stop.text`),
-`auth.not_the_owner` for the 403, `auth.session_expired` for a 401 and
-`mobile.state_too_many_requests` for the 429 (`ReadFailure.of`). The graph
-read's two ids come with a 5xx and are the device's no all the same: asking again
-changes nothing until the reason does (`StorageScreen.kt`, `graphFailure`).
+`detail.kind`), a 401, or its rate limiter's 429. The model draws each as the
+block's `refused` state; the code draws every one of them as a failed read
+(§2.2, `refusals-drawn-as-failed`).
 
-What the model does not say (`CSD5.md` §6): the numbers themselves, and whether
-they are right: this client cannot audit persist (§5). Nor the small technical
-line under a failed read, which is the exception's own English, outside the
-bundle (`ui/screens/ReadFailure.kt`, drawn by the shared `StateBlock`), as on
-every screen that draws a read-failure block.
+What the model does not say (`CSD5.md` §6): that the two reads are asked one
+after the other (the code waits for the graph read before it asks the disk
+read, so the disk read is never out while the graph read is), the numbers
+themselves, and whether they are right: this client cannot audit persist (§5).
 
 ### 2.2 Where the code is behind the card
 
@@ -323,24 +316,60 @@ fails when an entry's pattern stops holding, so closing a gap means deleting its
 entry in the same commit.
 
 ```yaml csd:code_gaps
-[]
+- id: refusals-drawn-as-failed
+  card: 'the node''s no to the graph read is the block''s refused state, with its own sentence per id (memory.no_graph_backend and memory.graph_unreadable, both in the bundle) and, for the operator gate''s prose answers, auth.not_the_owner for the 403 and auth.session_expired for a 401'
+  code: 'the page keeps only the exception''s message, so each refusal of the graph read is drawn in the graph''s error card (storage_error), in English, and the block''s tag says error; the client keeps status, reason id and body now (AnsweredError), and the disk block reads them'
+  issue: 'CIRISClient#699'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StorageScreen.kt
+  open_while: 'error = e\.message \?: "failed to load graph stats"'
+- id: error-is-exception-text
+  card: 'a graph read that failed draws mobile.state_read_failed, in the person''s language, as the disk block does, with a body that is true on this screen (read-failed-says-refresh)'
+  code: 'the error card''s only text is the exception''s message ("API error: HTTP 503", a transport error, or "failed to load graph stats"), English and from no bundle'
+  issue: 'CIRISClient#713'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StorageScreen.kt
+  open_while: 'error = e\.message \?: "failed to load graph stats"'
+- id: spinner-outlives-graph-read
+  card: 'the graph block is loading only while its read is out; once the read has failed the block is error alone (CSD/5 L2, L3)'
+  code: 'the spinner (storage_loading) is drawn while `loading && stats == null`, and `loading` stays true until the disk read, asked after the graph read, has ended too: a graph read that fails draws the spinner above the error card until the AI assistant answers or the disk read times out (10 s)'
+  issue: 'CIRISClient#713'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StorageScreen.kt
+  open_while: 'if \(loading && stats == null\)'
+- id: disk-loading-not-drawn
+  card: 'while the disk read is out the disk block is loading, and says so in its place'
+  code: 'nothing is drawn in the disk facts'' place until the disk read has ended: the card needs an answer (`mode?.let`), the failure line needs `!loading`, and the page''s spinner is drawn only while the graph read is out'
+  issue: 'CIRISClient#713'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StorageScreen.kt
+  open_while: 'if \(mode == null && !loading\)'
+- id: read-failed-says-refresh
+  card: 'a failed read says only what can be done on this screen; the screen has no refresh (section 2.1, terminal), so the way to read again is to leave Storage and open it again. Open: whether the screen gains a refresh, as CSD-016 and CSD-027 have, or the sentence changes (CIRISClient decides, in this card)'
+  code: 'the disk block''s failed read (storage_disk_error) draws ReadFailureBlock''s shared body, mobile.state_read_failed_body ("Nothing here is a reading until this works. Try refreshing."), on a screen with nothing to refresh'
+  issue: 'CIRISClient#713'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ReadFailure.kt
+  open_while: 'failedBody = localizedString\("mobile\.state_read_failed_body"\)'
+- id: recent-called-new
+  card: 'the second counter is what the node counts: rows changed in the last 24 hours (memory_api.rs:319-324, updated_after the cutoff), labelled so'
+  code: 'the row is labelled "New (24h)", which says the rows were created in that window; a row that was only updated is counted too'
+  issue: 'CIRISClient#713'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StorageScreen.kt
+  open_while: 'StatRow\("New \(24h\)"'
+- id: words-built-in-code
+  card: 'every word the screen draws is in the person''s language, from the bundle, and says "this device" for the device: the counts are of the memory graph''s rows, not of devices'
+  code: 'the page''s label ("CIRISPersist · graph store"), the card titles ("Graph store", "Nodes by type", "Nodes by scope", "On disk") and the row labels ("Total nodes", "New (24h)", "Data directory", "Available") are English literals in StorageScreen.kt, in every language; "nodes" there are graph rows, and a person reads the system''s word for a device'
+  issue: 'CIRISClient#713'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StorageScreen.kt
+  open_while: 'StatRow\("Total nodes"|title = "Nodes by type"|title = "Nodes by scope"|title = "On disk"|title = "Graph store"|"CIRISPersist · graph store"'
 ```
 
-**The words.** Every one is a bundle key, in all 29 languages. A person reads
-"memories" and not "nodes", which is the word for a device: the card titles are
-`mobile.storage_memories`, `_by_type`, `_by_scope` and `_on_disk`, the rows
-`mobile.storage_total`, `_changed_24h`, `_data_folder` and `_free_space`. A failed
-read says `mobile.state_read_failed` and, because this page has no refresh,
-`mobile.storage_read_failed_body` ("There is nothing to show until this works.
-Leave this page and open it again to try once more.") where other pages say "Try
-refreshing". While a read is out its block says what is being read and
-`mobile.state_loading`. `mobile.storage_empty` is `empty`,
-`mobile.storage_disk_not_on_this_node` the disk block's `not_on_this_node`; the
-refusals' sentences are above. The rows of the two histograms are named by
-`mobile.memory_type_{type}` ("Measurements" for `tsdb_data`) and
-`mobile.memory_scope_name_{scope}`: every type the AI assistant 3.1.1 writes
-(`NodeType`, `graph_core.py`) and the four scopes the device counts. A type or a
-scope newer than the app is still counted, under the word the device sent.
+**Strings these need that the English bundle does not hold.** The 429's
+sentence, the card titles and row labels above, a label for the 24-hour counter
+that says "changed", and a failed-read body that does not say "Try refreshing"
+on a screen with no refresh. Strings that exist and fit:
+`mobile.state_read_failed` for `error`, `mobile.state_loading` for `loading`,
+`mobile.storage_empty` for `empty`, `memory.no_graph_backend` and
+`memory.graph_unreadable` for the graph read's two refusals (the server's
+`error` text, word for word), `auth.not_the_owner` for the operator gate's 403,
+`auth.session_expired` for a 401, `mobile.storage_disk_not_on_this_node` for the
+disk block's `not_on_this_node`, `notice.stop.text` for the owner's stop.
 
 ## 3. Contracts (who)
 
@@ -362,13 +391,13 @@ expect:
   count: {of: "row_storage_type_*", min: 1}
 ```
 
-On a node whose store has no graph (501 `memory.no_graph_backend`), or whose graph could not be counted (503 `memory.graph_unreadable`), the count is refused, in the reason's own sentence:
+On a node whose store has no graph (501 `memory.no_graph_backend`), or whose graph could not be counted (503 `memory.graph_unreadable`). Today the code draws either as the error card, and the block's tag says `error`, never the model's `refused` (§2.2, `refusals-drawn-as-failed`):
 
 ```yaml
 expect:
-  state: refused
-  visible: [state_storage_store__refused]
-  absent: [card_storage_graph, storage_error]
+  state: error
+  visible: [storage_error]
+  absent: [card_storage_graph]
 ```
 
 On a fresh node, where the graph holds nothing:
@@ -398,10 +427,7 @@ matrix (or the case proxy); this flow only needs the 501 or 503 to be reachable.
 
 **Observed or read.** Every `where:` and every answer in §2.1 is **read from
 source** (CIRISServer v0.7.5, CIRISAgent v3.0.13); none was observed on a node
-for the CSD/5 section. `StorageDrawnTest` draws the page over a socket for every
-one of them: what is held, nothing held, each no by its sentence, both reads
-failed, each block loading and ending by itself, and the words in another
-language. The order of the newest-page query in persist
+for the CSD/5 section. The order of the newest-page query in persist
 (`ciris-persist` v63.2.1, which `Cargo.lock` pins) was not read: no checkout of
 that revision was at hand, so which of the two dates is exact, if either, is the
 server comment's word (`memory_api.rs:325`, "the newest page"), not this card's.
@@ -448,4 +474,7 @@ persist; the heuristic dates, for the same reason.
   `txt_storage_*`); the Kotlin keeps the old ones under `was:` until the rename,
   which lands with the flow. Each block says its state on its own
   `state_storage_*` tag.
-* **Copy.** Every label is a bundle key (§2.2).
+* **Copy.** The card's labels ("Graph store", "Total nodes", "On disk"…) are
+  English literals in `StorageScreen.kt`, not bundle keys; the empty, failure
+  and heuristic lines are keyed. Declared in §2.2 (`words-built-in-code`,
+  `recent-called-new`), with the other places the code is behind §2.1.

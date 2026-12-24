@@ -92,15 +92,6 @@ interface PythonRuntimeProtocol {
      */
     fun shutdown()
 
-    /** Does this app run a node on this device? Not on the web, which talks to a node elsewhere (CSD-084). */
-    val runsNode: Boolean get() = true
-
-    /**
-     * Does [shutdown] end that node? Not on a phone: its node lives in the app's own process, and the call there only
-     * forgets that it was started. Whoever says "stopped" asks this first (CSD-084).
-     */
-    val shutdownEndsNode: Boolean get() = true
-
     /**
      * Whether the backend is one this runtime launched, or one it attached to.
      *
