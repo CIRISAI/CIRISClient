@@ -2045,6 +2045,8 @@
     "billing_purchase_not_credited": "Anda sudah dikenai biaya, tetapi kredit tidak ditambahkan. Jangan membeli lagi: aplikasi ini akan meminta kredit itu lagi.",
     "billing_purchase_credit_unknown": "Anda sudah dikenai biaya, tetapi tidak diketahui apakah kredit sudah ditambahkan. Mungkin kredit itu sudah ada di saldo Anda. Jangan membeli lagi.",
     "billing_purchase_store_silent": "Toko tidak menyatakan apakah pembayaran sudah diambil. Periksa pembelian Anda di toko sebelum membeli lagi.",
+    "billing_purchase_credited": "Kredit sudah ditambahkan. Mungkin perlu beberapa saat sampai saldo Anda menampilkannya.",
+    "billing_purchase_credited_count": "Kredit ditambahkan: {count}. Mungkin perlu beberapa saat sampai saldo Anda menampilkannya.",
     "billing_refresh_waiting": "Selesaikan proses masuk dengan {provider}.",
     "billing_refresh_cancelled": "Proses masuk ditutup, jadi tidak ada yang diubah.",
     "billing_refresh_not_done": "Proses masuk tidak selesai, jadi tidak ada yang diubah. Coba lagi.",

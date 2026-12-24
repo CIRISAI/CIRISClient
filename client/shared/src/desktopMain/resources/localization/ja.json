@@ -4130,6 +4130,8 @@
     "billing_purchase_not_credited": "料金は請求されましたが、クレジットは追加されませんでした。もう一度購入しないでください。このアプリがクレジットの追加をもう一度依頼します。",
     "billing_purchase_credit_unknown": "料金は請求されましたが、クレジットが追加されたかどうかはわかりません。すでに残高に含まれている可能性があります。もう一度購入しないでください。",
     "billing_purchase_store_silent": "ストアは支払いを受け取ったかどうかを返しませんでした。もう一度購入する前に、ストアで購入履歴を確認してください。",
+    "billing_purchase_credited": "クレジットが追加されました。残高に反映されるまで少し時間がかかることがあります。",
+    "billing_purchase_credited_count": "追加されたクレジット：{count}。残高に反映されるまで少し時間がかかることがあります。",
     "billing_refresh_waiting": "{provider}へのサインインを完了してください。",
     "billing_refresh_cancelled": "サインインが閉じられたため、変更は行われませんでした。",
     "billing_refresh_not_done": "サインインが完了しなかったため、変更は行われませんでした。もう一度お試しください。",

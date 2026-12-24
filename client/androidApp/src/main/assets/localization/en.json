@@ -3793,6 +3793,8 @@
     "billing_purchase_not_credited": "You were charged, but the credits were not added. Don't buy again: this app will ask for the credits again.",
     "billing_purchase_credit_unknown": "You were charged, but it isn't known whether the credits were added. They may already be in your balance. Don't buy again.",
     "billing_purchase_store_silent": "The store didn't say whether it took a payment. Check your purchases in the store before you buy again.",
+    "billing_purchase_credited": "The credits were added. It can take a moment until your balance shows them.",
+    "billing_purchase_credited_count": "Credits added: {count}. It can take a moment until your balance shows them.",
     "billing_refresh_waiting": "Finish signing in with {provider}.",
     "billing_refresh_cancelled": "The sign-in was closed, so nothing was changed.",
     "billing_refresh_not_done": "The sign-in didn't complete, so nothing was changed. Try again.",

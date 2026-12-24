@@ -4331,6 +4331,8 @@
     "billing_purchase_not_credited": "Ulitozwa, lakini krediti hazikuongezwa. Usinunue tena: programu hii itaomba krediti hizo tena.",
     "billing_purchase_credit_unknown": "Ulitozwa, lakini haijulikani kama krediti ziliongezwa. Huenda tayari ziko kwenye salio lako. Usinunue tena.",
     "billing_purchase_store_silent": "Duka halikusema kama lilichukua malipo. Angalia ununuzi wako dukani kabla ya kununua tena.",
+    "billing_purchase_credited": "Krediti zimeongezwa. Huenda ikachukua muda kidogo kabla salio lako kuzionyesha.",
+    "billing_purchase_credited_count": "Krediti zilizoongezwa: {count}. Huenda ikachukua muda kidogo kabla salio lako kuzionyesha.",
     "billing_refresh_waiting": "Maliza kuingia kwa kutumia {provider}.",
     "billing_refresh_cancelled": "Kuingia kulifungwa, kwa hivyo hakuna kilichobadilishwa.",
     "billing_refresh_not_done": "Kuingia hakukukamilika, kwa hivyo hakuna kilichobadilishwa. Jaribu tena.",

@@ -2146,6 +2146,8 @@
     "billing_purchase_not_credited": "Le paiement a été prélevé, mais les crédits n'ont pas été ajoutés. N'achetez pas à nouveau : cette application redemandera les crédits.",
     "billing_purchase_credit_unknown": "Le paiement a été prélevé, mais on ne sait pas si les crédits ont été ajoutés. Ils sont peut-être déjà dans votre solde. N'achetez pas à nouveau.",
     "billing_purchase_store_silent": "La boutique n'a pas indiqué si elle a prélevé un paiement. Vérifiez vos achats dans la boutique avant d'acheter à nouveau.",
+    "billing_purchase_credited": "Les crédits ont été ajoutés. Votre solde peut mettre un instant à les afficher.",
+    "billing_purchase_credited_count": "Crédits ajoutés : {count}. Votre solde peut mettre un instant à les afficher.",
     "billing_refresh_waiting": "Terminez la connexion avec {provider}.",
     "billing_refresh_cancelled": "La connexion a été fermée, rien n'a donc été modifié.",
     "billing_refresh_not_done": "La connexion ne s'est pas terminée, rien n'a donc été modifié. Réessayez.",

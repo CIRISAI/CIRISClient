@@ -4588,6 +4588,8 @@
     "billing_purchase_not_credited": "Ihnen wurde der Kauf berechnet, aber das Guthaben wurde nicht gutgeschrieben. Kaufen Sie nicht noch einmal: Diese App fordert das Guthaben erneut an.",
     "billing_purchase_credit_unknown": "Ihnen wurde der Kauf berechnet, aber es ist nicht bekannt, ob das Guthaben gutgeschrieben wurde. Vielleicht ist es in Ihrem aktuellen Guthaben schon enthalten. Kaufen Sie nicht noch einmal.",
     "billing_purchase_store_silent": "Der Store hat nicht mitgeteilt, ob er eine Zahlung eingezogen hat. Prüfen Sie Ihre Käufe im Store, bevor Sie noch einmal kaufen.",
+    "billing_purchase_credited": "Das Guthaben wurde gutgeschrieben. Es kann einen Moment dauern, bis Ihr Guthaben hier den neuen Stand zeigt.",
+    "billing_purchase_credited_count": "Gutgeschrieben: {count}. Es kann einen Moment dauern, bis Ihr Guthaben hier den neuen Stand zeigt.",
     "billing_refresh_waiting": "Schließen Sie die Anmeldung mit {provider} ab.",
     "billing_refresh_cancelled": "Die Anmeldung wurde geschlossen, daher wurde nichts geändert.",
     "billing_refresh_not_done": "Die Anmeldung wurde nicht abgeschlossen, daher wurde nichts geändert. Versuchen Sie es erneut.",

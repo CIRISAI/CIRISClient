@@ -4192,6 +4192,8 @@
     "billing_purchase_not_credited": "ክፍያው ከእርስዎ ተወስዷል፣ ግን ክሬዲቶቹ አልተጨመሩም። እንደገና አይግዙ፦ ይህ መተግበሪያ ክሬዲቶቹን እንደገና ይጠይቃል።",
     "billing_purchase_credit_unknown": "ክፍያው ከእርስዎ ተወስዷል፣ ግን ክሬዲቶቹ መጨመራቸው አይታወቅም። ምናልባት አስቀድመው በቀሪ ሂሳብዎ ውስጥ ሊሆኑ ይችላሉ። እንደገና አይግዙ።",
     "billing_purchase_store_silent": "መደብሩ ክፍያ ወስዶ እንደሆነ አልገለጸም። እንደገና ከመግዛትዎ በፊት ግዢዎችዎን በመደብሩ ውስጥ ይመልከቱ።",
+    "billing_purchase_credited": "ክሬዲቶቹ ተጨምረዋል። በቀሪ ሂሳብዎ ውስጥ እስኪታዩ ድረስ ጥቂት ጊዜ ሊወስድ ይችላል።",
+    "billing_purchase_credited_count": "የተጨመሩ ክሬዲቶች፦ {count}። በቀሪ ሂሳብዎ ውስጥ እስኪታዩ ድረስ ጥቂት ጊዜ ሊወስድ ይችላል።",
     "billing_refresh_waiting": "በ{provider} መግባትዎን ያጠናቅቁ።",
     "billing_refresh_cancelled": "መግቢያው ተዘግቷል፣ ስለዚህ ምንም አልተቀየረም።",
     "billing_refresh_not_done": "መግቢያው አልተጠናቀቀም፣ ስለዚህ ምንም አልተቀየረም። እንደገና ይሞክሩ።",

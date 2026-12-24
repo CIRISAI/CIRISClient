@@ -3750,6 +3750,8 @@
     "billing_purchase_not_credited": "Bạn đã bị tính phí nhưng tín dụng chưa được cộng vào. Đừng mua lại: ứng dụng này sẽ yêu cầu tín dụng một lần nữa.",
     "billing_purchase_credit_unknown": "Bạn đã bị tính phí nhưng không rõ tín dụng đã được cộng vào hay chưa. Có thể tín dụng đã nằm trong số dư của bạn. Đừng mua lại.",
     "billing_purchase_store_silent": "Cửa hàng không cho biết đã thu khoản thanh toán hay chưa. Hãy kiểm tra các giao dịch mua của bạn trong cửa hàng trước khi mua lại.",
+    "billing_purchase_credited": "Tín dụng đã được cộng vào. Có thể mất một lát thì số dư của bạn mới hiển thị.",
+    "billing_purchase_credited_count": "Tín dụng đã cộng vào: {count}. Có thể mất một lát thì số dư của bạn mới hiển thị.",
     "billing_refresh_waiting": "Hãy hoàn tất đăng nhập bằng {provider}.",
     "billing_refresh_cancelled": "Cửa sổ đăng nhập đã bị đóng nên không có gì thay đổi.",
     "billing_refresh_not_done": "Đăng nhập chưa hoàn tất nên không có gì thay đổi. Hãy thử lại.",

@@ -4580,6 +4580,8 @@
     "billing_purchase_not_credited": "요금이 청구되었지만 크레딧이 추가되지 않았습니다. 다시 구매하지 마세요. 이 앱이 크레딧을 다시 요청합니다.",
     "billing_purchase_credit_unknown": "요금이 청구되었지만 크레딧이 추가되었는지 알 수 없습니다. 이미 잔액에 포함되어 있을 수 있습니다. 다시 구매하지 마세요.",
     "billing_purchase_store_silent": "스토어에서 결제를 받았는지 알려 주지 않았습니다. 다시 구매하기 전에 스토어에서 구매 내역을 확인하세요.",
+    "billing_purchase_credited": "크레딧이 추가되었습니다. 잔액에 표시되기까지 잠시 걸릴 수 있습니다.",
+    "billing_purchase_credited_count": "추가된 크레딧: {count}. 잔액에 표시되기까지 잠시 걸릴 수 있습니다.",
     "billing_refresh_waiting": "{provider} 로그인을 완료하세요.",
     "billing_refresh_cancelled": "로그인 창이 닫혀 변경된 내용이 없습니다.",
     "billing_refresh_not_done": "로그인이 완료되지 않아 변경된 내용이 없습니다. 다시 시도하세요.",

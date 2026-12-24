@@ -3933,6 +3933,8 @@
     "billing_purchase_not_credited": "Se te cobró, pero los créditos no se añadieron. No vuelvas a comprar: esta aplicación volverá a pedir los créditos.",
     "billing_purchase_credit_unknown": "Se te cobró, pero no se sabe si los créditos se añadieron. Puede que ya estén en tu saldo. No vuelvas a comprar.",
     "billing_purchase_store_silent": "La tienda no indicó si cobró un pago. Revisa tus compras en la tienda antes de volver a comprar.",
+    "billing_purchase_credited": "Se añadieron los créditos. Tu saldo puede tardar un momento en mostrarlos.",
+    "billing_purchase_credited_count": "Créditos añadidos: {count}. Tu saldo puede tardar un momento en mostrarlos.",
     "billing_refresh_waiting": "Termina de iniciar sesión con {provider}.",
     "billing_refresh_cancelled": "Se cerró el inicio de sesión, así que no se cambió nada.",
     "billing_refresh_not_done": "El inicio de sesión no se completó, así que no se cambió nada. Vuelve a intentarlo.",

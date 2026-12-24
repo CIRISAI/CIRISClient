@@ -4275,6 +4275,8 @@
     "billing_purchase_not_credited": "Il pagamento ti è stato addebitato, ma i crediti non sono stati aggiunti. Non acquistare di nuovo: questa app chiederà di nuovo i crediti.",
     "billing_purchase_credit_unknown": "Il pagamento ti è stato addebitato, ma non si sa se i crediti sono stati aggiunti. Potrebbero essere già nel tuo saldo. Non acquistare di nuovo.",
     "billing_purchase_store_silent": "Lo store non ha detto se ha prelevato un pagamento. Controlla i tuoi acquisti nello store prima di acquistare di nuovo.",
+    "billing_purchase_credited": "I crediti sono stati aggiunti. Può volerci un momento prima che il tuo saldo li mostri.",
+    "billing_purchase_credited_count": "Crediti aggiunti: {count}. Può volerci un momento prima che il tuo saldo li mostri.",
     "billing_refresh_waiting": "Completa l'accesso con {provider}.",
     "billing_refresh_cancelled": "L'accesso è stato chiuso, quindi non è stato modificato nulla.",
     "billing_refresh_not_done": "L'accesso non è stato completato, quindi non è stato modificato nulla. Riprova.",
