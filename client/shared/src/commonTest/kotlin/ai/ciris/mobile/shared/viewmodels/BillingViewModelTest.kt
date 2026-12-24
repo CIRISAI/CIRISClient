@@ -605,17 +605,11 @@ class FakeCIRISApiClientForBilling(
     override suspend fun createEnvironmentItem(
         name: String,
         category: String,
-        quantity: Int,
-        condition: String,
+        quantity: Int?,
+        condition: String?,
         notes: String?,
-    ): EnvironmentGraphNodeData = EnvironmentGraphNodeData(
-        id = "stub",
-        type = "environment",
-        attributes = emptyMap(),
-        createdAt = null,
-        communityShared = false,
-    )
-    override suspend fun deleteEnvironmentItem(nodeId: String): Boolean = true
+    ) = Unit
+    override suspend fun deleteEnvironmentItem(nodeId: String) = Unit
     override suspend fun getCountries(): CountriesResponse =
         CountriesResponse(countries = emptyList(), count = 0)
     override suspend fun searchLocations(
