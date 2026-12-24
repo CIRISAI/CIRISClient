@@ -168,16 +168,16 @@ those tags are CSD-093's. The tags:
 | `state_identity_management_device_requests` (value: the state) | the same root: `loading`, then `empty` or `populated` once the list answered, `error` or `refused` for a list that did not come; `__error` and `__refused` beside those two, whose text is the sentence; `approve_device_empty` beside the empty sentence |
 | `card_identity_management_device_card` | `card_approve_device` |
 | `txt_identity_management_device_window` | `text_approve_device_window` (value `open` or `closed`) |
-| `btn_identity_management_device_open`, `btn_identity_management_device_close` | `btn_approve_device_open`; no Stop accepting |
-| `btn_identity_management_device_show_code`, `txt_identity_management_device_contact_code`, `qr_identity_management_device_contact` | none (gap `open-shows-contact-code`) |
-| `btn_identity_management_device_retry` | none (gap `failed-read-no-retry`) |
+| `btn_identity_management_device_open`, `btn_identity_management_device_close` | `btn_approve_device_open`; Stop accepting is the same |
+| `btn_identity_management_device_show_code`, `txt_identity_management_device_contact_code`, `qr_identity_management_device_contact` | the same |
+| `btn_identity_management_device_retry` | the same, under a list that got no answer and under a refused one |
 | `btn_identity_management_device_copy_code`, `btn_identity_management_device_share_code`, `txt_identity_management_device_code_line` | the same (CIRISClient#375); Share is drawn only where the platform has a share sheet |
 | `row_identity_management_device_request.<link>` | `approve_device_request_<id>` |
-| `code_identity_management_device_match.<link>` | `text_approve_device_code_<id>` (digits only) |
-| `chip_identity_management_device_state.<link>`, `txt_identity_management_device_shown.<link>` | none (gap `six-row-shape`) |
+| `code_identity_management_device_match.<link>` | `text_approve_device_code_<id>` (digits only; the words are `txt_identity_management_device_words.<id>`, the same) |
+| `chip_identity_management_device_state.<link>`, `txt_identity_management_device_shown.<link>`, `txt_identity_management_device_reason.<link>` | the same |
 | `btn_identity_management_device_approve.<link>`, `btn_identity_management_device_deny.<link>` | `btn_approve_device_<id>`, `btn_deny_device_<id>` |
 | `sheet_identity_management_device_approve__confirm`, `__cancel` | `btn_confirm_device_request_confirm`, `btn_confirm_device_request_cancel` (`tagPrefix = CONFIRM_PREFIX`) |
-| `txt_identity_management_device_result` | `text_approve_device_outcome` (value `approved`, `denied`, `held`) and `approve_device_refusal` |
+| `txt_identity_management_device_result` | `text_approve_device_outcome` (value `confirmed`, `denied`, `closed` or `no_answer`) and `approve_device_refusal` |
 | `btn_identity_management_device_poll` | no control: the 3 s read is a timer, nothing is drawn for it |
 
 ```yaml csd:inputs

@@ -140,6 +140,9 @@ local:
   cloud_model: {type: enum, values: [none, picked], lives_while: "open_add and check = ok and check.models in [live, cached]"}
   # The model picker of a found server that lists more than one model (LocalLlmDiscovery.kt:264-338).
   server_pick: {type: bool, lives_while: "open_add and discovery = ok and discovery.found and discovery.many"}
+  # The model picked in it (`selectedModelForAdd`): the server's first as the picker opens, or another one the person
+  # pressed; `other` stands for any one of them.
+  server_model: {type: enum, values: [first, other], lives_while: "open_add and discovery = ok and discovery.found and discovery.many and server_pick"}
 reads:
   # GET /v1/setup/config (CIRISAgent v3.0.13, ciris_engine/logic/adapters/api/routes/setup/config.py:309-343;
   # `_require_auth_if_configured` :268-284), then GET /v1/system/llm/ciris-services/status (CIRISApiClient.getLlmConfig).
@@ -460,8 +463,10 @@ instances:
   # Nothing found yet, or nothing found, on a capable device: the same closed note in place of Start Local Server.
   - {id: on_device_start, primitive: FieldRow, of: capability, present: "open_add and capability = ok and capability.capable and (discovery = idle or (discovery = ok and not discovery.found))", was: "${LLM_ON_DEVICE_NOT_YET_TAG}.start"}
   - {id: server, primitive: ItemRow, of: discovery, per: server, present: servers, was: "row_llm_settings_server.${server.id}"}
-  # The model picker of a server with several models; its first model is picked as it opens.
+  # The model picker of a server with several models: one row per model the server lists, the first picked as it
+  # opens. A row has no tag today (LocalLlmDiscovery.kt:275-308).
   - {id: server_picker, primitive: CardShell, of: discovery, present: "server_pick and servers and discovery.many"}
+  - {id: server_model, primitive: Choice, var: server_model, present: "server_pick and servers and discovery.many"}
   - {id: cloud_card, primitive: CardShell, present: open_add}
   - {id: cloud_type, primitive: Choice, var: cloud_type, present: cloud_form, on_change: [{drop: [check]}], was: [input_add_provider_type, "menu_provider_$id"]}
   - {id: cloud_key, primitive: Field, var: cloud_key, present: cloud_form, on_change: [{drop: [check]}], was: input_add_provider_api_key}
@@ -693,12 +698,12 @@ parts:
       toggle_adapters, reload, remove_adapter, toggle_providers, remove_provider, hosted_off_card, hosted_on_card,
       said_gone]
   add:
-    inputs: [providers, open_add, capability, discovery, check, server_pick, cloud_open, cloud_type, cloud_key,
-      cloud_model, add_said, add_cloud, add_server]
+    inputs: [providers, open_add, capability, discovery, check, server_pick, server_model, cloud_open, cloud_type,
+      cloud_key, cloud_model, add_said, add_cloud, add_server]
     instances: [add_section, local_card, on_device_card, server_card, discovery_state, on_device_start, server,
-      server_picker, cloud_card, cloud_type, cloud_key, check_wait, check_result, check_failed, cloud_model,
-      add_said_line, read_capability, toggle_add, discover, select_server, add_server, add_server_pick, picker_add,
-      picker_cancel, cloud_toggle, check, auto_model, add_cloud, add_said_gone]
+      server_picker, server_model, cloud_card, cloud_type, cloud_key, check_wait, check_result, check_failed,
+      cloud_model, add_said_line, read_capability, toggle_add, discover, select_server, add_server, add_server_pick,
+      picker_add, picker_cancel, cloud_toggle, check, auto_model, add_cloud, add_said_gone]
   advanced:
     inputs: [owner, hosted, bus, providers, open_advanced, priority_open, adv_said, set_strategy, reset_breaker,
       set_priority, hosted_off, hosted_on]

@@ -196,7 +196,11 @@ Two further states, each its own tag, because each is a different fact:
 * **`community_detail_not_found`** — one room answered `community.not_found`.
   The node gives that answer for a room that does not exist AND for one you are
   not in, on purpose (`communities.rs:238`, "hidden, not refused"), so the card
-  says both: dissolved, or you were removed.
+  says both: dissolved, or you were removed. From server 0.6.10 a room you left
+  answers 404 `community.left` and one you were removed from 404
+  `community.removed` where the node holds the row that says so (CSD-103 §3.2
+  A2); these are refusals with their own sentences ("You left this room.", "You
+  were removed from this room."), drawn as `refused`.
 
 **The acts and their confirms.** CC's cells decide which acts stand behind a
 sheet (§2.1). Founding (`group:roster` attest, confirmed at every scope) and
@@ -309,7 +313,8 @@ reads:
       - "rooms.kind = listed or not rooms.any"
   # GET /v1/communities/{id} for the room opened. 0.5 room_json(detail = true) :1351; 0.6 room_json :190.
   # not_found is community.not_found, which the node answers for a room that does not exist AND for one
-  # the caller is not in (0.5 communities.rs :238; 0.6 room_as_member :166). `mods` is how the code
+  # the caller is not in (0.5 communities.rs :238; 0.6 room_as_member :166). refused is any other id, from
+  # 0.6.10 also community.left and community.removed (404) for a room the caller was in. `mods` is how the code
   # reads the moderators (ModeratorsShown): unreadable = `moderators_readable: false` (0.5), not_sent = no
   # `moderators` member (0.5 only). On edition 2 `mods` is read from `duty_holders.moderate`: some for a
   # non-empty list, none when the map has no `moderate` entry; never not_sent (§3.1).
@@ -326,7 +331,7 @@ reads:
     where:
       - "detail.kind = loaded or detail.voices = unsent"
       - "detail.kind = loaded or detail.mods = not_sent"
-      - "detail.mods != not_sent or not edition.two"
+      - "detail.kind != loaded or detail.mods != not_sent or not edition.two"
   # GET /v1/self/invites answered: the node carries invitations (0.5.218 and every 0.6 node, CSD-106), so
   # a room is founded by its founder alone. A bare 404 is an older node, where the chips stay. Read by
   # InvitationsViewModel.support, not by this section.
@@ -788,7 +793,7 @@ pins it.
 | value | route | 0.5 (`communities.rs`) | 0.6 (edition 2) |
 |---|---|---|---|
 | my rooms | `GET /v1/communities` | `list_communities` :1418 → `{communities: [room], total, resume}`; a room is `room_json` :1351 — `community_id, name, kind: pair\|room, tier, cohort_scope, consensus_protocol, founded_at, member_count, my_role, members: [{key_id, role, joined_at}] (member_json :1106), roles: {role: [key_id]}` | served, **different shape** (`list_communities` :280, `room_json` :190): the same `{communities, total, resume: null}`, and a room adds `private`, `my_key_id`, `duty_holders: {duty: [key_id]}`, `call`; `kind` is always `room` (a pair chat is a private room named `chat`), `tier` is always `community`, `consensus_protocol` is `majority`, `my_role` is `founder` or `member`, `joined_at` and `max_people` are null, `members[].key_id` of a private room are room keys, not people. **No `moderators`, `widenings` or `revocations`** |
-| one room | `GET /v1/communities/{id}` | `read_community` :1497 → `room_json(detail = true)`: adds `moderators: [key_id]`, `widenings`, `revocations`; `community.not_found` 404 for a non-member (:238) | served, same room as the list row (`read_community` :303); 404 `community.not_found` for a room that does not exist and for one the caller is not in (`room_as_member` :166) |
+| one room | `GET /v1/communities/{id}` | `read_community` :1497 → `room_json(detail = true)`: adds `moderators: [key_id]`, `widenings`, `revocations`; `community.not_found` 404 for a non-member (:238) | served, same room as the list row (`read_community` :303); 404 `community.not_found` for a room that does not exist and for one the caller is not in (`room_as_member` :166); from 0.6.10 404 `community.left` or `community.removed` for one they were in, and from 0.6.7 409 `community.seating` with `Retry-After` while the room has not seated them yet (CSD-103 §3.2 A2) |
 | found | `POST /v1/communities` `{name, members?, tier?, consensus_protocol?}` | `create_community` :1220 → 201 + `room_json`; `community.name_empty`, `.bad_tier`, `.bad_consensus_protocol` (a quorum's N must equal the founding roster, :1276), `.not_a_contact`; `membership.founding_member_unsigned` 409 for a `members` naming anyone but the founder (§3.3) | served, **different shape** (`create_community` :245): request `{name, members?, tier?, private?}`; `private` defaults true, so a room is private unless asked. The request has no rule and no `cohort_subkind` member: **the node founds every room under its own rule, `majority`** (`rooms.rs` `CONSENSUS`). 201 + `room_json`. Refusals: 400 `community.malformed`, `community.name_empty` (1 to 200 characters), `community.tier_unknown` (a `tier` other than `community`: **nothing can be founded at `affiliations`**); 409 `membership.founding_member_unsigned`; 403 `community.delegate_may_not_author`, `community.author_signer_unavailable`; 409 `rooms.person_record_not_held`; 502 `chat.write_failed`; 503 `chat.store_unavailable` |
 | role | `POST /v1/communities/{id}/members/{key_id}/role` `{role}` | `change_role` :1584 → `applied()` :1114 `{community_id, op, applied, members}` or `community.quorum_pending` | 0.6: not in 0.6.0 (CIRISServer, 2026-12-05): no role change; the next wheel answers 501 `community.changes_not_in_0_6` |
 | dissolve | `DELETE /v1/communities/{id}` | `dissolve_community` :1673 → the same two outcomes | 0.6: not in 0.6.0 (CIRISServer, 2026-12-05): no dissolve. **0.7.5 mounts no `DELETE /v1/communities/{id}`, not even as a 501 door: a bare 404** (`src/communities.rs:1762-1781`, `src/compose.rs:1384-1394`); CIRISAgent 3.0.13 serves no `/v1/communities`, so a with-AI node 404s too. 0.6: pending (CIRISServer) |

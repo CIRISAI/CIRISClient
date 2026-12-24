@@ -47,13 +47,12 @@ owner: CIRISClient
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/AdminLadder.kt
   open_until: 'dutyHolderSigned'
   blocked_on: '0.6: pending (CIRISServer), O11'
-- id: self-key-record-null-on-0-6
-  card: 'a node that serves `null` for the caller''s key record is read as a node that did not answer, not as a device with no identity'
-  code: 'the body `null` throws in the parse, the key id stays empty, and the report and flag forms stop at "No federation identity on this device yet." with nothing sent'
+- id: self-key-record-unread-as-no-identity
+  card: 'a key record of the node that could not be read (404 `federation.self_key_record_not_held`, 503 `federation.self_key_record_unreadable`, no answer) is said as a read that failed, not as a device with no identity'
+  code: 'any failure of that read leaves the key id empty, and the report and flag forms stop at "No federation identity on this device yet." with nothing sent'
   issue: 'CIRISClient#722'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'parseToJsonElement\(text\)\.jsonObject\n\s+val rec = root\["record"\]\?\.jsonObject \?: root'
-  blocked_on: '0.6: pending (CIRISServer)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SafetyViewModel.kt
+  open_while: 'val signer = s\.selfKeyId\n\s+if \(signer == null\) \{'
 - id: admin-self-refusal-drawn-as-error
   card: 'a node that does not serve GET /v1/admin/self draws the not-returned line (txt_ladder_delegations_not_returned)'
   code: 'any refusal of that read becomes Unreadable and is drawn as the error line (txt_ladder_delegations_error) with the status'
@@ -319,7 +318,8 @@ routes behind it are not served, is in §3.1.
 (`btn_ladder_review`, present while a preview is held, enabled when the delegation id, the reason
 and, for some rungs, the community id are filled) and one confirm sheet for every rung. The model
 has one review act and one sheet per kind of rung, because the gate wants a sheet to send one
-write. The old tags are on the first of each (`quarantine`).
+write. The sheet's old tags are on the first of the four (`quarantine_sheet`); the button's old tag
+is on each of the four review acts.
 
 **What the model leaves out, and why.**
 
@@ -333,8 +333,8 @@ write. The old tags are on the first of each (`quarantine`).
   community id on a rung that needs one. The sheet's confirm button also waits for the
   acknowledgement word on descend.
 * The Check press with a blank key writes "Enter a community key_id first." into the report form's
-  error line. The report and flag presses stop before any request when the device has no federation
-  identity or a field is blank, and write the error line. The model walks only the press that sends.
+  error line. The report and flag presses stop before any request when the node's key record was not
+  read or a field is blank, and write the error line. The model walks only the press that sends.
 * A preview that matches no rows (`txt_ladder_preview_empty`) excludes the summary in the code. A
   preview carries no value in the model, so both are drawn together here.
 * The ladder loads when the screen opens, with no press. The gate has no "asked on open", so one act
@@ -995,7 +995,7 @@ Verified against ciris-server 0.5.217, route literals in `src/`. The table is th
 | **the owner's usable delegation ids** | `GET /v1/admin/self` → `owner_delegations[]` | CIRISServer `src/admin_ops.rs:3348` (read), `owner_serve_delegations` `:3470-3526`, on `integ/0.5.218` (CIRISServer#676) | **live in 0.5.218, read.** `OwnerDelegationDto` (`models/selfreader/SelfAndReaderOps.kt`); the picker is `chip_ladder_delegation_{i}`. **On 0.5.218 every returned row carries `infra:serve`** (`REQUIRED_SCOPE_SELF_DIRECTED`, `:286`): that is the tier S/R scope, and tiers 0–4 require the NAMED row to carry `review`/`moderate`/`slash` itself (`resolve_authority` `:1039`, `authority_scope_absent`). So on this ladder the node's list will, today, carry nothing usable, and the card says exactly that (`txt_ladder_delegations_none_usable`: "returned N delegation(s) carrying infra:serve; none carries slash") rather than offering an id the node would refuse. A node before 0.5.218 returns no field (`txt_ladder_delegations_not_returned`). Upstream ask, not yet filed: return the owner's `review`/`moderate`/`slash` rows too, or let an owner session resolve the delegation (CIRISServer#676 option 2) |
 | the caller's key | `GET /v1/federation/self-key-record` | CIRISServer | live — `SafetyViewModel.probeIdentityAndStatus`; the `signer_key_id` on the report |
 | the caller's protective posture | `GET /v1/safety/status/{key_id}` | CIRISServer `src/safety/age.rs` | live — read on open; rendered by CSD-066 |
-| the owner's own stated band, when the aggregate read fails | `GET /v1/self/age` | CIRISServer `src/self_age.rs` | live from 0.6.4 — read on open through the shared safety view model; rendered by CSD-066 |
+| the owner's own stated band, when the aggregate read fails | `GET /v1/self/age` | CIRISServer `src/self_age.rs` | live since 0.6.0 — read on open through the shared safety view model; rendered by CSD-066 |
 | whose posture | `GET /v1/setup/owned-nodes` (`owner`) | CIRISServer | live — the same probe: the posture's subject is the owner's fed-ID, not the node key (CSD-066 §3). The node key stays this card's `signer_key_id` today. **On v62 the node key must not be the signer of a `quarantine:*`, `slashing:*` or `moderation:*` row**, and an act is valid only when the signer holds the duty at the row's instant (CC 3.4.7.3 "The rule"); a delegation id the node holds for its owner does not make the node the signer |
 | the proposer's age band (§2.2's minor gate) | `GET /v1/safety/age-assurance/{key_id}` | CIRISServer `src/safety/age.rs` | live — read by `ModerationViewModel` before a proposal; that view model is mounted on Interact, so the route checker files it under CSD-091's screen, not this one |
 
@@ -1031,8 +1031,8 @@ today on such a node.
 | route | 0.6 | what the screen draws today |
 |---|---|---|
 | `GET /v1/safety/named-moderator/{community_key_id}` | **0.6: pending (CIRISServer)**. Not mounted; the `/v1/safety/*` family is being scoped and its shape is not settled. | the 404 reads as not on this node: `txt_named_moderator_not_on_this_node` |
-| `POST /v1/safety/moderation`, `POST /v1/safety/flag`, `POST /v1/safety/reports`, `GET /v1/safety/status/{key_id}`, `GET /v1/safety/age-assurance/{key_id}` | **0.6: pending (CIRISServer)**, same family. Whether each returns for 0.6.0: not stated (decides: Eric / CIRISServer). | the report and flag forms send nothing: they stop at "No federation identity on this device yet." (`txt_moderation_error`), because the key record below is `null` (gap `self-key-record-null-on-0-6`). A form that does send says a 404 as what it is: "Moderation actions aren't available on this device yet." (`moderation.ladder.not_on_this_node`) |
-| `GET /v1/federation/self-key-record` | **served, body `null`**: "not ported" until the peering door is (`src/compose.rs`). **0.6: pending (CIRISServer).** | read as a device with no identity |
+| `POST /v1/safety/moderation`, `POST /v1/safety/flag`, `POST /v1/safety/reports`, `GET /v1/safety/status/{key_id}`, `GET /v1/safety/age-assurance/{key_id}` | **0.6: pending (CIRISServer)**, same family. Whether each returns for 0.6.0: not stated (decides: Eric / CIRISServer); not mounted in 0.7.8 either. | the report and flag forms send, with the key id of the row below as `signer_key_id`. The node answers a bare 404, and both say what it is: "Moderation actions aren't available on this device yet." (`moderation.ladder.not_on_this_node`) |
+| `GET /v1/federation/self-key-record` | **served since 0.6.0**: 200 `{key_id, format: "edition2:key:record", statement_hex}`, the node's own key; 404 `federation.self_key_record_not_held`, 503 `federation.self_key_record_unreadable` (`src/federation_admin.rs:151`) | not drawn; `key_id` goes with the report and the flag. When the read failed, both forms say "No federation identity on this device yet." (`txt_moderation_error`) and send nothing (gap `self-key-record-unread-as-no-identity`) |
 | `POST /v1/admin/{preview, annotate, throttle, un-throttle, quarantine, un-quarantine, descend, deadmit, re-admit, refuse-writes, accept-writes}` | **0.6: pending (CIRISServer)**. Not mounted, "not day one". Return not stated (decides: Eric / CIRISServer). | not asked: the ladder is not offered on edition 2. The section draws `txt_ladder_not_on_this_node` ("Moderation actions aren't available on this device yet."), no rung, no preview and no commit (CIRISServer#914) |
 | `GET /v1/admin/self` | **0.6: pending (CIRISServer)**, same | not asked on edition 2. On an edition one node that refuses it: the error line `txt_ladder_delegations_error` with the status, not the not-returned line (gap `admin-self-refusal-drawn-as-error`) |
 | `POST /v1/chat/{room}/items/{id}/{flag, clear, reveal}` | **served since 0.7.7** (`src/room_moderation.rs:473-475` there). A flag holds an item only where its signer holds `moderate` in the room | not reached from this screen. A chat and Files draw what a held item says, and Reveal (§2.4); neither draws flag or clear (CIRISClient#512) |
@@ -1120,9 +1120,11 @@ expect:
 ```
 
 **Those three tags are the model for the rest of the screen.** `previewError` /
-`previewRefusal` / no-preview / zero-rows are four distinct facts and three of
-them have their own tag (`ModerationScreen.kt:661,670,677`); the
-named-moderator half draws its four by tag as well (§2).
+`previewRefusal` / no-preview / zero-rows are four distinct facts, and each has
+its own tag: `txt_ladder_preview_unreadable`, `txt_moderation_preview_refusal`,
+`txt_ladder_preview_none` and `txt_ladder_preview_empty`
+(`ModerationScreen.kt:768-789`); the named-moderator half draws its four by tag
+as well (§2).
 
 ## 5. QA plan
 

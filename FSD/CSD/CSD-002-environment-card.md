@@ -18,7 +18,8 @@ read is a need nobody meets.
 
 The card is the shopping-list shape: five categories (*Want · Need · Have · Can
 borrow · Can barter*), a chip per category carrying its count, a card per item
-with quantity and condition, and a context-enrichment section under it for
+with its condition and, when there is more than one, its quantity, and a
+context-enrichment section under it for
 whatever the node's adapters know about the surroundings.
 
 ## 2. Surface (what)
@@ -178,6 +179,8 @@ reads:
       rows: {type: bool, facet: data}
       # This item has notes.
       noted: {type: bool, facet: data}
+      # There is more than one of this item.
+      several: {type: bool, facet: data}
       # This item is marked as made by the AI assistant (CC 3.4.14 R1, R2). No member of either host's answer
       # carries it today: a node stored through the route and one the AI assistant's own MEMORIZE wrote both say
       # `updated_by: system` (CIRISAgent persistence/models/graph.py:330; section 3 asks).
@@ -185,8 +188,8 @@ reads:
     where:
       # Only a 200 lists nodes (src/memory_api.rs, query_memory; routes/memory.py:369-438).
       - "items.answer = listed or not items.rows"
-      # Notes and a marking are an item's: with no item, none.
-      - "items.rows or (not items.noted and not items.generated)"
+      # Notes, a number and a marking are an item's: with no item, none.
+      - "items.rows or (not items.noted and not items.several and not items.generated)"
   # GET /v1/system/adapters/context-enrichment?refresh=true (CIRISApiClient.getContextEnrichment), asked only with an
   # AI assistant attached (EnvironmentInfoViewModel.loadAll): the route is the AI assistant's (CIRISAgent v3.0.13,
   # routes/system/adapters.py:758, any signed-in session), and the node forwards it.
@@ -256,7 +259,8 @@ instances:
   # One item: its name is the row's label.
   - {id: item, primitive: ItemRow, of: items, per: item, present: has_rows, was: "row_environment_graph_item.${item.id}"}
   - {id: item_category, primitive: Chip, of: items, per: item, present: has_rows, was: "chip_environment_graph_item_category.${item.id}"}
-  - {id: item_quantity, primitive: FieldRow, of: items, per: item, present: has_rows, was: "txt_environment_graph_item_quantity.${item.id}"}
+  # Only above one ("x3"): one of a thing needs no number (EnvironmentInfoScreen.kt:399).
+  - {id: item_quantity, primitive: FieldRow, of: items, per: item, present: "has_rows and items.several", was: "txt_environment_graph_item_quantity.${item.id}"}
   - {id: item_condition, primitive: FieldRow, of: items, per: item, present: has_rows, was: "txt_environment_graph_item_condition.${item.id}"}
   - {id: item_notes, primitive: FieldRow, of: items, per: item, present: "has_rows and items.noted", was: "txt_environment_graph_item_notes.${item.id}"}
   # The AI mark (CC 3.4.14 R1, R2): the item's words are the AI assistant's. No chip, and never "Not AI", where the
@@ -502,7 +506,7 @@ entry in the same commit.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/EnvironmentInfoViewModel.kt
   open_while: 'Data load already started, skipping'
 - id: unsent-attributes-made-up
-  card: 'a node of the scope that carries none of the five categories is not an item; an item''s quantity, condition and notes are drawn as the node sent them, and one it did not send is drawn as not sent'
+  card: 'a node of the scope that carries none of the five categories is not an item; an item''s quantity (above one), condition and notes are drawn as the node sent them, and one it did not send is drawn as not sent'
   code: 'EnvironmentGraphNodeData fills a missing category with "have", a missing condition with "good", a missing quantity with 1 and a missing name with the node''s id, so every node of the scope is drawn as a thing the circle has, the AI assistant''s identity mappings (user_identity:<kind>:<value>, an e-mail address or an account id as the name) among them, each with a delete'
   issue: 'CIRISClient#691'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClientProtocol.kt

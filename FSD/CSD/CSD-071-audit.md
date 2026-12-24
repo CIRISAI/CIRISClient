@@ -255,6 +255,9 @@ reads:
       more: {type: bool, facet: data}
       # A listed entry carries a hash_chain (Optional, audit.py:64).
       chained: {type: bool, facet: data}
+      # A listed entry's context says something: the client writes a line for each member of it that was sent and that it
+      # draws, and nothing where there is none (formatContextJson, AuditViewModel.kt:220).
+      has_context: {type: bool, facet: data}
       # What a listed entry's integrity reads as in the client (auditIntegrity, AuditScreen.kt:770-774), from the
       # entry's integrity_valid and the answer's integrity_checked (decoded as `== true`, CIRISApiClient.kt:13979):
       # `not_intact` is integrity_valid false; `not_verified` is integrity_valid null or not sent; `intact` is true
@@ -270,6 +273,7 @@ reads:
       - "entries.answer = listed or not entries.rows"
       - "entries.rows or not entries.more"
       - "entries.rows or not entries.chained"
+      - "entries.rows or not entries.has_context"
       - "entries.rows or entries.integrity = unsaid"
       - "entries.rows or not entries.warned"
   # The next page: the same route with offset moved on by the page size (AuditViewModel.loadMore, :100-112). Its
@@ -346,10 +350,10 @@ instances:
   - {id: action, primitive: Chip, of: entries, per: entry, present: has_rows, was: "chip_audit_action.${entry.id}"}
   - {id: actor, primitive: FieldRow, of: entries, per: entry, present: has_rows, was: "txt_audit_actor.${entry.id}"}
   - {id: entry_outcome, primitive: Chip, of: entries, per: entry, present: has_rows, was: "chip_audit_entry_outcome.${entry.id}"}
-  # The open row: what the entry's context says (:510-648), and the hash chain where the entry carries one
-  # (:592-594), drawn as the first 24 characters and never as a verdict of its own (section 2; gap
+  # The open row: what the entry's context says, where it says something (AuditScreen.kt:676), and the hash chain where
+  # the entry carries one (:637), drawn as the first 24 characters and never as a verdict of its own (section 2; gap
   # chain-shown-without-verification).
-  - {id: details, primitive: FieldRow, of: entries, per: entry, present: "has_rows and expanded", was: "txt_audit_details.${entry.id}"}
+  - {id: details, primitive: FieldRow, of: entries, per: entry, present: "has_rows and expanded and entries.has_context", was: "txt_audit_details.${entry.id}"}
   - {id: hash_chain, primitive: FieldRow, of: entries, per: entry, present: "has_rows and expanded and entries.chained", was: "txt_audit_hash_chain.${entry.id}"}
   # The open row's Integrity line (:583-607): "Intact", "Not intact" or "Not verified" (audit_integrity_intact,
   # audit_integrity_not_intact, audit_integrity_not_verified, auditIntegrityKey :777-782), and nothing when the
@@ -400,7 +404,8 @@ the AI assistant counted more than the rows drawn. Load More asks the next page
 and adds its rows under the ones held; it is there while the last page said
 there is more. A row's press opens it: what the entry's context says, the
 hash chain where the entry carries one, and the Integrity line where the entry
-gives a reading the client draws. The open row's other lines (the
+gives a reading the client draws. An entry whose context says nothing opens
+without that part (`AuditScreen.kt:676`). The open row's other lines (the
 questions pondered, the tool and its result, the signature and the storage the
 entry was found in) are lines the model does not follow.
 

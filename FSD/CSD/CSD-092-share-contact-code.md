@@ -81,7 +81,8 @@ screen: Contacts
 ```
 
 A card on People (the Contacts surface, CSD-005), opened from the People header
-by `proposed:btn_contact_code_open` and shown as `proposed:card_contact_code`.
+by `btn_contact_code_open` and shown as `card_contact_code` once it holds a code
+(`ContactCodeCard.kt:78`; its other states have tags of their own, below).
 The control is a labelled button, "Share my code" (`mobile.contact_code_open`), beside
 Add contact and drawn the same way: a bare glyph in the People header went unfound
 (Eric, 2026-12-05; the add control had the same history, CIRISClient#187).
@@ -627,7 +628,7 @@ writing and reviewing it found.
 needs two nodes and runs on desktop.
 
 **The scan round trip.** Show this card on one client and scan it with
-`proposed:btn_scan_contact_code` (CSD-005) on another. That needs a camera or
+`btn_scan_contact_code` (CSD-005) on another. That needs a camera or
 the QrScanAction primitive's test double. Until that double exists, the text
 path (Copy → paste) is the tested path, and paste stays present on every
 platform so that it always is one.

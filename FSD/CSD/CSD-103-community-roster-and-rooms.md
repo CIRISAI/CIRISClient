@@ -273,9 +273,11 @@ difference is a `csd:code_gaps` entry below.
   file (§3.2 says where the client picks by `edition`).
 * **One group, one member, one contact.** The group is the page's input, not
   a list it picks from: the read is `GET /v1/communities/{community_id}`, and
-  its `kind` says whether the node served the group (`shown`), refused it by a
-  reason id, or answered 404 `community.not_found` (`gone`: the person left or
-  was removed, or the group is gone; 0.6 says the same for both, §3.2 A2).
+  its `kind` says whether the node served the group (`shown`), said that the
+  person is not in it (`gone`: 404 `community.not_found`, and from 0.6.10 404
+  `community.left` for a group they left and 404 `community.removed` for one
+  they were removed from, §3.2 A2), or refused it by any other reason id
+  (`refused`).
   `per:` instances are checked for one element, so each of `group.late`,
   `group.full`, `group.own` and `contacts.other` stands for "this element has
   it".
@@ -356,9 +358,12 @@ reads:
   # GET /v1/communities/{community_id} at the node URL (0.5 `read_community` :1497; 0.6 §3.2 A2): the one group the page
   # was opened for, which is the page's input (a Screen's argument, fixed for the page). The page is opened only for a
   # room the node does not call a pair (§1, "How a person reaches a group's page"). `shown`: the node served the room.
-  # `gone`: 404 `community.not_found`, for a room that is not there and for one the person is not in, alike (A2): the
-  # person left or was removed, or the room is gone. `refused`: any other refusal by its reason id. Every node this
-  # card meets serves the route, so an answer with no reason id (a bare 404, a 5xx) is `failed`.
+  # `gone`: the person is not in it, by one of three ids (A2). 404 `community.left`: they left it; 404
+  # `community.removed`: they were removed from it (both from 0.6.10). 404 `community.not_found`: the room is not there,
+  # or this node holds no row that says how they stopped being in it; up to 0.6.9 the only one of the three. `refused`:
+  # any other refusal by its reason id, 409 `community.seating` with `Retry-After` among them (from 0.6.7: they accepted
+  # and the room has not seated them yet). Every node this card meets serves the route, so an answer with no reason id
+  # (a bare 404, a 5xx) is `failed`.
   group:
     via: {verb: GET, path: "/v1/communities/{community_id}"}
     of: []
@@ -421,9 +426,11 @@ defs:
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
 instances:
-  # The group, as the node served it. `gone` is the page's own sentence: the person is not in this group (any more), or
-  # it is not there ("You're not in this group." proposed text, not in the bundle). Today's screen draws the tier's list,
-  # whose empty sentence (`community_roster_empty`) is the nearest; it becomes `gone` (the tie below).
+  # The group, as the node served it. `gone`: the person is not in this group (any more), or it is not there, in the
+  # sentence of the id the node answered: `community.left` "You left this room.", `community.removed` "You were removed
+  # from this room.", or `community.not_found`'s. Today's screen draws the group from the list read, which gives no id,
+  # so it says `community.not_found`'s sentence for all three (gap `one-group-per-page`), under the tag the tier's list
+  # has for its empty state (`community_roster_empty`, the `was:` below).
   - id: group
     primitive: StateBlock
     of: group
@@ -512,9 +519,8 @@ acts:
 ```
 
 The checked blocks are as large as the screen's independent reads make them
-(31,777 states, `formal/csd5/CSD103.tla` must reach the same count; 33,529 when
-the page was the tier's roster). Five reads
-and four locals multiply; none can be merged without saying two different
+(237,985 states, `formal/csd5/CSD103.tla` must reach the same count). Five reads
+and five locals multiply; none can be merged without saying two different
 things were one.
 
 ### 2.2 On a 0.6 node (edition 2)
@@ -661,7 +667,7 @@ draws what §2.2 says.
 | value | route | 0.5 | 0.6 (edition 2) |
 |---|---|---|---|
 | rosters | `GET /v1/communities` | `list_communities` :1418. Every room's `members` is the fold (record ∪ widenings − revocations): "the roster is the FOLD", module doc; a removed member is already gone. Pair rows are `kind: pair` | **different shape**, §3.2 A1: `kind` is always `room`, `joined_at` and `max_people` are `null`, `my_key_id`, `is_pair_room`, `chat_with` and `removal` are new, members are room keys in a private room |
-| one room, re-read after a change | `GET /v1/communities/{id}` | `read_community` :1497. The shared view model re-reads the selected room after an add or remove applies (`loadDetail`); `community.not_found` for a room you are no longer in | **same room shape as A1**, §3.2 A2 |
+| one room, re-read after a change | `GET /v1/communities/{id}` | `read_community` :1497. The shared view model re-reads the selected room after an add or remove applies (`loadDetail`); `community.not_found` for a room you are no longer in | **same room shape as A1**, §3.2 A2. A room you are no longer in: `community.left` or `community.removed` from 0.6.10, `community.not_found` before that |
 | names, and who can be added | `GET /v1/contacts` | `list_contacts`, `src/contacts_chat.rs` (CSD-005). The add control offers a chip per contact not already in the room, and each member row is titled by the contact's alias when this node has one. A member need not be a contact; the roster is the node's, the names are a courtesy | **different shape**, §3.2 A4: no alias, no `chat_community_id` |
 | add | `POST /v1/communities/{id}/members` `{key_id, role?}` | `add_member` :1524 → `direct_change` :1133. Target must be a contact (`community.not_a_contact`), not already in (`.already_member`): each id has a sentence of its own in the bundle (`RefusalLine`, `CommunitiesScreens.kt`); `founder_only` admits a founder OR an appointed `moderate` holder for a plain member (`tally` :752). **At 0.5.218 an alias for the invitation** (202 `{state: "invited"}`, `communities.rs::add_member` :1695), read as `CommunityChangeOutcome.Invited`, never an applied add. Called only on a node without the invites route (§3.1) | **the invitation's alias**: CSD-106 §3.2 R3 (the same request and answer). No direct add exists on 0.6. **Since 0.7.7** it refuses as well a person who is not a contact, 403 `community.not_a_contact`, and one already in the room, 409 `community.already_member` (`src/communities.rs:577-595`); an older 0.6 node tests neither and sends the invitation |
 | invite | `POST /v1/communities/{community_id}/invites` `{key_id, role?}` → 202 `{state: "invited", proposal_id, …, expires_at}` | `communities.rs::invite` :1725 (0.5.218). One inviter: a founder under `founder_only`, any member otherwise; a contact grant is NOT required. Sent by `CommunitiesViewModel.invite` behind the `community_invite` confirm (CSD-106) | **served**, CSD-106 §3.2 R3: `{key_id, role?, introduction?: [hex]}`; this roster sends no `introduction`. `membership.invitee_has_no_binding_key` when the node holds no binding key for the invitee and none comes from the nodes it asks |
@@ -745,7 +751,16 @@ cannot sign for the owner 403 `community.author_signer_unavailable`. An unserved
   `chat.store_unavailable`.
 * **A2 `GET /v1/communities/{id}`.** The same `room`. 404
   `community.not_found` for a room that is not there and for one the caller is
-  not in, alike. Refusals as A1.
+  not in, alike. From 0.6.10 a room the caller was in says how it ended, where
+  the node holds the row that says so: 404 `community.left` (their resignation)
+  or 404 `community.removed` (the room's removal of them), both final
+  (`member_of`, `src/communities.rs:253-302` at 0.7.8). From 0.7.7 a room left on
+  this node answers `community.left` at once, before its resignation is signed
+  (`left_here`, :270). From 0.6.7 a room that has not seated the caller yet, who
+  accepted its invitation, answers 409 `community.seating` with `Retry-After: 2`
+  (`seating` :312): the same read succeeds once it has. The room's other routes
+  on this page (A3, the invitation and its list) answer these ids too. Refusals
+  as A1.
 * **A3 `DELETE /v1/communities/{community_id}/members/{key_id}`.** No body;
   `key_id` is a key on the roster. 200 `{community_id, op: "remove", key_id,
   attestation_id}`; when `key_id` is the caller's own room key it is a
@@ -758,7 +773,8 @@ cannot sign for the owner 403 `community.author_signer_unavailable`. An unserved
   key stays on the roster. In a room too small to meet the community floor (`removal_floor_met`) it can
   never conclude, so the exit is leaving. Refusals: the
   owner gate, `community.delegate_may_not_author`,
-  `community.author_signer_unavailable`, 404 `community.not_found`, 404
+  `community.author_signer_unavailable`, 404 `community.not_found`,
+  `community.left` or `community.removed` and 409 `community.seating` (as A2), 404
   `community.not_a_member` (the key is not on the roster), 409
   `community.quorum_pending`, 409 `chat.epoch_closed`, 409
   `write_author_has_no_wrap_target`, 503 `chat.room_keys_unavailable`, 503
@@ -833,8 +849,7 @@ with no Remove.
 5. A change the node did not answer is never drawn as a refusal, and a removal
    the node held for signatures is never drawn as a failure (unit tests in `commonTest`, named when they land).
 
-**The CSD/5 model (§2.1).** `check_csd5.py` reaches **31,777 states** (33,529
-before the page took one group, 2026-12-18) and finds
+**The CSD/5 model (§2.1).** `check_csd5.py` reaches **237,985 states** and finds
 no law broken (the two L5 debts are the Add button's, §2.1). TLC on
 `formal/csd5/CSD103.tla` must reach the same count and no violated invariant
 (CI runs it). The model has no write in flight, so no Stop. **Read from source,

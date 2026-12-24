@@ -580,12 +580,13 @@ expect:
   visible: [input_config_search, btn_config_refresh]
 ```
 
-Search for a key that exists.
+Search for a key that exists (`net.announce_ownership`, on a node its owner announced)
+and unfold its section; a search does not unfold it.
 
 ```yaml
 expect:
   state: populated
-  visible: [row_config_net_radio_frequency_hz]
+  visible: ["row_config_setting.net.announce_ownership"]
 ```
 
 Search for one that does not → the empty state; clear → the list again.

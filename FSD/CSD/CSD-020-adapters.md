@@ -247,6 +247,9 @@ local:
   # the summary of what will be applied; `input`, a form of the manifest's fields. `ready`: the sign-in moved the
   # session past its last step, and nothing is applied until the person presses Apply.
   at:           {type: enum, values: [catalog, none, discovery, discovery_empty, oauth, device_auth, select, confirm, input, ready], lives_while: "dialog = wizard"}
+  # A select step's ticks (the dialog's `fieldValues`): as the AI assistant's options start them (`default_enabled`; §8,
+  # question 2), or changed by the person. The model does not say which options are ticked.
+  ticks:        {type: enum, values: [as_served, changed], lives_while: "dialog = wizard and at = select"}
   # What the wizard's last call came to: declined (the AI assistant said no, in a sentence: a 200 with success false
   # and its `error` or `message`, 403 "Requires ADMIN role", 404 "Adapter '<type>' not found" or "Session '<id>' not
   # found", the owner's stop) or unknown (no answer, a 5xx, or no sign-in within two minutes).
@@ -572,8 +575,10 @@ instances:
   - {id: waiting, primitive: FieldRow, of: authorize, present: "in_wizard and authorize = pending"}
   # A device sign-in, while it is out: the code to type and where to type it (the answer's user_code and address).
   - {id: user_code, primitive: FieldRow, of: authorize, present: "in_wizard and at = device_auth and authorize = pending"}
-  # A select step's options, a confirm step's summary of what will be applied, an input step's fields.
+  # A select step's options: the list, and one checkbox per option, which has no tag today
+  # (AdapterWizardDialog.kt:1041-1053). Then a confirm step's summary of what will be applied, an input step's fields.
   - {id: options, primitive: FieldRow, present: "in_wizard and at = select"}
+  - {id: option, primitive: Choice, var: ticks, present: "in_wizard and at = select"}
   - {id: collected, primitive: FieldRow, present: "in_wizard and at = confirm"}
   - {id: config_field, primitive: Field, per: field, untracked: true, present: "in_wizard and at = input", was: "input_config_${field.name}"}
   # The sign-in moved the session past its last step: nothing is applied yet.
@@ -660,6 +665,9 @@ acts:
   - {id: wizard_dismiss, present: "in_session and authorize != pending", effect: [{set: {dialog: closed}}, {drop: [types]}], was: btn_wizard_dismiss}
   # The sign-in's Stop: while the browser leg is out, the X ends the wait and closes the wizard.
   - {id: stop_sign_in, present: "in_wizard and authorize = pending", effect: [{drop: [authorize]}, {set: {dialog: closed}}, {drop: [types]}]}
+  # Open Browser, under the waiting line of a browser sign-in: it opens the provider's page once more, for a browser
+  # that did not open by itself. The wizard stays as it is. It has no tag today (AdapterWizardDialog.kt:964-974).
+  - {id: open_browser, present: "in_wizard and at = oauth and authorize = pending", effect: []}
   # A type: one with a wizard starts a session, one without is loaded as it is.
   - id: pick_setup
     per: type
@@ -835,8 +843,8 @@ parts:
     inputs: [connectors, tested, connector_test, adapters, dialog]
     instances: [connectors_section, connectors, connector, standing, grant, delegation, testing, test_result, connectors_entry, connector_test]
   wizard:
-    inputs: [dialog, at, wizard_error, types, adapters, load, start, step, authorize, complete]
-    instances: [add_menu, wizard, types, wizard_declined, wizard_unknown, nothing_found, manual_url, waiting, user_code, options, collected, config_field, signed_in, types_entry, add, skill_studio, import_skill, add_adapter, menu_cancel, wizard_close, wizard_back, wizard_dismiss, stop_sign_in, pick_setup, pick_load, discovered, rescan, sign_in, finish, apply, choose_next]
+    inputs: [dialog, at, ticks, wizard_error, types, adapters, load, start, step, authorize, complete]
+    instances: [add_menu, wizard, types, wizard_declined, wizard_unknown, nothing_found, manual_url, waiting, user_code, options, option, collected, config_field, signed_in, types_entry, add, skill_studio, import_skill, add_adapter, menu_cancel, wizard_close, wizard_back, wizard_dismiss, stop_sign_in, open_browser, pick_setup, pick_load, discovered, rescan, sign_in, finish, apply, choose_next]
 ```
 
 **Reading the blocks.**
@@ -912,12 +920,14 @@ the wizard. Neither is drawn while a sign-in is out.
 answers with the provider's authorize address, which the client opens in the
 browser, and the client reads the session until the step moves on
 (`authorize`, `in_flight: true`). While it is out the wizard says it is waiting
-(`waiting`) and offers one control, its Stop (`stop_sign_in`), which ends the
-wait and closes the wizard; it leaves nothing on the agent that this screen can
-see. On a `device_auth` step the same press asks the agent for a code: the
-answer is the provider's verification address and the code to type there,
-which the wizard draws while the sign-in is out (`user_code`), and the client
-sends the step again until it moves on. The Kotlin draws this step as the
+(`waiting`) and offers two controls. Its Stop (`stop_sign_in`) ends the wait
+and closes the wizard; it leaves nothing on the agent that this screen can see.
+Open Browser (`open_browser`) opens the provider's page once more, for a
+browser that did not open by itself, and changes nothing here. On a
+`device_auth` step the same press asks the agent for a code: the answer is the
+provider's verification address and the code to type there, which the wizard
+draws while the sign-in is out (`user_code`), and the client sends the step
+again until it moves on. The Kotlin draws this step as the
 browser sign-in and cannot finish it (gap `device-auth-drawn-as-oauth`). A sign-in that moves the session past its last step applies nothing by
 itself: the wizard says the sign-in is done (`signed_in`), and Apply sends
 `complete` (`finish`). The registry refuses a write sent by the answer of a
@@ -968,11 +978,12 @@ session that did not start from the catalog reads the catalog again instead.
   banner's reason, the open row's configuration (`mobile.adapter_no_config`
   when it has none), the services and tools, the count of messages and errors.
   The model has that each is drawn, not what it says.
-* *A select step's ticks.* The options are checkboxes the Kotlin starts from
-  each option's `default_enabled`. The model sends what is ticked without
-  tracking it (§8, question 2). The Kotlin turns the step's Next off while it
-  has no options, which is not a state of the model: options that never came,
-  or a step that offered none (gap `select-options-failure-spins`).
+* *A select step's ticks.* The options are checkboxes (`option`) the Kotlin
+  starts from each option's `default_enabled`. `ticks` says only whether the
+  person changed one, not which are ticked, and the model sends what is ticked
+  without saying it (§8, question 2). The Kotlin turns the step's Next off
+  while it has no options, which is not a state of the model: options that
+  never came, or a step that offered none (gap `select-options-failure-spins`).
 * *The menu's other two.* Skill Studio and Import skill leave this screen for
   screens with cards of their own.
 * *The screen asking.* `entry`, `poll`, `detail_entry`, `connectors_entry` and
@@ -1011,7 +1022,9 @@ prints the same):
 | `btn_adapters_discovered.<item>`, `input_adapters_manual_url` | `item_discovered_<id>` (`:694`), `input_manual_url` (`:664`) |
 | `btn_adapters_sign_in` | `btn_oauth_sign_in` (`:967`) |
 | `btn_adapters_stop_sign_in`, `txt_adapters_waiting` | the same names: the frame's X carries the first while the sign-in waits (it closes the wizard and stops it), and `btn_wizard_dismiss` otherwise |
+| `btn_adapters_open_browser` | none: the button "Open Browser" under the waiting line is drawn without a tag (`:964`) |
 | `txt_adapters_user_code` | none: a device sign-in's code is never drawn (gap `device-auth-drawn-as-oauth`) |
+| `opt_adapters_option.<option>` (the model's `as_served` and `changed` stand for any option) | none: a select step's checkboxes are drawn without a tag (`:1041-1053`) |
 | `btn_adapters_choose_next` | `btn_wizard_next`, or `btn_wizard_complete` on the session's last step (`:1058`), merged |
 | `btn_adapters_apply` | `btn_wizard_confirm` (`:514`) |
 | `input_adapters_config_field.<field>` | `input_config_<name>` (`:763`, `:785`, `:831`, `:845`) |
@@ -1132,7 +1145,7 @@ names what it sends (`url` from the address field, `value` from the form) and
 the two Fields stop being untracked.
 
 **Why four parts.** The card's whole state space is the product the gate prints,
-about 4.0 × 10^16, so it is walked as four parts (`FSD/CSD5.md` §7.2) that meet
+about 4.4 × 10^16, so it is walked as four parts (`FSD/CSD5.md` §7.2) that meet
 only at their crossings: the list's read, `dialog`, `at`, `wizard_error`,
 `act_result`, the connectors' read and `tested`. The page holds the list, the
 rows, the detail, the reload and the two presses that open the wizard from a
@@ -1141,7 +1154,7 @@ sheets hold both ConfirmSheets and the presses that open them, since a sheet
 slot puts every sheet and its openers in one part; the connectors hold their
 section, its read and the test; the wizard holds the menu, the catalog, every
 step and the sign-in. Each part walks the others' changes as free steps. The
-gate walks 73,074 states in all (page 37,440, sheets 20,082, wizard 10,368,
+gate walks 74,046 states in all (page 37,440, sheets 20,082, wizard 11,340,
 connectors 5,184); TLC is run on the modules `--write-tla` regenerates from
 these blocks.
 
@@ -1283,7 +1296,7 @@ entry in the same commit.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: '(?s)\A(?=.*fun editAdapterConfig\(adapterType: String\) \{\s*val method = "editAdapterConfig"\s*logInfo\([^\n]*\)\s*// Re-use existing wizard flow\s*startWizard\(adapterType\)\s*\})(?=.*fun startWizard\(adapterType: String\) \{(?:(?!_showWizardDialog)(?!\n    \}\n).)*\n    \}\n)'
 - id: back-does-not-stop-sign-in
-  card: 'while a sign-in is out the wizard offers its Stop and nothing else (stop_sign_in ends the wait and closes the wizard); Back and X are drawn only when no sign-in is out'
+  card: 'while a sign-in is out the wizard offers its Stop (stop_sign_in ends the wait and closes the wizard) and, for a browser sign-in, Open Browser (open_browser), and nothing else; Back and X are drawn only when no sign-in is out'
   code: 'Back stays drawn while the sign-in waits, and wizardBack only clears the session and the error: it does not cancel the poll, which runs on for up to two minutes and then sets "OAuth authentication timed out", drawn over the catalog long after the person went back (the dialog stays open after Back; only closeWizard cancels the poll)'
   issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
@@ -1661,13 +1674,13 @@ for the 403. Controls: `btn_connector_test_<i>`, `btn_connector_remove_<i>`,
    describes what the client sends and says it on the write. **Who decides:**
    the owner, for the client; CIRISAgent, if the route's default should move.
 2. **May a select step start with its options ticked?** The Kotlin ticks each
-   option whose `default_enabled` is true (`AdapterWizardDialog.kt:991`), and
-   one whose value it cannot read (`:1014`), so Next can send a choice the
+   option whose `default_enabled` is true (`AdapterWizardDialog.kt:1017`), and
+   one whose value it cannot read (`:1040`), so Next can send a choice the
    person did not make. `CSD5.md` §5.1 lets a question start answered only with
-   a ruling and the words for the other answer (`preselected`). The card does
-   not model the ticks (§2.1, "What the model leaves out"), so it gives
-   neither, and it does not guess the ruling. **Who decides:** the owner, and
-   CIRISConstitution for the ruling if the ticks stay.
+   a ruling and the words for the other answer (`preselected`). The model says
+   only whether the person changed a tick (`ticks`), not that an option starts
+   ticked, so it gives neither, and it does not guess the ruling. **Who
+   decides:** the owner, and CIRISConstitution for the ruling if the ticks stay.
 3. **What should a reload keep?** §6, item 8: in v3.0.13 a reload forgets the
    adapter's saved configuration. The client could send the configuration back
    with `persist: true`, but it would have to read it first, secrets included,

@@ -395,7 +395,9 @@ acts:
   - {id: attach_refused_type, effect: [{set: {pick_refusal: unsupported_type}}]}
   - {id: attach_refused_count, effect: [{set: {pick_refusal: too_many}}]}
   - {id: dismiss_attachment_refusal, present: "pick_refusal != none", effect: [{set: {pick_refusal: none}}]}
-  - {id: remove_attachment, present: attached, effect: [{set: {attached: false}}], was: "btn_interact_remove_attachment.$index"}
+  # One per attached file; its tag ends in the file's place in the strip, from 0. The model follows one file, so
+  # removing it leaves none.
+  - {id: remove_attachment, per: file, present: attached, effect: [{set: {attached: false}}], was: "btn_interact_remove_attachment.$index"}
   - {id: toggle_timeline, present: events, effect: [{toggle: timeline_open}], was: btn_toggle_timeline}
   # Clears the steps; the panel stays marked open, and draws again when a step arrives.
   - {id: clear_timeline, present: "events and timeline_open", effect: [{set: {events: false}}], was: btn_clear_timeline}

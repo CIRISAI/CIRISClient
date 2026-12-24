@@ -494,25 +494,27 @@ fields:
     type: "enum[chats,people,files,me,more]"
     example: "chats"
     renders: "the destination bar (compact) or rail (wide): Chats, People, Files, Me, More, always in that order, with the open one marked. The app opens on Chats. Drawn while a destination's list is read and when it could not be"
-    tag: "proposed:destination_*"
+    tag: "destination_*"
   - ceg: x_private:shell_more_row
     use: display-only
     type: "enum[agent,device,rules,decisions,record,help]"
     example: "device"
     renders: "More's six rows, each a list of its own (§2.2): the agent (only where an agent is attached), this device, rules, decisions, the record, help"
-    tag: "proposed:nav_more_*"
+    tag: "nav_more_*"
   - ceg: x_private:shell_me_entry
     use: display-only
     type: string
     example: "devices"
     renders: "Me's entries (§2.11): ID, My devices, sign-in and lock, age and safety, privacy and consent, your data, who may act for you, Billing, preferences"
-    tag: "proposed:nav_me_*"
+    tag: "nav_me_*"
 ```
 
 **Every field is `x_private:`.** The registry names families of signed rows,
 and a frame signs none. The `destination_` and `nav_` prefixes are the
-registry's shell prefixes (`shell_prefixes`, draft 6); the tags stay
-`proposed:` until the shell is built. What a row of a list draws (its circle,
+registry's shell prefixes (`shell_prefixes`, draft 6), and the app draws the
+tags (`ShellDestination.kt:81`, `:100-124`; §2.11 names the one it does not,
+`nav_me_sign_in`). `state_frame_list` stays `proposed:`: the frame draws no
+state of a list, the list's card does. What a row of a list draws (its circle,
 its group, its time, the AI mark, the count beside Waiting for you) is the
 list's card's: CSD-110 for Chats.
 
@@ -564,7 +566,7 @@ which no instance derives: the grammar derives an instance's tag from its
 primitive's prefix, and `destination` and `nav` are owned by the shell, not by
 a primitive. So the model's derived tags (`opt_frame_destination.<name>`,
 `btn_frame_more_<row>`, `btn_frame_open_entry.<entry>`) are the model's names
-for those controls and are not what the Kotlin will draw (§6.5, 8). And the
+for those controls and are not what the Kotlin draws (§6.5, 8). And the
 gate asks every CSD/5 card to name a Kotlin file it is tied to, and the file
 that draws the frame (`DestinationsShell.kt`) draws the shell tags above, which
 no instance derives, so naming it would make each a ratchet failure. `kotlin:` therefore names
@@ -598,8 +600,8 @@ defs:
 
 ```yaml csd:view
 flow: frame
-# The shell is not built (§6.1). StopSheet.kt is the sheet the frame's stop opens (CSD-145's); see "Two things the
-# model cannot say" above.
+# DestinationsShell.kt draws the frame, with the shell's tags, which no instance derives. StopSheet.kt is the sheet the
+# frame's stop opens (CSD-145's); see "Two things the model cannot say" above.
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/shell/StopSheet.kt
 instances:
@@ -1036,10 +1038,10 @@ is changed in this PR. Each names who would change it.
 |---|---|---|---|
 | 1 | No block for a card that is a frame and not a screen: `csd:surface` needs a `Screen`, so §2's block is plain `yaml` and the checker reads nothing from it (as on CSD-145 and CSD-108) | `CSD.md` §2.0, `check_csd_v3.py` | CSD/3, in this repo |
 | 2 | `csd:states` is four states of one read. A list drawn from several reads has no form for "one of them failed" | `CSD.md` §2.2; the registry's `StateBlock`, one per read | CSD/3, in this repo. The registry needs no change: one `StateBlock` per read, several on one surface (§6.3, 4) |
-| 3 | The standard encodes the grid this card retires: a surface's hop is derived as circle, tab, row, and `csd:surface` is resolved through the nav map of `CirclesNav.kt` | `CSD.md` §2.0, `check_csd_v3.py`, `testing/gate/nav_map.py` | CSD/3, in this repo, in the PR that changes the tree |
+| 3 | The standard encoded the grid this card retires: a surface's hop was derived as circle, tab, row, and `csd:surface` was resolved through the nav map of `CirclesNav.kt` | `CSD.md` §2.0, `check_csd_v3.py`, `testing/gate/nav_map.py` | done 2026-12-21, in phase 2 of CIRISClient#547: the hop is derived from §2.7 and §2.11 of this card |
 | 4 | The registry's circles and the client's are different lists, so "one per circle" cites two sources that disagree | `ui_primitives.json` `context.circle`; `CohortScope.kt` | nobody: ruled on #278 (§6.3, 2). The pill cites the registry's list and the filter the client's |
 | 5 | CSD-146 was cited by three cards with no row in `numbers.tsv`, so the roster listed it as free | `FSD/CSD/numbers.tsv` | done 2026-12-19: a `reserved` row (§6.3, 8) |
-| 6 | `csd:code_gaps` wants one pattern per mismatch. For a shell that is not built, most of this card's gaps are one fact about one file | `check_csd_code_gaps.py` | CSD/3, in this repo, if a card-wide "not built" form is wanted |
+| 6 | `csd:code_gaps` wants one pattern per mismatch. While the shell was not built, most of this card's gaps were one fact about one file | `check_csd_code_gaps.py` | CSD/3, in this repo, if a card-wide "not built" form is wanted |
 | 7 | AGENTS.md says every card has `csd:surface`, `csd:shows` and `csd:states`; the checker asks only for `csd:stage` at `envisioned`, and `CSD.md` §1 asks for the mission and the families touched | AGENTS.md, `check_csd_v3.py` `REQUIRED_AT` | CSD/3, in this repo: the three do not agree |
-| 8 | An instance's tag is derived from its primitive's prefix, and the shell's prefixes (`destination`, `nav`, `circle`, `tab`) are owned by no primitive. So the frame's bar and rows are a `Choice` and Actions whose derived tags are not the shell tags the Kotlin will draw (§2.10) | the registry's `grammar` and `shell_prefixes` | CIRISConstitution (the registry): a way for an instance to take a shell prefix, or a primitive that owns one. Not filed |
-| 9 | Every CSD/5 card must name a Kotlin file, and a card ahead of its code has none. `StopSheet.kt` is named so the gate has one, and it ties nothing (§2.10) | `check_csd5.py` `check_kotlin` | CSD/5, in this repo: a form for a modelled card with no code yet |
+| 8 | An instance's tag is derived from its primitive's prefix, and the shell's prefixes (`destination`, `nav`, `circle`, `tab`) are owned by no primitive. So the frame's bar and rows are a `Choice` and Actions whose derived tags are not the shell tags the Kotlin draws (§2.10) | the registry's `grammar` and `shell_prefixes` | CIRISConstitution (the registry): a way for an instance to take a shell prefix, or a primitive that owns one. Not filed |
+| 9 | Every CSD/5 card must name a Kotlin file, and a card ahead of its code has none. This card's frame is drawn now, but with the shell's tags alone (row 8). `StopSheet.kt` is named so the gate has one, and it ties nothing (§2.10) | `check_csd5.py` `check_kotlin` | CSD/5, in this repo: a form for a modelled card with no code yet |

@@ -210,22 +210,24 @@ function of what the node answered and what the person typed or opened.
 `packaging/check_csd5.py` walks every state they allow and checks the thirteen
 laws in each (`FSD/CSD5.md`). Nothing here is observed on a node: every `where:`
 is read from the server source (§3). A 0.6 node differs from a 0.5 node only in
-what it answers: the status and watchlist reads and the age statement are not
-served, so they reach the model as `not_mounted` (an id-less 404) and as a
-refused write, with no other change to the screen (§2.5).
+what it answers, with no other change to the screen (§2.5): the watchlist read and
+write are not served, so they reach the model as `not_mounted` (an id-less 404) and as
+a refused write. The status read is not served either, and the client then asks
+`GET /v1/self/age`; the model has `not_mounted` there only when both failed. The age
+statement is served.
 
 **Tags.** `kotlin:` names `ChildSafetyScreen.kt`, which draws every tag this card
-names. The tags the Kotlin has today are its own and are listed under `was:`
-where they are string literals. The tags of `ReadFailureBlock` and of the
-`ConfirmSheet`s are built from a `tagPrefix`, and the scan cannot name them as
-`was:` (`FSD/CSD5.md` §3); they are in this table instead.
+names. The tags the Kotlin has today are its own and are listed under `was:`. Those
+of `ReadFailureBlock` and of the `ConfirmSheet`s are built from a `tagPrefix`, which
+the scan expands (`FSD/CSD5.md` §6, item 6), so they stand there too; this table has
+them side by side.
 
 | derived (this model) | the Kotlin today |
 |---|---|
-| `state_child_safety_status.<state>` | `spinner_posture`, `posture_error`, `posture_not_on_this_node`, `txt_posture_band` |
-| `state_child_safety_watchlist_read.<state>` | `txt_watchlist_not_asked`, `spinner_watchlist`, `watchlist_error`, `watchlist_not_on_this_node`, `txt_watchlist_none`, `list_watchlist_enables` |
-| `sheet_child_safety_restate` and its slots | `sheet_age_state`, `age_state_fact_1..3`, `btn_age_state_confirm`, `btn_age_state_cancel` |
-| `sheet_child_safety_watchlist_enable` and its slots | `sheet_watchlist_enable`, `watchlist_enable_fact_1..3`, `btn_watchlist_enable_confirm`, `btn_watchlist_enable_cancel` |
+| `state_child_safety_status__<state>` | `spinner_posture`, `posture_error`, `posture_not_on_this_node`, `txt_posture_band` |
+| `state_child_safety_watchlist_read__<state>` | `txt_watchlist_not_asked`, `spinner_watchlist`, `watchlist_error`, `watchlist_not_on_this_node`, `txt_watchlist_none`, `list_watchlist_enables` |
+| `sheet_child_safety_restate_sheet` and its slots | `sheet_age_state`, `age_state_fact_1..3`, `btn_age_state_confirm`, `btn_age_state_cancel` |
+| `sheet_child_safety_enable_sheet` and its slots | `sheet_watchlist_enable`, `watchlist_enable_fact_1..3`, `btn_watchlist_enable_confirm`, `btn_watchlist_enable_cancel` |
 | the disable sheet (draft, below) | `sheet_watchlist_disable` and the same slots |
 | `posture_subject_error`, `posture_subject_not_on_this_node` (the inline failure under an unresolved subject) | built from `tagPrefix = "posture_subject"`; the model draws both as `subject = failed` |
 
@@ -250,8 +252,9 @@ local:
 reads:
   # Whose posture this is: GET /v1/setup/owned-nodes (`owner`, null when unclaimed;
   # src/auth/bootstrap.rs `OwnedNodesResponse`), then GET /v1/federation/self-key-record
-  # for the node's own key (src/federation_admin.rs). self-key-record always answers
-  # 200 (federation_admin.rs `self_key_record`), so a failure of it, with no owner to
+  # for the node's own key (src/federation_admin.rs `self_key_record`: 200 with the
+  # `key_id`; since 0.6.0 also 404 `federation.self_key_record_not_held` and 503
+  # `federation.self_key_record_unreadable`). A failure of it, with no owner to
   # fall back on, is a failed read of whose posture this is, never "no identity".
   # A failure of the first is `failed`. Both are served on 0.5 and 0.6.
   subject:
@@ -267,7 +270,9 @@ reads:
   # GET /v1/safety/status/{key_id}: always 200 on 0.5 (src/safety/age.rs `safety_status`,
   # which sends `age_assurance` null when no band is on record and a `honesty` block
   # whose `self_level_unfalsifiable` is always true). Not mounted on 0.6: an id-less
-  # 404, which the client reads as not_mounted. A non-404 failure is `failed`.
+  # 404, and the client then asks GET /v1/self/age and draws the owner's own band
+  # (§2.5): `answered` too. When both fail it is the first failure: a bare 404 is
+  # `not_mounted`, any other is `failed`.
   status:
     via: {verb: GET, path: "/v1/safety/status/{key_id}"}
     of: []
@@ -304,7 +309,8 @@ writes:
     confirm: true
   # POST /v1/self/age {band}: the owner session; the node signs the subject's own row at
   # federation tier (src/claim_remote.rs `set_age_self`, src/safety/age.rs
-  # `emit_age_assurance_signed`). 0.6: pending (CIRISServer), refused as an id-less 404.
+  # `emit_age_assurance_signed`). Since 0.6.0 (src/self_age.rs) the row stays at `self`;
+  # the `row:` below is the 0.5 one, whose confirm the screen opens on every node.
   restate:
     via: {verb: POST, path: /v1/self/age}
     sends: [band_ask]
@@ -521,40 +527,47 @@ what it serves and 404s the rest.
   `POST /v1/safety/watchlist`. All five are `0.6: pending (CIRISServer)`
   (CIRISServer#123, #665) and this card states no 0.6 shape for any of them.
 * **Served on 0.6, same shape:** `GET /v1/setup/owned-nodes` (loopback only;
-  `owner`, null when unclaimed) and `GET /v1/federation/self-key-record`
-  (`src/auth/bootstrap.rs:1846`, `src/federation_admin.rs:927`).
-* **Served from 0.6.4: the owner's own age statement** (the server owner's
-  word, 2026-12-09, from `src/self_age.rs`; measured on an iPhone node
-  reporting 0.6.5 the same day: both answer 401
-  `auth.owner_gate.missing_bearer` without a bearer, and the screen's write was
-  accepted). `POST /v1/self/age`, owner session, `{"band"}` with band one of
-  `minor`, `under_13`, `13_15`, `16_17`, `adult`; and `GET /v1/self/age`, owner
-  session, answering `{band, of, source: "self_declared"}` for the caller's own
-  band only. The read is the store's READING of the statement, not an echo: a
-  stated `adult` raises nothing and reads `unknown`, the coarse `minor` reads
-  `under_13`, an expired statement reads `unknown`.
+  `owner`, null when unclaimed; `src/auth/bootstrap.rs:1846`). **Served in a new
+  shape:** `GET /v1/federation/self-key-record` answers
+  `{key_id, format: "edition2:key:record", statement_hex}`, or 404
+  `federation.self_key_record_not_held` or 503
+  `federation.self_key_record_unreadable` (`src/federation_admin.rs:151`); the
+  client reads its `key_id`, as before.
+* **Served since 0.6.0: the owner's own age statement** (`src/self_age.rs`,
+  read at 0.6.0 and at 0.7.8; measured on an iPhone node reporting 0.6.5,
+  2026-12-09: both answer 401 `auth.owner_gate.missing_bearer` without a
+  bearer, and the screen's write was accepted). `POST /v1/self/age`, owner
+  session, `{"band"}` with band one of `minor`, `under_13`, `13_15`, `16_17`,
+  `adult`; the row is signed by the owner's own key and stays at `self`. And
+  `GET /v1/self/age`, owner session, answering
+  `{band, of, source: "self_declared"}` for the caller's own band only. The
+  read is the node's READING of the statements, not an echo. Since 0.6.10 it is
+  the lowest band among the person's own statements: `adult` for a person who
+  only ever stated adult, and a minor band stays once stated, whatever is stated
+  or withdrawn later. Before 0.6.10 the newest statement counted, and a stated
+  `adult` read `unknown`. On both the coarse `minor` reads `under_13`, and with
+  no statement the read is `unknown`.
 * **What the person sees on a 0.6 node.** The honesty banner, whose posture it
   is, and then the posture block. The status read asks the 0.5 aggregate
   first; when that fails it asks `GET /v1/self/age` and draws that band as
   `txt_posture_band`: any of the node's minor bands as minor, `adult` as adult,
   anything else as no band on record, always at the self-declared level. Only
   when both reads fail is the block `not_on_this_node`, and the failure shown
-  is the first one. So an owner who stated "18 or older" reads no band on 0.6:
-  that is what the node answers, and the screen does not turn it into "adult".
-  It does not say "treated protectively (as a minor)" either (CIRISClient#379):
-  no band from this read is worded `mobile.child_safety_posture_none_recorded`
-  (no age range on record here; stating 18 or older records nothing, so it
-  reads the same as not answering), because the node reads it for a stated
-  adult too and gates nothing on it (next point). No band from the 0.5
+  is the first one. So an owner who stated "18 or older" reads adult since
+  0.6.10. Before it the node answered no band for them, and the screen does not
+  turn that into "adult". It does not say "treated protectively (as a minor)"
+  either (CIRISClient#379): no band from this read is worded
+  `mobile.child_safety_posture_none_recorded` on every 0.6 node, because the node
+  gates nothing on it (next point). Its first sentence (no age range on record
+  here) holds on all of them; its second (stating 18 or older records nothing, so
+  it reads the same as not answering) holds before 0.6.10 only. No band from the 0.5
   aggregate read keeps `mobile.child_safety_posture_unknown`, the protective
   default that node applies (`postureLineKey`; `SelfAgeStatusTest`,
   `SafetyCardTest.anOwnerWhoStatedAdultOnAnEdition2NodeIsNotToldTheyAreTreatedAsAMinor`).
-  The tag is `txt_posture_band` with the value `unknown` on both. **Open,
-  decides: Eric / CIRISServer:** whether the node should answer `adult` for a
-  live self-declared adult row; if it does, the adult line is drawn with no
-  change here, and this sentence is left for nothing stated and for an expired
-  statement. The two age buttons write `POST /v1/self/age`
-  and the posture is read again after a recorded write. There is no verified
+  The tag is `txt_posture_band` with the value `unknown` on both. The two age
+  buttons write `POST /v1/self/age`
+  and the posture is read again after a recorded write: "18 or older" stated
+  after a minor band is recorded and still reads minor. There is no verified
   rung on 0.6 and no read of another person's band. The watchlist read is
   `not_on_this_node` and a write cannot be sent.
 * **What the band gates on 0.6** is not this screen's to claim: the server has
@@ -605,9 +618,9 @@ what it serves and 404s the rest.
 0.5 rows read against CIRISServer 0.5.255 (`src/safety/age.rs`,
 `src/safety/watchlist.rs`, `src/claim_remote.rs`); the 0.6 column against the
 0.6 candidate at `eb88049b`, where no route registers any `/v1/safety/*` path
-(the `safety` module is parked: `FSD/SERVER_0_6_REV1_PARKED.md`); the
-`/v1/self/age` rows are the server owner's word of 2026-12-09 for 0.6.4 and
-later (§2.5). The client picks nothing by edition here: a 0.6 node answers an
+(the `safety` module is parked: `FSD/SERVER_0_6_REV1_PARKED.md`; none is
+registered in 0.7.8 either); the `/v1/self/age` rows against `src/self_age.rs` at
+0.6.0 and 0.7.8 (§2.5). The client picks nothing by edition here: a 0.6 node answers an
 id-less 404 to the aggregate read and the screen then asks `GET /v1/self/age`.
 `pending` rows carry the open question "does it return for 0.6? (decides: Eric /
 CIRISServer)".
@@ -615,12 +628,12 @@ CIRISServer)".
 | value | endpoint | 0.5 | 0.6 |
 |---|---|---|---|
 | protective posture | `GET /v1/safety/status/{key_id}` | **live**: 200 `{key_id, age_assurance: {band, level} \| null, honesty: {self_level_unfalsifiable, misdeclaration_routes_to_adjudication}}` (`age.rs` `safety_status`, router `:552`). The wire level is `"self_declared"` and the client decodes it (`AgeAssuranceWireTest`). Null `age_assurance` is "no band on record" | `0.6: pending (CIRISServer)`. The screen shows `not_on_this_node` |
-| the owner's own stated band | `GET /v1/self/age` (`CIRISApiClient.getAgeSelf`; asked only after the aggregate read fails) | not served | **served from 0.6.4**, owner session: 200 `{band, of, source: "self_declared"}`, the store's reading and not an echo (§2.5). 403 `self.age_read_not_owner`, 503 `self.age_unreadable` |
-| whose posture | `GET /v1/setup/owned-nodes` (`owner`, null when unclaimed; loopback only), then `GET /v1/federation/self-key-record` | live | **served, same shape** (`src/auth/bootstrap.rs:1846`, `src/federation_admin.rs:927`). The subject is the owner's fed-ID; the node's signer key is the fallback only for an unclaimed node and is the `signer_key_id` of a watchlist write (`SafetyCardTest.thePostureIsTheOwnersNotTheNodes`) |
+| the owner's own stated band | `GET /v1/self/age` (`CIRISApiClient.getAgeSelf`; asked only after the aggregate read fails) | not served | **served since 0.6.0**, owner session: 200 `{band, of, source: "self_declared"}`, the node's reading and not an echo: the lowest own band since 0.6.10 (§2.5). 403 `self.age_read_not_owner`, 503 `self.age_unreadable` |
+| whose posture | `GET /v1/setup/owned-nodes` (`owner`, null when unclaimed; loopback only), then `GET /v1/federation/self-key-record` | live | **served** (`src/auth/bootstrap.rs:1846`, `src/federation_admin.rs:151`; the record in a new shape, §2.5). The subject is the owner's fed-ID; the node's signer key is the fallback only for an unclaimed node and is the `signer_key_id` of a watchlist write (`SafetyCardTest.thePostureIsTheOwnersNotTheNodes`) |
 | a key's recorded age band | `GET /v1/safety/age-assurance/{key_id}` | live, **wired and unreached**: 200 `{key_id, assurance \| null}` (`age.rs` `get_age`); `CIRISApiClient.getAgeAssurance` has no caller | `0.6: pending (CIRISServer)` |
 | a group's enables | `GET /v1/safety/watchlist/{group_key_id}` | **live**: 200 `{group_key_id, enables[], honesty{per_group_never_global, cannot_reach_self_family_private_content, hashes_operator_provisioned, ncmec_report_is_operator_duty}}` (`watchlist.rs` `list_enables`) | `0.6: pending (CIRISServer)` |
 | enable / disable | `POST /v1/safety/watchlist` | live and **unreachable from this client**: the route requires a hybrid request signature from the person holding `moderate` (CSAM also `takedown`), and the client sends a Bearer. Refusals carry `{error}` and **no `reason_id`**: 401 `missing {header}` or `signature: …`, 403 `signer is neither the acting key nor an admitted occurrence of it` or `not authorized to manage a watchlist for this group …`, 503 `no federation directory`, 400 `bad request: …`, 500. Rendered as `watchlist_write_unsigned` (401), `watchlist_write_not_holder` (403) and `watchlist_write_refused` (the rest), behind a three-fact ConfirmSheet. Writes `watchlist:{id}` (attest, promoted to federation tier) or its withdraw. blocked_by: a signing path in the client (the same gap as CSD-037's add/revoke device) | `0.6: pending (CIRISServer)` |
-| state my own age band | `POST /v1/self/age {band}` (`"minor"` or `"adult"`) | live, owner session + the `SetAge` verb: 200 `{subject_key_id, band, attestation_id}`; 401 `missing bearer session token` or `invalid or expired session`; 403 `claim-remote requires the owner (SYSTEM_ADMIN) role`, or 403 `{error: "delegation_denied", denied_by, verb, goal, detail}` from the `SetAge` gate; 400 `bad request: …` or `band must be "minor" or "adult"`; 409 `node has no federation ID yet …`; 503 `store: …`; 500. None carries a `reason_id` (`delegation_denied` is a token in `error`, with no English in en.json) (`claim_remote.rs` `set_age_self`, route `:2044`). The node signs the owner's own `age_self_declared:band:{band}:{version}` row at federation tier. Called by the wizard at claim and by this card (`btn_age_state_adult` / `btn_age_state_minor` → a three-fact confirm → `restateAgeBand`; the posture is re-read after). Offered only when the subject is the owner. **Two doors on one write, by design:** the wizard states the band at claim (CSD-082/083) and this card restates it afterwards, recorded in the route checker's duplicate-mutation baseline as a decision | `0.6: pending (CIRISServer)`: **coming back by the owner's ruling, waiting on the store for its row producer; the shape is not written, and this card states none.** Until it is, no age band can be recorded on a 0.6 node |
+| state my own age band | `POST /v1/self/age {band}` (`"minor"` or `"adult"`) | live, owner session + the `SetAge` verb: 200 `{subject_key_id, band, attestation_id}`; 401 `missing bearer session token` or `invalid or expired session`; 403 `claim-remote requires the owner (SYSTEM_ADMIN) role`, or 403 `{error: "delegation_denied", denied_by, verb, goal, detail}` from the `SetAge` gate; 400 `bad request: …` or `band must be "minor" or "adult"`; 409 `node has no federation ID yet …`; 503 `store: …`; 500. None carries a `reason_id` (`delegation_denied` is a token in `error`, with no English in en.json) (`claim_remote.rs` `set_age_self`, route `:2044`). The node signs the owner's own `age_self_declared:band:{band}:{version}` row at federation tier. Called by the wizard at claim and by this card (`btn_age_state_adult` / `btn_age_state_minor` → a three-fact confirm → `restateAgeBand`; the posture is re-read after). Offered only when the subject is the owner. **Two doors on one write, by design:** the wizard states the band at claim (CSD-082/083) and this card restates it afterwards, recorded in the route checker's duplicate-mutation baseline as a decision | **served since 0.6.0**, owner session: `{band}`, one of `minor`, `under_13`, `13_15`, `16_17`, `adult` (the client sends `minor` or `adult` from here) → 200 `{stated, row, scope: "self"}`; the row stays at `self`. Refusals carry a `reason_id`: 401 and 403 `auth.owner_gate.*`, 400 `self.age_malformed_body` or `self.age_band_unknown`, 409 `self.age_put_refused`, 503 `self.age_sign_failed` |
 | the self-signed age route | `POST /v1/safety/age-assurance` | live; same signature requirement as the watchlist write, so `setAgeAssurance` could not work if it were wired (`age.rs` `set_age`) | `0.6: pending (CIRISServer)` |
 | who enabled it, and when | **missing** — `WatchlistListResponse` carries `enables[]` + `honesty{}` and no attester or timestamp | CIRISServer | blocks `row_watchlist_enablement_audit` |
 | match count for a group | **missing** — no `hard_case:watchlist_match` read | CIRISServer | blocks `txt_watchlist_match_count` |
@@ -631,7 +644,7 @@ CIRISServer)".
 |---|---|---|---|
 | enable | `POST /v1/safety/watchlist` | `watchlist:{id}` attest, `confirm: if_widens`, `widens: by_scope`, roles `moderate`, `takedown` | a `scores` attestation on `watchlist:{id}`, written local then promoted to federation tier (`enable_watchlist`) |
 | disable | the same route, `enabled=false` | `watchlist:{id}` withdraw, `confirm: false`, roles `author`, `subject` | a `withdraws` attestation on `watchlist:{id}` (`disable_watchlist`); the code confirms it anyway (§2.4, the draft) |
-| state age band | `POST /v1/self/age` | `age_self_declared:band:{band}:{version}` attest, `confirm: if_widens`, `widens: by_scope`, role `self` | a `scores` attestation on `age_self_declared:band:{band}:v1`, signed by the subject's own key and landing at federation tier (`emit_age_assurance_signed` via `emit_signed_attestation`) |
+| state age band | `POST /v1/self/age` | `age_self_declared:band:{band}:{version}` attest, `confirm: if_widens`, `widens: by_scope`, role `self` | a `scores` attestation on `age_self_declared:band:{band}:v1`, signed by the subject's own key and landing at federation tier (`emit_age_assurance_signed` via `emit_signed_attestation`); since 0.6.0 the row stays at `self` |
 | read the posture | `GET /v1/safety/status/{key_id}` | `age_self_declared` and `age_assurance` rows are Facts | a read of the subject's `scores` rows on `age_*` dimensions (`read_age_level`: the highest level it holds) |
 
 The two missing rows are one ask: **CC 4.5.7's "never silent" audit has no read
@@ -703,7 +716,7 @@ that confirms would try to turn on a watchlist).
 2. "Nothing is watched" and "we could not ask" are visibly different.
 3. Turning a CSAM list off shows the person the record it left.
 4. A non-holder's 403 is rendered as a refusal, not as an empty list.
-5. On a 0.6 node the posture says the node does not serve it and draws no band; no age statement is drawn as recorded.
+5. On a 0.6 node the posture is the owner's own band as the node reads it, and says the node does not serve it only when that read fails too; an age statement is drawn as recorded only after the node's 200.
 6. Typing a different group key removes the list and the "nothing is watched" line; they come back only from a read of that key.
 7. A write that got no answer is not drawn as a refusal, and the posture or the list is read again afterwards.
 

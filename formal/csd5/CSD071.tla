@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 5234 distinct states with this model; TLC
+   The Python explorer reaches 10354 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -14,7 +14,7 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
-Ask_entries(s) == [s EXCEPT !.r_entries = "pending", !.c_entries_answer = "-", !.c_entries_rows = "-", !.c_entries_more = "-", !.c_entries_chained = "-", !.c_entries_integrity = "-", !.c_entries_warned = "-", !.q_entries_severity = s.l_severity, !.q_entries_outcome = s.l_outcome, !.q_entries_limit = s.l_limit]
+Ask_entries(s) == [s EXCEPT !.r_entries = "pending", !.c_entries_answer = "-", !.c_entries_rows = "-", !.c_entries_more = "-", !.c_entries_chained = "-", !.c_entries_has_context = "-", !.c_entries_integrity = "-", !.c_entries_warned = "-", !.q_entries_severity = s.l_severity, !.q_entries_outcome = s.l_outcome, !.q_entries_limit = s.l_limit]
 Ask_next(s) == [s EXCEPT !.r_next = "pending", !.c_next_answer = "-", !.c_next_more = "-", !.q_next_severity = s.l_severity, !.q_next_outcome = s.l_outcome, !.q_next_limit = s.l_limit]
 Set_limit_l100(s) == [s EXCEPT !.l_limit = "l100"]
 Set_outcome_all(s) == [s EXCEPT !.l_outcome = "all"]
@@ -43,6 +43,7 @@ Init == st =
          c_entries_rows |-> "-",
          c_entries_more |-> "-",
          c_entries_chained |-> "-",
+         c_entries_has_context |-> "-",
          c_entries_integrity |-> "-",
          c_entries_warned |-> "-",
          r_next |-> "idle",
@@ -56,12 +57,12 @@ Init == st =
          q_next_limit |-> "-",
          sheet |-> "none"]
 
-Answers_entries == {a \in [answer : {"listed", "refused", "declined", "limited", "not_here"}, rows : {"false", "true"}, more : {"false", "true"}, chained : {"false", "true"}, integrity : {"intact", "not_intact", "not_verified", "unsaid"}, warned : {"false", "true"}] : ((a.answer = "listed") \/ (~(a.rows = "true"))) /\ ((a.rows = "true") \/ (~(a.more = "true"))) /\ ((a.rows = "true") \/ (~(a.chained = "true"))) /\ ((a.rows = "true") \/ (a.integrity = "unsaid")) /\ ((a.rows = "true") \/ (~(a.warned = "true")))}
+Answers_entries == {a \in [answer : {"listed", "refused", "declined", "limited", "not_here"}, rows : {"false", "true"}, more : {"false", "true"}, chained : {"false", "true"}, has_context : {"false", "true"}, integrity : {"intact", "not_intact", "not_verified", "unsaid"}, warned : {"false", "true"}] : ((a.answer = "listed") \/ (~(a.rows = "true"))) /\ ((a.rows = "true") \/ (~(a.more = "true"))) /\ ((a.rows = "true") \/ (~(a.chained = "true"))) /\ ((a.rows = "true") \/ (~(a.has_context = "true"))) /\ ((a.rows = "true") \/ (a.integrity = "unsaid")) /\ ((a.rows = "true") \/ (~(a.warned = "true")))}
 
 Answer_entries ==
     /\ st.r_entries = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_entries = "failed"])
-       \/ \E a \in Answers_entries : st' = Norm([st EXCEPT !.r_entries = "ok", !.c_entries_answer = a.answer, !.c_entries_rows = a.rows, !.c_entries_more = a.more, !.c_entries_chained = a.chained, !.c_entries_integrity = a.integrity, !.c_entries_warned = a.warned])
+       \/ \E a \in Answers_entries : st' = Norm([st EXCEPT !.r_entries = "ok", !.c_entries_answer = a.answer, !.c_entries_rows = a.rows, !.c_entries_more = a.more, !.c_entries_chained = a.chained, !.c_entries_has_context = a.has_context, !.c_entries_integrity = a.integrity, !.c_entries_warned = a.warned])
 
 Answers_next == {a \in [answer : {"listed", "refused", "declined", "limited", "not_here"}, more : {"false", "true"}] : ((a.answer = "listed") \/ (~(a.more = "true")))}
 
@@ -213,7 +214,7 @@ Inv_L3_drawn_only_when_answered ==
     /\ ((((st.r_entries = "ok") /\ (st.c_entries_answer = "listed")) /\ (st.c_entries_rows = "true")) => st.r_entries = "ok")
     /\ ((((st.r_entries = "ok") /\ (st.c_entries_answer = "listed")) /\ (st.c_entries_rows = "true")) => st.r_entries = "ok")
     /\ ((((st.r_entries = "ok") /\ (st.c_entries_answer = "listed")) /\ (st.c_entries_rows = "true")) => st.r_entries = "ok")
-    /\ (((((st.r_entries = "ok") /\ (st.c_entries_answer = "listed")) /\ (st.c_entries_rows = "true")) /\ (st.l_expanded = "true")) => st.r_entries = "ok")
+    /\ ((((((st.r_entries = "ok") /\ (st.c_entries_answer = "listed")) /\ (st.c_entries_rows = "true")) /\ (st.l_expanded = "true")) /\ (st.c_entries_has_context = "true")) => st.r_entries = "ok")
     /\ ((((((st.r_entries = "ok") /\ (st.c_entries_answer = "listed")) /\ (st.c_entries_rows = "true")) /\ (st.l_expanded = "true")) /\ (st.c_entries_chained = "true")) => st.r_entries = "ok")
     /\ ((((((st.r_entries = "ok") /\ (st.c_entries_answer = "listed")) /\ (st.c_entries_rows = "true")) /\ (st.l_expanded = "true")) /\ (st.c_entries_integrity # "unsaid")) => st.r_entries = "ok")
     /\ (((((((st.r_entries = "ok") /\ (st.c_entries_answer = "listed")) /\ (st.c_entries_rows = "true")) /\ (st.l_expanded = "true")) /\ (st.c_entries_integrity = "not_intact")) /\ (st.c_entries_warned = "true")) => st.r_entries = "ok")

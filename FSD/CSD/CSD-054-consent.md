@@ -709,14 +709,15 @@ fit: `notice.stop.text` for the owner's stop, `mobile.state_read_failed` for
 disabled stream button and `mobile.state_loading` for a disabled refresh.
 
 **Old tags.** Nothing is renamed with this card. Every tag the Kotlin draws is
-recorded under `was:` (`python3 packaging/check_csd5.py --tags CSD-054`) but two
-kinds. The stream buttons are one template, `btn_stream_${stream.id}`
-(`ConsentScreen.kt:539`), whose slot is a property the scan cannot fill, so
-`btn_stream_temporary`, `btn_stream_anonymous` and `btn_stream_partnered` cannot be
-the `was:` of `to_temporary`, `to_anonymous` and `partner` and the template is
-left unclaimed; the stream sheet's are the draft fence's (below). So the
-draft flow `testing/flows/drafts/csd-054-partnership-queue.yaml` drives the same
-tags as before; its `btn_partnership_accept_0`/`reject_0`/`defer_0` are absences
+the derived one or is recorded under `was:` (`python3 packaging/check_csd5.py
+--tags CSD-054`) but two kinds. The stream buttons are one template,
+`btn_stream_${stream.id}` (`ConsentScreen.kt:554`), whose slot is a property the
+scan cannot fill, so `btn_stream_temporary`, `btn_stream_anonymous` and
+`btn_stream_partnered` cannot be the `was:` of `to_temporary`, `to_anonymous` and
+`partner` and the template is left unclaimed; the stream sheet's are the draft
+fence's (below). So the draft flow
+`testing/flows/drafts/csd-054-partnership-queue.yaml` drives the same tags as
+before; its `btn_partnership_accept_0`/`reject_0`/`defer_0` are absences
 and stay absent. The stream sheet's tags (`sheet_stream`, `stream_fact_1..3`,
 `btn_stream_confirm`, `btn_stream_cancel`) are the draft fence's.
 
@@ -899,8 +900,11 @@ shown red against a planted `403 → empty` defect.
 `partnership_options_revocation`, `partnership_who_decides`,
 `partnership_unsigned`, `partnership_request_<i>` (tap opens the history),
 `partnership_request_age_<i>`, `partnership_request_decider_<i>`,
-`partnership_history_<i>`, `partnership_metrics`. No accept/decline/defer tag
-exists; the flow asserts their absence.
+`partnership_metrics`. An opened row's earlier answers are
+`partnership_history_<i>`; while they load, for the 403 and with none the row
+has `state_consent_history__loading.<task>`, `__refused.<task>` and
+`__empty.<task>` instead (`ConsentPartnershipSection.kt:248-259`). No
+accept/decline/defer tag exists; the flow asserts their absence.
 
 **Flow.** `testing/flows/drafts/csd-054-partnership-queue.yaml` (floor
 `unreleased`).
