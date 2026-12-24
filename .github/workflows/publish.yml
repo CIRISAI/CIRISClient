@@ -18,10 +18,16 @@ on:
         description: "Heap of the link's own JVM"
         default: "10g"
         type: string
+      links_from:
+        description: "A run whose two links are finished: put those together, link nothing"
+        default: ""
+        type: string
 permissions:
   contents: read
+  actions: read
 jobs:
   link:
+    if: inputs.links_from == ''
     name: link (${{ matrix.target }})
     runs-on: macos-15-intel
     timeout-minutes: 350
@@ -91,6 +97,7 @@ jobs:
   assemble:
     name: xcframework
     needs: link
+    if: ${{ !cancelled() && (needs.link.result == 'success' || inputs.links_from != '') }}
     runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
@@ -112,6 +119,8 @@ jobs:
           pattern: framework-*
           merge-multiple: true
           path: frameworks
+          run-id: ${{ inputs.links_from || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Put the two together as the release does, without linking again
         run: |
           set -euo pipefail
@@ -122,7 +131,15 @@ jobs:
           xcf="$(find client/shared/build/XCFrameworks/release -maxdepth 1 -name '*.xcframework' | head -1)"
           test -n "$xcf"
           for slice in ios-arm64 ios-arm64-simulator; do test -d "$xcf/$slice"; du -sh "$xcf/$slice"; done
-          for slice in ios-arm64 ios-arm64-simulator; do strings - "$xcf/$slice/shared.framework/shared" | grep -cF "$(cat VERSION)" ; done
+          # Kotlin/Native keeps a string literal as UTF-16, so `strings` finds no version in a framework that is right.
+          python3 - "$xcf" "$(cat VERSION)" <<'PY'
+          import pathlib, sys
+          x, version = pathlib.Path(sys.argv[1]), sys.argv[2]
+          for s in ("ios-arm64", "ios-arm64-simulator"):
+              n = (x / s / "shared.framework" / "shared").read_bytes().count(version.encode("utf-16-le"))
+              print(f"{s}: holds {version} {n} time(s)")
+              if not n: sys.exit(f"::error::{s} does not hold the version {version}")
+          PY
           find "$xcf" -maxdepth 4 | sort | head -60
           asset="$PWD/shared-$(python3 packaging/xcframework_key.py).xcframework.zip"
           ( cd "$(dirname "$xcf")" && zip -qr - "$(basename "$xcf")" ) > "$asset"
