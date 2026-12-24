@@ -511,7 +511,7 @@ instances:
   # every waiting proposal, with their count, drawn when there is at least one. The list is the two answers together.
   - {id: blocked_on_you, primitive: CardShell, present: approvals, was: card_pending_approvals}
   - {id: blocked_count, primitive: Metric, of: deferrals, present: approvals, shown: approvals, was: pill_approval_count}
-  - {id: approval, primitive: ItemRow, per: approval, present: approvals}
+  - {id: approval, primitive: ItemRow, per: approval, present: approvals, was: "item_approval_$shortId"}
   - {id: approval_budget, primitive: Chip, of: proposals, per: approval, present: "approvals and p_rows and (proposals.asks or proposals.issued)", was: "chip_budget_$shortId"}
   # What the last identity resolve came to (IdentityOutcomeNotice), with its receipts on an approval.
   - {id: outcome, primitive: FieldRow, present: "result != none", was: note_identity_outcome}
@@ -543,7 +543,7 @@ instances:
     was:
       loading: wa_loading
       empty: wa_deferrals_empty
-  - {id: deferral, primitive: ItemRow, of: deferrals, per: deferral, present: d_rows}
+  - {id: deferral, primitive: ItemRow, of: deferrals, per: deferral, present: d_rows, was: "item_deferral_$deferral"}
   - {id: priority, primitive: Chip, of: deferrals, per: deferral, present: d_rows}
   - {id: question, primitive: FieldRow, of: deferrals, per: deferral, present: d_rows}
   # The plain deferral dialog (ResolveDeferralDialog, WiseAuthorityScreen.kt:638-830).
