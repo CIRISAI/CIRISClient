@@ -184,9 +184,13 @@ data class CegChatMessage(
      * rides as [attachment].
      */
     val file: ChatInlineFile? = null,
-    /** 0.6: the row id (64 hex) this message answers. Read, not yet drawn. */
+    /** 0.6: the row id (64 hex) this message answers, as that row was named then ([answeredWords]). */
     @SerialName("reply_to")
     val replyTo: String? = null,
+    /** 0.6: the emoji, on a row that is a reaction. Read so that the row is known for what it is; it is not drawn ([isWordless]). */
+    val reaction: String? = null,
+    /** 0.6: the id this message had before its last edit. [attestationId] is the edit's own. */
+    val edits: String? = null,
 ) {
     val isLive: Boolean get() = status == STATUS_LIVE
 
@@ -272,6 +276,25 @@ data class CegChatMessage(
         const val STATUS_RECANTED = "recanted"
         const val COHORT_SCOPE_COMMUNITY = "community"
     }
+}
+
+/** The longest a quoted message is, in characters. */
+private const val QUOTE_LENGTH = 80
+
+/**
+ * What this message answers, in the words of that one, or its file's name. Null where it answers none, and where this
+ * transcript has no words for it: it is not there, it was taken back, it is held, or it did not open. The answer names
+ * the row as it was then: a message edited since goes by a new id, and says the one it had before in [CegChatMessage.edits].
+ */
+fun CegChatMessage.answeredWords(transcript: List<CegChatMessage>): String? {
+    val id = replyTo?.takeIf { it.isNotBlank() } ?: return null
+    val said = transcript.firstOrNull { it.attestationId == id } ?: transcript.firstOrNull { it.edits == id } ?: return null
+    if (!said.isLive || said.isSystemEntry || said.unopenedReason != null || isHeld(said.unopenedReason, said.moderation)) return null
+    val words = said.body.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: said.file?.name?.trim().orEmpty()
+    if (words.length <= QUOTE_LENGTH) return words.ifEmpty { null }
+    // Never through the middle of a character that takes two units.
+    val end = if (words[QUOTE_LENGTH - 2].isHighSurrogate()) QUOTE_LENGTH - 2 else QUOTE_LENGTH - 1
+    return words.take(end).trimEnd() + "…"
 }
 
 /** 0.6: the file a message carries inside itself. */
@@ -600,9 +623,10 @@ sealed interface PairRoster {
 
 fun pairRoster(memberKeyIds: List<String>, messages: List<CegChatMessage>, edition2: Boolean): PairRoster {
     val roster = memberKeyIds.distinct().size
-    // Not the viewer, not a system line, not a call: people who wrote here.
+    // Not the viewer, not a system line, not a call: people who wrote here. By the person where the node names them: one
+    // person has another key in each room, and their one chat can hold the messages of several (`chat:one-per-person`).
     val others = messages.filter { !it.isSystemEntry && !it.isCallRow && !it.mine }
-        .map { it.speakerKeyId }.filter { it.isNotBlank() }.distinct()
+        .map { it.nameKeyId }.filter { it.isNotBlank() }.distinct()
     return when {
         roster >= 3 -> PairRoster.Widened(roster, others)
         others.size >= 2 -> PairRoster.Widened(maxOf(roster, others.size + 1), others)
