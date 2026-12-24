@@ -5110,8 +5110,7 @@ private fun CIRISAppSession(
                     },
                     onProviderFilter = { provider ->
                         toolsViewModel.filterByProvider(provider)
-                    },
-                    onNavigateBack = { currentScreen = Screen.Interact }
+                    }
                 )
             }
 

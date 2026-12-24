@@ -12972,41 +12972,9 @@ class CIRISApiClient internal constructor(
             val jsonString = response.bodyAsText()
             client.close()
 
-            val json = Json.parseToJsonElement(jsonString).jsonObject
-            val dataArray = json["data"]?.jsonArray ?: emptyList()
-            val metadataObj = json["metadata"]?.jsonObject
-
-            val tools = dataArray.mapNotNull { toolElement ->
-                val tool = toolElement.jsonObject
-                ToolInfoData(
-                    name = tool["name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null,
-                    description = tool["description"]?.jsonPrimitive?.contentOrNull ?: "",
-                    provider = tool["provider"]?.jsonPrimitive?.contentOrNull ?: "unknown",
-                    category = tool["category"]?.jsonPrimitive?.contentOrNull ?: "general",
-                    cost = tool["cost"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull() ?: 0.0,
-                    whenToUse = tool["when_to_use"]?.jsonPrimitive?.contentOrNull,
-                    parameters = tool["parameters"]?.jsonObject?.let { params ->
-                        params.entries.associate { (k, v) -> k to v.toString() }
-                    }
-                )
-            }
-
-            val metadata = metadataObj?.let {
-                ToolsMetadataData(
-                    providers = it["providers"]?.jsonArray?.mapNotNull { p ->
-                        p.jsonPrimitive.contentOrNull
-                    } ?: emptyList(),
-                    providerCount = it["provider_count"]?.jsonPrimitive?.int ?: 0,
-                    totalTools = it["total_tools"]?.jsonPrimitive?.int ?: tools.size
-                )
-            }
-
-            logInfo(method, "Loaded ${tools.size} tools from ${metadata?.providerCount ?: 0} providers")
-
-            ToolsResult(
-                tools = tools,
-                metadata = metadata
-            )
+            val result = parseToolsBody(jsonString)
+            logInfo(method, "Loaded ${result.tools.size} tools from ${result.providerCount} providers")
+            result
         } catch (e: Exception) {
             logException(method, e)
             throw e
@@ -18855,26 +18823,24 @@ data class ToolInfoData(
     val description: String,
     val provider: String,
     val category: String,
-    val cost: Double,
+    /** The number as sent, without a unit: the wire names none. Null when there was none. */
+    val cost: Double?,
     val whenToUse: String?,
-    val parameters: Map<String, String>?
+    /** In the order sent; empty for a tool that takes none. */
+    val parameters: List<ToolParameterData>
 )
 
-/**
- * Tools metadata.
- */
-data class ToolsMetadataData(
-    val providers: List<String>,
-    val providerCount: Int,
-    val totalTools: Int
-)
+/** One parameter of a tool, by its name. */
+data class ToolParameterData(val name: String, val required: Boolean)
 
 /**
- * Result of fetching tools.
+ * Result of fetching tools. The two counts are the AI assistant's own; null when it sent none.
  */
 data class ToolsResult(
     val tools: List<ToolInfoData>,
-    val metadata: ToolsMetadataData?
+    val providers: List<String>,
+    val providerCount: Int?,
+    val totalTools: Int?
 )
 
 // ===== My Data API (DSAR Self-Service) Data Models =====
