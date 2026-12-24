@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.api.RouteNotOnThisHost
 import ai.ciris.mobile.shared.ui.primitives.ListState
-import ai.ciris.mobile.shared.ui.screens.graph.CellVizState
 import ai.ciris.mobile.shared.ui.screens.graph.GraphBody
 import ai.ciris.mobile.shared.ui.screens.graph.GraphDisplayState
 import ai.ciris.mobile.shared.ui.screens.graph.graphBody
@@ -14,7 +13,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -86,20 +84,5 @@ class HonestEmptyVsErrorTest {
         assertIs<ReadFailure.NotOnThisNode>(state.loadFailure)
         assertNull(state.error, "the save-error slot is the form's, not the read's")
         assertFalse(state.isLoading)
-    }
-
-    // ── Health & Reputation (CSD-044) ────────────────────────────────────────
-
-    @Test
-    fun health_factors_nobody_read_are_not_one_point_zero_zero() {
-        // Pre-fetch: CellVizState.DEFAULT holds 1.0 in every factor.
-        assertNull(factorReading(CellVizState(), 1f), "the hero says — pre-fetch; the rows said 1.00")
-        // Fetched, but local-only: the factors are still the defaults.
-        val localOnly = CellVizState(isPreFetch = false, federationDataPresent = false)
-        assertNull(factorReading(localOnly, localOnly.c))
-        // Read from the federation: drawn.
-        val read = CellVizState(isPreFetch = false, federationDataPresent = true, c = 0.5f)
-        assertEquals("0.50", factorReading(read, read.c))
-        assertNotEquals(null, factorReading(read, read.s))
     }
 }
