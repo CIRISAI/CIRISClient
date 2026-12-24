@@ -6209,7 +6209,9 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw ai.ciris.mobile.shared.models.OwnerResumeRefused("compose", response.status.value, raw.take(160))
+                throw ai.ciris.mobile.shared.models.OwnerResumeRefused(
+                    "compose", response.status.value, raw.take(160), NodeRefusal.fromBody(response.status.value, raw).reasonId,
+                )
             }
             raw
         } catch (e: ai.ciris.mobile.shared.models.OwnerResumeRefused) {
@@ -6228,7 +6230,10 @@ class CIRISApiClient internal constructor(
                 setBody(composed)
             }
             if (!response.status.isSuccess()) {
-                throw ai.ciris.mobile.shared.models.OwnerResumeRefused("resume", response.status.value, response.bodyAsText().take(160))
+                val raw = response.bodyAsText()
+                throw ai.ciris.mobile.shared.models.OwnerResumeRefused(
+                    "resume", response.status.value, raw.take(160), NodeRefusal.fromBody(response.status.value, raw).reasonId,
+                )
             }
             logInfo(method, "resume accepted")
         } catch (e: ai.ciris.mobile.shared.models.OwnerResumeRefused) {
