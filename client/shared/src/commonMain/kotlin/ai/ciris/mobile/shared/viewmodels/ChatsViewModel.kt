@@ -553,6 +553,38 @@ class ChatsViewModel(
         _confirming.value = contact
     }
 
+    /**
+     * "There is none" can be over while the sheet stands: the chat came from the person's other device 12 s later, and
+     * the sheet went on asking whether to start one (seen on real nodes). A chat that has come is where the press was
+     * going, so it opens in the sheet's place. An answer that may not start one closes the sheet and is the row's line.
+     * Run by the sheet, so that nobody is taken anywhere once it is off the screen.
+     */
+    suspend fun lookWhileAsking(contact: Contact, onChat: (Contact, String) -> Unit) {
+        val at = epoch
+        val pace = ai.ciris.mobile.shared.platform.PollPace()
+        var instead: ChatWithPerson? = null
+        while (instead == null) {
+            pace.pause(lookMs)
+            val found = api.find(contact.keyId)
+            if (at != epoch || _confirming.value != contact || _starting.value) return
+            val silent = found.state == ChatWithPerson.GETTING_CHATS && found.catchingUp?.reachable == false
+            when {
+                found.state in OPENS && found.communityId != null -> {
+                    closeNewChat()
+                    return onChat(contact, found.communityId)
+                }
+                found.state.mayStart || silent -> _otherDeviceSilent.value = silent
+                // Nobody could say: what the sheet was opened on stands.
+                found.state in OPENS || found.state == ChatWithPerson.NOT_KNOWN -> Unit
+                else -> instead = found.state
+            }
+        }
+        _confirming.value = null
+        _lookedAt.value = LookedAt(contact.keyId, instead)
+        looking?.cancel()
+        if (instead in WAITS) looking = viewModelScope.launch { lookUntilItIsOver(contact.keyId, at) }
+    }
+
     fun cancelStart() { _confirming.value = null }
 
     /**

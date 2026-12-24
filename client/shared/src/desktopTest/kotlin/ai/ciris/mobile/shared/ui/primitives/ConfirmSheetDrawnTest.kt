@@ -17,10 +17,12 @@ import ai.ciris.mobile.shared.models.federation.FederationPeerListResponse
 import ai.ciris.mobile.shared.models.federation.InboxInvite
 import ai.ciris.mobile.shared.models.federation.RemoveContactResponse
 import ai.ciris.mobile.shared.platform.DebugLogBuffer
+import ai.ciris.mobile.shared.platform.QrCameraAccess
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.screens.ChatsScreen
 import ai.ciris.mobile.shared.ui.screens.ContactRequestsSection
 import ai.ciris.mobile.shared.ui.screens.ContactsScreen
+import ai.ciris.mobile.shared.ui.screens.PeopleDestination
 import ai.ciris.mobile.shared.ui.screens.RevealConfirm
 import ai.ciris.mobile.shared.viewmodels.ChatsApi
 import ai.ciris.mobile.shared.viewmodels.ChatsViewModel
@@ -89,9 +91,9 @@ class ConfirmSheetDrawnTest {
     }
 
     /** A screen that stays up while its buttons are pressed. */
-    private fun walk(content: @Composable () -> Unit, steps: (press: (String) -> Unit) -> Unit) {
+    private fun walk(content: @Composable () -> Unit, width: Int = 1080, height: Int = 2400, steps: (press: (String) -> Unit) -> Unit) {
         drawn.clear()
-        ImageComposeScene(1080, 2400, Density(3f), content = content).use { scene ->
+        ImageComposeScene(width, height, Density(3f), content = content).use { scene ->
             var at = 0L
             fun frames() = repeat(10) { scene.render(at).close(); at += 100_000_000L }
             frames()
@@ -137,6 +139,23 @@ class ConfirmSheetDrawnTest {
         }
     }
 
+    /** On 320 x 640 with four groups "Add contact" changed nothing on screen: its card opened below the fold. */
+    @Test
+    fun addContactBringsItsCardIntoViewUnderFourGroups() {
+        val vm = ContactsViewModel(
+            CIRISApiClient(baseUrl = "http://node.invalid:4243"), { "http://node.invalid:4243" },
+            readContacts = { ContactListResponse(contacts = List(8) { Contact(keyId = "k-$it", aliasOverride = "Person $it") }, total = 8) },
+            readRooms = { List(4) { CommunityRoom(communityId = "g-$it", name = "Group $it", memberCount = 3) } },
+            readNotesRooms = { emptyList() },
+        ).also { made += it }
+        val people = PeopleDestination(camera = QrCameraAccess.Granted, onOpenGroup = {})
+        walk({ ContactsScreen(vm, onBack = {}, destination = people) }, width = 960, height = 1920) { press ->
+            assertTrue("input_contacts_add_key" !in drawn, "closed until it is pressed")
+            press("btn_contacts_add_open")
+            assertTrue("input_contacts_add_key" in drawn && "btn_contacts_add_submit" in drawn, "the card is not on screen: ${drawn.keys}")
+        }
+    }
+
     @Test
     fun removingAnUnfinishedChatAsksFirst() {
         val left = mutableListOf<String>()
@@ -161,6 +180,26 @@ class ConfirmSheetDrawnTest {
             press("btn_community_chats_leave_unfinished_confirm")
         }
         assertEquals(listOf("chat:room:v1:left"), left)
+    }
+
+    /** On real nodes both sentences stood there: the row for the notes kept the check for an empty list from working. */
+    @Test
+    fun whileTheChatsAreStillComingItNeverSaysThereAreNone() {
+        for (coming in listOf(ai.ciris.mobile.shared.api.CatchingUp(reachable = true), null)) {
+            val vm = ChatsViewModel(object : ChatsApi {
+                override val catchingUp = coming
+                override suspend fun rooms() = emptyList<CommunityRoom>()
+                override suspend fun notes() = NoteListing(room = "")
+                override suspend fun agentHistory() = Unit
+                override suspend fun contacts() = emptyList<Contact>()
+                override suspend fun find(keyId: String) = ai.ciris.mobile.shared.api.FoundChat(ai.ciris.mobile.shared.api.ChatWithPerson.NONE)
+                override suspend fun startChat(keyId: String) = throw UnsupportedOperationException()
+            }, hasAgent = { false }).also { made += it }
+            val founding = CommunitiesViewModel(CIRISApiClient(baseUrl = "http://node.invalid:4243"), "community") { "http://node.invalid:4243" }.also { made += it }
+            val on = draw { ChatsScreen(vm, founding, hasAgent = false, onOpenPairChat = { _, _ -> }, onOpenRoom = {}, onOpenNotes = {}, onOpenAgent = {}, onStarted = { _, _ -> }) }
+            assertEquals(coming != null, "txt_community_chats_catching_up" in on, "${on.keys}")
+            assertEquals(coming == null, "txt_community_chats_list_empty" in on, "coming=$coming: ${on.keys}")
+        }
     }
 
     @Test

@@ -229,7 +229,8 @@ A member the grant carries but leaves empty is likewise `NotSent`.
 **Add contact is reachable whatever the list holds.** The header carries a
 LABELLED action, `btn_contacts_add_open` ("Add contact", with the invite
 glyph), in browse mode on every list — empty, populated, or holding only
-pending rows. It toggles the add card. Over a list the node answered empty and
+pending rows. It toggles the add card, and opening it scrolls the list to the card: under
+a few groups it is below the fold of a small phone. Over a list the node answered empty and
 that is not searched, the card opens by itself as well, beside the empty state
 (the flows depend on the card); over a populated list the header action is what
 opens it. A read that failed, was refused or is still out opens nothing: nothing

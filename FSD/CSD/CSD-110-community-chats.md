@@ -257,7 +257,10 @@ what is typed there is entered on that conversation (CSD-091).
   signs: "You. This device signs the invitation as you." Its confirm, "Start
   chat", founds the two-person chat (`POST /v1/chat`),
   which is a `membership:{stage}` attest at stage proposal and a `group:roster`
-  attest, both `always` (CC's cell), so it is confirmed whatever was picked;
+  attest, both `always` (CC's cell), so it is confirmed whatever was picked.
+  While the sheet is open the same question is asked again every 10 s. A chat that has come
+  meanwhile (from the person's other device) opens in the sheet's place; an answer that may not
+  start one closes the sheet and is the line on the row;
 * the founding joins a request already out for that person (added a moment ago, or their
   chat opened elsewhere) and is never sent twice; closing the list ends nothing
   (`ContactOpens`, CSD-005 §2.1; CIRISClient#646). After no answer the list says "Your

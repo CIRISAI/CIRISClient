@@ -156,6 +156,10 @@ internal fun PeopleDestinationBody(
     LaunchedEffect(outcome) {
         if (keepAddCardInView(outcome.result, showAddCard)) listScroll.animateScrollToItem(addCardIndex(listState))
     }
+    // "Add contact" is in the header and its card is an item under the groups: on a small phone it opened below the fold.
+    LaunchedEffect(host.addExpanded) {
+        if (host.addExpanded && showAddCard) listScroll.animateScrollToItem(addCardIndex(listState))
+    }
     LazyColumn(
         state = listScroll,
         modifier = Modifier.fillMaxSize().then(if (populated) Modifier.testable(PeopleTags.LIST_POPULATED) else Modifier),

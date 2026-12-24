@@ -191,7 +191,7 @@ fun ChatScreen(
      */
     onLeft: (() -> Unit)? = null,
 ) {
-    chats?.let { StartChatSheet(it, onNot = viewModel::lookAgain) { _, _ -> viewModel.lookAgain() } }
+    chats?.let { StartChatSheet(it, onChat = { _, _ -> viewModel.lookAgain() }, onNot = viewModel::lookAgain) { _, _ -> viewModel.lookAgain() } }
     val community by viewModel.community.collectAsState()
     val viewerDuties by viewModel.viewerDuties.collectAsState()
     var filesOpen by remember { mutableStateOf(false) }
