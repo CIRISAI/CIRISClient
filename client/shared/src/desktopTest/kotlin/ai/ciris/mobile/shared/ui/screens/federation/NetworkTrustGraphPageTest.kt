@@ -2,8 +2,12 @@ package ai.ciris.mobile.shared.ui.screens.federation
 
 import ai.ciris.mobile.shared.Screen
 import ai.ciris.mobile.shared.ceg.shortKey
+import ai.ciris.mobile.shared.localization.LocalLocalization
+import ai.ciris.mobile.shared.localization.LocalizationManager
+import ai.ciris.mobile.shared.localization.LocalizationResourceLoader
 import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
+import ai.ciris.mobile.shared.platform.SecureStorage
 import ai.ciris.mobile.shared.ui.screens.federation.AskedDevice.Companion.ADA
 import ai.ciris.mobile.shared.ui.screens.federation.AskedDevice.Companion.BO
 import ai.ciris.mobile.shared.ui.screens.federation.AskedDevice.Companion.BROKEN
@@ -14,12 +18,20 @@ import ai.ciris.mobile.shared.ui.screens.federation.AskedDevice.Companion.NO_ROU
 import ai.ciris.mobile.shared.ui.screens.federation.AskedDevice.Companion.NO_SESSION
 import ai.ciris.mobile.shared.ui.screens.federation.AskedDevice.Companion.PEERS
 import ai.ciris.mobile.shared.viewmodels.Reading
+import ai.ciris.mobile.shared.viewmodels.SUPPORTED_LANGUAGES
 import ai.ciris.mobile.shared.viewmodels.federation.NetworkTrustGraphViewModel
 import ai.ciris.mobile.shared.viewmodels.federation.PeerWithReachability
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.Instant
@@ -189,6 +201,31 @@ class NetworkTrustGraphPageTest {
         }
     }
 
+    /** On a phone the four words were wider than their row in many languages, and the last one ran down the legend letter by letter. */
+    @Test
+    fun no_word_of_the_legend_is_broken_on_a_phone() {
+        val all = SUPPORTED_LANGUAGES.map { it.code }
+        val words = LocalizationManager(CoroutineScope(Dispatchers.Default), SecureStorage(), LocalizationResourceLoader())
+        runBlocking { words.initialize(); words.preloadLanguages(all) }
+
+        /** How far down the legend its first dot stands: at half the height of its row, so a word broken into lines takes it down. */
+        fun firstDot(languages: List<String>, width: Int, textSize: Float): Map<String, Int> {
+            var trusted = Color.Unspecified
+            return NetworkPage(width) {
+                trusted = MaterialTheme.colorScheme.primary
+                CompositionLocalProvider(LocalLocalization provides words, LocalDensity provides Density(1f, textSize)) {
+                    TrustGraphPage(Reading.Idle, Reading.Idle, selectedPeerId = null, onRefresh = {}, onPeerTap = {})
+                }
+            }.use { page -> languages.associateWith { words.setTemporaryLanguage(it); page.frames(); page.depth(LEGEND, trusted) } }
+        }
+        for ((textSize, languages) in listOf(1f to all, 1.6f to listOf("en", "de"))) {
+            val whole = firstDot(listOf("en"), width = 900, textSize).getValue("en")
+            // A second line takes the dot down by half a line, 8 px or more; a script with a font of its own, by a pixel or two.
+            val broken = firstDot(languages, width = 360, textSize).filterValues { it > whole + 4 }
+            assertEquals(emptyMap(), broken, "the first dot stands further down than in a wide window ($whole), at text size $textSize")
+        }
+    }
+
     /** Every key id starts with the same words, so its first six characters named every peer "urn:ie". */
     @Test
     fun two_peers_are_not_drawn_with_one_label() {
@@ -214,6 +251,7 @@ class NetworkTrustGraphPageTest {
         const val VERTEX = "btn_federation_trust_graph_open_peer."
         const val COUNT = "stat_federation_trust_graph_count"
         const val CENTRE = "txt_federation_trust_graph_centre"
+        const val LEGEND = "card_federation_trust_graph_legend"
 
         /** How far the ring around one of the network's own peers stands out from its vertex. */
         const val RING = 5.5f

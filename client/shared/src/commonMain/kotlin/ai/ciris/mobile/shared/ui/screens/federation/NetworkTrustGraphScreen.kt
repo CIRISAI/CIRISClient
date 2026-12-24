@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -521,6 +523,7 @@ internal fun labelFor(peer: PeerWithReachability): String {
     return keyBody(peer.peer.keyId).take(6)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TrustGraphLegend() {
     val primary = MaterialTheme.colorScheme.primary
@@ -545,10 +548,10 @@ private fun TrustGraphLegend() {
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            // Wraps: on a phone the four words don't fit one row in every language, nor with large text.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 LegendDot(primary, localizedString("network.trust_graph.legend.trusted"))
                 LegendDot(outline, localizedString("network.trust_graph.legend.unknown"))

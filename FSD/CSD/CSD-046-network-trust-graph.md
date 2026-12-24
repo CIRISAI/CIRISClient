@@ -103,8 +103,8 @@ does not depend on any answer.
 **A vertex opens the peer.** A tap on a vertex leaves this screen for the peer's
 detail (CSD-104). The view model also records the tapped peer
 (`selectPeer`, `NetworkTrustGraphViewModel.kt:105-107`) and the canvas would ring
-it, but the same tap navigates away (`NetworkTrustGraphScreen.kt:117-120`), and
-the view model is made anew with each visit (`remember`, `:104`), so the ring is
+it, but the same tap navigates away (`NetworkTrustGraphScreen.kt:119-122`), and
+the view model is made anew with each visit (`remember`, `:106`), so the ring is
 never seen. The model has no selection.
 
 ```yaml csd:inputs
@@ -190,7 +190,7 @@ instances:
 
 ```yaml csd:acts
 acts:
-  # Not a press: the screen asks when it is composed (LaunchedEffect(vm) { vm.load() }, NetworkTrustGraphScreen.kt:110).
+  # Not a press: the screen asks when it is composed (LaunchedEffect(vm) { vm.load() }, NetworkTrustGraphScreen.kt:112).
   - {id: entry, present: "peers = idle", effect: [{ask: peers}, {ask: identity}]}
   # The top bar's refresh: always drawn and always enabled. It asks both again and sends nothing.
   - {id: refresh, effect: [{ask: peers}, {ask: identity}], was: btn_trust_graph_refresh}
@@ -233,11 +233,11 @@ screen has today, so the draft flow drives the same tags it does now.
 
 | today (`NetworkTrustGraphScreen.kt`) | derived |
 |---|---|
-| `screen_federation_trust_graph` (`:181`) | `card_federation_trust_graph_page` |
-| `btn_trust_graph_refresh` (`:166`) | `btn_federation_trust_graph_refresh` |
-| `canvas_trust_graph` (`:407`) | `canvas_federation_trust_graph_tiers` |
-| `federation_trust_graph_error` (`ReadFailureBlock`, `:217-222`) | `state_federation_trust_graph_peers__error` |
-| `empty_trust_graph` (`:237`) | `state_federation_trust_graph_peers__empty` |
+| `screen_federation_trust_graph` (`:183`) | `card_federation_trust_graph_page` |
+| `btn_trust_graph_refresh` (`:168`) | `btn_federation_trust_graph_refresh` |
+| `canvas_trust_graph` (`:409`) | `canvas_federation_trust_graph_tiers` |
+| `federation_trust_graph_error` (`ReadFailureBlock`, `:219-224`) | `state_federation_trust_graph_peers__error` |
+| `empty_trust_graph` (`:239`) | `state_federation_trust_graph_peers__empty` |
 
 Not in the Kotlin today: the block's `__populated` body, whose vertices carry
 tags of their own. A vertex, `btn_federation_trust_graph_open_peer.<peer>`, is a
@@ -360,7 +360,8 @@ device that answers over a socket: a vertex per peer, the count line and the
 centre's name, with room for the names between the vertices; nothing of an
 earlier answer while a refresh is out and after it failed; the empty, error and
 refused states apart; the graph drawn where the identity read failed or named no
-key; and the way back from a peer.
+key; the legend's words, whole on a phone in every language and with larger
+text; and the way back from a peer.
 
 ## 6. Delta — card vs API vs CC
 

@@ -6,6 +6,8 @@ import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntRect
 import com.sun.net.httpserver.HttpServer
@@ -154,6 +156,13 @@ internal class NetworkPage(width: Int = 480, density: Float = 1f, content: @Comp
         val picture = scene.render(at).use { Bitmap.makeFromImage(it) }
         val ground = picture.getColor(area.left, area.top)
         return (area.top until area.bottom).all { y -> (area.left until area.right).all { x -> picture.getColor(x, y) == ground } }
+    }
+
+    /** How far under the upper edge of [tag] the first pixel in [colour] stands. */
+    fun depth(tag: String, colour: Color): Int = scene.render(at).use { Bitmap.makeFromImage(it) }.use { picture ->
+        val area = place(tag)
+        val first = (area.top until area.bottom).firstOrNull { y -> (area.left until area.right).any { x -> picture.getColor(x, y) == colour.toArgb() } }
+        (first ?: fail("nothing in $tag is drawn in $colour")) - area.top
     }
 
     fun canPress(tag: String): Boolean = has(tag) && TestAutomation.hasClickHandler(tag)
