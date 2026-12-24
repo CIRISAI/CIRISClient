@@ -1,10 +1,8 @@
 package ai.ciris.mobile.shared.viewmodels
 
-import ai.ciris.mobile.shared.api.AgentRateGovernor
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.net.InetSocketAddress
 import java.util.Collections
@@ -63,8 +61,6 @@ internal class StubbedDevice : AutoCloseable {
     override fun close() {
         threads.shutdownNow()
         server.stop(0)
-        // One 429 and the app holds back what it asks of any server on this computer, in later tests too.
-        runBlocking { AgentRateGovernor.resetForTests() }
     }
 
     companion object {

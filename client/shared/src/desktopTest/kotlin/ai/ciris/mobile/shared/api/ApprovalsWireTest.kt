@@ -51,12 +51,7 @@ class ApprovalsWireTest {
     /** Whether a reason has a sentence is asked of the bundle, as in the app. */
     @BeforeTest fun words() = LocalizationHelper.setManager(FirstRunKit.english)
 
-    @AfterTest fun stop() {
-        server.stop(0)
-        LocalizationHelper.setManager(savedWords)
-        // One 429 and the app holds back what it asks of any server on this computer, in later tests too.
-        runBlocking { AgentRateGovernor.resetForTests() }
-    }
+    @AfterTest fun stop() { server.stop(0); LocalizationHelper.setManager(savedWords) }
 
     private fun answers(status: Int, body: String) { this.status = status; this.body = body; hangUp = false }
 

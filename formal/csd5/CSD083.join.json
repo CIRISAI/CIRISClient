@@ -7,7 +7,7 @@
  "card": "CSD-083",
  "surface": "setup",
  "registry_draft": 7,
- "distinct_states": 2575464,
+ "distinct_states": 2598000,
  "context": [
   "mode"
  ],
@@ -651,6 +651,18 @@
    "present": "mode = node and step = private and private_open and trace_asked",
    "tags": {
     "root": "opt_setup_private_traces.no"
+   }
+  },
+  {
+   "id": "private_scored",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "scored"
+   },
+   "per": null,
+   "present": "mode = node and step = private and private_open and trace_asked and traces = yes",
+   "tags": {
+    "root": "opt_setup_private_scored.no"
    }
   },
   {

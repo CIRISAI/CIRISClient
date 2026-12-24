@@ -133,7 +133,7 @@ actual class EnvFileUpdater(home: File? = null) {
         listOf(File(cwd, ".env"), File(cwd, "ciris/.env"), envFile).filter { it.exists() }.forEach { file ->
             // `delete()` says no by its result. A file that is still there means that setup doesn't open.
             if (!file.delete()) error("not deleted: ${file.absolutePath}")
-            println("[EnvFileUpdater.desktop] Deleted: ${file.absolutePath}")
+            println("[EnvFileUpdater.desktop] Deleted: ${folderForLog(file.absolutePath)}")
         }
         true
     }
@@ -162,14 +162,14 @@ actual class EnvFileUpdater(home: File? = null) {
         val dataDir = File(cirisHome, "data")
         if (dataDir.exists()) {
             val deleted = dataDir.deleteRecursively()
-            println("[EnvFileUpdater.desktop] Data directory ${if (deleted) "deleted" else "NOT deleted"}: ${dataDir.absolutePath}")
+            println("[EnvFileUpdater.desktop] Data directory ${if (deleted) "deleted" else "NOT deleted"}: ${folderForLog(dataDir.absolutePath)}")
         }
 
         // Also try the older path where key might be stored
         val oldKeyFile = File(cirisHome, "agent_signing.ed25519.enc")
         if (oldKeyFile.exists()) {
             val deleted = oldKeyFile.delete()
-            println("[EnvFileUpdater.desktop] Old key file ${if (deleted) "deleted" else "NOT deleted"}: ${oldKeyFile.absolutePath}")
+            println("[EnvFileUpdater.desktop] Old key file ${if (deleted) "deleted" else "NOT deleted"}: ${folderForLog(oldKeyFile.absolutePath)}")
         }
 
         // Desktop doesn't use hardware keystore, so no keystore deletion needed
@@ -197,7 +197,7 @@ actual class EnvFileUpdater(home: File? = null) {
                 val repoData = File(dir, "data")
                 if (repoData != dataDirs[0]) {
                     dataDirs.add(repoData)
-                    println("[EnvFileUpdater.desktop] Dev mode: found repo root at ${dir.absolutePath}")
+                    println("[EnvFileUpdater.desktop] Dev mode: found repo root at ${folderForLog(dir.absolutePath)}")
                 }
                 break
             }
@@ -212,7 +212,7 @@ actual class EnvFileUpdater(home: File? = null) {
                 val legacyDb = File(repoRoot, dbName)
                 if (legacyDb.exists()) {
                     val deleted = legacyDb.delete()
-                    println("[EnvFileUpdater.desktop] Legacy DB ${if (deleted) "deleted" else "NOT deleted"}: ${legacyDb.absolutePath}")
+                    println("[EnvFileUpdater.desktop] Legacy DB ${if (deleted) "deleted" else "NOT deleted"}: ${folderForLog(legacyDb.absolutePath)}")
                 }
                 for (suffix in listOf("-wal", "-shm")) {
                     val walFile = File(repoRoot, "$dbName$suffix")
@@ -233,7 +233,6 @@ actual class EnvFileUpdater(home: File? = null) {
                     val shouldPreserve = preservePatterns.any { file.name.startsWith(it) }
                     if (shouldPreserve) {
                         preservedCount++
-                        println("[EnvFileUpdater.desktop] Preserved: ${file.name}")
                     } else if (file.isDirectory) {
                         file.deleteRecursively()
                         deletedCount++
@@ -242,9 +241,9 @@ actual class EnvFileUpdater(home: File? = null) {
                         deletedCount++
                     }
                 }
-                println("[EnvFileUpdater.desktop] Data directory cleaned: ${dataDir.absolutePath} (deleted=$deletedCount, preserved=$preservedCount)")
+                println("[EnvFileUpdater.desktop] Data directory cleaned: ${folderForLog(dataDir.absolutePath)} (deleted=$deletedCount, preserved=$preservedCount)")
             } else {
-                println("[EnvFileUpdater.desktop] Data directory does not exist: ${dataDir.absolutePath}")
+                println("[EnvFileUpdater.desktop] Data directory does not exist: ${folderForLog(dataDir.absolutePath)}")
             }
         }
 

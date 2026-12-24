@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.ModerationProposalResult
 import ai.ciris.mobile.shared.api.RouteNotOnThisHost
 import ai.ciris.mobile.shared.models.safety.AgeBand
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -108,7 +109,7 @@ class ModerationViewModel(
         _state.value = ModerationSubmitState(isSubmitting = true)
         viewModelScope.launch {
             if (selfIsRecordedMinor()) {
-                PlatformLogger.i(TAG, "propose moderation not sent")
+                PlatformLogger.i(TAG, "propose moderation refused: this person's age band is minor")
                 _state.value = ModerationSubmitState(refusedAsMinor = true)
                 return@launch
             }
@@ -125,10 +126,10 @@ class ModerationViewModel(
                 _state.value = ModerationSubmitState(result = result)
                 onComplete()
             } catch (e: RouteNotOnThisHost) {
-                PlatformLogger.w(TAG, "moderation proposal: ${e.message}")
+                PlatformLogger.w(TAG, "moderation proposal: ${errorForLog(e)}")
                 _state.value = ModerationSubmitState(notOnThisNode = true)
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "moderation proposal failed: ${e.message}")
+                PlatformLogger.e(TAG, "moderation proposal failed: ${errorForLog(e)}")
                 _state.value = ModerationSubmitState(
                     error = e.message ?: "Could not submit. Please try again.",
                 )
@@ -144,7 +145,7 @@ class ModerationViewModel(
     private suspend fun selfIsRecordedMinor(): Boolean {
         val self = runCatching { apiClient.getSelfKeyRecord().keyId }.getOrNull() ?: return false
         val assurance = runCatching { apiClient.getAgeAssurance(self).assurance }
-            .onFailure { PlatformLogger.w(TAG, "age assurance unread for $self: ${it.message}") }
+            .onFailure { PlatformLogger.w(TAG, "age assurance unread for $self: ${errorForLog(it)}") }
             .getOrNull()
         return assurance?.band == AgeBand.MINOR
     }

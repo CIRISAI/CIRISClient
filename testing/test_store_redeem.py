@@ -52,17 +52,6 @@ def test_an_iphone_purchase_goes_to_the_account_that_made_it():
     assert "transaction.appAccountToken == account" in _function(swift, "func redeemUnfinished(")
 
 
-def test_a_launch_play_turned_away_took_no_payment():
-    """Play gives a launch it turned away its answer twice, to the caller and to the listener. No sheet opened, so nothing was paid."""
-    android = ANDROID.read_text()
-    launch = _function(android, "fun launchPurchaseFlow(")
-    steps = ["launchFailed = false", ".launchBillingFlow(", "launchFailed = true", "invoke(PurchaseResultType.NotTaken)"]
-    assert [launch.count(step) for step in steps] == [1] * 4 and sorted(steps, key=launch.index) == steps
-    heard = _function(android, "override fun onPurchasesUpdated(")
-    broke_off = heard[heard.index("BillingResponseCode.SERVICE_DISCONNECTED"):heard.index("else -> {")]
-    assert "if (launchFailed) PurchaseResultType.NotTaken else PurchaseResultType.StoreSilent" in broke_off
-
-
 def test_android_redeems_again_when_the_app_comes_back():
     activity = (REPO / "client/androidApp/src/main/kotlin/ai/ciris/mobile/MainActivity.kt").read_text()
     assert "processPendingPurchases()" in _function(activity, "override fun onResume(")

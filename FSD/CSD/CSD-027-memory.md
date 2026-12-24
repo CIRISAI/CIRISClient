@@ -173,11 +173,9 @@ reads:
       - "timeline.answer = listed or not timeline.rows"
       - "timeline.rows or not timeline.generated"
       - "timeline.rows or not timeline.cut"
-  # POST /v1/memory/query {query, scope, type, limit: 51} (CIRISApiClient.queryMemory), asked by Search for one memory
-  # more than the 50 that are drawn: no answer says that it was cut, and that one tells it. With no
+  # POST /v1/memory/query {query, scope, type, limit: 50} (CIRISApiClient.queryMemory), asked by Search. With no
   # AI assistant folded the node answers it itself, behind the same gate (src/memory_api.rs, write_without_brain ->
-  # query_memory: a case-insensitive part of `attributes.content`, over the newest 500 memories of each scope, one
-  # scope after the other until the limit is reached).
+  # query_memory: a case-insensitive part of `attributes.content`, over the newest 500 memories of each scope).
   # With one folded the node forwards it (src/proxy.rs, reverse_proxy_writes) and the AI assistant answers
   # (routes/memory.py:369, any signed-in session; an OBSERVER is shown only the memories it created or took part in).
   # routes.tsv lists only the GET of /v1/memory/{node_id}: the node's POST to that path, with `query` as the id, is
@@ -197,14 +195,11 @@ reads:
       answer: {type: enum, values: [listed, refused, declined, not_kept, unreadable], keyed_on: kind}
       # At least one memory matches.
       rows: {type: bool, facet: data}
-      # More memories match than are drawn: the one more that was asked for came.
-      cut: {type: bool, facet: data}
       # A matching memory is marked as made by the AI assistant, as for `timeline`.
       generated: {type: bool, facet: data}
     where:
       - "results.answer = listed or not results.rows"
       - "results.rows or not results.generated"
-      - "results.rows or not results.cut"
   # GET /v1/memory/{node_id} (CIRISApiClient.getMemoryNode; src/memory_api.rs, get_node, and get_node_rest for an
   # id with a slash in it), asked when a memory is opened: the memory in the first scope that holds it.
   #   found: 200 {data: node}.
@@ -294,8 +289,6 @@ instances:
       empty:            "found_listed and not results.rows"
       populated:        "found_listed and results.rows"
     was: {populated: memory_list}
-  # The list is not everything that matches: the number drawn, and that there are more.
-  - {id: found_cut, primitive: FieldRow, of: results, present: "found_rows and results.cut"}
   - {id: found_memory, primitive: ItemRow, of: results, per: memory, present: found_rows, was: "memory_row_${node.id}"}
   - {id: found_type, primitive: Chip, of: results, per: memory, present: found_rows, was: "chip_memory_found_type.${node.id}"}
   - {id: found_scope, primitive: Chip, of: results, per: memory, present: found_rows, was: "chip_memory_found_scope.${node.id}"}
@@ -361,12 +354,6 @@ source today, not observed on a node.
   issue: 'CIRISClient#741'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt
   open_until: 'chip_memory_(recent|found|opened)_origin'
-- id: search-leaves-out-older-unsaid
-  card: '"No memories match this search." is said only when none on the device does, and a list without found_cut holds every match (found, found_cut)'
-  code: 'a device without an AI assistant looks through the newest 500 memories of each scope (CIRISServer src/memory_api.rs, query_memory), an AI assistant through 5,000 (CIRISAgent memory_query_helpers.py, _paginate_nodes); neither answer says that older ones were left out, so a match among them is missing and the page cannot tell'
-  issue: 'CIRISClient#708'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt
-  open_until: 'txt_memory_found_not_searched'
 ```
 
 ## 3. Contracts (who)
@@ -478,5 +465,6 @@ not there are two states (§2.1).
 **Still open**
 - `consent_stream` / `expires_at` (TEMPORARY vs PARTNERED) are dropped.
   Client-side.
+- A search asks for 50 memories, and the answer does not say when there are more.
 
 **Stage:** building → building.
