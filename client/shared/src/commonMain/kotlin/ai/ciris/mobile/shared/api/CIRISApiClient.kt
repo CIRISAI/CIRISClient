@@ -10992,12 +10992,13 @@ class CIRISApiClient internal constructor(
 
             // Detect if using CIRIS proxy - BOTH conditions must be true:
             // 1. CIRIS services must be enabled (not disabled)
-            // 2. URL must be a CIRIS proxy URL
+            // 2. URL must be CIRIS's, told as the AI assistant itself tells it (billing_helpers.py CIRIS_PROXY_DOMAINS). Not
+            //    any URL with "proxy" in it: a person's own proxy was taken for CIRIS's, and the chat held what they
+            //    wrote for credits they don't need (CSD-010 section 3).
             val llmBaseUrl = data.llmBaseUrl ?: ""
             val urlIsCirisProxy = data.llmProvider == "ciris_proxy" ||
-                    llmBaseUrl.contains("ciris", ignoreCase = true) ||
-                    llmBaseUrl.contains("llm.ciris", ignoreCase = true) ||
-                    llmBaseUrl.contains("proxy", ignoreCase = true)
+                    llmBaseUrl.contains("ciris.ai", ignoreCase = true) ||
+                    llmBaseUrl.contains("ciris-services", ignoreCase = true)
             val isCirisProxy = cirisServicesEnabled != false && urlIsCirisProxy
 
             logDebug(method, "LLM Config: provider=${data.llmProvider}, model=${data.llmModel}, " +

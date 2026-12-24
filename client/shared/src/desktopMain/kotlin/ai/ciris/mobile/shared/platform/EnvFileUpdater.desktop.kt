@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.platform
 
+import ai.ciris.mobile.shared.config.CIRISConfig
 import java.io.File
 
 /**
@@ -101,6 +102,9 @@ actual class EnvFileUpdater(home: File? = null) {
         // Model (OPENAI_MODEL is used for all providers in CIRIS)
         val model = envVars["OPENAI_MODEL"]
 
+        // CIRIS's own address, told as on a phone: not any address with "proxy" or "ciris" in it (CSD-010 section 3).
+        val isCirisProxy = baseUrl != null && CIRISConfig.isCirisProxyUrl(baseUrl)
+
         // Determine provider: mock > explicit > detected from key > detected from URL
         val provider = when {
             isMockLlm -> "mockllm"
@@ -109,12 +113,9 @@ actual class EnvFileUpdater(home: File? = null) {
             baseUrl?.contains("anthropic") == true -> "anthropic"
             baseUrl?.contains("openai") == true -> "openai"
             baseUrl?.contains("localhost") == true -> "local"
-            baseUrl?.contains("ciris") == true -> "ciris"
+            isCirisProxy -> "ciris"
             else -> "openai" // default
         }
-
-        val isCirisProxy = baseUrl?.contains("ciris") == true ||
-            baseUrl?.contains("proxy") == true
 
         return EnvLlmConfig(
             provider = provider,
