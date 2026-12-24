@@ -4651,7 +4651,7 @@
     "telemetry_confirm_save": "Ajiye {name}?",
     "telemetry_confirm_enable": "Kunna {name}?",
     "telemetry_turn_on": "Kunna",
-    "telemetry_delete_stops": "Ba za a ƙara aika komai zuwa {endpoint} ba.",
+    "telemetry_delete_stops": "Ba za a ƙara aika komai zuwa wannan wurin aika ba. Sauran wuraren aika suna nan yadda suke.",
     "telemetry_delete_credential": "Ana share bayanan shiga da aka ajiye su ma. Don sake ƙara wannan wurin aika, sai an sake shigar da su.",
     "telemetry_credential_kept": "Ana ci gaba da amfani da bayanan shiga da aka ajiye.",
     "telemetry_credential_removed": "Ana cire bayanan shiga da aka ajiye.",
@@ -6733,8 +6733,8 @@
       "factor_s_about": "Yadda mataimakin AI yake cin gwaje-gwajen ɗabi'a mai kyau a kai a kai.",
       "maturity": "Balagar σ tana bin yadda halayen mataimakin AI suke da kwanciyar hankali a tsawon lokaci. Gwargwadon yadda mataimakin AI yake ƙara yin aiki, gwargwadon yadda makin daidaitonsa mai ɗorewa yake ƙara tabbata.",
       "source": "Inda wannan makin ya fito",
-      "populated": "Wannan shi ne makin da sabis na ba da maki na CIRIS ya ba mataimakan AI da aka gina daga samfuri ɗaya da wannan mataimakin AI.",
-      "unknown": "Sabis na ba da maki na CIRIS bai amsa ba. Mataimakin AI ya aiko da makin kansa kawai.",
+      "populated": "Wannan shi ne makin da sabis na ba da maki na CIRIS ya ba mataimakan AI da aka gina daga samfurin {template}.",
+      "unknown": "Babu maki daga sabis na ba da maki na CIRIS. Mataimakin AI ya aiko da makin kansa kawai.",
       "spec": "Karanta cikakken bayanin tsari"
     }
   },

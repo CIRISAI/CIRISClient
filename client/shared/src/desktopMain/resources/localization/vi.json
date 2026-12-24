@@ -3948,7 +3948,7 @@
     "telemetry_confirm_save": "Lưu {name}?",
     "telemetry_confirm_enable": "Bật {name}?",
     "telemetry_turn_on": "Bật",
-    "telemetry_delete_stops": "Không còn gì được gửi đến {endpoint}.",
+    "telemetry_delete_stops": "Không còn gì được gửi đến đích đến này. Các đích đến khác vẫn giữ nguyên.",
     "telemetry_delete_credential": "Thông tin đăng nhập đã lưu cũng bị xóa. Để thêm lại đích đến này, phải nhập lại thông tin đó.",
     "telemetry_credential_kept": "Thông tin đăng nhập đã lưu vẫn được dùng.",
     "telemetry_credential_removed": "Thông tin đăng nhập đã lưu bị gỡ bỏ.",
@@ -6733,8 +6733,8 @@
       "factor_s_about": "Trợ lý AI vượt qua các kiểm tra về hành vi đạo đức đều đặn đến đâu.",
       "maturity": "Độ chín σ cho biết hành vi của trợ lý AI ổn định đến đâu theo thời gian. Trợ lý AI làm càng nhiều, điểm nhất quán bền vững càng chắc chắn.",
       "source": "Điểm số này đến từ đâu",
-      "populated": "Đây là điểm mà dịch vụ chấm điểm CIRIS dành cho các trợ lý AI được tạo từ cùng một mẫu với trợ lý AI này.",
-      "unknown": "Dịch vụ chấm điểm CIRIS không trả lời. Trợ lý AI chỉ gửi điểm riêng của mình.",
+      "populated": "Đây là điểm mà dịch vụ chấm điểm CIRIS dành cho các trợ lý AI được tạo từ mẫu {template}.",
+      "unknown": "Không có điểm nào từ dịch vụ chấm điểm CIRIS. Trợ lý AI chỉ gửi điểm riêng của mình.",
       "spec": "Đọc toàn bộ bản đặc tả"
     }
   },

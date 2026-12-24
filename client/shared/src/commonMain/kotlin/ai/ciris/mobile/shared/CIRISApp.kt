@@ -4974,6 +4974,7 @@ private fun CIRISAppSession(
                 ai.ciris.mobile.shared.ui.screens.HealthReputationScreen(
                     reading = capacityForCard,
                     noAssistant = clientMode?.isNode == true,
+                    onRetry = interactViewModel::askCapacityUnlessHeld,
                     onIssueClick = { url -> uriHandler.openUri(url) },
                 )
             }

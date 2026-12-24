@@ -4701,7 +4701,7 @@
     "telemetry_confirm_save": "Enregistrer {name} ?",
     "telemetry_confirm_enable": "Activer {name} ?",
     "telemetry_turn_on": "Activer",
-    "telemetry_delete_stops": "Plus rien n'est envoyé à {endpoint}.",
+    "telemetry_delete_stops": "Plus rien n'est envoyé à cette destination. Les autres destinations restent telles quelles.",
     "telemetry_delete_credential": "Les identifiants enregistrés sont également supprimés. Pour ajouter à nouveau cette destination, il faut les saisir de nouveau.",
     "telemetry_credential_kept": "Les identifiants enregistrés restent utilisés.",
     "telemetry_credential_removed": "Les identifiants enregistrés sont supprimés.",
@@ -6733,8 +6733,8 @@
       "factor_s_about": "Avec quelle constance l'assistant IA réussit les contrôles de comportement éthique.",
       "maturity": "La maturité σ suit la stabilité du comportement de l'assistant IA dans le temps. Plus l'assistant IA agit, plus son score de cohérence durable devient certain.",
       "source": "D'où vient ce score",
-      "populated": "Voici le score que le service de notation CIRIS donne aux assistants IA créés à partir du même modèle que cet assistant IA.",
-      "unknown": "Le service de notation CIRIS n'a pas répondu. L'assistant IA n'a envoyé que son propre score.",
+      "populated": "Voici le score que le service de notation CIRIS donne aux assistants IA créés à partir du modèle {template}.",
+      "unknown": "Il n'y a aucun score du service de notation CIRIS. L'assistant IA n'a envoyé que son propre score.",
       "spec": "Lire la spécification complète"
     }
   },

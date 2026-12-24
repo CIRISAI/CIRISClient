@@ -3678,7 +3678,7 @@
     "telemetry_confirm_save": "保存 {name}？",
     "telemetry_confirm_enable": "开启 {name}？",
     "telemetry_turn_on": "开启",
-    "telemetry_delete_stops": "不再向 {endpoint} 发送任何内容。",
+    "telemetry_delete_stops": "不再向此目标发送任何内容。其他目标保持不变。",
     "telemetry_delete_credential": "已保存的凭据也会被删除。要再次添加此目标，必须重新输入凭据。",
     "telemetry_credential_kept": "继续使用已保存的凭据。",
     "telemetry_credential_removed": "已保存的凭据将被移除。",
@@ -6733,8 +6733,8 @@
       "factor_s_about": "AI 助手通过道德行为检查的稳定程度。",
       "maturity": "σ 成熟度反映 AI 助手的行为随时间推移有多稳定。AI 助手做得越多，其持续一致性分数就越确定。",
       "source": "此分数的来源",
-      "populated": "这是 CIRIS 评分服务给予与此 AI 助手使用同一模板构建的 AI 助手的分数。",
-      "unknown": "CIRIS 评分服务没有答复。AI 助手只发送了自身的分数。",
+      "populated": "这是 CIRIS 评分服务给予由模板 {template} 构建的 AI 助手的分数。",
+      "unknown": "没有来自 CIRIS 评分服务的分数。AI 助手只发送了自身的分数。",
       "spec": "阅读完整规范"
     }
   },

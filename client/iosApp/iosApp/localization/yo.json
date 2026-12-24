@@ -4592,7 +4592,7 @@
     "telemetry_confirm_save": "Pa {name} mọ́?",
     "telemetry_confirm_enable": "Tan {name}?",
     "telemetry_turn_on": "Tan án",
-    "telemetry_delete_stops": "A kò ní fi ohunkóhun ránṣẹ́ sí {endpoint} mọ́.",
+    "telemetry_delete_stops": "A kò ní fi ohunkóhun ránṣẹ́ sí ibi ìránṣẹ́ yìí mọ́. Àwọn ibi ìránṣẹ́ yòókù yóò wà bí wọ́n ṣe wà.",
     "telemetry_delete_credential": "A ó pa ìdánimọ̀ tí a ti pamọ́ rẹ́ pẹ̀lú. Láti fi ibi ìránṣẹ́ yìí kún padà, a gbọ́dọ̀ tún ìdánimọ̀ náà tẹ̀.",
     "telemetry_credential_kept": "A ó máa lo ìdánimọ̀ tí a ti pamọ́ náà lọ.",
     "telemetry_credential_removed": "A ó yọ ìdánimọ̀ tí a ti pamọ́ kúrò.",
@@ -6733,8 +6733,8 @@
       "factor_s_about": "Bí olùrànlọ́wọ́ AI ṣe ń yege nínú àwọn àyẹ̀wò ìhùwàsí rere déédéé tó.",
       "maturity": "Ìdàgbàsókè σ ń tọpa bí ìhùwàsí olùrànlọ́wọ́ AI ṣe dúró ṣinṣin tó bí àkókò ti ń lọ. Bí olùrànlọ́wọ́ AI bá ṣe ń ṣe púpọ̀ sí i, bẹ́ẹ̀ ni ìwọ̀n ìṣọ̀kan rẹ̀ tó ń bá a lọ ṣe ń dáni lójú sí i.",
       "source": "Ibi tí ìwọ̀n yìí ti wá",
-      "populated": "Èyí ni ìwọ̀n tí iṣẹ́ ìdíwọ̀n CIRIS fún àwọn olùrànlọ́wọ́ AI tí a kọ́ láti inú àwòṣe kan náà pẹ̀lú olùrànlọ́wọ́ AI yìí.",
-      "unknown": "Iṣẹ́ ìdíwọ̀n CIRIS kò dáhùn. Olùrànlọ́wọ́ AI fi ìwọ̀n tirẹ̀ nìkan ránṣẹ́.",
+      "populated": "Èyí ni ìwọ̀n tí iṣẹ́ ìdíwọ̀n CIRIS fún àwọn olùrànlọ́wọ́ AI tí a kọ́ láti inú àwòṣe {template}.",
+      "unknown": "Kò sí ìwọ̀n láti ọ̀dọ̀ iṣẹ́ ìdíwọ̀n CIRIS. Olùrànlọ́wọ́ AI fi ìwọ̀n tirẹ̀ nìkan ránṣẹ́.",
       "spec": "Ka àlàyé kíkún"
     }
   },

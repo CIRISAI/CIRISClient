@@ -410,7 +410,8 @@
    "outcome": "ok",
    "confirm_before": false,
    "view_tags": [
-    "btn_health_reputation_poll"
+    "btn_health_reputation_poll",
+    "btn_health_reputation_retry"
    ]
   },
   {
@@ -421,7 +422,8 @@
    "outcome": "failed",
    "confirm_before": false,
    "view_tags": [
-    "btn_health_reputation_poll"
+    "btn_health_reputation_poll",
+    "btn_health_reputation_retry"
    ]
   },
   {

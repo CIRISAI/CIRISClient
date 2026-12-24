@@ -3952,7 +3952,7 @@
     "telemetry_confirm_save": "Save {name}?",
     "telemetry_confirm_enable": "Turn on {name}?",
     "telemetry_turn_on": "Turn on",
-    "telemetry_delete_stops": "Nothing more is sent to {endpoint}.",
+    "telemetry_delete_stops": "Nothing more is sent to this destination. Other destinations stay as they are.",
     "telemetry_delete_credential": "The saved credential is deleted too. To add this destination again, it has to be typed in again.",
     "telemetry_credential_kept": "The saved credential stays in use.",
     "telemetry_credential_removed": "The saved credential is removed.",
@@ -6894,8 +6894,8 @@
       "factor_s_about": "How steadily the AI assistant passes its checks for ethical behavior.",
       "maturity": "σ-maturity follows how stable the AI assistant's behavior is over time. The more the AI assistant does, the more certain its sustained coherence score becomes.",
       "source": "Where this score comes from",
-      "populated": "This is the CIRIS scoring service's reading for AI assistants built from the same template as this one.",
-      "unknown": "The CIRIS scoring service didn't answer. The AI assistant sent only its own score.",
+      "populated": "This is the CIRIS scoring service's reading for AI assistants built from the template {template}.",
+      "unknown": "There is no reading from the CIRIS scoring service. The AI assistant sent only its own score.",
       "spec": "Read the full specification"
     }
   },

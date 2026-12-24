@@ -4012,7 +4012,7 @@
     "telemetry_confirm_save": "Salvar {name}?",
     "telemetry_confirm_enable": "Ativar {name}?",
     "telemetry_turn_on": "Ativar",
-    "telemetry_delete_stops": "Nada mais é enviado para {endpoint}.",
+    "telemetry_delete_stops": "Nada mais é enviado para este destino. Os outros destinos continuam como estão.",
     "telemetry_delete_credential": "As credenciais salvas também são excluídas. Para adicionar este destino de novo, é preciso digitá-las novamente.",
     "telemetry_credential_kept": "As credenciais salvas continuam em uso.",
     "telemetry_credential_removed": "As credenciais salvas são removidas.",
@@ -6733,8 +6733,8 @@
       "factor_s_about": "Com que constância o assistente de IA passa nas verificações de comportamento ético.",
       "maturity": "A maturidade σ acompanha quão estável é o comportamento do assistente de IA ao longo do tempo. Quanto mais o assistente de IA faz, mais certa fica a sua pontuação de coerência sustentada.",
       "source": "De onde vem esta pontuação",
-      "populated": "Esta é a pontuação do serviço de pontuação da CIRIS para assistentes de IA criados a partir do mesmo modelo que este assistente de IA.",
-      "unknown": "O serviço de pontuação da CIRIS não respondeu. O assistente de IA enviou apenas a sua própria pontuação.",
+      "populated": "Esta é a pontuação do serviço de pontuação da CIRIS para assistentes de IA criados a partir do modelo {template}.",
+      "unknown": "Não há nenhuma pontuação do serviço de pontuação da CIRIS. O assistente de IA enviou apenas a sua própria pontuação.",
       "spec": "Ler a especificação completa"
     }
   },
