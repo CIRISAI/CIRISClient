@@ -16,11 +16,15 @@ const val GLYPH_STROKE = 1.75f
 
 enum class GlyphName(val id: String) {
     AGENT("agent"),
+    ANSWER("answer"),
     ARROW_FORWARD("arrow_forward"),
     AUDIO_FILE("audio-file"),
     AUDIT("audit"),
     BLURRED("blurred"),
     BOOK("book"),
+    CAMERA("camera"),
+    CAMERA_OFF("camera-off"),
+    CHAT("chat"),
     CHECK("check"),
     CIRCLE("circle"),
     CIRCLE_FAMILY("circle-family"),
@@ -39,9 +43,12 @@ enum class GlyphName(val id: String) {
     FILE("file"),
     FILE_GONE("file-gone"),
     FILTER("filter"),
+    FOCUS("focus"),
     GENERATED("generated"),
     GLOBE("globe"),
     GRAPH("graph"),
+    GRID("grid"),
+    HANG_UP("hang-up"),
     HOLD("hold"),
     HOLDERS("holders"),
     HOME("home"),
@@ -53,11 +60,16 @@ enum class GlyphName(val id: String) {
     LOCK("lock"),
     MAP_PIN("map-pin"),
     MEMORY("memory"),
+    MIC("mic"),
+    MIC_OFF("mic-off"),
+    MORE("more"),
     NEW_GROUP("new-group"),
     NEWS("news"),
     NOTE("note"),
+    PEOPLE("people"),
     PERSON("person"),
     PHOTO("photo"),
+    PIN("pin"),
     PULL_IN("pull-in"),
     QUESTION("question"),
     RECANT("recant"),
@@ -71,6 +83,7 @@ enum class GlyphName(val id: String) {
     SEND("send"),
     SETTINGS("settings"),
     SHARE_OUT("share-out"),
+    SHARE_SCREEN("share-screen"),
     SORT("sort"),
     SPEAK_UP("speak-up"),
     STOP("stop"),
@@ -98,6 +111,9 @@ val GLYPH_SEGMENTS: Map<GlyphName, List<GlyphSeg>> = mapOf(
         GlyphSeg("M7.25 10 L14.75 10", fill = false, stroke = true, dash = null),
         GlyphSeg("M11 8 L11 13", fill = false, stroke = true, dash = null),
         GlyphSeg("M9 13 L13 13", fill = false, stroke = true, dash = null),
+    ),
+    GlyphName.ANSWER to listOf(
+        GlyphSeg("M5 3 L8.25 3 L9.75 7.25 L7.75 8.75 C8.75 11 11 13.25 13.25 14.25 L14.75 12.25 L19 13.75 L19 17 C19 18.25 18 19 17 19 C10 18.5 3.5 12 3 5 C3 4 3.75 3 5 3 Z", fill = false, stroke = true, dash = null),
     ),
     GlyphName.ARROW_FORWARD to listOf(
         GlyphSeg("M5 11 L17 11", fill = false, stroke = true, dash = null),
@@ -127,6 +143,18 @@ val GLYPH_SEGMENTS: Map<GlyphName, List<GlyphSeg>> = mapOf(
         GlyphSeg("M11 6 L11 18.5", fill = false, stroke = true, dash = null),
         GlyphSeg("M11 6 C11 6 9 4 5.5 4 L2.75 4 L2.75 16.5 L5.5 16.5 C9 16.5 11 18.5 11 18.5", fill = false, stroke = true, dash = null),
         GlyphSeg("M11 6 C11 6 13 4 16.5 4 L19.25 4 L19.25 16.5 L16.5 16.5 C13 16.5 11 18.5 11 18.5", fill = false, stroke = true, dash = null),
+    ),
+    GlyphName.CAMERA to listOf(
+        GlyphSeg("M2.5 6 L14 6 L14 16 L2.5 16 Z", fill = false, stroke = true, dash = null),
+        GlyphSeg("M14 9.75 L19.5 6.75 L19.5 15.25 L14 12.25", fill = false, stroke = true, dash = null),
+    ),
+    GlyphName.CAMERA_OFF to listOf(
+        GlyphSeg("M2.5 6 L14 6 L14 16 L2.5 16 Z", fill = false, stroke = true, dash = null),
+        GlyphSeg("M14 9.75 L19.5 6.75 L19.5 15.25 L14 12.25", fill = false, stroke = true, dash = null),
+        GlyphSeg("M3.5 3.5 L18.5 18.5", fill = false, stroke = true, dash = null),
+    ),
+    GlyphName.CHAT to listOf(
+        GlyphSeg("M3 4 L19 4 L19 14.5 L10.5 14.5 L6.5 18.5 L6.5 14.5 L3 14.5 Z", fill = false, stroke = true, dash = null),
     ),
     GlyphName.CHECK to listOf(
         GlyphSeg("M5 11 L9.5 15.5 L17 7.5", fill = false, stroke = true, dash = null),
@@ -228,6 +256,11 @@ val GLYPH_SEGMENTS: Map<GlyphName, List<GlyphSeg>> = mapOf(
     GlyphName.FILTER to listOf(
         GlyphSeg("M3.5 4 L18.5 4 L13 11 L13 18 L9 16.5 L9 11 Z", fill = false, stroke = true, dash = null),
     ),
+    GlyphName.FOCUS to listOf(
+        GlyphSeg("M3 4 L14 4 L14 18 L3 18 Z", fill = false, stroke = true, dash = null),
+        GlyphSeg("M16.5 4 L19.5 4 L19.5 7.5 L16.5 7.5 Z", fill = false, stroke = true, dash = null),
+        GlyphSeg("M16.5 9.75 L19.5 9.75 L19.5 13 L16.5 13 Z", fill = false, stroke = true, dash = null),
+    ),
     GlyphName.GENERATED to listOf(
         GlyphSeg("M 6 6 L 16 6 L 16 16 L 6 16 Z", fill = false, stroke = true, dash = null),
         GlyphSeg("M9 2.75 L9 6", fill = false, stroke = true, dash = null),
@@ -253,6 +286,15 @@ val GLYPH_SEGMENTS: Map<GlyphName, List<GlyphSeg>> = mapOf(
         GlyphSeg("M7.75 5.5 L14.25 5.5", fill = false, stroke = true, dash = null),
         GlyphSeg("M6.75 7.5 L9.75 14.5", fill = false, stroke = true, dash = null),
         GlyphSeg("M15.25 7.5 L12.25 14.5", fill = false, stroke = true, dash = null),
+    ),
+    GlyphName.GRID to listOf(
+        GlyphSeg("M3.5 4 L9.75 4 L9.75 9.5 L3.5 9.5 Z", fill = false, stroke = true, dash = null),
+        GlyphSeg("M12.25 4 L18.5 4 L18.5 9.5 L12.25 9.5 Z", fill = false, stroke = true, dash = null),
+        GlyphSeg("M3.5 12.5 L9.75 12.5 L9.75 18 L3.5 18 Z", fill = false, stroke = true, dash = null),
+        GlyphSeg("M12.25 12.5 L18.5 12.5 L18.5 18 L12.25 18 Z", fill = false, stroke = true, dash = null),
+    ),
+    GlyphName.HANG_UP to listOf(
+        GlyphSeg("M2.75 13.25 C2.75 8.6 7 7.25 11 7.25 C15 7.25 19.25 8.6 19.25 13.25 L19.25 14.75 L14.5 13.75 L14.5 10.9 C12.2 10.2 9.8 10.2 7.5 10.9 L7.5 13.75 L2.75 14.75 Z", fill = false, stroke = true, dash = null),
     ),
     GlyphName.HOLD to listOf(
         GlyphSeg("M 3.5 3.5 L 18.5 3.5 L 18.5 18.5 L 3.5 18.5 Z", fill = false, stroke = true, dash = null),
@@ -318,6 +360,24 @@ val GLYPH_SEGMENTS: Map<GlyphName, List<GlyphSeg>> = mapOf(
         GlyphSeg("M10 16 L10 18", fill = false, stroke = true, dash = null),
         GlyphSeg("M13.5 16 L13.5 18", fill = false, stroke = true, dash = null),
     ),
+    GlyphName.MIC to listOf(
+        GlyphSeg("M8.5 5 C8.5 3.6 9.6 2.75 11 2.75 C12.4 2.75 13.5 3.6 13.5 5 L13.5 10 C13.5 11.4 12.4 12.25 11 12.25 C9.6 12.25 8.5 11.4 8.5 10 Z", fill = false, stroke = true, dash = null),
+        GlyphSeg("M5 9.5 C5 13.5 7.5 15.5 11 15.5 C14.5 15.5 17 13.5 17 9.5", fill = false, stroke = true, dash = null),
+        GlyphSeg("M11 15.5 L11 19.25", fill = false, stroke = true, dash = null),
+        GlyphSeg("M8 19.25 L14 19.25", fill = false, stroke = true, dash = null),
+    ),
+    GlyphName.MIC_OFF to listOf(
+        GlyphSeg("M8.5 5 C8.5 3.6 9.6 2.75 11 2.75 C12.4 2.75 13.5 3.6 13.5 5 L13.5 10 C13.5 11.4 12.4 12.25 11 12.25 C9.6 12.25 8.5 11.4 8.5 10 Z", fill = false, stroke = true, dash = null),
+        GlyphSeg("M5 9.5 C5 13.5 7.5 15.5 11 15.5 C14.5 15.5 17 13.5 17 9.5", fill = false, stroke = true, dash = null),
+        GlyphSeg("M11 15.5 L11 19.25", fill = false, stroke = true, dash = null),
+        GlyphSeg("M8 19.25 L14 19.25", fill = false, stroke = true, dash = null),
+        GlyphSeg("M3.5 3.5 L18.5 18.5", fill = false, stroke = true, dash = null),
+    ),
+    GlyphName.MORE to listOf(
+        GlyphSeg("M4.5 9.5 L7.5 9.5 L7.5 12.5 L4.5 12.5 Z", fill = true, stroke = false, dash = null),
+        GlyphSeg("M9.5 9.5 L12.5 9.5 L12.5 12.5 L9.5 12.5 Z", fill = true, stroke = false, dash = null),
+        GlyphSeg("M14.5 9.5 L17.5 9.5 L17.5 12.5 L14.5 12.5 Z", fill = true, stroke = false, dash = null),
+    ),
     GlyphName.NEW_GROUP to listOf(
         GlyphSeg("M 5 7.5 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0", fill = false, stroke = true, dash = null),
         GlyphSeg("M2.5 17.5 C2.5 14 5 12 8 12 C9.2 12 10.3 12.3 11.2 12.9", fill = false, stroke = true, dash = null),
@@ -335,6 +395,12 @@ val GLYPH_SEGMENTS: Map<GlyphName, List<GlyphSeg>> = mapOf(
         GlyphSeg("M2.75 10.5 L10.5 2.75 L19.25 2.75 L19.25 11.5 L11.5 19.25 Z", fill = false, stroke = true, dash = null),
         GlyphSeg("M 13.75 6.75 a 1.5 1.5 0 1 0 3 0 a 1.5 1.5 0 1 0 -3 0", fill = true, stroke = false, dash = null),
     ),
+    GlyphName.PEOPLE to listOf(
+        GlyphSeg("M11 8 C11 9.9 9.7 11 8 11 C6.3 11 5 9.9 5 8 C5 6.1 6.3 5 8 5 C9.7 5 11 6.1 11 8 Z", fill = false, stroke = true, dash = null),
+        GlyphSeg("M2.5 18 C2.5 15 4.7 13.5 8 13.5 C11.3 13.5 13.5 15 13.5 18", fill = false, stroke = true, dash = null),
+        GlyphSeg("M13.75 5.25 C15.4 5.4 16.5 6.4 16.5 8 C16.5 9.6 15.4 10.6 13.75 10.75", fill = false, stroke = true, dash = null),
+        GlyphSeg("M16 13.75 C18.3 14.3 19.5 15.8 19.5 18", fill = false, stroke = true, dash = null),
+    ),
     GlyphName.PERSON to listOf(
         GlyphSeg("M 7.75 7.5 a 3.25 3.25 0 1 0 6.5 0 a 3.25 3.25 0 1 0 -6.5 0", fill = false, stroke = true, dash = null),
         GlyphSeg("M4 18.5 C4 14.75 7 12.5 11 12.5 C15 12.5 18 14.75 18 18.5", fill = false, stroke = true, dash = null),
@@ -343,6 +409,11 @@ val GLYPH_SEGMENTS: Map<GlyphName, List<GlyphSeg>> = mapOf(
         GlyphSeg("M 3 4.5 L 19 4.5 L 19 17.5 L 3 17.5 Z", fill = false, stroke = true, dash = null),
         GlyphSeg("M 6.25 9 a 1.5 1.5 0 1 0 3 0 a 1.5 1.5 0 1 0 -3 0", fill = false, stroke = true, dash = null),
         GlyphSeg("M3 14.5 L8 10.5 L12 14 L15 11.5 L19 15", fill = false, stroke = true, dash = null),
+    ),
+    GlyphName.PIN to listOf(
+        GlyphSeg("M7.5 3 L14.5 3", fill = false, stroke = true, dash = null),
+        GlyphSeg("M8.75 3 L8.75 9 L6 12.5 L16 12.5 L13.25 9 L13.25 3", fill = false, stroke = true, dash = null),
+        GlyphSeg("M11 12.5 L11 19", fill = false, stroke = true, dash = null),
     ),
     GlyphName.PULL_IN to listOf(
         GlyphSeg("M19 5.5 L19 16.5", fill = false, stroke = true, dash = floatArrayOf(2.5f, 2.5f)),
@@ -421,6 +492,12 @@ val GLYPH_SEGMENTS: Map<GlyphName, List<GlyphSeg>> = mapOf(
         GlyphSeg("M6 11 L17 11", fill = false, stroke = true, dash = null),
         GlyphSeg("M13 7 L17 11 L13 15", fill = false, stroke = true, dash = null),
         GlyphSeg("M19 5.5 L19 16.5", fill = false, stroke = true, dash = floatArrayOf(2.5f, 2.5f)),
+    ),
+    GlyphName.SHARE_SCREEN to listOf(
+        GlyphSeg("M2.5 4 L19.5 4 L19.5 15 L2.5 15 Z", fill = false, stroke = true, dash = null),
+        GlyphSeg("M7.5 18.5 L14.5 18.5", fill = false, stroke = true, dash = null),
+        GlyphSeg("M11 12.25 L11 7", fill = false, stroke = true, dash = null),
+        GlyphSeg("M8.5 9.25 L11 6.75 L13.5 9.25", fill = false, stroke = true, dash = null),
     ),
     GlyphName.SORT to listOf(
         GlyphSeg("M6 4 L6 18", fill = false, stroke = true, dash = null),

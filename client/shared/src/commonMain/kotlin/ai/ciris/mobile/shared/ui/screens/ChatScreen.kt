@@ -407,7 +407,7 @@ fun ChatScreen(
                 },
                 actions = {
                     val callRoom = community?.communityId.orEmpty()
-                    if (onCall != null && community != null) {
+                    if (onCall != null && community != null && chatCallOffered(isRoom, rosterRead)) {
                         TextButton(
                             onClick = { onCall(callRoom) },
                             modifier = Modifier.testableClickable("btn_chat_call") { onCall(callRoom) },
@@ -1686,3 +1686,14 @@ internal fun inlineFileSize(bytes: Long): String = when {
  */
 internal fun chatLeaveOffered(canLeave: Boolean, roomResolved: Boolean, roomGone: String?): Boolean =
     canLeave && roomResolved && roomGone == null
+
+/**
+ * Whether Call is drawn on the chat of a room on a node with calls (CSD-134 section 3): a public room has none, and the
+ * room's own row says which it is. A room of more than two has its Call once that row is read; where it could not be
+ * read, or the node has no such row, Call is there and the call's page says what the node answers.
+ */
+internal fun chatCallOffered(isRoom: Boolean, roster: RoomRosterRead): Boolean = when (roster) {
+    is RoomRosterRead.Known -> roster.room.isPrivate != false
+    RoomRosterRead.Loading -> !isRoom
+    RoomRosterRead.NotAsked, RoomRosterRead.Failed -> true
+}
