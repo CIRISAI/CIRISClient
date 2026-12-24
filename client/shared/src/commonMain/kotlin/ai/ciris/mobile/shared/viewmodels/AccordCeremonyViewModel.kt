@@ -143,7 +143,7 @@ class AccordCeremonyViewModel(
     val notice: StateFlow<String?> = _notice.asStateFlow()
 
     /** The inserted YubiKey's readiness (detected / FIPS / 9C key+cert / PIN tries),
-     *  driving the "YUBI DETECTED — FIPS COMPLIANT — 9C PROVISIONED — READY" banner. */
+     *  driving the banner that says whether one can be used here and what it lacks. */
     private val _yubiKeyStatus = MutableStateFlow<YubiKeyProbe>(YubiKeyProbe.Loading)
     val yubiKeyStatus: StateFlow<YubiKeyProbe> = _yubiKeyStatus.asStateFlow()
 

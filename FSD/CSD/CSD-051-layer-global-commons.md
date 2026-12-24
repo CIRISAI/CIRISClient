@@ -161,9 +161,9 @@ reads:
   #             asks its own node on loopback, so it is the operator.
   #   withheld: signer_key_id is a string and no count member is sent: the caller is not the operator
   #             (LOCAL_NODE_URL names another host and the session is not its owner's). The hub draws no count, so
-  #             this answer draws the same as `named`.
-  #   unnamed:  signer_key_id is null: the node's key cannot be read and no mesh runs (:130-139). The hub draws it as
-  #             a read that failed (gap key-answers-drawn-as-failed).
+  #             this answer draws the same as `named`; the client's decode refuses it (gap key-answers-drawn-as-failed).
+  #   unnamed:  signer_key_id is null: the node's key cannot be read and no mesh runs (:130-139). The client's decode
+  #             refuses it too (same gap).
   # `failed`: no answer, a body that does not decode, and any non-2xx; the client throws on each and ReadFailure.of
   # sorts it. The route is served on every v0.7.5 node, so a 404 is a read that failed.
   identity:
@@ -176,19 +176,20 @@ reads:
   # assistant (CIRISServer v0.7.5, src/compose.rs:1612-1626). Asked only with an AI assistant (see above).
   #   held:         200 {data: {aggregate, node_code_key_id, node_code_pubkey_ed25519_base64}} (:233-239).
   #   initializing: 503 {error: FEDERATION_IDENTITY_UNAVAILABLE, detail} when persist's aggregate cannot be had
-  #                 (:211-227). The client reads it, by its id, as null (getFederationIdentityAggregate).
+  #                 (:211-227). The client reads it as null (getFederationIdentityAggregate), and so reads every 503.
   #   refused:      the owner's stop, 423 {detail: {kind: stopped_by_owner, message, since}}, to a caller with a
   #                 valid session (middleware/held_allowlist.py:52-81). `kind` is the id.
   #   declined:     401 {detail: "Missing authorization header" | "Invalid authorization format" | "Invalid session
   #                 token"} (dependencies/auth.py:173, :180, :338): a sentence and no id.
   #   limited:      the rate limiter's 429 {detail, error: rate_limit_exceeded, retry_after}
   #                 (middleware/rate_limiter.py:300-316).
-  #   The client throws on all three and the hub does not read that (gap federation-id-drawn-initializing);
+  #   The client throws on all three and loadFederationIdentity swallows it (gap federation-id-drawn-initializing);
   #   the card draws no Federation ID card for any of them.
   # `failed`: no answer; the node's 502 when its AI assistant does not answer (src/proxy.rs:283); a 404 (the assistant
   # does not serve the path, or a node with no assistant has no fallback, src/compose.rs:1619-1627); the assistant's
   # own 503 when it could not judge the session, {detail: "Identity verification unavailable" | ...}, not a refusal
-  # (dependencies/auth.py:363, :381, :440), which the client throws on too; a body that does not decode.
+  # (dependencies/auth.py:363, :381, :440), which the client reads as the aggregate's 503 (gap
+  # federation-id-drawn-initializing); a body that does not decode.
   aggregate:
     via: {verb: GET, path: /v1/system/peers/federation-identity}
     of: []
@@ -308,11 +309,11 @@ in the same commit.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkScreen.kt
   open_while: 'val rendered: String = address\?\.takeIf \{ it\.isNotBlank\(\) \} \?: "—"'
 - id: key-answers-drawn-as-failed
-  card: 'an answer whose signer_key_id is null (the node cannot read its key and no mesh runs, CIRISServer src/federation_surface.rs:130-139) is the block''s unknown state'
-  code: 'NetworkViewModel hands the hub that answer as a read that came to nothing (identityFailure), so the hub draws "Couldn''t read this" under the dash'
+  card: 'an answer whose signer_key_id is null (the node cannot read its key and no mesh runs, CIRISServer src/federation_surface.rs:130-139) is the block''s unknown state, and an answer with no peer counts (a caller that is not the node''s operator, :150-157) draws the key like any other, since the hub draws no count'
+  code: 'FederationIdentity requires a non-null signer_key_id and both peer counts, so either answer fails to decode and the hub draws "Couldn''t read this" under the dash (the same defect CSD-031 records for Transport)'
   issue: 'CIRISClient#717'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NetworkViewModel.kt
-  open_while: 'if \(identity\.answer == null\) ReadFailure\.Failed\(null\) else null'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/FederationIdentity.kt
+  open_while: '(?s)val signerKeyId: String,.*val peerCountTotal: Int,'
 - id: copy-without-key
   card: 'Copy is drawn only beside a key the node named'
   code: 'the copy button is drawn in every state and copies what the row shows, so before an answer, while one is out and after a failure it puts the not-read dash on the clipboard'
@@ -321,13 +322,13 @@ in the same commit.
   open_while: 'AddressRow\(address = rendered, clipboard = clipboardManager\)'
 - id: federation-id-drawn-initializing
   card: 'with an AI assistant the Federation ID card is drawn only beside the aggregate read''s answer: the keys, or "Identity initializing…" for the assistant''s 503; a refusal (the owner''s stop, a 401, a 429) or a failure draws no card'
-  code: 'the card is drawn whenever an AI assistant is attached, and a null aggregate is "Identity initializing…": before the ask, while it is out, on the assistant''s 503, and on every refusal and failure (its "could not judge this session", CIRISAgent dependencies/auth.py:363, :381, :440, among them), which NetworkViewModel keeps in aggregateRead for Network operations (CSD-036) and the hub does not read'
+  code: 'the card is drawn whenever an AI assistant is attached, and a null aggregate is "Identity initializing…": before the ask, while it is out, on a 503 (any 503, so also the assistant''s "could not judge this session", CIRISAgent dependencies/auth.py:363, :381, :440, which is a failure and not the identity initializing), and on every refusal and failure, which loadFederationIdentity swallows (runCatching) and which also leave the previous aggregate standing'
   issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkScreen.kt
   open_while: '^\s*if \(hasAgent\) FederationIdCard\(federationId = federationId\)$'
 - id: answer-outlives-visit
   card: 'each time the hub opens it has asked nothing yet: no key and no aggregate is drawn as this visit''s until this visit''s reads answer'
-  code: 'the view model is the app''s (CIRISApp.kt, `viewModel { NetworkViewModel(apiClient) }`) and shared with NetworkOpsScreen (CSD-036), so the hub opening again, or after Network ops read the key, draws the last key, the last failure block and the last aggregate as its first frame; they go when the hub asks (loadFederationIdentity)'
+  code: 'the view model is the app''s (CIRISApp.kt, `viewModel { NetworkViewModel(apiClient) }`) and shared with NetworkOpsScreen (CSD-036), so the hub opening again, or after Network ops read the key, draws the last key, the last failure block and the last aggregate as the answer until this visit''s reads land'
   issue: 'CIRISClient#701'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'val networkViewModel: NetworkViewModel = viewModel \{\s*NetworkViewModel\(apiClient\)'

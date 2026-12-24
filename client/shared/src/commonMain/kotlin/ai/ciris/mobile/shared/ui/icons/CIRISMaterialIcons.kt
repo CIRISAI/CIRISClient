@@ -1244,7 +1244,7 @@ val CIRISMaterialIcons.Filled.ContentCopy: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(16f, 1f)
                 horizontalLineTo(4f)
                 curveToRelative(-1.1f, 0f, -2f, 0.9f, -2f, 2f)

@@ -1,21 +1,12 @@
 {
- "state": "p08",
+ "state": "p14m3",
  "tests": [
-  "Transport*Test",
-  "NetworkOps*Test",
-  "NetworkIdentityPageTest",
-  "NetworkPeersPageTest",
-  "NodesPageTest",
-  "NodesListBody*",
-  "NodeGraphLinksTest",
-  "RuntimeGroupReviewTest",
-  "HonestEmptyVsErrorTest",
-  "NetworkScreensHonestyTest",
-  "NodeReprobe*",
-  "ClaimNode*",
-  "WipeForgetsNodeTest",
-  "ClaimRefusalWireTest",
-  "OwnedNodeClaimTest",
-  "*Storage*"
+  "*VerifyAgentDrawnTest*",
+  "*SafetyPagesDrawnTest*",
+  "*TrustRootTest*",
+  "*TrustRootScreenTest*",
+  "*AccordReadDrawTest*",
+  "*AccordPageDrawnTest*",
+  "*DestinationsShellTest*"
  ]
 }

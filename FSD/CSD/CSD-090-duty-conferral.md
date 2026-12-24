@@ -263,8 +263,8 @@ fields:
     bind: {platform: yubikey}
     use: display-only
     type: string
-    example: "YUBI DETECTED — FIPS COMPLIANT — 9C PROVISIONED — READY TO PROCEED"
-    renders: "the token-readiness banner, placed FIRST because the ceremony cannot start without it and learning that from a failed signature wastes two people's time. Tagged as a block since 2026-09-27; its copy is still the shared banner's hardcoded English (AccordCeremonyScreen.kt:553-620, CSD-068's file), so a non-English reader still cannot read it"
+    example: "YubiKey found, ready to use"
+    renders: "the token-readiness banner, placed FIRST because the ceremony cannot start without it and learning that from a failed signature wastes two people's time. Tagged as a block since 2026-09-27; its words are the shared banner's (AccordCeremonyScreen.kt, CSD-068), from the locale bundle"
     tag: duty_yubikey_banner
   - ceg: x_private:scrub_count
     use: display-only

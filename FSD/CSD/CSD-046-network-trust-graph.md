@@ -149,8 +149,9 @@ reads:
   # (src/federation_surface.rs:102-115), always 200 {data: {signer_key_id, crate_version, server_version,
   # capabilities, keys_in_use}} (get_identity and identity, :117-158), and the peer counts only to the operator
   # (:150-157). `signer_key_id` is null when the node's key is unreadable and no mesh runs (:130-139). The client's
-  # model takes each of these answers (models/federation/FederationIdentity.kt). Nothing of them is drawn yet (gap
-  # `centre-not-labelled`), so the read carries nothing beyond `ok`.
+  # model requires a string signer and both counts (models/federation/FederationIdentity.kt:17-25), so a null signer
+  # or a caller who is not the operator does not decode: `failed`. The answer that decodes always carries a signer,
+  # so the read carries nothing beyond `ok`.
   identity:
     via: {verb: GET, path: /v1/federation/identity}
     of: []

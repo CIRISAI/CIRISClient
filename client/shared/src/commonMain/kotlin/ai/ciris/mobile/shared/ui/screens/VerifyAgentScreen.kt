@@ -7,6 +7,7 @@ import ai.ciris.mobile.shared.models.capability.CapabilityState
 import ai.ciris.mobile.shared.models.capability.LookupResult
 import ai.ciris.mobile.shared.models.capability.NodeCapabilities
 import ai.ciris.mobile.shared.platform.testable
+import ai.ciris.mobile.shared.ui.primitives.OffReason
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import ai.ciris.mobile.shared.platform.testableClickable
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -51,9 +54,9 @@ import ai.ciris.mobile.shared.platform.testableVerticalScroll
  *               Not "unavailable", because a newer node will serve it and the
  *               operator should know an upgrade is the fix.
  *   ABSENT      the node declared its capabilities and this was not among them.
- *               Say THAT — it is a different sentence with a different remedy,
- *               and conflating it with the above is what the three-state model
- *               exists to prevent.
+ *               Say THAT — it is a different sentence, and conflating it with
+ *               the above is what the three-state model exists to prevent. It
+ *               names no other device: no released server serves the lookup.
  *   PRESENT     render the lookup.
  *   UNKNOWN     a status this client cannot read. Show the raw string rather
  *               than guessing; on a revocation check a guess is a lie.
@@ -88,24 +91,26 @@ fun VerifyAgentCapabilityNotice(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(4.dp))
+            // The two remedies are different, so the two sentences are.
+            val said = localizedString(
+                when (state) {
+                    CapabilityState.UNDECLARED -> "mobile.verify_undeclared_body"
+                    // COULD NOT ASK. Distinct copy, because the remedy is
+                    // "try again" and not an upgrade: telling someone their
+                    // node is old because a request timed out is a false
+                    // diagnosis.
+                    CapabilityState.UNREACHABLE -> "mobile.verify_unreachable_body"
+                    // The NODE said it does not know — its answer, not our
+                    // failure to ask. Remedy is retry, not upgrade.
+                    CapabilityState.UNDETERMINED -> "mobile.verify_undetermined_body"
+                    else -> "mobile.verify_absent_cannot"
+                }
+            )
             Text(
-                // The two remedies are different, so the two sentences are.
-                text = localizedString(
-                    when (state) {
-                        CapabilityState.UNDECLARED -> "mobile.verify_undeclared_body"
-                        // COULD NOT ASK. Distinct copy, because the remedy is
-                        // neither "upgrade" nor "use another node" — it is "try
-                        // again", and telling someone their node is old because
-                        // a request timed out is a false diagnosis.
-                        CapabilityState.UNREACHABLE -> "mobile.verify_unreachable_body"
-                        // The NODE said it does not know — its answer, not our
-                        // failure to ask. Remedy is retry, not upgrade.
-                        CapabilityState.UNDETERMINED -> "mobile.verify_undetermined_body"
-                        else -> "mobile.verify_absent_body"
-                    }
-                ),
+                text = said,
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testable("state_verify_declared__${declaredState(state)}", said),
             )
             // EVERY non-PRESENT state gets a retry. I first withheld it from
             // ABSENT and UNDECLARED, reasoning that pressing again cannot change
@@ -165,7 +170,9 @@ fun VerifyAgentResult(
                     )
                     if (r.agentType.isNotBlank()) Text("${r.agentType} ${r.version}".trim(), fontSize = 13.sp)
                     Text(r.agentHash, fontSize = 12.sp)
-                    if (r.registeredAt.isNotBlank()) Text("registered ${r.registeredAt}", fontSize = 12.sp)
+                    if (r.registeredAt.isNotBlank()) {
+                        Text(localizedString("mobile.verify_on_record_since", "when", r.registeredAt), fontSize = 12.sp)
+                    }
                     if (r.status == AgentStatus.REVOKED) {
                         Text(
                             localizedString("mobile.verify_revoked_warning"),
@@ -180,14 +187,25 @@ fun VerifyAgentResult(
                     Text(localizedString("mobile.verify_not_found_title"), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text(localizedString("mobile.verify_not_found_body"), fontSize = 13.sp)
                 }
-                // NOT ANSWERED. Never rendered as "no record": that would tell
-                // someone an unverified build was checked and cleared.
+                // THE DEVICE'S ANSWER, and it is about the device: it declared
+                // the lookup and does not serve it. The notice's words for that.
+                LookupResult.NotServed -> {
+                    val said = localizedString("mobile.verify_absent_cannot")
+                    Text(localizedString("mobile.verify_absent_title"), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(said, fontSize = 13.sp, modifier = Modifier.testable("state_verify_lookup__not_on_this_node", said))
+                }
+                // The AI assistant's rate limiter: a no for now.
+                LookupResult.TooManyRequests -> {
+                    val said = localizedString("mobile.state_too_many_requests")
+                    Text(said, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.testable("state_verify_lookup__refused", said))
+                }
+                // NOT ANSWERED, or answered with something that is no word
+                // about this build. Never rendered as "no record": that would
+                // tell someone an unverified build was checked and cleared.
                 is LookupResult.Unavailable -> {
+                    val said = localizedString(if (result.answered) "mobile.verify_unreadable_body" else "mobile.verify_unavailable_body")
                     Text(localizedString("mobile.verify_unavailable_title"), fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text(
-                        localizedString("mobile.verify_unavailable_body") + " " + result.reason,
-                        fontSize = 13.sp,
-                    )
+                    Text(said, fontSize = 13.sp, modifier = Modifier.testable("state_verify_lookup__error", said))
                 }
             }
         }
@@ -195,21 +213,26 @@ fun VerifyAgentResult(
 }
 
 
-/** What this device declared, as `state_verify_declared` says it. That it is being asked again is the app's to know, not the screen's. */
-private fun declaredState(state: CapabilityState): String = when (state) {
+/** What this device declared, as `state_verify_declared` says it; null while it is being asked. */
+private fun declaredState(state: CapabilityState?): String = when (state) {
+    null -> "loading"
     CapabilityState.PRESENT -> "populated"
     CapabilityState.ABSENT, CapabilityState.UNDECLARED -> "not_on_this_node"
     CapabilityState.UNDETERMINED -> "unknown"
     CapabilityState.UNREACHABLE -> "error"
 }
 
-/** What the check came to, as `state_verify_lookup` says it. Every answer without a record or a "no record" reaches the screen as one. */
+/** What the check came to, as `state_verify_lookup` says it. */
 private fun lookupState(inFlight: Boolean, result: LookupResult?): String = when {
     inFlight -> "loading"
     result == null -> "idle"
-    result is LookupResult.Found -> "populated"
-    result is LookupResult.NotFound -> "empty"
-    else -> "error"
+    else -> when (result) {
+        is LookupResult.Found -> "populated"
+        LookupResult.NotFound -> "empty"
+        LookupResult.NotServed -> "not_on_this_node"
+        LookupResult.TooManyRequests -> "refused"
+        is LookupResult.Unavailable -> "error"
+    }
 }
 
 /**
@@ -228,6 +251,8 @@ private fun lookupState(inFlight: Boolean, result: LookupResult?): String = when
 @Composable
 fun VerifyAgentScreen(
     capabilities: NodeCapabilities,
+    /** Whether the declaration is being asked right now. What it said before is no answer to this ask, so it is not drawn. */
+    asking: Boolean = false,
     /** Which node answers. Also the identity the result belongs to — see below. */
     nodeUrl: String,
     onLookup: suspend (String) -> LookupResult,
@@ -236,7 +261,7 @@ fun VerifyAgentScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val usable = capabilities.has(Capability.REGISTRY_LOOKUP)
+    val declared = if (asking) null else capabilities.state(Capability.REGISTRY_LOOKUP)
     // KEYED ON THE NODE. Without this the state survives a node switch, so an
     // operator who verifies a hash against node A, switches to node B, and looks
     // at the screen sees A's verdict presented as B's answer — a revocation
@@ -246,30 +271,48 @@ fun VerifyAgentScreen(
     var hash by remember(nodeUrl) { mutableStateOf("") }
     var result by remember(nodeUrl) { mutableStateOf<LookupResult?>(null) }
     var inFlight by remember(nodeUrl) { mutableStateOf(false) }
+    // The check that is out, so that an edit can let it go.
+    var check by remember(nodeUrl) { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
 
     // THE RESULT MUST BELONG TO THE HASH THAT WAS SUBMITTED. The field stays
     // editable while a lookup runs, so submitting A and then typing B left A's
     // coroutine to write its answer underneath a field showing B — and the
     // API's returned-hash check cannot catch it, because the response correctly
-    // matches A (Codex, PR #20). The submitted value is captured and the
-    // completion is discarded if the field has moved on.
-    val submit: (String) -> Unit = { candidate ->
-        val submitted = candidate.trim()
+    // matches A (Codex, PR #20). So an edit lets the check that is out go, and
+    // Check is there for the new hash at once; and a new check drops the last
+    // answer while it is out.
+    val edit: (String) -> Unit = { typed ->
+        hash = typed
+        result = null
+        check?.cancel()
+        inFlight = false
+    }
+    val submit: () -> Unit = {
+        val submitted = hash.trim()
         if (!inFlight && submitted.isNotBlank()) {
+            result = null
             inFlight = true
-            scope.launch {
-                val r = onLookup(submitted)
-                if (hash.trim() == submitted) result = r
-                inFlight = false
+            check = scope.launch {
+                val answer = onLookup(submitted)
+                if (isActive) {
+                    result = answer
+                    inFlight = false
+                }
             }
         }
+    }
+    // Why Check is off, or null while it is on (CSD/5 L5).
+    val off = when {
+        inFlight -> "mobile.trust_checking"
+        hash.isBlank() -> "mobile.verify_hash_needed"
+        else -> null
     }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .testable("state_verify_declared", declaredState(capabilities.state(Capability.REGISTRY_LOOKUP)))
+            .testable("state_verify_declared", declaredState(declared))
             .testableVerticalScroll()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -282,28 +325,38 @@ fun VerifyAgentScreen(
         )
 
         // Says which of UNDECLARED / ABSENT / UNREACHABLE applies, and returns
-        // nothing at all when the capability is PRESENT.
-        VerifyAgentCapabilityNotice(capabilities, onRetry = onRetryProbe)
+        // nothing at all when the capability is PRESENT. While the device is
+        // being asked, that is what is said: an answer from before is not one.
+        if (declared == null) {
+            Text(
+                localizedString("mobile.verify_asking"),
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testable("state_verify_declared__loading"),
+            )
+        } else {
+            VerifyAgentCapabilityNotice(capabilities, onRetry = onRetryProbe)
+        }
 
-        if (usable) Column(
+        if (declared == CapabilityState.PRESENT) Column(
             modifier = Modifier.fillMaxWidth().testable("state_verify_lookup", lookupState(inFlight, result)),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            rememberTextInputDriver("input_verify_hash", hash) { hash = it; result = null }
+            rememberTextInputDriver("input_verify_hash", hash, onValueChange = edit)
             OutlinedTextField(
                 value = hash,
-                onValueChange = { hash = it; result = null },
+                onValueChange = edit,
                 label = { Text(localizedString("mobile.verify_hash_label")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions.Default,
                 modifier = Modifier.fillMaxWidth().testable("input_verify_hash", hash),
             )
             Button(
-                onClick = { submit(hash) },
-                enabled = !inFlight && hash.isNotBlank(),
+                onClick = submit,
+                enabled = off == null,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testableClickable("btn_verify_submit", enabled = !inFlight && hash.isNotBlank()) { submit(hash) },
+                    .testableClickable("btn_verify_submit", enabled = off == null) { submit() },
             ) {
                 Text(localizedString("mobile.verify_button"))
             }

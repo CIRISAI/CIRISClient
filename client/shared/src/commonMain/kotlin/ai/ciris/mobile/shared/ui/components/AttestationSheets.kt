@@ -77,6 +77,15 @@ class AccordKeyLabelInput(val value: String, val onChange: (String) -> Unit)
 
 val LocalAccordKeyLabel = compositionLocalOf<AccordKeyLabelInput?> { null }
 
+/** What the holder picker says when it has nobody to offer: "none" only for a roster the node answered. */
+private fun nobodyToPickKey(read: AccordRead): String = when (read) {
+    AccordRead.ASKING -> "mobile.state_loading"
+    AccordRead.FAILED, AccordRead.REFUSED -> "mobile.accord_section_error"
+    AccordRead.NOT_ON_NODE -> "mobile.accord_section_not_on_node"
+    AccordRead.NOT_JUDGED -> "mobile.accord_holders_not_judged"
+    AccordRead.ANSWERED -> "mobile.accord_scrub_no_holders"
+}
+
 /** Asks for the roster again; called when the holder picker opens on a roster that was not answered. */
 val LocalAccordRosterReread = compositionLocalOf<() -> Unit> { {} }
 
@@ -118,15 +127,7 @@ fun ColumnScope.HolderSignInputs(
             if (holders.isEmpty()) {
                 DropdownMenuItem(
                     text = {
-                        val note = localizedString(
-                            when (rosterRead) {
-                                AccordRead.ASKING -> "mobile.state_loading"
-                                AccordRead.FAILED, AccordRead.REFUSED -> "mobile.accord_section_error"
-                                AccordRead.NOT_ON_NODE -> "mobile.accord_section_not_on_node"
-                                AccordRead.NOT_JUDGED -> "mobile.accord_holders_not_judged"
-                                else -> "mobile.accord_scrub_no_holders"
-                            },
-                        )
+                        val note = localizedString(nobodyToPickKey(rosterRead))
                         Text(note, modifier = if (rosterNoteTag != null) Modifier.testable(rosterNoteTag, note) else Modifier)
                     },
                     onClick = { holderMenu = false },
@@ -186,16 +187,17 @@ fun ColumnScope.HolderSignInputs(
         visualTransformation =
             if (showPin) VisualTransformation.None else PasswordVisualTransformation(),
         trailingIcon = {
+            val word = localizedString(if (showPin) "mobile.settings_hide" else "mobile.settings_show")
             IconButton(
                 onClick = { showPin = !showPin },
-                modifier = Modifier.testableClickable("btn_scrub_pin_toggle_$tagPrefix") {
+                modifier = Modifier.testableClickable("btn_scrub_pin_toggle_$tagPrefix", word) {
                     showPin = !showPin
                 },
             ) {
                 Icon(
                     if (showPin) CIRISMaterialIcons.Filled.VisibilityOff
                     else CIRISMaterialIcons.Filled.Visibility,
-                    contentDescription = if (showPin) "Hide PIN" else "Show PIN",
+                    contentDescription = word,
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -233,16 +235,26 @@ fun HardwareScrubSheet(
     // the node resolves the OS-appropriate default.
     var modulePath by remember { mutableStateOf("") }
     val keyLabelOk = LocalAccordKeyLabel.current?.value?.isNotBlank() ?: true
-    val ready = holderKeyId.isNotBlank() && usbPath.isNotBlank() && pin.isNotBlank() &&
-        extraReady && keyLabelOk && !busy
+    // One cause at a time, in the order a person can do something about it.
+    val offReason = when {
+        busy -> "mobile.change_being_sent"
+        holders.isEmpty() -> nobodyToPickKey(LocalAccordRosterRead.current)
+        holderKeyId.isBlank() || usbPath.isBlank() || pin.isBlank() -> "mobile.accord_sign_as_holder_needed"
+        !keyLabelOk -> "mobile.accord_key_label_needed"
+        !extraReady -> "mobile.accord_form_incomplete"
+        else -> null
+    }
+    val ready = offReason == null
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
+          Column {
             Column(
                 modifier = Modifier
                     .heightIn(max = 460.dp)
+                    .weight(1f, fill = false)
                     .testableVerticalScroll()
                     .testable("scrub_sheet_$tagPrefix"),
             ) {
@@ -278,6 +290,17 @@ fun HardwareScrubSheet(
                     modifier = Modifier.fillMaxWidth().testable("input_scrub_module_$tagPrefix", modulePath),
                 )
             }
+            // Below the fields that scroll, so it stands over the button it is about however long the form is.
+            offReason?.let { key ->
+                val said = localizedString(key)
+                Text(
+                    said,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 10.dp).testable("btn_scrub_submit_${tagPrefix}__reason", said),
+                )
+            }
+          }
         },
         confirmButton = {
             Button(
