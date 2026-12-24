@@ -468,7 +468,9 @@ data class SingleStepResponse(
     val stepPoint: String?,
     val message: String?,
     val processingTimeMs: Long?,
-    val tokensUsed: Int?
+    val tokensUsed: Int?,
+    /** The action the next step carries out, when this step says it (`selected_action`, CSD-024). */
+    val selectedAction: String? = null
 )
 
 // ===== Location Search API Data Models =====

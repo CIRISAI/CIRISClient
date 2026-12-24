@@ -116,38 +116,40 @@ class DrivableControlsTest {
     }
 
     @Test
-    fun the_runtime_pages_grey_buttons_start_nothing_and_the_others_run_once() {
-        val buttons = listOf("btn_runtime_refresh", "btn_pipeline_pause", "btn_pipeline_resume", "btn_pipeline_step")
+    fun the_runtime_page_draws_a_button_where_it_applies_and_its_grey_refresh_starts_nothing() {
+        val buttons = listOf("btn_runtime_refresh", "btn_runtime_pause", "btn_runtime_resume", "btn_runtime_step")
         val (refresh, pause, resume, step) = buttons
+        val running = RuntimeRead.Answered(paused = false, cognitiveState = "WORK", queueDepth = 0)
+        val paused = running.copy(paused = true)
+        val stepped = StepsTaken("PERFORM_DMAS", timeMs = 12, passed = setOf("PERFORM_DMAS"), next = NextStep.Thinking)
         val pages = listOf(
-            Triple("running", false, true) to setOf(refresh, pause),
-            Triple("paused", false, true) to setOf(refresh, resume, step),
-            Triple("running", true, true) to emptySet(),
-            Triple("paused", true, true) to emptySet(),
-            Triple("paused", false, false) to setOf(refresh),
+            RuntimeData(running) to setOf(refresh, pause),
+            RuntimeData(paused, stepped) to setOf(refresh, resume, step),
+            RuntimeData(running, pressing = true) to emptySet(),
+            RuntimeData(paused, stepped, pressing = true) to emptySet(),
+            RuntimeData(RuntimeRead.Forbidden) to setOf(refresh),
         )
         for ((page, on) in pages) {
-            val (state, loading, admin) = page
             draw({
                 RuntimeScreen(
-                    runtimeData = RuntimeData(processorState = state),
-                    isLoading = loading,
-                    isAdmin = admin,
+                    runtimeData = page,
                     onPause = { ran += pause },
                     onResume = { ran += resume },
                     onSingleStep = { ran += step },
+                    onAskStep = {},
                     onRefresh = { ran += refresh },
                     onNavigateBack = {},
                 )
             }) {
+                assertEquals(on + refresh, buttons.filter { it in boxes }.toSet(), "$page: what is drawn")
                 val enters = byKeyboard()
                 assertEquals(on, enters.flatten().toSet(), "$page: what Tab and Enter ran")
                 assertEquals(emptyList(), enters.filter { it.size > 1 }, "$page: one Enter, one act")
                 for (tag in buttons) {
                     val once = if (tag in on) listOf(tag) else emptyList()
-                    assertEquals(once, onRim(tag), "$page: a mouse on the rim of $tag")
+                    if (tag in boxes && tag !in on) assertEquals(emptyList(), onRim(tag), "$page: a mouse on the rim of the grey $tag")
                     assertEquals(once, byTest(tag), "$page: a test's press of $tag")
-                    assertEquals(tag !in on, DisabledControls.isDisabled(tag), "$page: /click says $tag is disabled")
+                    assertEquals(tag in boxes && tag !in on, DisabledControls.isDisabled(tag), "$page: /click says $tag is disabled")
                 }
                 assertEquals(emptyList(), boxes.keys.filter { TestAutomationHandler.isUndrivable(it) }, "$page: /undrivable")
             }

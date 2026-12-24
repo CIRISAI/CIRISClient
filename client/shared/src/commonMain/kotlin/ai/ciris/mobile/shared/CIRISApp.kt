@@ -4886,10 +4886,6 @@ private fun CIRISAppSession(
 
             Screen.Runtime -> {
                 val runtimeData by runtimeViewModel.runtimeData.collectAsState()
-                val isRuntimeLoading by runtimeViewModel.isLoading.collectAsState()
-                val runtimeError by runtimeViewModel.error.collectAsState()
-                val isRuntimeAdmin by runtimeViewModel.isAdmin.collectAsState()
-                val runtimeAdminRefused by runtimeViewModel.adminRefused.collectAsState()
 
                 // Start/stop polling based on screen visibility
                 DisposableEffect(Unit) {
@@ -4901,20 +4897,8 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(runtimeError) {
-                    runtimeError?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Runtime] Runtime error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Runtime] Rendering runtime screen: " +
-                        "processorState=${runtimeData.processorState}, cognitiveState=${runtimeData.cognitiveState}, isLoading=$isRuntimeLoading")
-
                 RuntimeScreen(
                     runtimeData = runtimeData,
-                    isLoading = isRuntimeLoading,
-                    isAdmin = isRuntimeAdmin,
-                    adminRefused = runtimeAdminRefused,
                     onPause = {
                         PlatformLogger.i("CIRISApp", "[Screen.Runtime] Pause runtime")
                         runtimeViewModel.pauseRuntime()
@@ -4927,6 +4911,7 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Runtime] Single step")
                         runtimeViewModel.singleStep()
                     },
+                    onAskStep = runtimeViewModel::clearActNote,
                     onRefresh = {
                         PlatformLogger.i("CIRISApp", "[Screen.Runtime] User triggered refresh")
                         runtimeViewModel.refresh()
