@@ -672,10 +672,42 @@ internal fun yubiKeyProbeState(probe: YubiKeyProbe): String = when (probe) {
     is YubiKeyProbe.Loaded -> if (probe.status.detected) "populated" else "empty"
 }
 
+/** The banner's first line, by its key: still asking, no token, one that is ready or not, or a probe that got no answer. */
+internal fun yubiKeyStateKey(probe: YubiKeyProbe): String = when (probe) {
+    YubiKeyProbe.Loading -> "mobile.yubikey_checking"
+    is YubiKeyProbe.Failed ->
+        if (probe.failure is ReadFailure.NotOnThisNode) "mobile.yubikey_probe_not_on_this_node" else "mobile.yubikey_probe_failed"
+    is YubiKeyProbe.Loaded -> when {
+        !probe.status.detected -> "mobile.yubikey_none"
+        probe.status.ready -> "mobile.yubikey_ready"
+        else -> "mobile.yubikey_not_ready"
+    }
+}
+
 /**
- * "YUBI DETECTED — FIPS COMPLIANT — 9C PROVISIONED — READY TO PROCEED" — the at-a-
- * glance YubiKey readiness banner (green when ready, error-tinted when something is
- * missing) + PIN/PUK tries remaining + a Re-check button. Driven by
+ * Why a token that is there is not ready, by its key, in the order the device looks: its own `hint` says the same in
+ * English. Null for a ready one, and where the device names a cause this app has no sentence for.
+ */
+internal fun yubiKeyCauseKey(status: YubiKeyStatus): String? = when {
+    !status.detected || status.ready -> null
+    // The slot is fine and the computer's ykcs11 is too old for an Ed25519 key: not a fault of the YubiKey.
+    status.pkcs11Ed25519Ok == false -> "mobile.yubikey_library_old"
+    !status.slot9cKey -> "mobile.yubikey_no_key"
+    !status.slot9cCert -> "mobile.yubikey_no_certificate"
+    !status.fipsApproved -> "mobile.yubikey_not_fips"
+    else -> null
+}
+
+/** What the device said of the token beside its state, each with the key of its sentence. One it didn't send has no line. */
+internal fun yubiKeyFacts(status: YubiKeyStatus): List<Pair<String, String>> = if (!status.detected) emptyList() else listOfNotNull(
+    status.pinTriesRemaining?.let { "mobile.yubikey_pin_tries" to it },
+    status.pukTriesRemaining?.let { "mobile.yubikey_puk_tries" to it },
+    status.slot9cKeyType?.let { "mobile.yubikey_key_type" to it },
+)
+
+/**
+ * The at-a-glance YubiKey readiness banner (green when ready, error-tinted when something is
+ * missing): its state, the tries left, what is missing, and Check again. Driven by
  * [AccordCeremonyViewModel.yubiKeyStatus] (GET /v1/accord/yubikey-status).
  */
 @Composable
@@ -699,27 +731,7 @@ internal fun YubiKeyStatusBanner(probe: YubiKeyProbe, onRefresh: () -> Unit) {
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = when {
-                        failure is ReadFailure.NotOnThisNode -> localizedString("mobile.yubikey_probe_not_on_this_node")
-                        failure != null -> localizedString("mobile.yubikey_probe_failed")
-                        status == null -> "CHECKING YUBIKEY…"
-                        !detected -> "NO YUBIKEY DETECTED"
-                        else -> buildString {
-                            append("YUBI DETECTED")
-                            append(if (status.fipsApproved) " — FIPS COMPLIANT" else " — NOT FIPS")
-                            append(
-                                when {
-                                    status.slot9cKey && status.slot9cCert -> " — 9C PROVISIONED"
-                                    status.slot9cKey -> " — 9C KEY (no cert)"
-                                    else -> " — 9C EMPTY"
-                                }
-                            )
-                            when {
-                                ready -> append(" — READY TO PROCEED")
-                                status.pkcs11Ed25519Ok == false -> append(" — ⚠ HOST PKCS#11 TOO OLD")
-                            }
-                        }
-                    },
+                    text = localizedString(yubiKeyStateKey(probe)),
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
                     fontFamily = FontFamily.Monospace,
@@ -736,10 +748,11 @@ internal fun YubiKeyStatusBanner(probe: YubiKeyProbe, onRefresh: () -> Unit) {
                 TextButton(
                     onClick = onRefresh,
                     modifier = Modifier.testableClickable("btn_yubikey_recheck") { onRefresh() },
-                ) { Text("Re-check") }
+                ) { Text(localizedString("mobile.verify_retry")) }
             }
-            // The probe's failure, with its reason — never a spinner that never ends.
-            failure?.detail?.takeIf { it.isNotBlank() }?.let { reason ->
+            // The probe's failure, with its reason — never a spinner that never ends. The device's words for a cause
+            // this app has no sentence for go the same way: no token (its tool is missing, or it saw none), or a new one.
+            (failure?.detail ?: status?.hint?.takeIf { !ready && yubiKeyCauseKey(status) == null })?.takeIf { it.isNotBlank() }?.let { reason ->
                 Spacer(Modifier.height(4.dp))
                 Text(
                     localizedString("mobile.yubikey_probe_reason", "detail", reason),
@@ -748,33 +761,22 @@ internal fun YubiKeyStatusBanner(probe: YubiKeyProbe, onRefresh: () -> Unit) {
                     modifier = Modifier.testable("txt_yubikey_probe_reason", reason),
                 )
             }
-            status?.takeIf { it.detected }?.let { s ->
+            status?.let(::yubiKeyFacts)?.takeIf { it.isNotEmpty() }?.let { facts ->
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    "PIN tries: ${s.pinTriesRemaining ?: "?"}    PUK tries: ${s.pukTriesRemaining ?: "?"}    " +
-                        "key: ${s.slot9cKeyType ?: "—"}",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                for ((key, value) in facts) {
+                    Text(
+                        localizedString(key, "value", value),
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            // Stale-HOST alert: the slot is perfect but the host's ykcs11 is too old
-            // for Ed25519 — make this loud and actionable (it is NOT a YubiKey fault).
-            if (status?.pkcs11Ed25519Ok == false) {
+            status?.let(::yubiKeyCauseKey)?.let { cause ->
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "⚠ STALE HOST LIBRARY — UPGRADE REQUIRED",
-                    fontWeight = FontWeight.Bold,
+                    localizedString(cause),
+                    fontWeight = FontWeight.Medium,
                     fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-            status?.hint?.takeIf { !ready }?.let {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    it,
-                    fontSize = 11.sp,
-                    fontWeight = if (status.pkcs11Ed25519Ok == false) FontWeight.Medium else FontWeight.Normal,
                     color = MaterialTheme.colorScheme.error,
                 )
             }

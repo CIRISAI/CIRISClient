@@ -129,7 +129,7 @@ class AccordReadsWireTest {
     }
 
     @Test
-    fun aRefusedRosterIsNotEmptyAndStopsNothingElse() = runBlocking {
+    fun aRosterThatWasNotReadIsNotEmptyAndStopsNothingElse() = runBlocking {
         val node = Node(
             mutableMapOf(
                 "/v1/accord/halt-status" to (200 to notHalted),
@@ -140,7 +140,8 @@ class AccordReadsWireTest {
         try {
             val vm = vm(node)
             vm.settled()
-            assertEquals(AccordRead.REFUSED, vm.rosterRead.value)
+            // The answer names no reason: a read that failed, not a no.
+            assertEquals(AccordRead.FAILED, vm.rosterRead.value)
             assertEquals(AccordRead.ANSWERED, vm.pendingRead.value)
             assertEquals(AccordRead.ANSWERED, vm.haltRead.value)
         } finally {
@@ -238,7 +239,7 @@ class AccordReadsWireTest {
             assertTrue(vm.holders.value.isEmpty())
             assertNull(vm.holderThreshold.value)
             assertEquals(AccordRead.REFUSED, vm.familyRead.value)
-            assertEquals(AccordRead.REFUSED, vm.rosterRead.value)
+            assertEquals(AccordRead.FAILED, vm.rosterRead.value)
         } finally {
             node.server.stop(0)
         }
@@ -319,7 +320,7 @@ class AccordReadsWireTest {
     }
 
     @Test
-    fun aRoster404WithABodyIsARefusalNotNotServed() = runBlocking {
+    fun aRoster404WithABodyIsNotTakenForNotServed() = runBlocking {
         val node = Node(
             mutableMapOf(
                 "/v1/accord/halt-status" to (200 to notHalted),
@@ -329,8 +330,7 @@ class AccordReadsWireTest {
         try {
             val vm = vm(node)
             vm.settled()
-            assertEquals(AccordRead.REFUSED, vm.rosterRead.value)
-            assertFalse(vm.rosterRead.value == AccordRead.NOT_ON_NODE)
+            assertEquals(AccordRead.FAILED, vm.rosterRead.value)
         } finally {
             node.server.stop(0)
         }
@@ -773,6 +773,192 @@ class AccordReadsWireTest {
             assertTrue(node.asked.none { it == "/v1/accord/halt" || it == "/v1/accord/drill" })
         } finally {
             node.server.stop(0)
+        }
+    }
+
+    // ---- the history, and what is an error (CIRISServer 0.7.8 accord_waiting.rs) ----
+
+    private val halt78 = """{"row_id":"r1","kind":"halt","invocation_kind":"CONSTITUTIONAL","signer":"urn:h1","signer_holder":true,"asserted_at_ms":1,"asserted_at":"2026-12-20T07:00:00+00:00","accord_root":"humanity-accord","withdrawn":false,"in_force_here":false,"standing_reading":"this_node"}"""
+    private val drill78 = """{"row_id":"r2","kind":"drill","invocation_kind":"drill","signer":"urn:h1","signer_holder":true,"asserted_at_ms":2,"asserted_at":"2026-12-21T07:00:00+00:00","accord_root":"humanity-accord","withdrawn":null}"""
+    private fun events78(vararg rows: String) = """{"since_ms":0,"events":[${rows.joinToString(",")}],"drills":[],"announcements":[],"halt_standing":"…"}"""
+
+    private fun node78(vararg more: Pair<String, Pair<Int, String>>) = Node(
+        mutableMapOf(
+            "/v1/accord/halt-status" to (200 to notHalted),
+            "/v1/accord/holders" to (200 to roster62),
+            "/v1/accord/invocations" to (200 to """{"invocations":[],"halt_standing":"…"}"""),
+            "/v1/accord/events" to (200 to events78()),
+            *more,
+        ),
+    )
+
+    // csd-case: CSD-067 lists=ok
+    @Test
+    fun theHistoryIsEveryRowTheDeviceListsNewestFirst() = runBlocking {
+        val node = node78("/v1/accord/events" to (200 to events78(halt78, drill78)))
+        try {
+            val vm = vm(node, NodeEdition.EDITION_2)
+            vm.settled()
+            assertEquals(AccordRead.ANSWERED, vm.historyRead.value)
+            assertEquals(listOf("r2", "r1"), vm.history.value.map { it.rowId })
+            val halt = vm.history.value.last()
+            assertEquals("CONSTITUTIONAL", halt.invocationKind)
+            assertEquals(false, halt.inForceHere)
+            // What the device can't tell stays untold.
+            assertNull(vm.history.value.first().withdrawn)
+            assertNull(vm.history.value.first().inForceHere)
+            assertNull(vm.error.value)
+
+            // Asked again, the last answer is not kept beside a failure.
+            node.answer("/v1/accord/events", 500, "")
+            vm.refresh()
+            vm.settled()
+            assertEquals(AccordRead.FAILED, vm.historyRead.value)
+            assertTrue(vm.history.value.isEmpty())
+            assertEquals("mobile.accord_read_partly_failed", vm.error.value)
+        } finally {
+            node.server.stop(0)
+        }
+    }
+
+    /** The reads go one after another, and the first can take its time: nothing of the last load stands meanwhile. */
+    @Test
+    fun aPageOpenedAgainDrawsNothingOfTheLastLoadWhileTheFirstReadIsOut() = runBlocking {
+        val node = node78("/v1/accord/events" to (200 to events78(halt78, drill78)))
+        val held = CountDownLatch(1)
+        try {
+            val vm = vm(node, NodeEdition.EDITION_2)
+            fun reads() = listOf(vm.haltRead, vm.familyRead, vm.rosterRead, vm.pendingRead, vm.historyRead).map { it.value }
+            vm.settled()
+            assertTrue(AccordRead.ASKING !in reads(), "${reads()}")
+            assertTrue(vm.history.value.isNotEmpty())
+            node.held["/v1/accord/halt-status"] = held
+            vm.refresh()
+            assertEquals(List(5) { AccordRead.ASKING }, reads())
+            assertTrue(vm.holders.value.isEmpty() && vm.invocations.value.isEmpty() && vm.history.value.isEmpty())
+            held.countDown()
+            vm.settled()
+            assertTrue(AccordRead.ASKING !in reads(), "${reads()}")
+            assertEquals(listOf("r2", "r1"), vm.history.value.map { it.rowId })
+        } finally {
+            held.countDown()
+            node.server.stop(0)
+        }
+    }
+
+    // csd-case: CSD-067 lists=failed
+    @Test
+    fun aHistoryThatIsNoneIsToldFromOneThatWasNotRead() = runBlocking {
+        for ((answer, read) in listOf(
+            (200 to events78()) to AccordRead.ANSWERED,
+            (404 to "") to AccordRead.NOT_ON_NODE, // 0.6.0 to 0.7.6: no such route
+            (409 to """{"error":"accord.history_waiting","reason_id":"accord.history_waiting","waits_on":"r9"}""") to AccordRead.REFUSED,
+            (503 to """{"error":"accord.history_not_read","reason_id":"accord.history_not_read"}""") to AccordRead.REFUSED,
+            (500 to """{"error":"store"}""") to AccordRead.FAILED,
+            (200 to """{"drills":[],"announcements":[]}""") to AccordRead.FAILED, // an answer, and not one about the history
+            (200 to events78("""{"row_id":"r1","invocation_kind":"drill"}""")) to AccordRead.FAILED, // no word on who signed: no count to draw
+        )) {
+            val node = node78("/v1/accord/events" to answer)
+            try {
+                val vm = vm(node, NodeEdition.EDITION_2)
+                vm.settled()
+                assertEquals(read, vm.historyRead.value, "$answer")
+                assertTrue(vm.history.value.isEmpty(), "$answer")
+                assertEquals(if (read == AccordRead.FAILED) "mobile.accord_read_partly_failed" else null, vm.error.value, "$answer")
+            } finally {
+                node.server.stop(0)
+            }
+        }
+    }
+
+    // csd-case: CSD-067 invocations=ok
+    // csd-case: CSD-067 invocations.kind=refused
+    @Test
+    fun whatTheDeviceRefusesOrHasNotJudgedIsNoError() = runBlocking {
+        val node = node78(
+            "/v1/accord/holders" to (503 to """{"error":"accord.holders_not_judged","reason_id":"accord.holders_not_judged","detail":"root lane"}"""),
+            "/v1/accord/invocations" to (409 to """{"error":"accord.history_waiting","reason_id":"accord.history_waiting","waits_on":"r9"}"""),
+            "/v1/accord/events" to (503 to """{"error":"accord.history_not_read","reason_id":"accord.history_not_read"}"""),
+        )
+        try {
+            val vm = vm(node, NodeEdition.EDITION_2)
+            vm.settled()
+            assertEquals(AccordRead.NOT_JUDGED, vm.rosterRead.value)
+            assertEquals(AccordRead.REFUSED, vm.pendingRead.value)
+            assertEquals(AccordRead.REFUSED, vm.historyRead.value)
+            assertNull(vm.error.value, "each section says its own; nothing failed")
+        } finally {
+            node.server.stop(0)
+        }
+    }
+
+    // csd-case: CSD-067 invocations=failed
+    // csd-case: CSD-067 halt=failed
+    @Test
+    fun aReadThatFailedIsSaidWithoutTheServersWords() = runBlocking {
+        val node = node78("/v1/accord/invocations" to (500 to """{"error":"store: database is locked"}"""))
+        try {
+            val vm = vm(node, NodeEdition.EDITION_2)
+            vm.settled()
+            assertEquals(AccordRead.FAILED, vm.pendingRead.value)
+            // The halt was read, so nothing is said about a halt.
+            assertEquals("mobile.accord_read_partly_failed", vm.error.value)
+
+            node.answer("/v1/accord/halt-status", 500, "")
+            vm.refresh()
+            vm.settled()
+            assertEquals("mobile.accord_read_failed", vm.error.value)
+        } finally {
+            node.server.stop(0)
+        }
+    }
+
+    /** The earlier mesh sends two lists and no rows: that is its whole answer, not a failure. */
+    @Test
+    fun theEarlierMeshesListsStayAsTheyAre() = runBlocking {
+        val node = Node(
+            mutableMapOf(
+                "/v1/accord/halt-status" to (200 to notHalted),
+                "/v1/accord-holders" to (200 to "{}"),
+                "/v1/accord/invocations" to (200 to """{"invocations":[]}"""),
+                "/v1/accord/events" to (200 to """{"drills":[{"event_type":"drill","invocation_id":"d1","recorded_at":"2026-09-01T07:00:00Z"}],"announcements":[]}"""),
+            ),
+        )
+        try {
+            val vm = vm(node)
+            vm.settled()
+            assertEquals(listOf("d1"), vm.drills.value.map { it.invocationId })
+            assertNull(vm.error.value)
+            node.answer("/v1/accord/events", 500, "")
+            vm.refresh()
+            vm.settled()
+            assertEquals(listOf("d1"), vm.drills.value.map { it.invocationId })
+            assertNull(vm.error.value)
+        } finally {
+            node.server.stop(0)
+        }
+    }
+
+    // csd-case: CSD-067 drill_node=refused
+    @Test
+    fun aDeclinedActIsSaidByItsReasonAndNeverByItsStatus() = runBlocking {
+        for ((answer, said) in listOf(
+            (409 to """{"error":"accord.invoke.wrong_key","reason_id":"accord.invoke.wrong_key","detail":"the token holds another key"}""") to "the token holds another key",
+            (422 to "") to "mobile.accord_declined_no_reason",
+            (501 to "") to "mobile.provision_holder_err_pkcs11",
+        )) {
+            val node = node78("/v1/accord/drill" to answer)
+            try {
+                val vm = vm(node, NodeEdition.EDITION_2)
+                vm.settled()
+                vm.setHolderKeyLabel("A1")
+                vm.initiateDrill("", "urn:ckt:sha-256:AAAA", "/usb", "dummy-pin")
+                vm.idle()
+                assertEquals(said, vm.error.value, "$answer")
+                assertEquals(1, node.asked.count { it == "/v1/accord/drill" }, "a declined act is not sent again")
+            } finally {
+                node.server.stop(0)
+            }
         }
     }
 
