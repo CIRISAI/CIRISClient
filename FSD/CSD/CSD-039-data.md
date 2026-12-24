@@ -16,6 +16,12 @@ owner: CIRISClient
 **Code gaps.** Where this card and the client code disagree today, each proven against the tree by `packaging/check_csd_code_gaps.py`. Closing one means deleting its entry in the same commit.
 
 ```yaml csd:code_gaps
+- id: not-asked-drawn-as-loading
+  card: 'before the first refresh is asked the page is idle; loading is only while a read is in flight (CSD/5 L3)'
+  code: 'isLoading starts true, so the page before any read is drawn as data_loading'
+  issue: 'CIRISClient#727'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DataManagementViewModel.kt
+  open_while: 'private val _isLoading = MutableStateFlow\(true\)'
 - id: sharing-switch-writes-agent
   card: 'on edition 2 the sharing switch grants and revokes the analysis of this agent''s traces on the node: POST and DELETE /v1/self/consent/capacity-analysis on the owner session (§2.2)'
   code: 'on edition 2 switch_consent writes traces.capture on the node, never the stance'
@@ -34,6 +40,36 @@ owner: CIRISClient
   issue: 'CIRISClient#685'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DataManagementScreen.kt
   open_until: 'switch_sharing'
+- id: community-peer-rows-on-edition-2
+  card: 'on edition 2 the Community & Trust block names no canonical peer and shows the stance only (§6 O2)'
+  code: 'refresh reads GET /v1/federation/peers and draws the first canonical peer''s trust, on every edition'
+  issue: 'CIRISClient#727'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DataManagementViewModel.kt
+  open_until: 'readsCommunityPeer\('
+- id: peers-failure-drawn-as-pending
+  card: 'a canonical-peer read that failed is not drawn as the pending line; pending is the node''s answer that it names none (CSD/5 L3)'
+  code: 'refresh turns a failed peers read into a null peer, and a null peer draws community_pending'
+  issue: 'CIRISClient#727'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DataManagementViewModel.kt
+  open_while: '_communityPeer\.value = null'
+- id: act-failure-one-line
+  card: 'a refusal by the node and an act nobody answered are two lines (one says the node said no, the other that no answer arrived)'
+  code: 'Start over, Erase everything, the lens deletion and the capture change on edition 2 tell the two apart, each on a line of its own. Enable, and the capture change on edition 1, do not: both write the one errorMessage and draw data_error, the line a failed page read draws too, the same for both'
+  issue: 'CIRISClient#727'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DataManagementViewModel.kt
+  open_until: '_actFailed'
+- id: receipt-check-outlives-its-text
+  card: 'a receipt verdict is held only while the pasted text it was taken over is there; a refresh drops it (CSD/5 L11)'
+  code: 'receiptCheck lives in the controller and survives a refresh, while the pasted text is remembered in the section and starts blank again'
+  issue: 'CIRISClient#701'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DataErasureSections.kt
+  open_until: 'onDispose \{ controller\.clearReceiptCheck\(\) \}'
+- id: erase-501-unworded
+  card: 'a 501 erasure_not_in_62 reads in words: Erasing this isn''t available on this node yet.'
+  code: 'the bundle has no string under that id, so only The node refused (HTTP 501) is drawn'
+  issue: 'CIRISClient#727'
+  where: client/shared/src/desktopMain/resources/localization/en.json
+  open_until: 'erasure_not_in_62'
 - id: lens-identifier-from-this-device
   card: 'with an AI assistant, the erase field is pre-filled with the AI assistant''s trace id, from its own answer to the lens identifier'
   code: 'a node before 0.7.6 answers GET /v1/my-data/lens-identifier itself with this device''s record (CIRISServer passes it on to the AI assistant from 0.7.6). The client pre-fills the field only from a record carrying federation_consents, which only the AI assistant''s does; with an AI assistant and a record without it, it pre-fills nothing, draws txt_data_erase_id_unread (the AI assistant''s id could not be read from this device; the person types it), and never sends an erase for the device''s id (erasePrefill, refusedId). Open until 0.7.6 is the floor'
@@ -48,6 +84,12 @@ owner: CIRISClient
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'client\.get\("\$localNodeUrl/v1/accord/canonical/servers"\)'
   blocked_on: 'O1'
+- id: refused-deletion-says-a-status
+  card: 'a refused deletion says the node''s or the AI assistant''s reason in words, once (`delete_refused`)'
+  code: 'the line holds "API error: HTTP <status>" although the answer''s reason id is at hand where the call fails, and the page''s error line repeats it'
+  issue: 'CIRISClient#699'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DataManagementScreen.kt
+  open_while: 'title = localizedString\("mobile\.data_deletion_failed"\), detail = r\.message'
 ```
 
 ## 1. Mission (why)
@@ -268,7 +310,7 @@ fields:
     use: display-only
     type: string
     example: "peered"
-    renders: "Community trust — the bilateral peering state with this node's federation peers. Not on edition 2, where nothing names a canonical peer (§6 O2). A read that failed is 'Couldn't read this' (txt_data_community_peer_unread), never the pending line"
+    renders: "Community trust — the bilateral peering state with this node's federation peers"
     tag: community_peer_state
   - ceg: x_private:pending_peer_requests
     use: display-only
@@ -420,7 +462,7 @@ to, which is the same posture as the contacts and delegation cards.
 populated: {tag: data_loaded, renders: "the sharing card, the erasure section, the receipt section (agent attached), and Start over beside Erase everything (section 1.1)"}
 empty:     {tag: "proposed:data_empty", renders: "Nothing has been shared from this node. — for the accord block when `eventsSent == 0`; today the counters render 0, which reads as data. On a build WITHOUT an agent the block is data_accord_not_on_this_node — 'Sharing settings live with an agent, and this node runs without one. Nothing has been shared from here.' — which is that build's true empty, and no Enable button is drawn over it"}
 loading:   {tag: data_loading, renders: "mobile.data_loading beside a progress affordance"}
-error:     {tag: data_error, renders: "the page's read failed — a StateBlock at the top of the card that stays until the next refresh, in words only: the sentence for the reason the device gave, else 'Couldn't read this'. An act that failed is never this line but its own, beside its control: a refused Start over or Erase everything (txt_data_act_refused), a deletion (data_lens_deletion_refused, txt_data_delete_no_answer), Enable and the capture change (txt_data_capture_write). It was a snackbar until 2026-09-28, an error state with a timer on it. An accord read that failed for a reason other than an absent route is data_accord_error in the sharing card's place, in words only as well; when the page's own read failed it says the same as data_error"}
+error:     {tag: data_error, renders: "the read or the act failed — a StateBlock at the top of the card that stays until the next refresh. A refused Start over or Erase everything is not this line but its own, beside the two buttons (txt_data_act_refused). It was a snackbar until 2026-09-28, an error state with a timer on it. An accord read that failed for a reason other than an absent route is data_accord_error in the sharing card's place"}
 ```
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
@@ -436,16 +478,15 @@ names three Kotlin files: `DataManagementScreen.kt` (the sharing card),
 (`CIRISApp.kt:4070`), and two of its lines follow it: `txt_data_capture_on_node` is
 drawn on edition 2, `data_lens_deletion_local` on edition 1. The page read carries the
 edition for those two and nothing else names it. Otherwise a 0.6 node differs by what its
-routes answer, which the reads below already allow (`refused`, `not_here`), by the
-canonical peer it doesn't name, and by the sharing switch and its stance (§2.2), which the
-code does not draw yet (`csd:code_gaps`, §2.3). The blocks describe the code as built.
-Where its row cannot be stated or breaks a law, the gated blocks say less, and the
-`csd5-draft` fence after `csd:acts` says what the code does.
-
-**A visit.** Opening the page starts a visit (`DataManagementViewModel.enter`): what the last one read and
-said is gone, and the page is asked again. Every refresh ends the read before it, so an answer to an
-earlier press or visit can't land in a later one. Two things outlive a visit, because they are not reads:
-an act that is still out, and a Start over or an Erase everything nobody answered, which keeps both locked.
+routes answer, which the reads below already allow (`refused`, `not_here`), and by the
+three things §2.2 lists, each declared in `csd:code_gaps` (§2.3) because the
+code does not yet do them. The blocks describe the code as built. Where the code
+breaks a law or its row cannot be stated, the gated blocks say less, and the
+`csd5-draft` fence after `csd:acts` says what the code does. Three places hold the card's
+rule instead of the code, and are the only three: the idle page (a state no Kotlin
+draws, because the code draws it as loading), the refresh and the lens-deletion
+confirm dropping the receipt check (the code drops it only when the pasted text changes).
+Each is a gap in §2.3.
 
 **What the model leaves out** (`FSD/CSD5.md` §6), so a pass says nothing about it:
 
@@ -466,12 +507,9 @@ an act that is still out, and a Start over or an Erase everything nobody answere
   header. (The three `data_row_*` rows handed to a helper as a positional argument are now seen by the scan and mapped.)
 * The words and the position of the switch and of the consent line. They are one tag each and no
   other instance depends on the value, so the model does not carry it and does not check them.
-* What the read of the canonical peer came to. The code draws one of three lines: the peer's trust, that none is named
-  yet (the device's answer), or that it couldn't be read. The model draws the three together under the loaded settings and
-  carries no peer. On edition 2 no peer is read and none of the three is drawn (`readsCommunityPeer`).
-* **An app that could not go on by itself.** After a Start over or an Erase everything that the device did, a phone's app
-  restarts itself. If that fails, the page says so under `data_error` in the words of a restart that did not come back
-  (`mobile.data_start_over_not_back` or `mobile.data_erase_all_not_back`, and what to do). The model leaves the page on every answered act.
+* Whether a canonical peer was read. The code draws the peer's trust line when one was read and the pending line when not
+  (a failed read is drawn as pending, gap `peers-failure-drawn-as-pending`); the model draws both under the loaded settings
+  and carries no peer. Edition 2 draws neither (gap `community-peer-rows-on-edition-2`).
 * **The capture block is modelled as the edition 2 build draws it.** On edition 1 and when the edition is not
   read, the same tags are drawn from the agent's `consent_given`, and the switch writes
   `PUT /v1/my-data/accord-settings` (the fence). The edition the page read carries is for the two lines named
@@ -479,8 +517,7 @@ an act that is still out, and a Start over or an Erase everything nobody answere
   drawn there and nowhere else.
 * The capture setting's two known values (on, off) are one: both draw the same tags and the switch. The four
   endings of a capture write (done, refused, not served, no answer) and the change of its refused words by
-  reason id are one `act_error` value, `capture`; the Kotlin keeps that line apart from the error line, and draws it
-  under Enable too, for what Enable came to while the adapter is not loaded (the fence).
+  reason id are one `act_error` value, `capture`; the Kotlin keeps that line apart from the error line.
   The disabled switch and button while a capture write is in flight are not modelled.
 * The delete reason's text. It is sent and nothing drawn or enabled depends on it, so the field is
   `untracked` and the delete write sends nothing in the model; it halves the state space.
@@ -525,13 +562,16 @@ local:
   pasted:        {type: text, lives_while: "drawn and mode = agent"}
   # `capture`: how the last change of the capture switch ended (txt_data_capture_write): the node took it, refused
   # it (reason id or http.N), does not serve the route (a bare 404 on the PUT), or nothing came back. One line, one
-  # tag, so one value stands for the four (§2.1 leaves out). Enable and the capture change on edition 1 end in the same
-  # line (the fence).
-  # `refused`: the node refused a reset or a wipe. It is said beside the two buttons with its reason (txt_data_act_refused).
+  # tag, so one value stands for the four (§2.1 leaves out). The code keeps it apart from the error line below.
+  # `error`: the page's one error line (the view model's errorMessage, drawn as data_error). Of the acts below only a
+  # refused lens deletion draws it, beside its own line; Enable and the capture change on edition 1 do in the code
+  # (§2.3 gap act-failure-one-line).
+  # `refused`: the node refused a reset or a wipe. It is said beside the two buttons with its reason
+  # (txt_data_act_refused), and the page draws no data_error for it (DataManagementScreen.kt:256).
   # `no_answer`: a reset or a wipe nobody answered. Beside the two buttons too: "No answer: it isn't known whether this was
   # done.", what `after_act` says of it (txt_data_act_reread_result), and the two acts locked until that read shows that
   # nothing happened (§2.1 leaves out how long).
-  act_error:     {type: enum, values: [none, refused, capture, no_answer], keyed_on: reason_id}
+  act_error:     {type: enum, values: [none, error, refused, capture, no_answer], keyed_on: reason_id}
   # Whether the node's answer to the last trace erasure was a refusal (a refusal is an answer, so the write is
   # `done`); otherwise it carried counts.
   erase_result:  {type: enum, values: [none, refused]}
@@ -540,9 +580,8 @@ local:
   delete_result: {type: enum, values: [none, requested, refused, no_answer]}
 reads:
   # One refresh: GET /v1/my-data/lens-identifier, then (agent) GET /v1/my-data/accord-settings,
-  # then, except on edition 2, GET /v1/federation/peers. `failed` is the first one failing. The Kotlin reads them in
-  # one coroutine behind one isLoading flag (DataManagementViewModel.refresh), so they are one read. A no is a failed read
-  # here too (the owner's stop, an ended session, the rate limiter): the error line is then the sentence for its reason.
+  # then GET /v1/federation/peers. `failed` is the first one failing. The Kotlin reads them in
+  # one coroutine behind one isLoading flag (DataManagementViewModel.refresh), so they are one read.
   #   accord: settings = 2xx; not_loaded = 404 (the adapter is not loaded, or the host has no
   #   route); failed = any other failure, and also the lens read failing before it was asked.
   page:
@@ -662,12 +701,16 @@ instances:
     primitive: StateBlock
     of: page
     states:
-      # Nobody has asked for the page yet: nothing is drawn under the bar. Opening it asks (`enter`).
+      # The code draws a page nobody has asked yet as loading (isLoading starts true). L3 forbids that and
+      # L2 wants a state for it, so the gated model gives an idle page its own state, which no Kotlin draws
+      # (§2.1 leaves out, §2.3 gap not-asked-drawn-as-loading).
       idle:      "page = idle"
       loading:   "page = pending"
       error:     "page = failed"
       populated: "page = ok"
     was: {loading: data_loading, populated: data_loaded, error: data_error}
+  # The page's error line, for an act that failed: errorMessage, drawn as data_error (the same tag).
+  - {id: act_error, primitive: FieldRow, present: "act_error = error", was: data_error}
   # A reset or a wipe the node refused, with its reason, beside the two buttons: nothing was erased (section 1.1).
   - {id: act_refused, primitive: FieldRow, present: "act_error = refused"}
   # A wipe or reset nobody answered: title and line, then what the read of what it left says (being read, it happened, it
@@ -690,10 +733,8 @@ instances:
   - {id: capture_on_node, primitive: FieldRow, present: "agent_loaded and page.edition = two"}
   - {id: capture_write, primitive: FieldRow, present: "act_error = capture"}
   - {id: community_trust, primitive: CardShell, present: agent_loaded, was: community_trust_section}
-  # One of these three, and none on edition 2 (§2.1 leaves out): the peer's trust, that none is named, that it wasn't read.
-  - {id: community_peer, primitive: FieldRow, of: page, present: "agent_loaded and page.edition != two", was: community_peer_state}
-  - {id: community_pending, primitive: FieldRow, of: page, present: "agent_loaded and page.edition != two", was: community_pending}
-  - {id: community_peer_unread, primitive: FieldRow, present: "agent_loaded and page.edition != two"}
+  - {id: community_peer, primitive: FieldRow, of: page, present: agent_loaded, was: community_peer_state}
+  - {id: community_pending, primitive: FieldRow, of: page, present: agent_loaded, was: community_pending}
   - {id: community_consent, primitive: FieldRow, of: page, present: agent_loaded, was: community_consent_state}
   - {id: delete_reason, primitive: Field, untracked: true, present: agent_loaded, was: input_delete_traces_reason}
   # The agent's answer to the deletion request: REQUESTED, never done (CIRISAgent#1212).
@@ -704,7 +745,6 @@ instances:
   - {id: delete_local, primitive: FieldRow, present: "agent_loaded and delete_result = requested and page.edition = one", was: data_lens_deletion_local}
   - {id: delete_sla, primitive: FieldRow, present: "agent_loaded and delete_result = requested", was: data_row_deletion_sla}
   - {id: delete_no_answer, primitive: FieldRow, present: "agent_loaded and delete_result = no_answer"}
-  # Its reason in words, once: the bundle's sentence, else what the AI assistant said itself; never a status.
   - {id: delete_refused, primitive: FieldRow, present: "agent_loaded and delete_result = refused", was: data_lens_deletion_refused}
   - id: delete_sheet
     primitive: ConfirmSheet
@@ -713,7 +753,7 @@ instances:
     confirm:
       - issue: delete
         on_ok:      [{set: {delete_result: requested, act_error: none}}, {ask: page}, {drop: [check, after_act]}]
-        on_refused: [{set: {delete_result: refused, act_error: none}}, {drop: [after_act]}]
+        on_refused: [{set: {delete_result: refused, act_error: error}}, {drop: [after_act]}]
         # No answer is not a refusal: it says so (txt_data_delete_no_answer, and no other line), and the page is read again.
         on_fail:    [{set: {delete_result: no_answer, act_error: none}}, {ask: page}, {drop: [check, after_act]}]
     was: {root: sheet_delete_traces, confirm: btn_delete_traces_confirm, cancel: btn_delete_traces_cancel}
@@ -831,8 +871,8 @@ instances:
 acts:
   # Always pressable (btn_refresh has no `enabled`). The key is asked from the receipt section's own
   # appearance, which the gate cannot write; the refresh stands in for it (§2.1 leaves out).
-  # The receipt check goes with the pasted text: the section isn't drawn while the page is read, and leaving it
-  # drops both (`DeletionReceiptSection`, onDispose).
+  # The gated refresh drops the receipt check, which the code does not (§2.1 leaves out, §2.3 gap
+  # receipt-check-outlives-its-text); without the drop L11 fails, and the fence below holds the code's refresh.
   - {id: refresh, present: "mode = agent", effect: [{ask: page}, {ask: rkey}, {drop: [check, after_act]}, {set: {act_error: none}}], was: btn_refresh}
   # The same button without an agent: the receipt section is not drawn, so no key is asked. Two acts stand
   # for one button because the gate has no ask guarded by the mode.
@@ -842,7 +882,8 @@ acts:
     present: "agent_loaded and page.capture != unknown"
     effect:
       - issue: capture
-        # Any end of the write re-reads the page.
+        # Any end of the write re-reads the page. The gated model drops the receipt check on every ask of the
+        # page (L11); the code does not (§2.1 leaves out).
         on_ok:      [{set: {act_error: capture}}, {ask: page}, {drop: [check, after_act]}]
         on_refused: [{set: {act_error: capture}}, {ask: page}, {drop: [check, after_act]}]
         on_fail:    [{set: {act_error: capture}}, {ask: page}, {drop: [check, after_act]}]
@@ -900,23 +941,25 @@ writes:
   # confirm in front of it, and the button has none: L6 FAILS. Left as built (§6 0.5.x).
   enable: {sends: [], row: {family: "consent:replication:{version}", verb: attest, scope: federation}, confirm: false}
 acts:
-  # Both end in the capture line (txt_data_capture_write): a no with its reason, or no answer, and then the page is read
-  # again because it may have been done. After one the AI assistant took, the page that is read again says it.
+  # The code's refresh: always pressable, it does not drop the receipt check (L11 FAILS: the verdict
+  # outlives the pasted text the section forgets while the page loads).
+  # The code's delete does not drop the check either (on_ok: set the result, ask the page).
+  - {id: refresh_as_coded, effect: [{ask: page}, {ask: rkey}, {set: {act_error: none}}], was: btn_refresh}
   - id: toggle_share
     present: agent_loaded
     effect:
       - issue: share
         on_ok:      [{ask: page}]
-        on_refused: [{set: {act_error: capture}}, {ask: page}]
-        on_fail:    [{set: {act_error: capture}}, {ask: page}]
+        on_refused: [{set: {act_error: error}}]
+        on_fail:    [{set: {act_error: error}}]
     was: switch_consent
   - id: enable_adapter
     present: can_enable
     effect:
       - issue: enable
         on_ok:      [{ask: page}]
-        on_refused: [{set: {act_error: capture}}]
-        on_fail:    [{set: {act_error: capture}}, {ask: page}]
+        on_refused: [{set: {act_error: error}}]
+        on_fail:    [{set: {act_error: error}}]
     was: btn_enable_accord
 ```
 
@@ -1018,9 +1061,10 @@ not reach them.
   `Unsupported` (`src/federation_admin.rs`, the arm after the persist call;
   the server's own text: persist 62.0 does not erase, "erasure returns after the
   tag"). Its REV12 note says persist `14132457` restored
-  `delete_traces_for_agent_id_hash`, and the persist the server builds against (v62.0.4, and 62.0.5 in its patch) implements it on both backends with no `Unsupported` arm (read from source, not run). Whether 0.6.0 answers 501 is §6 O4. The handler also answers 400 `{error}` (blank fields, bad body) and 500 `{error: "erasure failed: …"}`. The screen draws the
-  501 as its sentence alone (`data_erase_refused`, `erasure_not_in_62`: "Erasing this isn't available on this device yet."),
-  as every refusal of an erasure whose id the bundle has words for, except who may erase (401, 403), which is this page's own sentence.
+  `delete_traces_for_agent_id_hash`, and the persist the server builds against (v62.0.4, and 62.0.5 in its patch) implements it on both backends with no `Unsupported` arm (read from source, not run). Whether 0.6.0 answers 501 is §6 O4. The handler also answers 400 `{error}` (blank fields, bad body) and 500 `{error: "erasure failed: …"}`. The screen already draws a refusal:
+  `data_erase_refused`, "The node refused (HTTP 501)". The sentence the server
+  proposes for the id, "Erasing this isn't available on this node yet.", is
+  in no bundle (§2.3 gap), so the card says nothing more than the status.
   `POST /v1/auth/erasure` has the same arm and answers 501
   `auth.signed_request_awaits_persist` before it, for a signed request.
 * *Start over and Erase everything* (section 1.1). `POST /v1/system/data/reset-account` and
@@ -1145,11 +1189,11 @@ never a version.
 Every difference is a `csd:code_gaps` entry at the top of the card; closing one means deleting its entry in the commit that closes it. The gaps that need new strings, and what they say (English; the pipeline translates the rest):
 
 * The capture setting could not be read (`mobile.data_traces_not_known`: "Whether traces are being captured could not be read."), the community line while the sharing stance is unread (`mobile.data_community_consent_not_known`: "Whether your traces are being shared is not known right now."), "Read it again" (`mobile.data_capture_reread`), the note "Whether traces are captured is a setting on this node. Changing it here changes it there." (`mobile.data_capture_on_node`), and the write endings `mobile.data_capture_write_done` ("The node accepted the change."), `_refused` ("The node refused the change."), `_not_served` ("This node does not take that change yet."), `_no_answer` ("The node did not answer, so the change may not have been made."). The refused ending adds the reason id, worded when the bundle has it (the eleven `config.*` ids). The stance read failing on edition 2 will need its own line when the stance is read.
-
+* `mobile.erase_not_in_62`: "Erasing this isn't available on this node yet."
 * A disabled `btn_erase_traces` and `btn_check_receipt` say why only while they are disabled; today they say nothing (`reason: null`, an L5 debt in the baseline).
 * The six `auth.owner_gate.*` ids already have English, but it is the server's ("contacts and chat are owner (SYSTEM_ADMIN) surfaces"). On this screen it is the wrong subject; the shared strings are reworded to say who can do the act, not which surface it is.
 
-These strings have no reader on edition 2, where no peer is named: `mobile.data_community_label`, `data_community_canonical`, `data_community_peer_label`, `data_community_trusted`, `data_community_untrusted`, `data_community_pending` and `data_community_trust_title`. They are read only in `DataManagementScreen.kt`. `data_community_consent_active` and `_paused` are read on edition 1 and unknown only, and `data_traces_active`, `data_traces_disabled` and `data_trace_collection` are the capture line's words on every edition.
+After the peer gap closes, these strings lose their reader on edition 2: `mobile.data_community_label`, `data_community_canonical`, `data_community_peer_label`, `data_community_trusted`, `data_community_untrusted`, `data_community_pending` and `data_community_trust_title`. They are read only in `DataManagementScreen.kt`. `data_community_consent_active` and `_paused` are read on edition 1 and unknown only, and `data_traces_active`, `data_traces_disabled` and `data_trace_collection` are the capture line's words on every edition.
 
 ## 3. Contracts (who)
 
@@ -1174,7 +1218,7 @@ These strings have no reader on edition 2, where no peer is named: `mobile.data_
 | a human-readable receipt page | `GET /v1/verification/public/{deletion_id}` | CIRISAgent (`verification.py:218`) | live; **not called** — static HTML that echoes the id and looks nothing up, so linking it would imply a verification that page does not do |
 | **a receipt to check** | — (`sign_deletion_proof`, `verification.py:106`, has no caller on main) | CIRISAgent | **missing** — `blocked_by: CIRISAgent#1207`. The card verifies a pasted receipt; nothing mints one |
 | an erasable payload | — (the disclosure store is unbuilt) | CIRISPersist | **missing** — `blocked_by: CIRISPersist#914`: nothing minted today is erasable |
-| peers / peering state | `GET /v1/federation/peers` | CIRISServer | live — `src/federation_peers.rs`, mounted on 0.6. The screen reads the first peer whose `canonical` is true, to draw its trust; on 0.6 the node holds a canonical only by a verified conferral, so a fresh node names none. On edition 2 the screen does not ask (`readsCommunityPeer`, §6 O2) |
+| peers / peering state | `GET /v1/federation/peers` | CIRISServer | live — `src/federation_peers.rs`, mounted on 0.6. The screen reads the first peer whose `canonical` is true, to draw its trust; on 0.6 the node holds a canonical only by a verified conferral, so a fresh node names none. That row goes on edition 2 (`community-peer-rows-on-edition-2`) |
 | grant federation consent | `GET /v1/accord/canonical/servers` (`src/accord_provision.rs`, mounted on the loopback router), then `POST /v1/federation/consent` (owner-gated) — `authorFederationConsent`, `CIRISApiClient.kt` | CIRISServer | live on 0.5.x. (`/v1/accord/canonical-servers`, with a hyphen, 404s.) **0.6: both routes are mounted (the first on loopback), the first answers `{servers: []}` on a fresh node** (persist 62 holds a server canonical only by a verified conferral; "empty on a fresh node" is not observed), so the call finds no peer and throws; the route can also answer 500 `{error}`; the agent no longer grants trace sharing there, so the call has no purpose on edition 2. On v62 the canonical set is the seats of the genesis bundle in force; who this step consents to follows the bundle (O1) |
 | Start over (reset, section 1.1) | `POST /v1/system/data/reset-account` | CIRISServer | live — `src/system_data.rs:379`, owner + `CapabilityVerb::Wipe`, non-delegable. Mounted on 0.6, same gate |
 | Erase everything (wipe, section 1.1) | `POST /v1/system/data/wipe-signing-key` | CIRISServer | live — `src/system_data.rs:383`, same gate; mounted on 0.6. Both of these go to `baseUrl`, which is the node on every install since 0.6.16, and the node answers them itself. What the confirms say follows the node's feature `node:reset-clears-assistant-files` (`Capability.NODE_RESET_CLEARS_ASSISTANT_FILES`, CIRISServer 0.7.6). From 0.7.6 both answers carry `data.not_removed` (paths still on disk when the node answered) and `data.finishes_on_restart`; the answer's `data.message` is drawn as detail, never parsed. Whatever the answer said, the app checks after the restart that the node is in first run and the old session is refused (section 2.2, "Start over and Erase everything, what the client says"). The third fact of both confirms follows `node:reset-ends-ownership` (since 0.7.7, section 1.1). The route checker attributes them to the agent because the agent serves the same paths |

@@ -88,9 +88,8 @@ other device…'. Then the section draws the digits and words to compare, the st
 person being joined, and Cancel, and the person goes on through the wizard while the other
 device answers; the section keeps polling. A step-1 line says the request goes now
 (`mobile.setup_join_now`). A person who presses Next without sending is not stopped: Apply's
-join item sends it (CSD-147). While that item waits, the same digits, words and state line are
-drawn under it (`ReviewStep.kt` `Applying`, the same `AddDeviceProgressBlock`), whether the
-request went out there or on step 1; an end is the item's own line, with its one Try again.
+join item sends it (CSD-147), and there the match code is not drawn (gap
+`no-code-when-sent-at-apply`).
 
 **A live request locks the way back.** While the request is being sent, re-read or live
 (`pathLocked`), 'Make a new CIRIS ID instead' is disabled with 'A request to your other
@@ -110,8 +109,11 @@ show as that end). The node has no refusal id for "nothing to cancel": there is 
 `add_device.already_owned` (`already_owned` is only a value of `node_owner`). A refusal
 (503 `add_device.no_transport`) keeps the request live and the reason shows
 (`add_device_cancel_error`); no answer is
-`txt_add_device_cancel_unsure` and the wizard re-reads (`txt_add_device_cancel_still_live`
-when the request turns out still open).
+`txt_add_device_cancel_unsure` and the wizard re-reads until the node answers: the request is still
+open (`txt_add_device_cancel_still_live`, drawn while it can be cancelled again), it is over, or the
+read itself is refused by id. `add_device.no_transport` there is a node that came back without its
+mesh: it holds no request, so the request counts as withdrawn. Any other reason shows
+(`add_device_cancel_error`), and Cancel is offered again.
 
 **`add_device.unreachable` and `add_device.owner_route_pending`** on the POST are
 re-sent by the wizard every 10 s (or after the node's Retry-After, capped at 30 s) for up
@@ -120,10 +122,8 @@ with Cancel available, then show the refusal by id with Try again. A POST with n
 or 409 `add_device.join_in_flight`, is never re-sent: the wizard re-reads (`unsure`,
 `txt_add_device_unsure`) and the read decides.
 
-**A disabled Send says why**: while the field is blank, 'Paste or scan the code from your other
-device first.' stands under it (`btn_add_device_send__reason`), and under Send a new request
-(`btn_add_device_new_request__reason`). Next on a blank field marks the missing code
-(`txt_setup_you_contact_missing`, CSD-083).
+**A disabled Send says nothing about why** (gap `send-disabled-no-reason`); Next on a blank
+field marks the missing code (`txt_setup_you_contact_missing`, CSD-083).
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -187,7 +187,7 @@ fields:
 
 ```yaml csd:states
 populated: {tag: card_add_this_device, renders: "the name and code fields, Paste and the scan action, and Send; once sent, the digits, words, the state line, the person being joined and Cancel"}
-empty:     {tag: input_add_device_contact, renders: "the code field blank, with the hint above it: Send is disabled and the line under it says why (`btn_add_device_send__reason`)"}
+empty:     {tag: input_add_device_contact, renders: "the code field blank, with the hint above it: Send is disabled and nothing beside it says why (gap `send-disabled-no-reason`)"}
 loading:   {tag: btn_add_device_send, renders: "'Asking your other device…' on the disabled send button while `POST /v1/setup/add-device` is in flight"}
 error:     {tag: txt_add_this_device_refusal, renders: "the refusal by id with the node's English, and Try again on the same button. Distinct from `denied`/`expired`/`failed`, which are answers about a request that WAS sent and say 'Send a new request'"}
 ```
@@ -197,7 +197,9 @@ polled while the person answers Secure, Private (and Your agent), and the sectio
 where it stands to anyone who goes Back to step 1. Review lists "Join your CIRIS ID", and
 Apply's first item is the join (`ApplyItem.JOIN`, `row_setup_apply.join`, CSD-147): it sends
 the request if none is live, says 'waiting for your other device' until the join is seated
-or over, and a join that ends is that item's refusal by reason id with Try again. Then the
+or over, and a join that ends is that item's refusal by reason id with Try again, and with Back,
+because another code can only be given here. A device of its own that says nothing for 90 s ends the
+item as no answer; Try again then asks on and sends no second request. Then the
 owner session is collected once with the pickup the 202 carried (CSD-147 `run_session`); a
 seat that earned none says so without telling the person to set up again
 (`add_device.session_unavailable`, `mobile.add_device_sign_in_with_key`). There is no
@@ -250,7 +252,7 @@ name is not the derived one, the instance says so with `was:`:
 | `scan_add_device_code_paste` | `btn_add_device_scan_status`: the `QrScanAction`'s one sentence on a device that cannot scan (no camera, or a build without the scanner), drawn with no button (CIRISClient#415). The screen names this tag itself (`AddDeviceTags.SCAN_STATUS`) so the gate can read it |
 | `btn_add_device_paste`, `txt_add_device_paste_empty` | `btn_add_this_device_paste`, `txt_add_this_device_paste_empty` (CIRISClient#375) |
 | `txt_add_device_refusal` | `txt_add_this_device_refusal` |
-| `txt_add_device_status` (value: the phase) | `text_add_device_status` (value `requested`, `applied`, `denied`, … `unsure`) |
+| `txt_add_device_status` (value: the phase) | `text_add_device_status` (value `requested`, `applied`, `denied`, …) |
 | `code_add_device_match`, `txt_add_device_match_words` | `text_add_device_match_code`, `text_add_device_match_words` |
 | `txt_add_device_owner`, `txt_add_device_node_owner` | `text_add_device_owner`, `text_add_device_node_owner` |
 | `txt_add_device_cancel_line` | `text_add_device_cancel_outcome` and `add_device_cancel_error` |
@@ -378,7 +380,7 @@ instances:
   # An end carries its reason by id with the node's English.
   - {id: failure, primitive: FieldRow, of: join, present: "shown and over", was: txt_add_device_failure}
   - {id: cancel_unsure, primitive: FieldRow, present: "cancel_line = unsure and join != ok", was: txt_add_device_cancel_unsure}
-  - {id: cancel_still_live, primitive: FieldRow, present: "cancel_line = unsure and live", was: txt_add_device_cancel_still_live}
+  - {id: cancel_still_live, primitive: FieldRow, present: "cancel_line = unsure and live and cancellable", was: txt_add_device_cancel_still_live}
   - {id: cancel_line, primitive: FieldRow, present: "cancel_line in [answered, refused]", was: [text_add_device_cancel_outcome, add_device_cancel_error], was_why: "the cancel's outcome is one line; the code draws an answer (withdrawn, or `seated`: nothing left to cancel) in one tag and another refusal in another, and the model keeps one value (cancel_line)"}
 ```
 
@@ -393,12 +395,8 @@ acts:
   # value is the person's, as when typed, so the model follows only that Paste was pressed.
   - {id: paste, present: editable, effect: [{set: {paste_tried: true}}], was: btn_add_this_device_paste}
   # The one early act of the wizard: the request goes to the other device from step 1.
-  # Off while the code field is blank, and the line under it says so.
   - id: send
     present: can_send
-    slots: [reason]
-    enabled: "contact != blank"
-    reason: mobile.add_device_send_needs_code
     effect:
       - set: {result: none}
       - set: {unsure: false}
@@ -409,9 +407,6 @@ acts:
         on_fail:    [{set: {sent: true}}, {set: {unsure: true}}, {ask: join}]
   - id: new_request
     present: "shown and (over or interrupted)"
-    slots: [reason]
-    enabled: "contact != blank"
-    reason: mobile.add_device_send_needs_code
     effect:
       - set: {result: none}
       - set: {unsure: false}
@@ -422,7 +417,7 @@ acts:
         on_fail:    [{set: {sent: true}}, {set: {unsure: true}}, {ask: join}]
   - id: cancel
     present: cancellable
-    enabled: "cancel_line != unsure"
+    enabled: "cancel_line != unsure or live"
     reason: mobile.add_device_cancel_unsure
     effect:
       - issue: cancel_join
@@ -457,12 +452,16 @@ row either and stops this device's side only, so the model has it as one step. T
   locked and the button reads 'Asking your other device…' (`send = pending`).
 * **Cancel's answer.** The model re-reads after a cancel's answer; the code clears
   locally. A cancel with no answer disables Cancel until the re-read decides
-  (`cancelUnsure`).
+  (`cancelUnsure`). A re-read refused by id decides too (§2): the model draws nothing for a refused
+  read, the code says that the request is withdrawn, or why the node doesn't say.
 * **The match code during `seating`.** The code keeps the digits and words drawn
   while the phase is REQUESTED, which includes the node's `seating`; the model draws
   them in `waiting` and `approved` alike.
-* **Apply draws the code too.** The model follows this section; the same digits, words and
-  state line under Apply's join item (§2) are drawn from the same state while that item waits.
+* **A disabled Send says nothing about why.** L5 asks a disabled act to name its
+  reason, and the only text that exists is the hint above the field, which is always
+  on screen. So the model does not follow the disabled state on a blank field, and
+  the gap `send-disabled-no-reason` stays open until a reason is drawn beside the
+  button only while it is disabled (new key, `mobile.add_device_send_needs_code`, §6).
 
 ### 2.2 What the 0.6 join does
 
@@ -543,6 +542,21 @@ owner's half is CSD-094 §3.
 * **Not on 0.6, `0.6: pending (CIRISServer)`:** a held-for-agreement approval from two
   devices (CSD-095, CSD-094 §6); and a fed-ID resolved to a node by the canonical.
 
+```yaml csd:code_gaps
+- id: send-disabled-no-reason
+  card: 'a disabled Send and Send a new request say why, in a line drawn beside the button only while it is disabled'
+  code: 'they are disabled while the code field is blank and draw no reason; the only text is the hint above the field, which is always drawn'
+  issue: 'CIRISClient#724'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AddDeviceScreens.kt
+  open_until: 'mobile\.add_device_send_needs_code'
+- id: no-code-when-sent-at-apply
+  card: 'the digits and words to compare are drawn wherever this device waits for the other one, including Apply when the request was first sent there'
+  code: 'only the step-1 section draws them (AddDeviceProgressBlock); a request first sent by Apply''s join item waits on Review with the item''s line alone, so the person has nothing on this device to compare with the code the other device shows'
+  issue: 'CIRISClient#683'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/ReviewStep.kt
+  open_until: 'AddDeviceProgressBlock|text_add_device_match_code'
+```
+
 **After the seat: the sign-in reaches the owner (CIRISClient#436).** The add-device session is the
 owner's, and a Google or Apple sign-in made on step 1 before "Already use CIRIS on another device?"
 was only held. Right after the session is collected, Apply links it (`POST /v1/auth/oauth/link` with
@@ -603,6 +617,9 @@ On opening the wizard, `probeAddDevice` asks `GET /v1/setup/add-device` once:
   the wizard resumes the add-device path and keeps polling.
 * `seated`: it resumes at the seat; the session is collected at Apply only while the
   pickup is still held, which a restart loses (§2.2).
+* `denied`, `expired` or `failed`: that request is over, so step 1 stays as it is, with what the
+  person has answered since (a window made anew opens the wizard, and asks, again). Whoever opens the
+  section finds the end there, and Send a new request.
 * `idle`: nothing outstanding; step 1 stays as it is (the new-ID form).
 * a bare 404, or no answer: a read that failed. Nothing is concluded, and the link is not
   disabled for it.
@@ -691,7 +708,7 @@ CIRISEdge#683).
   session collect and the node options, THEN `POST /v1/setup/complete`, the same order the
   self-claim uses. The agent's setup-complete should not assume the node was self-claimed
   with the account's password: on this path the binding came from the other device.
-* **A pickup that never answers settles as seated and not signed in**, with the stated reason (`mobile.setup_claim_timed_out`, Try again collects once more); setup then finishes and the agent's completion is its own outcome.
+* **A pickup that never answers settles as seated and not signed in**, with the stated reason (`mobile.setup_apply_no_answer`, Try again collects once more); setup then finishes and the agent's completion is its own outcome.
 * **No account on this path.** The join writes the owner's account on this device, so the
   path asks no password. Signing in later is with the person's own key.
 * **0.6.** The request body is `{code, label, device_class, via}`; there is no `complete`,

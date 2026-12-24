@@ -4,6 +4,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import ai.ciris.mobile.shared.ceg.Envelope
 import ai.ciris.mobile.shared.ceg.EnvelopeMember
+import ai.ciris.mobile.shared.ceg.cohortScopeOf
 import ai.ciris.mobile.shared.ceg.shortKey
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
@@ -38,7 +39,7 @@ import androidx.compose.ui.unit.dp
  *
  * Each row is a [FieldRow] with the plain label from the envelope member's
  * localization key and the protocol field name under it in mono. A
- * [Fact.NotSent] renders "This was not provided." in the error tone —
+ * [Fact.NotSent] renders "This node did not send this." in the error tone —
  * deliberately not the empty treatment: an absent fact is a fact about the
  * node, and a person should see it as such.
  */
@@ -125,15 +126,11 @@ fun ReceiptSheet(
                     mono = receipt.holders != null,
                     tag = "receipt_holders",
                 )
-                val notes = receipt.notes
                 FieldRow(
                     label = localizedString("mobile.receipt_notes"),
-                    value = when {
-                        notes == null -> localizedString("ceg.envelope.not_sent")
-                        notes.isEmpty() -> localizedString("mobile.receipt_notes_none")
-                        else -> notes.joinToString("\n") { "${it.by}: ${it.text}" }
-                    },
-                    tone = if (notes == null) Tone.DANGER else if (notes.isEmpty()) Tone.DIM else Tone.INK,
+                    value = if (receipt.notes.isEmpty()) localizedString("mobile.receipt_notes_none")
+                    else receipt.notes.joinToString("\n") { "${it.by}: ${it.text}" },
+                    tone = if (receipt.notes.isEmpty()) Tone.DIM else Tone.INK,
                     tag = "receipt_notes",
                     divider = receipt.acts.isNotEmpty(),
                 )
@@ -201,34 +198,22 @@ private fun FactRow(member: EnvelopeMember, fact: Fact, tag: String, keyish: Boo
             label = localizedString(member.labelKey), protocol = member.wire,
             value = localizedString("ceg.envelope.not_sent"), tone = Tone.DANGER, tag = tag, divider = divider,
         )
-        is Fact.InOurWords -> {
-            val notSent = localizedString("ceg.envelope.not_sent")
-            FieldRow(
-                label = localizedString(member.labelKey), protocol = member.wire,
-                // The row's tag says both lines, as the row does.
-                modifier = Modifier.testable(tag, "$notSent ${fact.words}"),
-                value = notSent, tone = Tone.DANGER, gloss = fact.words, divider = divider,
-            )
-        }
     }
 }
 
 @Composable
 private fun ScopeRow(fact: Fact, note: String?) {
     val member = Envelope.cohortScope
-    val wire = when (fact) { is Fact.Wire -> fact.value; is Fact.ByRule -> fact.value; Fact.NotSent, is Fact.InOurWords -> null }
-    val sent = wire?.let { circleSent(it) }
-    if (sent != null) {
-        val (circle, nameKey) = sent
-        val name = localizedString(nameKey)
-        val pill: (@Composable () -> Unit)? = if (circle == null) null else ({ ScopePill(circle, name = name) })
+    val wire = when (fact) { is Fact.Wire -> fact.value; is Fact.ByRule -> fact.value; Fact.NotSent -> null }
+    val scope = wire?.let { cohortScopeOf(it) }
+    if (scope != null) {
         FieldRow(
-            label = localizedString(member.labelKey), protocol = member.wire, tag = "receipt_scope", value = name,
+            label = localizedString(member.labelKey), protocol = member.wire, tag = "receipt_scope",
             gloss = listOfNotNull(
                 (fact as? Fact.ByRule)?.let { localizedString("ceg.envelope.by_rule", "cc", it.ccRef) },
                 note,
             ).joinToString(" ").ifBlank { null },
-            input = pill,
+            input = { ScopePill(scope) },
         )
     } else {
         FactRow(member, fact, "receipt_scope", keyish = false)

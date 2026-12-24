@@ -50,7 +50,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.flow.first
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
@@ -88,6 +87,7 @@ fun ClaimNodeScreen(
     // The person's own age band, read on entry BEFORE anything is typed or sent (CIRISClient#357). A minor band
     // on record draws the refusal in place of the form; until the read has answered, the form is not drawn.
     val claimAge by viewModel.claimAge.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.readClaimAge() }
     val cohortScopes by viewModel.cohortScopes.collectAsState()
 
     var codeInput by remember { mutableStateOf("") }
@@ -102,8 +102,8 @@ fun ClaimNodeScreen(
     // NodeCode and a one-time PIN into. Checking on entry means the operator
     // learns that before making a trip to the target node for its PIN file, rather than
     // after -- see docs/FSD-remote-first-run-claim.md A2.
-    val signerReady by viewModel.localSignerReady.collectAsState()
-    androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.enterClaim() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.checkLocalSigner() }
+    val signerMissing = bootstrap.localSignerReady == false
 
     // While the connect-or-claim pipeline is running we disable the button.
     val inFlight = bootstrap.inProgress || bootstrap.claimInProgress
@@ -156,7 +156,7 @@ fun ClaimNodeScreen(
                 return@Column
             }
 
-            if (signerReady == false) {
+            if (signerMissing) {
                 Spacer(Modifier.height(16.dp))
                 Card(
                     modifier = Modifier.fillMaxWidth().testable("card_claim_no_signer"),
@@ -241,25 +241,24 @@ fun ClaimNodeScreen(
             Spacer(Modifier.height(20.dp))
 
             // ── Claim button: connectByNodeCode → (PINNED) → claimAdmin ───────
-            // One predicate for the button and /click. Off until this device's own node has said that it can sign.
-            val filledIn = codeInput.isNotBlank() && pinInput.isNotBlank()
-            val canSubmit = !inFlight && signerReady == true && filledIn && !claimed
-            var presses by remember { mutableStateOf(0) }
-            val submit: () -> Unit = {
-                viewModel.clearBootstrap()
-                // Step 1: decode → connect → identity-pin. The press is counted
-                // once that is under way: below it waits for the PINNED profile
-                // and chains the claim then.
-                viewModel.connectByNodeCode(codeInput.trim())
-                presses++
-            }
+            // One predicate for the button and /click.
+            val canSubmit = !inFlight && !signerMissing &&
+                codeInput.isNotBlank() && pinInput.isNotBlank() && !claimed
             Button(
-                onClick = submit,
+                onClick = {
+                    viewModel.clearBootstrap()
+                    // Step 1: decode → connect → identity-pin. We observe the
+                    // resulting PINNED profile below and chain the claim then.
+                    viewModel.connectByNodeCode(codeInput.trim())
+                },
                 enabled = canSubmit,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
-                    .testableClickable("btn_claim_node_submit", enabled = canSubmit) { submit() },
+                    .testableClickable("btn_claim_node_submit", enabled = canSubmit) {
+                        viewModel.clearBootstrap()
+                        viewModel.connectByNodeCode(codeInput.trim())
+                    },
             ) {
                 if (inFlight) {
                     CircularProgressIndicator(
@@ -278,39 +277,22 @@ fun ClaimNodeScreen(
                 )
             }
 
-            // Why Claim is off, where nothing else on the page says it: the card above speaks for a node that isn't
-            // running, the button for a claim that is out.
-            ai.ciris.mobile.shared.ui.primitives.OffReason("btn_claim_node_submit", off = signerReady == null)
-            if (signerReady == true && !filledIn && !inFlight && !claimed) {
-                val needs = localizedString("mobile.claim_node_needs_code_and_pin")
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = needs,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("btn_claim_node_submit__reason", needs),
-                )
-            }
-
-            // Once the node is identity-pinned, chain the admin claim: once for
-            // each press, so it survives recomposition and never double-fires.
-            // Not on a change of the phase or the node: a second press at the
-            // same node can leave both as they were by the next frame. A node
-            // that another page or the last visit left pinned was not pressed
-            // here.
-            androidx.compose.runtime.LaunchedEffect(presses) {
-                if (presses == 0) return@LaunchedEffect
-                val now = viewModel.bootstrap.first { !it.inProgress }
-                val target = now.pinnedProfile
-                if (target != null &&
-                    now.phase == BootstrapPhase.PINNED &&
-                    !now.isAdminClaimed &&
-                    !now.claimInProgress &&
-                    now.claimNoAnswer == null &&
-                    now.claimError == null
+            // Once the node is identity-pinned, chain the admin claim. Driven
+            // off VM state so it survives recomposition and never double-fires
+            // (claimAdmin/connectByNodeCode both guard on their in-progress
+            // flags). We trigger only on the PINNED→not-yet-claimed edge.
+            androidx.compose.runtime.LaunchedEffect(
+                bootstrap.phase,
+                pinned?.id,
+            ) {
+                if (pinned != null &&
+                    bootstrap.phase == BootstrapPhase.PINNED &&
+                    !claimed &&
+                    !bootstrap.claimInProgress &&
+                    bootstrap.claimError == null
                 ) {
                     viewModel.claimAdmin(
-                        profile = target,
+                        profile = pinned,
                         claimPin = pinInput.trim(),
                         cohortScope = cohortScope,
                     )
@@ -408,28 +390,14 @@ fun ClaimNodeScreen(
                         Text(localizedString("mobile.claim_node_to_consent"))
                     }
                 }
-            } else if (bootstrap.claimNoAnswer != null) {
-                // No answer is not a no: what this device's own list says about it now (CIRISClient#680), after why there was
-                // none where this device said so. A device that is on the list needs no other try.
-                val found = bootstrap.claimNoAnswer!!
-                val yours = found == ai.ciris.mobile.shared.viewmodels.ClaimAfterNoAnswer.YOURS
-                Spacer(Modifier.height(16.dp))
-                ResultCard(
-                    title = localizedString("mobile.child_safety_no_answer_title"),
-                    body = listOfNotNull(bootstrap.claimFailure?.messageKey?.takeIf { !yours }, found.messageKey)
-                        .map { localizedString(it) }.joinToString(" "),
-                    success = yours,
-                    bodyTag = "txt_claim_node_claim_error",
-                )
             } else if (bootstrap.claimError != null) {
                 Spacer(Modifier.height(16.dp))
                 ResultCard(
                     title = localizedString("mobile.claim_node_claim_failed"),
                     // By id where the client owns the sentence (#184), so it
                     // follows a language change; the view model's text otherwise.
-                    body = (bootstrap.claimFailure?.messageKey?.let { localizedString(it) } ?: bootstrap.claimError!!) +
-                        // After a claim that got no answer, that owner can be the person reading this.
-                        if (bootstrap.claimMaybeYours) " " + localizedString("mobile.claim_node_no_answer_not_known") else "",
+                    body = bootstrap.claimFailure?.messageKey?.let { localizedString(it) }
+                        ?: bootstrap.claimError!!,
                     success = false,
                     bodyTag = "txt_claim_node_claim_error",
                 )

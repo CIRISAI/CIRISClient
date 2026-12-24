@@ -138,14 +138,14 @@ class SessionRetryTest {
         advanceTimeBy(5_000)
         val connected = vm.isConnected.value
         val pending = vm.waStatus.value?.pendingDeferrals
-        val reads = vm.reads.value
+        val error = vm.error.value
         // Stopped and drained BEFORE asserting: a watch left running on the test scheduler never lets runTest end.
         vm.viewModelScope.coroutineContext.job.cancel()
         advanceUntilIdle()
 
         assertTrue(connected, "the watch's first cycle failed: ${node.answered.map { it.hit.path to it.status }}")
         assertEquals(2, pending)
-        assertTrue(reads.listRead, "the list was not read: $reads")
+        assertNull(error)
         assertEquals(listOf("sess:stored" to 401, "sess:renewed" to 200), node.sent("/v1/wa/status"), "one 401, answered by one retry")
     }
 

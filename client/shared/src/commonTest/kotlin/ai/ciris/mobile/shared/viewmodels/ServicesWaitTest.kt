@@ -56,7 +56,7 @@ class ServicesWaitTest {
         // failure mode a UI can render, it is a dead process.
         val vm = StartupViewModel(FakePythonRuntime(), FakeCIRISApiClient())
         assertFalse(vm.hasError.value)
-        vm.onErrorDetected(StartupError.ServicesTimeout(10, 22))
+        vm.onErrorDetected("Timeout waiting for services (10/22 online)")
         assertTrue(vm.hasError.value, "a timeout must leave the app in an error state, not kill it")
         assertEquals(StartupPhase.ERROR, vm.phase.value)
         assertTrue((vm.errorMessage.value ?: "").contains("10/22"))
@@ -65,8 +65,8 @@ class ServicesWaitTest {
     @Test
     fun the_error_state_is_latched_so_the_first_cause_survives() {
         val vm = StartupViewModel(FakePythonRuntime(), FakeCIRISApiClient())
-        vm.onErrorDetected(StartupError.Raw("first"))
-        vm.onErrorDetected(StartupError.Raw("second"))
+        vm.onErrorDetected("first")
+        vm.onErrorDetected("second")
         assertEquals("first", vm.errorMessage.value, "a later error must not overwrite the original cause")
     }
 }

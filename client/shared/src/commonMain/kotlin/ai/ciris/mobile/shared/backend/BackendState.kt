@@ -99,9 +99,6 @@ sealed interface DeathEvidence {
 
     /** No positive evidence; the thaw budget simply ran out. */
     data class BudgetExpired(val budgetMs: Long) : DeathEvidence
-
-    /** A person stopped it on the connection screen ([BackendHold.stop]). Nothing starts it until they do. */
-    data object StoppedByPerson : DeathEvidence
 }
 
 /**

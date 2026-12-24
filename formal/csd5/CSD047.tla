@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 98 distinct states with this model; TLC
+   The Python explorer reaches 49 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -28,7 +28,6 @@ Norm(s) == s
 
 Init == st =
         [l_step |-> "pick",
-         l_search |-> "blank",
          l_content_id |-> "blank",
          r_peers |-> "idle",
          c_peers_answer |-> "-",
@@ -51,14 +50,6 @@ Answer_content ==
     /\ st.r_content = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_content = "failed"])
        \/ \E a \in Answers_content : st' = Norm([st EXCEPT !.r_content = "ok", !.c_content_answer = a.answer])
-
-Edit_search ==
-    /\ st.sheet = "none"
-    /\ (st.l_step = "pick")
-    /\ TRUE
-    /\ \E c \in {"blank", "filled"} :
-         /\ ~(c = st.l_search /\ (c = "blank"))
-         /\ st' \in {Norm(t) : t \in {[st EXCEPT !.l_search = c]}}
 
 Edit_content_id ==
     /\ st.sheet = "none"
@@ -107,7 +98,6 @@ Press_fetch ==
 Next ==
     \/ Answer_peers
     \/ Answer_content
-    \/ Edit_search
     \/ Edit_content_id
     \/ Press_entry
     \/ Press_refresh
@@ -174,5 +164,4 @@ Inv_L3_result_honest_zero ==
     /\ (((st.r_content = "ok") /\ (st.c_content_answer = "fetched")) => st.r_content = "ok")
 Inv_L3_drawn_only_when_answered ==
     (((st.l_step = "pick") /\ (((st.r_peers = "ok") /\ (st.c_peers_answer = "listed")) /\ (st.c_peers_rows = "true"))) => st.r_peers = "ok")
-    /\ ((((st.l_step = "pick") /\ (((st.r_peers = "ok") /\ (st.c_peers_answer = "listed")) /\ (st.c_peers_rows = "true"))) /\ (st.l_search # "blank")) => st.r_peers = "ok")
 ================================================================

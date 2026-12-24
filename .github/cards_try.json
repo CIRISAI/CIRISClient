@@ -1,4 +1,21 @@
 {
- "state": "rel08n",
- "tests": []
+ "state": "p15",
+ "tests": [
+  "*SetupWizardTest*",
+  "*AddDeviceSetupTest*",
+  "*SetupCompletionCasesTest*",
+  "*SetupReadBackTest*",
+  "*AddThisDeviceCasesTest*",
+  "*SetupPagesCasesTest*",
+  "*ApplyOwnReasonsTest*",
+  "*HidingCostsDrawnTest*",
+  "*LaunchWiringTest*",
+  "*ClaimNodeMinorRefusalTest*",
+  "*ModerationCatalogueTest*",
+  "*SetupScreensTest*",
+  "*SetupPreviewTest*",
+  "*SetupEndWireTest*",
+  "*ClaimRefusalWireTest*",
+  "*NameBeforeLineTest*"
+ ]
 }

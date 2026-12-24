@@ -198,8 +198,8 @@ class CIRISApprovalsApi(private val client: CIRISApiClient) : ApprovalsApi {
             // proposals from the card, the badge and the notifier while the
             // agent goes on waiting for a human. The deferral fetch can still
             // succeed, so nothing else would tell the operator anything is
-            // wrong. Failing loudly leaves the badge what it knew, and the page
-            // says that the proposals could not be read (CSD-041).
+            // wrong. Failing loudly leaves the previous list standing and puts
+            // an error on the screen instead.
             PlatformLogger.e(TAG, "[fetchProposals] failed: ${e::class.simpleName}: ${e.message}")
             throw e
         }
@@ -291,12 +291,9 @@ enum class TicketUpdateOutcome {
     /** 403: this account's role cannot decide a waiting proposal. */
     NOT_ALLOWED,
 
-    /** 409, or a 404 for a ticket that is gone: it is no longer in the expected status; someone else decided first. */
+    /** 409: the ticket is no longer in the expected status; someone else decided first. */
     CHANGED,
 
-    /** A no without a reason of its own. */
+    /** Any other failure. */
     FAILED,
-
-    /** No answer, or a 5xx: it is not known whether the change landed. */
-    UNKNOWN,
 }

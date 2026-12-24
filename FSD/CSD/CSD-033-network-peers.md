@@ -27,7 +27,7 @@ Serves **Integrity**: the trust a row shows is *this node's* recorded judgement
 surface: null
 screen: NetworkPeers
 flow_only: true
-entry: More › This device › Global Commons (the Network hub, CSD-051; CSD-149 §2.7) → the Peers tile (`NetworkTile.PEERS`, `tile_federation_peers`); also the back target of Screen.NetworkPeerDetail (CSD-104) for a peer opened from this list
+entry: More › This device › Global Commons (the Network hub, CSD-051; CSD-149 §2.7) → the Peers tile (`NetworkTile.PEERS`, `tile_federation_peers`); also the back target of Screen.NetworkPeerDetail (CSD-104)
 ```
 
 ```yaml csd:shows
