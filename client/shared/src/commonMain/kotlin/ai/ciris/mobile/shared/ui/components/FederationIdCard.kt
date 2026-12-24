@@ -6,7 +6,14 @@ import ai.ciris.mobile.shared.models.federation.FederationIdentityResponse
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableResting
+import ai.ciris.mobile.shared.ui.primitives.ListState
+import ai.ciris.mobile.shared.ui.primitives.StateBlock
+import ai.ciris.mobile.shared.ui.screens.NOT_READ
+import ai.ciris.mobile.shared.ui.screens.ReadFailureBlock
+import ai.ciris.mobile.shared.ui.screens.stateWord
 import ai.ciris.mobile.shared.ui.theme.CIRISColors
+import ai.ciris.mobile.shared.viewmodels.PageRead
+import ai.ciris.mobile.shared.viewmodels.failure
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,15 +56,60 @@ import ai.ciris.mobile.shared.ui.icons.*
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
+ * The Federation ID as a page draws it (CSD-032, CSD-036): what the read of the AI assistant's identity came to, under
+ * one tag [tag] whose value is the state. The card itself stands only beside an answer, so "Identity initializing…" is
+ * said only when the AI assistant said it (its 503, an answer of null), never for a read that is out, was refused or
+ * failed. [refusedTag] is spelled out at every call, as for [ReadFailureBlock].
+ */
+@Composable
+fun FederationIdBlock(read: PageRead<FederationIdentityResponse?>, tag: String, refusedTag: String) {
+    Column(Modifier.fillMaxWidth().testable(tag, federationIdState(read))) {
+        when (read) {
+            PageRead.Idle -> Unit
+            is PageRead.Ok -> FederationIdCard(federationId = read.answer)
+            // Under the card's own title: "Couldn't read this" alone doesn't say what.
+            PageRead.Loading, is PageRead.Failed -> Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = localizedString("network.federation_id.title"),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    val failure = read.failure
+                    if (failure == null) {
+                        StateBlock(ListState.Loading, tag = "${tag}__loading", inline = true)
+                    } else {
+                        ReadFailureBlock(failure, tagPrefix = "federation_id_card", refusedTag = refusedTag, inline = true)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The state of the Federation ID block, in the cards' words. Pure. */
+internal fun federationIdState(read: PageRead<FederationIdentityResponse?>): String = when (read) {
+    PageRead.Idle -> "idle"
+    PageRead.Loading -> "loading"
+    is PageRead.Failed -> read.failure.stateWord()
+    is PageRead.Ok -> if (read.answer == null) "unknown" else "populated"
+}
+
+/**
  * Compact "Federation ID" card rendered right next to the NodeCode
  * connect/share card. Shows persist's `key_id` — THE address production
  * lens / registry servers use to reach this node (CIRISPersist#198,
  * CEG §5.6.8.8.2) — plus a short form of the Ed25519 pubkey and chips
  * for which capability keys are present.
  *
- * Graceful 503: [federationId] is null both while loading and when the
- * backend reports the persist identity is still initializing, so the
- * card renders an "Identity initializing…" state instead of an error.
+ * Graceful 503: [federationId] is null when the backend reports the persist
+ * identity is still initializing, and the card then says "Identity
+ * initializing…" instead of an error. What a read that is out, was refused or
+ * failed looks like is [FederationIdBlock]'s to draw.
  */
 @Composable
 fun FederationIdCard(federationId: FederationIdentityResponse?) {
@@ -91,13 +143,14 @@ fun FederationIdCard(federationId: FederationIdentityResponse?) {
 
             val aggregate = federationId?.aggregate
             if (aggregate == null) {
+                val notReady = localizedString("network.federation_id.initializing")
                 Text(
-                    text = localizedString("network.federation_id.initializing"),
+                    text = notReady,
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp,
-                    modifier = Modifier.testable("federation_id_key"),
+                    modifier = Modifier.testable("federation_id_key", notReady),
                 )
             } else {
                 // ── Reticulum transport — THE federation-routable address ──
@@ -112,16 +165,16 @@ fun FederationIdCard(federationId: FederationIdentityResponse?) {
                             fontWeight = FontWeight.SemiBold,
                             color = CIRISColors.AccentCyan,
                         )
+                        // An answer that carries no transport key is no identity that is still initializing.
+                        val transportKey = aggregate.reticulumEd25519PubkeyB64 ?: aggregate.reticulumX25519PubkeyB64 ?: NOT_READ
                         SelectionContainer {
                             Text(
-                                text = aggregate.reticulumEd25519PubkeyB64
-                                    ?: aggregate.reticulumX25519PubkeyB64
-                                    ?: localizedString("network.federation_id.initializing"),
+                                text = transportKey,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.testable("federation_id_key"),
+                                modifier = Modifier.testable("federation_id_key", transportKey),
                             )
                         }
                         aggregate.reticulumX25519PubkeyB64?.let { x ->
