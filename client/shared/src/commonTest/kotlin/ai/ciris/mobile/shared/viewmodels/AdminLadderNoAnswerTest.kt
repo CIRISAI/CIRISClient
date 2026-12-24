@@ -13,6 +13,7 @@ import ai.ciris.mobile.shared.models.CatalogueSource
 import ai.ciris.mobile.shared.models.LadderRung
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -28,7 +29,7 @@ import kotlin.test.assertTrue
 
 private class FakeLadder(
     var commit: (LadderRung) -> AdminOpOutcome,
-    var preview: () -> AdminPreviewOutcome,
+    var preview: suspend () -> AdminPreviewOutcome,
 ) : AdminLadderApi {
     var previews = 0
     var commits = 0
@@ -163,5 +164,57 @@ class AdminLadderNoAnswerTest {
         vm.commit()
         assertTrue(vm.state.value.commitError != null)
         assertEquals("h-before", vm.state.value.preview?.selectionHash)
+        assertEquals(HeldRows.UNREAD, vm.state.value.heldRows, "and says that this read failed as well")
+    }
+
+    /** The page says how the second look stands (CSD-065 `held_rows_line`): asked, read, or let go with what it was about. */
+    @Test
+    fun theSecondLookSaysHowItStandsAndGoesWithItsSelection() {
+        val asked = CompletableDeferred<AdminPreviewOutcome>()
+        var n = 0
+        val fake = FakeLadder(
+            commit = { throw RuntimeException("connection reset") },
+            preview = { n += 1; if (n == 2) asked.await() else previewOf("h-$n") },
+        )
+        val vm = ready(fake)
+        assertEquals(HeldRows.NOT_ASKED, vm.state.value.heldRows, "a preview the person asked for is no second look")
+        vm.commit()
+        assertEquals(HeldRows.ASKING, vm.state.value.heldRows)
+        assertEquals("h-1", vm.state.value.preview?.selectionHash, "the old one stays until the answer")
+        asked.complete(previewOf("h-2"))
+        assertEquals(HeldRows.READ, vm.state.value.heldRows)
+        assertEquals("h-2", vm.state.value.preview?.selectionHash)
+        vm.runPreview()
+        assertEquals(HeldRows.NOT_ASKED, vm.state.value.heldRows, "a new preview is its own answer")
+        vm.commit()
+        assertEquals(HeldRows.READ, vm.state.value.heldRows)
+        vm.setAttestingKeyId("key-b")
+        assertEquals(HeldRows.NOT_ASKED, vm.state.value.heldRows, "it was about the selection that is gone")
+    }
+
+    /** An answer about a selection the form no longer holds is dropped: a preview is only ever drawn beside what it covers. */
+    @Test
+    fun anAnswerAboutASelectionThatWasEditedMeanwhileIsNotPutBack() {
+        val asked = CompletableDeferred<AdminPreviewOutcome>()
+        var n = 0
+        val fake = FakeLadder(
+            commit = { throw RuntimeException("connection reset") },
+            preview = { n += 1; if (n >= 2) asked.await() else previewOf("h-$n") },
+        )
+        val vm = ready(fake)
+        vm.commit()
+        vm.setAttestingKeyId("key-b")
+        asked.complete(previewOf("h-old"))
+        assertNull(vm.state.value.preview, "the second look was about key-a")
+        assertNull(vm.state.value.previewedSelection)
+        assertEquals(HeldRows.NOT_ASKED, vm.state.value.heldRows)
+
+        val slow = CompletableDeferred<AdminPreviewOutcome>()
+        val other = FakeLadder(commit = { error("nothing to commit") }, preview = { slow.await() })
+        val typing = ready(other)
+        typing.setAttestingKeyId("key-b")
+        slow.complete(previewOf("h-a"))
+        assertNull(typing.state.value.preview, "the preview was about key-a")
+        assertEquals(false, typing.state.value.previewing, "and the button is free again")
     }
 }
