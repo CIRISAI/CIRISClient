@@ -968,6 +968,9 @@ const val WAITED_LONG = "mobile.chat_wait_long"
 @Composable
 internal fun lookWords(found: ai.ciris.mobile.shared.api.FoundChat): String = localizedString(lookKey(found.state, found.catchingUp?.reachable))
 
+/** A whole list that is still coming from the person's other device. Said of the list, so never of "this person". */
+fun gettingKey(reachable: Boolean?): String = if (reachable == false) "mobile.chats_getting_silent" else "mobile.chats_getting"
+
 fun lookKey(state: ai.ciris.mobile.shared.api.ChatWithPerson, reachable: Boolean? = null): String = when (state) {
     ai.ciris.mobile.shared.api.ChatWithPerson.GETTING_CHATS ->
         if (reachable == false) "mobile.chats_other_device_silent" else "mobile.chats_getting"

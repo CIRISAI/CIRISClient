@@ -369,9 +369,9 @@ again is the unconfirmed first open (gap `add-sends-request`), so it is drafted 
 chat. There is: it opens. There is none: the start sheet of New chat opens over People
 (`StartChatSheet`), and only its confirm invites. Anything else is one line on that row
 (`txt_contacts_look`) and nothing opens. While this device is still getting the contacts from the
-person's other device (`catching_up`, 0.7.8: pending (CIRISServer)) the list says so and never that
+person's other device (`catching_up`, 0.7.8) the list says so in CSD-110's words and never that
 there are none. A contact with no name says "No name yet", and where it came from when the node
-says (`source`, 0.7.8: pending (CIRISServer)). They asked this person: the accept sheet opens. An
+says (`source`, 0.7.8). They asked this person: the accept sheet opens. An
 invitation marked `superseded` is on no row. A node before 0.7.8 also marked one from a person who
 had started over, so there a press that finds no chat but such an invitation opens the accept sheet
 for it. The model's `chat` leaves for the chat, which is the
