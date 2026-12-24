@@ -4303,7 +4303,7 @@
     "telemetry_confirm_save": "Hifadhi {name}?",
     "telemetry_confirm_enable": "Washa {name}?",
     "telemetry_turn_on": "Washa",
-    "telemetry_delete_stops": "Hakuna kitakachotumwa tena kwa {endpoint}.",
+    "telemetry_delete_stops": "Hakuna kitakachotumwa tena kwenye eneo hili. Maeneo mengine yanabaki kama yalivyo.",
     "telemetry_delete_credential": "Hati iliyohifadhiwa pia inafutwa. Ili kuongeza eneo hili tena, hati lazima iandikwe upya.",
     "telemetry_credential_kept": "Hati iliyohifadhiwa inaendelea kutumika.",
     "telemetry_credential_removed": "Hati iliyohifadhiwa inaondolewa.",
@@ -6275,8 +6275,8 @@
       "factor_s_about": "Jinsi msaidizi wa AI anavyopita ukaguzi wa tabia ya kimaadili kwa uthabiti.",
       "maturity": "Ukomavu wa σ hufuatilia jinsi tabia ya msaidizi wa AI ilivyo thabiti kadiri muda unavyopita. Kadiri msaidizi wa AI anavyofanya mengi zaidi, ndivyo alama yake ya uwiano endelevu inavyokuwa ya uhakika zaidi.",
       "source": "Alama hii inatoka wapi",
-      "populated": "Hii ni alama ambayo huduma ya upimaji ya CIRIS inawapa wasaidizi wa AI walioundwa kutoka kiolezo sawa na cha msaidizi huyu wa AI.",
-      "unknown": "Huduma ya upimaji ya CIRIS haikujibu. Msaidizi wa AI alituma alama yake mwenyewe tu.",
+      "populated": "Hii ni alama ambayo huduma ya upimaji ya CIRIS inawapa wasaidizi wa AI walioundwa kutoka kiolezo {template}.",
+      "unknown": "Hakuna alama kutoka huduma ya upimaji ya CIRIS. Msaidizi wa AI alituma alama yake mwenyewe tu.",
       "spec": "Soma maelezo kamili ya kiufundi"
     }
   },

@@ -4094,7 +4094,7 @@
     "telemetry_confirm_save": "{name} kaydedilsin mi?",
     "telemetry_confirm_enable": "{name} açılsın mı?",
     "telemetry_turn_on": "Aç",
-    "telemetry_delete_stops": "{endpoint} adresine artık hiçbir şey gönderilmez.",
+    "telemetry_delete_stops": "Bu hedefe artık hiçbir şey gönderilmez. Diğer hedefler olduğu gibi kalır.",
     "telemetry_delete_credential": "Kayıtlı kimlik bilgileri de silinir. Bu hedefi yeniden eklemek için bunların yeniden yazılması gerekir.",
     "telemetry_credential_kept": "Kayıtlı kimlik bilgileri kullanılmaya devam eder.",
     "telemetry_credential_removed": "Kayıtlı kimlik bilgileri kaldırılır.",
@@ -6275,8 +6275,8 @@
       "factor_s_about": "Yapay zeka asistanının etik davranış denetimlerini ne kadar istikrarlı biçimde geçtiği.",
       "maturity": "σ olgunluğu, yapay zeka asistanının davranışının zaman içinde ne kadar istikrarlı olduğunu izler. Yapay zeka asistanı ne kadar çok iş yaparsa, sürekli tutarlılık puanı o kadar kesinleşir.",
       "source": "Bu puanın kaynağı",
-      "populated": "Bu, CIRIS puanlama hizmetinin bu yapay zeka asistanıyla aynı şablondan oluşturulmuş yapay zeka asistanlarına verdiği puandır.",
-      "unknown": "CIRIS puanlama hizmeti yanıt vermedi. Yapay zeka asistanı yalnızca kendi puanını gönderdi.",
+      "populated": "Bu, CIRIS puanlama hizmetinin {template} şablonundan oluşturulmuş yapay zeka asistanlarına verdiği puandır.",
+      "unknown": "CIRIS puanlama hizmetinden gelen bir puan yok. Yapay zeka asistanı yalnızca kendi puanını gönderdi.",
       "spec": "Belirtimin tamamını okuyun"
     }
   },

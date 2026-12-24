@@ -4164,7 +4164,7 @@
     "telemetry_confirm_save": "{name}ን ያስቀምጡ?",
     "telemetry_confirm_enable": "{name}ን ያብሩ?",
     "telemetry_turn_on": "ያብሩ",
-    "telemetry_delete_stops": "ከዚህ በኋላ ወደ {endpoint} ምንም አይላክም።",
+    "telemetry_delete_stops": "ከዚህ በኋላ ወደዚህ መድረሻ ምንም አይላክም። ሌሎች መድረሻዎች እንዳሉ ይቆያሉ።",
     "telemetry_delete_credential": "የተቀመጠው ምስክርነትም ይሰረዛል። ይህን መድረሻ እንደገና ለመጨመር፣ ምስክርነቱ እንደገና መተየብ አለበት።",
     "telemetry_credential_kept": "የተቀመጠው ምስክርነት ጥቅም ላይ መዋሉን ይቀጥላል።",
     "telemetry_credential_removed": "የተቀመጠው ምስክርነት ይወገዳል።",
@@ -6275,8 +6275,8 @@
       "factor_s_about": "የAI ረዳቱ የሥነ ምግባር ባህሪ ፍተሻዎችን ምን ያህል በቋሚነት እንደሚያልፍ።",
       "maturity": "σ-ብስለት የAI ረዳቱ ባህሪ በጊዜ ሂደት ምን ያህል የተረጋጋ እንደሆነ ይከታተላል። የAI ረዳቱ ብዙ በሠራ ቁጥር የዘላቂ ወጥነት ነጥቡ ይበልጥ እርግጠኛ ይሆናል።",
       "source": "ይህ ነጥብ ከየት እንደመጣ",
-      "populated": "ይህ የCIRIS የነጥብ አሰጣጥ አገልግሎት ከዚህ የAI ረዳት ጋር ከአንድ አብነት ለተሠሩ የAI ረዳቶች የሰጠው ነጥብ ነው።",
-      "unknown": "የCIRIS የነጥብ አሰጣጥ አገልግሎት መልስ አልሰጠም። የAI ረዳቱ የላከው የራሱን ነጥብ ብቻ ነው።",
+      "populated": "ይህ የCIRIS የነጥብ አሰጣጥ አገልግሎት ከ{template} አብነት ለተሠሩ የAI ረዳቶች የሰጠው ነጥብ ነው።",
+      "unknown": "ከCIRIS የነጥብ አሰጣጥ አገልግሎት የመጣ ነጥብ የለም። የAI ረዳቱ የላከው የራሱን ነጥብ ብቻ ነው።",
       "spec": "ሙሉውን ዝርዝር መግለጫ ያንብቡ"
     }
   },

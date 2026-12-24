@@ -4102,7 +4102,7 @@
     "telemetry_confirm_save": "{name} を保存しますか？",
     "telemetry_confirm_enable": "{name} をオンにしますか？",
     "telemetry_turn_on": "オンにする",
-    "telemetry_delete_stops": "今後、{endpoint} には何も送信されません。",
+    "telemetry_delete_stops": "今後、このエクスポート先には何も送信されません。ほかのエクスポート先はそのままです。",
     "telemetry_delete_credential": "保存された資格情報も削除されます。このエクスポート先を再び追加するには、資格情報をもう一度入力する必要があります。",
     "telemetry_credential_kept": "保存された資格情報が引き続き使用されます。",
     "telemetry_credential_removed": "保存された資格情報は削除されます。",
@@ -6275,8 +6275,8 @@
       "factor_s_about": "AIアシスタントが倫理的な振る舞いの確認にどれだけ安定して合格しているか。",
       "maturity": "σ成熟度は、AIアシスタントの振る舞いが時間とともにどれだけ安定しているかを示します。AIアシスタントが多くのことを行うほど、持続的な一貫性のスコアは確かなものになります。",
       "source": "このスコアの出どころ",
-      "populated": "これは、このAIアシスタントと同じテンプレートから作られたAIアシスタントに対する、CIRISスコアリングサービスのスコアです。",
-      "unknown": "CIRISスコアリングサービスから応答がありませんでした。AIアシスタントが送ったのは自身のスコアだけです。",
+      "populated": "これは、テンプレート{template}から作られたAIアシスタントに対する、CIRISスコアリングサービスのスコアです。",
+      "unknown": "CIRISスコアリングサービスのスコアはありません。AIアシスタントが送ったのは自身のスコアだけです。",
       "spec": "仕様の全文を読む"
     }
   },

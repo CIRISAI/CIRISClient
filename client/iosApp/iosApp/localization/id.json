@@ -4135,7 +4135,7 @@
     "telemetry_confirm_save": "Simpan {name}?",
     "telemetry_confirm_enable": "Aktifkan {name}?",
     "telemetry_turn_on": "Aktifkan",
-    "telemetry_delete_stops": "Tidak ada lagi yang dikirim ke {endpoint}.",
+    "telemetry_delete_stops": "Tidak ada lagi yang dikirim ke tujuan ini. Tujuan lain tidak berubah.",
     "telemetry_delete_credential": "Kredensial yang tersimpan juga dihapus. Untuk menambahkan tujuan ini lagi, kredensial harus diketik ulang.",
     "telemetry_credential_kept": "Kredensial yang tersimpan tetap digunakan.",
     "telemetry_credential_removed": "Kredensial yang tersimpan dihapus.",
@@ -6275,8 +6275,8 @@
       "factor_s_about": "Seberapa konsisten asisten AI lolos pemeriksaan perilaku etis.",
       "maturity": "Kematangan σ mengikuti seberapa stabil perilaku asisten AI dari waktu ke waktu. Makin banyak yang dikerjakan asisten AI, makin pasti skor koherensi berkelanjutannya.",
       "source": "Dari mana skor ini berasal",
-      "populated": "Ini adalah skor dari layanan penilaian CIRIS untuk asisten AI yang dibuat dari templat yang sama dengan asisten AI ini.",
-      "unknown": "Layanan penilaian CIRIS tidak menjawab. Asisten AI hanya mengirim skornya sendiri.",
+      "populated": "Ini adalah skor dari layanan penilaian CIRIS untuk asisten AI yang dibuat dari templat {template}.",
+      "unknown": "Tidak ada skor dari layanan penilaian CIRIS. Asisten AI hanya mengirim skornya sendiri.",
       "spec": "Baca spesifikasi lengkap"
     }
   },

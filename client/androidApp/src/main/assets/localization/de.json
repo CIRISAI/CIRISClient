@@ -4545,7 +4545,7 @@
     "telemetry_confirm_save": "{name} speichern?",
     "telemetry_confirm_enable": "{name} einschalten?",
     "telemetry_turn_on": "Einschalten",
-    "telemetry_delete_stops": "An {endpoint} wird nichts mehr gesendet.",
+    "telemetry_delete_stops": "An dieses Ziel wird nichts mehr gesendet. Andere Ziele bleiben, wie sie sind.",
     "telemetry_delete_credential": "Die gespeicherten Anmeldedaten werden ebenfalls gelöscht. Um dieses Ziel wieder hinzuzufügen, müssen sie erneut eingegeben werden.",
     "telemetry_credential_kept": "Die gespeicherten Anmeldedaten werden weiter verwendet.",
     "telemetry_credential_removed": "Die gespeicherten Anmeldedaten werden entfernt.",
@@ -6275,8 +6275,8 @@
       "factor_s_about": "Wie beständig der KI-Assistent die Prüfungen auf ethisches Verhalten besteht.",
       "maturity": "Die σ-Reife zeigt, wie stabil das Verhalten des KI-Assistenten im Laufe der Zeit ist. Je mehr der KI-Assistent tut, desto sicherer wird der Wert für seine anhaltende Kohärenz.",
       "source": "Woher dieser Wert stammt",
-      "populated": "Das ist der Wert des CIRIS-Bewertungsdienstes für KI-Assistenten, die aus derselben Vorlage erstellt sind wie dieser KI-Assistent.",
-      "unknown": "Der CIRIS-Bewertungsdienst hat nicht geantwortet. Der KI-Assistent hat nur seinen eigenen Wert gesendet.",
+      "populated": "Das ist der Wert des CIRIS-Bewertungsdienstes für KI-Assistenten, die aus der Vorlage {template} erstellt sind.",
+      "unknown": "Vom CIRIS-Bewertungsdienst liegt kein Wert vor. Der KI-Assistent hat nur seinen eigenen Wert gesendet.",
       "spec": "Vollständige Spezifikation lesen"
     }
   },
