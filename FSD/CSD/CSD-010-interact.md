@@ -350,7 +350,7 @@ instances:
       refused:   runtime_closed
       populated: "runtime = ok and not runtime.forbidden"
   # The agent's reason for a pause or resume it declined.
-  - {id: runtime_refusal, primitive: FieldRow, present: "runtime_refused != none"}
+  - {id: runtime_refusal, primitive: FieldRow, present: "runtime_refused in [pause, resume] or (runtime_refused = unconfirmed and runtime != ok)"}
 ```
 
 ```yaml csd:acts
@@ -593,7 +593,10 @@ another act (§2.3.1).
 
   A pause or resume the agent declines is drawn in the same note, with the
   agent's own reason: `mobile.interact_pause_refused` or
-  `mobile.interact_resume_refused`. It stands until the next press. A read
+  `mobile.interact_resume_refused`. It stands until the next press. One that
+  got no answer says that it isn't known
+  (`mobile.interact_runtime_unconfirmed`), until the next read of the agent's
+  state answers: from then on the button says how it is. A read
   that fails without a 403 changes nothing on screen, as the fourth-state row
   above says. The button follows the press's own answer, and the read that
   follows confirms it. No Interact control calls the shutdown; the shell's Stop everything does, through `InteractViewModel.shutdown(emergency = true)`, and its sheet shows sending, sent or not confirmed (CSD-145 §6.1). The client opens no WebSocket to the agent, so the 1008 close of `/v1/agent/stream` while stopped does not reach it. A 423 on a send says "stopped by its owner" for that kind and a general "held" line for any other (§2.2); a 423's `kind` may be any condition type (`stopped_by_owner`, `paused`, `halted`, `setup_incomplete`), not only the owner's stop.
@@ -617,6 +620,12 @@ another act (§2.3.1).
   issue: 'CIRISClient#693'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
   open_until: 'accord_halt'
+- id: pause-refusal-says-a-number
+  card: 'a pause or resume the AI assistant declines is drawn with its own reason'
+  code: 'for every answer from 400 up but a 403, pauseRuntime and resumeRuntime throw the status and drop the body, so the reason a person reads is "API error: HTTP 423" where the AI assistant said why (its owner''s stop, a rate limit)'
+  issue: 'CIRISClient#703'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: '(?s)override suspend fun pauseRuntime\(\).{0,900}?throw RuntimeException\("API error: HTTP \$\{response\.status\}"\)'
 - id: pause-step-not-drawn
   card: 'a pause draws what it acts on: the step the agent is held at (current_step in the pause answer)'
   code: 'runtimeAct keeps only processor_state from the answer; the paused note says nothing of the step'

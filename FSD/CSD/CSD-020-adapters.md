@@ -1569,6 +1569,14 @@ reproducible without expiring a real token.
    step, an error status (not an empty 200) when the list cannot be read, and
    `success: false` (or a separate `loaded: false`) when the adapter did not
    load.
+10. **Open, CIRISAgent: three adapters offer what is always refused.** The
+   adapters the AI assistant starts with (`api_bootstrap`,
+   `cirisverify_bootstrap`, `accordmetrics_bootstrap`) can be neither reloaded
+   nor removed: the reload answers 400, the removal HTTP 200 with
+   `success: false`. The list doesn't mark them, so every row offers both
+   (CIRISClient#707). **Ask (CIRISAgent):** a member on each row of
+   `GET /v1/system/adapters` that says whether it can be reloaded and removed;
+   the row then offers only what can work.
 
 **Stage:** building → building (`agency_scope`, `oauth_grant_scope`,
 `connector_grant`, `connector_delegation` are `blocked_by: CIRISAgent#1211`).

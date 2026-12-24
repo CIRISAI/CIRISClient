@@ -405,7 +405,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "runtime_refused != none",
+   "present": "runtime_refused in [pause, resume] or (runtime_refused = unconfirmed and runtime != ok)",
    "tags": {
     "root": "txt_interact_runtime_refusal"
    }

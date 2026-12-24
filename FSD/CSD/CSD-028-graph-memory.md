@@ -155,8 +155,8 @@ local:
   selected:     {type: bool, lives_while: drawn}
 reads:
   # GET /v1/memory/timeline?hours=&include_edges=true&include_metrics= (CIRISApiClient.getGraphData; src/memory_api.rs:344,
-  # get_timeline). No scope is sent, so the node reads all four scopes (memory_api.rs:353-359), at most 500 memories
-  # a scope last changed within the range (:363-370), drops tsdb_data unless include_metrics (:375), newest first
+  # get_timeline). No scope is sent, so the node reads all four scopes (memory_api.rs:353-359), at most 1,000 memories
+  # a scope last changed within the range (500 before 0.7.7), without tsdb_data unless include_metrics, newest first
   # (:383), and, with include_edges, every link whose two ends are both listed (:385-400). A memory whose links
   # cannot be read adds none, and nothing says so (`if let Ok(raw)`, :389). The client keeps the newest 1,000 and
   # the links between those (CIRISApiClient.kt, getGraphData: `take(limit)`, limit = 1000).
@@ -314,7 +314,7 @@ today, not observed on a node.
   open_until: 'stat_graph_memory_by_scope'
 - id: graph-cut-unsaid
   card: 'where the node listed more memories than the picture keeps, the screen says the picture is not the whole range (cut)'
-  code: 'getGraphData keeps the first 1,000 memories (take(limit)) and drops the links to the rest, and nothing on the screen says so; the count drawn is the count kept'
+  code: 'getGraphData keeps the first 1,000 memories (take(limit)) and drops the links to the rest, and nothing on the screen says so; the count drawn is the count kept. The node''s own cut is in its answer since CIRISServer 0.7.7 (truncated: true) and is not read either'
   issue: 'CIRISClient#627'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'val nodes = timelineData\.memories\.take\(limit\)'
@@ -453,13 +453,11 @@ node yet.
 5. **A memory whose links cannot be read is silent (CIRISServer).**
    `get_timeline` skips a memory whose edges fail to read
    (`memory_api.rs:389`, `if let Ok(raw)`), so the link count can fall short
-   with nothing said. The node also cuts the list itself without saying so:
-   at most 500 memories a scope (`memory_api.rs:370`), and the telemetry
-   nodes are dropped after that cut (`:375`), so with telemetry out a scope
-   busy with metrics can list far fewer than 500 of what was remembered;
-   `total` is the length of what is sent (`:401`), so the client cannot see
-   either cut (`cut` covers only the client's own 1,000). Read from source;
-   not observed.
+   with nothing said. The node also cuts the list itself: at most 1,000
+   memories a scope, and since CIRISServer 0.7.7 the answer says so
+   (`truncated: true`), with the telemetry nodes left out before the cut.
+   The client does not read that member yet, and `cut` covers only its own
+   1,000 (gap `graph-cut-unsaid`). Read from source; not observed.
 6. **Recommended placement: unchanged.** Graph and Memory sit next to each
    other under This device, and they do.
 

@@ -54,9 +54,9 @@ fields:
     tag: "proposed:txt_wise_authority_question"
   - ceg: x_private:deferral_priority
     use: display-only
-    type: "enum[low,normal,high,critical]"
+    type: "enum[low,medium,high]"
     example: "high"
-    renders: "a HIGH badge, amber; critical is red"
+    renders: "a badge with the word: high is red, medium amber, low green"
     tag: "proposed:chip_wise_authority_priority"
   - ceg: x_private:deferred_by
     use: display-only
@@ -386,7 +386,9 @@ writes:
   # Refusals: 400 with error.details.reason_id (wa.resolve_one_subject, wa.*_requires_approve,
   # wa.base_link_digest_mismatch, :571-629), 409 wa.no_signed_request_row (:343-353), the node's refusal of the row
   # with its reason_id and kind (403/409/400, :308-318, :364-382), 403 for a deferral outside the resolver's
-  # jurisdiction (:512-529), 400 "it may have already been resolved" (:669-675), the owner's stop. Unknown: the 503s
+  # jurisdiction (:512-529), 400 "it may have already been resolved" (:669-675), the owner's stop. From 3.1.1 also 401
+  # deferral.not_signed_in: the session ended between the AI assistant's own check and the node's, and the app signs in
+  # again and sends once more (_row_refusal_status, wa.py:309-315). Unknown: the 503s
   # (no rows :336-341, signing :650-660, jurisdiction lookup :475-488), 500 (:694-701), no answer.
   approve:
     via: {verb: POST, path: "/v1/wa/deferrals/{deferral_id}/resolve"}
@@ -470,7 +472,7 @@ writes:
     row: null
     confirm: false
     observed_by: proposals
-  #   decline: status `rejected`; nothing is issued and the work never starts.
+  #   decline: status `cancelled`; nothing is issued and the work never starts.
   decline:
     via: {verb: PATCH, path: "/v1/tickets/{ticket_id}"}
     sends: [reason]

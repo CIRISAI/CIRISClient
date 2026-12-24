@@ -145,8 +145,8 @@ reads:
     where:
       - "stats.answer = counted or not stats.types"
   # GET /v1/memory/timeline?hours=24&scope=&type= (CIRISApiClient.getMemoryTimeline; src/memory_api.rs,
-  # get_timeline): the memories of the scope, or of all four, last changed within the range, at most 500 a scope,
-  # newest first.
+  # get_timeline): the memories of the scope, or of all four, last changed within the range, at most 1,000 a scope
+  # (500 before CIRISServer 0.7.7), newest first; `truncated: true` in the answer when some were left out.
   #   listed: 200 {data: {memories: [node], edges, start_time, end_time, total, buckets}}.
   #   declined: 403 {error: "federation peer sideband writes require the owner (SYSTEM_ADMIN) role"} from the gate
   #     (src/federation_peers.rs, require_owner_session): signed in, not as the owner. A sentence and no id
@@ -384,6 +384,12 @@ source today, not observed on a node.
   issue: 'CIRISClient#708'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt
   open_while: '\} else if \(memoryState\.searchResults\.isNotEmpty\(\)\) \{'
+- id: search-kept-across-visits
+  card: 'the search, the open memory and the filter panel start empty, closed and shut each time the screen opens'
+  code: 'the words searched, what they found, the open memory and the filter live in the app''s view model, and stopPolling() resets nothing but its start flag: a second visit opens on the last visit''s search, memory and filter'
+  issue: 'CIRISClient#701'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/MemoryViewModel.kt
+  open_while: 'logInfo\(method, "Stopping memory polling"\)\s*dataLoadStarted = false[^\n]*\s*\}'
 - id: edit-keeps-results
   card: 'editing the search text lets go of the last search''s answer (L11): it answered another question'
   code: 'the field''s onValueChange only sets searchQuery; the results of the earlier text stay drawn under the new text until Search or clear is pressed'
