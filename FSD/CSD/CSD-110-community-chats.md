@@ -113,7 +113,7 @@ started one, or an old one was left behind. The list draws one row for the perso
 (`oneChatOf`), and New chat and People take the same room: a chat that came to something before
 one that never did, one both are in before one that waits, the room the contact's own row names,
 then the lowest id, which is how a node before 0.7.8 settles two. The order the node lists them in
-never decides. A node with `chat:one-per-person` (0.7.8: pending (CIRISServer)) lists one; its rule
+never decides. A node with `chat:one-per-person` (0.7.8) lists one; its rule
 is the room founded last among those both sit in now, and its answer is taken. Both people are in
 one room once both have updated; until then only this side is sure to show one (CSD-091 §2.3).
 A chat whose contact was removed is one person's too, by `chat_with`.
@@ -229,7 +229,7 @@ what is typed there is entered on that conversation (CSD-091).
 
 * where a conversation with them exists, opens it (navigation, one press);
 * where none is listed, the node is asked whether there is one, and **nothing is founded and
-  nobody invited by asking**. With the feature `chat:find` (0.7.8: pending (CIRISServer)) that is
+  nobody invited by asking**. With the feature `chat:find` (0.7.8) that is
   `POST /v1/chat {key_id, create: false}`, which signs, sends and stores nothing; without it
   the answer is put together from the rooms, the contacts and the invitations
   (`findInLists`), and "none" then needs all three answered and the contact's own row to say
@@ -271,7 +271,7 @@ what is typed there is entered on that conversation (CSD-091).
 * whether a conversation exists is known only from an answer: until the rooms read
   answered the person's row says so and offers neither.
 
-**While this device is still getting the chats** (`catching_up` beside the list, 0.7.8: pending (CIRISServer))
+**While this device is still getting the chats** (`catching_up` beside the list, 0.7.8)
 the list says so under its rows, and an empty one never says "No chats yet.": "This device is
 still getting your chats and contacts from your other device.", or that the other device isn't
 answering. No time is given, because the node has no forecast. The model leaves it out, as it would
@@ -283,7 +283,7 @@ view:
 ```
 
 **A contact with no name** reads "No name yet" on its line, and where it came from when the node
-says so (`source`, the feature `contacts:source`, 0.7.8: pending (CIRISServer)): "Added with their contact
+says so (`source`, the feature `contacts:source`, 0.7.8): "Added with their contact
 code". A key is never the name; two people with no name are told apart by the title's own
 key head, as before.
 
@@ -944,7 +944,7 @@ agent's.
 | whether a conversation has something unread | none | — | **0.6: pending (CIRISServer#1028)**: no read says how far a person has read, so the list draws no unread marker and no Unread filter (§2.0; CIRISConstitution#281) |
 | a room's files | the files panel of CSD-091 (`btn_chat_files`), this room's drive | CIRISServer | **live** (0.5.242) — CSD-091 §3 has the routes |
 
-| is there a chat with this person | `POST /v1/chat {key_id, create: false}` | CIRISServer | 0.7.8: pending (CIRISServer), asked only where the node names `chat:find`: a node without it does not read `create` and would found the chat. 200 with `state` `chat`, `waiting_for_them` (with `invitation_stands`), `accepted`, `invited_by_them` (with `proven`), `waiting_for_details`, `none` or `getting_chats` (with `catching_up {from, since, still_receiving, reachable}`); 503 with a reason when the store did not answer, which is not known, as is a word this app does not know. A chat this person left is `none`; one whose contact was removed is `chat` |
+| is there a chat with this person | `POST /v1/chat {key_id, create: false}` | CIRISServer | 0.7.8, asked only where the node names `chat:find`: a node without it does not read `create` and would found the chat. 200 with `state` `chat`, `waiting_for_them` (with `invitation_stands`), `accepted`, `invited_by_them` (with `proven`), `waiting_for_details`, `none` or `getting_chats` (with `catching_up {from, since, still_receiving, reachable}`); 503 with a reason when the store did not answer, which is not known, as is a word this app does not know. A chat this person left is `none`; one whose contact was removed is `chat` |
 
 ## 4. Flow (how)
 
