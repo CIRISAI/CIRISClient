@@ -4783,12 +4783,11 @@ private fun CIRISAppSession(
                         addFederationIdReturnScreen = Screen.ManageNodes
                         currentScreen = Screen.AddFederationId
                     },
-                    // Graph-view data sources: delegations (you → agent),
-                    // consent:replication (node ↔ node), plus the shared API
-                    // client that powers the live neural background.
+                    // Graph-view data sources: delegations (you → agent) and
+                    // consent:replication (node ↔ node), as far as their own
+                    // pages have read them; this page asks for neither.
                     delegationsViewModel = delegationsViewModel,
                     consentObjectsViewModel = consentObjectsViewModel,
-                    apiClient = apiClient,
                 )
             }
 
