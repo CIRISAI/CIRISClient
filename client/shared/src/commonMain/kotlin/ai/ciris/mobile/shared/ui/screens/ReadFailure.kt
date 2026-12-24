@@ -95,17 +95,6 @@ fun ReadFailure.listState(notOnThisNode: String, failedTitle: String, failedBody
     }
 
 /**
- * A read that gave nothing, in words only, for a page whose card has no place for the raw text of the failure: the
- * sentence for the reason the device gave, else that it couldn't be read. The page names the tag itself.
- */
-@Composable
-fun ReadFailure.inWords(): ListState {
-    val reason = (this as? ReadFailure.Refused)?.textKey ?: (this as? ReadFailure.Failed)?.because
-    return if (reason != null) ListState.Error(localizedString(reason))
-    else ListState.Error(localizedString("mobile.state_read_failed"), localizedString("mobile.state_read_failed_body"))
-}
-
-/**
  * Renders a [ReadFailure]. Tags: `<tagPrefix>_not_on_this_node` for an absent
  * route, [refusedTag] for a refusal, `<tagPrefix>_error` for a failed read:
  * three tags, so a flow can tell them apart without reading copy. [refusedTag] is

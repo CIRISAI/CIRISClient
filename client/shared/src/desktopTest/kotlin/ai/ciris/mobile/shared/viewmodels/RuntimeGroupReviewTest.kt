@@ -262,14 +262,14 @@ class RuntimeGroupReviewTest {
             runBlocking {
                 val vm = TransportViewModel(agent.client(), nodeUrl = { node.url }).also { made += it }
                 vm.loadRadioConfig()
-                awaitThat("read back") { vm.state.value.radioConfigRead }
+                awaitThat("read back") { vm.state.value.mayApply }
                 assertTrue(vm.state.value.radioEnabled)
                 assertEquals("915000000", vm.state.value.frequencyHz)
                 vm.applyRadioConfig()
-                awaitThat("saved") { vm.state.value.successMessage != null || vm.state.value.error != null }
-                assertNull(vm.state.value.error)
+                awaitThat("saved") { vm.state.value.apply != RadioApply.None }
+                assertEquals(RadioApply.Saved, vm.state.value.apply)
                 val puts = synchronized(node.seen) { node.seen.filter { it.method == "PUT" } }
-                assertEquals(7, puts.size, "every key reached the node")
+                assertEquals(3, puts.size, "the switch, the port and the one number that is filled: an empty field is not written")
                 val enabled = Json.parseToJsonElement(puts.single { it.path.endsWith("net.radio.enabled") }.body).jsonObject["value"]
                 assertEquals(JsonPrimitive(true), enabled, "a boolean, not \"true\"")
                 val freq = Json.parseToJsonElement(puts.single { it.path.endsWith("frequency_hz") }.body).jsonObject["value"] as JsonPrimitive
@@ -335,7 +335,7 @@ class RuntimeGroupReviewTest {
 
     // ── Consent (CSD-054) ────────────────────────────────────────────────────
 
-    /** Between the change and the new record the model still holds the old one, so it goes on saying that it is loading. */
+    /** Between "changed" and the new record the page still draws the old one, so it goes on saying that it is loading. */
     @Test
     fun consent_a_change_of_stream_is_over_once_the_record_was_read_again() {
         val stub = Stub(emptyMap(), fallback = 200 to """{"user_id":"u","stream":"temporary","categories":[],"granted_at":"2026-12-24T00:00:00Z","expires_at":null,"last_modified":"2026-12-24T00:00:00Z","impact_score":0.0,"attribution_count":0}""")
@@ -350,14 +350,14 @@ class RuntimeGroupReviewTest {
                 vm.loadConsentData()
                 awaitThat("the first read") { !vm.isLoading.value && vm.consentData.value.currentStream == "anonymous" }
                 vm.changeStream("temporary")
-                awaitThat("the re-read") { reads == 2 }
+                awaitThat("the change is said") { vm.successMessage.value != null && reads == 2 }
                 delay(300)
                 assertTrue(vm.isLoading.value, "the re-read is still out, over the record from before")
                 assertEquals("anonymous", vm.consentData.value.currentStream)
                 second.complete(ai.ciris.mobile.shared.ui.screens.ConsentScreenData(hasConsent = true, currentStream = "temporary"))
-                awaitThat("its answer") { !vm.isLoading.value }
+                awaitThat("the re-read") { !vm.isLoading.value }
                 assertEquals("temporary", vm.consentData.value.currentStream)
-                assertNull(vm.writeOutcome.value)
+                assertNull(vm.error.value)
             }
         } finally { stub.server.stop(0) }
     }
