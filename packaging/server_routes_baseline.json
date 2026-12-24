@@ -37,7 +37,7 @@
       "methods": [
         "CIRISApiClient.getAccordHolders"
       ],
-      "note": "The 0.5.x registry. AccordViewModel reads GET /v1/accord/holders (served, accord_invoke.rs:187) on edition 2 and this only in the else-branch, which the classifier cannot read as an edition-1 gate; DutyConferralViewModel now reads it on edition 1 only."
+      "note": "The 0.5.x registry. AccordViewModel reads GET /v1/accord/holders (served, accord_invoke.rs:187) on edition 2 and this only in the else-branch, which the classifier cannot read as an edition-1 gate."
     },
     "GET /v1/accord/family": {
       "category": "unclassified",
@@ -164,20 +164,6 @@
       ],
       "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
     },
-    "POST /v1/accord/duty/cosign": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.cosignDutyConferral"
-      ],
-      "note": "Not mounted on 0.6 (no accord_duty router in v0.7.5). The client sends it on edition 1 only (DutyConferralViewModel.served()). CSD-090: 0.6: pending (CIRISServer)."
-    },
-    "POST /v1/accord/duty/propose": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.proposeDutyConferral"
-      ],
-      "note": "Not mounted on 0.6 (no accord_duty router in v0.7.5). The client sends it on edition 1 only (DutyConferralViewModel.served(), a gate the classifier cannot read). CSD-090: 0.6: pending (CIRISServer)."
-    },
     "POST /v1/accord/final-genesis/amend/finish": {
       "category": "ungated",
       "methods": [
@@ -226,27 +212,6 @@
         "CIRISApiClient.signFinalGenesis"
       ],
       "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
-    },
-    "POST /v1/accord/genesis/assemble": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.genesisAssemble"
-      ],
-      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
-    },
-    "POST /v1/accord/genesis/envelope": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.genesisEnvelope"
-      ],
-      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
-    },
-    "POST /v1/accord/holder": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.registerAccordHolder"
-      ],
-      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     },
     "POST /v1/accord/invocation/concur": {
       "category": "ungated",
