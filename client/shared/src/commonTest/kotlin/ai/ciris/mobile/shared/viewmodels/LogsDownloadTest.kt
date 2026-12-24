@@ -147,6 +147,16 @@ class LogsDownloadTest {
         assertTrue(!ai.ciris.mobile.shared.api.isNodeGatewayRefusal(500, "upstream x"))
     }
 
+    // CIRISServer#1055: since 0.7.7 the same 502 is a refusal with an id. The old plain text no longer comes, so an
+    // app that knew only that drew the node's English and the cause "the assistant refused".
+    @Test fun the_nodes_502_since_0_7_7_is_known_by_its_id() {
+        val silent = """{"error":"The AI assistant on this device isn't answering right now.","reason_id":"proxy.agent_not_answering"}"""
+        val notPassed = """{"error":"The AI assistant answered, but this device couldn't pass the answer on.","reason_id":"proxy.agent_answer_not_passed"}"""
+        assertTrue(ai.ciris.mobile.shared.api.isNodeGatewayRefusal(502, silent))
+        assertTrue(!ai.ciris.mobile.shared.api.isNodeGatewayRefusal(502, notPassed), "that assistant did answer")
+        assertTrue(!ai.ciris.mobile.shared.api.isNodeGatewayRefusal(503, silent))
+    }
+
     @Test fun the_file_name_comes_from_content_disposition_and_never_carries_a_path() {
         assertEquals("ciris-logs-20261026T120000Z.zip", dispositionFileName("""attachment; filename="ciris-logs-20261026T120000Z.zip""""))
         assertEquals("evil.zip", dispositionFileName("""attachment; filename="../../evil.zip""""))

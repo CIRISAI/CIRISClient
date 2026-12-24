@@ -6240,7 +6240,7 @@ peer.block_self	server	server	-	-	-	-	-
 peer.block_store_unavailable	server	server	-	-	-	-	-
 peer.trust_malformed	server	server	-	-	-	-	-
 proxy.agent_answer_not_passed	server	server	-	-	-	-	-
-proxy.agent_not_answering	server	server	-	-	-	-	-
+proxy.agent_not_answering	server	client,server	literal	-	-	-	-
 reason	client	client	literal	-	219	differs:5	-
 rooms.device_not_live	server	server	-	-	-	-	-
 runtime_resume	client	client	literal	-	313	differs:11	-

@@ -370,7 +370,8 @@ fun contactReceipt(
         forAgent = if (g == null) null else wire(g.forKeyId),
         holders = null,
         acts = buildList {
-            add(ReceiptAct(openChatLabel, PeopleTags.receiptActChat(contact.keyId), onAct = onOpenChat))
+            // A device's row has no one to chat with ([contactPress]), so its receipt offers no chat either.
+            if (!contact.deviceOnly) add(ReceiptAct(openChatLabel, PeopleTags.receiptActChat(contact.keyId), onAct = onOpenChat))
             if (renameLabel != null && onRename != null) {
                 add(ReceiptAct(renameLabel, PeopleTags.receiptActRename(contact.keyId), onAct = onRename))
             }

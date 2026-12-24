@@ -323,18 +323,25 @@ fun MeshConfigSection(
             AnimatedVisibility(visible = expanded) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (loading && read == null) {
-                        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().padding(24.dp).testable("state_config_mesh__loading"), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator()
                         }
                     }
                     error?.let {
                         Text(
                             text = it,
+                            modifier = Modifier.testable("state_config_mesh__error"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
-                    read?.let { r -> MeshConfigBody(r) }
+                    read?.let { r ->
+                        // The plane's own state (CSD-023 `mesh`); the spacing is the outer column's.
+                        Column(
+                            modifier = Modifier.testable("state_config_mesh__populated"),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) { MeshConfigBody(r) }
+                    }
 
                     // ── Write paths ─────────────────────────────────────────
                     read?.let { r ->

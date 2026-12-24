@@ -201,6 +201,7 @@ fun ConfigScreen(
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = localizedString("surfaces.mesh_config.self_plane_below"),
+                                    modifier = Modifier.testable("txt_config_self_plane_below"),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -245,7 +246,10 @@ fun ConfigScreen(
                         }
                     } else {
                         items(filteredSections, key = { it.name }) { section ->
+                            // The answered list's own state (CSD-023 `settings`), said by its first section.
+                            val said = if (section === filteredSections.first()) Modifier.testable("state_config_settings__populated") else Modifier
                             ConfigSectionCard(
+                                modifier = said,
                                 section = section,
                                 isExpanded = expandedSections.contains(section.name),
                                 onToggle = { onToggleSection(section.name) },

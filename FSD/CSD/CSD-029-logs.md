@@ -266,21 +266,24 @@ Field report, Pixel 6, agent 3.0.2 / server 0.6.6: Download logs said "HTTP 502"
   audit service; they make no call to the node. The agent's own proxy towards the node
   (`node_proxy.py`) does answer 502, as JSON with a `detail`, but never for `/v1/telemetry`, which it
   refuses to forward.
-* **The node's reverse proxy does** (`src/proxy.rs` `gateway_err`): when the agent behind it does not
-  answer, every brain prefix answers 502 with a plain-text body `upstream <url>: <error>`. The client
-  read `detail` from JSON only, so the person saw a bare status. So the node was up and the agent
-  behind it was not answering; the node's `/health` does not say that.
+* **The node's reverse proxy does** (`src/proxy.rs`): when the agent behind it does not answer, every
+  brain prefix answers 502. To 0.7.6 the body is plain text, `upstream <url>: <error>`; since 0.7.7 it
+  is `{error, reason_id: proxy.agent_not_answering}` (CIRISServer#1055), and
+  `proxy.agent_answer_not_passed` where the agent answered and the node could not pass it on. The
+  client read `detail` from JSON only, so the person saw a bare status. So the node was up and the
+  agent behind it was not answering; the node's `/health` does not say that.
 * **The client asked the agent's route for the device's lines on 0.6**, through the proxy, so a
   silent agent hid a running node's logs. The device's own route is asked now, always.
 
-What the screen does: a 502 in the node's shape is `LogsDownload.AgentNotAnswering`. The download
-then writes this device's own file (§2.3) and says `mobile.logs_download_agent_silent`. Neither
+What the screen does: a 502 in either of the node's two shapes for a silent agent is
+`LogsDownload.AgentNotAnswering`. The download then writes this device's own file (§2.3) and says
+`mobile.logs_download_agent_silent`. An answer that was not passed on is `agent; any other failure`,
+and its reason is the id's own sentence from the bundle. Neither
 that nor any other row of §2.3 reads as the zip having been saved (`LogsDownloadTest`,
 `LogsDownloadWireTest`, `LogsOneStreamTest`).
 
-Not the client's, written up for CIRISServer and CIRISAgent (no issue filed from here): the proxy's
-502 has no `reason_id` and its body carries the upstream URL; the node's health reads ok while its
-folded agent is down; the node's log route has no minimum-level filter and reads whole files per
+Not the client's, written up for CIRISServer and CIRISAgent (no issue filed from here): the node's
+health reads ok while its folded agent is down; the node's log route has no minimum-level filter and reads whole files per
 request, which is what makes "INFO and above" several requests (§2.5); and the agent's reader
 labels its log's wall-clock time as UTC, so on a device whose clock is not on UTC the two origins'
 lines may interleave by the zone offset (not verified on a device).
