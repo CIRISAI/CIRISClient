@@ -12691,10 +12691,12 @@ class CIRISApiClient internal constructor(
      * released today serves this, and calling it anyway would turn a missing
      * capability into a connection error the operator has to interpret.
      *
-     * The three outcomes are kept apart deliberately. `found: false` is the
+     * The outcomes are kept apart deliberately. `found: false` is the
      * registry ANSWERING that it holds no record — actionable. A transport
      * failure is not an answer, and rendering it as "not registered" tells
-     * someone an unverified build was checked and cleared.
+     * someone an unverified build was checked and cleared. A 404 is the device
+     * saying that it does not do this, and a 429 is the AI assistant's rate
+     * limiter: both answers, neither about the build (CIRISClient#699).
      */
     suspend fun lookupAgentHash(
         agentHash: String,
@@ -12713,9 +12715,11 @@ class CIRISApiClient internal constructor(
             }
             if (!resp.status.isSuccess()) {
                 logInfo(method, "registry lookup -> HTTP ${resp.status.value}")
-                return ai.ciris.mobile.shared.models.capability.LookupResult.Unavailable(
-                    "the node answered HTTP ${resp.status.value}"
-                )
+                return when (resp.status.value) {
+                    404 -> ai.ciris.mobile.shared.models.capability.LookupResult.NotServed
+                    429 -> ai.ciris.mobile.shared.models.capability.LookupResult.TooManyRequests
+                    else -> ai.ciris.mobile.shared.models.capability.LookupResult.Unavailable("HTTP ${resp.status.value}")
+                }
             }
             resp.bodyAsText()
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -12762,19 +12766,22 @@ class CIRISApiClient internal constructor(
         ) {
             logInfo(method, "registry answered for a different hash than asked")
             return ai.ciris.mobile.shared.models.capability.LookupResult.Unavailable(
-                "the node answered about a different build than the one asked about"
+                "the node answered about a different build than the one asked about",
+                answered = true,
             )
         }
         if (returnedHash.isBlank()) {
             logInfo(method, "registry returned a record without a hash — not rendering it as an answer")
             return ai.ciris.mobile.shared.models.capability.LookupResult.Unavailable(
-                "the node returned a record without the hash it verified"
+                "the node returned a record without the hash it verified",
+                answered = true,
             )
         }
         if (raw.isBlank()) {
             // A 200 we cannot read is not a verdict. Same rule as the status enum.
             return ai.ciris.mobile.shared.models.capability.LookupResult.Unavailable(
-                "the node returned a record this client could not read"
+                "the node returned a record this client could not read",
+                answered = true,
             )
         }
         return ai.ciris.mobile.shared.models.capability.LookupResult.Found(
