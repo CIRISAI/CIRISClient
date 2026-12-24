@@ -125,7 +125,9 @@ class AccordPageDrawnTest {
         FirstRunKit.Scene(1000, 2600, 1f) {
             FirstRunKit.Themed { AccordScreen(vm, genesis, onBack = {}, nodeEdition = edition) }
         }.use { scene ->
-            scene.until("the page still loads") { !vm.loading.value && text("state_accord_pending") !in listOf(null, "loading") }
+            scene.until("the page still loads") {
+                !vm.loading.value && listOf("state_accord_pending", "state_accord_history").none { text(it) in listOf(null, "loading") }
+            }
             scene.frames(3)
             use(scene, vm)
         }
