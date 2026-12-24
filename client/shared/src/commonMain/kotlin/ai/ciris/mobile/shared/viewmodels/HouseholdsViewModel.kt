@@ -238,8 +238,7 @@ class HouseholdsViewModel(
             invitesFor = null
             return
         }
-        // What was read before goes at once: a row just withdrawn or seated never offers itself again while the node is asked (CSD-106).
-        _invites.value = GroupInvitesRead.Loading
+        if (invitesFor != familyId || _invites.value !is GroupInvitesRead.Loaded) _invites.value = GroupInvitesRead.Loading
         val next = try {
             api.listInvites(familyId).let { GroupInvitesRead.Loaded(it.invites, it.viewerKeyId) }
         } catch (e: Exception) {

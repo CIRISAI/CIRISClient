@@ -88,16 +88,7 @@ data class FederationMetricsResponse(
     val receiveDecidedTotal: Long? = null,
     @SerialName("plane_note")
     val planeNote: String? = null,
-    /**
-     * Every edge 47 counter by its own name (`{}` with no mesh). Only a device on 0.6 or later sends it. The two byte
-     * families above are then keyed by such a name (`mesh_row_received_bytes`), not by transport: [namesTransports].
-     */
-    @SerialName("metrics_totals")
-    val metricsTotals: JsonElement? = null,
 ) {
-
-    /** Whether the byte and reachability families are keyed by transport, so that a key of theirs names one (CSD-048 §3.2). */
-    fun namesTransports(): Boolean = metricsTotals == null
 
     /** Rows served to peers by replication, or null when the node did not say. */
     fun replicationServed(): Long? = replicationEnvelopesServedTotal?.values?.sum()

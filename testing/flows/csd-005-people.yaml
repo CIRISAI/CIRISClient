@@ -11,7 +11,6 @@ description: >-
   because a 0.6 node sends no trust state for a contact (CIRISClient#372).
 # Floor: state_contacts_list__populated, input_contacts_search, card_contacts_add,
 # input_contacts_add_key, btn_contacts_add_submit, btn_contacts_add_open,
-# btn_contacts_add_confirm (derived by ConfirmSheet from tagPrefix "contacts_add"),
 # txt_contacts_add_refusal, txt_contacts_add_answered (the one outcome line, CSD-005 section 2.1), state_contacts_list__empty, state_contacts_list__loading,
 # state_contacts_list__error, contacts_row_*, contacts_row_trust_*,
 # btn_receipt_*, btn_scan_contact_code and btn_contact_code_open are literals in
@@ -105,10 +104,9 @@ steps:
     title: The receipt opens with all five facts, and names no consent
     description: >-
       Five tags, not one sheet check (CSD-006 §5). CSD-005 §3.1, "the receipt
-      on a row": 0.6 has no grant, so "What it is", who sent it, who can see it and
-      the rule each read "This was not provided." (en `ceg.envelope.not_sent`), and under
-      "What it is" stands the app's own line, "A contact kept on this device only.
-      Nothing was signed." (CSD-006 §3). A receipt that still
+      on a row": 0.6 has no grant, so "What it is" reads "A contact kept on
+      this device only. Nothing was signed.", and who sent it, who can see it and
+      the rule each read "This was not provided." (en `ceg.envelope.not_sent`). A receipt that still
       said `consent:replication` here would be claiming a signed row that does
       not exist.
     do:
@@ -118,7 +116,7 @@ steps:
     expect:
       visible: [sheet_receipt, receipt_subject, receipt_attester, receipt_scope, receipt_dimension, receipt_rule, btn_receipt_close]
       text:
-        receipt_dimension: "This was not provided. A contact kept on this device only. Nothing was signed."
+        receipt_dimension: "A contact kept on this device only. Nothing was signed."
         receipt_attester: "was not provided"
         receipt_scope: "was not provided"
         receipt_rule: "was not provided"
@@ -206,8 +204,7 @@ steps:
       (`txt_contacts_add_refusal`, CSD-005 `add_refusal`) and never an answer.
     do:
       - input: {input_contacts_add_key: "CIRIS-V1-AAAA-BBBB-CCCC-DDDD"}
-      - click: btn_contacts_add_submit         # asks first: three facts, one confirm (CSD-005 `ask_add`)
-      - click: btn_contacts_add_confirm
+      - click: btn_contacts_add_submit
       - wait: txt_contacts_add_refusal
         wait_ms: 5000
     expect:
@@ -228,8 +225,7 @@ steps:
       - click: btn_contacts_result_dismiss
       - scroll_to: btn_contacts_add_submit
       - input: {input_contacts_add_key: "CIRIS-V5-AAAA-BBBB-CCCC-DDDD"}
-      - click: btn_contacts_add_submit         # asks first: three facts, one confirm (CSD-005 `ask_add`)
-      - click: btn_contacts_add_confirm
+      - click: btn_contacts_add_submit
       - wait: txt_contacts_add_refusal
         wait_ms: 5000
     expect:
@@ -249,8 +245,7 @@ steps:
       - click: btn_contacts_result_dismiss
       - scroll_to: btn_contacts_add_submit
       - input: {input_contacts_add_key: "CIRIS-V4-AAAA-BBBB-CCCC-DDDD"}
-      - click: btn_contacts_add_submit         # asks first: three facts, one confirm (CSD-005 `ask_add`)
-      - click: btn_contacts_add_confirm
+      - click: btn_contacts_add_submit
       - wait: txt_contacts_add_refusal
         wait_ms: 5000
     expect:
@@ -271,8 +266,7 @@ steps:
       - click: btn_contacts_result_dismiss          # the line the previous step asserted
       - scroll_to: btn_contacts_add_submit
       - input: {input_contacts_add_key: "${PEER_KEY_ID}"}
-      - click: btn_contacts_add_submit         # asks first: three facts, one confirm (CSD-005 `ask_add`)
-      - click: btn_contacts_add_confirm
+      - click: btn_contacts_add_submit
       - wait: txt_contacts_add_answered
         wait_ms: 5000
     expect:

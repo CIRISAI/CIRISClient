@@ -104,8 +104,7 @@
      "id": "label_save",
      "primitive": "Action",
      "tags": {
-      "root": "btn_owned_agents_label_save",
-      "reason": "btn_owned_agents_label_save__reason"
+      "root": "btn_owned_agents_label_save"
      },
      "shows": [],
      "sent_from": "action",
@@ -153,8 +152,7 @@
        "enabled": "announce != pending",
        "per": "node",
        "tags": {
-        "root": "btn_owned_agents_announce_open.<node>",
-        "reason": "btn_owned_agents_announce_open__reason.<node>"
+        "root": "btn_owned_agents_announce_open.<node>"
        }
       }
      ]

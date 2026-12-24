@@ -3,7 +3,6 @@ package ai.ciris.mobile.billing
 import android.app.Activity
 import android.content.Context
 import android.util.Log
-import ai.ciris.mobile.shared.PurchaseResultType
 import com.android.billingclient.api.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,8 +15,10 @@ import kotlinx.coroutines.withContext
 /**
  * Manages Google Play Billing interactions for CIRIS credit purchases.
  *
- * Product ids must match Play Console and CIRISBilling. What a package holds and costs is Play's to say
- * ([queryProducts]); no price is written here.
+ * Product catalog (must match Play Console and CIRISBilling):
+ * - credits_100: 99 credits ($9.99, $0.10/credit)
+ * - credits_250: 249 credits ($24.99, $0.10/credit)
+ * - credits_600: 599 credits ($59.99, $0.10/credit)
  *
  * Flow:
  * 1. User selects product in BillingScreen
@@ -27,8 +28,7 @@ import kotlinx.coroutines.withContext
  */
 class BillingManager(
     private val context: Context,
-    /** Redeem a payment Play has taken, and say what that came to: [PurchaseResultType]'s redeem half. */
-    private val onVerifyPurchase: suspend (purchaseToken: String, productId: String, packageName: String) -> PurchaseResultType
+    private val onVerifyPurchase: suspend (purchaseToken: String, productId: String, packageName: String) -> VerifyResult
 ) : PurchasesUpdatedListener {
 
     companion object {
@@ -54,13 +54,7 @@ class BillingManager(
     val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
 
     // Purchase result callback
-    var onPurchaseResult: ((PurchaseResultType) -> Unit)? = null
-
-    /** Play turned the last launch away, so no sheet opened and nothing was paid. It tells the listener the same once more. */
-    private var launchFailed = false
-
-    /** The purchases whose redeem is out: Play names one twice when its sheet closes (its answer, and the app's resume). */
-    private val redeeming = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    var onPurchaseResult: ((PurchaseResult) -> Unit)? = null
 
     /**
      * Initialize billing client and connect to Google Play.
@@ -103,9 +97,9 @@ class BillingManager(
     }
 
     /**
-     * Query available products from Google Play. [onResult] gets Play's list, or null when Play did not answer.
+     * Query available products from Google Play.
      */
-    fun queryProducts(onResult: (List<ProductDetails>?) -> Unit = {}) {
+    private fun queryProducts() {
         val productList = PRODUCT_IDS.map { productId ->
             QueryProductDetailsParams.Product.newBuilder()
                 .setProductId(productId)
@@ -117,22 +111,15 @@ class BillingManager(
             .setProductList(productList)
             .build()
 
-        val client = billingClient
-        if (client == null) {
-            onResult(null)
-            return
-        }
-        client.queryProductDetailsAsync(params) { billingResult, productDetailsList ->
+        billingClient?.queryProductDetailsAsync(params) { billingResult, productDetailsList ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
                 Log.i(TAG, "Loaded ${productDetailsList.size} products")
                 productDetailsList.forEach { product ->
                     Log.d(TAG, "Product: ${product.productId} - ${product.oneTimePurchaseOfferDetails?.formattedPrice}")
                 }
                 _products.value = productDetailsList
-                onResult(productDetailsList)
             } else {
                 Log.e(TAG, "Failed to load products: ${billingResult.debugMessage}")
-                onResult(null)
             }
         }
     }
@@ -146,7 +133,7 @@ class BillingManager(
             launchPurchaseFlow(activity, productDetails)
         } else {
             Log.e(TAG, "Product not found: $productId")
-            onPurchaseResult?.invoke(PurchaseResultType.NotTaken)
+            onPurchaseResult?.invoke(PurchaseResult.Error("Product not available: $productId"))
         }
     }
 
@@ -164,14 +151,12 @@ class BillingManager(
             .setProductDetailsParamsList(listOf(productDetailsParams))
             .build()
 
-        launchFailed = false
         val result = billingClient?.launchBillingFlow(activity, billingFlowParams)
         Log.d(TAG, "Launch billing flow result: ${result?.responseCode}")
 
         if (result?.responseCode != BillingClient.BillingResponseCode.OK) {
             Log.e(TAG, "Failed to launch billing flow: ${result?.debugMessage}")
-            launchFailed = true
-            onPurchaseResult?.invoke(PurchaseResultType.NotTaken)
+            onPurchaseResult?.invoke(PurchaseResult.Error("Failed to open purchase dialog"))
         }
     }
 
@@ -183,28 +168,19 @@ class BillingManager(
 
         when (billingResult.responseCode) {
             BillingClient.BillingResponseCode.OK -> {
-                // An OK that names no purchase: the page must not wait for one for ever.
-                if (purchases.isNullOrEmpty()) onPurchaseResult?.invoke(PurchaseResultType.StoreSilent)
                 purchases?.forEach { purchase ->
                     handlePurchase(purchase)
                 }
             }
             BillingClient.BillingResponseCode.USER_CANCELED -> {
                 Log.i(TAG, "User cancelled purchase")
-                onPurchaseResult?.invoke(PurchaseResultType.Cancelled)
+                onPurchaseResult?.invoke(PurchaseResult.Cancelled)
             }
-            // Play did not get as far as an answer. Where its sheet was open, nothing here knows whether it took a payment.
-            BillingClient.BillingResponseCode.SERVICE_DISCONNECTED,
-            BillingClient.BillingResponseCode.SERVICE_UNAVAILABLE,
-            BillingClient.BillingResponseCode.NETWORK_ERROR,
-            BillingClient.BillingResponseCode.ERROR -> {
-                Log.e(TAG, "Play gave no answer: ${billingResult.debugMessage}")
-                onPurchaseResult?.invoke(if (launchFailed) PurchaseResultType.NotTaken else PurchaseResultType.StoreSilent)
-            }
-            // Play's own no: the item can't be sold, or billing isn't available here.
             else -> {
-                Log.e(TAG, "Play declined the purchase: ${billingResult.debugMessage}")
-                onPurchaseResult?.invoke(PurchaseResultType.NotTaken)
+                Log.e(TAG, "Purchase error: ${billingResult.debugMessage}")
+                onPurchaseResult?.invoke(
+                    PurchaseResult.Error("Purchase failed: ${billingResult.debugMessage}")
+                )
             }
         }
     }
@@ -215,14 +191,6 @@ class BillingManager(
     private fun handlePurchase(purchase: Purchase) {
         if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) {
             Log.w(TAG, "Purchase not in PURCHASED state: ${purchase.purchaseState}")
-            onPurchaseResult?.invoke(
-                if (purchase.purchaseState == Purchase.PurchaseState.PENDING) PurchaseResultType.Pending
-                else PurchaseResultType.StoreSilent
-            )
-            return
-        }
-        if (!redeeming.add(purchase.purchaseToken)) {
-            Log.i(TAG, "This purchase is being redeemed already")
             return
         }
 
@@ -236,10 +204,31 @@ class BillingManager(
                     purchase.products.firstOrNull() ?: "",
                     context.packageName
                 )
-                Log.i(TAG, "Purchase redeemed: ${result::class.simpleName}")
-                withContext(Dispatchers.Main) { onPurchaseResult?.invoke(result) }
-            } finally {
-                redeeming.remove(purchase.purchaseToken)
+
+                withContext(Dispatchers.Main) {
+                    if (result.success) {
+                        Log.i(TAG, "Purchase verified! Credits added: ${result.creditsAdded}")
+                        onPurchaseResult?.invoke(
+                            PurchaseResult.Success(
+                                creditsAdded = result.creditsAdded,
+                                newBalance = result.newBalance,
+                                alreadyProcessed = result.alreadyProcessed
+                            )
+                        )
+                    } else {
+                        Log.e(TAG, "Purchase verification failed: ${result.error}")
+                        onPurchaseResult?.invoke(
+                            PurchaseResult.Error(result.error ?: "Verification failed")
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error verifying purchase", e)
+                withContext(Dispatchers.Main) {
+                    onPurchaseResult?.invoke(
+                        PurchaseResult.Error("Verification error: ${e.message}")
+                    )
+                }
             }
         }
     }
@@ -275,3 +264,29 @@ class BillingManager(
         _isConnected.value = false
     }
 }
+
+/**
+ * Result of a purchase attempt.
+ */
+sealed class PurchaseResult {
+    data class Success(
+        val creditsAdded: Int,
+        val newBalance: Int,
+        val alreadyProcessed: Boolean
+    ) : PurchaseResult()
+
+    data class Error(val message: String) : PurchaseResult()
+
+    object Cancelled : PurchaseResult()
+}
+
+/**
+ * Result of purchase verification from backend.
+ */
+data class VerifyResult(
+    val success: Boolean,
+    val creditsAdded: Int = 0,
+    val newBalance: Int = 0,
+    val alreadyProcessed: Boolean = false,
+    val error: String? = null
+)

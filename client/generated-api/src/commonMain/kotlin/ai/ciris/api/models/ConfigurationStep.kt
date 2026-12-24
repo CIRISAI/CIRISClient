@@ -27,10 +27,6 @@ data class ConfigurationFieldDefinition(
     // Backend uses "type", but some places may use "field_type"
     val type: String? = null,
     @SerialName("field_type") val fieldType: String? = null,
-    // Some adapters write neither, only how it is typed: "text", "password"
-    @SerialName("input_type") val inputType: String? = null,
-    // The value is a secret, whatever the type says
-    val sensitive: Boolean? = null,
     val required: Boolean? = null,
     @SerialName("default_value") val defaultValue: String? = null,
     val default: String? = null,

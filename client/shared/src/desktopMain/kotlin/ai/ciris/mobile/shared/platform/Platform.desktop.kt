@@ -31,7 +31,7 @@ actual fun openUrlInBrowser(url: String): Boolean {
             return true
         }
     } catch (e: Exception) {
-        println("Failed to open ${url.substringBefore('?')} through java.awt.Desktop: ${e::class.simpleName}")
+        println("Failed to open URL through java.awt.Desktop: $url - ${e.message}")
     }
     // Many Linux desktops have no AWT browse support, and the call used to do
     // nothing there, silently: the sign-in then polled for a browser that was
@@ -46,7 +46,7 @@ actual fun openUrlInBrowser(url: String): Boolean {
         ProcessBuilder(command).redirectErrorStream(true).start()
         true
     } catch (e: Exception) {
-        println("Failed to open ${url.substringBefore('?')} with ${command.first()}: ${e::class.simpleName}")
+        println("Failed to open URL with ${command.first()}: $url - ${e.message}")
         false
     }
 }

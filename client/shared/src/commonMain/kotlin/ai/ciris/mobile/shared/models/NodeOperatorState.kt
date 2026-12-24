@@ -4,9 +4,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * `GET /v1/node/state` on a 0.5 node — the composed operator surface
- * (CIRISServer#356 / #369 / #370, `src/operator_surface.rs`). Since 0.6 the
- * route answers in blocks and carries none of this: [NodePlanes].
+ * `GET /v1/node/state` — the composed operator surface (CIRISServer#356 /
+ * #369 / #370, `src/operator_surface.rs`).
  *
  * **The one rule this file exists to keep.** The server separates its zeroes by
  * TOKEN, not merely by band: "we could not ask the corpus" (`unreadable`) and
@@ -342,8 +341,8 @@ data class NodeOperatorState(
     /** The locale every [OperatorMessage.text] fallback is written in. */
     @SerialName("source_locale")
     val sourceLocale: String = "en",
-    /** The roll-up band across every half. No default: an answer that names none is no such reading, and does not decode. */
-    val band: String,
+    /** The roll-up band across every half. */
+    val band: String = "unknown",
     val headline: OperatorMessage? = null,
     /** Every signal that could not be computed, named individually. */
     val unknown: List<String> = emptyList(),
@@ -375,17 +374,16 @@ data class NodeOperatorState(
  * node as red (or as an empty green) is the same collapse the surface itself
  * forbids — one axis, two questions, one wrong answer.
  *
- * Seven arms, deliberately:
+ * Six arms, deliberately:
  * - [Loading] — the read is in flight; nothing is yet known.
  * - [Unreachable] — no answer at all: transport, DNS, refused connection.
  * - [Refused] — the node answered and DECLINED (401/403/owner-unbound). The
  *   node is up; this session may not read it. Not a health reading either.
- * - [Failed] — the node answered with something else than the reading: a 5xx, or
- *   a 404. It did answer, so "it did not answer" would be untrue.
+ * - [NotOffered] — the node answered 404: it serves no operator surface at all,
+ *   which is an older build, not a permission problem and not ill health.
  * - [Malformed] — the node answered with a body this client could not parse.
- * - [Planes] — an edition-2 node's reading: a block for each part of it.
- * - [Present] — a 0.5 node's reading. Only here does [NodeOperatorState.band]
- *   mean anything.
+ * - [Present] — a real reading. Only here does [NodeOperatorState.band] mean
+ *   anything.
  */
 sealed interface NodeStateReadout {
     /** No read has completed yet. Not a zero, and not a band. */
@@ -394,25 +392,20 @@ sealed interface NodeStateReadout {
     /** The node never answered. Distinct from every band, `red` included. */
     data class Unreachable(val detail: String) : NodeStateReadout
 
-    /**
-     * The node answered and refused this caller. Up, but not readable by us. [textKey]: the bundle's sentence for why,
-     * by what this device sent (no session, one that has ended, one that is not the owner's). Never the node's English.
-     */
-    data class Refused(val textKey: String) : NodeStateReadout
+    /** The node answered and refused this caller. Up, but not readable by us. */
+    data class Refused(val status: Int, val detail: String) : NodeStateReadout
 
     /**
-     * The node answered, and not with its reading: a 5xx, or a `404`, which no node this client serves sends for this
-     * route. Kept apart from [Unreachable], because it did answer. [because]: the sentence for a cause it named itself.
-     * [detail] is for the log.
+     * The node answered `404`: it mounts no operator surface. Kept apart from
+     * [Refused] because "you may not read this" and "there is nothing here to
+     * read" send an operator to two different places — the second is a version
+     * gap, and the node may be perfectly healthy behind it.
      */
-    data class Failed(val detail: String, val because: String? = null) : NodeStateReadout
+    data object NotOffered : NodeStateReadout
 
     /** The node answered with a body this client could not decode. */
     data class Malformed(val detail: String) : NodeStateReadout
 
-    /** An edition-2 node's reading, which names no band: the health says how the node is, this says what it consists of. */
-    data class Planes(val planes: NodePlanes) : NodeStateReadout
-
-    /** A 0.5 node's reading, from a reachable node. */
+    /** A real reading from a reachable node. */
     data class Present(val state: NodeOperatorState) : NodeStateReadout
 }
