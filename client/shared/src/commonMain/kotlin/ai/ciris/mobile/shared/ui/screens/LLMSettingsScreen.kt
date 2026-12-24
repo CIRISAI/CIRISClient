@@ -1,31 +1,54 @@
 package ai.ciris.mobile.shared.ui.screens
 
-import ai.ciris.mobile.shared.viewmodels.llmReadState
-import ai.ciris.mobile.shared.viewmodels.LlmReadState
 import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.api.CheckState
+import ai.ciris.mobile.shared.api.LlmConfigCheck
+import ai.ciris.mobile.shared.api.LlmConfigData
+import ai.ciris.mobile.shared.api.checkLlmConfig
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.models.CircuitBreakerState
+import ai.ciris.mobile.shared.models.DistributionStrategy
+import ai.ciris.mobile.shared.models.LlmBusStatus
+import ai.ciris.mobile.shared.models.LlmProviderStatus
+import ai.ciris.mobile.shared.models.ProviderPriority
 import ai.ciris.mobile.shared.platform.LocalInferenceCapability
-import ai.ciris.mobile.shared.platform.getOAuthProviderName
 import ai.ciris.mobile.shared.platform.probeLocalInferenceCapability
 import ai.ciris.mobile.shared.platform.rememberInputSinks
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableWithHandler
+import ai.ciris.mobile.shared.ui.components.LlmCheckRow
 import ai.ciris.mobile.shared.ui.components.LocalLlmServerDiscovery
+import ai.ciris.mobile.shared.ui.components.NotAnsweredBlock
+import ai.ciris.mobile.shared.ui.components.askFailedText
+import ai.ciris.mobile.shared.ui.components.assistantSaidText
+import ai.ciris.mobile.shared.ui.components.modelTagKey
 import ai.ciris.mobile.shared.ui.components.rememberLocalLlmDiscoveryState
+import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
+import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
+import ai.ciris.mobile.shared.ui.primitives.ListState
+import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
+import ai.ciris.mobile.shared.viewmodels.AssistantSaid
+import ai.ciris.mobile.shared.viewmodels.CLOUD_PROVIDERS
+import ai.ciris.mobile.shared.viewmodels.CloudProviderForm
+import ai.ciris.mobile.shared.viewmodels.CloudProviderToAdd
 import ai.ciris.mobile.shared.viewmodels.DiscoveredLlmServer
 import ai.ciris.mobile.shared.viewmodels.HostedAiOffer
 import ai.ciris.mobile.shared.viewmodels.LLMSettingsViewModel
 import ai.ciris.mobile.shared.viewmodels.LlmAdapterItem
+import ai.ciris.mobile.shared.viewmodels.LlmPart
+import ai.ciris.mobile.shared.viewmodels.LlmRead
+import ai.ciris.mobile.shared.viewmodels.ModelInfo
 import ai.ciris.mobile.shared.viewmodels.SettingsViewModel
+import ai.ciris.mobile.shared.viewmodels.answer
 import ai.ciris.mobile.shared.viewmodels.onDeviceNotYet
+import ai.ciris.mobile.shared.viewmodels.stateWord
 import ai.ciris.mobile.shared.ui.components.LLM_ON_DEVICE_NOT_YET_TAG
 import ai.ciris.mobile.shared.ui.components.OnDeviceNotYetNote
 import ai.ciris.mobile.shared.ui.components.llmProviderRows
 import ai.ciris.mobile.shared.ui.components.showsOnDeviceNote
-import kotlinx.coroutines.launch
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -38,19 +61,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import ai.ciris.mobile.shared.api.CheckState
-import ai.ciris.mobile.shared.api.checkLlmConfig
-import ai.ciris.mobile.shared.ui.components.LlmCheckRow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
+import ai.ciris.mobile.shared.ui.primitives.saysChosen
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -62,14 +86,18 @@ import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
 /**
- * LLM Settings screen for comprehensive LLMBus configuration.
+ * LLM Settings screen for comprehensive LLMBus configuration (CSD-021).
  *
  * Card-based collapsible sections following the FSD pattern:
  * 1. Status Overview - Always visible real-time metrics
- * 2. Providers - Multi-provider management with priority
- * 3. Local Servers - Discovery and management
- * 4. Advanced Settings - Distribution strategy, circuit breakers
- * 5. Authentication - CIRIS JWT token info
+ * 2. Adapters - the ones that bring a model
+ * 3. Providers - Multi-provider management with priority
+ * 4. Add Provider - on this device, a server on the network, a cloud provider
+ * 5. Advanced Settings - Distribution strategy, circuit breakers, hosted AI
+ * 6. Authentication - CIRIS JWT token info
+ *
+ * Every section is drawn whatever was answered, and each says itself how its own read stands: a value is drawn only from
+ * an answer.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,349 +109,302 @@ fun LLMSettingsScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Core state from SettingsViewModel (config editing)
-    val isLoading by viewModel.isLoading.collectAsState()
-    val isCirisProxy by viewModel.isCirisProxy.collectAsState()
-    val llmConfig by viewModel.llmConfig.collectAsState()
+    // The AI configuration, from SettingsViewModel
+    val configLoading by viewModel.isLoading.collectAsState()
+    val config by viewModel.llmConfig.collectAsState()
+    val configFailure by viewModel.configFailure.collectAsState()
 
-    // BYOK form state from SettingsViewModel
-    val llmProvider by viewModel.llmProvider.collectAsState()
-    val llmModel by viewModel.llmModel.collectAsState()
-    val llmBaseUrl by viewModel.llmBaseUrl.collectAsState()
-    val apiKey by viewModel.apiKey.collectAsState()
-    val apiKeyMasked by viewModel.apiKeyMasked.collectAsState()
-    val availableModels by viewModel.availableModels.collectAsState()
-
-    // Local inference server discovery state from LLMSettingsViewModel
-    val discoveredServers by llmViewModel.discoveredServers.collectAsState()
-    val selectedServer by viewModel.selectedServer.collectAsState()
-    val isDiscovering by llmViewModel.isDiscovering.collectAsState()
-
-    // LLM Bus status state from LLMSettingsViewModel
-    val llmBusStatus by llmViewModel.llmBusStatus.collectAsState()
-    val llmProviders by llmViewModel.llmProviders.collectAsState()
-    val isLoadingLlmBus by llmViewModel.isLoading.collectAsState()
-
-    // Operation state from SettingsViewModel
-    val isSaving by viewModel.isSaving.collectAsState()
-    val saveSuccess by viewModel.saveSuccess.collectAsState()
-    val errorMessage by viewModel.errorMessage.collectAsState()
-
-    // LLM ViewModel messages
-    val llmErrorMessage by llmViewModel.errorMessage.collectAsState()
-    val llmSuccessMessage by llmViewModel.successMessage.collectAsState()
+    // The bus, the adapters, the providers and hosted AI, from LLMSettingsViewModel
+    val bus by llmViewModel.busRead.collectAsState()
+    val adapters by llmViewModel.adaptersRead.collectAsState()
+    val providers by llmViewModel.providersRead.collectAsState()
+    val hosted by llmViewModel.hostedRead.collectAsState()
+    val offer by llmViewModel.hostedAiOffer.collectAsState()
+    val busy by llmViewModel.operationInProgress.collectAsState()
 
     // Section expansion state from LLMSettingsViewModel
-    val statusExpanded by llmViewModel.statusExpanded.collectAsState()
     val adaptersExpanded by llmViewModel.adaptersExpanded.collectAsState()
     val providersExpanded by llmViewModel.providersExpanded.collectAsState()
     val addProviderExpanded by llmViewModel.addProviderExpanded.collectAsState()
-    val localServersExpanded by llmViewModel.localServersExpanded.collectAsState()
     val advancedExpanded by llmViewModel.advancedExpanded.collectAsState()
     var authExpanded by remember { mutableStateOf(false) }
 
-    // LLM-capable adapters
-    val llmAdapters by llmViewModel.llmAdapters.collectAsState()
-    val llmAdaptersError by llmViewModel.llmAdaptersError.collectAsState()
-    val llmProvidersError by llmViewModel.llmProvidersError.collectAsState()
-
-    // Provider delete confirmation
-    val providerPendingDelete by llmViewModel.providerPendingDelete.collectAsState()
-
-    // Operation state
-    val operationInProgress by llmViewModel.operationInProgress.collectAsState()
-
-    // CIRIS Services state
-    val cirisServicesEnabled by llmViewModel.cirisServicesEnabled.collectAsState()
-
     // On-device local inference capability
     val localInferenceCapability: LocalInferenceCapability = remember { probeLocalInferenceCapability() }
+    // The page's own, so a search that is out goes on while the section it was asked in is closed.
     val discoveryState = rememberLocalLlmDiscoveryState()
 
-    // Editing state
-    var showApiKey by remember { mutableStateOf(false) }
-    var isEditing by remember { mutableStateOf(false) }
-
-    // Snackbar
-    val snackbarHostState = remember { SnackbarHostState() }
-
-    // Load config when screen is first shown
+    // The page is opened: nothing is read yet, and all of it is asked
     LaunchedEffect(Unit) {
         viewModel.refresh()
-        llmViewModel.loadStatus()  // Refresh LLM Bus status and providers
+        llmViewModel.enter()
     }
 
-    val savedSuccessMessage = localizedString("mobile.settings_saved_successfully")
-    LaunchedEffect(saveSuccess) {
-        if (saveSuccess) {
-            snackbarHostState.showSnackbar(savedSuccessMessage)
-            viewModel.clearSuccess()
-            isEditing = false
-        }
-    }
-
-    LaunchedEffect(errorMessage) {
-        errorMessage?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.clearError()
-        }
-    }
-
-    // Show LLM ViewModel messages
-    LaunchedEffect(llmSuccessMessage) {
-        llmSuccessMessage?.let {
-            snackbarHostState.showSnackbar(it)
-            llmViewModel.clearSuccessMessage()
-        }
-    }
-
-    LaunchedEffect(llmErrorMessage) {
-        llmErrorMessage?.let {
-            snackbarHostState.showSnackbar(it)
-            llmViewModel.clearErrorMessage()
-        }
-    }
-
-    // Confirmation dialog for deleting system providers
-    if (providerPendingDelete != null) {
-        AlertDialog(
-            onDismissRequest = { llmViewModel.cancelDeleteProvider() },
-            icon = { Icon(CIRISIcons.warning, contentDescription = null) },
-            title = { Text("Delete System Provider?") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("\"${providerPendingDelete}\" is a CIRIS-managed provider.")
-                    Text(
-                        "Deleting it will disable CIRIS proxy functionality until you re-run the setup wizard.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = { llmViewModel.confirmDeleteProvider() },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    )
-                ) {
-                    Text("Delete Anyway")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { llmViewModel.cancelDeleteProvider() }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
+    // Who serves the requests, once the configuration was read
+    val proxy = config?.isCirisProxy
 
     Scaffold(
         modifier = Modifier
             .testable("card_llm_settings_page")
-            .testable("state_llm_settings_config_state", readStateName(isLoading, llmConfig)),
+            .testable("state_llm_settings_config_state", configStateName(configLoading, config, configFailure)),
         topBar = {
-            ScreenTopBar(
-                title = { Text(localizedString("mobile.llm_settings_title")) },
-                navigationIcon = {
-                    // Suppressed on compact viewports — the global 3-state
-                    // overlay button in CIRISApp handles back navigation
-                    // there to avoid the prior "back arrow + signet stacked"
-                    // bug. Wider viewports (tablet/desktop) keep this arrow.
-                    if (!LocalIsCompactWindow.current) {
-                        IconButton(
-                            onClick = onNavigateBack,
-                            modifier = Modifier.testableClickable("btn_back") { onNavigateBack() }
-                        ) {
-                            Icon(
-                                imageVector = CIRISIcons.arrowBack,
-                                contentDescription = localizedString("mobile.settings_back")
-                            )
-                        }
-                    } else {
-                        // Reserve the global signet/back overlay's footprint so the
-                        // TopAppBar title doesn't slide underneath it on compact.
-                        Spacer(Modifier.width(56.dp))
-                    }
+            LlmSettingsTopBar(
+                busy = busy,
+                onNavigateBack = onNavigateBack,
+                onRefresh = {
+                    viewModel.refresh()
+                    llmViewModel.loadStatus()
                 },
-                actions = {
-                    // Show loading indicator when operation in progress
-                    if (operationInProgress) {
-                        CircularProgressIndicator(
-                            modifier = Modifier
-                                .padding(end = 8.dp)
-                                .size(20.dp),
-                            strokeWidth = 2.dp
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            viewModel.refresh()
-                            llmViewModel.loadStatus()
-                        },
-                        modifier = Modifier.testableClickable("btn_refresh") {
-                            viewModel.refresh()
-                            llmViewModel.loadStatus()
-                        }
-                    ) {
-                        Icon(
-                            imageVector = CIRISIcons.refresh,
-                            contentDescription = localizedString("mobile.settings_refresh")
-                        )
-                    }
-                }
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = { SaidLines(llmViewModel) }
     ) { paddingValues ->
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .testableVerticalScroll()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            ConfigStateBlock(loading = configLoading, failure = configFailure)
 
-        if (isLoading) {
-            Box(
-                modifier = modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .testable("llm_loading"),
-                contentAlignment = Alignment.Center
+            // Section 1: Status Overview (Always Visible)
+            StatusOverviewCard(proxy = proxy, bus = bus)
+
+            // Section 2: Adapters (Collapsible)
+            CollapsibleSection(
+                title = localizedString("mobile.nav_adapters"),
+                subtitle = adapters.answer()?.let { localizedString("mobile.adapter_loaded_count", "count", it.size.toString()) },
+                icon = CIRISMaterialIcons.Filled.Extension,
+                expanded = adaptersExpanded,
+                onToggle = { llmViewModel.toggleAdaptersExpanded() },
+                cardTag = "card_llm_settings_adapters_section",
+                toggleTag = "btn_llm_settings_toggle_adapters"
             ) {
-                CircularProgressIndicator()
+                AdaptersContent(read = adapters, busy = busy, llmViewModel = llmViewModel)
             }
-        } else {
-            Column(
-                modifier = modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .testableVerticalScroll()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+
+            // Section 3: Providers (Collapsible)
+            CollapsibleSection(
+                title = localizedString("mobile.llm_settings_providers"),
+                subtitle = providers.answer()?.let { list -> healthyOf(list.count { it.healthy }, list.size) },
+                icon = CIRISIcons.settings,
+                expanded = providersExpanded,
+                onToggle = { llmViewModel.toggleProvidersExpanded() },
+                cardTag = "card_llm_settings_providers_section",
+                toggleTag = "btn_llm_settings_toggle_providers"
             ) {
-                // Section 1: Status Overview (Always Visible)
-                StatusOverviewCard(
-                    isCirisProxy = isCirisProxy,
-                    llmConfig = llmConfig,
-                    llmBusStatus = llmBusStatus,
-                    llmProviders = llmProviders,
-                    discoveredServersCount = discoveredServers.size,
-                    isLoading = isLoadingLlmBus
+                // Show registered providers with full CRUD
+                RegisteredProvidersContent(
+                    read = providers,
+                    proxy = proxy,
+                    hosted = hosted,
+                    offer = offer,
+                    busy = busy,
+                    llmViewModel = llmViewModel
                 )
+            }
 
-                // Section 2: Adapters (Collapsible)
-                CollapsibleSection(
-                    title = "Adapters",
-                    subtitle = "${llmAdapters.size} loaded",
-                    icon = CIRISMaterialIcons.Filled.Extension,
-                    expanded = adaptersExpanded,
-                    onToggle = { llmViewModel.toggleAdaptersExpanded() },
-                    cardTag = "card_llm_settings_adapters_section",
-                    toggleTag = "btn_llm_settings_toggle_adapters"
-                ) {
-                    AdaptersContent(
-                        adapters = llmAdapters,
-                        isLoading = isLoadingLlmBus,
-                        readError = llmAdaptersError,
-                        llmViewModel = llmViewModel,
-                        operationInProgress = operationInProgress
-                    )
-                }
+            // Section 4: Add Provider (Collapsible)
+            val found = discoveryState.discoveredServers.size
+            CollapsibleSection(
+                title = localizedString("mobile.llm_add_provider"),
+                subtitle = if (found > 0) localizedString("mobile.llm_settings_local_detected", "count", found.toString())
+                    else localizedString("mobile.setup_agent_own_cost"),
+                icon = CIRISIcons.add,
+                expanded = addProviderExpanded,
+                onToggle = { llmViewModel.toggleAddProviderExpanded() },
+                cardTag = "card_llm_settings_add_section",
+                toggleTag = "btn_llm_settings_toggle_add"
+            ) {
+                AddProviderContent(
+                    llmViewModel = llmViewModel,
+                    apiClient = apiClient,
+                    localInferenceCapability = localInferenceCapability,
+                    discoveryState = discoveryState,
+                    busy = busy
+                )
+            }
 
-                // Section 3: Providers (Collapsible)
-                CollapsibleSection(
-                    title = localizedString("mobile.llm_settings_providers"),
-                    subtitle = localizedString("mobile.llm_settings_providers_count", "count", llmProviders.size.toString()),
-                    icon = CIRISIcons.settings,
-                    expanded = providersExpanded,
-                    onToggle = { llmViewModel.toggleProvidersExpanded() },
-                    cardTag = "card_llm_settings_providers_section",
-                    toggleTag = "btn_llm_settings_toggle_providers"
-                ) {
-                    // Show registered providers with full CRUD
-                    RegisteredProvidersContent(
-                        isCirisProxy = isCirisProxy,
-                        llmProviders = llmProviders,
-                        isLoading = isLoadingLlmBus,
-                        readError = llmProvidersError,
-                        llmViewModel = llmViewModel,
-                        apiClient = apiClient,
-                        availableProviders = viewModel.availableProviders,
-                        cirisServicesEnabled = cirisServicesEnabled
-                    )
-                }
+            // Section 5: Advanced Settings (Collapsible)
+            CollapsibleSection(
+                title = localizedString("mobile.llm_settings_advanced"),
+                subtitle = bus.answer()?.let { localizedString(strategyKey(it.distributionStrategy)) },
+                icon = CIRISMaterialIcons.Filled.Tune,
+                expanded = advancedExpanded,
+                onToggle = { llmViewModel.toggleAdvancedExpanded() },
+                cardTag = "card_llm_settings_advanced_section",
+                toggleTag = "btn_llm_settings_toggle_advanced"
+            ) {
+                AdvancedSettingsContent(
+                    bus = bus,
+                    providers = providers,
+                    proxy = proxy,
+                    hosted = hosted,
+                    offer = offer,
+                    busy = busy,
+                    llmViewModel = llmViewModel
+                )
+            }
 
-                // Section 4: Add Provider (Collapsible)
-                CollapsibleSection(
-                    title = "Add Provider",
-                    subtitle = when {
-                        discoveredServers.isNotEmpty() -> "${discoveredServers.size} server${if (discoveredServers.size > 1) "s" else ""} found"
-                        localInferenceCapability.isReady -> "On-device available"
-                        else -> "Local, Server, or Cloud"
-                    },
-                    icon = CIRISIcons.add,
-                    expanded = addProviderExpanded,
-                    onToggle = { llmViewModel.toggleAddProviderExpanded() },
-                    cardTag = "card_llm_settings_add_section",
-                    toggleTag = "btn_llm_settings_toggle_add"
-                ) {
-                    AddProviderContent(
-                        viewModel = viewModel,
-                        llmViewModel = llmViewModel,
-                        apiClient = apiClient,
-                        discoveredServers = discoveredServers,
-                        selectedServer = selectedServer,
-                        isDiscovering = isDiscovering,
-                        localInferenceCapability = localInferenceCapability,
-                        discoveryState = discoveryState,
-                        availableProviders = viewModel.availableProviders,
-                        onEditingChange = { isEditing = it }
-                    )
-                }
-
-                // Section 5: Advanced Settings (Collapsible)
-                CollapsibleSection(
-                    title = localizedString("mobile.llm_settings_advanced"),
-                    subtitle = llmBusStatus?.distributionStrategyLabel ?: localizedString("mobile.llm_distribution_latency"),
-                    icon = CIRISMaterialIcons.Filled.Tune,
-                    expanded = advancedExpanded,
-                    onToggle = { llmViewModel.toggleAdvancedExpanded() },
-                    cardTag = "card_llm_settings_advanced_section",
-                    toggleTag = "btn_llm_settings_toggle_advanced"
-                ) {
-                    AdvancedSettingsContent(
-                        llmViewModel = llmViewModel,
-                        llmBusStatus = llmBusStatus,
-                        llmProviders = llmProviders,
-                        isCirisProxy = isCirisProxy
-                    )
-                }
-
-                // Section 6: Authentication (Collapsible)
-                CollapsibleSection(
-                    title = localizedString("mobile.llm_settings_auth"),
-                    // SAY WHICH TOKEN THIS ACTUALLY IS.
-                    //
-                    // This asserted "CIRIS Access Token" unconditionally. On a
-                    // BYOK agent signed in with a username and password there is
-                    // no CIRIS access token anywhere — the value is a local
-                    // session bearer (`sess:wa-…`) and the LLM is reached with
-                    // the user's own provider key. A user reading this screen
-                    // reasonably concluded he was on CIRIS Services and had
-                    // never agreed to it.
-                    subtitle = if (isCirisProxy) {
-                        localizedString("mobile.settings_ciris_access_token")
-                    } else {
-                        localizedString("mobile.settings_auth_local_session")
-                    },
-                    icon = CIRISIcons.person,
-                    expanded = authExpanded,
-                    onToggle = { authExpanded = !authExpanded },
-                    cardTag = "card_llm_settings_auth"
-                ) {
-                    AuthenticationContent(
-                        apiClient = apiClient,
-                        secureStorage = secureStorage,
-                        isCirisProxy = isCirisProxy,
-                    )
-                }
+            // Section 6: Authentication (Collapsible)
+            CollapsibleSection(
+                title = localizedString("mobile.llm_settings_auth"),
+                // SAY WHICH TOKEN THIS ACTUALLY IS.
+                //
+                // This asserted "CIRIS Access Token" unconditionally. On a
+                // BYOK agent signed in with a username and password there is
+                // no CIRIS access token anywhere — the value is a local
+                // session bearer (`sess:wa-…`) and the LLM is reached with
+                // the user's own provider key. A user reading this screen
+                // reasonably concluded he was on CIRIS Services and had
+                // never agreed to it.
+                subtitle = when (proxy) {
+                    true -> localizedString("mobile.settings_ciris_access_token")
+                    false -> localizedString("mobile.settings_auth_local_session")
+                    // The configuration was not read: which of the two it is isn't known.
+                    null -> localizedString("mobile.settings_authentication_unknown")
+                },
+                icon = CIRISIcons.person,
+                expanded = authExpanded,
+                onToggle = { authExpanded = !authExpanded },
+                cardTag = "card_llm_settings_auth"
+            ) {
+                AuthenticationContent(
+                    secureStorage = secureStorage,
+                    proxy = proxy,
+                )
             }
         }
+    }
+
+    RemoveQuestions(llmViewModel)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LlmSettingsTopBar(busy: Boolean, onNavigateBack: () -> Unit, onRefresh: () -> Unit) {
+    ScreenTopBar(
+        title = { Text(localizedString("mobile.llm_settings_title")) },
+        navigationIcon = {
+            // Suppressed on compact viewports — the global 3-state
+            // overlay button in CIRISApp handles back navigation
+            // there to avoid the prior "back arrow + signet stacked"
+            // bug. Wider viewports (tablet/desktop) keep this arrow.
+            if (!LocalIsCompactWindow.current) {
+                IconButton(
+                    onClick = onNavigateBack,
+                    modifier = Modifier.testableClickable("btn_back") { onNavigateBack() }
+                ) {
+                    Icon(
+                        imageVector = CIRISIcons.arrowBack,
+                        contentDescription = localizedString("mobile.settings_back")
+                    )
+                }
+            } else {
+                // Reserve the global signet/back overlay's footprint so the
+                // TopAppBar title doesn't slide underneath it on compact.
+                Spacer(Modifier.width(56.dp))
+            }
+        },
+        actions = {
+            // A write is out. The page takes one at a time, and this says why its buttons are off meanwhile.
+            if (busy) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                Text(
+                    text = localizedString("mobile.files_act_working"),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
+            }
+            // On at any time (CSD-021 `refresh`): what is still being read is let go, and asked again.
+            IconButton(
+                onClick = onRefresh,
+                modifier = Modifier.testableWithHandler("btn_llm_settings_refresh") { onRefresh() }
+            ) {
+                Icon(
+                    imageVector = CIRISIcons.refresh,
+                    contentDescription = localizedString("mobile.settings_refresh")
+                )
+            }
+        }
+    )
+}
+
+/** What the last write of each part came to, for as long as its line stays (LLMSettingsViewModel.SAID_FOR_MS). */
+@Composable
+private fun SaidLines(llmViewModel: LLMSettingsViewModel) {
+    val said by llmViewModel.said.collectAsState()
+    Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        SaidLine(said[LlmPart.SECTIONS], tag = "txt_llm_settings_said_line")
+        SaidLine(said[LlmPart.ADD], tag = "txt_llm_settings_add_said_line")
+        SaidLine(said[LlmPart.ADVANCED], tag = "txt_llm_settings_adv_said_line")
+    }
+}
+
+@Composable
+private fun SaidLine(said: AssistantSaid?, tag: String) {
+    if (said == null) return
+    val line = assistantSaidText(said)
+    Snackbar(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).testable(tag, line)) { Text(line) }
+}
+
+/** How the AI configuration's read stands, by CSD-021's words. */
+private fun configStateName(loading: Boolean, config: LlmConfigData?, failure: ReadFailure?): String = when {
+    loading -> "loading"
+    failure != null -> "error"
+    config != null -> "populated"
+    else -> "idle"
+}
+
+/** The AI configuration's own read, while it is out and when it gave nothing. What it answered is drawn where it belongs. */
+@Composable
+private fun ConfigStateBlock(loading: Boolean, failure: ReadFailure?) {
+    if (loading) {
+        StateBlock(ListState.Loading, tag = "state_llm_settings_config_state__loading", inline = true)
+    } else if (failure != null) {
+        NotAnsweredBlock(failure, tag = "state_llm_settings_config_state__error")
+    }
+}
+
+/** The adapter or the provider whose removal is being asked about: neither goes at a tap (CSD-021, CIRISClient#690). */
+@Composable
+private fun RemoveQuestions(llmViewModel: LLMSettingsViewModel) {
+    val adapter by llmViewModel.adapterPendingRemoval.collectAsState()
+    val provider by llmViewModel.providerPendingDelete.collectAsState()
+
+    adapter?.let { asked ->
+        ConfirmSheet(
+            title = localizedString("mobile.adapter_remove_title"),
+            facts = listOf(
+                ConfirmFact(localizedString("mobile.adapter_remove_fact_adapter"), "${asked.adapterType} · ${asked.adapterId}"),
+                ConfirmFact(localizedString("mobile.adapter_remove_fact_what"), localizedString("mobile.adapter_remove_what", mapOf("name" to asked.adapterId))),
+                ConfirmFact(localizedString("mobile.adapter_remove_fact_who"), localizedString("mobile.adapter_remove_who_signs")),
+            ),
+            confirmLabel = localizedString("mobile.common_remove"),
+            onConfirm = { llmViewModel.confirmRemoveAdapter() },
+            onDismiss = { llmViewModel.cancelRemoveAdapter() },
+            destructive = true,
+            tagPrefix = "llm_settings_remove_adapter_sheet",
+        )
+    }
+    provider?.let { name ->
+        // `<provider>_primary` is the one setup made (persistence/llm_providers.py): its settings go with it.
+        val effect = if (name.endsWith("_primary")) "mobile.llm_remove_provider_effect_primary" else "mobile.llm_remove_provider_effect"
+        ConfirmSheet(
+            title = localizedString("mobile.llm_remove_provider"),
+            facts = listOf(
+                ConfirmFact(localizedString("mobile.common_provider"), name),
+                ConfirmFact(localizedString("mobile.skill_remove_fact_effect"), localizedString(effect, mapOf("name" to name))),
+                ConfirmFact(localizedString("mobile.skill_remove_fact_actor"), localizedString("mobile.skill_remove_actor")),
+            ),
+            confirmLabel = localizedString("mobile.common_remove"),
+            onConfirm = { llmViewModel.confirmDeleteProvider() },
+            onDismiss = { llmViewModel.cancelDeleteProvider() },
+            destructive = true,
+            tagPrefix = "llm_settings_remove_provider_sheet",
+        )
     }
 }
 
@@ -433,15 +414,10 @@ fun LLMSettingsScreen(
 
 @Composable
 private fun StatusOverviewCard(
-    isCirisProxy: Boolean,
-    llmConfig: ai.ciris.mobile.shared.api.LlmConfigData?,
-    llmBusStatus: ai.ciris.mobile.shared.models.LlmBusStatus?,
-    llmProviders: List<ai.ciris.mobile.shared.models.LlmProviderStatus>,
-    discoveredServersCount: Int,
-    isLoading: Boolean
+    /** Whether CIRIS's proxy serves the requests; null until the configuration was read. */
+    proxy: Boolean?,
+    bus: LlmRead<LlmBusStatus>
 ) {
-    val semantic = SemanticColors.Default
-
     Card(
         modifier = Modifier.fillMaxWidth().testable("card_llm_settings_overview"),
         colors = CardDefaults.cardColors(
@@ -450,7 +426,7 @@ private fun StatusOverviewCard(
     ) {
         Column(
             modifier = Modifier
-                .testable("state_llm_settings_status", readStateName(isLoading, llmBusStatus))
+                .testable("state_llm_settings_status", bus.stateWord())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -469,110 +445,109 @@ private fun StatusOverviewCard(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
             }
 
             HorizontalDivider(
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.2f)
             )
 
-            // Status grid - Row 1
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                val mode = if (isCirisProxy) "CIRIS Proxy" else "BYOK"
+            if (proxy != null) {
+                val mode = localizedString(if (proxy) "mobile.settings_mode_proxy" else "mobile.settings_mode_byok")
                 StatusItem(
                     label = localizedString("mobile.settings_mode"),
                     value = mode,
-                    modifier = Modifier.weight(1f).testable("txt_llm_settings_mode_line", mode)
-                )
-                StatusItem(
-                    label = "Distribution",
-                    value = llmBusStatus?.distributionStrategyLabel ?: "Automatic",
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.testable("txt_llm_settings_mode_line", mode)
                 )
             }
-
-            // Status grid - Row 2
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                StatusItem(
-                    label = "Providers",
-                    value = "${llmBusStatus?.providersAvailable ?: 0}/${llmBusStatus?.providersTotal ?: 0} healthy",
-                    modifier = Modifier.weight(1f)
-                )
-                StatusItem(
-                    label = "Avg Latency",
-                    value = llmBusStatus?.let { "${it.averageLatencyMs.toInt()}ms" } ?: "-",
-                    modifier = Modifier.weight(1f)
-                )
+            when (bus) {
+                LlmRead.Idle -> {}
+                LlmRead.Loading -> StateBlock(ListState.Loading, tag = "state_llm_settings_status__loading", inline = true)
+                is LlmRead.Failed -> NotAnsweredBlock(bus.failure, tag = "state_llm_settings_status__error")
+                is LlmRead.Ok -> BusFigures(bus.value)
             }
+        }
+    }
+}
 
-            // Status grid - Row 3
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                StatusItem(
-                    label = "Uptime",
-                    value = llmBusStatus?.uptimeDisplay ?: "-",
-                    modifier = Modifier.weight(1f)
-                )
-                StatusItem(
-                    label = "Error Rate",
-                    value = llmBusStatus?.let { "${((it.errorRate * 1000).toInt() / 10.0)}%" } ?: "-",
-                    modifier = Modifier.weight(1f)
-                )
-            }
+/** What the bus answered about itself. An average, or a rate, of no requests at all is no reading. */
+@Composable
+private fun BusFigures(bus: LlmBusStatus) {
+    val asked = bus.totalRequests > 0
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        StatusItem(
+            label = localizedString("mobile.llm_settings_providers"),
+            value = healthyOf(bus.providersAvailable, bus.providersTotal),
+            modifier = Modifier.weight(1f)
+        )
+        StatusItem(
+            label = localizedString("mobile.llm_pick_how"),
+            value = localizedString(strategyKey(bus.distributionStrategy)),
+            modifier = Modifier.weight(1f)
+        )
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        StatusItem(
+            label = localizedString("mobile.llm_average_time"),
+            value = if (asked) "${bus.averageLatencyMs.toInt()} ms" else NOT_READ,
+            modifier = Modifier.weight(1f)
+        )
+        StatusItem(
+            label = localizedString("mobile.llm_error_rate"),
+            value = if (asked) "${((bus.errorRate * 1000).toInt() / 10.0)}%" else NOT_READ,
+            modifier = Modifier.weight(1f)
+        )
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        StatusItem(
+            label = localizedString("mobile.system_uptime"),
+            value = shortTime(bus.uptimeSeconds.toLong()),
+            modifier = Modifier.weight(1f)
+        )
+        Box(modifier = Modifier.weight(1f)) {
+            if (bus.providersTotal > 0) BreakersChip(bus)
+        }
+    }
+}
 
-            // Circuit breaker status
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val allHealthy = llmBusStatus?.allCircuitBreakersHealthy ?: true
-                val openCount = llmBusStatus?.circuitBreakersOpen ?: 0
-
-                Surface(
-                    shape = RoundedCornerShape(4.dp),
-                    color = if (allHealthy) semantic.surfaceSuccess else semantic.surfaceWarning
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = if (allHealthy) CIRISIcons.checkCircle else CIRISIcons.warning,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                            tint = if (allHealthy) semantic.onSuccess else semantic.onWarning
-                        )
-                        Text(
-                            text = if (allHealthy)
-                                localizedString("mobile.llm_circuit_closed")
-                            else
-                                "$openCount provider(s) paused",
-                            fontSize = 11.sp,
-                            color = if (allHealthy) semantic.onSuccess else semantic.onWarning
-                        )
-                    }
-                }
-                Text(
-                    text = llmBusStatus?.distributionStrategyLabel ?: localizedString("mobile.llm_distribution_latency"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                )
-            }
+/** Whether the bus holds any provider back: how many are paused, or that one is being tried again. */
+@Composable
+private fun BreakersChip(bus: LlmBusStatus) {
+    val semantic = SemanticColors.Default
+    val allHealthy = bus.allCircuitBreakersHealthy
+    Surface(
+        shape = RoundedCornerShape(4.dp),
+        color = if (allHealthy) semantic.surfaceSuccess else semantic.surfaceWarning
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = if (allHealthy) CIRISIcons.checkCircle else CIRISIcons.warning,
+                contentDescription = null,
+                modifier = Modifier.size(14.dp),
+                tint = if (allHealthy) semantic.onSuccess else semantic.onWarning
+            )
+            Text(
+                text = when {
+                    allHealthy -> localizedString("mobile.llm_circuit_closed")
+                    bus.circuitBreakersOpen > 0 -> localizedString("mobile.llm_paused_count", "count", bus.circuitBreakersOpen.toString())
+                    else -> localizedString("mobile.llm_circuit_half_open")
+                },
+                fontSize = 11.sp,
+                color = if (allHealthy) semantic.onSuccess else semantic.onWarning
+            )
         }
     }
 }
@@ -598,6 +573,37 @@ private fun StatusItem(
     }
 }
 
+@Composable
+private fun healthyOf(healthy: Int, all: Int): String =
+    localizedString("mobile.llm_healthy_of", mapOf("count" to healthy.toString(), "total" to all.toString()))
+
+/** The bundle's name for how the bus picks a provider. */
+private fun strategyKey(strategy: DistributionStrategy): String = when (strategy) {
+    DistributionStrategy.LATENCY_BASED -> "mobile.llm_distribution_latency"
+    DistributionStrategy.ROUND_ROBIN -> "mobile.llm_distribution_round_robin"
+    DistributionStrategy.RANDOM -> "mobile.llm_distribution_random"
+    DistributionStrategy.LEAST_LOADED -> "mobile.llm_distribution_least_loaded"
+}
+
+/** The bundle's word for where a provider stands in the order the bus tries them in. */
+private fun priorityKey(priority: ProviderPriority): String = when (priority) {
+    ProviderPriority.CRITICAL -> "mobile.llm_priority_critical"
+    ProviderPriority.HIGH -> "mobile.llm_order_primary"
+    ProviderPriority.NORMAL -> "mobile.llm_order_standard"
+    ProviderPriority.LOW -> "mobile.llm_order_backup"
+    ProviderPriority.FALLBACK -> "mobile.llm_order_last"
+}
+
+/** The bundle's word for how a provider is, as the AI assistant answered it. */
+private fun providerStateKey(provider: LlmProviderStatus): String = when {
+    !provider.enabled -> "mobile.common_disabled"
+    provider.circuitBreaker.state == CircuitBreakerState.OPEN -> "mobile.llm_paused_after_errors"
+    provider.circuitBreaker.state == CircuitBreakerState.HALF_OPEN -> "mobile.llm_circuit_half_open"
+    provider.metrics.isRateLimited -> "mobile.llm_request_limit"
+    provider.healthy -> "mobile.llm_circuit_closed"
+    else -> "mobile.services_unhealthy"
+}
+
 // ============================================================================
 // Section 2: Adapters Content
 // ============================================================================
@@ -607,171 +613,140 @@ private fun StatusItem(
  */
 @Composable
 private fun AdaptersContent(
-    adapters: List<LlmAdapterItem>,
-    isLoading: Boolean,
-    readError: String?,
-    llmViewModel: LLMSettingsViewModel,
-    operationInProgress: Boolean
+    read: LlmRead<List<LlmAdapterItem>>,
+    busy: Boolean,
+    llmViewModel: LLMSettingsViewModel
 ) {
-    val semantic = SemanticColors.Default
-    val readState = llmReadState(adapters.isEmpty(), readError)
-
     Column(
-        modifier = Modifier.testable("state_llm_settings_adapters_state", listStateName(isLoading, readState)),
+        modifier = Modifier.fillMaxWidth().testable("state_llm_settings_adapters_state", read.stateWord()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (readState == LlmReadState.ERROR) {
-            Text(
-                text = localizedString("mobile.llm_settings_adapters_error", mapOf("reason" to (readError ?: ""))),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.testable("llm_adapters_error", readError),
-            )
-        } else if (readState == LlmReadState.EMPTY) {
-            Text(
-                text = "No LLM-capable adapters loaded",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                modifier = Modifier.testable("llm_adapters_empty"),
-            )
-        } else {
-            adapters.forEach { adapter ->
-                Card(
-                    modifier = Modifier.fillMaxWidth().testable("row_llm_settings_adapter.${adapter.adapterId}", adapter.adapterId),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (adapter.isRunning)
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                        else
-                            semantic.surfaceError.copy(alpha = 0.3f)
-                    ),
-                    border = BorderStroke(
-                        1.dp,
-                        if (adapter.isRunning)
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
-                        else
-                            semantic.error.copy(alpha = 0.3f)
+        when (read) {
+            LlmRead.Idle -> {}
+            LlmRead.Loading -> StateBlock(ListState.Loading, tag = "state_llm_settings_adapters_state__loading", inline = true)
+            is LlmRead.Failed -> NotAnsweredBlock(read.failure, tag = "state_llm_settings_adapters_state__error")
+            is LlmRead.Ok -> {
+                if (read.value.isEmpty()) {
+                    StateBlock(ListState.Empty(localizedString("mobile.llm_adapters_none")), tag = "state_llm_settings_adapters_state__empty", inline = true)
+                }
+                read.value.forEach { adapter -> AdapterRow(adapter, busy, llmViewModel) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdapterRow(adapter: LlmAdapterItem, busy: Boolean, llmViewModel: LLMSettingsViewModel) {
+    val semantic = SemanticColors.Default
+    Card(
+        modifier = Modifier.fillMaxWidth().testable("row_llm_settings_adapter.${adapter.adapterId}", adapter.adapterId),
+        colors = CardDefaults.cardColors(
+            containerColor = if (adapter.isRunning)
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+            else
+                semantic.surfaceError.copy(alpha = 0.3f)
+        ),
+        border = BorderStroke(
+            1.dp,
+            if (adapter.isRunning)
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+            else
+                semantic.error.copy(alpha = 0.3f)
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = if (adapter.isRunning) CIRISIcons.checkCircle else CIRISMaterialIcons.Filled.Error,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = if (adapter.isRunning) semantic.success else semantic.error
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = adapter.adapterId,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
                     )
+                    Text(
+                        text = adapter.adapterType,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    )
+                }
+
+                // Status badge
+                Surface(
+                    shape = RoundedCornerShape(4.dp),
+                    color = if (adapter.isRunning)
+                        semantic.surfaceSuccess
+                    else
+                        semantic.surfaceError
                 ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Text(
+                        text = localizedString(if (adapter.isRunning) "mobile.users_active" else "mobile.users_inactive"),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (adapter.isRunning) semantic.onSuccess else semantic.onError,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+
+            // Action buttons
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { llmViewModel.reloadAdapter(adapter.adapterId) },
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f)
+                        .testableWithHandler("btn_llm_settings_reload.${adapter.adapterId}", enabled = !busy) {
+                            llmViewModel.reloadAdapter(adapter.adapterId)
+                        },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Icon(
+                        imageVector = CIRISIcons.refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(localizedString("mobile.adapter_reload"), fontSize = 12.sp)
+                }
+
+                // Only show Remove for non-essential adapters
+                if (adapter.adapterType !in listOf("api")) {
+                    OutlinedButton(
+                        onClick = { llmViewModel.requestRemoveAdapter(adapter) },
+                        enabled = !busy,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = semantic.error
+                        ),
+                        modifier = Modifier.weight(1f)
+                            .testableWithHandler("btn_llm_settings_remove_adapter.${adapter.adapterId}", enabled = !busy) {
+                                llmViewModel.requestRemoveAdapter(adapter)
+                            },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = if (adapter.isRunning) CIRISIcons.checkCircle else CIRISMaterialIcons.Filled.Error,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                    tint = if (adapter.isRunning) semantic.success else semantic.error
-                                )
-                                Column {
-                                    Text(
-                                        text = adapter.adapterId,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Text(
-                                        text = adapter.description,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                                    )
-                                }
-                            }
-
-                            // Status badge
-                            Surface(
-                                shape = RoundedCornerShape(4.dp),
-                                color = if (adapter.isRunning)
-                                    semantic.surfaceSuccess
-                                else
-                                    semantic.surfaceError
-                            ) {
-                                Text(
-                                    text = if (adapter.isRunning) "Running" else "Stopped",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = if (adapter.isRunning) semantic.onSuccess else semantic.onError,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-
-                        // Adapter type chip
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant
-                        ) {
-                            Text(
-                                text = adapter.adapterType,
-                                fontSize = 10.sp,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-
-                        // Action buttons
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = { llmViewModel.reloadAdapter(adapter.adapterId) },
-                                enabled = !operationInProgress,
-                                modifier = Modifier.weight(1f)
-                                    .testableWithHandler("btn_llm_settings_reload.${adapter.adapterId}", enabled = !operationInProgress) {
-                                        llmViewModel.reloadAdapter(adapter.adapterId)
-                                    },
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = CIRISIcons.refresh,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text("Reload", fontSize = 12.sp)
-                            }
-
-                            // Only show Remove for non-essential adapters
-                            if (adapter.adapterType !in listOf("api")) {
-                                OutlinedButton(
-                                    onClick = { llmViewModel.removeAdapter(adapter.adapterId) },
-                                    enabled = !operationInProgress,
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = semantic.error
-                                    ),
-                                    modifier = Modifier.weight(1f)
-                                        .testableWithHandler("btn_llm_settings_remove_adapter.${adapter.adapterId}", enabled = !operationInProgress) {
-                                            llmViewModel.removeAdapter(adapter.adapterId)
-                                        },
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = CIRISIcons.delete,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Remove", fontSize = 12.sp)
-                                }
-                            }
-                        }
+                        Icon(
+                            imageVector = CIRISIcons.delete,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(localizedString("mobile.common_remove"), fontSize = 12.sp)
                     }
                 }
             }
         }
-
-        // Note about adapters vs providers
-        Text(
-            text = "Adapters register providers. Remove an adapter to remove all providers it registered.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-        )
     }
 }
 
@@ -782,7 +757,8 @@ private fun AdaptersContent(
 @Composable
 private fun CollapsibleSection(
     title: String,
-    subtitle: String,
+    /** What the section holds, in a few words; null while it was not answered. */
+    subtitle: String?,
     icon: ImageVector,
     expanded: Boolean,
     onToggle: () -> Unit,
@@ -823,7 +799,7 @@ private fun CollapsibleSection(
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Medium
                         )
-                        Text(
+                        if (subtitle != null) Text(
                             text = subtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
@@ -832,7 +808,7 @@ private fun CollapsibleSection(
                 }
                 Icon(
                     imageVector = if (expanded) CIRISIcons.arrowUp else CIRISIcons.arrowDown,
-                    contentDescription = if (expanded) "Collapse" else "Expand",
+                    contentDescription = localizedString(if (expanded) "mobile.common_collapse" else "mobile.common_expand"),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -867,294 +843,309 @@ private fun CollapsibleSection(
  */
 @Composable
 private fun RegisteredProvidersContent(
-    isCirisProxy: Boolean,
-    llmProviders: List<ai.ciris.mobile.shared.models.LlmProviderStatus>,
-    isLoading: Boolean,
-    readError: String? = null,
-    llmViewModel: LLMSettingsViewModel,
-    apiClient: CIRISApiClient,
-    availableProviders: List<Pair<String, String>>,
-    cirisServicesEnabled: Boolean = true
+    read: LlmRead<List<LlmProviderStatus>>,
+    proxy: Boolean?,
+    hosted: LlmRead<Boolean>,
+    offer: HostedAiOffer,
+    busy: Boolean,
+    llmViewModel: LLMSettingsViewModel
 ) {
-    val semantic = SemanticColors.Default
-    val readState = llmReadState(llmProviders.isEmpty(), readError)
-
-    Column(
-        modifier = Modifier.testable("state_llm_settings_providers_state", listStateName(isLoading, readState)),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Show proxy info if using CIRIS Proxy
-        if (isCirisProxy) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = CIRISIcons.check,
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Column {
-                    Text(
-                        text = localizedString("mobile.settings_using_proxy"),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    val provider = getOAuthProviderName()
-                    val proxyLine = localizedString("mobile.settings_proxy_desc", "provider", provider)
-                    Text(
-                        text = proxyLine,
-                        modifier = Modifier.testable("txt_llm_settings_proxy_line", proxyLine),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-        }
+        if (proxy == true) UsingProxyLine()
 
         // Show all registered providers
-        if (readState == LlmReadState.ERROR) {
-            Text(
-                text = localizedString("mobile.llm_settings_providers_error", mapOf("reason" to (readError ?: ""))),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.testable("llm_providers_error", readError),
-            )
-        } else if (readState == LlmReadState.EMPTY) {
-            Text(
-                text = "No providers registered",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                modifier = Modifier.testable("llm_providers_empty"),
-            )
-        } else {
-            Text(
-                text = "Registered Providers (${llmProviders.size})",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Medium
-            )
-
-            Column(
-                modifier = Modifier.testable("llm_providers_list"),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                llmProviders.forEach { provider ->
-                    val cb = provider.circuitBreaker
-                    Card(
-                        modifier = Modifier.fillMaxWidth().testable("row_llm_settings_provider.${provider.name}", provider.name),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (provider.healthy)
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                            else
-                                semantic.surfaceError.copy(alpha = 0.3f)
-                        ),
-                        border = if (provider.healthy)
-                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
-                        else
-                            BorderStroke(1.dp, semantic.error.copy(alpha = 0.3f))
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                // Health indicator
-                                Icon(
-                                    imageVector = if (provider.healthy) CIRISIcons.checkCircle else CIRISMaterialIcons.Filled.Error,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                    tint = if (provider.healthy) semantic.success else semantic.error
-                                )
-                                Column {
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = provider.name,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                        // Priority badge
-                                        Surface(
-                                            shape = RoundedCornerShape(4.dp),
-                                            color = when (provider.priority) {
-                                                ai.ciris.mobile.shared.models.ProviderPriority.CRITICAL -> semantic.surfaceError
-                                                ai.ciris.mobile.shared.models.ProviderPriority.HIGH -> MaterialTheme.colorScheme.primaryContainer
-                                                ai.ciris.mobile.shared.models.ProviderPriority.NORMAL -> MaterialTheme.colorScheme.secondaryContainer
-                                                ai.ciris.mobile.shared.models.ProviderPriority.LOW -> MaterialTheme.colorScheme.tertiaryContainer
-                                                ai.ciris.mobile.shared.models.ProviderPriority.FALLBACK -> MaterialTheme.colorScheme.surfaceVariant
-                                            }
-                                        ) {
-                                            Text(
-                                                text = provider.priorityLabel.uppercase(),
-                                                fontSize = 9.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = provider.statusMessage,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                                    )
-                                    // Show metrics summary
-                                    val metrics = provider.metrics
-                                    if (metrics.totalRequests > 0) {
-                                        Text(
-                                            text = "${metrics.totalRequests} requests - ${metrics.averageLatencyMs.toInt()}ms avg",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                                        )
-                                    }
-                                }
-                            }
-
-                            // Delete button for all providers
-                            // System providers (ciris_primary, local_primary) show confirmation dialog
-                            IconButton(
-                                onClick = { llmViewModel.requestDeleteProvider(provider.name) },
-                                modifier = Modifier.size(32.dp)
-                                    .testableWithHandler("btn_llm_settings_remove_provider.${provider.name}") {
-                                        llmViewModel.requestDeleteProvider(provider.name)
-                                    }
-                            ) {
-                                Icon(
-                                    imageVector = CIRISIcons.delete,
-                                    contentDescription = "Remove provider",
-                                    tint = semantic.error,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
+        Column(
+            modifier = Modifier.fillMaxWidth().testable("state_llm_settings_providers_state", read.stateWord()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            when (read) {
+                LlmRead.Idle -> {}
+                LlmRead.Loading -> StateBlock(ListState.Loading, tag = "state_llm_settings_providers_state__loading", inline = true)
+                is LlmRead.Failed -> NotAnsweredBlock(read.failure, tag = "state_llm_settings_providers_state__error")
+                is LlmRead.Ok -> {
+                    if (read.value.isEmpty()) {
+                        StateBlock(ListState.Empty(localizedString("mobile.llm_providers_none")), tag = "state_llm_settings_providers_state__empty", inline = true)
                     }
+                    read.value.forEach { provider -> ProviderRow(provider, busy, llmViewModel) }
                 }
             }
         }
 
-        // CIRIS Services Toggle Card
-        if (isCirisProxy) {
-            Spacer(Modifier.height(12.dp))
-            CirisServicesCard(
-                enabled = cirisServicesEnabled,
-                offer = llmViewModel.hostedAiOffer.collectAsState().value,
-                onDisable = { llmViewModel.disableCirisServices() },
-                onEnable = { llmViewModel.enableCirisServices() }
+        // CIRIS hosted AI, while it serves the requests
+        if (proxy == true) {
+            HostedAiCard(
+                hosted = hosted,
+                offer = offer,
+                busy = busy,
+                onDisable = { llmViewModel.disableCirisServices(LlmPart.SECTIONS) },
+                onEnable = { llmViewModel.enableCirisServices(LlmPart.SECTIONS) }
             )
         }
     }
 }
 
+@Composable
+private fun UsingProxyLine() {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = CIRISIcons.check,
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+            tint = MaterialTheme.colorScheme.primary
+        )
+        Column {
+            Text(
+                text = localizedString("mobile.settings_using_proxy"),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            val proxyLine = localizedString("mobile.settings_proxy_desc")
+            Text(
+                text = proxyLine,
+                modifier = Modifier.testable("txt_llm_settings_proxy_line", proxyLine),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProviderRow(provider: LlmProviderStatus, busy: Boolean, llmViewModel: LLMSettingsViewModel) {
+    val semantic = SemanticColors.Default
+    Card(
+        modifier = Modifier.fillMaxWidth().testable("row_llm_settings_provider.${provider.name}", provider.name),
+        colors = CardDefaults.cardColors(
+            containerColor = if (provider.healthy)
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+            else
+                semantic.surfaceError.copy(alpha = 0.3f)
+        ),
+        border = if (provider.healthy)
+            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+        else
+            BorderStroke(1.dp, semantic.error.copy(alpha = 0.3f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                // Health indicator
+                Icon(
+                    imageVector = if (provider.healthy) CIRISIcons.checkCircle else CIRISMaterialIcons.Filled.Error,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = if (provider.healthy) semantic.success else semantic.error
+                )
+                Column {
+                    Text(
+                        text = provider.name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    PriorityBadge(provider.priority)
+                    Text(
+                        text = localizedString(providerStateKey(provider)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    )
+                    // Show metrics summary
+                    val metrics = provider.metrics
+                    if (metrics.totalRequests > 0) {
+                        Text(
+                            text = localizedString(
+                                "mobile.llm_requests_average",
+                                mapOf("count" to metrics.totalRequests.toString(), "ms" to metrics.averageLatencyMs.toInt().toString()),
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        )
+                    }
+                }
+            }
+
+            // Every provider is asked about first: its key is not kept here (CSD-021 `remove_provider`)
+            IconButton(
+                onClick = { llmViewModel.requestDeleteProvider(provider.name) },
+                enabled = !busy,
+                modifier = Modifier
+                    .testableWithHandler("btn_llm_settings_remove_provider.${provider.name}", enabled = !busy) {
+                        llmViewModel.requestDeleteProvider(provider.name)
+                    }
+            ) {
+                Icon(
+                    imageVector = CIRISIcons.delete,
+                    contentDescription = localizedString("mobile.llm_remove_provider"),
+                    tint = semantic.error,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PriorityBadge(priority: ProviderPriority) {
+    val semantic = SemanticColors.Default
+    Surface(
+        shape = RoundedCornerShape(4.dp),
+        color = when (priority) {
+            ProviderPriority.CRITICAL -> semantic.surfaceError
+            ProviderPriority.HIGH -> MaterialTheme.colorScheme.primaryContainer
+            ProviderPriority.NORMAL -> MaterialTheme.colorScheme.secondaryContainer
+            ProviderPriority.LOW -> MaterialTheme.colorScheme.tertiaryContainer
+            ProviderPriority.FALLBACK -> MaterialTheme.colorScheme.surfaceVariant
+        }
+    ) {
+        Text(
+            text = localizedString(priorityKey(priority)),
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        )
+    }
+}
+
 /**
- * Card for toggling CIRIS services on/off.
+ * Card for turning CIRIS hosted AI off and on: what it says and what it offers is from an answer of its own status, and
+ * from nothing else.
  */
 @Composable
-private fun CirisServicesCard(
-    enabled: Boolean,
+private fun HostedAiCard(
+    hosted: LlmRead<Boolean>,
     offer: HostedAiOffer,
+    busy: Boolean,
     onDisable: () -> Unit,
     onEnable: () -> Unit
 ) {
     val semantic = SemanticColors.Default
+    val allowed = hosted.answer()
 
     Card(
         modifier = Modifier.fillMaxWidth().testable("card_llm_settings_hosted_card"),
         colors = CardDefaults.cardColors(
-            containerColor = if (enabled)
+            containerColor = if (allowed == true)
                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
             else
                 MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
         ),
         border = BorderStroke(
             1.dp,
-            if (enabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+            if (allowed == true) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
             else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
         )
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    imageVector = if (enabled) CIRISIcons.checkCircle else CIRISMaterialIcons.Filled.Cancel,
-                    contentDescription = null,
-                    tint = if (enabled) semantic.success else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
+                if (allowed != null) {
+                    Icon(
+                        imageVector = if (allowed) CIRISIcons.checkCircle else CIRISMaterialIcons.Filled.Cancel,
+                        contentDescription = null,
+                        tint = if (allowed) semantic.success else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
                 Text(
-                    text = "CIRIS Services",
+                    text = localizedString("mobile.setup_agent_hosted"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium
                 )
             }
-
-            val hostedLine = if (enabled)
-                "Using CIRIS proxy for LLM requests"
-            else
-                "CIRIS services are disabled. Using BYOK providers only."
-            Text(
-                text = hostedLine,
-                modifier = Modifier.testable("txt_llm_settings_hosted_card_state", hostedLine),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            if (enabled) {
-                Text(
-                    text = "Disable to use only your own API keys. Both CIRIS providers will be removed.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                )
-
-                OutlinedButton(
-                    onClick = onDisable,
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    ),
-                    modifier = Modifier.fillMaxWidth().testableWithHandler("btn_llm_settings_hosted_off_card") { onDisable() }
-                ) {
-                    Icon(
-                        imageVector = CIRISMaterialIcons.Filled.PowerOff,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text("Disable CIRIS Services")
-                }
-            } else if (offer == HostedAiOffer.LOCAL_OWNER) {
-                HostedAiNeedsProviderLine()
-            } else if (offer == HostedAiOffer.OFFERED) {
-                // The agent serves enable as well as disable; there is no
-                // reason to send anyone through a factory reset (CSD-021 §6.4).
-                OutlinedButton(
-                    onClick = onEnable,
-                    modifier = Modifier.fillMaxWidth().testableClickable("btn_enable_ciris_services") { onEnable() }
-                ) {
-                    Icon(
-                        imageVector = CIRISIcons.checkCircle,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(localizedString("mobile.llm_settings_enable_ciris_services"))
-                }
-            }
+            if (allowed == null) HostedNotAnswered(hosted) else HostedAiAnswer(allowed, offer, busy, onDisable, onEnable)
         }
     }
+}
+
+/** What the hosted card says and offers once its status was answered. */
+@Composable
+private fun HostedAiAnswer(allowed: Boolean, offer: HostedAiOffer, busy: Boolean, onDisable: () -> Unit, onEnable: () -> Unit) {
+    val hostedLine = localizedString(if (allowed) "mobile.settings_using_proxy" else "mobile.common_disabled")
+    Text(
+        text = hostedLine,
+        modifier = Modifier.testable("txt_llm_settings_hosted_card_state", hostedLine),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    HostedOffLine()
+
+    if (allowed) {
+        OutlinedButton(
+            onClick = onDisable,
+            enabled = !busy,
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.error
+            ),
+            modifier = Modifier.fillMaxWidth().testableWithHandler("btn_llm_settings_hosted_off_card", enabled = !busy) { onDisable() }
+        ) {
+            Icon(
+                imageVector = CIRISMaterialIcons.Filled.PowerOff,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(localizedString("mobile.llm_disable"))
+        }
+    } else if (offer == HostedAiOffer.LOCAL_OWNER) {
+        HostedAiNeedsProviderLine(tag = "txt_llm_settings_needs_provider_card")
+    } else if (offer == HostedAiOffer.OFFERED) {
+        // The agent serves enable as well as disable; there is no
+        // reason to send anyone through a factory reset (CSD-021 §6.4).
+        OutlinedButton(
+            onClick = onEnable,
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth().testableWithHandler("btn_llm_settings_hosted_on_card", enabled = !busy) { onEnable() }
+        ) {
+            Icon(
+                imageVector = CIRISIcons.checkCircle,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(localizedString("mobile.llm_settings_enable_ciris_services"))
+        }
+    }
+}
+
+/** Whether hosted AI is on was not answered yet, or not at all: said in place of a word for it. */
+@Composable
+private fun HostedNotAnswered(hosted: LlmRead<Boolean>) {
+    when (hosted) {
+        LlmRead.Loading -> CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+        is LlmRead.Failed -> Text(
+            text = localizedString("mobile.state_read_failed"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error
+        )
+        else -> {}
+    }
+}
+
+/** What hosted AI being off means for the person's AI assistant. */
+@Composable
+private fun HostedOffLine() {
+    Text(
+        text = localizedString("mobile.llm_hosted_off_means"),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+    )
 }
 
 /**
@@ -1162,433 +1153,321 @@ private fun CirisServicesCard(
  * (CIRISClient#389). The wizard's agent step says the same words.
  */
 @Composable
-private fun HostedAiNeedsProviderLine() {
+private fun HostedAiNeedsProviderLine(tag: String) {
     val line = localizedString("mobile.setup_agent_hosted_absent")
     Text(
         text = line,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.testable("txt_ciris_services_needs_provider", line),
+        modifier = Modifier.testable(tag, line),
     )
 }
 
 /**
- * Card for adding a new cloud provider.
- * Fetches available models from the provider's API after key entry.
+ * Card for adding a cloud provider: which one, the person's key for it, and a model off the list that the check of the
+ * key brings. What it holds is [CloudProviderForm]'s.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddProviderCard(
-    llmViewModel: LLMSettingsViewModel,
-    apiClient: CIRISApiClient,
-    availableProviders: List<Pair<String, String>>
-) {
-    var isExpanded by remember { mutableStateOf(false) }
-    var selectedProvider by remember { mutableStateOf("openai") }
-    var apiKey by remember { mutableStateOf("") }
-    var showApiKey by remember { mutableStateOf(false) }
-
-    // Model fetching state
-    var isFetchingModels by remember { mutableStateOf(false) }
-    var fetchedModels by remember { mutableStateOf<List<ai.ciris.mobile.shared.viewmodels.ModelInfo>>(emptyList()) }
-    var selectedModel by remember { mutableStateOf<String?>(null) }
-    var fetchError by remember { mutableStateOf<String?>(null) }
-
-    /**
-     * Result of the shared key/model check (#1062). Null until the user asks.
-     * Held here rather than in a view-model because this dialog is composing a
-     * provider that does not exist yet — there is nothing to hold it for.
-     */
-    var configCheck by remember { mutableStateOf<ai.ciris.mobile.shared.api.LlmConfigCheck?>(null) }
-
-    val coroutineScope = rememberCoroutineScope()
-
-    // Filter to cloud providers that need API keys (exclude local/mobile/other)
-    val cloudProviders = availableProviders.filter { (id, _) ->
-        id !in listOf("mobile_local", "local_inference", "local", "openai_compatible", "other")
-    }
-
-    // Reset models when provider changes
-    LaunchedEffect(selectedProvider) {
-        fetchedModels = emptyList()
-        selectedModel = null
-        fetchError = null
-    }
-
+private fun AddProviderCardCloud(form: CloudProviderForm, busy: Boolean, onAdd: (CloudProviderToAdd) -> Unit) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testableWithHandler("card_add_provider") { isExpanded = !isExpanded }
-            .testable("card_llm_settings_cloud_card"),
+        modifier = Modifier.fillMaxWidth().testable("card_llm_settings_cloud_card"),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        ),
-        onClick = { isExpanded = !isExpanded }
+        )
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testableClickable("btn_llm_settings_cloud_toggle") { form.toggle() }
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = CIRISIcons.add,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(24.dp)
+            )
+            Text(
+                text = localizedString("mobile.setup_agent_other_provider"),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = if (form.isOpen) CIRISMaterialIcons.Filled.ExpandLess else CIRISMaterialIcons.Filled.ExpandMore,
+                contentDescription = localizedString(if (form.isOpen) "mobile.common_collapse" else "mobile.common_expand"),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (form.isOpen) {
+            Column(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = CIRISIcons.add,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Text(
-                        text = "Add Cloud Provider",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-                Icon(
-                    imageVector = if (isExpanded) CIRISMaterialIcons.Filled.ExpandLess else CIRISMaterialIcons.Filled.ExpandMore,
-                    contentDescription = if (isExpanded) "Collapse" else "Expand",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            if (isExpanded) {
-                Spacer(Modifier.height(16.dp))
-
-                // Provider dropdown
-                var dropdownExpanded by remember { mutableStateOf(false) }
-                // A flow opens the list with a press, or writes the id of a provider on it.
-                rememberTextInputDriver("input_add_provider_type", selectedProvider) { typed ->
-                    if (cloudProviders.any { it.first == typed }) selectedProvider = typed
-                }
-                ExposedDropdownMenuBox(
-                    expanded = dropdownExpanded,
-                    onExpandedChange = { dropdownExpanded = it }
-                ) {
-                    OutlinedTextField(
-                        value = cloudProviders.find { it.first == selectedProvider }?.second ?: selectedProvider,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Provider") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor()
-                            .testableWithHandler("input_add_provider_type") { dropdownExpanded = !dropdownExpanded }
-                    )
-                    ExposedDropdownMenu(
-                        expanded = dropdownExpanded,
-                        onDismissRequest = { dropdownExpanded = false }
-                    ) {
-                        cloudProviders.forEach { (id, name) ->
-                            DropdownMenuItem(
-                                text = { Text(name) },
-                                onClick = {
-                                    selectedProvider = id
-                                    dropdownExpanded = false
-                                },
-                                modifier = Modifier.testableWithHandler("menu_provider_$id") {
-                                    selectedProvider = id
-                                    dropdownExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(8.dp))
-
-                // API Key input. A secret: typed into, never read back.
-                val onKeyChange: (String) -> Unit = {
-                    apiKey = it
-                    // Clear models when key changes
-                    fetchedModels = emptyList()
-                    selectedModel = null
-                    fetchError = null
-                }
-                rememberInputSinks("input_add_provider_api_key", sensitive = true)
-                rememberTextInputDriver("input_add_provider_api_key", apiKey, onValueChange = onKeyChange)
-                OutlinedTextField(
-                    value = apiKey,
-                    onValueChange = onKeyChange,
-                    label = { Text("API Key") },
-                    placeholder = { Text("sk-...") },
-                    supportingText = configCheck?.let { c ->
-                        if (c.key != CheckState.UNKNOWN) {
-                            { LlmCheckRow(state = c.key, message = c.keyMessage) }
-                        } else null
-                    },
-                    visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        IconButton(onClick = { showApiKey = !showApiKey }) {
-                            Icon(
-                                imageVector = if (showApiKey) CIRISMaterialIcons.Filled.VisibilityOff else CIRISMaterialIcons.Filled.Visibility,
-                                contentDescription = if (showApiKey) "Hide" else "Show"
-                            )
-                        }
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testable("input_add_provider_api_key")
-                )
-
-                Spacer(Modifier.height(8.dp))
-
-                // Fetch Models button - show when key is entered but models not yet fetched
-                if (apiKey.isNotBlank() && fetchedModels.isEmpty() && !isFetchingModels) {
-                    val checkKey: () -> Unit = {
-                        isFetchingModels = true
-                        fetchError = null
-                        coroutineScope.launch {
-                            try {
-                                // ONE shared check for key + model list +
-                                // selected model (#1062). This screen used
-                                // to call listModels ONLY — it never
-                                // validated the key, so a revoked
-                                // credential showed a full model dropdown
-                                // and no hint that nothing on it worked.
-                                val check = apiClient.checkLlmConfig(
-                                    provider = selectedProvider,
-                                    apiKey = apiKey,
-                                    baseUrl = null,
-                                    selectedModel = selectedModel,
-                                )
-                                configCheck = check
-                                fetchedModels = check.availableModels
-                                fetchError = check.firstProblem
-
-                                // Only auto-select from a list the PROVIDER
-                                // gave us. Choosing a cached model on the
-                                // user's behalf is what shipped a config
-                                // that could never work.
-                                if (check.models == CheckState.OK && check.availableModels.isNotEmpty()) {
-                                    val best = check.availableModels.firstOrNull { it.cirisRecommended }
-                                        ?: check.availableModels.firstOrNull { it.cirisCompatible }
-                                        ?: check.availableModels.first()
-                                    selectedModel = best.id
-                                }
-                            } catch (e: Exception) {
-                                fetchError = e.message ?: "Failed to check this provider"
-                                configCheck = null
-                            } finally {
-                                isFetchingModels = false
-                            }
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = checkKey,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testableWithHandler("btn_fetch_models") { checkKey() }
-                    ) {
-                        Icon(
-                            imageVector = CIRISIcons.search,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        // It checks the key as well as listing models now, and
-                        // the label should not undersell that: a user who reads
-                        // "fetch models" does not expect a credential verdict.
-                        Text(localizedString("mobile.llm_check_button"))
-                    }
-                }
-
-                // Loading indicator
-                if (isFetchingModels) {
-                    val waiting = "Fetching models..."
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testable("txt_llm_settings_check_wait", waiting)
-                            .padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(waiting, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-
-                // Error message. Beside a cached list it is part of the answer, not a failed check. No text on
-                // the tag: a provider's refusal can quote the key.
-                fetchError?.let { error ->
-                    Text(
-                        text = error,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = (if (fetchedModels.isEmpty()) Modifier.testable("txt_llm_settings_check_failed") else Modifier)
-                            .padding(vertical = 4.dp)
-                    )
-                }
-
-                // Model dropdown - show when models are fetched
-                // State of the model list itself, and of the chosen model.
-                // Separate from the key: a valid key with a model the provider
-                // does not serve is a real and common configuration, and it was
-                // exactly one of the two faults in the reported case.
-                configCheck?.let { c ->
-                    if (c.models != CheckState.UNKNOWN) {
-                        LlmCheckRow(
-                            state = c.models,
-                            message = c.modelsMessage,
-                            modifier = if (c.models == CheckState.FAILED) Modifier
-                                else Modifier.testable("txt_llm_settings_check_result", c.models.name.lowercase()),
-                        )
-                    }
-                    if (c.selectedModel != CheckState.UNKNOWN) {
-                        LlmCheckRow(state = c.selectedModel, message = c.selectedModelMessage)
-                    }
-                }
-
-                if (fetchedModels.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-
-                    var modelDropdownExpanded by remember { mutableStateOf(false) }
-                    rememberTextInputDriver("input_add_provider_model", selectedModel.orEmpty()) { typed ->
-                        if (fetchedModels.any { it.id == typed }) selectedModel = typed
-                    }
-                    val displayModel = fetchedModels.find { it.id == selectedModel }
-
-                    ExposedDropdownMenuBox(
-                        expanded = modelDropdownExpanded,
-                        onExpandedChange = { modelDropdownExpanded = it }
-                    ) {
-                        OutlinedTextField(
-                            value = displayModel?.displayName ?: selectedModel ?: "Select a model",
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Model") },
-                            trailingIcon = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (displayModel?.cirisRecommended == true) {
-                                        Icon(CIRISIcons.star, contentDescription = "Recommended", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                                    }
-                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = modelDropdownExpanded)
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .menuAnchor()
-                                .testableWithHandler("input_add_provider_model") { modelDropdownExpanded = !modelDropdownExpanded }
-                        )
-                        ExposedDropdownMenu(
-                            expanded = modelDropdownExpanded,
-                            onDismissRequest = { modelDropdownExpanded = false }
-                        ) {
-                            // Sort: recommended first, then compatible, then others
-                            val sortedModels = fetchedModels.sortedByDescending {
-                                when {
-                                    it.cirisRecommended -> 2
-                                    it.cirisCompatible -> 1
-                                    else -> 0
-                                }
-                            }
-                            sortedModels.forEach { model ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = model.displayName,
-                                                    fontWeight = if (model.cirisRecommended) FontWeight.Bold else FontWeight.Normal
-                                                )
-                                                model.contextWindow?.let { ctx ->
-                                                    Text(
-                                                        text = "${ctx / 1000}K context",
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                            }
-                                            if (model.cirisRecommended) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(4.dp),
-                                                    color = MaterialTheme.colorScheme.primaryContainer
-                                                ) {
-                                                    Text(
-                                                        "[*] Best",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                                                    )
-                                                }
-                                            } else if (model.cirisCompatible) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(4.dp),
-                                                    color = MaterialTheme.colorScheme.tertiaryContainer
-                                                ) {
-                                                    Text(
-                                                        "Compatible",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    },
-                                    onClick = {
-                                        selectedModel = model.id
-                                        modelDropdownExpanded = false
-                                    },
-                                    modifier = Modifier.testableWithHandler("menu_model_${model.id.replace("/", "_").replace(":", "_")}") {
-                                        selectedModel = model.id
-                                        modelDropdownExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    Text(
-                        text = "[*] = Recommended for CIRIS",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                // Add button - enabled when key is provided and (models fetched with selection OR no models needed)
-                val canAdd = apiKey.isNotBlank() && (fetchedModels.isEmpty() || selectedModel != null)
-                val add = {
-                    if (apiKey.isNotBlank()) {
-                        llmViewModel.addCloudProvider(selectedProvider, apiKey, model = selectedModel)
-                        apiKey = ""
-                        fetchedModels = emptyList()
-                        selectedModel = null
-                        isExpanded = false
-                    }
-                }
-                Button(
-                    onClick = add,
-                    enabled = canAdd && !isFetchingModels,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testableWithHandler("btn_add_provider_submit", enabled = canAdd && !isFetchingModels) { add() }
-                ) {
-                    Icon(
-                        imageVector = CIRISIcons.add,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (fetchedModels.isEmpty()) "Add Provider" else "Add Provider with Model")
-                }
+                CloudProviderMenu(form)
+                CloudKeyField(form)
+                CloudCheckPart(form)
+                if (form.models.isNotEmpty()) CloudModelMenu(form)
+                if (form.key.isNotBlank()) AddCloudButton(form, busy, onAdd)
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CloudProviderMenu(form: CloudProviderForm) {
+    var expanded by remember { mutableStateOf(false) }
+    // A flow opens the list with a press, or writes the id of a provider on it.
+    rememberTextInputDriver("opt_llm_settings_cloud_type", form.provider.id) { typed -> form.pickProvider(typed) }
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = it }
+    ) {
+        OutlinedTextField(
+            value = form.provider.name,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(localizedString("mobile.common_provider")) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor()
+                .testableWithHandler("opt_llm_settings_cloud_type") { expanded = !expanded }
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            CLOUD_PROVIDERS.forEach { provider ->
+                val id = provider.id
+                val pick = {
+                    form.pickProvider(id)
+                    expanded = false
+                }
+                DropdownMenuItem(
+                    text = { Text(provider.name) },
+                    onClick = pick,
+                    modifier = Modifier.testableWithHandler("opt_llm_settings_cloud_type.$id") { pick() }
+                )
+            }
+        }
+    }
+}
+
+/** The person's key. A secret: typed into, never read back. */
+@Composable
+private fun CloudKeyField(form: CloudProviderForm) {
+    var shown by remember { mutableStateOf(false) }
+    rememberInputSinks("input_llm_settings_cloud_key", sensitive = true)
+    rememberTextInputDriver("input_llm_settings_cloud_key", form.key, onValueChange = { form.typeKey(it) })
+    OutlinedTextField(
+        value = form.key,
+        onValueChange = { form.typeKey(it) },
+        label = { Text(localizedString("mobile.settings_api_key")) },
+        placeholder = { Text("sk-...") },
+        supportingText = if (form.key.isBlank()) {
+            { Text(localizedString("mobile.llm_check_key_needed")) }
+        } else null,
+        visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+        trailingIcon = {
+            IconButton(onClick = { shown = !shown }) {
+                Icon(
+                    imageVector = if (shown) CIRISMaterialIcons.Filled.VisibilityOff else CIRISMaterialIcons.Filled.Visibility,
+                    contentDescription = localizedString(if (shown) "mobile.settings_hide" else "mobile.settings_show")
+                )
+            }
+        },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        singleLine = true,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testable("input_llm_settings_cloud_key")
+    )
+}
+
+/** Check Key & Fetch Models, that it is out, and what came of it: its own failure, or what the provider said. */
+@Composable
+private fun CloudCheckPart(form: CloudProviderForm) {
+    if (form.canCheck) {
+        OutlinedButton(
+            onClick = { form.runCheck() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .testableWithHandler("btn_llm_settings_check") { form.runCheck() }
+        ) {
+            Icon(
+                imageVector = CIRISIcons.search,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            // It checks the key as well as listing models now, and
+            // the label should not undersell that: a user who reads
+            // "fetch models" does not expect a credential verdict.
+            Text(localizedString("mobile.llm_check_button"))
+        }
+    }
+    when (val check = form.check) {
+        LlmRead.Idle -> {}
+        LlmRead.Loading -> {
+            val waiting = localizedString("mobile.setup_agent_models_loading")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testable("txt_llm_settings_check_wait", waiting)
+                    .padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp
+                )
+                Text(waiting, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        is LlmRead.Failed -> {
+            val line = askFailedText(check.failure)
+            Text(
+                text = line,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.testable("txt_llm_settings_check_failed", line).padding(vertical = 4.dp)
+            )
+        }
+        // The key and the models apart: a key that is good with a provider that lists nothing is a real case.
+        is LlmRead.Ok -> Column(
+            modifier = Modifier.fillMaxWidth().testable("txt_llm_settings_check_result", check.value.modelsWord()),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            LlmCheckRow(state = check.value.key, messageKey = check.value.keyMessage)
+            LlmCheckRow(state = check.value.models, messageKey = check.value.modelsMessage)
+        }
+    }
+}
+
+/** What the check says of the models, by CSD-021's words (`check.models`). */
+private fun LlmConfigCheck.modelsWord(): String = when (models) {
+    CheckState.OK -> "live"
+    CheckState.DEGRADED -> "cached"
+    else -> "none"
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CloudModelMenu(form: CloudProviderForm) {
+    var expanded by remember { mutableStateOf(false) }
+    rememberTextInputDriver("opt_llm_settings_cloud_model", form.model.orEmpty()) { typed -> form.pickModel(typed) }
+    val picked = form.models.find { it.id == form.model }
+
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = it }
+    ) {
+        OutlinedTextField(
+            value = picked?.displayName ?: localizedString("mobile.settings_select_model"),
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(localizedString("mobile.settings_model")) },
+            trailingIcon = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (picked?.cirisRecommended == true) {
+                        Icon(CIRISIcons.star, contentDescription = localizedString("mobile.choice_recommended"), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                    }
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor()
+                .testableWithHandler("opt_llm_settings_cloud_model") { expanded = !expanded }
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            // Sort: recommended first, then compatible, then others
+            val sortedModels = form.models.sortedByDescending {
+                when {
+                    it.cirisRecommended -> 2
+                    it.cirisCompatible -> 1
+                    else -> 0
+                }
+            }
+            sortedModels.forEach { model ->
+                val key = modelTagKey(model.id)
+                val pick = {
+                    form.pickModel(model.id)
+                    expanded = false
+                }
+                DropdownMenuItem(
+                    text = { CloudModelRow(model) },
+                    onClick = pick,
+                    modifier = Modifier.testableWithHandler("opt_llm_settings_cloud_model.$key") { pick() }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CloudModelRow(model: ModelInfo) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = model.displayName,
+            fontWeight = if (model.cirisRecommended) FontWeight.Bold else FontWeight.Normal,
+            modifier = Modifier.weight(1f)
+        )
+        if (model.cirisRecommended) {
+            Surface(
+                shape = RoundedCornerShape(4.dp),
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Text(
+                    localizedString("mobile.choice_recommended"),
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                )
+            }
+        }
+    }
+}
+
+/** Add, on only with a model picked: the AI assistant refuses a provider that names none (CSD-021 `add_cloud`). */
+@Composable
+private fun AddCloudButton(form: CloudProviderForm, busy: Boolean, onAdd: (CloudProviderToAdd) -> Unit) {
+    val ready = form.model != null && !busy
+    val add: () -> Unit = { form.take()?.let(onAdd) }
+    Button(
+        onClick = add,
+        enabled = ready,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testableWithHandler("btn_llm_settings_add_cloud", enabled = ready) { add() }
+    ) {
+        Icon(
+            imageVector = CIRISIcons.add,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(localizedString("mobile.llm_add_provider"))
+    }
+    if (!ready) {
+        val reason = localizedString(if (form.model == null) "mobile.settings_select_model" else "mobile.files_act_working")
+        Text(
+            text = reason,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testable("btn_llm_settings_add_cloud__reason", reason)
+        )
     }
 }
 
@@ -1614,9 +1493,8 @@ private fun CirisProxyContent() {
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
-                val provider = getOAuthProviderName()
                 Text(
-                    text = localizedString("mobile.settings_proxy_desc", "provider", provider),
+                    text = localizedString("mobile.settings_proxy_desc"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                 )
@@ -1971,46 +1849,37 @@ private fun ProviderCard(
  */
 @Composable
 private fun AddProviderContent(
-    viewModel: SettingsViewModel,
     llmViewModel: LLMSettingsViewModel,
     apiClient: CIRISApiClient,
-    discoveredServers: List<DiscoveredLlmServer>,
-    selectedServer: DiscoveredLlmServer?,
-    isDiscovering: Boolean,
     localInferenceCapability: LocalInferenceCapability,
     discoveryState: ai.ciris.mobile.shared.ui.components.LocalLlmDiscoveryState,
-    availableProviders: List<Pair<String, String>>,
-    onEditingChange: (Boolean) -> Unit
+    busy: Boolean
 ) {
-    val semantic = SemanticColors.Default
+    // The section's own, so closing it lets the typed key go, and a check that is still out with it (CSD-021 `toggle_add`).
+    val scope = rememberCoroutineScope()
+    val cloudForm = remember(apiClient) {
+        CloudProviderForm(scope) { provider, key ->
+            apiClient.checkLlmConfig(provider = provider.id, apiKey = key, baseUrl = provider.baseUrl)
+        }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         // Card 1: Local (On-Device)
-        AddProviderCardLocal(
-            localInferenceCapability = localInferenceCapability,
-            discoveryState = discoveryState,
-            apiClient = apiClient,
-            llmViewModel = llmViewModel
-        )
+        AddProviderCardLocal(localInferenceCapability = localInferenceCapability)
 
         // Card 2: Server (Network Discovery)
         AddProviderCardServer(
-            viewModel = viewModel,
             llmViewModel = llmViewModel,
             apiClient = apiClient,
-            discoveredServers = discoveredServers,
-            isDiscovering = isDiscovering,
             localInferenceCapability = localInferenceCapability,
             discoveryState = discoveryState,
-            onEditingChange = onEditingChange
+            busy = busy
         )
 
         // Card 3: Cloud (API Key)
-        AddProviderCard(
-            llmViewModel = llmViewModel,
-            apiClient = apiClient,
-            availableProviders = availableProviders
-        )
+        AddProviderCardCloud(form = cloudForm, busy = busy) { add ->
+            llmViewModel.addCloudProvider(add.provider, add.key, add.model)
+        }
     }
 }
 
@@ -2018,14 +1887,7 @@ private fun AddProviderContent(
  * Card for adding on-device local inference.
  */
 @Composable
-private fun AddProviderCardLocal(
-    localInferenceCapability: LocalInferenceCapability,
-    discoveryState: ai.ciris.mobile.shared.ui.components.LocalLlmDiscoveryState,
-    apiClient: CIRISApiClient,
-    llmViewModel: LLMSettingsViewModel
-) {
-    val semantic = SemanticColors.Default
-
+private fun AddProviderCardLocal(localInferenceCapability: LocalInferenceCapability) {
     Card(
         modifier = Modifier.fillMaxWidth().testable("card_llm_settings_local_card"),
         colors = CardDefaults.cardColors(
@@ -2033,123 +1895,47 @@ private fun AddProviderCardLocal(
         )
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = CIRISMaterialIcons.Filled.PhoneAndroid,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Local (On-Device)",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = "Run inference directly on this device",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
-                }
-            }
-
-            if (localInferenceCapability.isReady) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = semantic.surfaceSuccess.copy(alpha = 0.3f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = CIRISIcons.checkCircle,
-                            contentDescription = null,
-                            tint = semantic.success,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "Device capable",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = semantic.success
-                        )
+            AddCardTitle(icon = CIRISMaterialIcons.Filled.PhoneAndroid, title = localizedString("mobile.setup_agent_on_device"))
+            Text(
+                text = localizedString(
+                    when {
+                        localInferenceCapability.isReady -> "mobile.llm_on_device_available"
+                        localInferenceCapability.isComingSoon -> "mobile.llm_on_device_coming_soon"
+                        else -> "mobile.llm_on_device_not_capable"
                     }
-                }
-
-                Text(
-                    text = localInferenceCapability.reason,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                )
-                // On-device server start is handled by LocalLlmServerDiscovery below, and is closed while
-                // ON_DEVICE_INFERENCE_ENABLED is false: the reason is drawn here.
-                if (onDeviceNotYet() != null) OnDeviceNotYetNote(tag = "${LLM_ON_DEVICE_NOT_YET_TAG}.card")
-            } else if (localInferenceCapability.isComingSoon) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = CIRISMaterialIcons.Filled.Schedule,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Column {
-                            Text(
-                                text = "Coming Soon",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = localInferenceCapability.reason,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-                            )
-                        }
-                    }
-                }
-            } else {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = CIRISIcons.info,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "Requires 64-bit Android with 6GB+ RAM",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                        )
-                    }
-                }
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            // On-device server start is handled by LocalLlmServerDiscovery below, and is closed while
+            // ON_DEVICE_INFERENCE_ENABLED is false: the reason is drawn here.
+            if (localInferenceCapability.isReady && onDeviceNotYet() != null) {
+                OnDeviceNotYetNote(tag = "txt_llm_settings_on_device_card")
             }
         }
+    }
+}
+
+@Composable
+private fun AddCardTitle(icon: ImageVector, title: String) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(24.dp)
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Medium
+        )
     }
 }
 
@@ -2158,17 +1944,12 @@ private fun AddProviderCardLocal(
  */
 @Composable
 private fun AddProviderCardServer(
-    viewModel: SettingsViewModel,
     llmViewModel: LLMSettingsViewModel,
     apiClient: CIRISApiClient,
-    discoveredServers: List<DiscoveredLlmServer>,
-    isDiscovering: Boolean,
     localInferenceCapability: LocalInferenceCapability,
     discoveryState: ai.ciris.mobile.shared.ui.components.LocalLlmDiscoveryState,
-    onEditingChange: (Boolean) -> Unit
+    busy: Boolean
 ) {
-    val semantic = SemanticColors.Default
-
     Card(
         modifier = Modifier.fillMaxWidth().testable("card_llm_settings_server_card"),
         colors = CardDefaults.cardColors(
@@ -2179,48 +1960,18 @@ private fun AddProviderCardServer(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = CIRISMaterialIcons.Filled.Wifi,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Server (Network Discovery)",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = "Find LLM servers on your local network",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
-                }
-            }
+            AddCardTitle(icon = CIRISMaterialIcons.Filled.Wifi, title = localizedString("setup.local_llm_title"))
 
-            Text(
-                text = "Supports Ollama, llama.cpp, vLLM, LM Studio",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-            )
-
-            // Use LocalLlmServerDiscovery for network servers
+            // Use LocalLlmServerDiscovery for network servers. Pressing one only marks it: nothing is asked of a server
+            // that was found, and no key the person gave another provider is sent to it.
             LocalLlmServerDiscovery(
                 state = discoveryState,
                 apiClient = apiClient,
                 localInferenceCapability = localInferenceCapability,
-                onServerSelected = { server ->
-                    viewModel.selectServer(server)
-                    onEditingChange(true)
-                },
                 onAddAsProvider = { server, selectedModel ->
                     llmViewModel.addDiscoveredServerAsProvider(server, selectedModel = selectedModel)
                 },
+                addEnabled = !busy,
                 primaryColor = MaterialTheme.colorScheme.primary,
                 surfaceColor = MaterialTheme.colorScheme.surfaceVariant,
                 textColor = MaterialTheme.colorScheme.onSurface,
@@ -2349,108 +2100,103 @@ private fun LocalServersContent(
 
 @Composable
 private fun AdvancedSettingsContent(
-    llmViewModel: LLMSettingsViewModel,
-    llmBusStatus: ai.ciris.mobile.shared.models.LlmBusStatus?,
-    llmProviders: List<ai.ciris.mobile.shared.models.LlmProviderStatus>,
+    bus: LlmRead<LlmBusStatus>,
+    providers: LlmRead<List<LlmProviderStatus>>,
     // Who is ACTUALLY serving requests, as distinct from whether the CIRIS
-    // proxy is permitted (CIRISAgent#1064).
-    isCirisProxy: Boolean
+    // proxy is permitted (CIRISAgent#1064). Null until the configuration was read.
+    proxy: Boolean?,
+    hosted: LlmRead<Boolean>,
+    offer: HostedAiOffer,
+    busy: Boolean,
+    llmViewModel: LLMSettingsViewModel
 ) {
-    val currentStrategy = llmBusStatus?.distributionStrategy
-        ?: ai.ciris.mobile.shared.models.DistributionStrategy.LATENCY_BASED
-
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        // Distribution Strategy
-        Text(
-            text = "How should CIRIS pick providers?",
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Medium
-        )
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            StrategyOption(
-                strategy = ai.ciris.mobile.shared.models.DistributionStrategy.LATENCY_BASED,
-                name = "Automatic (Recommended)",
-                description = "Picks the fastest available provider",
-                selected = currentStrategy == ai.ciris.mobile.shared.models.DistributionStrategy.LATENCY_BASED,
-                onClick = { llmViewModel.updateDistributionStrategy(ai.ciris.mobile.shared.models.DistributionStrategy.LATENCY_BASED) }
+        // Distribution Strategy, once the bus said which one it uses
+        bus.answer()?.let { answered ->
+            StrategyPicker(
+                current = answered.distributionStrategy,
+                busy = busy,
+                onPick = { llmViewModel.updateDistributionStrategy(it) }
             )
-            StrategyOption(
-                strategy = ai.ciris.mobile.shared.models.DistributionStrategy.ROUND_ROBIN,
-                name = "Round Robin",
-                description = "Takes turns between providers",
-                selected = currentStrategy == ai.ciris.mobile.shared.models.DistributionStrategy.ROUND_ROBIN,
-                onClick = { llmViewModel.updateDistributionStrategy(ai.ciris.mobile.shared.models.DistributionStrategy.ROUND_ROBIN) }
-            )
-            StrategyOption(
-                strategy = ai.ciris.mobile.shared.models.DistributionStrategy.RANDOM,
-                name = "Random",
-                description = "Picks randomly to spread the load",
-                selected = currentStrategy == ai.ciris.mobile.shared.models.DistributionStrategy.RANDOM,
-                onClick = { llmViewModel.updateDistributionStrategy(ai.ciris.mobile.shared.models.DistributionStrategy.RANDOM) }
-            )
-            StrategyOption(
-                strategy = ai.ciris.mobile.shared.models.DistributionStrategy.LEAST_LOADED,
-                name = "Least Loaded",
-                description = "Picks provider with fewest active requests",
-                selected = currentStrategy == ai.ciris.mobile.shared.models.DistributionStrategy.LEAST_LOADED,
-                onClick = { llmViewModel.updateDistributionStrategy(ai.ciris.mobile.shared.models.DistributionStrategy.LEAST_LOADED) }
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
             )
         }
 
-        HorizontalDivider(
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
-        )
-
         // Per-Provider Circuit Breaker Status
-        if (llmProviders.isNotEmpty()) {
+        providers.answer()?.takeIf { it.isNotEmpty() }?.let { list ->
             Text(
-                text = "Provider Protection Status",
+                text = localizedString("mobile.llm_settings_providers"),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Medium
             )
-
-            llmProviders.forEach { provider ->
+            list.forEach { provider ->
                 ProviderCircuitBreakerRow(
                     provider = provider,
+                    busy = busy,
                     onReset = { llmViewModel.resetCircuitBreaker(provider.name) },
-                    onForceReset = { llmViewModel.resetCircuitBreaker(provider.name, force = true) },
                     onPriorityChange = { priority -> llmViewModel.updateProviderPriority(provider.name, priority) }
                 )
             }
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
+            )
         }
 
-        Text(
-            text = "Protection automatically pauses providers that have too many errors, then tries them again after a short wait.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-        )
-
-        HorizontalDivider(
-            modifier = Modifier.padding(vertical = 8.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
-        )
-
         // CIRIS Services Toggle (Danger Zone)
-        CirisServicesToggle(llmViewModel = llmViewModel, isCirisProxy = isCirisProxy)
+        CirisServicesToggle(llmViewModel = llmViewModel, proxy = proxy, hosted = hosted, offer = offer, busy = busy)
+    }
+}
+
+/** How the bus picks a provider, with the one it answered marked. */
+@Composable
+private fun StrategyPicker(current: DistributionStrategy, busy: Boolean, onPick: (DistributionStrategy) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = localizedString("mobile.llm_pick_how"),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Medium
+        )
+        listOf(
+            DistributionStrategy.LATENCY_BASED to "mobile.llm_pick_fastest",
+            DistributionStrategy.ROUND_ROBIN to "mobile.llm_pick_in_turn",
+            DistributionStrategy.RANDOM to "mobile.llm_pick_random",
+            DistributionStrategy.LEAST_LOADED to "mobile.llm_pick_least_busy",
+        ).forEach { (strategy, descriptionKey) ->
+            StrategyOption(
+                strategy = strategy,
+                name = localizedString(strategyKey(strategy)),
+                description = localizedString(descriptionKey),
+                selected = current == strategy,
+                enabled = !busy,
+                onClick = { onPick(strategy) }
+            )
+        }
     }
 }
 
 /**
- * Toggle to disable CIRIS services (switch to BYOK mode).
- * Shows a warning that re-enabling requires re-running the setup wizard.
+ * Hosted AI off, and on again. The switch follows the answer of its own status: before one, and after a read that failed,
+ * no switch is drawn. Off, it is drawn once the owner is read: on for one who signs in with Google or Apple, and
+ * otherwise with the reason it is not (CSD-021 `switch_off`, `switch_on`).
  */
 @Composable
-private fun CirisServicesToggle(llmViewModel: LLMSettingsViewModel, isCirisProxy: Boolean) {
+private fun CirisServicesToggle(
+    llmViewModel: LLMSettingsViewModel,
+    proxy: Boolean?,
+    hosted: LlmRead<Boolean>,
+    offer: HostedAiOffer,
+    busy: Boolean
+) {
     val semantic = SemanticColors.Default
+    val allowed = hosted.answer()
     var showDisableDialog by remember { mutableStateOf(false) }
-    val isCirisServicesEnabled by llmViewModel.cirisServicesEnabled.collectAsState()
-    val offer by llmViewModel.hostedAiOffer.collectAsState()
+    LaunchedEffect(allowed) { if (allowed != true) showDisableDialog = false }
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .testable("card_ciris_services"),
+            .testable("card_llm_settings_switch_card"),
         colors = CardDefaults.cardColors(
             containerColor = semantic.surfaceError.copy(alpha = 0.1f)
         )
@@ -2466,139 +2212,164 @@ private fun CirisServicesToggle(llmViewModel: LLMSettingsViewModel, isCirisProxy
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "CIRIS Services",
+                        text = localizedString("mobile.setup_agent_hosted"),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium
                     )
-                    val switchLine = when {
-                        !isCirisServicesEnabled -> "Disabled - using your own API keys"
-                        isCirisProxy -> "Using CIRIS proxy for LLM requests"
-                        else -> "Available, but not in use - your own provider is serving requests"
-                    }
-                    Text(
-                        // TWO DIFFERENT QUESTIONS (CIRISAgent#1064).
-                        //
-                        // `cirisServicesEnabled` is the KILL SWITCH — it reports
-                        // whether the CIRIS proxy is permitted, from
-                        // /v1/system/llm/ciris-services/status (`disabled`). It
-                        // does NOT mean CIRIS is serving requests. A BYOK user
-                        // with the switch on was told "Using CIRIS proxy for LLM
-                        // requests" while every call went to his own provider on
-                        // his own key — and that is what a maintainer read when
-                        // triaging his report.
-                        //
-                        // `isCirisProxy` is who is actually serving. Say that.
-                        text = switchLine,
-                        modifier = Modifier.testable("txt_llm_settings_switch_state", switchLine),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    if (allowed == null) HostedNotAnswered(hosted) else HostedStateLine(allowed, proxy)
+                }
+                if (allowed == true) {
+                    val turnOff = { showDisableDialog = true }
+                    Switch(
+                        checked = true,
+                        // Off stays reachable for everyone; on is for a Google or Apple owner only (#389).
+                        enabled = !busy,
+                        onCheckedChange = { turnOff() },
+                        modifier = Modifier.testableWithHandler("btn_llm_settings_switch_off", enabled = !busy) { turnOff() }
+                    )
+                } else if (allowed == false && offer != HostedAiOffer.UNKNOWN) {
+                    val mayTurnOn = offer == HostedAiOffer.OFFERED && !busy
+                    // The agent serves enable (CSD-021 §6.4); no wizard needed.
+                    Switch(
+                        checked = false,
+                        enabled = mayTurnOn,
+                        onCheckedChange = { llmViewModel.enableCirisServices() },
+                        modifier = Modifier.testableWithHandler("btn_llm_settings_switch_on", enabled = mayTurnOn) { llmViewModel.enableCirisServices() }
                     )
                 }
-                val onSwitch: (Boolean) -> Unit = { enabled ->
-                    if (!enabled) {
-                        showDisableDialog = true
-                    } else {
-                        // The agent serves enable (CSD-021 §6.4); no wizard needed.
-                        llmViewModel.enableCirisServices()
-                    }
-                }
-                Switch(
-                    checked = isCirisServicesEnabled,
-                    // Off stays reachable for everyone; on is for a Google or Apple owner only (#389).
-                    enabled = isCirisServicesEnabled || offer == HostedAiOffer.OFFERED,
-                    onCheckedChange = onSwitch,
-                    modifier = Modifier.testableWithHandler(
-                        "switch_ciris_services",
-                        enabled = isCirisServicesEnabled || offer == HostedAiOffer.OFFERED,
-                    ) { onSwitch(!isCirisServicesEnabled) }
-                )
             }
 
-            if (!isCirisServicesEnabled && offer == HostedAiOffer.LOCAL_OWNER) HostedAiNeedsProviderLine()
-            if (!isCirisServicesEnabled && offer == HostedAiOffer.OFFERED) {
-                val restartLine = localizedString("mobile.llm_settings_reenable_after_restart")
-                Row(
-                    modifier = Modifier.testable("txt_llm_settings_restart_line", restartLine),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = CIRISIcons.warning,
-                        contentDescription = null,
-                        tint = semantic.warning,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = restartLine,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = semantic.warning
-                    )
-                }
-            }
+            if (allowed == false && offer == HostedAiOffer.LOCAL_OWNER) HostedAiNeedsProviderLine(tag = "btn_llm_settings_switch_on__reason")
+            if (allowed == false && offer == HostedAiOffer.OFFERED) RestartLine()
         }
     }
 
     // Confirmation dialog for disabling
-    if (showDisableDialog) {
-        AlertDialog(
-            onDismissRequest = { showDisableDialog = false },
-            icon = {
-                Icon(
-                    imageVector = CIRISIcons.warning,
-                    contentDescription = null,
-                    tint = semantic.warning,
-                    modifier = Modifier.size(32.dp)
-                )
+    if (showDisableDialog && allowed == true) {
+        DisableHostedDialog(
+            offer = offer,
+            onDisable = {
+                llmViewModel.disableCirisServices()
+                showDisableDialog = false
             },
-            title = { Text("Disable CIRIS Services?") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("This will switch you to BYOK (Bring Your Own Key) mode.")
-                    Text("You'll need to provide your own API keys for OpenAI, Anthropic, or other providers.")
-                    Text(
-                        text = localizedString("mobile.llm_settings_disable_ciris_reversible"),
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            },
-            confirmButton = {
-                val disable = {
-                    llmViewModel.disableCirisServices()
-                    showDisableDialog = false
-                }
-                Button(
-                    onClick = disable,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = semantic.error
-                    ),
-                    modifier = Modifier.testableWithHandler("btn_confirm_disable_ciris") { disable() }
-                ) {
-                    Text("Disable")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showDisableDialog = false },
-                    modifier = Modifier.testableWithHandler("btn_cancel_disable_ciris") { showDisableDialog = false }
-                ) {
-                    Text("Cancel")
-                }
-            }
+            onDismiss = { showDisableDialog = false }
         )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HostedStateLine(allowed: Boolean, proxy: Boolean?) {
+    val switchLine = localizedString(
+        when {
+            !allowed -> "mobile.common_disabled"
+            proxy == true -> "mobile.settings_using_proxy"
+            proxy == false -> "mobile.llm_hosted_unused"
+            // Allowed; who serves the requests was not read.
+            else -> "mobile.common_enabled"
+        }
+    )
+    Text(
+        // TWO DIFFERENT QUESTIONS (CIRISAgent#1064).
+        //
+        // `allowed` is the KILL SWITCH — it reports
+        // whether the CIRIS proxy is permitted, from
+        // /v1/system/llm/ciris-services/status (`disabled`). It
+        // does NOT mean CIRIS is serving requests. A BYOK user
+        // with the switch on was told "Using CIRIS proxy for LLM
+        // requests" while every call went to his own provider on
+        // his own key — and that is what a maintainer read when
+        // triaging his report.
+        //
+        // `proxy` is who is actually serving. Say that.
+        text = switchLine,
+        modifier = Modifier.testable("txt_llm_settings_switch_state", switchLine),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+    )
+}
+
+@Composable
+private fun RestartLine() {
+    val semantic = SemanticColors.Default
+    val restartLine = localizedString("mobile.llm_settings_reenable_after_restart")
+    Row(
+        modifier = Modifier.testable("txt_llm_settings_restart_line", restartLine),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = CIRISIcons.warning,
+            contentDescription = null,
+            tint = semantic.warning,
+            modifier = Modifier.size(14.dp)
+        )
+        Text(
+            text = restartLine,
+            style = MaterialTheme.typography.labelSmall,
+            color = semantic.warning
+        )
+    }
+}
+
+/** What the turn-off dialog says of turning hosted AI on again: that it can be, only to an owner who can (#389). */
+internal fun hostedOffAfterwards(offer: HostedAiOffer): String? = when (offer) {
+    HostedAiOffer.OFFERED -> "mobile.llm_settings_disable_ciris_reversible"
+    HostedAiOffer.LOCAL_OWNER -> "mobile.setup_agent_hosted_absent"
+    HostedAiOffer.UNKNOWN -> null
+}
+
+/** What turning hosted AI off means, asked before it is done. */
+@Composable
+private fun DisableHostedDialog(offer: HostedAiOffer, onDisable: () -> Unit, onDismiss: () -> Unit) {
+    val semantic = SemanticColors.Default
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = CIRISIcons.warning,
+                contentDescription = null,
+                tint = semantic.warning,
+                modifier = Modifier.size(32.dp)
+            )
+        },
+        title = { Text(localizedString("mobile.setup_agent_hosted")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(localizedString("mobile.llm_hosted_off_means"))
+                hostedOffAfterwards(offer)?.let { Text(localizedString(it), fontWeight = FontWeight.Medium) }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDisable,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = semantic.error
+                ),
+                modifier = Modifier.testableWithHandler("btn_confirm_disable_ciris") { onDisable() }
+            ) {
+                Text(localizedString("mobile.llm_disable"))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testableWithHandler("btn_cancel_disable_ciris") { onDismiss() }
+            ) {
+                Text(localizedString("mobile.common_cancel"))
+            }
+        }
+    )
+}
+
 @Composable
 private fun ProviderCircuitBreakerRow(
-    provider: ai.ciris.mobile.shared.models.LlmProviderStatus,
+    provider: LlmProviderStatus,
+    busy: Boolean,
     onReset: () -> Unit,
-    onForceReset: () -> Unit,
-    onPriorityChange: (ai.ciris.mobile.shared.models.ProviderPriority) -> Unit
+    onPriorityChange: (ProviderPriority) -> Unit
 ) {
     val cb = provider.circuitBreaker
     val semantic = SemanticColors.Default
-    var priorityExpanded by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -2608,117 +2379,102 @@ private fun ProviderCircuitBreakerRow(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
-            ) {
-                // Status indicator
-                Icon(
-                    imageVector = when (cb.state) {
-                        ai.ciris.mobile.shared.models.CircuitBreakerState.CLOSED -> CIRISIcons.checkCircle
-                        ai.ciris.mobile.shared.models.CircuitBreakerState.OPEN -> CIRISMaterialIcons.Filled.Error
-                        ai.ciris.mobile.shared.models.CircuitBreakerState.HALF_OPEN -> CIRISMaterialIcons.Filled.Schedule
-                    },
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = when (cb.state) {
-                        ai.ciris.mobile.shared.models.CircuitBreakerState.CLOSED -> semantic.success
-                        ai.ciris.mobile.shared.models.CircuitBreakerState.OPEN -> semantic.error
-                        ai.ciris.mobile.shared.models.CircuitBreakerState.HALF_OPEN -> semantic.warning
+            // Status indicator
+            Icon(
+                imageVector = when (cb.state) {
+                    CircuitBreakerState.CLOSED -> CIRISIcons.checkCircle
+                    CircuitBreakerState.OPEN -> CIRISMaterialIcons.Filled.Error
+                    CircuitBreakerState.HALF_OPEN -> CIRISMaterialIcons.Filled.Schedule
+                },
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = when (cb.state) {
+                    CircuitBreakerState.CLOSED -> semantic.success
+                    CircuitBreakerState.OPEN -> semantic.error
+                    CircuitBreakerState.HALF_OPEN -> semantic.warning
+                }
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = provider.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium
+                )
+                val breakerLine = localizedString(
+                    when (cb.state) {
+                        CircuitBreakerState.CLOSED -> "mobile.llm_circuit_closed"
+                        CircuitBreakerState.OPEN -> "mobile.llm_paused_after_errors"
+                        CircuitBreakerState.HALF_OPEN -> "mobile.llm_circuit_half_open"
                     }
                 )
-                Column {
-                    Text(
-                        text = provider.name,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
-                    )
-                    val breakerLine = when (cb.state) {
-                        ai.ciris.mobile.shared.models.CircuitBreakerState.CLOSED -> "Active and protecting"
-                        ai.ciris.mobile.shared.models.CircuitBreakerState.OPEN -> "Paused due to errors"
-                        ai.ciris.mobile.shared.models.CircuitBreakerState.HALF_OPEN -> "Testing recovery..."
-                    }
-                    Text(
-                        text = breakerLine,
-                        modifier = Modifier.testable("txt_llm_settings_breaker.${provider.name}", breakerLine),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
-                }
+                Text(
+                    text = breakerLine,
+                    modifier = Modifier.testable("txt_llm_settings_breaker.${provider.name}", breakerLine),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                )
             }
 
             // Reset button (only show when circuit is open or half-open)
-            if (cb.state != ai.ciris.mobile.shared.models.CircuitBreakerState.CLOSED) {
+            if (cb.state != CircuitBreakerState.CLOSED) {
                 TextButton(
                     onClick = onReset,
-                    modifier = Modifier.testableWithHandler("btn_llm_settings_reset.${provider.name}") { onReset() }
+                    enabled = !busy,
+                    modifier = Modifier.testableWithHandler("btn_llm_settings_reset.${provider.name}", enabled = !busy) { onReset() }
                 ) {
-                    Text("Reset")
+                    Text(localizedString("mobile.services_reset"))
                 }
             }
         }
 
-        // Priority dropdown
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Priority:",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+        PriorityMenu(provider, busy, onPriorityChange)
+    }
+}
+
+/** Where the provider stands in the order the bus tries them in; a pick sends that place. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PriorityMenu(provider: LlmProviderStatus, busy: Boolean, onPriorityChange: (ProviderPriority) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { if (!busy) expanded = it }
+    ) {
+        OutlinedTextField(
+            value = localizedString(priorityKey(provider.priority)),
+            onValueChange = {},
+            readOnly = true,
+            enabled = !busy,
+            singleLine = true,
+            label = { Text(localizedString("mobile.tickets_priority")) },
+            textStyle = MaterialTheme.typography.bodySmall,
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor()
+                .testableWithHandler("btn_llm_settings_priority_menu.${provider.name}", enabled = !busy) { expanded = !expanded },
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
             )
+        )
 
-            ExposedDropdownMenuBox(
-                expanded = priorityExpanded,
-                onExpandedChange = { priorityExpanded = it },
-                modifier = Modifier.weight(1f)
-            ) {
-                OutlinedTextField(
-                    value = provider.priorityLabel,
-                    onValueChange = {},
-                    readOnly = true,
-                    textStyle = MaterialTheme.typography.bodySmall,
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = priorityExpanded) },
-                    modifier = Modifier
-                        .menuAnchor()
-                        .height(48.dp)
-                        .testableWithHandler("priority_${provider.name}") { priorityExpanded = !priorityExpanded },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-                    )
-                )
-
-                ExposedDropdownMenu(
-                    expanded = priorityExpanded,
-                    onDismissRequest = { priorityExpanded = false }
-                ) {
-                    ai.ciris.mobile.shared.models.ProviderPriority.entries.forEach { priority ->
-                        val label = when (priority) {
-                            ai.ciris.mobile.shared.models.ProviderPriority.CRITICAL -> "Critical"
-                            ai.ciris.mobile.shared.models.ProviderPriority.HIGH -> "Primary"
-                            ai.ciris.mobile.shared.models.ProviderPriority.NORMAL -> "Standard"
-                            ai.ciris.mobile.shared.models.ProviderPriority.LOW -> "Backup"
-                            ai.ciris.mobile.shared.models.ProviderPriority.FALLBACK -> "Last Resort"
-                        }
-                        DropdownMenuItem(
-                            text = { Text(label) },
-                            onClick = {
-                                onPriorityChange(priority)
-                                priorityExpanded = false
-                            },
-                            modifier = Modifier.testableClickable("priority_${provider.name}_$priority") {
-                                onPriorityChange(priority)
-                                priorityExpanded = false
-                            }
-                        )
-                    }
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            ProviderPriority.entries.forEach { priority ->
+                val pick = {
+                    expanded = false
+                    onPriorityChange(priority)
                 }
+                DropdownMenuItem(
+                    text = { Text(localizedString(priorityKey(priority))) },
+                    onClick = pick,
+                    modifier = Modifier.testableWithHandler("mi_llm_settings_set_priority.${priority.name.lowercase()}") { pick() }
+                )
             }
         }
     }
@@ -2726,25 +2482,29 @@ private fun ProviderCircuitBreakerRow(
 
 @Composable
 private fun StrategyOption(
-    strategy: ai.ciris.mobile.shared.models.DistributionStrategy,
+    strategy: DistributionStrategy,
     name: String,
     description: String,
     selected: Boolean,
+    enabled: Boolean,
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
+            .saysChosen(selected)
+            .clickable(enabled = enabled) { onClick() }
             // Keyed by the strategy's name on the wire, which is its own in small letters.
-            .testableWithHandler("btn_llm_settings_pick_strategy.${strategy.name.lowercase()}") { onClick() }
+            .testableWithHandler("btn_llm_settings_pick_strategy.${strategy.name.lowercase()}", enabled = enabled) { onClick() }
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         RadioButton(
             selected = selected,
-            onClick = onClick
+            enabled = enabled,
+            onClick = null, // The row is the button.
+            modifier = Modifier.minimumInteractiveComponentSize()
         )
         Column {
             Text(
@@ -2786,10 +2546,9 @@ private fun InfoRow(label: String, value: String) {
 
 @Composable
 private fun AuthenticationContent(
-    apiClient: CIRISApiClient,
     secureStorage: ai.ciris.mobile.shared.platform.SecureStorage,
-    /** Whether the CIRIS proxy is actually serving requests — NOT whether it is permitted. */
-    isCirisProxy: Boolean,
+    /** Whether the CIRIS proxy is actually serving requests — NOT whether it is permitted. Null: not read. */
+    proxy: Boolean?,
 ) {
     var tokenInfo by remember { mutableStateOf<TokenDisplayInfo?>(null) }
     var isLoading by remember { mutableStateOf(true) }
@@ -2812,10 +2571,10 @@ private fun AuthenticationContent(
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Explanation
-        Text(
+        if (proxy != null) Text(
             // The old copy read "…automatically managed when you sign in with
             // Google" for every user, including one who had never used OAuth.
-            text = if (isCirisProxy) {
+            text = if (proxy) {
                 localizedString("mobile.settings_token_info_desc_oauth")
             } else {
                 localizedString("mobile.settings_token_info_desc_local")
@@ -2856,10 +2615,9 @@ private fun AuthenticationContent(
             }
 
             // Token details
-            InfoRow(localizedString("mobile.settings_token_type"), info.tokenType)
             InfoRow(localizedString("mobile.settings_token_id"), info.tokenIdShort)
 
-            if (info.expiresAt != null) {
+            if (info.secondsLeft != null) {
                 val expiryColor = if (info.isExpired) semantic.error else semantic.success
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -2871,7 +2629,7 @@ private fun AuthenticationContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )
                     Text(
-                        text = if (info.isExpired) "EXPIRED" else info.expiresAt,
+                        text = if (info.isExpired) localizedString("mobile.settings_token_expired") else shortTime(info.secondsLeft),
                         style = MaterialTheme.typography.bodySmall,
                         color = expiryColor,
                         fontWeight = if (info.isExpired) FontWeight.Bold else FontWeight.Normal
@@ -2925,11 +2683,20 @@ private fun AuthenticationContent(
 // Helper Types and Functions
 // ============================================================================
 
+/** A time in its largest whole unit, in the bundle's words. */
+@Composable
+private fun shortTime(seconds: Long): String = when {
+    seconds < 60 -> localizedString("surfaces.common.duration_seconds", "n", seconds.toString())
+    seconds < 3600 -> localizedString("surfaces.common.duration_minutes", "n", (seconds / 60).toString())
+    seconds < 86400 -> localizedString("surfaces.common.duration_hours", "n", (seconds / 3600).toString())
+    else -> localizedString("surfaces.common.duration_days", "n", (seconds / 86400).toString())
+}
+
 private data class TokenDisplayInfo(
-    val tokenType: String,
     val tokenIdShort: String,
     val isJwt: Boolean,
-    val expiresAt: String?,
+    /** How long the session still goes on, by its token; null when that doesn't say. */
+    val secondsLeft: Long?,
     val isExpired: Boolean,
     val issuer: String?,
     val hasSigningKeyIssue: Boolean
@@ -2940,12 +2707,10 @@ private fun parseTokenForDisplay(token: String): TokenDisplayInfo {
     val isJwt = parts.size == 3
 
     if (!isJwt) {
-        val prefix = if (token.startsWith("ciris_")) "CIRIS" else "Unknown"
         return TokenDisplayInfo(
-            tokenType = "$prefix Access Token",
             tokenIdShort = "${token.take(10)}...${token.takeLast(4)}",
             isJwt = false,
-            expiresAt = null,
+            secondsLeft = null,
             isExpired = false,
             issuer = "CIRIS",
             hasSigningKeyIssue = false
@@ -2977,26 +2742,10 @@ private fun parseTokenForDisplay(token: String): TokenDisplayInfo {
         val now = kotlinx.datetime.Clock.System.now().epochSeconds
         val isExpired = expTimestamp != null && expTimestamp < now
 
-        val expiresAt = expTimestamp?.let {
-            val remaining = it - now
-            when {
-                remaining < 0 -> "Expired ${-remaining / 60}m ago"
-                remaining < 60 -> "${remaining}s"
-                remaining < 3600 -> "${remaining / 60}m"
-                remaining < 86400 -> "${remaining / 3600}h"
-                else -> "${remaining / 86400}d"
-            }
-        }
-
         return TokenDisplayInfo(
-            tokenType = when {
-                issuer?.contains("google") == true -> "Google ID Token"
-                issuer?.contains("ciris") == true -> "CIRIS JWT"
-                else -> "JWT Token"
-            },
             tokenIdShort = "${token.take(20)}...${token.takeLast(10)}",
             isJwt = true,
-            expiresAt = expiresAt,
+            secondsLeft = expTimestamp?.let { it - now },
             isExpired = isExpired,
             issuer = issuer?.let {
                 when {
@@ -3009,28 +2758,12 @@ private fun parseTokenForDisplay(token: String): TokenDisplayInfo {
         )
     } catch (e: Exception) {
         return TokenDisplayInfo(
-            tokenType = "JWT Token",
             tokenIdShort = "${token.take(20)}...",
             isJwt = true,
-            expiresAt = null,
+            secondsLeft = null,
             isExpired = false,
             issuer = null,
             hasSigningKeyIssue = false
         )
     }
-}
-
-/** What a read's own tag says: how it stands, by CSD-021's names. A read that is out is `loading`. */
-private fun readStateName(isLoading: Boolean, answer: Any?): String = when {
-    isLoading -> "loading"
-    answer == null -> "error"
-    else -> "populated"
-}
-
-/** The same for a list, whose failure and whose none the screen draws apart ([llmReadState]). */
-private fun listStateName(isLoading: Boolean, read: LlmReadState): String = when {
-    isLoading -> "loading"
-    read == LlmReadState.ERROR -> "error"
-    read == LlmReadState.EMPTY -> "empty"
-    else -> "populated"
 }

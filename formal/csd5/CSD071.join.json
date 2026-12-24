@@ -329,7 +329,7 @@
     "read": "entries"
    },
    "per": "entry",
-   "present": "has_rows and expanded and entries.chained",
+   "present": "has_rows and expanded and entries.chained and entries.integrity != unsaid",
    "tags": {
     "root": "txt_audit_hash_chain.<entry>"
    }

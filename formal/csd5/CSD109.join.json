@@ -335,6 +335,18 @@
    }
   },
   {
+   "id": "unproven_decline_told",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "unproven"
+   },
+   "per": "invite",
+   "present": "has_unproven",
+   "tags": {
+    "root": "txt_contacts_unproven_decline_told.<invite>"
+   }
+  },
+  {
    "id": "requests_ignored",
    "primitive": "CardShell",
    "bound_to": {

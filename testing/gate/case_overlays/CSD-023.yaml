@@ -1,6 +1,5 @@
 # The node's own settings. The writes are only ever pressed on a setting made for them, first in the list: the two every
 # node holds decide what it announces and whether it asks the router for a port.
-# "Below: this device's own configuration" (`self_plane_below`) has no tag in the app, so every case of `list` lacks it.
 given:
   "/v1/config/{key}": setting
   section: setting

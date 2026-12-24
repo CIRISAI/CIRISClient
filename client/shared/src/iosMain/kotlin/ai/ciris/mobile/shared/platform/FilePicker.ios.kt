@@ -93,7 +93,7 @@ private class FilePickerDelegate(
         val fileName = url.lastPathComponent ?: "attachment"
         val data = NSData.dataWithContentsOfURL(url)
         if (data == null) {
-            PlatformLogger.e("FilePicker", "Failed to read file data from $fileName")
+            PlatformLogger.e("FilePicker", "Failed to read the picked file")
             onDismiss()
             return
         }

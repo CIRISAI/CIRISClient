@@ -7,13 +7,13 @@
  "card": "CSD-020",
  "surface": "adapters",
  "registry_draft": 7,
- "sum_of_part_states": 74046,
+ "sum_of_part_states": 90408,
  "distinct_states": null,
  "parts": {
   "connectors": 5184,
-  "page": 37440,
+  "page": 47970,
   "sheets": 20082,
-  "wizard": 11340
+  "wizard": 17172
  },
  "crossings": [
   "act_result",
@@ -22,6 +22,7 @@
   "connectors",
   "dialog",
   "tested",
+  "ticks",
   "wizard_error"
  ],
  "context": [],
@@ -78,6 +79,7 @@
     "none",
     "discovery",
     "discovery_empty",
+    "discovery_unread",
     "oauth",
     "device_auth",
     "select",
@@ -91,9 +93,18 @@
    "type": "enum",
    "values": [
     "as_served",
-    "changed"
+    "changed",
+    "missing"
    ],
    "lives_while": "dialog = wizard and at = select"
+  },
+  "url": {
+   "type": "text",
+   "lives_while": "dialog = wizard and at in [discovery, discovery_empty, discovery_unread]"
+  },
+  "value": {
+   "type": "text",
+   "lives_while": "dialog = wizard and at = input"
   },
   "wizard_error": {
    "type": "enum",
@@ -247,7 +258,8 @@
   "in_wizard": "dialog = wizard",
   "on_catalog": "dialog = wizard and at = catalog",
   "types_rows": "types = ok and types.answer = listed and types.rows",
-  "in_session": "dialog = wizard and at in [discovery, discovery_empty, oauth, device_auth, select, confirm, input, ready]"
+  "on_scan": "dialog = wizard and at in [discovery, discovery_empty, discovery_unread]",
+  "in_session": "dialog = wizard and at in [discovery, discovery_empty, discovery_unread, oauth, device_auth, select, confirm, input, ready]"
  },
  "writes": {
   "reload": {
@@ -340,7 +352,8 @@
      "id": "connector_test",
      "primitive": "Action",
      "tags": {
-      "root": "btn_adapters_connector_test.<connector>"
+      "root": "btn_adapters_connector_test.<connector>",
+      "reason": "btn_adapters_connector_test__reason.<connector>"
      },
      "shows": [],
      "sent_from": "action",
@@ -532,8 +545,21 @@
      },
      "shows": [],
      "sent_from": "action",
-     "present": "in_wizard and at = discovery_empty",
+     "present": "in_wizard and at in [discovery_empty, discovery_unread]",
      "enabled": null,
+     "per": null
+    },
+    {
+     "id": "submit_url",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_adapters_submit_url",
+      "reason": "btn_adapters_submit_url__reason"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "on_scan",
+     "enabled": "url != blank",
      "per": null
     },
     {
@@ -552,12 +578,26 @@
      "id": "choose_next",
      "primitive": "Action",
      "tags": {
-      "root": "btn_adapters_choose_next"
+      "root": "btn_adapters_choose_next",
+      "reason": "btn_adapters_choose_next__reason"
      },
      "shows": [],
      "sent_from": "action",
      "present": "in_wizard and at = select",
-     "enabled": null,
+     "enabled": "ticks != missing",
+     "per": null
+    },
+    {
+     "id": "submit_form",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_adapters_submit_form",
+      "reason": "btn_adapters_submit_form__reason"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "in_wizard and at = input",
+     "enabled": "value != blank",
      "per": null
     }
    ],
@@ -635,8 +675,21 @@
      },
      "shows": [],
      "sent_from": "action",
-     "present": "in_wizard and at = discovery_empty",
+     "present": "in_wizard and at in [discovery_empty, discovery_unread]",
      "enabled": null,
+     "per": null
+    },
+    {
+     "id": "submit_url",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_adapters_submit_url",
+      "reason": "btn_adapters_submit_url__reason"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "on_scan",
+     "enabled": "url != blank",
      "per": null
     },
     {
@@ -667,12 +720,26 @@
      "id": "choose_next",
      "primitive": "Action",
      "tags": {
-      "root": "btn_adapters_choose_next"
+      "root": "btn_adapters_choose_next",
+      "reason": "btn_adapters_choose_next__reason"
      },
      "shows": [],
      "sent_from": "action",
      "present": "in_wizard and at = select",
-     "enabled": null,
+     "enabled": "ticks != missing",
+     "per": null
+    },
+    {
+     "id": "submit_form",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_adapters_submit_form",
+      "reason": "btn_adapters_submit_form__reason"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "in_wizard and at = input",
+     "enabled": "value != blank",
      "per": null
     }
    ],
@@ -1097,11 +1164,23 @@
    }
   },
   {
-   "id": "manual_url",
-   "primitive": "Field",
+   "id": "scan_failed",
+   "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "in_wizard and at in [discovery, discovery_empty]",
+   "present": "in_wizard and at = discovery_unread",
+   "tags": {
+    "root": "txt_adapters_scan_failed"
+   }
+  },
+  {
+   "id": "manual_url",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "url"
+   },
+   "per": null,
+   "present": "on_scan",
    "tags": {
     "root": "input_adapters_manual_url"
    }
@@ -1149,7 +1228,7 @@
    "per": null,
    "present": "in_wizard and at = select",
    "tags": {
-    "root": "opt_adapters_option.changed"
+    "root": "opt_adapters_option.missing"
    }
   },
   {
@@ -1165,7 +1244,9 @@
   {
    "id": "config_field",
    "primitive": "Field",
-   "bound_to": null,
+   "bound_to": {
+    "local": "value"
+   },
    "per": "field",
    "present": "in_wizard and at = input",
    "tags": {
@@ -1177,7 +1258,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "in_wizard and at = ready",
+   "present": "in_wizard and at = ready and wizard_error = none",
    "tags": {
     "root": "txt_adapters_signed_in"
    }

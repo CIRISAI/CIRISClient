@@ -3,7 +3,6 @@ package ai.ciris.mobile.shared.ui.shell
 import ai.ciris.mobile.shared.Screen
 import ai.ciris.mobile.shared.ShellDestination
 import ai.ciris.mobile.shared.ShellEntry
-import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.ASSISTANT_TAG
 import ai.ciris.mobile.shared.destinationOf
 import ai.ciris.mobile.shared.firstPage
@@ -85,7 +84,8 @@ internal fun DestinationsShell(
     hostsComposer: Boolean,
     onBack: (() -> Unit)?,
     onDestination: (ShellDestination) -> Unit,
-    onStop: () -> Unit,
+    /** Null for a session that can't stop the AI assistant ([stopOffered]): the control is then not there. */
+    onStop: (() -> Unit)?,
     /** A row the frame draws itself (§2.11, a card on the page an entry opens on) opens its screen. */
     onOpen: (Screen) -> Unit,
     /**
@@ -176,7 +176,7 @@ private fun cardTitle(screen: Screen, open: ShellDestination?): String? {
 }
 
 @Composable
-private fun TopBar(open: ShellDestination?, opened: String?, onStop: () -> Unit, compact: Boolean) {
+private fun TopBar(open: ShellDestination?, opened: String?, onStop: (() -> Unit)?, compact: Boolean) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     Row(
@@ -200,7 +200,7 @@ private fun TopBar(open: ShellDestination?, opened: String?, onStop: () -> Unit,
             )
         }
         // The stop (CSD-145): always on screen, above the scroll, in the same place in every destination.
-        Row(
+        if (onStop != null) Row(
             modifier = Modifier
                 .clip(CirisShape.chip)
                 .background(t.danger.copy(alpha = 0.10f).compositeOver(t.ground))
@@ -506,14 +506,12 @@ internal fun DestinationPage(
     entry: ShellEntry?,
     hasAgent: Boolean,
     onOpen: (Screen) -> Unit,
-    /** Which edition the device is; a card whose routes it doesn't serve is no row here ([ShellEntry.cards]). */
-    edition: NodeEdition = NodeEdition.UNKNOWN,
     /** This device's own setting, under its rows on More › this device: the router switch (CSD-150). */
     deviceSetting: @Composable () -> Unit = {},
 ) {
     if (entry != null) {
         SurfaceList(
-            entry.cards(hasAgent, edition), tag = "screen_${destination.id}_${entry.id}", onOpen = { onOpen(surfaceToScreen(it)) },
+            entry.cards(hasAgent), tag = "screen_${destination.id}_${entry.id}", onOpen = { onOpen(surfaceToScreen(it)) },
             footer = if (entry == ShellEntry.MORE_DEVICE) ({ deviceSetting(); AppVersionLine() }) else null,
         )
         return

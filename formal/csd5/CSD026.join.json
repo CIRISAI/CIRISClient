@@ -24,7 +24,8 @@
      "facet": "data"
     }
    },
-   "where": []
+   "where": [],
+   "via": "local"
   }
  },
  "previews": {},

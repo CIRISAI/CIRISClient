@@ -57,6 +57,13 @@ interface ContactsApi {
     suspend fun announceThisDevice(nodeUrl: String): AnnounceOwnershipResponse
 
     /**
+     * Whether this device is among the ones its owner made known: asked after an announce that got no answer
+     * (`GET {nodeUrl}/v1/federation/people/{fed_id}/nodes`). Throws when that can't be read: not known, never a no.
+     */
+    suspend fun thisDeviceIsAnnounced(nodeUrl: String): Boolean =
+        throw UnsupportedOperationException("thisDeviceIsAnnounced")
+
+    /**
      * `GET {nodeUrl}/v1/self/invites` (0.5.218) — the invitations waiting for
      * this person, of which People shows the PAIR-ROOM ones on their contact's
      * row (CSD-005, CSD-091). The same client method as CSD-106's hubs
@@ -91,6 +98,12 @@ class ClientContactsApi(private val client: CIRISApiClient) : ContactsApi {
         client.getContactCode(nodes, nodeUrl = nodeUrl)
     override suspend fun announceThisDevice(nodeUrl: String): AnnounceOwnershipResponse =
         client.announceOwnership(localNodeUrl = nodeUrl)
+    override suspend fun thisDeviceIsAnnounced(nodeUrl: String): Boolean {
+        val own = client.getOwnedNodes(nodeUrl)
+        val owner = own.owner ?: throw IllegalStateException("this device names no owner")
+        val here = own.nodes.firstOrNull { it.isSelf }?.keyId ?: throw IllegalStateException("this device is not on its own list")
+        return here in client.getAnnouncedNodes(owner, nodeUrl)
+    }
     override suspend fun pairRoomInvites(nodeUrl: String): InviteInbox =
         client.listMyInvites(nodeUrl)
     override suspend fun declinePairRoomInvite(nodeUrl: String, proposalId: String): InviteAnswer =

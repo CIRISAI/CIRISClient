@@ -2,6 +2,9 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.ceg.messageTime
+import ai.ciris.mobile.shared.ceg.momentTime
+import ai.ciris.mobile.shared.models.AccordHaltSeen
 import ai.ciris.mobile.shared.models.ActionDetails
 import ai.ciris.mobile.shared.models.ActionType
 import ai.ciris.mobile.shared.models.ChatMessage
@@ -13,6 +16,9 @@ import ai.ciris.mobile.shared.ui.components.emojiBusColor
 import androidx.compose.material3.Icon
 import ai.ciris.mobile.shared.ui.components.BillingCredentialBanner
 import ai.ciris.mobile.shared.ui.components.SessionExpiredBanner
+import ai.ciris.mobile.shared.ui.glyphs.GlyphName
+import ai.ciris.mobile.shared.ui.primitives.ListState
+import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import androidx.compose.ui.graphics.vector.ImageVector
 import ai.ciris.mobile.shared.models.MessageType
 import ai.ciris.mobile.shared.viewmodels.AgentProcessingState
@@ -21,6 +27,9 @@ import ai.ciris.mobile.shared.viewmodels.CreditStatus
 import ai.ciris.mobile.shared.viewmodels.InteractViewModel
 import ai.ciris.mobile.shared.viewmodels.LlmHealthStatus
 import ai.ciris.mobile.shared.viewmodels.ModerationViewModel
+import ai.ciris.mobile.shared.viewmodels.RuntimeHold
+import ai.ciris.mobile.shared.viewmodels.RuntimeRead
+import ai.ciris.mobile.shared.viewmodels.RuntimeRefusal
 import ai.ciris.mobile.shared.viewmodels.TimelineEvent
 import ai.ciris.mobile.shared.viewmodels.TrustStatus
 import ai.ciris.mobile.shared.platform.testableWithHandler
@@ -92,8 +101,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.zIndex
 import kotlinx.datetime.Instant
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.SystemWarning
 import ai.ciris.mobile.shared.models.NodeProfile
@@ -103,11 +110,14 @@ import ai.ciris.mobile.shared.viewmodels.NodeSwitcherViewModel
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import ai.ciris.mobile.shared.ui.screens.graph.CellVisualization
+import ai.ciris.mobile.shared.ui.screens.graph.CellDrawn
 import ai.ciris.mobile.shared.ui.screens.graph.CellVizConfig
 import ai.ciris.mobile.shared.ui.screens.graph.GraphColors
 import ai.ciris.mobile.shared.ui.screens.graph.LiveGraphBackground
 import ai.ciris.mobile.shared.ui.screens.graph.PipelineState
 import ai.ciris.mobile.shared.ui.screens.graph.VisualizationMode
+import ai.ciris.mobile.shared.ui.theme.CirisShape
+import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.ui.theme.ColorTheme
 import ai.ciris.mobile.shared.ui.theme.InteractTheme
 
@@ -178,7 +188,16 @@ fun InteractScreen(
     val agentStatus by viewModel.agentStatus.collectAsState()
     val runtimeHold by viewModel.runtimeHold.collectAsState()
     val runtimeRefusal by viewModel.runtimeRefusal.collectAsState()
-    LaunchedEffect(isConnected) { if (isConnected) viewModel.refreshRuntimeHold() }
+    val runtimeRead by viewModel.runtimeRead.collectAsState()
+    val pausedAtStep by viewModel.pausedAtStep.collectAsState()
+    val accordHalt by viewModel.accordHalt.collectAsState()
+    val historyFailure by viewModel.historyFailure.collectAsState()
+    LaunchedEffect(isConnected) {
+        if (isConnected) {
+            viewModel.refreshRuntimeHold()
+            viewModel.watchAccordHalt()
+        }
+    }
     val isSending by viewModel.isSending.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val processingStatus by viewModel.processingStatus.collectAsState()
@@ -396,8 +415,9 @@ fun InteractScreen(
         // primitives are built. The gate goes in first so every subsequent
         // change can flip a single branch without touching Interact's layout.
         val cellVizCap = remember { probeCellVizCapability() }
-        // Effective gate = capability AND user hasn't opted out.
-        val useCellViz = cellVizCap.isCapable && !forceClassicViz
+        // Effective gate = capability AND user hasn't opted out. The page that tunes the cell says by the same rule when
+        // it is not drawn (CSD-026).
+        val useCellViz = CellDrawn.of(cellVizCap.isCapable, effectiveLiveBackground, forceClassicViz) == CellDrawn.YES
         LaunchedEffect(cellVizCap, forceClassicViz) {
             PlatformLogger.i(
                 "InteractScreen",
@@ -438,6 +458,8 @@ fun InteractScreen(
                 trustStatus = trustStatus,
                 onShutdown = { viewModel.shutdown(emergency = false) },
                 runtimeHold = runtimeHold,
+                // Under the accord's halt nobody here can resume the agent (CSD-010 §2.3.2). Pausing it stays possible.
+                halted = accordHalt?.halted == true,
                 onPause = viewModel::pauseAgent,
                 onResume = viewModel::resumeAgent,
                 onTrustShieldClick = onOpenTrustPage,
@@ -448,37 +470,10 @@ fun InteractScreen(
                 onSessionsClick = onOpenSessions,
                 theme = theme,
                 // The bar holds the brake, so it says which state the runtime is in (CSD-010).
-                modifier = Modifier.testable("state_interact_runtime", runtimeState(runtimeHold, isConnected))
+                modifier = Modifier.testable("state_interact_runtime", runtimeState(runtimeRead, runtimeHold))
             )
 
-            // What the pause is, said with it (CSD-010): the agent holds its
-            // work, messages wait, and a restart of the agent resumes it. The
-            // screen never says it stays paused until the person resumes it,
-            // because today it does not.
-            val runtimeNote = when {
-                runtimeRefusal?.unconfirmed == true -> localizedString("mobile.interact_runtime_unconfirmed")
-                runtimeRefusal != null -> localizedString(
-                    if (runtimeRefusal!!.ofPause) "mobile.interact_pause_refused" else "mobile.interact_resume_refused",
-                    "reason", runtimeRefusal!!.reason,
-                )
-                runtimeHold == ai.ciris.mobile.shared.viewmodels.RuntimeHold.PAUSED -> localizedString("mobile.interact_paused_note")
-                runtimeHold == ai.ciris.mobile.shared.viewmodels.RuntimeHold.UNREADABLE -> localizedString("mobile.interact_runtime_unreadable")
-                else -> null
-            }
-            runtimeNote?.let { note ->
-                Text(
-                    note,
-                    fontSize = 12.sp,
-                    color = theme.textSecondary,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).then(
-                        if (runtimeRefusal != null) Modifier.testable("txt_interact_runtime_refusal", note)
-                        else Modifier.testable(
-                            if (runtimeHold == ai.ciris.mobile.shared.viewmodels.RuntimeHold.PAUSED) "state_interact_runtime__populated" else "state_interact_runtime__refused",
-                            note,
-                        )
-                    ),
-                )
-            }
+            RuntimeNotes(runtimeHold, runtimeRead, accordHalt, pausedAtStep, runtimeRefusal, color = theme.textSecondary)
 
             // THE DOOR, NOT JUST THE SIGN. sessionExpired is TokenManager's own
             // conclusion that only a person can renew the SESSION; the send
@@ -624,7 +619,7 @@ fun InteractScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .testable("state_interact_history", historyState(messages, isLoading))
+                .testable("state_interact_history", historyState(messages, isLoading, historyFailure))
                 // clipToBounds so the cell viz's graphicsLayer pan/zoom
                 // can't paint outside this Box — otherwise a FG drag
                 // translates the Canvas up into the status bar area.
@@ -680,25 +675,20 @@ fun InteractScreen(
             // In BG: chat/empty-state renders OVER the ambient viz.
             // In FG: chat is suppressed so the viz is the whole middle area.
             if (visualizationMode != VisualizationMode.FOREGROUND) {
-                if (messages.isEmpty() && !isLoading) {
-                    EmptyStateView(
-                        modifier = Modifier.testable("state_interact_history__empty"),
-                        transparentBackground = liveBackgroundEnabled,
-                        isDarkMode = isDarkMode,
-                    )
-                } else {
-                    ChatMessageList(
-                        messages = visibleMessages,
-                        transparentBackground = liveBackgroundEnabled,
-                        // Only expose the moderation affordance when a VM is wired.
-                        onModerate = if (moderationViewModel != null) {
-                            { id ->
-                                moderationViewModel.reset()
-                                moderationTargetId = id
-                            }
-                        } else null,
-                    )
-                }
+                HistoryArea(
+                    messages = visibleMessages,
+                    isLoading = isLoading,
+                    failure = historyFailure,
+                    transparentBackground = liveBackgroundEnabled,
+                    isDarkMode = isDarkMode,
+                    // Only expose the moderation affordance when a VM is wired.
+                    onModerate = if (moderationViewModel != null) {
+                        { id ->
+                            moderationViewModel.reset()
+                            moderationTargetId = id
+                        }
+                    } else null,
+                )
             }
 
             // FG selection detail panel — side overlay. Anchors on the
@@ -800,7 +790,11 @@ fun InteractScreen(
 
         // Emoji legend dialog
         if (showLegend) {
-            EmojiLegendDialog(onDismiss = { viewModel.toggleLegend() }, modifier = Modifier.testable("card_interact_legend"))
+            EmojiLegendDialog(
+                onDismiss = { viewModel.toggleLegend() },
+                modifier = Modifier.testable("card_interact_legend"),
+                spins = effectiveLiveBackground && apiClient != null,
+            )
         }
 
         // Bubble overlay - floats up from bottom-left over the entire screen.
@@ -856,21 +850,127 @@ fun InteractScreen(
     } // End of Box
 }
 
-/** Which state the history's first read is in (CSD-010). A read that failed leaves nothing to tell it by, so it says `empty`, as the screen does. */
-private fun historyState(messages: List<ChatMessage>, isLoading: Boolean): String = when {
+/** Which state the history's first read is in (CSD-010). Until one has answered, a read that failed is `error`, whatever was sent meanwhile. */
+private fun historyState(messages: List<ChatMessage>, isLoading: Boolean, failure: ReadFailure?): String = when {
     isLoading -> "loading"
+    failure != null -> "error"
     messages.isEmpty() -> "empty"
     else -> "populated"
 }
 
 /**
- * Which state the runtime read is in (CSD-010). It is asked once the agent is connected and after each press, and one
- * that failed leaves [hold] as it was: until a first answer it says `loading`, and after one the last answer stands.
+ * Which state the runtime read is in (CSD-010). It is asked once the agent is connected and after each press. [hold], and
+ * with it the button, is the last answer and outlives a read that is out or failed; the word is that read's own.
  */
-private fun runtimeState(hold: ai.ciris.mobile.shared.viewmodels.RuntimeHold?, isConnected: Boolean): String = when (hold) {
-    null -> if (isConnected) "loading" else "idle"
-    ai.ciris.mobile.shared.viewmodels.RuntimeHold.UNREADABLE -> "refused"
-    else -> "populated"
+private fun runtimeState(read: RuntimeRead, hold: RuntimeHold?): String = when (read) {
+    RuntimeRead.Idle -> "idle"
+    RuntimeRead.Reading -> "loading"
+    is RuntimeRead.Failed -> "error"
+    RuntimeRead.Answered -> if (hold == RuntimeHold.UNREADABLE) "refused" else "populated"
+}
+
+/**
+ * What holds the agent, said under the status bar (CSD-010 §2.3.2): the accord's halt; the owner's pause and the step it
+ * holds the agent at, or that this can't be seen. Why a pause or resume came to nothing is a row of its own.
+ */
+@Composable
+internal fun RuntimeNotes(
+    hold: RuntimeHold?,
+    read: RuntimeRead,
+    halt: AccordHaltSeen?,
+    pausedAtStep: String?,
+    refusal: RuntimeRefusal?,
+    color: Color,
+) {
+    val standing = halt?.takeIf { it.halted }
+    standing?.let { RuntimeNote(if (it.inEffect) "txt_interact_halt" else "txt_interact_halt_unread", haltText(it), color) }
+    when {
+        hold == RuntimeHold.PAUSED -> {
+            val step = pausedAtStep?.let { "mobile.step_$it" }?.let { key -> localizedString(key).takeIf { it != key } }
+            RuntimeNote(
+                "state_interact_runtime__populated",
+                listOfNotNull(
+                    // Under a halt no message waits here: it is refused. What the pause then means is what follows the halt.
+                    localizedString(if (standing != null) "mobile.interact_paused_under_halt" else "mobile.interact_paused"),
+                    step?.let { localizedString("mobile.interact_paused_at_step", "step", it) },
+                ).joinToString("\n"),
+                color,
+            )
+        }
+        hold == RuntimeHold.UNREADABLE -> RuntimeNote("state_interact_runtime__refused", localizedString("mobile.interact_runtime_unreadable"), color)
+        // Nothing was ever read. After an answer the last one stands and says enough.
+        hold == null && read is RuntimeRead.Failed -> RuntimeNote(
+            "state_interact_runtime__error",
+            localizedString((read.why as? ReadFailure.Refused)?.textKey ?: "mobile.interact_runtime_unread"),
+            color,
+        )
+    }
+    refusal?.let {
+        val said = if (it.unconfirmed) localizedString("mobile.interact_runtime_unconfirmed") else localizedString(
+            if (it.ofPause) "mobile.interact_pause_refused" else "mobile.interact_resume_refused", "reason", it.reason,
+        )
+        RuntimeNote("txt_interact_runtime_refusal", said, color)
+    }
+}
+
+/** A halt the device reports, by its invocation and its end where it names them; or that the agent couldn't look it up, which is no halt that somebody called. */
+@Composable
+private fun haltText(halt: AccordHaltSeen): String =
+    if (!halt.inEffect) localizedString("mobile.interact_halt_unread")
+    else listOfNotNull(
+        localizedString("mobile.interact_halt_held"),
+        halt.invocationId?.let { localizedString("mobile.accord_halt_invocation", "id", it) },
+        halt.lapsesAt?.let { localizedString("mobile.constitutional_halt_lone_lapses", "time", messageTime(it)) },
+    ).joinToString("\n")
+
+@Composable
+private fun RuntimeNote(tag: String, text: String, color: Color) = Text(
+    text,
+    fontSize = 12.sp,
+    color = color,
+    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).testable(tag, text),
+)
+
+/**
+ * The conversation, or why there is none to draw. A history that couldn't be read is never the first-run panel: "nothing
+ * was said yet" and "this couldn't be read" are two different things (CSD-010, CSD/5 L3). What this device has sent
+ * meanwhile is drawn under it.
+ */
+@Composable
+private fun HistoryArea(
+    messages: List<ChatMessage>,
+    isLoading: Boolean,
+    failure: ReadFailure?,
+    transparentBackground: Boolean,
+    isDarkMode: Boolean,
+    onModerate: ((String) -> Unit)?,
+) = when {
+    !isLoading && failure != null -> Column(Modifier.fillMaxSize()) {
+        HistoryUnread(failure, inline = messages.isNotEmpty())
+        if (messages.isNotEmpty()) {
+            ChatMessageList(messages, Modifier.weight(1f), transparentBackground = transparentBackground, onModerate = onModerate)
+        }
+    }
+    !isLoading && messages.isEmpty() -> EmptyStateView(
+        modifier = Modifier.testable("state_interact_history__empty"),
+        transparentBackground = transparentBackground,
+        isDarkMode = isDarkMode,
+    )
+    else -> ChatMessageList(messages, transparentBackground = transparentBackground, onModerate = onModerate)
+}
+
+/** The page has no Refresh, it asks again by itself: so it says that, in place of the shared block's "try refreshing". */
+@Composable
+private fun HistoryUnread(failure: ReadFailure, inline: Boolean) {
+    val because = (failure as? ReadFailure.Refused)?.textKey ?: (failure as? ReadFailure.Failed)?.because
+    val said = localizedString(because ?: "mobile.interact_history_unread")
+    StateBlock(
+        state = if (failure is ReadFailure.Refused) ListState.Empty(said, glyph = GlyphName.LOCK) else ListState.Error(title = said),
+        tag = "state_interact_history__error",
+        // A ground of its own: behind it may be the live picture, and the block's inks are the app theme's.
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).background(CirisTheme.tokens.raised, CirisShape.card),
+        inline = inline,
+    )
 }
 
 /**
@@ -889,7 +989,8 @@ private fun EnhancedStatusBar(
     creditStatus: CreditStatus,
     trustStatus: TrustStatus,
     onShutdown: () -> Unit,
-    runtimeHold: ai.ciris.mobile.shared.viewmodels.RuntimeHold?,
+    runtimeHold: RuntimeHold?,
+    halted: Boolean,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onTrustShieldClick: () -> Unit,
@@ -968,11 +1069,13 @@ private fun EnhancedStatusBar(
             }
             // The stop is a PAUSE (CSD-010): one step, no confirm, and its way
             // back is this same button while paused. A sign-in that may not read
-            // the runtime is offered neither press. The tag keeps its old name
-            // for the pause so existing flows still find the brake.
+            // the runtime is offered neither press. Under the accord's halt a
+            // resume does nothing, so none is offered; a pause still holds when
+            // the halt ends, so the brake stays. The tag keeps its old name for
+            // the pause so existing flows still find the brake.
             when (runtimeHold) {
-                ai.ciris.mobile.shared.viewmodels.RuntimeHold.UNREADABLE -> Unit
-                ai.ciris.mobile.shared.viewmodels.RuntimeHold.PAUSED -> Button(
+                RuntimeHold.UNREADABLE -> Unit
+                RuntimeHold.PAUSED -> if (!halted) Button(
                     onClick = onResume,
                     modifier = Modifier
                         .height(26.dp)
@@ -1371,12 +1474,12 @@ private fun CreditsIndicator(
             // Priority: paid credits > free uses > daily free uses > 0 with renewal time
             val creditsText = when {
                 credits.creditsRemaining > 0 -> "${credits.creditsRemaining}"
-                credits.freeUsesRemaining > 0 -> "Free: ${credits.freeUsesRemaining}"
-                credits.dailyFreeUsesRemaining > 0 -> "Daily: ${credits.dailyFreeUsesRemaining}"
+                credits.freeUsesRemaining > 0 -> localizedString("mobile.interact_credits_free", mapOf("count" to credits.freeUsesRemaining.toString()))
+                credits.dailyFreeUsesRemaining > 0 -> localizedString("mobile.interact_credits_today", mapOf("count" to credits.dailyFreeUsesRemaining.toString()))
                 else -> {
                     // Show renewal time when out of credits
                     val hoursUntil = credits.hoursUntilRenewal()
-                    if (hoursUntil > 0) "[t]${hoursUntil}h" else "0"
+                    if (hoursUntil > 0) localizedString("mobile.interact_credits_renew", mapOf("hours" to hoursUntil.toString())) else "0"
                 }
             }
             val creditsColor = when {
@@ -1762,7 +1865,7 @@ private fun EmptyStateView(
         // Icon placeholder (from fragment_interact.xml:153-158)
         Icon(
             imageVector = CIRISIcons.welcome,
-            contentDescription = "CIRIS Agent",
+            contentDescription = null, // the welcome under it says it
             modifier = Modifier.size(64.dp).padding(bottom = 24.dp),
             tint = titleColor
         )
@@ -1986,7 +2089,7 @@ private fun UserChatBubble(
                     )
                 }
                 Text(
-                    text = formatTimestamp(message.timestamp),
+                    text = messageTime(message.timestamp.toString()),
                     fontSize = 10.sp,
                     color = stampColor
                 )
@@ -2082,7 +2185,7 @@ private fun AgentChatBubble(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = formatTimestamp(message.timestamp),
+                    text = messageTime(message.timestamp.toString()),
                     fontSize = 10.sp,
                     color = Color(0xFF9CA3AF)
                 )
@@ -2310,7 +2413,7 @@ private fun ActionBubble(
 
                         // Timestamp
                         Text(
-                            text = formatTimestamp(message.timestamp),
+                            text = messageTime(message.timestamp.toString()),
                             fontSize = 9.sp,
                             color = Color(0xFF9CA3AF),
                             modifier = Modifier.align(Alignment.End)
@@ -2500,18 +2603,6 @@ private fun ActionExpandedDetails(
  * From fragment_interact.xml:243-291
  */
 /**
- * Format timestamp to "h:mm a" format in local timezone
- */
-private fun formatTimestamp(timestamp: Instant): String {
-    val localDateTime = timestamp.toLocalDateTime(TimeZone.currentSystemDefault())
-    val hours = localDateTime.hour
-    val minutes = localDateTime.minute
-    val amPm = if (hours < 12) "AM" else "PM"
-    val displayHours = if (hours == 0) 12 else if (hours > 12) hours - 12 else hours
-    return "$displayHours:${minutes.toString().padStart(2, '0')} $amPm"
-}
-
-/**
  * Chat input bar with agent state icon, attachment button, and file preview strip
  */
 @Composable
@@ -2558,6 +2649,11 @@ internal fun ChatInputBarWithBubbles(
                 )
             }
 
+            // Why a press does nothing while the composer itself is on (CSD/5 L5). Over the row, so that the field does
+            // not move under the finger when the first letter takes the line away.
+            if (enabled && !canAttachMore) ComposerReason("btn_attach", localizedString("mobile.interact_attach_full"), theme)
+            if (enabled && !hasContent) ComposerReason("btn_send", localizedString("mobile.interact_send_needs_content"), theme)
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2583,7 +2679,7 @@ internal fun ChatInputBarWithBubbles(
                     Icon(
                         imageVector = CIRISIcons.add,
                         contentDescription = localizedString("mobile.interact_attach_file"),
-                        tint = if (enabled) theme.textSecondary else theme.inputButtonDisabled,
+                        tint = if (enabled && canAttachMore) theme.textSecondary else theme.inputButtonDisabled,
                         // Read-only automation tag: where the paperclip's limits came
                         // from (AttachmentPolicySource.probe). The with-AI files flow
                         // skips only on the bare-404 words (CIRISClient#217).
@@ -2652,6 +2748,15 @@ internal fun ChatInputBarWithBubbles(
         }
     }
 }
+
+/** Why the control under [tagPrefix] is off, on a line of its own that may wrap. Tag `<tagPrefix>__reason`. */
+@Composable
+private fun ComposerReason(tagPrefix: String, reason: String, theme: InteractTheme) = Text(
+    reason,
+    fontSize = 12.sp,
+    color = theme.textSecondary,
+    modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp).testable("${tagPrefix}__reason", reason),
+)
 
 /**
  * Horizontal strip showing attached file previews with remove buttons
@@ -2787,12 +2892,15 @@ private fun MessageAttachmentRow(
             tint = tintColor,
             modifier = Modifier.size(12.dp)
         )
-        val typeLabel = when {
-            hasImages && hasDocs -> "$attachmentCount file${if (attachmentCount > 1) "s" else ""}"
-            hasImages -> "$attachmentCount image${if (attachmentCount > 1) "s" else ""}"
-            hasDocs -> "$attachmentCount document${if (attachmentCount > 1) "s" else ""}"
-            else -> "$attachmentCount file${if (attachmentCount > 1) "s" else ""}"
-        }
+        val one = attachmentCount == 1
+        val typeLabel = localizedString(
+            when {
+                hasImages && !hasDocs -> if (one) "mobile.interact_image_count" else "mobile.interact_images_count"
+                hasDocs && !hasImages -> if (one) "mobile.interact_document_count" else "mobile.interact_documents_count"
+                else -> if (one) "mobile.interact_file_count" else "mobile.interact_files_count"
+            },
+            mapOf("count" to attachmentCount.toString()),
+        )
         Text(
             text = typeLabel,
             fontSize = 10.sp,
@@ -2875,6 +2983,9 @@ private fun localizedCognitiveState(state: String): String {
         "DREAM" -> localizedString("mobile.interact_state_dream")
         "WAKEUP" -> localizedString("mobile.interact_state_wakeup")
         "SHUTDOWN" -> localizedString("mobile.interact_state_shutdown")
+        // The app's own two: before the AI assistant has said its state, and while it doesn't answer.
+        "INITIALIZING..." -> localizedString("mobile.status_initializing")
+        "DISCONNECTED" -> localizedString("mobile.interact_disconnected")
         else -> state  // Fallback to original if unknown
     }
 }
@@ -3063,7 +3174,7 @@ private fun CaughtBubblesPanel(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Caught (${bubbles.size})",
+                    text = localizedString("mobile.interact_kept", mapOf("count" to bubbles.size.toString())),
                     fontSize = 11.sp,
                     color = theme.textSecondary
                 )
@@ -3071,7 +3182,7 @@ private fun CaughtBubblesPanel(
                     onClick = onClearAll,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                 ) {
-                    Text(text = "Clear", fontSize = 10.sp, color = theme.textMuted)
+                    Text(text = localizedString("mobile.interact_clear"), fontSize = 10.sp, color = theme.textMuted)
                 }
             }
             bubbles.takeLast(6).reversed().forEach { b ->
@@ -3122,7 +3233,7 @@ private fun BubbleNet(
     Surface(
         onClick = onToggle,
         color = theme.timelineBackground,
-        modifier = modifier.fillMaxWidth().testableClickable("btn_toggle_timeline") { onToggle() }
+        modifier = modifier.fillMaxWidth().testableWithHandler("btn_toggle_timeline") { onToggle() }
     ) {
         Column {
             // Collapsed view - horizontal row of recent emojis
@@ -3225,10 +3336,11 @@ private fun TimelineRow(
     ) {
         // Timestamp - use theme color for readability
         Text(
-            text = formatTimelineTimestamp(event.timestamp),
+            text = momentTime(Instant.fromEpochMilliseconds(event.timestamp)),
             fontSize = 10.sp,
             color = theme.timelineText,
-            modifier = Modifier.width(60.dp)
+            // As wide as the time where larger text needs it: a number does not break in two.
+            modifier = Modifier.widthIn(min = 60.dp)
         )
 
         // Emoji
@@ -3239,7 +3351,7 @@ private fun TimelineRow(
 
         // Action name - use theme color for readability
         Text(
-            text = event.eventType,
+            text = stepName(event),
             fontSize = 11.sp,
             color = theme.timelineText
         )
@@ -3247,16 +3359,22 @@ private fun TimelineRow(
 }
 
 /**
- * Format timestamp for timeline (h:mm:ss)
+ * A step by the name the legend gives it, an action by the action's own. A step the legend doesn't know keeps the
+ * device's word: none is made up for it.
  */
-private fun formatTimelineTimestamp(epochMillis: Long): String {
-    val instant = Instant.fromEpochMilliseconds(epochMillis)
-    val localDateTime = instant.toLocalDateTime(TimeZone.currentSystemDefault())
-    val hours = localDateTime.hour
-    val minutes = localDateTime.minute
-    val seconds = localDateTime.second
-    val displayHours = if (hours == 0) 12 else if (hours > 12) hours - 12 else hours
-    return "$displayHours:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
+@Composable
+private fun stepName(event: TimelineEvent): String = when (event.eventType) {
+    "thought_start" -> localizedString("mobile.interact_legend_thought_start")
+    "snapshot_and_context" -> localizedString("mobile.interact_legend_snapshot")
+    "dma_results" -> localizedString("mobile.interact_legend_dma")
+    "idma_result" -> localizedString("mobile.interact_legend_idma")
+    "aspdma_result" -> localizedString("mobile.interact_legend_action_selection")
+    "tsaspdma_result" -> localizedString("mobile.interact_legend_tsaspdma")
+    "verb_second_pass_result" -> localizedString("mobile.interact_step_second_pass")
+    "conscience_result" -> localizedString("mobile.interact_legend_conscience")
+    "llm_call" -> localizedString("mobile.interact_step_llm_call")
+    "action_result" -> getActionTitle(ActionType.fromSymbol(event.emoji)?.let { ActionDetails(it) })
+    else -> event.eventType.split("_").joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
 }
 
 /**
@@ -3265,7 +3383,9 @@ private fun formatTimelineTimestamp(epochMillis: Long): String {
 @Composable
 private fun EmojiLegendDialog(
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** There is a picture behind the chat, so a swipe turns it. */
+    spins: Boolean = false,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -3358,18 +3478,18 @@ private fun EmojiLegendDialog(
                 LegendRow(CIRISIcons.processing, localizedString("mobile.interact_legend_processing_icon"))
                 LegendRow(CIRISIcons.disconnected, localizedString("mobile.interact_legend_disconnected"))
 
-                Spacer(modifier = Modifier.height(8.dp))
-
                 // Gestures — kept in the legend so the interact surface itself
                 // stays clean of nagging hint overlays.
-                Text(
-                    text = "Gestures",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                LegendRow(CIRISIcons.processing, "Swipe the background to spin the visualization")
-                LegendRow(CIRISIcons.play, "Tap the VIZ toggle to expand the scene to full screen")
+                if (spins) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = localizedString("mobile.interact_legend_gestures"),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    LegendRow(CIRISIcons.processing, localizedString("mobile.interact_legend_swipe"))
+                }
             }
         },
         confirmButton = {
@@ -3460,7 +3580,7 @@ private fun VisualizationLegendButton(
                         // Same block as the login and startup screens, so a bundle from here
                         // is comparable with a bundle from there.
                         Text(
-                            text = "Diagnostics",
+                            text = localizedString("network.diagnostics.title"),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = theme.textPrimary
@@ -3689,7 +3809,7 @@ private fun AdapterPortBody(
             value = if (detail.isRunning) "running" else "stopped",
             theme = theme,
         )
-        DetailRow(label = "messages", value = "${detail.messagesProcessed}", theme = theme)
+        detail.messagesProcessed?.let { DetailRow(label = "messages", value = "$it", theme = theme) }
         if (detail.errorsCount > 0) {
             DetailRow(
                 label = "errors",
@@ -3754,14 +3874,20 @@ private fun BusArcBody(
                 }
             }
         } else {
-            DetailRow(label = "messages sent", value = "${detail.messagesSent}", theme = theme)
-            DetailRow(
-                label = "avg latency",
-                value = "${detail.averageLatencyMs.toInt()} ms",
-                theme = theme,
-            )
-            DetailRow(label = "queue", value = "${detail.queueDepth}", theme = theme)
-            if (detail.errorsLastHour > 0) {
+            // Only what the device sent: it says so where it sent no number at all.
+            if (listOf(detail.messagesSent, detail.averageLatencyMs, detail.queueDepth, detail.errorsLastHour).all { it == null }) {
+                Text(localizedString("mobile.trust_not_reported"), fontSize = 12.sp, color = theme.textSecondary)
+            }
+            detail.messagesSent?.let { DetailRow(label = "messages sent", value = "$it", theme = theme) }
+            detail.averageLatencyMs?.let {
+                DetailRow(
+                    label = "avg latency",
+                    value = "${it.toInt()} ms",
+                    theme = theme,
+                )
+            }
+            detail.queueDepth?.let { DetailRow(label = "queue", value = "$it", theme = theme) }
+            if ((detail.errorsLastHour ?: 0) > 0) {
                 DetailRow(
                     label = "errors/h",
                     value = "${detail.errorsLastHour}",

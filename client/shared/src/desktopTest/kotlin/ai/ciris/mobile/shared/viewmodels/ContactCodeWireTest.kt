@@ -183,8 +183,7 @@ class ContactCodeWireTest {
                 val vm = vmOver(CIRISApiClient(node.url), node.url)
                 vm.openContactCode()
                 awaitThat("a verdict") { vm.contactCode.value !is ContactCodeState.Loading }
-                val failed = vm.contactCode.value
-                assertTrue(failed is ContactCodeState.Failed && failed.reasonId == null, "a bare 404 is a failed read with no id, got $failed")
+                assertEquals(ContactCodeState.Failed, vm.contactCode.value, "a bare 404 is a failed read with no id")
             }
         } finally {
             node.server.stop(0)
