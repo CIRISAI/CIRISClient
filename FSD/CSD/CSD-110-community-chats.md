@@ -832,10 +832,9 @@ Measured on a real 0.6 node (2026-12-02):
   tags is built from a constant (the table in §2.1), which the CSD/5 scan cannot
   see. The 0.6 row shape is read from source (the bullets below).
 * **A call in a public room is refused** `409 call_room_has_no_key`, en "Calls in
-  public rooms wait on moderation." The room this list opens still offers Call,
-  because the room's privacy is not plumbed to `ChatScreen`. That gap is CSD-134's
-  (`public-room-call-shown`) and is not repeated here. The refusal's sentence is
-  in the bundle now, so the call screen says it in words.
+  public rooms wait on moderation." The room this list opens offers no Call when the
+  room's own row says it is public (`private: false`; CSD-134 §3). Where that row could
+  not be read Call is there, and the call screen says the refusal in words.
 * **A pair room is one room per pair** (CIRISServer `d05e8183`). If both people
   open before either holds the other's invitation, the 0.6 node keeps the lower
   room id on both sides and leaves the other out of `GET /v1/communities`

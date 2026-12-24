@@ -29,12 +29,8 @@ a transport of the test's own, as `CallViewModelTest` has one.
 
 ## Then
 
-1. Close the gaps in the card that the code has closed (`csd:code_gaps`), add `CallStage.kt` to `csd:view` `kotlin:`, take
-   `opt_call_save_mine` out of `was:`, and give `tile`, `layout` and the panels the tags the code draws. Regenerate: the
-   TLA+ module, the cases, the roster, the status page.
-2. The card says "Camera on" for the control; it is "Start video" now.
-3. Tests still to write: `StageDirector`, `CallVideo.setDrawn`, `OverPictureContrastTest` (named in `OverPicture.kt`), and
+1. Tests still to write: `StageDirector`, `CallVideo.setDrawn`, `OverPictureContrastTest` (named in `OverPicture.kt`), and
    the size of `CIRISApp`'s methods on Android (`packaging/check_method_size.py`).
-4. The pretend call has no way in yet: `PretendCallScreen` is not called by the app (`CIRIS_TEST_PRETEND_CALL`).
-5. How many pictures one device can show at once is not measured.
-6. Film `marketing_call` and `marketing_photos` again. The overlay `video_call.yaml` names gaps that will have closed.
+2. The pretend call has no way in yet: `PretendCallScreen` is not called by the app (`CIRIS_TEST_PRETEND_CALL`).
+3. How many pictures one device can show at once is not measured.
+4. Film `marketing_call` and `marketing_photos` again.

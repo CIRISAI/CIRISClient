@@ -15496,7 +15496,6 @@
    "outcome": "ok",
    "confirm_before": false,
    "view_tags": [
-    "btn_call_rejoin",
     "btn_call_to_chat",
     "txt_call_no_answer"
    ]
@@ -15509,7 +15508,8 @@
    "outcome": "failed",
    "confirm_before": false,
    "view_tags": [
-    "btn_call_to_chat"
+    "btn_call_to_chat",
+    "txt_call_not_started"
    ]
   },
   {
@@ -15563,7 +15563,7 @@
    "outcome": "left",
    "confirm_before": false,
    "view_tags": [
-    "btn_call_rejoin"
+    "txt_call_no_answer"
    ]
   },
   {

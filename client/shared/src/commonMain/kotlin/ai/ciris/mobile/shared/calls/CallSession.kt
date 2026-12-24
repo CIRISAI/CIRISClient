@@ -36,6 +36,8 @@ class CallSession(
     private val room: String,
     private val transport: CallTransport,
     private val scope: CoroutineScope,
+    /** Read the call again after a leave the node refused or did not answer; the caller decides what that is. */
+    private val rereadAfterLeave: suspend () -> Unit = {},
 ) {
     private val _state = MutableStateFlow<CallState>(CallState.Idle)
     val state: StateFlow<CallState> = _state.asStateFlow()
@@ -101,7 +103,7 @@ class CallSession(
         joinedRelay = relay
         val mine = ++attempt
         val leave = leaving
-        scope.launch {
+        joiner = scope.launch {
             // In order (CIRISClient#633): a Rejoin pressed inside a call leaves and joins, and the
             // join used to go out 1 to 3 ms after the leave, before the node had answered it. The
             // two raced to the node, and a leave that landed second took this device out of the
@@ -114,12 +116,22 @@ class CallSession(
             val say = relay()
             // Left while it was read: nothing was asked of the node, and nothing is. Nor by a join
             // a later one replaced (a second press of Rejoin): one join goes out, the newest.
-            if (_state.value !is CallState.Joining || attempt != mine) return@launch
+            fun wanted() = _state.value is CallState.Joining && attempt == mine
+            if (!wanted()) return@launch
+            asked = mine
             val answer = try {
                 transport.join(room, video, say, alert)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: CallRefusal) {
                 PlatformLogger.w(TAG, "[join] refused reason_id=${e.reasonId}")
-                _state.value = CallState.Refused(e.reasonId, e.maxPeople)
+                if (wanted()) _state.value = CallState.Refused(e.reasonId, e.maxPeople)
+                return@launch
+            } catch (e: Exception) {
+                // No answer that can be read. It was not caught: the page said "Joining…" for good. The node may
+                // have joined all the same, so it is told that this device is not in the call.
+                PlatformLogger.w(TAG, "[join] not answered: ${e::class.simpleName}")
+                notConnected(mine, ::wanted)
                 return@launch
             }
             PlatformLogger.i(
@@ -127,20 +139,24 @@ class CallSession(
                 "[join] answered call_id=${answer.callId} attendees=${answer.attendees.size} " +
                     "video_allowed=${answer.videoAllowed} budget=${answer.frameBudgetBytes}",
             )
+            // Left while the node was being asked: it joined, so it is told. The person is not put back into a call
+            // they left, and nobody is rung by a call nobody is in.
+            if (!wanted()) return@launch undo(mine)
             val s = try {
                 transport.openFrames(room)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // This was silent, so a node that logged `left why="left"` right after every join
                 // (2026-11-21) left nothing in the app's log to say the socket was why.
                 PlatformLogger.w(TAG, "[join] frames socket did not open, leaving: ${e::class.simpleName}: ${redactTicket(e.message)}")
-                runCatching { transport.leave(room) }
-                _state.value = CallState.Refused(PLUMBING)
+                notConnected(mine, ::wanted)
                 return@launch
             }
-            // A newer join took over while this one was on its way: the call is that one's.
-            if (attempt != mine) {
+            // Left, or a newer join took over, while this one was on its way: the call is that one's.
+            if (!wanted()) {
                 s.close()
-                return@launch
+                return@launch undo(mine)
             }
             PlatformLogger.i(TAG, "[join] frames socket open")
             socket = s
@@ -156,9 +172,40 @@ class CallSession(
         }
     }
 
+    /** The join of attempt [mine] came to nothing: the page says the call couldn't start, and the node is told. */
+    private suspend fun notConnected(mine: Int, wanted: () -> Boolean) {
+        if (wanted()) {
+            leaving = kotlinx.coroutines.currentCoroutineContext()[Job]
+            _state.value = CallState.NotConnected
+        }
+        undo(mine)
+    }
+
+    /** Tell the node that this device is not in the call that attempt [mine] asked for, unless a newer join has gone out since. */
+    private suspend fun undo(mine: Int) {
+        if (asked != mine) return
+        try { transport.leave(room) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            PlatformLogger.w(TAG, "[join] the leave after it was not confirmed: ${e::class.simpleName}")
+            // Said where the person left. A call that couldn't start says that, and nothing of a leave.
+            if (attempt == mine && _state.value is CallState.Left) unconfirmed()
+        }
+    }
+
+    /** The node did not confirm that this device left: say so, and read the call again. */
+    private suspend fun unconfirmed() {
+        _leaveUnconfirmed.value = true
+        try { rereadAfterLeave() } catch (e: CancellationException) { throw e } catch (e: Exception) { /* the line stands */ }
+    }
+
     /** Counts joins, so one that a later join replaced can tell and stop. */
     @kotlin.concurrent.Volatile
     private var attempt = 0
+    /** The newest join the node was asked for: a leave for an older one would take this device out of the newer. */
+    @kotlin.concurrent.Volatile
+    private var asked = 0
+    /** The join on its way, until it has said its last word to the node. */
+    @kotlin.concurrent.Volatile
+    private var joiner: Job? = null
     /** The leave the node was last told, until it answers: a join after it goes out once it has. */
     @kotlin.concurrent.Volatile
     private var leaving: Job? = null
@@ -167,7 +214,13 @@ class CallSession(
     /** This device left (its socket is closed) but the node did not answer the leave: say so, never that the node recorded it. */
     val leaveUnconfirmed: StateFlow<Boolean> = _leaveUnconfirmed.asStateFlow()
 
+    /** The node has heard, or refused, the last leave, or could not be reached for it. The transport's own time limit ends the wait. */
+    suspend fun leaveTold() { leaving?.join() }
+
     fun leave(reason: LeaveReason = LeaveReason.LEFT) {
+        // Already out of it: said again (a page closed after the press), it is no second leave, and what the node
+        // did not confirm is not forgotten.
+        if (_state.value.let { it is CallState.Left || it is CallState.Refused || it is CallState.NotConnected }) return
         val wasIn = _state.value is CallState.InCall
         PlatformLogger.i(TAG, "[leave] reason=$reason in_call=$wasIn")
         // Leaving in the middle of a move leaves whichever call the node is in by now.
@@ -180,10 +233,11 @@ class CallSession(
         // Local first: the socket is closed above, so nothing more leaves this device. Whether the
         // NODE recorded the leave is a separate fact, and only a confirmed one is claimed.
         _leaveUnconfirmed.value = false
-        if (wasIn) leaving = scope.launch {
+        // Left on the way in: the join takes itself back once the node has answered it, and a join after it waits for that.
+        leaving = if (!wasIn) joiner else scope.launch {
             try { transport.leave(room, reason) } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 PlatformLogger.w(TAG, "[leave] the node did not confirm: ${e::class.simpleName}")
-                _leaveUnconfirmed.value = true
+                unconfirmed()
             }
         }
         _state.value = CallState.Left(reason)
@@ -928,6 +982,8 @@ class CallSession(
 sealed interface CallState {
     data object Idle : CallState
     data object Joining : CallState
+    /** The join got no answer that could be read, or its frames socket did not open. Not a refusal: the node gave no reason. */
+    data object NotConnected : CallState
 
     data class InCall(
         val callId: String,

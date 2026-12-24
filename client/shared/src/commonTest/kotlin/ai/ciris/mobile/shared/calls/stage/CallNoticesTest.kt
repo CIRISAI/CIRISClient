@@ -30,7 +30,7 @@ class CallNoticesTest {
         departed = mapOf("g" to LeaveReason.LEFT),
     )
     private val allFacts = NoticeFacts(
-        microphoneMissing = true, cameraMissing = true, audioOnly = true, talkingMuted = true, h264Needed = "h",
+        microphoneMissing = true, cameraMissing = true, audioOnly = true, talkingMuted = true, h264Needed = setOf("h"),
         shareRefused = "call.share_unavailable", shareNotKnown = true, shareStopUnconfirmed = true,
     )
 
@@ -77,6 +77,20 @@ class CallNoticesTest {
         assertEquals(StatusLine.RECONNECTING, line(call, others = 1, reconnecting = 1))
         assertEquals(StatusLine.CLOCK, line(call, others = 3, reconnecting = 1), "with more, it is on that person's tile")
     }
+
+    /** Two people talk and a third is still being rung: that is said before the time, until the ring is over. */
+    @Test
+    fun aRingThatStillGoesIsSaidBeforeTheTime() {
+        fun line(how: RungState, noAnswer: NoAnswer? = null) =
+            statusLine(call.copy(rung = mapOf("c" to how), noAnswer = noAnswer), others = 1, reconnecting = 0, slow = false)
+        assertEquals(StatusLine.RINGING, line(RungState.RINGING))
+        assertEquals(StatusLine.CLOCK, line(RungState.DECLINED), "what came of it is in People")
+        assertEquals(StatusLine.CLOCK, line(RungState.RINGING, NoAnswer.TIMEOUT))
+    }
+
+    @Test
+    fun everyoneWhosePictureCannotBeShownIsNamed() =
+        assertEquals(listOf("a", "b"), rank(call, NoticeFacts(h264Needed = setOf("b", "a"))).map { it.who })
 
     @Test
     fun theClockReadsAsAClock() {

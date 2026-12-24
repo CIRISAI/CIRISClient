@@ -20,6 +20,7 @@ import ai.ciris.mobile.shared.ui.primitives.OverPicture
 import ai.ciris.mobile.shared.ui.primitives.PlateButton
 import ai.ciris.mobile.shared.ui.primitives.PlateText
 import ai.ciris.mobile.shared.ui.primitives.RoundControl
+import ai.ciris.mobile.shared.ui.primitives.controlWordsFit
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.ui.theme.CirisThemePart
 import ai.ciris.mobile.shared.ui.theme.ColorTheme
@@ -27,6 +28,7 @@ import ai.ciris.mobile.shared.ui.theme.Ground
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement as Lay
@@ -52,6 +54,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -70,8 +73,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -79,20 +86,25 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -128,7 +140,8 @@ data class StageNotice(
     val act: StageAct? = null,
 )
 
-data class StageAct(val tag: String, val label: String, val run: () -> Unit)
+/** A notice's one act. [note] is what a press sends, where the word alone does not say it: "Video call · Ring them". */
+data class StageAct(val tag: String, val label: String, val note: String? = null, val run: () -> Unit)
 
 /** The line under the name: its words, and the tag that says which it is. */
 data class StageStatus(val tag: String, val text: String, val value: String? = null)
@@ -136,8 +149,8 @@ data class StageStatus(val tag: String, val text: String, val value: String? = n
 data class StageView(
     val title: String,
     val status: StageStatus,
-    /** "Not saved": always there. */
-    val saved: String,
+    /** "Not saved": always there while the call is. Null on the way into one. */
+    val saved: String?,
     val self: StageFace,
     val others: List<StageFace>,
     val shares: List<StageShare> = emptyList(),
@@ -184,6 +197,8 @@ fun CallStage(
 ) {
     var page by remember { mutableStateOf(0) }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // Everyone or Focus: at the start of the controls' own row where that leaves them their place, else over them.
+    val beside = 1100.dp * LocalDensity.current.fontScale
     BoxWithConstraints(modifier.fillMaxSize().background(OverPicture.stage)) {
         val high = maxHeight
         val wide = maxWidth
@@ -196,7 +211,8 @@ fun CallStage(
         val above = if (topPx == 0) TOP.dp else with(density) { topPx.toDp() }
         val below = if (bottomPx == 0) (if (short) CONTROLS_SHORT else CONTROLS).dp else with(density) { bottomPx.toDp() } + 6.dp
         // A notice leaves room for one row of pictures; what does not fit of its words is reached by scrolling.
-        val line = if (linePx == 0) TOP.dp else with(density) { linePx.toDp() }
+        val notch = with(density) { WindowInsets.safeDrawing.getTop(density).toDp() }
+        val line = notch + if (linePx == 0) TOP.dp else with(density) { linePx.toDp() }
         val notice = minOf(high * 0.4f, high - line - below - LEAST_ROW.dp).coerceAtLeast(LEAST_NOTICE.dp)
         val input = StageInput(
             others = view.others.map { it.id }, self = view.self.id, shares = view.shares.map { it.id },
@@ -209,6 +225,10 @@ fun CallStage(
         LaunchedEffect(s.drawn.map { it.id }) { drawn(s.drawn, s.tiles.count { it is StageItem.Person }) }
         val turn: (Int) -> Unit = { page = turned(s.page, s.pages, it) }
 
+        // The arrow keys go to what holds the keyboard. With pages the stage takes it, unless a panel is open and may be typed in.
+        val held = remember { FocusRequester() }
+        val takes = s.pages > 1 && view.panel == CallPanel.NONE
+        LaunchedEffect(takes) { if (takes) runCatching { held.requestFocus() } }
         val keys = Modifier.onKeyEvent { e ->
             if (e.type != KeyEventType.KeyDown || s.pages < 2) return@onKeyEvent false
             when (e.key) {
@@ -219,13 +239,16 @@ fun CallStage(
                 else -> false
             }
         }
-        Box(Modifier.fillMaxSize().then(keys).testable("card_call_tiles", view.others.size.toString())) {
+        Box(Modifier.fillMaxSize().then(keys).focusRequester(held).focusable(s.pages > 1).testable("card_call_tiles", view.others.size.toString())) {
             val fills = s.main != null && s.strip == StripSide.NONE || s.selfInCorner
             if (fills) {
                 // One picture: it is the page. The top line and the controls stand on it.
                 val main = s.main
-                if (main != null) Tile(main, view, acts, Modifier.fillMaxSize(), large = true, bare = true, nameAbove = below)
-                Shade(top = true); Shade(top = false)
+                if (main != null) Tile(main, view, acts, Modifier.fillMaxSize(), large = true, bare = true)
+                Shade(top = true, words = line); Shade(top = false, words = below)
+                // What a tile says of itself stands on the shade and clear of the bars, since here the page is the tile.
+                if (view.others.isEmpty()) PlateText(view.self.name, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = below + 7.dp))
+                if (main != null && main.id == view.pinned) Pinned(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = above + 7.dp))
                 // In a voice call there is nothing of oneself to see.
                 if (s.selfInCorner && (view.self.picture != null || view.cameraOff != null)) {
                     val upright = high > wide
@@ -253,8 +276,37 @@ fun CallStage(
             Box(Modifier.onSizeChanged { linePx = it.height }) { TopLine(view, acts, stop) }
             Notices(view, acts, notice, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
         }
-        Controls(view, acts, s, turn, short, wide, Modifier.align(Alignment.BottomCenter).onSizeChanged { bottomPx = it.height }
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)))
+        val foot = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+        val arranges = !view.compact && view.others.isNotEmpty()
+        Controls(
+            view, acts, s, turn, short, wide, arranges = arranges && wide < beside,
+            modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { bottomPx = it.height }.then(foot),
+        )
+        if (arranges && wide >= beside) Arrange(view, acts, Modifier.align(Alignment.BottomStart).then(foot).padding(start = 16.dp, bottom = if (short) 6.dp else 24.dp))
+    }
+}
+
+/**
+ * On the way into a call: the stage already, dark and with nobody on it, so the page does not change under the person.
+ * Back keeps the call, as the bar; Leave takes it back, before the node has answered too (CSD-134 §2.3).
+ */
+@Composable
+fun CallStageWaiting(title: String, back: () -> Unit, leave: () -> Unit, stop: @Composable () -> Unit = {}) {
+    val view = StageView(
+        title, StageStatus(tag = "state_call_connecting", localizedString("mobile.call_joining")), saved = null,
+        self = StageFace("self", title), others = emptyList(),
+    )
+    Box(Modifier.fillMaxSize().background(OverPicture.stage), contentAlignment = Alignment.Center) {
+        InitialsCircle(title, title, 132.dp)
+        Box(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+        ) { TopLine(view, StageActs(back = back), stop) }
+        RoundControl(
+            GlyphName.HANG_UP, localizedString("mobile.call_leave"), "btn_call_leave", leave, danger = true,
+            modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                .padding(bottom = 12.dp),
+        )
     }
 }
 
@@ -265,11 +317,17 @@ private const val CONTROLS_SHORT = 92f
 private const val LEAST_ROW = 128f
 private const val LEAST_NOTICE = 96f
 
+/** Dark behind [words], the height the words really take, and gone [SHADE_ENDS] further on. */
 @Composable
-private fun BoxScope.Shade(top: Boolean) = Box(
+private fun BoxScope.Shade(top: Boolean, words: Dp) = Box(
     Modifier.align(if (top) Alignment.TopCenter else Alignment.BottomCenter).fillMaxWidth()
-        .height(if (top) 130.dp else 190.dp).background(OverPicture.shade(top)),
+        .height(words + SHADE_ENDS.dp).background(OverPicture.shade(top, words / (words + SHADE_ENDS.dp))),
 )
+
+private const val SHADE_ENDS = 56f
+
+@Composable
+private fun Pinned(modifier: Modifier = Modifier) = PlateText(localizedString("mobile.call_pinned"), modifier.testable("txt_call_pinned"), GlyphName.PIN)
 
 /** Everyone the same size, in rows that fill the room there is. */
 @Composable
@@ -346,8 +404,6 @@ private fun Tile(
     /** The page itself: no corners, no name on it, since the top line says it. */
     bare: Boolean = false,
     framed: Boolean = false,
-    /** How far up the name stands: over the controls, where the picture is the page. */
-    nameAbove: Dp = 0.dp,
 ) {
     val share = (item as? StageItem.Share)?.let { sh -> view.shares.firstOrNull { it.id == sh.id } }
     val face = when (item) {
@@ -363,15 +419,19 @@ private fun Tile(
     if (!bare && face?.speaking == true) m = m.border(3.dp, OverPicture.speaking, TILE)
     else if (framed) m = m.border(1.5.dp, OverPicture.ink.copy(alpha = 0.35f), TILE)
     if (face != null && !mine) {
+        val member = item.id
         m = if (picked) m.testableClickable("btn_call_unpin", "on") { acts.pin(null) }
-        else m.testableClickable("btn_call_pin.${item.id}") { acts.pin(item.id) }
-        m = m.semantics { selected = picked }
+        else m.testableClickable("btn_call_pin.$member") { acts.pin(member) }
+        // Who speaks is read out for the person in the large place only: for everyone it would never be quiet.
+        val talks = if (large && face.speaking) localizedString("mobile.call_tile_audio") else null
+        m = m.semantics { selected = picked; if (talks != null) stateDescription = talks }
     }
     Box(m, contentAlignment = Alignment.Center) {
         if (share != null) {
             SharedPicture(share, large)
         } else if (face != null) {
             val picture = face.picture
+            val stream = face.stream ?: face.id
             if (picture != null) {
                 // Cropped to the tile, never stretched; what is cut is taken from the bottom first, so heads stay.
                 Image(
@@ -379,9 +439,7 @@ private fun Tile(
                     contentDescription = face.name,
                     contentScale = ContentScale.Crop,
                     alignment = BiasAlignment(0f, -0.35f),
-                    modifier = Modifier.fillMaxSize().testable(
-                        if (mine) "media_call_self" else "media_call_video_${face.stream ?: face.id}", face.id,
-                    ),
+                    modifier = Modifier.fillMaxSize().testable(if (mine) "media_call_self" else "media_call_video_$stream", face.id),
                 )
             } else {
                 BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -391,32 +449,43 @@ private fun Tile(
                     if (side >= 110.dp || face.says == null) InitialsCircle(face.id, face.name, (side * 0.42f).coerceIn(30.dp, 132.dp), if (side < 110.dp) Modifier.padding(bottom = 24.dp) else Modifier)
                 }
             }
-            if (!bare || view.others.isEmpty()) {
-                PlateText(face.name, Modifier.align(Alignment.BottomStart).padding(bottom = nameAbove).padding(7.dp))
-            }
-            if (!mine) Box(Modifier.testable("row_call_tile_" + face.id, face.value))
+            if (!bare) PlateText(face.name, Modifier.align(Alignment.BottomStart).padding(7.dp))
+            val member = face.id
+            if (!mine) Box(Modifier.testable("row_call_tile.$member", face.value))
             Column(Modifier.align(Alignment.TopStart).padding(7.dp), verticalArrangement = Lay.spacedBy(5.dp)) {
-                if (picked && !bare) PlateText(localizedString("mobile.call_pinned"), Modifier.testable("chip_call_pinned"), GlyphName.PIN)
-                face.says?.let { PlateText(it, Modifier.testable("txt_call_tile_reconnecting.${face.id}", "link_closed"), maxLines = 2) }
+                if (picked && !bare) Pinned()
+                face.says?.let { PlateText(it, Modifier.testable("txt_call_tile_reconnecting.$member", "link_closed"), maxLines = 2) }
             }
         }
     }
 }
 
-/** A shared screen: whole, never cropped, and closer by pinch or by the wheel's own zoom. */
+/** A shared screen: whole, never cropped, and closer by a pinch or, where there is no touch, by the wheel; then moved by a drag. */
 @Composable
 private fun BoxScope.SharedPicture(share: StageShare, large: Boolean) {
     val says = localizedString("mobile.call_someones_screen", "who", share.owner)
     var zoom by remember(share.id) { mutableFloatStateOf(1f) }
     var at by remember(share.id) { mutableStateOf(Offset.Zero) }
+    fun closer(by: Float, pan: Offset, size: IntSize) {
+        zoom = (zoom * by).coerceIn(1f, 5f)
+        val room = Offset(size.width * (zoom - 1) / 2, size.height * (zoom - 1) / 2)
+        at = if (zoom <= 1f) Offset.Zero else Offset((at.x + pan.x).coerceIn(-room.x, room.x), (at.y + pan.y).coerceIn(-room.y, room.y))
+    }
     val touch = if (!large) Modifier else Modifier.pointerInput(share.id) {
-        detectTransformGestures { _, pan, by, _ ->
-            zoom = (zoom * by).coerceIn(1f, 5f)
-            val room = Offset(size.width * (zoom - 1) / 2, size.height * (zoom - 1) / 2)
-            at = if (zoom <= 1f) Offset.Zero else Offset((at.x + pan.x).coerceIn(-room.x, room.x), (at.y + pan.y).coerceIn(-room.y, room.y))
+        detectTransformGestures { _, pan, by, _ -> closer(by, pan, size) }
+    }.pointerInput(share.id) {
+        awaitPointerEventScope {
+            while (true) {
+                val e = awaitPointerEvent()
+                val turned = e.changes.sumOf { it.scrollDelta.y.toDouble() }
+                if (e.type != PointerEventType.Scroll || turned == 0.0) continue
+                closer(if (turned < 0) 1.2f else 1 / 1.2f, Offset.Zero, size)
+                e.changes.forEach { it.consume() }
+            }
         }
     }
-    Box(Modifier.fillMaxSize().background(OverPicture.stage).then(touch), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().clipToBounds().background(OverPicture.stage).then(touch), contentAlignment = Alignment.Center) {
+        val stream = share.id
         share.picture?.let { picture ->
             Image(
                 bitmap = picture,
@@ -424,7 +493,7 @@ private fun BoxScope.SharedPicture(share: StageShare, large: Boolean) {
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()
                     .graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = at.x; translationY = at.y }
-                    .testable("media_call_video_${share.id}", share.owner),
+                    .testable("media_call_video_$stream", share.owner),
             )
         }
     }
@@ -441,7 +510,7 @@ private fun TopLine(view: StageView, acts: StageActs, stop: @Composable () -> Un
             val back = localizedString("common_back")
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(48.dp).clip(CircleShape).testableClickable("btn_call_back") { acts.back() }
+                modifier = Modifier.size(48.dp).clip(CircleShape).testableClickable("btn_call_back_in_call") { acts.back() }
                     .semantics { role = Role.Button; contentDescription = back },
             ) {
                 Glyph(
@@ -457,7 +526,7 @@ private fun TopLine(view: StageView, acts: StageActs, stop: @Composable () -> Un
                 val under = CirisTheme.type.body.copy(fontSize = 13.sp, lineHeight = 17.sp)
                 FlowRow(horizontalArrangement = Lay.spacedBy(6.dp)) {
                     Text(view.status.text, color = OverPicture.ink, style = under, modifier = Modifier.testable(view.status.tag, view.status.value))
-                    if (view.compact) {
+                    if (view.compact && view.saved != null) {
                         Text("·", color = OverPicture.ink, style = under)
                         Text(view.saved, color = OverPicture.ink, style = under, modifier = Modifier.testable("txt_call_save_state", "not_saved"))
                     }
@@ -465,7 +534,7 @@ private fun TopLine(view: StageView, acts: StageActs, stop: @Composable () -> Un
             }
             // The mark of a pretend call does not grow with the text: it is no part of what is judged.
             if (view.preview) CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1f)) { PlateText("PREVIEW") }
-            if (!view.compact) PlateText(view.saved, Modifier.testable("txt_call_save_state", "not_saved"))
+            if (!view.compact && view.saved != null) PlateText(view.saved, Modifier.testable("txt_call_save_state", "not_saved"))
             // On the dark ground whatever the person's theme. Its own fill is solid, so it reads on any picture.
             CirisThemePart(Ground.INSTRUMENT, ColorTheme.SCARLET) {
                 stop()
@@ -477,7 +546,7 @@ private fun TopLine(view: StageView, acts: StageActs, stop: @Composable () -> Un
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 PlateText(sh.text, Modifier.align(Alignment.CenterVertically).testable(sh.tag, sh.value), GlyphName.SHARE_SCREEN, maxLines = 3)
-                sh.act?.let { PlateButton(it.label, it.tag, it.run) }
+                sh.act?.let { PlateButton(it.label, it.tag, it.run, note = it.note) }
             }
         }
     }
@@ -491,23 +560,25 @@ private fun Notices(view: StageView, acts: StageActs, most: Dp, modifier: Modifi
     NoticePlate(
         first.text,
         modifier.heightIn(max = most).testable(first.tag, first.value),
-        act = first.act?.let { a -> { PlateButton(a.label, a.tag, a.run) } },
-        more = if (more <= 0) null else {
+        act = first.act?.let { a -> { PlateButton(a.label, a.tag, a.run, value = a.note, note = a.note) } },
+        // Not while More is open: they are listed there, and there is nothing to open.
+        more = if (more <= 0 || view.panel == CallPanel.MORE) null else {
             {
-                PlateButton(localizedString("mobile.call_more_notices", "count", more.toString()), "txt_call_more_notices", { acts.panel(CallPanel.MORE) }, value = more.toString())
+                PlateButton(localizedString("mobile.call_more_notices", "count", more.toString()), "btn_call_more_notices", { acts.panel(CallPanel.MORE) }, value = more.toString())
             }
         },
     )
 }
 
-/** The round controls, Leave last and always in the same place; over them the pages and the arrangement. */
+/** The round controls, Leave last and always in the same place; over them the pages, and the arrangement where [arranges]. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Controls(view: StageView, acts: StageActs, s: Stage, turn: (Int) -> Unit, short: Boolean, wide: Dp, modifier: Modifier) {
+private fun Controls(view: StageView, acts: StageActs, s: Stage, turn: (Int) -> Unit, short: Boolean, wide: Dp, arranges: Boolean, modifier: Modifier) {
     val round: Dp = if (short || view.compact) 48.dp else 52.dp
     Column(modifier.fillMaxWidth().padding(bottom = if (short) 6.dp else 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Lay.spacedBy(8.dp)) {
-        if (s.pages > 1) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Lay.spacedBy(6.dp)) {
+        if (s.pages > 1 || arranges) FlowRow(horizontalArrangement = Lay.spacedBy(18.dp, Alignment.CenterHorizontally)) {
+            if (arranges) Arrange(view, acts)
+            if (s.pages > 1) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Lay.spacedBy(6.dp)) {
                 PageButton("btn_call_page_back", localizedString("mobile.call_page_back"), forward = false) { turn(-1) }
                 Text(
                     localizedString("mobile.call_page", mapOf("page" to (s.page + 1).toString(), "pages" to s.pages.toString())),
@@ -521,17 +592,18 @@ private fun Controls(view: StageView, acts: StageActs, s: Stage, turn: (Int) -> 
             verticalArrangement = Lay.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp).testable("card_call_controls"),
         ) {
-            // On a phone all six stand in one row, each as wide as the next, while their words fit; larger text wraps them.
-            val each = if (view.compact && wide < 480.dp && LocalDensity.current.fontScale <= 1.3f) Modifier.width((wide - 24.dp) / 6) else Modifier
-            RoundControl(
-                if (view.muted) GlyphName.MIC_OFF else GlyphName.MIC,
-                localizedString(if (view.muted) "mobile.call_unmute" else "mobile.call_mute"), "btn_call_mute", acts.mute, active = view.muted, size = round, modifier = each,
+            val mute = localizedString(if (view.muted) "mobile.call_unmute" else "mobile.call_mute")
+            val camera = view.cameraOff?.let { localizedString(if (it) "mobile.call_video_start" else "mobile.call_video_stop") }
+            // On a phone all six stand in one row, each as wide as the next, while none of their words is broken; else the row wraps.
+            val sixth = (wide - 24.dp) / 6
+            val words = listOfNotNull(
+                mute, camera, localizedString("mobile.people_title"), localizedString("mobile.call_chat"), localizedString("nav.destination.more"), localizedString("mobile.call_leave"),
             )
-            view.cameraOff?.let { off ->
-                RoundControl(
-                    if (off) GlyphName.CAMERA_OFF else GlyphName.CAMERA,
-                    localizedString(if (off) "mobile.call_video_start" else "mobile.call_video_stop"), "btn_call_camera", acts.camera, active = off, size = round, modifier = each,
-                )
+            val each = if (view.compact && wide < 480.dp && LocalDensity.current.fontScale <= 1.3f && controlWordsFit(words, sixth)) Modifier.width(sixth) else Modifier
+            RoundControl(if (view.muted) GlyphName.MIC_OFF else GlyphName.MIC, mute, "btn_call_mute", acts.mute, active = view.muted, size = round, modifier = each)
+            if (camera != null) {
+                val off = view.cameraOff == true
+                RoundControl(if (off) GlyphName.CAMERA_OFF else GlyphName.CAMERA, camera, "btn_call_camera", acts.camera, active = off, size = round, modifier = each)
             }
             if (view.canShare && !view.compact && view.sharing == null) {
                 RoundControl(
@@ -549,6 +621,30 @@ private fun Controls(view: StageView, acts: StageActs, s: Stage, turn: (Int) -> 
             RoundControl(GlyphName.MORE, localizedString("nav.destination.more"), "btn_call_more", { open(CallPanel.MORE) }, active = view.panel == CallPanel.MORE, size = round, modifier = each)
             RoundControl(GlyphName.HANG_UP, localizedString("mobile.call_leave"), "btn_call_leave", acts.leave, danger = true, size = round, modifier = each)
         }
+        // Read out once, when the number goes from none to one, and not again for each message: the words stay as they
+        // were then. What it is now is the control's own.
+        val came = if (view.unread > 0) remember { view.unread } else 0
+        val says = if (came > 0) localizedString("mobile.call_unread", "count", came.toString()) else ""
+        Spacer(Modifier.size(1.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = says })
+    }
+}
+
+/** Everyone, or Focus: the person's own choice, which lasts for the call. Neither is on until they choose. */
+@Composable
+private fun Arrange(view: StageView, acts: StageActs, modifier: Modifier = Modifier) {
+    Row(modifier.clip(RoundedCornerShape(12.dp)).background(OverPicture.control).selectableGroup().testable("opt_call_layout", view.arrangement.name.lowercase())) {
+        @Composable
+        fun one(a: Arrangement, tag: String, says: String) {
+            val on = view.arrangement == a
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(if (on) OverPicture.ink else Color.Transparent)
+                    .testableClickable(tag) { acts.arrange(a) }.semantics { role = Role.RadioButton; selected = on }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            ) { Text(says, color = if (on) OverPicture.stage else OverPicture.ink, style = CirisTheme.type.body) }
+        }
+        one(Arrangement.EVERYONE, tag = "opt_call_layout.everyone", localizedString("mobile.call_layout_everyone"))
+        one(Arrangement.FOCUS, tag = "opt_call_layout.focus", localizedString("mobile.call_layout_focus"))
     }
 }
 

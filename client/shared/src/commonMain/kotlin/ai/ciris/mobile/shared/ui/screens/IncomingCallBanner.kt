@@ -16,7 +16,7 @@ import ai.ciris.mobile.shared.ui.primitives.InitialsCircle
 import ai.ciris.mobile.shared.ui.primitives.OverPicture
 import ai.ciris.mobile.shared.ui.primitives.RoundControl
 import ai.ciris.mobile.shared.platform.testable
-import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -191,11 +191,11 @@ fun IncomingCallBanner(
                         val dismiss = { watcher.dismissNotice(ring.room) }
                         Button(
                             onClick = join,
-                            modifier = Modifier.testableClickable("btn_call_notice_join_${ring.room}") { join() },
+                            modifier = Modifier.testableWithHandler("btn_call_notice_join_${ring.room}") { join() },
                         ) { Text(localizedString("mobile.call_notice_join")) }
                         OutlinedButton(
                             onClick = dismiss,
-                            modifier = Modifier.testableClickable("btn_call_notice_dismiss_${ring.room}") { dismiss() },
+                            modifier = Modifier.testableWithHandler("btn_call_notice_dismiss_${ring.room}") { dismiss() },
                         ) { Text(localizedString("mobile.call_notice_dismiss")) }
                     }
                 }
