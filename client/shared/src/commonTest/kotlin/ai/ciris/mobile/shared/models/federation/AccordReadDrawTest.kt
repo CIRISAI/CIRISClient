@@ -80,10 +80,30 @@ class AccordReadDrawTest {
         }
     }
 
-    /** A 0.7.7 node lists its history and this app does not read it: the note is about here, never that none is listed. */
+    /** The rows are drawn, or the reason they aren't: a device without the route is never said to hold none. */
     @Test
-    fun theHistoryNoteNeverSaysTheDeviceListsNone() {
-        assertEquals(null, AccordReadDraw.historyNoteKey(NodeEdition.EDITION_1))
-        for (e in listOf(NodeEdition.EDITION_2, NodeEdition.UNKNOWN)) assertEquals("mobile.attestation_unavailable", AccordReadDraw.historyNoteKey(e))
+    fun theHistoryNoteIsAboutTheReadAndNeverThatThereIsNone() {
+        for (r in listOf(AccordRead.ASKING, AccordRead.ANSWERED)) assertNull(AccordReadDraw.historyNoteKey(r), "$r")
+        assertEquals("mobile.attestation_unavailable", AccordReadDraw.historyNoteKey(AccordRead.NOT_ON_NODE))
+        for (r in listOf(AccordRead.FAILED, AccordRead.REFUSED)) assertEquals("mobile.accord_section_error", AccordReadDraw.historyNoteKey(r), "$r")
+    }
+
+    private fun row(kind: String, met: Boolean) =
+        AccordInvocationDto(invocationKind = kind, invocationId = "row", quorumMet = met, validSigners = listOf("h1"), quorumThreshold = if (met) 1 else 2)
+
+    /** Edition 2 answers with every row of the accord: one holder's act waits for nobody, a counted one until its count is met. */
+    @Test
+    fun onlyAVoiceShortOfItsCountWaits() {
+        for (kind in listOf("lifecycle:confirmed", "lifecycle:active", "a:kind:of:tomorrow")) {
+            assertEquals(true, AccordReadDraw.waitsForVoices(row(kind, met = false), NodeEdition.EDITION_2), kind)
+            assertEquals(false, AccordReadDraw.waitsForVoices(row(kind, met = true), NodeEdition.EDITION_2), kind)
+        }
+        for (kind in listOf("CONSTITUTIONAL", "constitutional", "drill", "notify")) for (met in listOf(true, false)) {
+            assertEquals(false, AccordReadDraw.waitsForVoices(row(kind, met), NodeEdition.EDITION_2), "$kind $met")
+        }
+        // The earlier mesh's list is what is pending there; a device whose edition isn't read is not second-guessed.
+        for (e in listOf(NodeEdition.EDITION_1, NodeEdition.UNKNOWN)) for (kind in listOf("CONSTITUTIONAL", "drill", "lifecycle:active")) {
+            assertEquals(true, AccordReadDraw.waitsForVoices(row(kind, met = true), e), "$kind $e")
+        }
     }
 }

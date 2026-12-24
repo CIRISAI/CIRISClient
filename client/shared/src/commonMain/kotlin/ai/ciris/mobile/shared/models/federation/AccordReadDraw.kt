@@ -55,11 +55,26 @@ object AccordReadDraw {
     }
 
     /**
-     * The history section's note where this app does not read the history: every node but the earlier mesh's. Never
-     * "this device does not list this": a 0.7.7 node lists it (`accord:history`), and it is this app that does not.
+     * The sentence the history section draws in place of its rows, on every device but the earlier mesh's, or null when
+     * the rows or its own "none" are drawn. A device without the route (0.6.0 to 0.7.6) is not said to hold none.
      */
-    fun historyNoteKey(edition: NodeEdition): String? =
-        if (edition == NodeEdition.EDITION_1) null else "mobile.attestation_unavailable"
+    fun historyNoteKey(read: AccordRead): String? =
+        if (read == AccordRead.NOT_ON_NODE) "mobile.attestation_unavailable" else sectionNoteKey(read)
+
+    /**
+     * Whether [inv] still waits for a voice, and so stands under "Pending co-signs". On edition 2 a halt, a drill and a
+     * notice are one holder's act and never wait for another's; what waits is a confirmation or a resumption short of its
+     * count, and the device lists all of them in the one answer. The rest is history. The earlier mesh's list is drawn as
+     * it comes, and so is that of a device whose edition isn't read.
+     */
+    fun waitsForVoices(inv: AccordInvocationDto, edition: NodeEdition): Boolean = when {
+        edition != NodeEdition.EDITION_2 -> true
+        inv.quorumMet -> false
+        else -> when (InvocationKind.fromWire(inv.invocationKind)) {
+            InvocationKind.CONSTITUTIONAL, InvocationKind.DRILL, InvocationKind.NOTIFY -> false
+            InvocationKind.LIFECYCLE_ACTIVE, InvocationKind.LIFECYCLE_CONFIRMED, InvocationKind.UNKNOWN -> true
+        }
+    }
 
     /** The Accord screen's family section when no family is held. Null while asking. */
     fun familyAbsentKey(read: AccordRead, edition: NodeEdition): String? =

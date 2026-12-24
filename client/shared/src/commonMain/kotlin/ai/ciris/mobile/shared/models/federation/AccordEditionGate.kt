@@ -36,6 +36,12 @@ object AccordEditionGate {
         edition == NodeEdition.EDITION_1 ||
             (edition == NodeEdition.EDITION_2 && id !in RETIRED_NEW_ACTIONS && id !in PENDING_ON_LATER_EDITIONS)
 
+    /**
+     * Whether another holder's voice can be added to a held invocation from here (`POST /v1/accord/invocation/concur`).
+     * The earlier mesh alone has the route; since 0.7.7 a device lists what waits for a voice and takes none this way.
+     */
+    fun takesConcurrence(edition: NodeEdition): Boolean = edition == NodeEdition.EDITION_1
+
     /** The canonical rows' withdraw and supersede doors (deleted on v62). */
     fun offersCanonicalDoors(edition: NodeEdition): Boolean = edition == NodeEdition.EDITION_1
 

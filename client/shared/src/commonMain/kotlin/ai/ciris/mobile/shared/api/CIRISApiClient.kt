@@ -6137,13 +6137,14 @@ class CIRISApiClient internal constructor(
     }
 
     /**
-     * The surfaced NON-BINDING accord events (completed drills + announcements) —
-     * `GET {nodeUrl}/v1/accord/events` (CIRISServer#41). Public read.
+     * The accord's history — `GET {nodeUrl}/v1/accord/events`: completed drills + announcements
+     * (CIRISServer#41), and since 0.7.7 every row (`accord:history`). Public read. Null when the
+     * device has no such route (0.6.0 to 0.7.6: a bare 404).
      */
     suspend fun listAccordEvents(
         nodeUrl: String = LOCAL_NODE_URL,
         token: String? = accessToken,
-    ): ai.ciris.mobile.shared.models.federation.AccordEventsResponse {
+    ): ai.ciris.mobile.shared.models.federation.AccordEventsResponse? {
         val method = "listAccordEvents"
         val client = federationHttpClient()
         return try {
@@ -6151,8 +6152,9 @@ class CIRISApiClient internal constructor(
                 token?.let { header("Authorization", "Bearer $it") }
             }
             val raw = response.bodyAsText()
+            if (response.status == HttpStatusCode.NotFound && raw.isBlank()) return null
             if (!response.status.isSuccess()) {
-                throw RuntimeException("list accord events failed: ${response.status}: ${raw.take(160)}")
+                throw nodeRefusal(method, response.status, raw)
             }
             jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.AccordEventsResponse.serializer(),
