@@ -6642,7 +6642,11 @@
    "kind": "read",
    "outcome": "ok",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "state_wise_authority_proposals",
+    "state_wise_authority_proposals__error",
+    "state_wise_authority_proposals__refused"
+   ]
   },
   {
    "id": "CSD-041 proposals=failed",
@@ -6651,7 +6655,11 @@
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "state_wise_authority_proposals",
+    "state_wise_authority_proposals__error",
+    "state_wise_authority_proposals__refused"
+   ]
   },
   {
    "id": "CSD-041 budget=ok",
@@ -6779,7 +6787,11 @@
    "kind": "read",
    "outcome": "refused",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "state_wise_authority_proposals",
+    "state_wise_authority_proposals__error",
+    "state_wise_authority_proposals__refused"
+   ]
   },
   {
    "id": "CSD-041 proposals.answer=declined",
@@ -6788,7 +6800,11 @@
    "kind": "read",
    "outcome": "declined",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "state_wise_authority_proposals",
+    "state_wise_authority_proposals__error",
+    "state_wise_authority_proposals__refused"
+   ]
   },
   {
    "id": "CSD-041 proposals.answer=limited",
@@ -6797,7 +6813,11 @@
    "kind": "read",
    "outcome": "limited",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "state_wise_authority_proposals",
+    "state_wise_authority_proposals__error",
+    "state_wise_authority_proposals__refused"
+   ]
   },
   {
    "id": "CSD-041 proposals.answer=not_here",

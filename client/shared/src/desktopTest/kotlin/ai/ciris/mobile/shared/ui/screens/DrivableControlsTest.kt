@@ -205,7 +205,7 @@ class DrivableControlsTest {
     fun a_test_fills_in_and_saves_a_tool_as_a_person_does() {
         var saved: ToolDefinition? = null
         draw({
-            ToolEditDialog(tool = ToolDefinition(name = ""), isNew = true, onSave = { saved = it }, onDismiss = {}, onAddParameter = {})
+            ToolEditDialog(tool = ToolDefinition(name = ""), isNew = true, index = 0, onSave = { saved = it }, onDismiss = {}, onAddParameter = {})
         }) {
             byTest("btn_save_tool")
             assertEquals(null, saved, "Save is off while the tool has no name")

@@ -1841,7 +1841,7 @@ private fun CIRISAppSession(
         SkillImportViewModel(apiClient)
     }
     val skillStudioViewModel: SkillStudioViewModel = viewModel {
-        SkillStudioViewModel(apiClient)
+        SkillStudioViewModel(apiClient, readHeldAgain = { skillImportViewModel.fetchImportedSkills() })
     }
     val auditViewModel: AuditViewModel = viewModel {
         AuditViewModel(apiClient)
@@ -2837,23 +2837,24 @@ private fun CIRISAppSession(
                 val heldSkills by skillImportViewModel.importedSkills.collectAsState()
                 val pendingRemoval by skillImportViewModel.pendingRemoval.collectAsState()
                 val showPasteDoor by skillImportViewModel.showImportDialog.collectAsState()
-                val importPhase by skillImportViewModel.importPhase.collectAsState()
                 val skillMdContent by skillImportViewModel.skillMdContent.collectAsState()
                 val sourceUrl by skillImportViewModel.sourceUrl.collectAsState()
-                val skillPreview by skillImportViewModel.preview.collectAsState()
+                val skillScan by skillImportViewModel.scan.collectAsState()
+                val importingSkill by skillImportViewModel.importing.collectAsState()
                 val importResult by skillImportViewModel.importResult.collectAsState()
-                val isSkillLoading by skillImportViewModel.isLoading.collectAsState()
-                val skillError by skillImportViewModel.error.collectAsState()
-                LaunchedEffect(Unit) { skillImportViewModel.fetchImportedSkills() }
+                val importedSkill by skillImportViewModel.imported.collectAsState()
+                val removeResult by skillImportViewModel.removeResult.collectAsState()
+                LaunchedEffect(Unit) { skillImportViewModel.enter() }
+                // A door left open goes with the screen; Adapters opens it just before this one is drawn.
+                DisposableEffect(Unit) { onDispose { skillImportViewModel.closeImportDialog() } }
                 if (showPasteDoor) {
                     SkillImportDialog(
-                        phase = importPhase,
                         skillMdContent = skillMdContent,
                         sourceUrl = sourceUrl,
-                        preview = skillPreview,
+                        scan = skillScan,
+                        importing = importingSkill,
                         importResult = importResult,
-                        isLoading = isSkillLoading,
-                        error = skillError,
+                        imported = importedSkill,
                         onContentChanged = { skillImportViewModel.updateSkillMdContent(it) },
                         onSourceUrlChanged = { skillImportViewModel.updateSourceUrl(it) },
                         onPreview = { skillImportViewModel.previewSkill() },
@@ -2881,6 +2882,7 @@ private fun CIRISAppSession(
                     heldSkills = {
                         ai.ciris.mobile.shared.ui.screens.SkillsHeldSection(
                             state = heldSkills,
+                            removeResult = removeResult,
                             onPaste = { skillImportViewModel.openImportDialog() },
                             onRemove = { skillImportViewModel.requestRemoval(it) }
                         )
