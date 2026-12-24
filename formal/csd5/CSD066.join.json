@@ -7,8 +7,10 @@
  "card": "CSD-066",
  "surface": "child_safety",
  "registry_draft": 7,
- "distinct_states": 98992,
- "context": [],
+ "distinct_states": 197984,
+ "context": [
+  "window"
+ ],
  "locals": {
   "group": {
    "type": "text",
@@ -278,6 +280,16 @@
    "present": null,
    "tags": {
     "root": "card_child_safety_honesty"
+   }
+  },
+  {
+   "id": "back_row",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "window = wide",
+   "tags": {
+    "root": "card_child_safety_back_row"
    }
   },
   {

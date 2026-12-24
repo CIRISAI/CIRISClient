@@ -1,7 +1,5 @@
 package ai.ciris.mobile.shared.backend
 
-import ai.ciris.mobile.shared.platform.isLoopbackUrl
-
 /**
  * The ONE platform capability the supervisor needs: can this platform tell us
  * whether its backend host is alive, and can it bring the backend back?
@@ -66,7 +64,7 @@ interface LocalBackendController {
  * A node already runs in this home and this app cannot use it. Not a crash: starting one again gives the same answer,
  * so [BackendSupervisor] stops here and leaves the next try to a person.
  */
-class HomeInUseException(message: String, val by: HomeHeldBy = HomeHeldBy.ANOTHER_CIRIS) : RuntimeException(message)
+class HomeInUseException(message: String) : RuntimeException(message)
 
 /**
  * The honest controller for a platform with no local backend, and for any
@@ -86,15 +84,18 @@ object NoLocalBackend : LocalBackendController {
 /**
  * Is the node at [url] one we are allowed to restart?
  *
- * The one rule, for the watcher and for the connection screen (its Local badge,
- * its Restart and Stop) alike, because a second, subtly different definition of
- * "local" is how a client eventually restarts somebody else's node — and the
- * consequence of getting this wrong is not a cosmetic bug, it is killing a
- * research agent mid-run on a machine we do not own.
+ * The rule already existed, spelled out inline in
+ * `ServerConnectionViewModel.updateLocalServerStatus`. It is lifted here rather
+ * than copied because a second, subtly different definition of "local" is how a
+ * client eventually restarts somebody else's node — and the consequence of
+ * getting this wrong is not a cosmetic bug, it is killing a research agent
+ * mid-run on a machine we do not own.
  *
  * Loopback only, deliberately: a node reachable on the LAN is someone's box,
- * even when that box is on the same desk. The host decides, not the text:
- * `localhost.example.org` and `http://localhost:x@example.org` are other machines.
+ * even when that box is on the same desk.
  */
-fun ownershipOf(url: String): Ownership =
-    if (isLoopbackUrl(url) || url.substringAfter("://").takeWhile { it !in ":/?#" } == "0.0.0.0") Ownership.OURS else Ownership.REMOTE
+fun ownershipOf(url: String): Ownership {
+    val u = url.lowercase()
+    val loopback = u.contains("localhost") || u.contains("127.0.0.1") || u.contains("0.0.0.0")
+    return if (loopback) Ownership.OURS else Ownership.REMOTE
+}

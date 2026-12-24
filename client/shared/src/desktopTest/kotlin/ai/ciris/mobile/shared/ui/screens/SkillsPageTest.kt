@@ -5,11 +5,16 @@ import ai.ciris.mobile.shared.api.ScriptedAssistant
 import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.ui.components.CIRISIcons
+import ai.ciris.mobile.shared.ui.components.ExpandableCardHeader
 import ai.ciris.mobile.shared.ui.components.SkillImportDialog
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
+import ai.ciris.mobile.shared.viewmodels.SUPPORTED_LANGUAGES
 import ai.ciris.mobile.shared.viewmodels.SkillImportViewModel
 import ai.ciris.mobile.shared.viewmodels.SkillStudioViewModel
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -30,6 +35,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.util.concurrent.CountDownLatch
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -202,7 +208,7 @@ class SkillsPageTest {
             onSaveEnvVar = studio::saveEnvVar, onDeleteEnvVar = studio::deleteEnvVar,
             onAddBinary = studio::addBinary, onRemoveBinary = studio::removeBinary, onToggleCard = studio::toggleCardExpansion,
             onDismissDialog = studio::dismissDialog, onSetPreviewTab = studio::setPreviewTab,
-            heldSkills = { SkillsHeldSection(state = state, removeResult = removed, onPaste = held::openImportDialog, onRemove = held::requestRemoval) },
+            heldSkills = { SkillsHeldSection(state = state, removeResult = removed, onPaste = held::openImportDialog, onRemove = held::requestRemoval, onRefresh = held::fetchImportedSkills) },
         )
     }
 
@@ -252,6 +258,30 @@ class SkillsPageTest {
                 assertTrue("btn_skill_paste" in this, "the door stays, $state")
                 assertEquals(state == "refused", says(stoppedSays), "the owner's stop is said only when it stands")
                 assertFalse(says("$status") || says("Failed to"), "an exception's own English is on the page, $state: ${scene.words()}")
+            }
+        }
+    }
+
+    // csd-case: CSD-015 held=failed
+    // csd-case: CSD-015 held=ok
+    @Test
+    fun aListThatWasNotReadIsAskedForAgainWhereThePageSaysTryRefreshing() {
+        agent.answer(list, """{"detail":"AI service unavailable."}""", status = 503)
+        page {
+            untilText("state_skills_held_list", "error")
+            assertTrue(says("Try refreshing"), "${scene.words()}")
+            agent.answer(list, carried("imported_weather"))
+            press("btn_skills_held_refresh")
+            untilText("state_skills_held_list", "populated")
+            assertEquals(2, agent.asked.count { it.what == list }, "one press asks once")
+            assertFalse("btn_skills_held_refresh" in this, "nothing to try again")
+        }
+        for ((status, body, state) in listOf(Triple(423, stopped, "refused"), Triple(404, "", "not_on_this_node"))) {
+            FirstRunKit.registered.clear()
+            agent.answer(list, body, status = status)
+            page {
+                untilText("state_skills_held_list", state)
+                assertFalse("btn_skills_held_refresh" in this || says("Try refreshing"), "asking again changes nothing, $state")
             }
         }
     }
@@ -395,6 +425,8 @@ class SkillsPageTest {
             assertEquals(pasted, this["txt_skills_sent_text"], "the whole text, not the assistant's first 500 characters")
             assertEquals("https://example.org/weather", this["txt_skills_sent_address"])
             assertTrue(says("Step 60: look at the sky."), "to its last line")
+            assertTrue("Adapter" in scene.words() && "imported_weather" in scene.words(), "the name it is kept under is called that")
+            assertEquals(1, scene.words().count { it == word("mobile.skill_field_name_hint") }, "a hint for typing belongs to the Studio's field, behind the door")
             press("btn_skill_import_confirm")
             until("the outcome") { "txt_skills_door_loaded" in this }
             assertEquals(pasted, sent(import, "skill_md_content"))
@@ -521,6 +553,9 @@ class SkillsPageTest {
             toTheCheck()
             untilText("state_skills_report", "populated")
             assertEquals("Invalid YAML frontmatter: line 3", this["row_skills_check_error.0"])
+            // It could not be read, so nothing was scanned: no verdict on its safety, and no count of what was found.
+            assertTrue(says(word("mobile.skill_scan_failed")), "${scene.words()}")
+            for (untrue in listOf("skill_security_blocked", "skill_severity_critical", "skill_severity_low")) assertFalse(says(word("mobile.$untrue")), "$untrue is drawn")
             assertFalse(TestAutomation.triggerClick("btn_confirm_import"))
             assertTrue(says(word("mobile.skill_import_blocked")), "a grey Import says why")
             press("btn_security_back")
@@ -548,7 +583,7 @@ class SkillsPageTest {
         page {
             toTheReport()
             val file = sent(check, "skill_md_content")
-            assertTrue("name: my-weather" in file.orEmpty() && "Look at the sky." in file.orEmpty())
+            assertTrue("name: \"my-weather\"" in file.orEmpty() && "Look at the sky." in file.orEmpty())
             assertEquals(file, this["txt_skills_checked_text"])
             press("btn_confirm_import")
             until("the outcome") { "txt_skills_studio_loaded" in this }
@@ -623,7 +658,7 @@ class SkillsPageTest {
         assertTrue(says(word("mobile.common_copy")))
         press("btn_copy_md")
         assertEquals(1, copied.size)
-        assertTrue("name: my-weather" in copied.single() && "Look at the sky." in copied.single())
+        assertTrue("name: \"my-weather\"" in copied.single() && "Look at the sky." in copied.single())
         assertTrue(says(word("mobile.contact_code_copied")), "and says that it did")
     }
 
@@ -665,6 +700,56 @@ class SkillsPageTest {
         press("btn_save_tool")
         val tool = (studio.state.value as ai.ciris.mobile.shared.viewmodels.SkillStudioScreenState.Editing).draft.tools.single()
         assertEquals("look" to listOf("city"), tool.name to tool.parameters.map { it.name })
+    }
+
+    @Test
+    fun cancelOnAParameterGoesBackToTheToolThatWasBeingTyped() = page {
+        press("fab_add_tool")
+        type("input_tool_name", "look")
+        type("input_tool_description", "Looks up")
+        press("btn_add_parameter")
+        until("the parameter's form") { "dialog_edit_parameter" in this }
+        type("input_param_name", "city")
+        press("btn_cancel_param")
+        until("the tool's form again") { "dialog_edit_tool" in this }
+        assertEquals("look", this["input_tool_name"], "what was typed for the tool is kept")
+        assertEquals("Looks up", this["input_tool_description"])
+        assertFalse("dialog_edit_parameter" in this || "item_param_0" in this, "and the parameter is not")
+        press("btn_save_tool")
+
+        // The changes of a tool that was saved before are kept as well.
+        press("btn_edit_tool_0")
+        type("input_tool_description", "Looks further")
+        press("btn_add_parameter")
+        press("btn_cancel_param")
+        until("the tool's form again") { "dialog_edit_tool" in this }
+        assertEquals("Looks further", this["input_tool_description"])
+        press("btn_cancel_tool")
+        assertFalse("dialog_edit_tool" in this, "Cancel on the tool closes the tool")
+        val tool = (studio.state.value as ai.ciris.mobile.shared.viewmodels.SkillStudioScreenState.Editing).draft.tools.single()
+        assertEquals("Looks up" to 0, tool.description to tool.parameters.size)
+    }
+
+    @Test
+    fun aCardsArrowAndItsCategoryAreSeenWholeOnAPhone() {
+        val titles = listOf("skill_card_identity", "skill_card_tools", "skill_req_env", "skill_req_bins", "skill_card_instruct")
+        for (language in SUPPORTED_LANGUAGES.map { it.code }) {
+            val bundle = Json.parseToJsonElement(javaClass.classLoader.getResource("localization/$language.json")!!.readText()).jsonObject.getValue("mobile").jsonObject
+            SkillsScene(360 - 2 * 16, 900) {
+                FirstRunKit.Themed {
+                    Column {
+                        for (title in titles) ExpandableCardHeader({ Icon(CIRISIcons.build, null) }, bundle.getValue(title).jsonPrimitive.content, 10, isExpanded = false, onToggle = {})
+                    }
+                }
+            }.use {
+                it.frames(3)
+                assertEquals(titles.map { 24 }, it.widthsOf(word("mobile.common_expand")), "an arrow has no room in $language")
+            }
+        }
+        page {
+            until("the editor") { "chip_category" in this }
+            assertEquals(FirstRunKit.registered.getValue("input_skill_name").w, FirstRunKit.registered.getValue("chip_category").w, "the category has a row of its own")
+        }
     }
 
     @Test

@@ -197,7 +197,6 @@ Inv_L3_requests_honest_zero ==
 Inv_L3_drawn_only_when_answered ==
     ((((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (st.c_requests_waiting = "true")) => st.r_requests = "ok")
     /\ (((st.r_unproven = "ok") /\ (st.c_unproven_waiting = "true")) => st.r_unproven = "ok")
-    /\ (((st.r_unproven = "ok") /\ (st.c_unproven_waiting = "true")) => st.r_unproven = "ok")
     /\ (((((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (st.c_requests_ignored = "true")) /\ (st.l_show_ignored = "true")) => st.r_requests = "ok")
     /\ (((((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (st.c_requests_ignored = "true")) /\ (st.l_show_ignored = "true")) => st.r_requests = "ok")
 ================================================================

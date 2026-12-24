@@ -7,7 +7,6 @@ import ai.ciris.mobile.shared.platform.DirectoryPickerDialog
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.components.HolderSignInputs
 import ai.ciris.mobile.shared.ui.screens.YubiKeyStatusBanner
@@ -42,7 +41,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -57,7 +55,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
-import ai.ciris.mobile.shared.ui.primitives.saysTicked
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
 /**
@@ -173,13 +170,12 @@ fun DutyConferralScreen(
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(Modifier.width(8.dp))
-                        val said = if (msg == DutyConferralViewModel.ERROR_EDITION_UNREAD) localizedString(msg) else msg
                         Text(
-                            said,
+                            if (msg == DutyConferralViewModel.ERROR_EDITION_UNREAD) localizedString(msg) else msg,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.weight(1f).testable("duty_error", said),
+                            modifier = Modifier.weight(1f).testable("duty_error"),
                         )
                     }
                 }
@@ -337,18 +333,15 @@ fun DutyConferralScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .saysTicked(verb in duties)
-                                .testableClickable("chk_duty_$verb", enabled = !inProgress && conferrable) {
-                                    viewModel.toggleDuty(verb)
+                                .testableClickable("chk_duty_$verb", enabled = conferrable) {
+                                    if (!inProgress) viewModel.toggleDuty(verb)
                                 },
                         ) {
                             Checkbox(
                                 checked = verb in duties,
-                                onCheckedChange = null, // The row is the button.
+                                onCheckedChange = { if (!inProgress) viewModel.toggleDuty(verb) },
                                 enabled = !inProgress && conferrable,
-                                modifier = Modifier.minimumInteractiveComponentSize().testableWithHandler("chk_duty_box_$verb", enabled = !inProgress && conferrable) {
-                                    viewModel.toggleDuty(verb)
-                                },
+                                modifier = Modifier.testable("chk_duty_box_$verb"),
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(dutyLabel(verb), fontSize = 12.sp)

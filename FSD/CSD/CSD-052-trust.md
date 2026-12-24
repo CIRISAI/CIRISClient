@@ -411,8 +411,8 @@ where the AI assistant is older than 3.1), and draws this device's software chec
 from the answer and, with an AI assistant, that one's check and its level; it
 asks the AI assistant, once, which substrate components it runs. While the
 question is out the page is the loading card and nothing of an earlier answer is
-drawn; Refresh is disabled and says why. When no answer can be read, the page is
-the error card with Retry. When
+drawn; Refresh is disabled and says why (gap `refresh-reason`: it says nothing
+today). When no answer can be read, the page is the error card with Retry. When
 an answer is read, the page draws this device's check and the learn-more link; with
 an AI assistant also its check, the summary, the five tiers, the Verify Log with its
 Copy (enabled only when the answer carries a log) and, if it listed them, the
@@ -597,6 +597,12 @@ entry in the same commit.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TrustPagePoll.kt
   open_while: 'pace\.pause\(paceMs'
   blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
+- id: refresh-reason
+  card: 'Refresh, disabled while the read is out, says why (mobile.state_loading)'
+  code: 'the refresh glyph is disabled while a refresh or retry is out, with no words'
+  issue: 'CIRISClient#700'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TrustPage.kt
+  open_until: 'mobile\.state_loading'
 - id: copy-reason
   card: 'the Verify Log''s Copy, disabled while the answer has no log, says why beside it (mobile.trust_not_reported)'
   code: 'Copy is a greyed TextButton with no words; "Not reported" is drawn only inside the opened log'

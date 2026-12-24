@@ -8,7 +8,6 @@ import ai.ciris.mobile.shared.ui.screens.ServiceProvider
 import ai.ciris.mobile.shared.ui.screens.ServicesData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,8 +55,7 @@ class ServicesViewModel(
     private val _servicesData = MutableStateFlow(ServicesData())
     val servicesData: StateFlow<ServicesData> = _servicesData.asStateFlow()
 
-    // Loading state: the read the screen's opening or a press of Refresh asked for is out. A timed read keeps the last
-    // answer and is not one.
+    // Loading state
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
@@ -90,8 +88,9 @@ class ServicesViewModel(
      */
     fun isServiceExpanded(serviceId: String): Boolean = serviceId in _expandedServiceIds.value
 
-    // The reads: the one the opening or a press of Refresh asked, and the timed ones after it
+    // Polling job
     private var pollingJob: Job? = null
+    private var isFirstLoad = true
     private var pollingStarted = false
 
     init {
@@ -113,25 +112,33 @@ class ServicesViewModel(
         pollingStarted = true
 
         logInfo(method, "Starting services polling (interval=${POLL_INTERVAL_MS}ms)")
-        ask()
-    }
 
-    /**
-     * The opening's read and a press of Refresh: the list is loading until the answer lands, and no answer of the last
-     * visit or the last round stands as this one's (CIRISClient#701, #704). While the screen is open it is read again
-     * every [POLL_INTERVAL_MS], with the last answer kept.
-     */
-    private fun ask() {
-        pollingJob?.cancel()
-        _servicesData.value = ServicesData()
-        _isLoading.value = true
         pollingJob = viewModelScope.launch {
-            readServices()
-            _isLoading.value = false
+            var pollCount = 0
             val pace = PollPace()
-            while (isActive && pollingStarted) {
+            while (isActive) {
+                pollCount++
+                logDebug(method, "Poll cycle #$pollCount starting")
+
+                try {
+                    fetchServicesInternal()
+                    _error.value = null
+
+                    if (pollCount % 10 == 0) {
+                        logInfo(method, "Poll cycle #$pollCount completed successfully")
+                    }
+                } catch (e: Exception) {
+                    logError(method, "Poll cycle #$pollCount failed: ${e::class.simpleName}: ${e.message}")
+                    _error.value = "Connection error: ${e.message}"
+                } finally {
+                    if (isFirstLoad) {
+                        logInfo(method, "First load complete")
+                        _isLoading.value = false
+                        isFirstLoad = false
+                    }
+                }
+
                 pace.pause(POLL_INTERVAL_MS)
-                readServices()
             }
         }
     }
@@ -153,7 +160,24 @@ class ServicesViewModel(
     fun refresh() {
         val method = "refresh"
         logInfo(method, "Manual refresh triggered")
-        ask()
+
+        viewModelScope.launch {
+            _isLoading.value = true
+            logDebug(method, "Loading state set to true")
+
+            try {
+                fetchServicesInternal()
+                _error.value = null
+                _statusMessage.value = "Services refreshed"
+                logInfo(method, "Manual refresh completed successfully")
+            } catch (e: Exception) {
+                logError(method, "Manual refresh failed: ${e::class.simpleName}: ${e.message}")
+                _error.value = "Refresh failed: ${e.message}"
+            } finally {
+                _isLoading.value = false
+                logDebug(method, "Loading state set to false")
+            }
+        }
     }
 
     /**
@@ -184,9 +208,11 @@ class ServicesViewModel(
         _error.value = "Circuit breakers cannot be reset from here: no reset route exists"
     }
 
-    /** One read of the list: its answer, or why there is none. */
-    private suspend fun readServices() {
-        val method = "readServices"
+    /**
+     * Fetch services data from API
+     */
+    private suspend fun fetchServicesInternal() {
+        val method = "fetchServicesInternal"
         logDebug(method, "Fetching services data from API")
 
         try {
@@ -221,7 +247,15 @@ class ServicesViewModel(
             val unhealthyCount = allProviders.count { it.healthy == false }
 
             val totalServices = allProviders.size
+            val overallHealth = when {
+                totalServices == 0 -> "unknown"
+                unhealthyCount == 0 && healthyCount == totalServices -> "healthy"
+                unhealthyCount < totalServices / 2 -> "degraded"
+                else -> "critical"
+            }
+
             val servicesData = ServicesData(
+                overallHealth = overallHealth,
                 totalServices = totalServices,
                 healthyServices = healthyCount,
                 unhealthyServices = unhealthyCount,
@@ -233,13 +267,12 @@ class ServicesViewModel(
             logInfo(method, "Services updated: total=$totalServices, healthy=$healthyCount, unhealthy=$unhealthyCount")
             _servicesData.value = servicesData
 
-        } catch (e: CancellationException) {
-            throw e
         } catch (e: Exception) {
             logError(method, "Failed to fetch services: ${e::class.simpleName}: ${e.message}")
             // No reading: say why, and drop the list rather than let "No
             // Services Found" (or the last success) stand for a failed read.
             _servicesData.value = ServicesData(readFailure = ReadFailure.of(e))
+            throw e
         }
     }
 
@@ -259,6 +292,11 @@ class ServicesViewModel(
 
     private fun ai.ciris.mobile.shared.api.ServiceProviderData.toServiceProvider() = ServiceProvider(
         name = name,
+        priority = priority,
+        priorityGroup = priorityGroup,
+        strategy = strategy,
+        circuitBreakerState = circuitBreakerState,
+        capabilities = capabilities,
         healthy = healthy,
     )
 

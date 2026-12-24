@@ -274,8 +274,6 @@ class _World:
         if method == "GET" and path == "/v1/files":
             ids = [f"att-{i + 1}" for i in range(len(self.files))]
             return 200, {"data": {"ids": ids, "last": ids[-1] if ids else None}}
-        if method == "GET" and path == "/v1/drive":
-            return 200, {"files": [{"id": f"att-{i + 1}", "name": name} for i, name in enumerate(self.files)]}
         return 404, None
 
 

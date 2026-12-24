@@ -3,7 +3,6 @@ package ai.ciris.mobile.shared.viewmodels
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.CIRISApiClientProtocol
 import ai.ciris.mobile.shared.api.CapacityAnswer
-import ai.ciris.mobile.shared.api.CaptureSetting
 import ai.ciris.mobile.shared.api.CaptureWrite
 import ai.ciris.mobile.shared.api.LocationResultData
 import ai.ciris.mobile.shared.approvals.ClaimAnchorResult
@@ -15,8 +14,6 @@ import ai.ciris.mobile.shared.models.federation.AssociateResponse
 import ai.ciris.mobile.shared.models.federation.ClaimRemoteResponse
 import ai.ciris.mobile.shared.models.federation.KeysetInspection
 import ai.ciris.mobile.shared.models.federation.MintedIdentity
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
 
 /** What the owner's own surface said to a session (CIRISClient#408). */
 enum class OwnerSurface { OPENS, REFUSED, UNKNOWN }
@@ -79,8 +76,6 @@ interface SetupNode {
         throw UnsupportedOperationException("this node port cannot redeem a held sign-in")
     /** Use [token] for every later call (the owner session). */
     fun useSession(token: String)
-    /** Let the session [useSession] took go: it is not this device's to keep. */
-    fun dropSession() {}
     /**
      * `POST /v1/auth/oauth/link` with [ownerSession] (CIRISClient#436, CIRISServer#992): the provider sign-in chosen
      * at setup reaches the owner. [hold] when there is one, else [idToken]. A port without it answers NotServed,
@@ -101,24 +96,16 @@ interface SetupNode {
     suspend fun ownerSurfaceOpens(): OwnerSurface = OwnerSurface.UNKNOWN
     /** `POST /v1/self/age`. */
     suspend fun setAge(band: String)
-    /** `GET /v1/self/age`: the age band on record for the person whose session is in use. Null = no answer. Never logged. */
-    suspend fun ageOnRecord(): String? = null
     /** `POST /v1/federation/announce`. */
     suspend fun announce()
-    /**
-     * `GET /v1/config?prefix=net.announce_ownership`: does the node keep the announce? It writes this only once the
-     * owner's statement stands at `federation`, so it says both; the statement alone doesn't, on a device that joined and
-     * had it from the join. False = not set. Null = it doesn't say.
-     */
-    suspend fun announceKept(): Boolean? = null
+    /** Edition 1 only: `POST /v1/federation/consent`, with the person's scoring answer. */
+    suspend fun federationConsent(analyze: Boolean)
     /** Edition 2: `POST /v1/self/consent/capacity-analysis {}`. */
     suspend fun grantScoring(): CapacityAnswer
     /** Edition 2: `GET /v1/self/consent/capacity-analysis`, the one re-read after a grant that got no answer. */
     suspend fun readScoring(): CapacityAnswer
     /** `PUT /v1/config/traces.capture {"value": true}` on the node. */
     suspend fun putCapture(): CaptureWrite
-    /** `GET /v1/config/traces.capture` on the node, the one re-read after a write that got no answer. Null = not known. */
-    suspend fun captureOn(): Boolean? = null
     /** `POST /v1/setup/complete` on the agent. */
     suspend fun completeSetup(request: CompleteSetupRequest): SetupCompletionResult
     /**
@@ -129,9 +116,6 @@ interface SetupNode {
     /** After the agent's setup: keep the picked place on the agent. Best effort; no outcome line. */
     suspend fun persistLocation(location: LocationSearchResult)
 }
-
-/** The node's own setting behind "visible to others": it announces its owner again at every start while this is true. */
-private const val ANNOUNCE_KEPT = "net.announce_ownership"
 
 /** [SetupNode] over the real client, on the LOCAL node (`CIRISApiClient.LOCAL_NODE_URL`). */
 class ClientSetupNode(
@@ -205,10 +189,6 @@ class ClientSetupNode(
         api.setAccessToken(token)
     }
 
-    override fun dropSession() {
-        client?.clearAccessToken()
-    }
-
     override suspend fun linkSignIn(ownerSession: String, provider: String, hold: String?, idToken: String?): ai.ciris.mobile.shared.auth.OwnerLinkAnswer =
         client?.linkSignInToOwner(ownerSession, provider, hold, idToken, node) ?: ai.ciris.mobile.shared.auth.OwnerLinkAnswer.NotServed
 
@@ -237,15 +217,12 @@ class ClientSetupNode(
         need().setAgeSelf(band = band, localNodeUrl = node)
     }
 
-    override suspend fun ageOnRecord(): String? = need().getAgeSelf(localNodeUrl = node)
-
     override suspend fun announce() {
         need().announceOwnership(localNodeUrl = node)
     }
 
-    override suspend fun announceKept(): Boolean? {
-        val row = need().listConfigs(prefix = ANNOUNCE_KEPT, host = node).configs.firstOrNull { it.key == ANNOUNCE_KEPT } ?: return false
-        return (row.rawValue as? JsonPrimitive)?.booleanOrNull
+    override suspend fun federationConsent(analyze: Boolean) {
+        need().authorFederationConsent(analyze = analyze, localNodeUrl = node)
     }
 
     override suspend fun grantScoring(): CapacityAnswer = need().grantCapacityAnalysis(node)
@@ -253,12 +230,6 @@ class ClientSetupNode(
     override suspend fun readScoring(): CapacityAnswer = need().readCapacityAnalysis(node)
 
     override suspend fun putCapture(): CaptureWrite = need().putTraceCapture(true, nodeUrl = node)
-
-    override suspend fun captureOn(): Boolean? = when (need().getTraceCapture(node)) {
-        CaptureSetting.ON -> true
-        CaptureSetting.OFF -> false
-        CaptureSetting.NOT_KNOWN -> null
-    }
 
     override suspend fun completeSetup(request: CompleteSetupRequest): SetupCompletionResult = api.completeSetup(request)
 

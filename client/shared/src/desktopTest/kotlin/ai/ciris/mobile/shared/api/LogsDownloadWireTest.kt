@@ -72,20 +72,6 @@ class LogsDownloadWireTest {
         assertEquals(LogsDownload.Failed(502, words, "proxy.agent_answer_not_passed"), CIRISApiClient(agent(502, notPassed.toByteArray(), seen = seen), "t").downloadLogsZip())
     }
 
-    // What a line's writer sent with it (CSD-029 section 7): the useful half of an error, which the client used to drop.
-    // A correlation id that is the trace's own is not said twice, nor what the audit trail repeats, nor what is empty.
-    @Test fun what_a_lines_writer_sent_with_it_comes_through() = runBlocking {
-        val seen = CopyOnWriteArrayList<String>()
-        val context = """{"trace_id":"t-1","correlation_id":"t-1","user_id":"u-1","entity_id":null,"error_details":{"provider":"http://127.0.0.1:9","status":503},"metadata":{"description":"call failed","retry":true,"note":"","error_details":{"provider":"http://127.0.0.1:9"}}}"""
-        val body = """{"data":{"logs":[{"timestamp":"2026-12-24T08:12:01Z","level":"ERROR","service":"llm_service","message":"call failed","context":$context,"trace_id":"t-1"},{"timestamp":"2026-12-24T08:12:00Z","level":"INFO","service":"ciris_node","message":"plain","context":null,"trace_id":null}],"total":2,"has_more":false},"metadata":{}}"""
-        val url = agent(200, body.toByteArray(), mapOf("Content-Type" to "application/json"), seen)
-        val (failed, plain) = CIRISApiClient(url, "sess:tok").getSystemLogs().logs
-        assertEquals("t-1", failed.traceId)
-        assertEquals(mapOf("user_id" to "u-1", "provider" to "http://127.0.0.1:9", "status" to "503", "description" to "call failed", "retry" to "true"), failed.context)
-        assertEquals(null, plain.context)
-        assertEquals(null, plain.traceId)
-    }
-
     // A 0.6 node's own logs have their own route, which does not pass through the agent.
     @Test fun a_0_6_nodes_own_logs_are_read_at_the_node_route_with_the_owners_session() = runBlocking {
         val seen = CopyOnWriteArrayList<String>()

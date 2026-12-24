@@ -17,7 +17,7 @@ in-test node shaped from the handlers, but no run has driven it against a real
 node yet. **On a 0.6 node (edition 2) the three roster routes are mounted but not
 built: 0.6: pending (CIRISServer / CIRISPersist)** (§3.1, read from source, not
 observed). On edition 2 the card calls nothing, polls nothing and draws one
-not-yet line.
+not-yet line. Where the screen differs from this card, `csd:code_gaps` says so.
 
 ## 1. Mission (why)
 
@@ -126,12 +126,9 @@ yours. When the change lands, the answer and the proposals read carry
 and `:1529-1537`, never reached while 0.6 answers 503 (§3.1); the unreleased
 `feat/release-by-roster-quorum` on 0.5): the nodes whose
 owner-binding your devices withdrew. The history entry for such a change then
-says so: "Remove Old laptop: done. Old laptop will erase itself and come back as
-a new device." (what a released node does, `src/device_release.rs`).
-`released_nodes` names nodes and not changes, so the card says it only where it can
-tell which change it was: on the agreement that landed the removal, and on a read that
-names as many nodes as it shows removals done that were not before. Otherwise the
-entry reads as done and nothing more. **Open (CIRISServer):** whether a
+says so: "{device} will erase itself and return as a new node" (what a released
+node does, `src/device_release.rs`). **The code does not read `released_nodes`
+yet** (`csd:code_gaps`, `released-nodes-unread`). **Open (CIRISServer):** whether a
 row of the proposals list says that its target is one of the person's nodes, so
 a confirm could say "erases itself" before the change lands. Nothing in
 `standing_view` says it today.
@@ -216,7 +213,7 @@ fields:
 ```yaml csd:states
 populated: {tag: card_self_roster, renders: "one row per open change with kind, proposer, signatures, path, objectors, and Agree/Object or the own-proposal line"}
 empty:     {tag: self_roster_empty, renders: "'No change to your devices is waiting.'"}
-loading:   {tag: state_identity_management_roster_list__loading, renders: "that the card is reading, under its title and description, before the first answer; no rows and no empty line until the node has said. A later read keeps what stands there"}
+loading:   {tag: card_self_roster, renders: "the card's title and description before the first read; no rows and no empty line until the node has said"}
 error:     {tag: self_roster_refusal, renders: "the list's refusal by id (e.g. self.owner_session_required), inline"}
 ```
 
@@ -350,9 +347,6 @@ instances:
   - {id: roster_answered, primitive: FieldRow, per: change, present: "answerable and answered", was: "text_self_roster_answered_$id"}
   # The line under the buttons once this device has answered: the reason the two acts below are off. Drawn only then.
   - {id: roster_already_answered, primitive: FieldRow, per: change, present: "answerable and answered", was: "txt_self_roster_already_answered_$id"}
-  # The same place while an answer is being signed (mobile.roster_signing): one answer at a time, so every change's two
-  # buttons are off and each says why.
-  - {id: roster_signing, primitive: FieldRow, per: change, present: "answerable and signing", was: "txt_identity_management_roster_signing.$id"}
   - {id: roster_history, primitive: FieldRow, of: proposals, present: "proposals = ok and proposals.history", was: self_roster_history}
   - {id: roster_settled, primitive: FieldRow, of: proposals, per: change, present: "proposals = ok and proposals.history", was: "text_self_roster_settled_$id"}
   - {id: answer_outcome, primitive: FieldRow, present: "result in [assent, object]", was: text_self_roster_answer_outcome}
@@ -405,6 +399,33 @@ acts:
     reason: mobile.roster_already_answered
     effect: [{set: {result: none}}, {open: object_sheet}]
     was: "btn_self_roster_object_$id"
+```
+
+```yaml csd:code_gaps
+- id: buttons-disabled-without-reason
+  card: 'Agree and Object are off while an answer is being signed, and say why (mobile.roster_signing; CSD/5 L5)'
+  code: 'both buttons are CirisButton / CirisTextButton with enabled = state.canAnswer(s), which is false while working is set, and draw no reason'
+  issue: 'CIRISClient#715'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfRosterCard.kt
+  open_until: 'mobile\.roster_signing'
+- id: released-nodes-unread
+  card: 'when a change lands, the answer and the proposals read carry released_nodes and the history says those devices will erase themselves'
+  code: 'RosterProposalsResponse and RosterAnswerResponse have no released_nodes member and the history has no such line'
+  issue: 'CIRISClient#715'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfRosterCard.kt
+  open_until: 'mobile\.roster_settled_released'
+- id: answer-routes-invisible-to-route-map
+  card: 'both answer routes are this card''s and the route map lists them as called (CSD/5 via)'
+  code: 'answerRosterProposal picks the path with val path = if (assent) ... else ..., which packaging/check_csd_routes.py cannot read, so neither POST route is in the map and the card cannot say via'
+  issue: 'CIRISClient#715'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'val path = if \(assent\) "/v1/self/roster/proposals/\$id/assent"'
+- id: state-root-undrawn
+  card: 'one root tag whose value is the state (idle, loading, error, refused, not_on_this_node, empty, populated)'
+  code: 'the root says each of them; idle and loading still draw nothing, so only the tag tells that a read is out'
+  issue: 'CIRISClient#702'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfRosterCard.kt
+  open_until: 'ListState\.Loading'
 ```
 
 ## 3. Contracts (who)
@@ -528,7 +549,7 @@ outcome line, not which line is drawn); a bare 404 on an answer, which the view
 model turns into the too-old state; which of `lands`, `refused` or `cancelled` a
 listed-but-decided row is in (it changes the path line's words only); the lines
 that carry no tag today (the card's title and description, "Proposed by", and the title
-"No longer waiting" over the history; `SelfRosterCard.kt:148-150,292,218`); and the order of the
+"No longer waiting" over the history; `SelfRosterCard.kt:147-149,280-283,207`); and the order of the
 5 s and 30 s polls against an answer, which `SelfRosterViewModelTest` holds.
 
 **Unit and wire (green on this branch).** `SelfRosterViewModelTest`
@@ -550,11 +571,6 @@ handlers' shapes:
 * assent and object with `{}` bodies on their own routes;
 * both refusals, in the server's English;
 * a bare 404.
-
-`RosterCardDrawnTest` (desktopTest, 4 cases) draws the card and presses it: that it reads before the
-first answer and keeps its rows on a later read; every button off with its reason while an answer is
-signed; either sheet puts the last answer's line away; and, over a socket, what `released_nodes`
-makes the history say.
 
 `RosterHeldWireTest.aHeldEvictionDecodesAsHeldNotRevoked` and `aHeldReleaseDecodesAsHeld`:
 an evict or a release the node held is held, never done.
@@ -623,6 +639,9 @@ window cannot be run.
     and no screen says so (§2).
   * "Proposed here" is the client's best knowledge (§2). The node is the
     authority.
+* **Strings still to write** (the code work list names each): `mobile.roster_signing` ("Signing your
+  answer…"), `mobile.roster_answer_unknown` (§2, the unknown line) and
+  `mobile.roster_settled_released` ("{change}: done. {device} will erase itself and return as a new node.").
 * **Strings.** Every refusal and cancel token has a bundle string. The two
   server ids carry the server's English exactly. All other locales are
   machine-translated and MQM-reviewed by a judge of a different model family

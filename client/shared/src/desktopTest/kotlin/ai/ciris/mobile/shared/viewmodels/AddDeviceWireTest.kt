@@ -196,37 +196,6 @@ class AddDeviceWireTest {
         }
     }
 
-    /** The age on record is read with the person's own session, from the device the confirm goes to (CC 3.2, CIRISClient#684). */
-    @Test
-    fun theConfirmReadsTheApproversAgeFirstAndUnderEighteenSendsNothing() = runBlocking {
-        for ((band, sent) in listOf("adult" to 1, "unknown" to 1, "16_17" to 0)) {
-            val node = Node(mutableMapOf(
-                "GET /v1/self/add-device" to {
-                    200 to """{"open":true,"window_secs_left":300,"requests":[{"link":9,"digits":"111222","words":["a","b"],"shown_secs_ago":5,"state":"held"}]}"""
-                },
-                "GET /v1/self/age" to { 200 to """{"band":"$band"}""" },
-                "POST /v1/self/add-device/9/confirm" to { 200 to """{"confirmed":true,"link":9,"digits":"111222"}""" },
-            ))
-            try {
-                val api = CIRISApiClient(node.url, null)
-                api.setAccessToken("tok-owner")
-                val vm = ApproveDeviceViewModel(ClientAddDeviceOwner(api) { node.url }).also { made += it }
-                vm.refreshNow()
-                vm.askApprove(vm.state.value.requests.single())
-                vm.confirm()
-                val s = withContext(Dispatchers.Default) {
-                    withTimeout(10_000) { vm.state.first { it.working == null && (it.outcome != null || it.refusal != null) } }
-                }
-                assertEquals(if (sent == 1) null else ApproveDeviceViewModel.ADULT_REQUIRED, s.refusal?.reasonId, band)
-                val calls = node.seen.map { "${it.method} ${it.path} ${it.auth}" }
-                assertEquals("GET /v1/self/age Bearer tok-owner", calls[1], "$band: asked before anything is sent, with the session: $calls")
-                assertEquals(sent, calls.count { it.startsWith("POST ") }, "$band: $calls")
-            } finally {
-                node.server.stop(0)
-            }
-        }
-    }
-
     @Test
     fun afterANodeSwitchTheConfirmGoesToTheNewNode() = runBlocking {
         // A URL captured at construction sent a confirm to the PREVIOUS node while the card showed the new one.

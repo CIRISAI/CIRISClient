@@ -47,8 +47,8 @@ steps:
       standing fixture does not create. The assertion is the point — `state:
       error` plus BOTH affordances, because a refusal with no next move is the
       shape CSD-081 §1 exists to forbid.
-      Its precondition is the refusal card itself (drawn for
-      `auth.oauth.no_local_identity` alone), so an ordinary run with the owner account skips it
+      Its precondition is the refusal card itself (`observerBlocked`,
+      LoginScreen.kt:352), so an ordinary run with the owner account skips it
       rather than failing; what it asserts when the card IS there is the two
       ways forward.
     optional_step: true

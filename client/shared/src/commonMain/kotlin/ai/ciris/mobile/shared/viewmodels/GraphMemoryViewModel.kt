@@ -1,12 +1,12 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.api.models.GraphScope
+import ai.ciris.api.models.NodeType
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.graph.*
-import ai.ciris.mobile.shared.ui.screens.memoryFailure
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,12 +42,9 @@ class GraphMemoryViewModel(
     private val _filter = MutableStateFlow(GraphFilter())
     val filter: StateFlow<GraphFilter> = _filter.asStateFlow()
 
-    // Stats: null until the device answered with a list
-    private val _stats = MutableStateFlow<GraphStats?>(null)
-    val stats: StateFlow<GraphStats?> = _stats.asStateFlow()
-
-    // The read that is out
-    private var read: Job? = null
+    // Stats
+    private val _stats = MutableStateFlow(GraphStats())
+    val stats: StateFlow<GraphStats> = _stats.asStateFlow()
 
     // Force simulation
     private val simulation = ForceSimulation()
@@ -74,28 +71,15 @@ class GraphMemoryViewModel(
     }
 
     /**
-     * Lets go of the picture, its counts and the memory selected: they answered a question that is no longer the one
-     * asked (CSD-028). The range, the telemetry and the layout picked stay.
-     */
-    fun dropPicture() {
-        read?.cancel()
-        stopSimulation()
-        _stats.value = null
-        _displayState.value = _displayState.value.copy(
-            nodes = emptyList(), edges = emptyList(), selectedNodeId = null, isLoading = false, asked = false, failure = null, cut = false
-        )
-    }
-
-    /**
      * Load graph data from API.
      */
     fun loadGraphData() {
         val requestStart = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
-        PlatformLogger.d(TAG, ">>> API REQUEST START: hours=${_filter.value.hours}")
+        PlatformLogger.d(TAG, ">>> API REQUEST START: hours=${_filter.value.hours}, scope=${_filter.value.scope}")
 
-        dropPicture()
-        _displayState.value = _displayState.value.copy(isLoading = true, asked = true)
-        read = viewModelScope.launch {
+        viewModelScope.launch {
+            _displayState.value = _displayState.value.copy(isLoading = true, error = null)
+
             try {
                 // Pass null for scope to get ALL SCOPES (multi-scope cylinder)
                 // The batch edge endpoint now supports cross-scope edges
@@ -121,8 +105,8 @@ class GraphMemoryViewModel(
                     GraphEdgeDisplay.fromGraphEdge(edge)
                 }
 
-                // A new answer is drawn in the layout picked (the cylinder places its points itself)
-                place(displayNodes, _displayState.value.layout)
+                // Initialize positions
+                simulation.initializePositions(displayNodes, canvasWidth, canvasHeight)
 
                 // Calculate stats
                 val nodesByType = displayNodes.groupBy { it.type }
@@ -141,18 +125,19 @@ class GraphMemoryViewModel(
                     nodes = displayNodes,
                     edges = displayEdges,
                     isLoading = false,
-                    cut = graphData.cut,
+                    error = null,
                     dataVersion = _displayState.value.dataVersion + 1  // Increment to trigger re-layout
                 )
 
                 // Start simulation
                 startSimulation()
 
-            } catch (e: CancellationException) {
-                throw e
             } catch (e: Exception) {
                 PlatformLogger.d(TAG, "Failed to load graph data: ${e.message}")
-                _displayState.value = _displayState.value.copy(isLoading = false, failure = memoryFailure(e))
+                _displayState.value = _displayState.value.copy(
+                    isLoading = false,
+                    error = "Failed to load graph: ${e.message}"
+                )
             }
         }
     }
@@ -168,7 +153,6 @@ class GraphMemoryViewModel(
      * Update filter.
      */
     fun updateFilter(newFilter: GraphFilter) {
-        if (newFilter == _filter.value) return
         _filter.value = newFilter
         loadGraphData()
     }
@@ -180,20 +164,11 @@ class GraphMemoryViewModel(
         stopSimulation()
 
         val nodes = _displayState.value.nodes.toMutableList()
-        place(nodes, layout)
 
-        _displayState.value = _displayState.value.copy(
-            nodes = nodes,
-            layout = layout
-        )
-        // It settles in the force-directed layout only, so it starts once that is the layout; without a picture, with the answer
-        if (nodes.isNotEmpty()) startSimulation()
-    }
-
-    private fun place(nodes: List<GraphNodeDisplay>, layout: GraphLayout) {
         when (layout) {
             GraphLayout.FORCE -> {
                 simulation.initializePositions(nodes, canvasWidth, canvasHeight)
+                startSimulation()
             }
             GraphLayout.TIMELINE -> {
                 ForceSimulation.applyTimelineLayout(nodes, canvasWidth, canvasHeight)
@@ -211,6 +186,11 @@ class GraphMemoryViewModel(
                 cylinderLayout.applyLayout(nodes, canvasWidth, canvasHeight)
             }
         }
+
+        _displayState.value = _displayState.value.copy(
+            nodes = nodes,
+            layout = layout
+        )
     }
 
     /**

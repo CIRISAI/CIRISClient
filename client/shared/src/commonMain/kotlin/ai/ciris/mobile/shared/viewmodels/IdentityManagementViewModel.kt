@@ -10,12 +10,8 @@ import ai.ciris.mobile.shared.models.federation.MintedIdentity
 import ai.ciris.mobile.shared.models.federation.OwnedNodeDto
 import ai.ciris.mobile.shared.models.federation.SelfOccurrence
 import ai.ciris.mobile.shared.platform.PlatformLogger
-import ai.ciris.mobile.shared.ui.screens.ReadFailure
-import ai.ciris.mobile.shared.ui.screens.servedEverywhere
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -104,24 +100,6 @@ sealed interface RevokeState {
     ) : RevokeState
     /** Refused by name (`self.not_your_device`, `self.owner_session_required`, …). */
     data class Refused(val occurrenceKeyId: String, val refusal: NodeRefusal) : RevokeState
-    /**
-     * The eviction got no answer. The node signs before it answers, so the key may or may not have been
-     * revoked: NOT a refusal. The roster is read again when this is set, and nothing is sent a second time.
-     */
-    data class NoAnswer(val occurrenceKeyId: String, val force: Boolean) : RevokeState
-}
-
-/** Where the read of the person's key roster stands (CSD-037 `keys`). */
-sealed interface RosterRead {
-    /** Not asked for: no owner is known to ask it for. */
-    data object Idle : RosterRead
-    data object Loading : RosterRead
-    /**
-     * Answered. [publicView]: the node answered as it answers anyone (`audience: "public"`), so the rows are
-     * only the devices the owner announced, and none carries its name.
-     */
-    data class Read(val publicView: Boolean) : RosterRead
-    data class Failed(val failure: ReadFailure) : RosterRead
 }
 
 /**
@@ -163,8 +141,6 @@ class IdentityManagementViewModel(
         const val REASON_RELEASE_INCOMPLETE = "self.release_incomplete"
         /** 0.5.218: part of an eviction (revoke or release) did not complete; the body names each part. */
         const val REASON_EVICT_INCOMPLETE = "self.evict_incomplete"
-        /** `audience` of a roster answered to anyone but its owner (`src/auth/occurrence.rs`). */
-        private const val AUDIENCE_PUBLIC = "public"
     }
 
     /** The self fed-ID `key_id` whose roster we list / mutate (the node's bound owner). */
@@ -184,11 +160,12 @@ class IdentityManagementViewModel(
     val occurrences: StateFlow<List<SelfOccurrence>> = _occurrences.asStateFlow()
 
     /**
-     * Where the roster's read stands. [occurrences] is a list of the person's keys only while this is
-     * [RosterRead.Read]; under any other state it is empty because nothing was read, never "no keys".
+     * The roster could not be read: the read failed, or it answered with no rows
+     * at all. An owner's roster always holds at least the device asking, so an
+     * empty answer is a list that could not be read, never "no devices".
      */
-    private val _rosterRead = MutableStateFlow<RosterRead>(RosterRead.Idle)
-    val rosterRead: StateFlow<RosterRead> = _rosterRead.asStateFlow()
+    private val _rosterUnreadable = MutableStateFlow(false)
+    val rosterUnreadable: StateFlow<Boolean> = _rosterUnreadable.asStateFlow()
 
     /**
      * The fedcode this NEW device just minted (role 3) — render as text + QR for the
@@ -216,10 +193,6 @@ class IdentityManagementViewModel(
     /** The node's refusal of the last label save, shown by its id. */
     private val _labelRefusal = MutableStateFlow<NodeRefusal?>(null)
     val labelRefusal: StateFlow<NodeRefusal?> = _labelRefusal.asStateFlow()
-
-    /** The last label save got no answer: the name may or may not be kept. The editor stays open and the lists are read again. */
-    private val _labelNoAnswer = MutableStateFlow(false)
-    val labelNoAnswer: StateFlow<Boolean> = _labelNoAnswer.asStateFlow()
 
     /**
      * Seal the associated device's key in this host's hardware (`device: "tpm"`).
@@ -256,50 +229,40 @@ class IdentityManagementViewModel(
         load()
     }
 
-    /** The reads of [load], so that the next ones let go of them. */
-    private var readJob: Job? = null
-    private var loadSeq = 0
-
     /**
-     * My keys or AI assistants you own opens. What the last visit left on the page (an open name editor, what an
-     * act came to, a message) is put away, and the page's reads start ([load]). An act that is still out is not
-     * touched: its answer is still told.
-     */
-    fun enter() {
-        if (!_busy.value) cancelLabel()
-        if (_revoke.value !is RevokeState.Working) _revoke.value = RevokeState.Idle
-        if (_release.value !is ReleaseState.Working) _release.value = ReleaseState.Idle
-        _announceRefusal.value = null
-        _announceNoAnswer.value = false
-        _error.value = null
-        _notice.value = null
-        load()
-    }
-
-    /**
-     * Read who owns this device (`GET /v1/setup/owned-nodes`), then that person's key roster. Only the bound
-     * owner's key is ever listed or shown as the person's: with no owner, or when the owner cannot be read, no
-     * roster is asked for. The node's own key (its self-key-record) is not a person's and never stands in for one.
-     *
-     * Reads that are still out are let go of, and what they or an earlier visit found is not kept as this
-     * read's: nothing on the page is older than the read the person asked for.
+     * Resolve THIS device's self fed-ID (from the node's self-key-record) and load
+     * its device roster. The node's bound owner fed-ID IS its signer on a
+     * self-claimed node, so the self-key-record key_id is the roster's
+     * `identity_key_id`. Each round-trip fails independently.
      */
     fun load() {
-        readJob?.cancel()
-        rosterReadSeq += 1
-        val seq = ++loadSeq
+        if (_loading.value) return
         _loading.value = true
-        _identityKeyId.value = null
-        _occurrences.value = emptyList()
-        _rosterRead.value = RosterRead.Idle
-        _error.value = null
-        readJob = viewModelScope.launch {
+        viewModelScope.launch {
             try {
-                val owner = refreshOwnedNodes()?.takeIf { it.isNotBlank() } ?: return@launch
-                _identityKeyId.value = owner
-                refreshRoster(owner)
+                _error.value = null
+                // Prefer the BOUND OWNER fed-ID (the human — e.g. eric-moore-v1).
+                // getSelfKeyRecord() returns the NODE key (ciris-client), which is
+                // the node's own signer, NOT the owner; on a self-claimed node the
+                // roster we list/manage is the OWNER's occurrence roster, so the
+                // owner fed-ID is the correct identity_key_id. Fall back to the node
+                // self-key-record only when the node is still unclaimed (no owner).
+                val owner = refreshOwnedNodes()
+                val keyId = _identityKeyId.value
+                    ?: owner?.takeIf { it.isNotBlank() }
+                    ?: runCatching { devices.selfKeyId() }
+                        .onFailure { PlatformLogger.w(TAG, "[load] self-key-record: ${it.message}") }
+                        .getOrNull()
+                if (keyId == null) {
+                    _error.value = "Couldn't resolve this device's identity. Sign in / mint a fed-ID first."
+                    _occurrences.value = emptyList()
+                    _rosterUnreadable.value = true
+                    return@launch
+                }
+                _identityKeyId.value = keyId
+                refreshRoster(keyId)
             } finally {
-                if (seq == loadSeq) _loading.value = false
+                _loading.value = false
             }
         }
     }
@@ -322,8 +285,6 @@ class IdentityManagementViewModel(
                 }
             }
             .onFailure {
-                // A read that was let go of found nothing, and says nothing.
-                if (it is CancellationException) throw it
                 PlatformLogger.w(TAG, "[ownedNodes] ${it.message}")
                 if (seq == ownedNodesReadSeq) _ownedNodesRead.value = ownedNodesReadFailed(it)
             }
@@ -331,35 +292,39 @@ class IdentityManagementViewModel(
             ?.owner
     }
 
-    /** Counts roster reads started; the answer to any but the newest is dropped, however late it comes. */
-    private var rosterReadSeq = 0
-
-    /** Read [keyId]'s roster. Loading, and a failed read, stand in place of the rows read before. */
     private suspend fun refreshRoster(keyId: String) {
-        val seq = ++rosterReadSeq
-        _rosterRead.value = RosterRead.Loading
-        _occurrences.value = emptyList()
-        try {
-            val answer = devices.occurrences(keyId)
-            if (seq != rosterReadSeq) return
-            answer.occurrences.forEach { ai.ciris.mobile.shared.ceg.DeviceNames.learn(it.occurrenceKeyId, it.label) }
-            _occurrences.value = answer.occurrences
-            _rosterRead.value = RosterRead.Read(publicView = answer.audience == AUDIENCE_PUBLIC)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[refreshRoster] ${e.message}")
-            if (seq == rosterReadSeq) _rosterRead.value = RosterRead.Failed(ReadFailure.of(e).servedEverywhere())
+        runCatching { devices.occurrences(keyId) }
+            .onSuccess {
+                _occurrences.value = it.occurrences
+                _rosterUnreadable.value = it.occurrences.isEmpty()
+                if (it.occurrences.isEmpty()) PlatformLogger.w(TAG, "[refreshRoster] the roster answered with no rows")
+                it.occurrences.forEach { o -> ai.ciris.mobile.shared.ceg.DeviceNames.learn(o.occurrenceKeyId, o.label) }
+            }
+            .onFailure { e ->
+                PlatformLogger.w(TAG, "[refreshRoster] ${e.message}")
+                _rosterUnreadable.value = true
+                _error.value = "Couldn't load the device roster: ${e.message}"
+            }
+    }
+
+    /** Reload the roster for the resolved self fed-ID. */
+    fun refresh() {
+        val keyId = _identityKeyId.value
+        if (keyId == null) {
+            load()
+            return
+        }
+        _loading.value = true
+        viewModelScope.launch {
+            try {
+                _error.value = null
+                refreshOwnedNodes()
+                refreshRoster(keyId)
+            } finally {
+                _loading.value = false
+            }
         }
     }
-
-    /** After an act: the roster of the owner this device names now. While the owner is being read, that read asks for it. */
-    private suspend fun readRosterAgain() {
-        _identityKeyId.value?.let { refreshRoster(it) }
-    }
-
-    /** Refresh reads everything again, the owner first: the keys shown are those of the owner this device names now. */
-    fun refresh() = load()
 
     /**
      * ADD a device (role 2, on the primary). [code] is the NEW device's fedcode (its
@@ -398,17 +363,12 @@ class IdentityManagementViewModel(
                 } else {
                     "Device enrolled."
                 }
-                readRosterAgain()
+                refreshRoster(keyId)
             } catch (e: Exception) {
                 PlatformLogger.w(TAG, "[addDevice] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
-                    // The route takes the person's signed request, which the app doesn't make: no sign-in helps.
-                    // A device joins by asking (CSD-093) and being approved on this page (CSD-094).
-                    msg.contains("401") -> ai.ciris.mobile.shared.localization.LocalizationHelper.getString(
-                        "mobile.identity_add_key_not_this_way",
-                        mapOf("approve" to ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.approve_device_title")),
-                    )
+                    msg.contains("401") -> "Sign in as yourself first, then add the device."
                     msg.contains("400") && msg.contains("occurrence_key_record") ->
                         ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.identity_fedid_unknown_here")
                     else -> "Couldn't add the device: ${e.message}"
@@ -473,28 +433,22 @@ class IdentityManagementViewModel(
                 } else {
                     RevokeState.Revoked(occurrenceKeyId, result.releasedSelf, result.history)
                 }
-                // This device no longer has that owner: ask who owns it before any roster is asked for.
-                if (result.releasedSelf) load() else readRosterAgain()
+                refreshRoster(keyId)
             } catch (e: NodeRefusal) {
                 PlatformLogger.w(TAG, "[revoke] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode} force=$force")
                 val report = if (e.reasonId == REASON_EVICT_INCOMPLETE || e.reasonId == REASON_RELEASE_INCOMPLETE) {
                     ai.ciris.mobile.shared.models.federation.EvictionReport.fromBody(e.body)
                 } else null
-                val noAnswer = e.saysNothing()
                 _revoke.value = when {
-                    noAnswer -> RevokeState.NoAnswer(occurrenceKeyId, force)
                     e.reasonId == REASON_RELEASE_SELF_REQUIRES_FORCE && !force -> RevokeState.NeedsForce(occurrenceKeyId, e)
                     report != null -> RevokeState.Incomplete(occurrenceKeyId, force, e, report)
                     else -> RevokeState.Refused(occurrenceKeyId, e)
                 }
-                // An incomplete eviction was partly SIGNED, and one with no answer may have been: re-read what the node now lists.
-                if (noAnswer || report != null) readRosterAgain()
-            } catch (e: CancellationException) {
-                throw e
+                // An incomplete eviction was partly SIGNED: re-read what the node now lists.
+                if (report != null) refreshRoster(keyId)
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[revoke] no answer: ${e.message}")
-                _revoke.value = RevokeState.NoAnswer(occurrenceKeyId, force)
-                readRosterAgain()
+                PlatformLogger.w(TAG, "[revoke] ${e.message}")
+                _revoke.value = RevokeState.Refused(occurrenceKeyId, NodeRefusal(null, e.message, 0))
             }
         }
     }
@@ -551,7 +505,7 @@ class IdentityManagementViewModel(
                 val result = apiClient.createPortableOccurrence(dir, label)
                 _notice.value =
                     "Portable software identity occurrence created: ${result.keyId.take(20)}… — stored on $dir"
-                readRosterAgain()
+                _identityKeyId.value?.let { refreshRoster(it) }
             } catch (e: Exception) {
                 PlatformLogger.w(TAG, "[createPortableOccurrence] ${e.message}")
                 val msg = e.message.orEmpty()
@@ -629,63 +583,44 @@ class IdentityManagementViewModel(
     /** Open the name editor for [occurrenceKeyId]. */
     fun startLabel(occurrenceKeyId: String) {
         _labelRefusal.value = null
-        _labelNoAnswer.value = false
         _labelling.value = occurrenceKeyId
     }
 
     fun cancelLabel() {
         _labelRefusal.value = null
-        _labelNoAnswer.value = false
         _labelling.value = null
     }
 
     /**
      * Save [label] as the name of the device being edited. The node trims it
      * and holds the rule (1–64 characters, `self.label_empty`); its refusal is
-     * kept whole in [labelRefusal] so the screen names it. A save with no answer is
-     * [labelNoAnswer], not a refusal, and is not sent again.
+     * kept whole in [labelRefusal] so the screen names it.
      */
     fun saveLabel(label: String) {
         val occurrence = _labelling.value ?: return
         if (_busy.value) return
         _busy.value = true
         _labelRefusal.value = null
-        _labelNoAnswer.value = false
         viewModelScope.launch {
             try {
                 devices.labelOccurrence(occurrence, label)
                 _labelling.value = null
-                readNamesAgain()
-            } catch (e: CancellationException) {
-                throw e
+                _identityKeyId.value?.let { refreshRoster(it) }
+                // An owned node's name lives on the owned-nodes rows (CSD-132).
+                refreshOwnedNodes()
+            } catch (e: NodeRefusal) {
+                PlatformLogger.w(TAG, "[saveLabel] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
+                // A status with no reason id (a 404 with no body included) is drawn like
+                // any other failed save: the name was not kept, and the field stays open.
+                _labelRefusal.value = e
             } catch (e: Exception) {
-                val refusal = e as? NodeRefusal
-                PlatformLogger.w(TAG, "[saveLabel] reason_id=${refusal?.reasonId ?: "<none>"} status=${refusal?.statusCode} ${e.message}")
-                // A 404 with no body is drawn like any other failed save: the name was not kept, and the field stays open.
-                if (refusal != null && (refusal.statusCode == 404 || !refusal.saysNothing())) {
-                    _labelRefusal.value = refusal
-                } else {
-                    _labelNoAnswer.value = true
-                    readNamesAgain()
-                }
+                PlatformLogger.w(TAG, "[saveLabel] ${e.message}")
+                _labelRefusal.value = NodeRefusal(null, e.message, 0)
             } finally {
                 _busy.value = false
             }
         }
     }
-
-    /** The two lists a name stands in: the roster, and the owned nodes' rows (CSD-132). */
-    private suspend fun readNamesAgain() {
-        readRosterAgain()
-        refreshOwnedNodes()
-    }
-
-    /**
-     * Nothing readable came back: a 5xx or a 404 with no reason id, from the device or from something in front of it.
-     * The device signs before it answers, so what was asked may have been done: never drawn as a refusal.
-     */
-    private fun NodeRefusal.saysNothing(): Boolean =
-        reasonId == null && (statusCode == 404 || statusCode == 0 || statusCode >= 500)
 
     // ─── Announce an owned node (POST /v1/self/nodes/{id}/announce) ─────────
 
@@ -696,34 +631,21 @@ class IdentityManagementViewModel(
     private val _announceRefusal = MutableStateFlow<NodeRefusal?>(null)
     val announceRefusal: StateFlow<NodeRefusal?> = _announceRefusal.asStateFlow()
 
-    /** The last announce got no answer: it may or may not have been signed. The rows are read again. */
-    private val _announceNoAnswer = MutableStateFlow(false)
-    val announceNoAnswer: StateFlow<Boolean> = _announceNoAnswer.asStateFlow()
-
-    /**
-     * Announce [nodeKeyId]'s owner-binding at `federation` (CC 3.2), then re-read the rows. It tells everyone in the
-     * federation whose device this is, so the page calls it only from its confirm (CSD-132 `announce_sheet`).
-     */
+    /** Announce [nodeKeyId]'s owner-binding at `federation` (CC 3.2), then re-read the rows. */
     fun announceNode(nodeKeyId: String) {
         if (_announcing.value != null) return
         _announcing.value = nodeKeyId
         _announceRefusal.value = null
-        _announceNoAnswer.value = false
         viewModelScope.launch {
             try {
                 devices.announceNode(nodeKeyId)
                 refreshOwnedNodes()
-            } catch (e: CancellationException) {
-                throw e
+            } catch (e: NodeRefusal) {
+                PlatformLogger.w(TAG, "[announceNode] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
+                _announceRefusal.value = e
             } catch (e: Exception) {
-                val refusal = (e as? NodeRefusal)?.takeUnless { it.saysNothing() }
-                PlatformLogger.w(TAG, "[announceNode] reason_id=${refusal?.reasonId ?: "<none>"} status=${refusal?.statusCode} ${e.message}")
-                if (refusal != null) {
-                    _announceRefusal.value = refusal
-                } else {
-                    _announceNoAnswer.value = true
-                    refreshOwnedNodes()
-                }
+                PlatformLogger.w(TAG, "[announceNode] ${e.message}")
+                _announceRefusal.value = NodeRefusal(null, e.message, 0)
             } finally {
                 _announcing.value = null
             }
@@ -787,7 +709,7 @@ class IdentityManagementViewModel(
                 } else null
                 // Nothing readable came back (a 5xx, or a status with no reason id): not a refusal.
                 // The node signs before it answers, so the release may have landed.
-                val noAnswer = e.saysNothing()
+                val noAnswer = e.reasonId == null && (e.statusCode == 404 || e.statusCode == 0 || e.statusCode >= 500)
                 _release.value = when {
                     noAnswer -> ReleaseState.NoAnswer(node, force)
                     e.reasonId == REASON_RELEASE_SELF_REQUIRES_FORCE && !force -> ReleaseState.NeedsForce(node, e)
@@ -797,7 +719,7 @@ class IdentityManagementViewModel(
                 }
                 // An incomplete release was SIGNED in part: re-read what the node now lists.
                 if (noAnswer || e.reasonId == REASON_RELEASE_INCOMPLETE || e.reasonId == REASON_EVICT_INCOMPLETE) refreshOwnedNodes()
-            } catch (e: CancellationException) {
+            } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 PlatformLogger.w(TAG, "[release] ${e.message}")

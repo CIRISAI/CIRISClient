@@ -2,10 +2,6 @@ package ai.ciris.mobile.shared.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
 
 /**
  * Export format for telemetry destinations
@@ -199,16 +195,4 @@ fun exportAuthFor(type: AuthType, value: String, header: String): Pair<String?, 
         AuthType.BEARER, AuthType.BASIC -> v to null
         AuthType.HEADER -> v to h
     }
-}
-
-/**
- * The body of the update: only the members [update] names, so what is left out stays as it is stored.
- *
- * [clearCredential] names `auth_value` as null, which the AI assistant stores: an edit saved with the type None leaves no
- * credential behind. Without it a null is left out of the body (encodeDefaults is off), and the destination kept the one
- * it had, although the form showed none (CSD-030 none-on-edit-keeps-credential).
- */
-fun updateBody(update: ExportDestinationUpdate, clearCredential: Boolean = false): JsonObject {
-    val named = Json.encodeToJsonElement(ExportDestinationUpdate.serializer(), update).jsonObject
-    return if (clearCredential) JsonObject(named + ("auth_value" to JsonNull)) else named
 }

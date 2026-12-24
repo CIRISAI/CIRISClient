@@ -91,13 +91,13 @@ fields:
     use: display-only
     type: float
     example: 1.0
-    renders: "in the open card, 'Cost:' and the number, for a cost above 0 only. The AI assistant sends 0.0 for a tool that states no cost, so a 0 cannot be drawn as free and is not drawn. The wire names no unit, and none is drawn"
+    renders: "in the open card, 'Cost:' and the number, for a cost above 0 only. The AI assistant sends 0.0 for a tool that states no cost, so a 0 cannot be drawn as free and is not drawn. The wire names no unit; the Kotlin writes the English word 'credits' after the number (gap cost-unit-in-code)"
     tag: "stat_tools_tool_cost.*"
   - ceg: x_private:tool_parameters
     use: display-only
     type: "list[string]"
     example: ["path", "encoding"]
-    renders: "in the open card, the tool's parameters by name, the required ones marked (mobile.common_required); nothing for a tool that takes none"
+    renders: "in the open card, the tool's parameters by name, the required ones marked. Drawn today as the schema's top-level members with their raw JSON (gap parameters-drawn-raw)"
     tag: "txt_tools_tool_parameters.*"
   - ceg: x_private:total_tools
     use: display-only
@@ -127,20 +127,23 @@ fields:
 response model (`routes/system/schemas.py:506`) and the handler's copy
 (`routes/system/tools.py:36`), so a tool that costs nothing and a tool that
 stated no cost arrive as the same 0.0. The Kotlin draws the cost row only above
-0 (`ToolCard`), which is the honest reading of that wire; the card keeps it. The
-number stands without a unit, because the wire names none (§6, question 1).
+0 (`ToolCard`, `ToolsScreen.kt:470`), which is the honest reading of that wire; the card
+keeps it. What is still invented on the client is the unit: the number is drawn
+as `"${tool.cost} credits"`, an English word the wire does not send (§6,
+question 1).
 
 ```yaml csd:states
 populated: {tag: state_tools_list, renders: "under the Total and Providers tiles, the search box, the two filters and the count, then one card per tool the filters leave. The block's own tag says it by its value, `populated`; tools_list is the scroll list of the whole page, drawn in every state"}
-empty:     {tag: tools_empty, renders: "No tools available (mobile.tools_no_tools), drawn only after an answer that listed no tool, whatever the filters say"}
-loading:   {tag: tools_loading, renders: "a spinner in place of the list. Nothing of an earlier answer is drawn beside it"}
-error:     {tag: tools_error, renders: "Couldn't read this and its second line (mobile.state_read_failed, mobile.state_read_failed_body), never the exception's text: no answer, or a status with no reason id"}
-not_on_this_node: {tag: tools_not_on_this_node, renders: "This isn't available here. It belongs to an AI assistant, and this device runs without one. (mobile.state_not_on_this_node): a 404 from a host with no such route"}
-refused:   {tag: state_tools_list__refused, renders: "the AI assistant declined with an id: the owner's stop (a 423 whose detail.kind says so), drawn with notice.stop.text, or too many requests (a 429 whose error is rate_limit_exceeded), drawn with mobile.state_too_many_requests"}
+empty:     {tag: tools_empty, renders: "No tools available (mobile.tools_no_tools), drawn only after an answer that listed no tool, whatever the filters say. The Kotlin draws No tools match your filters in it while a search or a filter is set (gap no-match-drawn-as-empty), and draws it beside the spinner while an empty list is read again (gap empty-beside-the-spinner)"}
+loading:   {tag: tools_loading, renders: "a spinner in place of the list. The Kotlin draws it at the top of the page and leaves the last answer under it (gap stale-answer-kept)"}
+error:     {tag: tools_error, renders: "Couldn't read this and its second line (mobile.state_read_failed, mobile.state_read_failed_body): no answer, or a status with no reason id. The Kotlin draws the view model's English sentence with the exception's text, such as Failed to load tools: API error: HTTP 503 Service Unavailable (gap failure-drawn-raw)"}
+not_on_this_node: {tag: "proposed:state_tools_list__not_on_this_node", renders: "This isn't available here. It belongs to an AI assistant, and this device runs without one. (mobile.state_not_on_this_node): a 404 from a host with no such route. Drawn today as the error card (gap not-here-drawn-as-failure)"}
+refused:   {tag: "proposed:state_tools_list__refused", renders: "the AI assistant declined with an id: the owner's stop (a 423 whose detail.kind says so), drawn with notice.stop.text, or too many requests (a 429 whose error is rate_limit_exceeded), for which the bundle has no string yet. Drawn today as the error card (gaps owners-stop-drawn-as-failure, throttle-drawn-as-failure)"}
 ```
 
-`empty` and `error` are exclusive in the Kotlin too: where the read is, is one
-value (`ToolsScreenState.list`), so a failed read never presents as an empty list.
+`empty` and `error` are exclusive in the Kotlin too: the empty card is guarded
+on `state.error == null` (`ToolsScreen.kt:278`), so a failed read never presents
+as an empty list. What is still drawn as something else is in §2.2.
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
@@ -148,7 +151,8 @@ The three blocks below describe the page: its one read, the block that says the
 read's state, the two tiles, the search and the two filters, the count, the
 list with each tool's card, and what the person can do there.
 `packaging/check_csd5.py` walks every state they allow and checks the registry's
-laws in each (`FSD/CSD5.md`).
+laws in each (`FSD/CSD5.md`). A fourth fence after them holds the screen's own
+back arrow, which the app never draws.
 
 Everything here is read from source: this repo's Kotlin, CIRISAgent v3.0.13
 (`v3.0.13-stable`, `bd6021b`), CIRISServer v0.7.5 (`d8beb4f`) and
@@ -176,7 +180,7 @@ No 403 is possible: the route asks for OBSERVER, the lowest role
 
 ```yaml csd:inputs
 local:
-  # The search text (ToolsScreenState.searchQuery). A visit starts with none, and with both filters at All.
+  # The search text (ToolsScreenState.searchQuery). Held by the app's view model, so it outlives a visit.
   query:    {type: text}
   # The category filter: every category, or one of the listed tools' categories (ToolsScreenState.selectedCategory).
   category: {type: enum, values: [all, one]}
@@ -222,7 +226,7 @@ defs:
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ToolsScreen.kt
 instances:
-  # The page itself: the scroll list that holds everything below (ToolsScreen.kt, the LazyColumn).
+  # The page itself: the scroll list that holds everything below (ToolsScreen.kt:112-118).
   - {id: page, primitive: CardShell, was: tools_list}
   # The two tiles: what the AI assistant counted (metadata.total_tools, metadata.provider_count).
   - {id: total, primitive: Metric, of: tools, present: listed, shown: listed}
@@ -241,7 +245,6 @@ instances:
     was:
       loading: tools_loading
       error: tools_error
-      not_on_this_node: tools_not_on_this_node
       empty: tools_empty
   # Search and the two filters, over the tools listed. The filters' choices are the listed tools' categories and the
   # providers the answer named (ToolsViewModel.getCategories, getProviders).
@@ -267,22 +270,23 @@ instances:
 acts:
   # Not a press: the screen asks its read when it opens (CIRISApp.kt, Screen.Tools -> startPolling -> refresh).
   - {id: entry, present: "tools = idle", effect: [{ask: tools}]}
-  - {id: refresh, enabled: "tools != pending", reason: mobile.common_loading, slots: [reason], effect: [{ask: tools}]}
+  - {id: refresh, enabled: "tools != pending", reason: mobile.common_loading, effect: [{ask: tools}]}
   - {id: expand, per: tool, present: has_rows, effect: [{toggle: expanded}], was: "btn_tools_expand.${tool.name}"}
 ```
 
 **Reading the blocks.** Refresh is always drawn and is off while the read is
-out, with the reason beside it, "Loading..." (`mobile.common_loading`;
-`RefreshAction` draws it once the read has been out for 300 ms, so that an answer
-that comes at once does not make it flicker). A read that is asked again lets go
-of the last answer first, so while it is out the page holds the spinner and
-nothing drawn from the old answer: no tiles, no rows, no search and no filters.
-The tiles are drawn once the list is answered, and the search, the filters and
-the count once it lists a tool. The cost is drawn only above 0, and only inside
-the open card; the guidance and the parameters only where the tool sent them. The
-no-match line is drawn over a listed list while a search or a filter is set; on
-the screen it is drawn only when they leave no row, which the model cannot see
-(below).
+out, as the Kotlin has it (`enabled = !state.isLoading && !state.isRefreshing`,
+`ToolsScreen.kt:94`); the card names the reason it shows then, "Loading..."
+(`mobile.common_loading`), which the Kotlin does not draw (gap
+`refresh-off-without-reason`). A read that is asked again lets go of the last
+answer first, so while it is out the page holds the spinner and nothing drawn
+from the old answer: no tiles, no rows, no search and no filters (the Kotlin
+keeps them all, gap `stale-answer-kept`). The tiles are drawn once the list is
+answered, and the search, the filters and the count once it lists a tool. The
+cost is drawn only above 0, and only inside the open card; the guidance and the
+parameters only where the tool sent them. The no-match line is drawn over a
+listed list while a search or a filter is set; on the screen it is drawn only
+when they leave no row, which the model cannot see (below).
 
 **Where the laws this card leans on come from** (`CSD5_GUIDE.md`, "The laws, by
 where each comes from"). The list's state follows its read and nothing else
@@ -306,10 +310,11 @@ its reason rather than taken away is the card's choice, data and not a theorem.
   `priced`, `guided` and `parameterised` each say "a listed tool has it".
   Whether the search and filters leave any row is not modelled: `no_match` is
   present in the model whenever one is set over a listed list.
+* *The filters across visits.* The search text and the two filters are held by
+  the app's view model (`val toolsViewModel`, `CIRISApp.kt:1781`), so a later visit
+  opens with the last ones set. The model starts each visit with none.
 * *One open card.* `expanded` is one bool. The Kotlin keeps the open card's name
   in a `remember`, so the same card is open again after a re-read.
-* *A number that was not sent.* v3.0.13 sends the two counts and a cost on every
-  200. In an answer that lacks one, the tile or the open card's cost is an em dash.
 * *What a row says.* A description, the guidance and the parameters are text;
   the model has that they are drawn, not what they say. A blank description
   draws nothing.
@@ -319,45 +324,152 @@ its reason rather than taken away is the card's choice, data and not a theorem.
 * *`entry`.* It is the screen asking when it opens, not a press. The tag derived
   for it, `btn_tools_entry`, exists in no Kotlin and is never drawn.
 * *The back arrow.* The screen has none of its own: the shell's back (CSD-149)
-  leaves it.
+  leaves it. The Kotlin's arrow is in the fence below.
 
 The old tags, and what CSD/5 derives for them (`check_csd5.py --tags CSD-014`
 prints the same):
 
 | derived (this model) | the Kotlin today |
 |---|---|
-| `card_tools_page` | `tools_list`: the page's scroll list, drawn in every state, holding the spinner, the reason there is no list, the tiles, the search and filters, the count, the rows and the empty card; `/scroll` reaches the page through it |
-| `state_tools_list` (value: the state) | the same name, on the page's scroll list |
-| `state_tools_list__loading` | `tools_loading`: a spinner |
-| `state_tools_list__error` | `tools_error` |
-| `state_tools_list__not_on_this_node` | `tools_not_on_this_node` |
-| `state_tools_list__refused` | the same name |
-| `state_tools_list__empty` | `tools_empty` |
-| `state_tools_list__idle`, `state_tools_list__populated` | none |
-| `stat_tools_total`, `stat_tools_providers` | the same names, on the two columns of `ToolsStatsCard` |
-| `input_tools_query`, `opt_tools_category.all`, `opt_tools_category.one`, `opt_tools_provider.all`, `opt_tools_provider.one`, `stat_tools_count` | the same names, on the search box, the two filter chips' menus and the count; a menu's other rows are `opt_tools_category.<category>` and `opt_tools_provider.<provider>`, and the chip that opens it is `opt_tools_category` or `opt_tools_provider` |
-| `row_tools_tool.<tool>` | `tool_${tool.name}`: the whole card, which is also the press that opens it |
+| `card_tools_page` | `tools_list`: the page's scroll list, drawn in every state, holding the spinner, the error card, the tiles, the search and filters, the count, the list and the empty card (`ToolsScreen.kt:112-118`); `/scroll` reaches the page through it |
+| `state_tools_list` (value: the state) | the same name, on the page's scroll list; it says `error` for a refusal and for a host with no such route too (gaps `owners-stop-drawn-as-failure`, `throttle-drawn-as-failure`, `not-here-drawn-as-failure`) |
+| `state_tools_list__loading` | `tools_loading`: a spinner at the top of the page, above whatever was drawn before (`:123-134`) |
+| `state_tools_list__error` | `tools_error`, the error card, its text the view model's sentence (`:138-153`) |
+| `state_tools_list__empty` | `tools_empty` (`:303-331`), with the no-match words while a search or a filter is set (`:305`) |
+| `state_tools_list__idle`, `state_tools_list__populated`, `state_tools_list__refused`, `state_tools_list__not_on_this_node` | none |
+| `stat_tools_total`, `stat_tools_providers` | the same names, on the two columns of `ToolsStatsCard` (`:346-376`) |
+| `input_tools_query`, `opt_tools_category.all`, `opt_tools_category.one`, `opt_tools_provider.all`, `opt_tools_provider.one`, `stat_tools_count` | the same names, on the search box, the two filter chips' menus (`:165-279`) and the count (`:281-289`); a menu's other rows are `opt_tools_category.<category>` and `opt_tools_provider.<provider>`, and the chip that opens it is `opt_tools_category` or `opt_tools_provider` |
+| `row_tools_tool.<tool>` | `tool_${tool.name}`: the whole card, which is also the press that opens it (`:384`) |
 | `txt_tools_tool_provider.<tool>`, `chip_tools_tool_category.<tool>`, `txt_tools_tool_description.<tool>`, `stat_tools_tool_cost.<tool>`, `txt_tools_tool_when_to_use.<tool>`, `txt_tools_tool_parameters.<tool>`, `btn_tools_expand.<tool>` | the same names; `btn_tools_expand.<tool>` is on the whole card |
-| `txt_tools_no_match` | the same name, in place of the rows |
+| `txt_tools_no_match` | the same name, on the card that is `tools_empty` when no tool is listed |
 | `btn_tools_entry` | none (not a press) |
-| `btn_tools_refresh`, `btn_tools_refresh__reason` | the same names |
+| `btn_tools_refresh` | the same name (`:95`) |
+| `btn_tools_back` (the fence below) | the same name, never drawn (`:78`) |
+
+**The back arrow is a draft.** The fence below is not checked by the gate, which
+reads only the `id:` it names.
+
+*Why it is a draft.* The screen passes its arrow to `ScreenTopBar` as
+`navigationIcon` (`ToolsScreen.kt:70-90`). Inside the shell, and the Tools
+screen is drawn nowhere else (`val showSidebar`, `CIRISApp.kt:2590-2594`, and
+`LocalInsideShell provides true` in both shells, `:6504`, `:6557`),
+`ScreenTopBar` drops `navigationIcon`, the top-level back the shell owns, and
+draws only a step back inside the screen (`flowNavigationIcon`, which Tools does
+not pass) and the actions (`ui/shell/ScreenTopBar.kt:67-69`, `:84-106`). So
+`btn_tools_back` is never drawn, and an
+Action that is never present fails L9 in the gated blocks.
+
+*Whose the mismatch is.* The client's: the arrow is dead code. The shell's own
+back leaves the screen (CSD-149).
+
+*What moves it.* Nothing moves it into the gated blocks. Deleting the arrow
+closes gap `back-never-drawn`, and the fence goes in the same commit.
+
+```yaml csd5-draft
+acts:
+  # Never drawn: ScreenTopBar drops navigationIcon inside the shell (ui/shell/ScreenTopBar.kt:84-106).
+  - {id: back, effect: [{leave: true}]}
+```
 
 ### 2.2 Where the code is behind the card
 
-None is open. An entry here is a place where the Kotlin does something other than
-what §2 and §2.1 say, with a pattern that holds while it is so.
-`check_csd_code_gaps.py` fails when an entry's pattern stops holding, so closing
-a gap means deleting its entry in the same commit.
+Each entry is a place where the Kotlin does something other than what §2 and
+§2.1 say, with a pattern that holds while it is so. `check_csd_code_gaps.py`
+fails when an entry's pattern stops holding, so closing a gap means deleting its
+entry in the same commit.
 
 ```yaml csd:code_gaps
-[]
+- id: list-state-not-said
+  card: 'the list says its state on one tag (state_tools_list, its value the state: idle, loading, error, refused, not_on_this_node, empty or populated), and the search box, the two filters, the count and the rows are the populated body'
+  code: 'the search box, the two filters and the count are drawn in every state, the count as "0 tools" before any answer, while the first read is out and after it failed'
+  issue: 'CIRISClient#702'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ToolsScreen.kt
+  open_while: '(?m)^ {12}item \{\n {16}Text\(\n\s+text = localizedString\("mobile\.tools_count"'
+- id: stale-answer-kept
+  card: 'a read that is asked again lets go of the last answer first: while it is out the page holds the spinner and nothing drawn from the old answer, and after it failed the failure is drawn alone (L3)'
+  code: 'refresh() sets isRefreshing and clears error, and keeps tools and metadata: the old rows, the two tiles and the filters stay drawn under the spinner, and under the error card after a failed re-read; the view model is the app''s, so a later visit opens on the last visit''s rows while its first read is out'
+  issue: 'CIRISClient#705'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ToolsViewModel.kt
+  open_while: 'copy\(isRefreshing = true, error = null\)'
+- id: failure-drawn-raw
+  card: 'a failed read draws Couldn''t read this and its second line (mobile.state_read_failed, mobile.state_read_failed_body), in the person''s language'
+  code: 'the error card draws the sentence the view model builds in English around the exception''s message, such as Failed to load tools: API error: HTTP 503 Service Unavailable'
+  issue: 'CIRISClient#705'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ToolsViewModel.kt
+  open_while: 'error = "Failed to load tools: '
+- id: not-here-drawn-as-failure
+  card: 'a bare 404, a host with no such route, draws not_on_this_node (mobile.state_not_on_this_node)'
+  code: 'getTools throws on every status but 200 and the view model draws every throw as the error card, so a node with no AI assistant folded in reads as a failed read'
+  issue: 'CIRISClient#699'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/**/Tools*.kt
+  open_until: 'ReadFailure|not_on_this_node'
+- id: owners-stop-drawn-as-failure
+  card: 'a 423 whose detail.kind is stopped_by_owner draws the list''s refused state with notice.stop.text'
+  code: 'getTools throws RuntimeException("API error: HTTP 423 Locked") and the view model draws it as the error card: the owner''s stop reads as a failed read. The client''s AgentHeldException (api/RuntimeWire.kt), which carries detail.kind, is thrown by sendMessage alone'
+  issue: 'CIRISClient#699'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/**/Tools*.kt
+  open_until: 'AgentHeld|stopped_by_owner|notice\.stop'
+- id: throttle-drawn-as-failure
+  card: 'a 429 whose error is rate_limit_exceeded draws the list''s refused state: the AI assistant is answering too many requests just now, try again shortly'
+  code: 'getTools throws RuntimeException on the 429 and the view model draws it as the error card. The client''s AgentRateLimitedException (api/AgentShed.kt) is thrown by sendMessage alone, and the bundle has no string for a read that is throttled (mobile.interact_shed_retrying is chat''s, and promises a resend this screen does not make)'
+  issue: 'CIRISClient#699'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/**/Tools*.kt
+  open_until: 'rate_limit_exceeded|TooManyRequests|AgentRateLimited'
+- id: empty-beside-the-spinner
+  card: 'the empty state is drawn only after an answer that listed no tool (L3)'
+  code: 'the empty card is guarded on !isLoading and not on !isRefreshing, so while an empty list is read again it is drawn under the spinner; before the first read starts (the view model''s first state has isLoading false) it is drawn for a frame'
+  issue: 'CIRISClient#705'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ToolsScreen.kt
+  open_while: 'filteredTools\.isEmpty\(\) && !state\.isLoading && state\.error == null'
+- id: no-match-drawn-as-empty
+  card: 'when the AI assistant listed tools and the search and filters leave none, a line of its own says so (txt_tools_no_match, mobile.tools_no_match); the empty state says No tools available whatever the filters are'
+  code: 'the empty card picks its words by whether a search or filter is set, and not by what was listed, so an answer that listed no tool reads No tools match your filters while a search or filter from an earlier visit is still set'
+  issue: 'CIRISClient#702'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ToolsScreen.kt
+  open_while: 'if \(state\.searchQuery\.isNotBlank\(\) \|\| state\.selectedCategory != null \|\| state\.selectedProvider != null\) \{'
+- id: refresh-off-without-reason
+  card: 'while the read is out Refresh is drawn off with the reason it shows, Loading... (mobile.common_loading, L5)'
+  code: 'the refresh IconButton is disabled while isLoading or isRefreshing and draws no reason'
+  issue: 'CIRISClient#700'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ToolsScreen.kt
+  open_until: '(?s:btn_tools_refresh.{0,600}mobile\.common_loading)|btn_tools_refresh__reason'
+- id: parameters-drawn-raw
+  card: 'the open card lists the tool''s parameters by name, the required ones marked (ToolParameterSchema.properties and .required)'
+  code: 'getTools keeps the schema''s top-level members with each value''s JSON text, so the card draws type: "object", properties: {...} and required: [...] as raw JSON, also for a tool that takes no parameters'
+  issue: 'CIRISClient#705'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'params\.entries\.associate \{ \(k, v\) -> k to v\.toString\(\) \}'
+- id: null-parameters-fail-the-list
+  card: 'a tool whose parameters are null (ToolInfoResponse.parameters is optional; the agent''s legacy path sends null) is listed with no parameters'
+  code: 'getTools reads parameters with .jsonObject, which throws on a JSON null, so one such tool fails the whole read and the page draws the error card'
+  issue: 'CIRISClient#705'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'tool\["parameters"\]\?\.jsonObject\?\.let'
+- id: missing-numbers-drawn-as-zero
+  card: 'a number the AI assistant did not send is drawn as an em dash, never as zero (L4)'
+  code: 'getTools turns a missing provider_count into 0, a missing total_tools into the count of parsed rows and a missing cost into 0.0; v3.0.13 sends all three on every 200, so this is reached only from an agent that does not'
+  issue: 'CIRISClient#705'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'providerCount = it\["provider_count"\]\?\.jsonPrimitive\?\.int \?: 0'
+- id: cost-unit-in-code
+  card: 'the cost is drawn as the number the AI assistant sent; the wire names no unit (§6, question 1)'
+  code: 'the open card draws the number followed by the English word credits, typed into the screen'
+  issue: 'CIRISClient#705'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ToolsScreen.kt
+  open_while: '"\$\{tool\.cost\} credits"'
+- id: back-never-drawn
+  card: 'the screen has no back arrow of its own; the shell''s back leaves it (CSD-149)'
+  code: 'ToolsScreen passes an arrow tagged btn_tools_back to ScreenTopBar as navigationIcon, which ScreenTopBar never draws inside the shell: dead code, kept in a csd5-draft fence (§2.1)'
+  issue: 'CIRISClient#734'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ToolsScreen.kt
+  open_while: 'btn_tools_back'
 ```
 
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the tool list | `GET /v1/system/tools` | CIRISAgent v3.0.13 (`routes/system/tools.py:119`, mounted by `routes/system/__init__.py:39`, `:72`); the node passes it to the AI assistant it is folded with (CIRISServer v0.7.5, `src/compose.rs:1612-1627`) | live: `getTools` (`CIRISApiClient.kt`, a direct `client.get`; `parseToolsBody` in `api/RuntimeWire.kt` reads the answer), called by `ToolsViewModel.refresh`. The AI assistant sends `parameters` as `{type, properties, required}` (`ciris_engine/schemas/adapters/tools.py:28-35`), or null for a tool that takes none: the client keeps the names in `properties` and which of them are in `required`. A 200 without a list is a failed read, not a list of none. **Masking the client cannot see:** no registry gives an empty 200 (`tools.py:131-133`); a provider that throws is logged and skipped while still counted in `provider_count` (`:76-84`); duplicate tool names merge their providers into one string and keep the first provider's description, parameters and cost (`:89-101`); `provider_count` is the number of provider class names, so two providers of one class count once (`:78-79`, `:113`); `cost` defaults to 0.0 on the agent (`routes/system/schemas.py:506`, `ciris_engine/schemas/adapters/tools.py:190`), so a client-only fix cannot tell free from unstated; the ask goes with CIRISAgent#1208, the agent's inventory reads (`docs/ROADMAP.md:187`) |
+| the tool list | `GET /v1/system/tools` | CIRISAgent v3.0.13 (`routes/system/tools.py:119`, mounted by `routes/system/__init__.py:39`, `:72`); the node passes it to the AI assistant it is folded with (CIRISServer v0.7.5, `src/compose.rs:1612-1627`) | live: `getTools` (`CIRISApiClient.kt`, a direct `client.get`, parsed as raw JSON), called at `ToolsViewModel.kt:105`. **Field defect:** the AI assistant sends `parameters` as `{type, properties, required}` (`ciris_engine/schemas/adapters/tools.py:28-35`) and the client keeps the top-level members (gap `parameters-drawn-raw`), so the card shows `type: "object"` and a raw `properties` blob instead of parameter names; the §2 example `["path","encoding"]` is what it should show. **Masking the client cannot see:** no registry gives an empty 200 (`tools.py:131-133`); a provider that throws is logged and skipped while still counted in `provider_count` (`:76-84`); duplicate tool names merge their providers into one string and keep the first provider's description, parameters and cost (`:89-101`); `provider_count` is the number of provider class names, so two providers of one class count once (`:78-79`, `:113`); `cost` defaults to 0.0 on the agent (`routes/system/schemas.py:506`, `ciris_engine/schemas/adapters/tools.py:190`), so a client-only fix cannot tell free from unstated; the ask goes with CIRISAgent#1208, the agent's inventory reads (`docs/ROADMAP.md:187`) |
 | the prohibited categories | **no route** — `prohibited:{category}`, CC 3.1.5.4 | CIRISAgent | **missing**; blocks `building` for `proposed:tools_prohibited` (CIRISAgent#1208) |
 | tool credits | `GET /v1/api/tools/balance`, `POST /v1/api/tools/purchase`, and three more | CIRISAgent v3.0.13 (`routes/tools.py:43`, prefix `/api/tools` under `/v1`; they pass to the CIRIS billing backend) | **not called**: `client/generated-api/src/commonMain/kotlin/ai/ciris/api/apis/ToolsApi.kt` declares the five `/v1/api/tools/*` routes, and nothing under `client/shared` constructs a `ToolsApi`. Not this screen's reads; a tool's credit balance may be where the cost's unit is answered (§6, question 1) |
 
@@ -409,12 +521,6 @@ about an answer is read from source: CIRISAgent v3.0.13 (`v3.0.13-stable`,
 `bd6021b`), CIRISServer v0.7.5 (`d8beb4f`), and this repo's Kotlin at the time
 of writing. A `where:` clause stays read from source until a flow has seen it.
 
-**Tests.** `ToolsBodyTest` reads the answer's body, `ToolsWireTest` gives the read
-each of its answers over a socket, and `ToolsScreenDrawnTest` draws the page for
-each. `StatusOnAPhoneTest` measures how far a category, a cost and the two numbers
-stand out from their ground, in both brightnesses and every palette, and draws the
-tiles at the width of a phone in every language.
-
 **Not tested here.** Whether a listed tool actually runs; this screen is an
 inventory and never invokes one. What unit `cost` counts (§6, question 1).
 
@@ -434,9 +540,10 @@ inventory can show both halves (CIRISAgent#1208).
 CIRISConstitution, with CIRISAgent — settle the prohibited set: CC 3.1.5.4's
 closed set at −1 or −0.5, or the agent's, which adds a category and a third
 severity (§6, question 2).
-CIRISClient — delete the generated `ToolsApi.kt`'s five `/v1/api/tools/*` routes
-or give them a screen; a generated client for routes no screen calls is a second
-source for a question `/v1/system/tools` already answers.
+CIRISClient — the gaps in §2.2, and delete the generated `ToolsApi.kt`'s five
+`/v1/api/tools/*` routes or give them a screen; a generated client for routes
+no screen calls is a second source for a question `/v1/system/tools` already
+answers.
 
 ## 6. Open questions
 

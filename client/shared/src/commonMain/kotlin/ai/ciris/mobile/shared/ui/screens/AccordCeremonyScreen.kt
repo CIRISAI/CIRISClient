@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.AccordCeremonyViewModel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -156,7 +155,7 @@ private fun MessageCard(msg: String, container: androidx.compose.ui.graphics.Col
         color = container,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(msg, fontSize = 12.sp, color = on, modifier = Modifier.padding(10.dp).testable(tag, msg))
+        Text(msg, fontSize = 12.sp, color = on, modifier = Modifier.padding(10.dp).testable(tag))
     }
 }
 
@@ -220,7 +219,7 @@ private fun IntroPhase(viewModel: AccordCeremonyViewModel, busy: Boolean) {
     Button(
         onClick = { viewModel.begin() },
         enabled = !busy,
-        modifier = Modifier.fillMaxWidth().testableClickable("btn_accord_ceremony_begin", enabled = !busy) { viewModel.begin() },
+        modifier = Modifier.fillMaxWidth().testableClickable("btn_accord_ceremony_begin") { viewModel.begin() },
     ) {
         Icon(CIRISIcons.shield, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
@@ -297,7 +296,6 @@ private fun ProvisionPhase(viewModel: AccordCeremonyViewModel, busy: Boolean, er
     )
 
     Spacer(Modifier.height(16.dp))
-    rememberTextInputDriver("input_ceremony_holder_name", holderName, enabled = !busy) { viewModel.setHolderName(it) }
     OutlinedTextField(
         value = holderName,
         onValueChange = { viewModel.setHolderName(it) },
@@ -307,7 +305,6 @@ private fun ProvisionPhase(viewModel: AccordCeremonyViewModel, busy: Boolean, er
         modifier = Modifier.fillMaxWidth().testable("input_ceremony_holder_name"),
     )
     Spacer(Modifier.height(10.dp))
-    rememberTextInputDriver("input_ceremony_key_id", keyId, enabled = !busy) { viewModel.setKeyId(it) }
     OutlinedTextField(
         value = keyId,
         onValueChange = { viewModel.setKeyId(it) },
@@ -317,7 +314,6 @@ private fun ProvisionPhase(viewModel: AccordCeremonyViewModel, busy: Boolean, er
         modifier = Modifier.fillMaxWidth().testable("input_ceremony_key_id"),
     )
     Spacer(Modifier.height(10.dp))
-    rememberTextInputDriver("input_ceremony_usb_path", usbPath, enabled = !busy) { viewModel.setUsbPath(it) }
     OutlinedTextField(
         value = usbPath,
         onValueChange = { viewModel.setUsbPath(it) },
@@ -330,7 +326,6 @@ private fun ProvisionPhase(viewModel: AccordCeremonyViewModel, busy: Boolean, er
         modifier = Modifier.fillMaxWidth().testable("input_ceremony_usb_path"),
     )
     Spacer(Modifier.height(10.dp))
-    rememberTextInputDriver("input_ceremony_pin", userPin, enabled = !busy, sensitive = true) { viewModel.setUserPin(it) }
     OutlinedTextField(
         value = userPin,
         onValueChange = { viewModel.setUserPin(it) },
@@ -351,7 +346,7 @@ private fun ProvisionPhase(viewModel: AccordCeremonyViewModel, busy: Boolean, er
     Button(
         onClick = { viewModel.provisionCurrent() },
         enabled = canProvision,
-        modifier = Modifier.fillMaxWidth().testableClickable("btn_ceremony_provision", enabled = canProvision) { viewModel.provisionCurrent() },
+        modifier = Modifier.fillMaxWidth().testableClickable("btn_ceremony_provision") { viewModel.provisionCurrent() },
     ) {
         if (busy) {
             CircularProgressIndicator(modifier = Modifier.size(14.dp).testable("spinner_ceremony_step"), strokeWidth = 2.dp)
@@ -415,7 +410,6 @@ private fun CosignPhase(viewModel: AccordCeremonyViewModel, busy: Boolean, error
             fontWeight = FontWeight.Bold,
         )
         Spacer(Modifier.height(8.dp))
-        rememberTextInputDriver("input_ceremony_cosign_usb", cosignUsb, enabled = !busy) { viewModel.setCosignUsbPath(it) }
         OutlinedTextField(
             value = cosignUsb,
             onValueChange = { viewModel.setCosignUsbPath(it) },
@@ -428,7 +422,6 @@ private fun CosignPhase(viewModel: AccordCeremonyViewModel, busy: Boolean, error
             modifier = Modifier.fillMaxWidth().testable("input_ceremony_cosign_usb"),
         )
         Spacer(Modifier.height(10.dp))
-        rememberTextInputDriver("input_ceremony_cosign_pin", cosignPin, enabled = !busy, sensitive = true) { viewModel.setCosignUserPin(it) }
         OutlinedTextField(
             value = cosignPin,
             onValueChange = { viewModel.setCosignUserPin(it) },
@@ -442,8 +435,7 @@ private fun CosignPhase(viewModel: AccordCeremonyViewModel, busy: Boolean, error
         Button(
             onClick = { viewModel.cosignCurrent() },
             enabled = cosignUsb.isNotBlank() && !busy,
-            modifier = Modifier.fillMaxWidth()
-                .testableClickable("btn_ceremony_cosign", enabled = cosignUsb.isNotBlank() && !busy) { viewModel.cosignCurrent() },
+            modifier = Modifier.fillMaxWidth().testableClickable("btn_ceremony_cosign") { viewModel.cosignCurrent() },
         ) {
             if (busy) {
                 CircularProgressIndicator(modifier = Modifier.size(14.dp).testable("spinner_ceremony_step"), strokeWidth = 2.dp)
@@ -474,8 +466,7 @@ private fun CosignPhase(viewModel: AccordCeremonyViewModel, busy: Boolean, error
         Button(
             onClick = { viewModel.assemble() },
             enabled = viewModel.canAssemble(),
-            modifier = Modifier.fillMaxWidth()
-                .testableClickable("btn_ceremony_assemble", enabled = viewModel.canAssemble()) { viewModel.assemble() },
+            modifier = Modifier.fillMaxWidth().testableClickable("btn_ceremony_assemble") { viewModel.assemble() },
         ) {
             if (busy) {
                 // One tag on the screen: while the co-sign form is drawn, its button's spinner has it.

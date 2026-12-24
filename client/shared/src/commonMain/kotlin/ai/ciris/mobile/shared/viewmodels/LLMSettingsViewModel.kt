@@ -366,8 +366,8 @@ class LLMSettingsViewModel(
     }
 
     /**
-     * Remove was pressed on a provider. Every one is asked about first (CIRISClient#690): its key is not kept here, and one
-     * made by setup comes back only by setting up again.
+     * Remove was pressed on a provider. Every one is asked about first (CIRISClient#690): what goes and what stays depends
+     * on where the AI assistant has it from (the page's `removalEffectKey`), and no key is kept here.
      */
     fun requestDeleteProvider(providerName: String) {
         say(LlmPart.SECTIONS, null)

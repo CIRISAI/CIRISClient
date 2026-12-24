@@ -47,7 +47,7 @@ fields:
     use: read
     type: "list[string]"
     example: ["metrics", "logs", "traces"]
-    renders: "What is being sent — Metrics · Logs · Reasoning traces (mobile.telemetry_signals, mobile.telemetry_signal_traces). The third one is the one that matters: `traces` means the AI assistant's reasoning leaves the device, and the form and the sheet say so (mobile.telemetry_traces_warning)."
+    renders: "What is being sent — Metrics · Logs · Traces (mobile.telemetry_signals). The third one is the one that matters: `traces` means the AI assistant's reasoning leaves the device."
     tag: "chip_telemetry_destination_signals.*"
   - ceg: x_private:export_destination_auth
     use: read
@@ -92,7 +92,7 @@ fields:
     type: int
     example: 184203
     renders: "184,203 tokens in 24 hours (mobile.telemetry_tokens_24h)"
-    tag: stat_telemetry_tokens_24h
+    tag: "proposed:telemetry_tokens_24h"
 ```
 
 **`telemetry_dest_consent_d1` is the field this CSD was written for.** An
@@ -107,7 +107,7 @@ row recording that it happened.
 populated: {tag: telemetry_overview}
 empty:     {tag: telemetry_destinations_empty, renders: "mobile.telemetry_no_export ('No export destinations configured. Tap + to add one.'). This is the GOOD empty: the safe state, stated plainly — and only when the destinations read answered with none (§2.1)."}
 loading:   {tag: telemetry_loading, renders: "the frame with a progress affordance and no sentence"}
-error:     {tag: telemetry_error, renders: "mobile.state_read_failed. A failed overview read draws no metrics (TelemetryData.readFailure, TelemetryScreen.kt `ReadFailureBlock`), and a failed destinations read draws its own error in place of the empty line. A write that did not land is no state of a read: it has lines of its own (§2.1, `write_declined`, `write_unknown`, `form_declined`)."}
+error:     {tag: telemetry_error, renders: "mobile.state_read_failed. A failed overview read draws no metrics (TelemetryData.readFailure, TelemetryScreen.kt `ReadFailureBlock`), and a failed destinations read draws its own error in place of the empty line. A failed WRITE is still drawn nowhere: `TelemetryViewModel._destinationError` is not a parameter of `TelemetryScreen` (§2.2, write-outcomes-not-drawn)."}
 ```
 
 The defaults-as-health failure this card first recorded (a failed read drawn as
@@ -123,9 +123,10 @@ assistant, and `ShellEntry.MORE_AGENT` (`ShellDestination.kt`) draws that row
 only where an AI assistant is attached (`agentOnly = null`: every card of the
 row). So these blocks are gated and name the Kotlin. They model what the screen
 draws and sends today, with the laws' corrections where the Kotlin breaks one,
-each declared in §2.2. What §1 and §6 envision and nothing on the screen does,
-a `consent:scope:*` record and receipt for an export, is not modelled. It is a
-code gap (`export-consent-not-recorded`).
+each declared in §2.2. What §1 and §6 envision and nothing on the screen does —
+a `consent:scope:*` record and receipt for an export, a warning on `traces`,
+the cost of the AI assistant in tokens — is not modelled. Each is a code gap
+(`export-consent-not-recorded`, `traces-not-warned`, `cost-not-drawn`).
 
 Every claim about the AI assistant and the node below is **read from source**
 (CIRISAgent v3.0.13, CIRISServer v0.7.5); no flow has driven this screen.
@@ -261,9 +262,8 @@ writes:
     observed_by: destinations
   # PUT /v1/telemetry/export/destinations/{destination_id} (telemetry_export.py:301-356; ADMIN), from the edit form.
   # Partial: only the members sent change (:327, exclude_unset), so a blank credential, which the client leaves out,
-  # keeps the stored one. For a type of none the client sends auth_value as null (updateBody, models/TelemetryExport.kt),
-  # which is applied: none leaves no credential. Declined: 404 "Destination '<id>' not found" (:322-323), 422, 403, 401,
-  # the owner's stop.
+  # keeps the stored one, and so does a type of none, which the client also leaves it out for (gap
+  # none-on-edit-keeps-credential). Declined: 404 "Destination '<id>' not found" (:322-323), 422, 403, 401, the owner's stop.
   update:
     via: {verb: PUT, path: "/v1/telemetry/export/destinations/{destination_id}"}
     sends: [name, endpoint, format, signals, auth_type, secret, header, interval, enabled]
@@ -271,7 +271,7 @@ writes:
     way_back: none
     confirm: true
     observed_by: destinations
-  # The same PUT with {enabled: true}, from the row's switch (TelemetryViewModel.setDestinationEnabled).
+  # The same PUT with {enabled: true}, from the row's switch (TelemetryViewModel.toggleDestinationEnabled).
   enable:
     via: {verb: PUT, path: "/v1/telemetry/export/destinations/{destination_id}"}
     sends: []
@@ -339,19 +339,18 @@ instances:
       not_on_this_node: telemetry_not_on_this_node
       populated: telemetry_overview
   # What the overview answered: services online of the total, the cognitive state, CPU and memory, and the day's
-  # messages, tasks and errors (the AI assistant's numbers), the tokens of a day and the disk it uses
-  # (routes/telemetry_models.py:50-62). A member the answer does not carry is an em dash, never a 0.
+  # messages, tasks and errors (the AI assistant's numbers). The route carries disk too (disk_used_mb,
+  # routes/telemetry_models.py:62, set at telemetry.py:298), but getTelemetry does not map it and the view model sets
+  # it null, so it is not drawn (gap cost-not-drawn).
   - {id: services_online, primitive: Metric, of: overview, present: read_ok, shown: read_ok}
   - {id: cognitive_state, primitive: FieldRow, of: overview, present: read_ok}
   - {id: cpu, primitive: Metric, of: overview, present: read_ok, shown: read_ok}
   - {id: memory, primitive: Metric, of: overview, present: read_ok, shown: read_ok}
-  - {id: disk, primitive: Metric, of: overview, present: read_ok, shown: read_ok}
   - {id: messages, primitive: Metric, of: overview, present: read_ok, shown: read_ok}
   - {id: tasks, primitive: Metric, of: overview, present: read_ok, shown: read_ok}
   - {id: errors, primitive: Metric, of: overview, present: read_ok, shown: read_ok}
-  - {id: tokens_24h, primitive: Metric, of: overview, present: read_ok, shown: read_ok}
   # Service Health: the same counts again as rows (TelemetryViewModel.buildServiceHealthItems).
-  - {id: health, primitive: ItemRow, of: overview, per: health_item, present: read_ok, was: "row_telemetry_health.${item.id}"}
+  - {id: health, primitive: ItemRow, of: overview, per: health_item, present: read_ok, was: "row_telemetry_health.${item.name}"}
   # The export destinations' block, under the "Export Destinations" heading.
   - id: destinations
     primitive: StateBlock
@@ -385,18 +384,14 @@ instances:
   - {id: endpoint, primitive: Field, var: endpoint, present: "form != closed"}
   - {id: format, primitive: Choice, var: format, present: "form != closed", was: [opt_telemetry_format, "opt_telemetry_format.$f"]}
   - {id: signals, primitive: Choice, var: signals, present: "form != closed", was: "opt_telemetry_signals.$pick"}
-  # What traces hold, as soon as they are ticked (mobile.telemetry_traces_warning). The sheets before a save and before a
-  # destination is turned on say it again in their note.
-  - {id: traces_warning, primitive: FieldRow, present: "form != closed and signals = with_traces"}
   - {id: auth_type, primitive: Choice, var: auth_type, present: "form != closed", was: [opt_telemetry_auth_type, "opt_telemetry_auth_type.$a"]}
   - {id: secret, primitive: Field, var: secret, present: "form != closed and auth_type != none"}
   - {id: header, primitive: Field, var: header, present: "form != closed and auth_type = header"}
   - {id: interval, primitive: Field, var: interval, present: "form != closed"}
   - {id: enabled, primitive: Choice, var: enabled, present: "form != closed"}
   - {id: form_declined, primitive: FieldRow, present: "form != closed and result = declined"}
-  # Before a new destination is saved: where it sends, in which format and how often; what; with which credential (its
-  # kind, never its value). The note says what traces hold when they are ticked, and that what has been sent stays sent,
-  # or that the destination is saved switched off.
+  # Before a new destination is saved: where it sends, what, how often, with which credential, and that once it is on
+  # what it has sent cannot be called back.
   - id: confirm_create
     primitive: ConfirmSheet
     while: "form = add"
@@ -406,7 +401,6 @@ instances:
         on_ok:      [{set: {form: closed}}, {ask: destinations}]
         on_refused: [{set: {result: declined}}]
         on_fail:    [{set: {form: closed, result: unknown}}, {ask: destinations}]
-    was: {fact_1: telemetry_confirm_create_fact_1, fact_2: telemetry_confirm_create_fact_2, fact_3: telemetry_confirm_create_fact_3, note: telemetry_confirm_create_note, confirm: btn_telemetry_confirm_create_confirm, cancel: btn_telemetry_confirm_create_cancel}
   # The same before an edit is saved.
   - id: confirm_update
     primitive: ConfirmSheet
@@ -417,7 +411,6 @@ instances:
         on_ok:      [{set: {form: closed}}, {ask: destinations}]
         on_refused: [{set: {result: declined}}]
         on_fail:    [{set: {form: closed, result: unknown}}, {ask: destinations}]
-    was: {fact_1: telemetry_confirm_update_fact_1, fact_2: telemetry_confirm_update_fact_2, fact_3: telemetry_confirm_update_fact_3, note: telemetry_confirm_update_note, confirm: btn_telemetry_confirm_update_confirm, cancel: btn_telemetry_confirm_update_cancel}
   # Before a destination that is off is turned on: where it sends and what, from the row.
   - id: confirm_enable
     primitive: ConfirmSheet
@@ -428,8 +421,7 @@ instances:
         on_ok:      [{ask: destinations}]
         on_refused: [{set: {result: declined}}]
         on_fail:    [{set: {result: unknown}}, {ask: destinations}]
-    was: {fact_1: telemetry_confirm_enable_fact_1, fact_2: telemetry_confirm_enable_fact_2, fact_3: telemetry_confirm_enable_fact_3, note: telemetry_confirm_enable_note, confirm: btn_telemetry_confirm_enable_confirm, cancel: btn_telemetry_confirm_enable_cancel}
-  # Before a destination is deleted: the export stops, its credential is gone with it, and what was sent stays sent.
+  # Before a destination is deleted: the export stops, and its credential is gone with it.
   - id: confirm_delete
     primitive: ConfirmSheet
     while: has_rows
@@ -439,7 +431,6 @@ instances:
         on_ok:      [{ask: destinations}]
         on_refused: [{set: {result: declined}}]
         on_fail:    [{set: {result: unknown}}, {ask: destinations}]
-    was: {fact_1: telemetry_confirm_delete_fact_1, fact_2: telemetry_confirm_delete_fact_2, fact_3: telemetry_confirm_delete_fact_3, note: telemetry_confirm_delete_note, confirm: btn_telemetry_confirm_delete_confirm, cancel: btn_telemetry_confirm_delete_cancel}
   # Before a test: a request reaches the endpoint now, with the stored credential when there is one, whether the
   # destination is on or off.
   - id: confirm_test
@@ -461,21 +452,21 @@ acts:
   # Not a press: every 5 s while the screen is drawn (POLL_INTERVAL_MS) the overview is asked again.
   - {id: poll, present: "overview in [ok, failed]", effect: [{ask: overview}]}
   # The top bar's refresh: both reads again. Disabled while the overview is out, and it says why.
-  - {id: refresh, present: "form = closed", slots: [reason], enabled: "overview != pending", reason: mobile.state_loading,
+  - {id: refresh, present: "form = closed", enabled: "overview != pending", reason: mobile.state_loading,
      effect: [{set: {result: none}}, {ask: overview}, {ask: destinations}]}
-  # The + beside "Export Destinations": opens the empty form. Only once the list answered.
+  # The + beside "Export Destinations": opens the empty form. Only once the list answered (gap add-drawn-without-a-list).
   - {id: add, present: "listed and form = closed", effect: [{set: {form: add, result: none}}]}
   # A row's edit: opens the form on that destination.
   - {id: edit, per: destination, present: "has_rows and form = closed", effect: [{set: {form: edit, result: none}}], was: "btn_telemetry_edit.${destination.id}"}
   # The form's Cancel, or a tap outside it.
   - {id: cancel, present: "form != closed", effect: [{set: {form: closed, result: none}}]}
   # The form's Save: the sheet first. Off until the name, the endpoint and the interval are filled and a signal is
-  # ticked, and its reason names what is missing after the word ("Required: Name, Endpoint"). Off too while a write is out.
-  - {id: save, present: "form = add", slots: [reason], enabled: form_full, reason: mobile.common_required,
+  # ticked (gap save-off-without-reason: the code draws no reason and does not ask for the interval).
+  - {id: save, present: "form = add", enabled: form_full, reason: mobile.common_required,
      effect: [{set: {result: none}}, {open: confirm_create}]}
-  - {id: save_changes, present: "form = edit", slots: [reason], enabled: form_full, reason: mobile.common_required,
+  - {id: save_changes, present: "form = edit", enabled: form_full, reason: mobile.common_required,
      effect: [{set: {result: none}}, {open: confirm_update}]}
-  # The row's switch, turned on: the sheet first.
+  # The row's switch, turned on: the sheet first (gap enable-sent-without-confirm).
   - {id: enable, per: destination, present: "has_rows and not destinations.active and form = closed",
      effect: [{set: {result: none}}, {open: confirm_enable}], was: "btn_telemetry_enable.${destination.id}"}
   # The row's switch, turned off: one step, the way out of the flow.
@@ -489,11 +480,10 @@ acts:
         on_refused: [{set: {result: declined}}]
         on_fail:    [{set: {result: unknown}}, {ask: destinations}]
     was: "btn_telemetry_disable.${destination.id}"
-  # The row's delete: the sheet first.
+  # The row's delete: the sheet first (gap delete-sent-without-confirm).
   - {id: delete, per: destination, present: "has_rows and form = closed", effect: [{set: {result: none}}, {open: confirm_delete}], was: "btn_telemetry_delete.${destination.id}"}
-  # The row's test: the sheet first (gap test-sent-without-confirm). A new test clears the last one's line. While one is
-  # out no second one is sent: every row's test is off, with the reason beside it (the model's writes take no time).
-  - {id: test, per: destination, slots: [reason], present: "has_rows and form = closed", effect: [{set: {tested: none}}, {open: confirm_test}], was: {root: "btn_telemetry_test.${destination.id}", reason: "btn_telemetry_test__reason.${destination.id}"}}
+  # The row's test: the sheet first (gap test-sent-without-confirm). A new test clears the last one's line.
+  - {id: test, per: destination, present: "has_rows and form = closed", effect: [{set: {tested: none}}, {open: confirm_test}], was: "btn_telemetry_test.${destination.id}"}
   # A tap on the test's line clears it.
   # Not while the form is open: the AlertDialog is modal over the row.
   - {id: clear_test, per: destination, present: "has_rows and tested != none and form = closed", effect: [{set: {tested: none}}], was: "btn_telemetry_clear_test.${destination.id}"}
@@ -502,38 +492,32 @@ acts:
 **Reading the blocks.** The overview is asked when the screen opens and every
 5 s after, and Refresh asks it and the destinations again; Refresh is off while
 the overview's read is out and says why. While the overview is out nothing of
-an earlier answer is drawn as the answer (a timed read keeps the last one, gap
-`poll-keeps-answer`). An answer draws the services online of the total, the
-cognitive state, CPU, memory and disk, the day's messages, tasks, errors and
-tokens, each the AI assistant's number, and the same counts again as Service
-Health rows; what the answer did not carry is an em dash. The AI assistant
-builds its overview from zeros and fills in what its services answered, so a 0
-it sent can't be told from one nobody measured (an ask of CIRISAgent, as in
-CSD-025 §6). A failed read draws "Couldn't read this" and no number; a
+an earlier answer is drawn as the answer (the code keeps the last one, gaps
+`loading-not-drawn` and `poll-keeps-answer`). An answer draws the services
+online of the total, the cognitive state, CPU, memory, and the day's messages,
+tasks and errors, each the AI assistant's number, and the same counts again as
+Service Health rows. A failed read draws "Couldn't read this" and no number; a
 bare 404 draws "This device doesn't report AI assistant telemetry."
 
 The destinations block is its own read with its own outcome. "No export
 destinations configured" is drawn only when the AI assistant answered with
 none: that is the safe state, and a read that is still out or failed must not
-look like it. A role below ADMIN is answered 403 and sees the refusal, not an
-empty list, and no +.
+look like it (gap `destinations-loading-not-drawn`). A role below ADMIN is
+answered 403 and sees the refusal, not an empty list, and no +.
 
 *Adding or editing.* The form holds the name, the endpoint, the format, which
 signals, the credential type with the credential (masked) and, for a custom
 header, its name, the interval, and whether it is on. The credential and the
 header name are sent only while their fields are drawn: under None neither is
 sent, under Bearer or Basic the header name is not, whatever was typed before
-the type changed. On an edit, None clears the credential: the update sends
-`auth_value` as null, and the sheet says that the saved credential is removed;
-a type kept with its field left blank keeps it, and the sheet says that. As
-soon as traces are ticked the form says what they hold and where they go
-(`mobile.telemetry_traces_warning`), and the sheet says it again before
-anything is saved (CIRISClient#686). Save is off until the name, endpoint and
-interval are filled and a signal is ticked, and says "Required" with the names
-of what is missing. Save opens the sheet, which states what will be sent and to
-whom, the credential's kind (never its value), and that what has been sent
-can't be called back, or that the destination is saved switched off. Confirm
-sends it.
+the type changed. On an edit, None leaves the credential out of the update
+rather than clearing it, so the destination keeps the one it had (gap
+`none-on-edit-keeps-credential`). Save is off until the
+name, endpoint and interval are filled and a signal is ticked, and says
+"Required" (`mobile.common_required`, the closest key the bundle holds; a
+sentence naming what is missing is wanted). Save opens the sheet, which states
+what will be sent and to whom, the credential's kind (never its value), and
+that once on, what has been pushed cannot be called back. Confirm sends it.
 Made: the form closes and the list is read again. Declined (a name already used,
 an interval outside 10–3600 s, an endpoint that is not http(s), a role below
 ADMIN, the owner's stop): a line in the form, which stays open. Not known: the
@@ -544,17 +528,15 @@ The model's texts start blank, where the code's interval starts at "60" and the
 edit form's name, endpoint and interval start as the destination's. So the
 model reaches Save only after those are typed. A person can save sooner; what
 is drawn and sent then is what the model has once they are typed, so the model
-misses no state that draws or sends anything else. The format's three names
-(OTLP, Prometheus, Graphite) are product names, the same in every language.
+misses no state that draws or sends anything else.
 
 *A destination's row.* The switch turned on opens a sheet (the flow starts
-again), which says what traces hold when the destination takes them; turned off
-it is one step (the flow stops at the AI assistant's next check). Delete opens
-a sheet; Test should open one, because a test reaches the endpoint now, with
-the stored credential when there is one (gap `test-sent-without-confirm`). A
-test's 200 is drawn on its row until it is tapped away; whether the endpoint
-answered is what the 200 says, which the model does not follow (CSD5.md §6,
-item 2). A refusal and no answer are each their own line.
+again); turned off it is one step (the flow stops at the AI assistant's next
+check). Delete opens a sheet; Test opens a sheet, because a test reaches the
+endpoint now, with the stored credential when there is one. A test's 200 is drawn on its row until
+it is tapped away; whether the endpoint answered is what the 200 says, which the
+model does not follow (CSD5.md §6, item 2). A refusal and no answer are each
+their own line.
 
 *What a pass does not tell you.* That a destination that is off stops sending:
 the client sends `enabled: false` and the AI assistant decides (§5). That the
@@ -587,6 +569,12 @@ fails when an entry's pattern stops holding, so closing a gap means deleting its
 entry in the same commit.
 
 ```yaml csd:code_gaps
+- id: loading-not-drawn
+  card: 'the overview block is idle before the first ask and loading while a read is out, and nothing of an earlier answer or failure is drawn as the answer while one is (CSD/5 L3)'
+  code: 'the spinner (telemetry_loading) is drawn while nothing was read and nothing failed, which is idle and the first read alike; after a reading or a failure, a re-read keeps it drawn until it lands, with a greyed Refresh the only sign'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
+  open_while: 'else if \(!telemetryData\.hasReading\)'
 - id: poll-keeps-answer
   card: 'the 5 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the overview goes and the block is loading on every timed read'
   code: 'startPolling asks every POLL_INTERVAL_MS (5 s) and keeps the last overview, or the last failure, drawn while the read is out; Refresh stays enabled while a timed read is out. Right for a timed read; the model cannot say so (CSD5 section 6, as CSD-016 has it)'
@@ -594,18 +582,108 @@ entry in the same commit.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TelemetryViewModel.kt
   open_while: 'pace\.pause\(POLL_INTERVAL_MS\)'
   blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
+- id: answer-outlives-visit
+  card: 'each time the screen opens it has asked nothing yet, and draws no overview, no destination and no failure until the reads of this visit answer (`overview = idle`, `destinations = idle`)'
+  code: 'the view model is the app''s (CIRISApp.kt, `viewModel { TelemetryViewModel(apiClient) }`) and leaving the screen only stops the poll, so the screen opening again draws the last visit''s overview and destinations, or their failures, until this visit''s reads land; the last test''s line (_testResult) and a form left open (_showDestinationDialog, its fields typed afresh) come back too'
+  issue: 'CIRISClient#701'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TelemetryViewModel.kt
+  open_until: '_telemetryData\.value = TelemetryData\(\)'
+- id: destinations-loading-not-drawn
+  card: 'the destinations block is idle before its read and loading while it is out; "No export destinations configured" is drawn only when the AI assistant answered with none (CSD/5 L3)'
+  code: 'TelemetryScreen is not given destinationsLoading, so before the first answer, and while any re-read is out, the empty line is drawn from the view model''s starting empty list: the screen says nothing is configured before it has asked'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
+  open_until: 'destinationsLoading'
+- id: add-drawn-without-a-list
+  card: 'the + beside Export Destinations is drawn once the destinations read answered with a list, so a role below ADMIN, a stopped AI assistant or a device with none is not offered a form whose Save cannot land (CSD/5 L5)'
+  code: 'the + is drawn whatever the destinations read said, before it answered and after it failed or was refused'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
+  open_while: 'IconButton\(onClick = onAddDestination, modifier'
+- id: save-sent-without-confirm
+  card: 'Save opens a sheet that states where the destination sends, which signals (traces among them), how often, the credential''s kind, and that what it has pushed cannot be called back; the create or the update is sent from its confirm (CSD/5 L6, way_back none)'
+  code: 'Save in ExportDestinationDialog sends the create or the update at the press, with no sheet'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
+  open_while: 'confirmButton = \{\s*TextButton\(\s*onClick = \{(?:\s*//[^\n]*)*(?:\s*val \([^)\n]*\) = [\w.]*exportAuthFor\([^\n]*)?\s*onSave\('
+- id: enable-sent-without-confirm
+  card: 'turning a destination on opens a sheet that states where it sends and what; the enable is sent from its confirm (CSD/5 L6, way_back none). Turning it off stays one step'
+  code: 'the row''s Switch sends the PUT at a tap, on and off alike'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
+  open_while: 'onCheckedChange = \{ onToggle\(\) \}'
+- id: delete-sent-without-confirm
+  card: 'Delete opens a sheet that says the export stops and the stored credential goes with it; the delete is sent from its confirm (CSD/5 L6, way_back none: the AI assistant never gives the credential back). The way out of the flow stays one step, the switch'
+  code: 'the row''s delete IconButton sends the DELETE at the press'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
+  open_while: 'IconButton\(onClick = onDelete, modifier'
 - id: test-sent-without-confirm
   card: 'Test opens a sheet that says a request reaches the endpoint now, with the stored credential when there is one, whether the destination is on or off; the test is sent from its confirm (CSD/5 L6, way_back none). Whether a test deserves the sheet is open, for the owner (Eric) to rule'
   code: 'the row''s test IconButton sends the POST at the press'
   issue: 'CIRISClient#728'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
   open_while: 'IconButton\(onClick = onTest, modifier'
+- id: none-on-edit-keeps-credential
+  card: 'saving an edit with the credential type None leaves the destination with no credential: the update sends auth_value as null, which the partial PUT applies (telemetry_export.py:327 keeps a member sent null), so what the form shows as no credential is no credential'
+  code: 'under None exportAuthFor gives the credential as null, and ExportDestinationUpdate''s authValue defaults to null, which the client''s JSON leaves out of the body (encodeDefaults off), so the PUT never names auth_value and the destination keeps the credential it had; only delete discards it. A later edit back to Bearer, Basic or Header with the field left blank (as the edit form opens) sends no credential either, and the kept one is used again'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/TelemetryExport.kt
+  open_while: '(?s)\A(?=.*data class ExportDestinationUpdate\((?:(?!\n\)|EncodeDefault).)*?@SerialName\("auth_value"\)\s*val authValue: String\? = null,)(?=.*AuthType\.NONE -> null to null)'
+- id: save-off-without-reason
+  card: 'Save is off while the name, the endpoint or the interval is blank or no signal is ticked, and draws why (mobile.common_required; a sentence naming what is missing is wanted)'
+  code: 'Save is disabled with no words, and isValid does not ask for the interval: a blank interval is sent as 60, which is not drawn'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
+  open_while: 'val isValid = name\.isNotBlank\(\) && endpoint\.isNotBlank\(\) && signals\.isNotEmpty\(\)'
+- id: refresh-reason
+  card: 'Refresh, off while the overview''s read is out, says why (mobile.state_loading)'
+  code: 'the refresh glyph is disabled while a press of Refresh is out, with no words'
+  issue: 'CIRISClient#700'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
+  open_until: 'mobile\.state_loading'
+- id: write-outcomes-not-drawn
+  card: 'a write that is declined draws a line (in the form for a save, which stays open; on the page otherwise), and one with no answer draws that it is not known whether it landed, closes the form and reads the list again'
+  code: 'every failed save, switch and delete sets TelemetryViewModel._destinationError, which TelemetryScreen does not take: nothing is drawn, the form stays open on any failure, the switch springs back, and nothing is read again after no answer'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
+  open_until: 'destinationError'
+- id: delete-outcome-indistinct
+  card: 'a declined delete and a delete with no answer are told apart (declined, unknown)'
+  code: 'deleteExportDestination returns false for a non-2xx and for a thrown call alike'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'logError\(method, "API returned non-success status: \$\{response\.status\}, body=\$errorBody"\)\s*return false'
+- id: test-refusal-drawn-as-result
+  card: 'the AI assistant''s no to a test (403 below ADMIN, 404 for a destination gone, the owner''s stop) is drawn as a refusal, apart from the test''s own answer about the endpoint'
+  code: 'testExportDestination turns a non-2xx into a TestResult with success false and "API error: HTTP 403", drawn on the row as the endpoint failing; a test with no answer is drawn the same way ("Error: ..."), and nothing is read again after it'
+  issue: 'CIRISClient#699'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'statusCode = response\.status\.value,\s*message = "API error: HTTP'
+- id: words-built-in-code
+  card: 'every word the screen draws or speaks is in the person''s language, from the bundle'
+  code: 'the activity labels (Messages Processed, Tasks Completed, Errors), the resource labels (CPU, Memory), the Service Health rows (Healthy Services, Degraded Services, Messages (24h), Tasks (24h), Errors (24h)), the test glyph''s spoken label (Test) and the cognitive state, format, signal and credential-type names (WORK, OTLP, TRACES, BEARER) are English written in code'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
+  open_while: 'MetricRow\("Messages Processed"'
+- id: traces-not-warned
+  card: 'ticking traces says that the AI assistant''s reasoning, and through subject_key_ids what it reasoned about people, leaves the device to the endpoint (section 6, item 5); the sheet before a save says it again'
+  code: 'the three signals are equal checkboxes labelled with the enum names, and nothing is said about traces'
+  issue: 'CIRISClient#686'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
+  open_while: 'Text\(signal\.name\)'
 - id: export-consent-not-recorded
   card: 'an export destination created or enabled is a consent:scope row naming the endpoint and the signals, drawn on the row as a receipt: who asked, what leaves, to whom, since when (telemetry_dest_consent_d1, section 6, item 4)'
   code: 'no row is written and none is drawn; the routes rewrite the AI assistant''s stored list of destinations and the row draws name, endpoint, signals and format only'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
   open_until: 'telemetry_dest_consent'
   blocked_on: 'CIRISAgent#1204'
+- id: cost-not-drawn
+  card: 'the overview draws what the AI assistant consumed: tokens in 24 hours (mobile.telemetry_tokens_24h), from the overview''s tokens_24h, and the disk it uses (mobile.system_disk), from disk_used_mb'
+  code: 'getTelemetry maps no token, cost, energy or disk member of the overview (all carried, routes/telemetry_models.py:50-62), and the screen draws none, though the bundle holds the labels; TelemetryViewModel sets diskUsedMb null with a comment saying the route does not carry it, which is wrong'
+  issue: 'CIRISClient#709'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
+  open_until: 'telemetry_tokens_24h'
 ```
 
 ## 3. Contracts (who)
@@ -646,7 +724,7 @@ Open More › This AI assistant › Telemetry on an install with an AI assistant
 ```yaml
 expect:
   state: populated
-  visible: [stat_telemetry_memory, stat_telemetry_tokens_24h, stat_telemetry_services_online]
+  visible: [stat_telemetry_memory, telemetry_tokens_24h, stat_telemetry_services_online]
 ```
 
 With no export configured.
@@ -678,8 +756,8 @@ expect:
   absent: [nav_epistemic_telemetry]
 ```
 
-The third fails today: a destination's card draws neither the credential's kind
-nor the consent (§2.2, `export-consent-not-recorded`).
+The first and the third fail today: the tokens, the credential's kind and the
+consent are not drawn (§2.2, `cost-not-drawn`, `export-consent-not-recorded`).
 
 ## 5. QA plan
 
@@ -702,20 +780,21 @@ confirm.**
 2. **Every part carries its tag.** The numbers, the two blocks' states, a
    destination's row with its switch, test, edit and delete, and every field of
    the add dialog. (`btn_telemetry_back` is never drawn inside the shell.)
-3. **A write that did not land says so — closed.** The two reads' failures are
-   drawn (`readFailure`, `destinationsFailure`), and so is a write's no, with
-   its reason, and a write with no answer, after which the list is read again.
+3. **A failed write does not reach the screen.** The two reads' failures are
+   drawn now (`readFailure`, `destinationsFailure`). `_destinationError` is
+   still not a parameter of `TelemetryScreen`: a failed save, switch or delete
+   is silent (§2.2, write-outcomes-not-drawn).
 4. **CC conflict — the substantive one.** Configuring a telemetry export is a
    consent-relevant act with no consent record. **Ask (CIRISAgent): emit a
    `consent:scope:*` row (CC 3.3.1 / CC 3.4.5) when an export destination is
    created or enabled, naming the endpoint and the signal set,** so the audit
    can answer where an agent's traces have been going. And render it here as a
    receipt: *who asked, what leaves, to whom, since when.*
-5. **The `traces` signal deserves a warning — given (CIRISClient#686).**
+5. **The `traces` signal deserves a warning the screen does not give.**
    Exporting `metrics` is operational. Exporting `traces` sends the agent's
    reasoning — and, through `subject_key_ids`, material about the people it
-   reasoned about — off the node. The form says so when they are ticked, and
-   the sheet before a save and before a destination is turned on says it again.
+   reasoned about — off the node. The signal checkboxes render as three equal
+   chips.
 6. **Recommended placement: unchanged, but split.** The dashboard half belongs
    under This node. The export console is arguably an "Everything I shared"
    card, since that instrument is where a person looks for "what has left
@@ -732,6 +811,10 @@ the field names match; `auth_value` comes back `***REDACTED***` and the edit for
 correctly does not prefill it.
 
 **Still open**
+- A 403 on the **test** call is returned as `TestResult(statusCode=403)` — the
+  same as the destination answering 403.
+- An observer opening the screen gets "HTTP 403" as a plain error; every destinations
+  route is ADMIN, the list included (the overview is not).
 - A telemetry export is a standing egress with no consent record:
   `blocked_by: CIRISAgent#1204`.
 

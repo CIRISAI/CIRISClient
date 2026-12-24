@@ -1,218 +1,636 @@
 package ai.ciris.mobile.shared.viewmodels
 
-import ai.ciris.mobile.shared.ProductInfo
-import ai.ciris.mobile.shared.PurchaseLauncher
+import ai.ciris.mobile.shared.api.RouteNotOnThisHost
+import ai.ciris.mobile.shared.ui.screens.BALANCE_NOT_ON_THIS_NODE
+import ai.ciris.mobile.shared.PurchaseError
 import ai.ciris.mobile.shared.PurchaseResultType
 import ai.ciris.mobile.shared.api.CIRISApiClientProtocol
+import ai.ciris.mobile.shared.api.CreditStatusData
 import ai.ciris.mobile.shared.auth.BillingCredentialRefreshOutcome
 import ai.ciris.mobile.shared.auth.TokenManager
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.platform.PollPace
+import ai.ciris.mobile.shared.ui.screens.CreditProduct
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.coroutines.resume
 
 /**
- * The money page (CSD-056): what the AI assistant says is left, what the platform's store sells, and what the last
- * purchase and the last renewal of the billing credential came to. Every line is somebody's answer: the balance is the
- * AI assistant's, a price is the store's, and a purchase says whose answer it was.
+ * Shared ViewModel for billing/credits interface
+ * Uses CIRISApiClient for all API calls (centralized auth handling)
  *
- * The page's visit is [enter]. The view model lives as long as the app, so nothing the last visit read is drawn in the
- * next one; what a purchase came to is, because a payment that was taken and not credited stays so.
+ * Features:
+ * - Credit balance tracking
+ * - Product catalog display
+ * - Balance refresh
+ * - Purchase status tracking
+ *
+ * Note: Actual Google Play purchase flow is platform-specific and handled
+ * by platform adapters. This ViewModel provides the shared state management
+ * and API communication layer.
  */
 class BillingViewModel(
     private val apiClient: CIRISApiClientProtocol,
-    /** A provider token a purchase can be redeemed with, renewed silently where that works; null when a person has to. */
-    private val validToken: suspend () -> String? = { TokenManager.shared?.ensureValidToken() },
-    /** The billing credential was refused: renew it silently where that works. Never the session's door. */
-    private val credentialRejected: () -> Unit = { TokenManager.shared?.onBillingCredentialRejected() },
+    baseUrl: String = "http://127.0.0.1:8080",
+    /** The sign-in provider billing rides on, for the sentences that name it: Google, or Apple on iOS. */
+    private val providerDisplayName: String = "Google",
 ) : ViewModel() {
 
     companion object {
         private const val TAG = "BillingViewModel"
-        /** How long the platform's store may take to list its packages before the page says it did not answer. */
-        const val STORE_ANSWER_MS = 30_000L
+        private const val BALANCE_POLL_INTERVAL_MS = 30000L // Poll every 30 seconds
+
+        // Product catalog - must match store configuration
+        // Google Play: credits_100, credits_250, credits_600
+        // App Store: credits_100_v1, credits_250_v1, credits_600_v1
+        // Pricing: $0.10/credit
+        val DEFAULT_PRODUCTS = listOf(
+            CreditProduct(
+                productId = "credits_100",
+                credits = 99,
+                price = "$9.99",
+                description = "99 credits for CIRIS Agent AI interactions ($0.10/credit)"
+            ),
+            CreditProduct(
+                productId = "credits_250",
+                credits = 249,
+                price = "$24.99",
+                description = "249 credits for CIRIS Agent AI interactions ($0.10/credit)"
+            ),
+            CreditProduct(
+                productId = "credits_600",
+                credits = 599,
+                price = "$59.99",
+                description = "599 credits for CIRIS Agent AI interactions ($0.10/credit)"
+            )
+        )
     }
 
-    private val _state = MutableStateFlow(BillingState())
-    val state: StateFlow<BillingState> = _state.asStateFlow()
-
-    /** The platform's store, as this visit was given it; null on a platform without one. */
-    private var store: PurchaseLauncher? = null
-    private var balanceJob: Job? = null
-    private var packagesJob: Job? = null
-
-    /** The page opens: it has asked nothing yet, and asks. A purchase or a renewal that is still out goes on. */
-    fun enter(store: PurchaseLauncher?) {
-        this.store = store
-        _state.update { it.copy(account = BillingAccount.Idle, packages = StorePackages.Idle, renewLine = null) }
-        refresh()
+    private fun logDebug(method: String, message: String) {
+        PlatformLogger.d(TAG, "[$method] $message")
     }
 
-    /** Refresh: ask the balance and the store again. */
-    fun refresh() {
-        loadBalance()
-        loadPackages()
+    private fun logInfo(method: String, message: String) {
+        PlatformLogger.i(TAG, "[$method] $message")
+    }
+
+    private fun logWarn(method: String, message: String) {
+        PlatformLogger.w(TAG, "[$method] $message")
+    }
+
+    private fun logError(method: String, message: String) {
+        PlatformLogger.e(TAG, "[$method] $message")
+    }
+
+    private fun logException(method: String, e: Exception, context: String = "") {
+        val contextStr = if (context.isNotEmpty()) " | Context: $context" else ""
+        PlatformLogger.e(TAG, "[$method] Exception: ${e::class.simpleName}: ${e.message}$contextStr", e)
+    }
+
+    // Current credit balance (-1 means not loaded or requires sign-in)
+    private val _currentBalance = MutableStateFlow(-1)
+    val currentBalance: StateFlow<Int> = _currentBalance.asStateFlow()
+
+    // Available products
+    private val _products = MutableStateFlow<List<CreditProduct>>(DEFAULT_PRODUCTS)
+    val products: StateFlow<List<CreditProduct>> = _products.asStateFlow()
+
+    // Loading state
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    // Error state
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    // Success message (e.g., after purchase)
+    private val _successMessage = MutableStateFlow<String?>(null)
+    val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
+
+    // BYOK mode indicator (user provides their own key, no billing needed)
+    private val _isByokMode = MutableStateFlow(false)
+    val isByokMode: StateFlow<Boolean> = _isByokMode.asStateFlow()
+
+    // Detailed credit status
+    private val _creditStatus = MutableStateFlow<CreditStatusData?>(null)
+
+    /**
+     * The SESSION is no longer valid — TokenManager's own conclusion about
+     * the CIRIS access token, which only Login renews. Rendered as the
+     * session banner whose button goes to Login (CIRISClient#59).
+     */
+    private val _sessionExpired = MutableStateFlow(false)
+    val sessionExpired: StateFlow<Boolean> = _sessionExpired.asStateFlow()
+
+    fun onSessionExpired() {
+        _sessionExpired.value = true
+        _errorMessage.value =
+            ai.ciris.mobile.shared.localization.LocalizationHelper.getString("auth.session_expired")
+    }
+
+    fun onSessionRestored() {
+        _sessionExpired.value = false
+        _errorMessage.value = null
     }
 
     /**
-     * Ask the AI assistant for the balance. While it is out nothing of an earlier answer is drawn. When it says that the
-     * billing credential has lapsed, that is renewed silently where that works, and the balance is asked once more.
+     * The BILLING credential is stale and only a fresh provider sign-in
+     * renews it — a credits state, not a session one (CIRISClient#171).
+     *
+     * Not an error message and not a balance. handleBalanceError set -1 and a
+     * generic string; the screen rendered "0 credits" and a Buy button for a
+     * problem money cannot fix (CIRISClient#59). Then it was the SESSION
+     * banner, whose button signed the person out of an agent that was
+     * answering them, for a Google token that had passed its hour. This is
+     * the state the Billing screen renders instead: credits paused, with the
+     * refresh that fixes it, and the session untouched.
+     */
+    private val _billingCredentialStale = MutableStateFlow(false)
+    val billingCredentialStale: StateFlow<Boolean> = _billingCredentialStale.asStateFlow()
+
+    /** A refresh is in flight — on desktop, the browser is open and the node is being polled. */
+    private val _billingRefreshInProgress = MutableStateFlow(false)
+    val billingRefreshInProgress: StateFlow<Boolean> = _billingRefreshInProgress.asStateFlow()
+
+    fun onBillingCredentialStale() {
+        _billingCredentialStale.value = true
+        _errorMessage.value = L.getString("mobile.billing_credential_stale", mapOf("provider" to providerDisplayName))
+    }
+
+    fun onBillingCredentialRefreshed() {
+        _billingCredentialStale.value = false
+        _errorMessage.value = null
+    }
+
+    fun onBillingRefreshStarted() {
+        _billingRefreshInProgress.value = true
+        _errorMessage.value = null
+    }
+
+    /**
+     * The refresh ended. [BillingCredentialRefreshOutcome.Refreshed] retires
+     * the stale state and re-reads the balance; every other outcome says
+     * WHICH way it did not complete, by localisation id — the node's own
+     * `reason_id` for a refusal, the existing browser-sign-in timeout
+     * sentence, a named "this node is too old" for a hand-off without an
+     * id_token — and leaves credits paused.
+     */
+    fun onBillingRefreshFinished(outcome: BillingCredentialRefreshOutcome) {
+        val method = "onBillingRefreshFinished"
+        _billingRefreshInProgress.value = false
+        logInfo(method, "outcome=${outcome::class.simpleName}")
+        when (outcome) {
+            BillingCredentialRefreshOutcome.Refreshed -> {
+                onBillingCredentialRefreshed()
+                loadBalance()
+            }
+            is BillingCredentialRefreshOutcome.Refused -> _errorMessage.value = L.getString(outcome.reasonId)
+            is BillingCredentialRefreshOutcome.TimedOut -> _errorMessage.value = L.getString("auth.browser_signin.timed_out")
+            BillingCredentialRefreshOutcome.Cancelled -> _errorMessage.value = null
+            BillingCredentialRefreshOutcome.NodeTooOld -> _errorMessage.value = L.getString("mobile.billing_refresh_node_too_old")
+            is BillingCredentialRefreshOutcome.WriteFailed ->
+                _errorMessage.value = L.getString("mobile.billing_refresh_write_failed", mapOf("detail" to outcome.detail))
+            is BillingCredentialRefreshOutcome.Failed ->
+                _errorMessage.value = L.getString("mobile.billing_refresh_failed", mapOf("detail" to outcome.detail))
+        }
+    }
+
+    private val L get() = ai.ciris.mobile.shared.localization.LocalizationHelper
+
+    val creditStatus: StateFlow<CreditStatusData?> = _creditStatus.asStateFlow()
+
+    // Purchase in progress
+    private val _isPurchasing = MutableStateFlow(false)
+    val isPurchasing: StateFlow<Boolean> = _isPurchasing.asStateFlow()
+
+    // Balance polling job
+    private var balancePollingJob: Job? = null
+
+    init {
+        logInfo("init", "BillingViewModel initialized")
+        // Don't auto-load balance in init - wait for token to be set via CIRISApp
+    }
+
+    /**
+     * Load current credit balance from API.
+     * On 401/auth errors, triggers token refresh and retries once.
      */
     fun loadBalance() {
-        balanceJob?.cancel()
-        _state.update { it.copy(account = BillingAccount.Loading) }
-        balanceJob = viewModelScope.launch {
-            var account = readBalance()
-            if ((account as? BillingAccount.NotRead)?.expired == true) {
-                PlatformLogger.w(TAG, "[loadBalance] the billing credential has lapsed: renewing it and asking once more")
-                credentialRejected()
-                delay(2000)
-                account = readBalance()
+        val method = "loadBalance"
+        logInfo(method, "Loading credit balance...")
+
+        viewModelScope.launch {
+            _isLoading.value = true
+            _errorMessage.value = null
+
+            val maxAttempts = 2
+            var attempt = 0
+            var lastException: Exception? = null
+
+            while (attempt < maxAttempts) {
+                attempt++
+                try {
+                    logDebug(method, "Calling apiClient.getCredits() (attempt $attempt)")
+                    val creditStatus = apiClient.getCredits()
+                    logInfo(method, "Credit status loaded: hasCredit=${creditStatus.hasCredit}, " +
+                        "creditsRemaining=${creditStatus.creditsRemaining}, " +
+                        "freeUsesRemaining=${creditStatus.freeUsesRemaining}, " +
+                        "dailyFreeUsesRemaining=${creditStatus.dailyFreeUsesRemaining}, " +
+                        "planName=${creditStatus.planName}")
+
+                    // A visit to a device without an assistant emptied the packages; this one bills.
+                    if (_products.value.isEmpty()) _products.value = DEFAULT_PRODUCTS
+
+                    // Check for BYOK/unlimited mode
+                    if (creditStatus.planName == "unlimited") {
+                        logInfo(method, "BYOK mode detected - user has unlimited credits")
+                        _isByokMode.value = true
+                        _currentBalance.value = -1 // Show "unlimited" in UI
+                        _creditStatus.value = creditStatus
+                    } else {
+                        _isByokMode.value = false
+                        val totalCredits = creditStatus.creditsRemaining +
+                            creditStatus.freeUsesRemaining +
+                            (creditStatus.dailyFreeUsesRemaining ?: 0)
+                        logInfo(method, "Total credits calculated: $totalCredits")
+                        _currentBalance.value = totalCredits
+                        _creditStatus.value = creditStatus
+                    }
+
+                    _isLoading.value = false
+                    return@launch // Success — exit
+                } catch (e: RouteNotOnThisHost) {
+                    // A node without an agent has no billing. Not an error,
+                    // not a zero balance, and nothing to buy (CSD-056).
+                    logInfo(method, "No billing route on this node")
+                    onNoBillingHere()
+                    _isLoading.value = false
+                    return@launch
+                } catch (e: Exception) {
+                    logException(method, e)
+                    lastException = e
+
+                    val isAuthError = isAuthFailure(e)
+
+                    if (isAuthError && attempt < maxAttempts) {
+                        logWarn(method, "Auth error on attempt $attempt, triggering billing token refresh + retry")
+                        TokenManager.shared?.onBillingCredentialRejected()
+                        delay(2000)
+                        continue // Retry
+                    }
+                    if (isAuthError) {
+                        // RETRIES EXHAUSTED ON AUTH. Refresh did not produce a usable
+                        // token — on desktop it cannot, there is no silent path — so
+                        // say that, rather than "failed to load balance", which the
+                        // screen rendered as an empty balance (CIRISClient#59). And
+                        // say it as a CREDITS state: this 401 is the agent's
+                        // `billing_auth_expired` (routes/billing.py), the Google
+                        // token at the hosted proxy — not the person's session with
+                        // their own agent (CIRISClient#171).
+                        onBillingCredentialStale()
+                        _isLoading.value = false
+                        return@launch
+                    }
+
+                    // Non-auth error
+                    break
+                }
             }
-            PlatformLogger.i(TAG, "[loadBalance] ${account.word}")
-            _state.update { it.copy(account = account) }
+
+            // All attempts failed
+            handleBalanceError("Failed to load balance: ${lastException?.message}")
+            _isLoading.value = false
         }
     }
 
-    private suspend fun readBalance(): BillingAccount =
-        try {
-            BillingAccount.Read(apiClient.getCredits())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[readBalance] ${e::class.simpleName}: ${e.message}")
-            billingAccountOf(e)
-        }
+    /**
+     * Only a 401 is a stale credential. The agent's 503 is `billing_unavailable`
+     * (`routes/billing.py:615-623`): the credit service could not be reached
+     * and the balance is unchanged. Treating it as auth used to walk a person
+     * through a token refresh and land them on "session expired" for an outage
+     * that was never theirs (CSD-056).
+     */
+    private fun isAuthFailure(e: Exception): Boolean {
+        val msg = e.message ?: ""
+        return msg.contains("401") || msg.contains("Unauthorized", ignoreCase = true)
+    }
 
-    /** Ask the platform's store what it sells and for how much. */
-    private fun loadPackages() {
-        packagesJob?.cancel()
-        val store = store
-        if (store == null) {
-            _state.update { it.copy(packages = StorePackages.NoStore) }
+    private fun onNoBillingHere() {
+        _currentBalance.value = BALANCE_NOT_ON_THIS_NODE
+        _products.value = emptyList()
+        _creditStatus.value = null
+        _errorMessage.value = null
+    }
+
+    /**
+     * Handle balance loading error
+     */
+    private fun handleBalanceError(message: String) {
+        val method = "handleBalanceError"
+        logError(method, message)
+        _errorMessage.value = message
+        _currentBalance.value = -1
+    }
+
+    /**
+     * Refresh balance (manual refresh button)
+     */
+    fun refresh() {
+        val method = "refresh"
+        logInfo(method, "Manual refresh triggered")
+        loadBalance()
+    }
+
+    /**
+     * Start periodic balance polling
+     */
+    fun startBalancePolling() {
+        val method = "startBalancePolling"
+        logInfo(method, "Starting balance polling (interval=${BALANCE_POLL_INTERVAL_MS}ms)")
+
+        balancePollingJob?.cancel()
+        balancePollingJob = viewModelScope.launch {
+            var pollCount = 0
+            val pace = PollPace()
+            while (isActive) {
+                pollCount++
+                try {
+                    if (pollCount > 1) { // Skip first poll since loadBalance() runs in init
+                        logDebug(method, "Balance poll #$pollCount")
+                        loadBalanceSilently()
+                    }
+                } catch (e: Exception) {
+                    logWarn(method, "Balance poll failed: ${e.message}")
+                }
+                pace.pause(BALANCE_POLL_INTERVAL_MS)
+            }
+        }
+    }
+
+    /**
+     * Stop balance polling
+     */
+    fun stopBalancePolling() {
+        val method = "stopBalancePolling"
+        logInfo(method, "Stopping balance polling")
+        balancePollingJob?.cancel()
+        balancePollingJob = null
+    }
+
+    /**
+     * Load balance silently (no loading indicator, no error messages)
+     * Used for background polling
+     */
+    private suspend fun loadBalanceSilently() {
+        val method = "loadBalanceSilently"
+        try {
+            val creditStatus = apiClient.getCredits()
+            if (creditStatus.planName == "unlimited") {
+                _isByokMode.value = true
+                _currentBalance.value = -1
+            } else {
+                _isByokMode.value = false
+                val totalCredits = creditStatus.creditsRemaining +
+                    creditStatus.freeUsesRemaining +
+                    (creditStatus.dailyFreeUsesRemaining ?: 0)
+                _currentBalance.value = totalCredits
+            }
+            _creditStatus.value = creditStatus
+            logDebug(method, "Silent balance update: ${_currentBalance.value}")
+        } catch (e: RouteNotOnThisHost) {
+            onNoBillingHere()
+        } catch (e: Exception) {
+            logWarn(method, "Silent balance load failed: ${e.message}")
+
+            if (isAuthFailure(e)) {
+                logWarn(method, "Auth error in silent poll, triggering billing token refresh")
+                TokenManager.shared?.onBillingCredentialRejected()
+            }
+            // Don't update error state for silent polls
+        }
+    }
+
+    /**
+     * Handle product selection
+     * This prepares for purchase but actual purchase flow is platform-specific
+     *
+     * @param product The selected product
+     * @param onPurchaseReady Callback when ready to initiate platform-specific purchase
+     */
+    fun onProductSelected(
+        product: CreditProduct,
+        onPurchaseReady: (CreditProduct) -> Unit
+    ) {
+        val method = "onProductSelected"
+        logInfo(method, "Product selected: ${product.productId} (${product.credits} credits, ${product.price})")
+
+        // Check if user can make purchases
+        if (_isByokMode.value) {
+            logWarn(method, "Purchase not needed - BYOK mode active")
+            _errorMessage.value = "You have unlimited credits (BYOK mode)"
             return
         }
-        _state.update { it.copy(packages = StorePackages.Loading) }
-        packagesJob = viewModelScope.launch {
-            val rows: List<ProductInfo>? = withTimeoutOrNull(STORE_ANSWER_MS) {
-                suspendCancellableCoroutine { answer -> store.loadProducts { if (answer.isActive) answer.resume(it) } }
-            }
-            val packages = if (rows == null || (rows.isEmpty() && store.getErrorMessage() != null)) StorePackages.NotRead else StorePackages.Listed(rows)
-            PlatformLogger.i(TAG, "[loadPackages] ${packages.word} rows=${rows?.size}")
-            _state.update { it.copy(packages = packages) }
+
+        if (_isPurchasing.value) {
+            logWarn(method, "Purchase already in progress, ignoring")
+            return
         }
+
+        logInfo(method, "Ready to initiate purchase flow for ${product.productId}")
+        onPurchaseReady(product)
     }
 
     /**
-     * Buy: open the platform store's own sheet over the app. Nothing is charged before the person confirms there. The
-     * redeem needs a valid provider token, so without one the store is not opened and the page says so. One purchase at a
-     * time: Buy is off, and says why, until this one is answered.
+     * Mark purchase as started
+     * Called by platform-specific code when purchase flow begins
      */
-    fun buy(productId: String) {
-        val store = store ?: return
-        if (_state.value.buying) return
-        _state.update { it.copy(buying = true, purchase = null) }
+    fun onPurchaseStarted(productId: String) {
+        val method = "onPurchaseStarted"
+        logInfo(method, "Purchase started for product: $productId")
+        _isPurchasing.value = true
+        _errorMessage.value = null
+        _successMessage.value = null
+    }
+
+    /**
+     * Handle successful purchase
+     * Called by platform-specific code after purchase verification
+     *
+     * @param creditsAdded Number of credits added
+     * @param newBalance New total balance
+     */
+    fun onPurchaseSuccess(creditsAdded: Int, newBalance: Int) {
+        val method = "onPurchaseSuccess"
+        logInfo(method, "Purchase successful! Credits added: $creditsAdded, new balance: $newBalance")
+
+        _isPurchasing.value = false
+        _currentBalance.value = newBalance
+        _successMessage.value = "Purchase complete! Added $creditsAdded credits."
+        _errorMessage.value = null
+
+        // Refresh to get updated credit status
         viewModelScope.launch {
-            var token = tokenOrNull()
-            if (token == null) {
-                // A credits state, never a session sign-in (CIRISClient#171, #386).
-                credentialRejected()
-                delay(2000)
-                token = tokenOrNull()
-            }
-            if (token == null) {
-                handlePurchaseResult(PurchaseResultType.SignInFirst)
-                return@launch
-            }
-            PlatformLogger.i(TAG, "[buy] opening the store for $productId")
-            try {
-                store.launchPurchaseWithAuth(productId, token)
-            } catch (e: Exception) {
-                // The sheet never opened.
-                PlatformLogger.e(TAG, "[buy] the store did not open: ${e::class.simpleName}")
-                handlePurchaseResult(PurchaseResultType.NotTaken)
-            }
+            delay(1000) // Short delay before refresh
+            loadBalanceSilently()
         }
     }
 
-    private suspend fun tokenOrNull(): String? =
-        try {
-            validToken()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            null
-        }
+    /**
+     * Handle purchase cancellation
+     */
+    fun onPurchaseCancelled() {
+        val method = "onPurchaseCancelled"
+        logInfo(method, "Purchase cancelled by user")
+        _isPurchasing.value = false
+        // No error message for user cancellation
+    }
 
     /**
-     * What a purchase came to: the one just made, or an earlier one that was redeemed again. Only the balance shows
-     * whether credits arrived, so it is asked again where they did or may have. No number is taken from here.
+     * Handle purchase error
+     */
+    fun onPurchaseError(error: String) {
+        val method = "onPurchaseError"
+        logError(method, "Purchase failed: $error")
+        _isPurchasing.value = false
+        _errorMessage.value = "Purchase failed: $error"
+    }
+
+    /**
+     * Handle typed purchase results with automatic token refresh on auth errors.
+     * This is the primary entry point for purchase results from the platform bridge.
      */
     fun handlePurchaseResult(result: PurchaseResultType) {
-        PlatformLogger.i(TAG, "[handlePurchaseResult] ${result::class.simpleName}")
-        _state.update {
-            it.copy(
-                buying = false,
-                purchase = when (result) {
-                    is PurchaseResultType.Success -> null
-                    // Closing the store's sheet says nothing about an earlier payment, whose redeem may have answered meanwhile.
-                    PurchaseResultType.Cancelled -> it.purchase
-                    else -> result
-                },
-            )
-        }
+        val method = "handlePurchaseResult"
         when (result) {
-            is PurchaseResultType.Success, PurchaseResultType.CreditUnknown,
-            PurchaseResultType.StoreSilent, PurchaseResultType.Pending -> loadBalance()
-            // The credits' door, so that a fresh sign-in can redeem what was paid.
-            is PurchaseResultType.NotCredited -> if (result.credentialLapsed) credentialRejected()
-            PurchaseResultType.Cancelled, PurchaseResultType.NotTaken, PurchaseResultType.SignInFirst -> Unit
+            is PurchaseResultType.Success -> {
+                logInfo(method, "Purchase success: credits=${result.creditsAdded}, balance=${result.newBalance}")
+                onPurchaseSuccess(result.creditsAdded, result.newBalance)
+            }
+            is PurchaseResultType.Cancelled -> {
+                logInfo(method, "Purchase cancelled")
+                onPurchaseCancelled()
+            }
+            is PurchaseResultType.Error -> {
+                val errorType = result.errorType
+                when (errorType) {
+                    is PurchaseError.TokenExpired, is PurchaseError.AuthRequired -> {
+                        logWarn(method, "Auth error during purchase: ${result.message}")
+                        TokenManager.shared?.onBillingCredentialRejected()
+                        _isPurchasing.value = false
+                        _errorMessage.value = errorType.toUserMessage()
+                    }
+                    is PurchaseError.NetworkError -> {
+                        logError(method, "Network error during purchase: ${result.message}")
+                        _isPurchasing.value = false
+                        _errorMessage.value = errorType.toUserMessage()
+                    }
+                    is PurchaseError.ServerError -> {
+                        logError(method, "Server error during purchase: ${result.message}")
+                        _isPurchasing.value = false
+                        _errorMessage.value = errorType.toUserMessage()
+                    }
+                    is PurchaseError.StoreError -> {
+                        logError(method, "Store error during purchase: ${result.message}")
+                        onPurchaseError(result.message)
+                    }
+                    null -> {
+                        logError(method, "Untyped purchase error: ${result.message}")
+                        onPurchaseError(result.message)
+                    }
+                }
+            }
         }
     }
 
-    /** The token layer's conclusion about the SESSION, which only a sign-in renews (CIRISClient#59). */
-    fun onSessionExpired() = _state.update { it.copy(sessionExpired = true) }
-
-    fun onSessionRestored() = _state.update { it.copy(sessionExpired = false) }
+    /**
+     * Clear error message
+     */
+    fun clearError() {
+        val method = "clearError"
+        logDebug(method, "Clearing error message")
+        _errorMessage.value = null
+    }
 
     /**
-     * The token layer's conclusion about the BILLING credential: a credits state with its own door, never the session's
-     * (CIRISClient#171). The person is still signed in to an AI assistant that answers them.
+     * Clear success message
      */
-    fun onBillingCredentialStale() = _state.update { it.copy(credentialStale = true) }
+    fun clearSuccess() {
+        val method = "clearSuccess"
+        logDebug(method, "Clearing success message")
+        _successMessage.value = null
+    }
 
-    fun onBillingCredentialRefreshed() = _state.update { it.copy(credentialStale = false, renewLine = null) }
-
-    /** A renewal is out: the browser on a computer, the phone's own sign-in elsewhere. */
-    fun onBillingRefreshStarted() = _state.update { it.copy(renewing = true, renewLine = null) }
-
-    /** The renewal ended. A fresh credential reads the balance again; anything else says which way it did not renew. */
-    fun onBillingRefreshFinished(outcome: BillingCredentialRefreshOutcome) {
-        PlatformLogger.i(TAG, "[onBillingRefreshFinished] ${outcome::class.simpleName}")
-        val renewed = outcome == BillingCredentialRefreshOutcome.Refreshed
-        _state.update {
-            it.copy(renewing = false, renewLine = outcome.lineKey(), credentialStale = it.credentialStale && !renewed)
+    /**
+     * Get formatted balance string for display
+     */
+    fun getFormattedBalance(): String {
+        val method = "getFormattedBalance"
+        val balance = _currentBalance.value
+        val formatted = when {
+            _isByokMode.value -> "Unlimited (BYOK)"
+            balance < 0 -> "Sign in to view"
+            else -> "$balance credits"
         }
-        if (renewed) loadBalance()
+        logDebug(method, "Formatted balance: $formatted")
+        return formatted
+    }
+
+    /**
+     * Check if purchase is required (no credits remaining)
+     */
+    fun isPurchaseRequired(): Boolean {
+        val method = "isPurchaseRequired"
+        val creditStatus = _creditStatus.value
+        val required = creditStatus?.purchaseRequired == true
+        logDebug(method, "Purchase required: $required")
+        return required
+    }
+
+    /**
+     * Get breakdown of credit sources
+     */
+    fun getCreditBreakdown(): CreditBreakdown {
+        val method = "getCreditBreakdown"
+        val status = _creditStatus.value
+        val breakdown = if (status != null) {
+            CreditBreakdown(
+                paidCredits = status.creditsRemaining,
+                freeUses = status.freeUsesRemaining,
+                dailyFreeUses = status.dailyFreeUsesRemaining ?: 0,
+                totalUses = status.totalUses,
+                planName = status.planName
+            )
+        } else {
+            CreditBreakdown()
+        }
+        logDebug(method, "Credit breakdown: paid=${breakdown.paidCredits}, " +
+            "free=${breakdown.freeUses}, daily=${breakdown.dailyFreeUses}")
+        return breakdown
+    }
+
+    override fun onCleared() {
+        val method = "onCleared"
+        logInfo(method, "ViewModel cleared, stopping polling")
+        super.onCleared()
+        stopBalancePolling()
     }
 }
 
 /**
- * Whenever a valid provider token arrives, have [store] redeem again what it has taken and nobody credited (CSD-056): a
- * redeem that failed, an app that was closed between the payment and the redeem, a parent's late approval. [isValid] is
- * false for a session token, which redeems nothing.
+ * Credit breakdown for detailed display
  */
-suspend fun redeemWhenSignedIn(tokens: Flow<String?>, isValid: (String?) -> Boolean, store: PurchaseLauncher) =
-    tokens.distinctUntilChanged().collect { token -> if (token != null && isValid(token)) store.redeemUnfinished(token) }
+data class CreditBreakdown(
+    val paidCredits: Int = 0,
+    val freeUses: Int = 0,
+    val dailyFreeUses: Int = 0,
+    val totalUses: Int = 0,
+    val planName: String? = null
+) {
+    val total: Int get() = paidCredits + freeUses + dailyFreeUses
+}

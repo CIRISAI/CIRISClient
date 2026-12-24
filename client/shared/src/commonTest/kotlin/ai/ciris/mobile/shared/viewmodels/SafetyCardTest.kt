@@ -217,7 +217,7 @@ class SafetyCardTest {
 
     @Test
     fun aFourOhOneIsTheSigningGapNotAWrongPassword() {
-        val fake = FakeSafety(write = { throw NodeRefusal(null, "missing x-ciris-signing-key-id", 401) })
+        val fake = FakeSafety(write = { throw NodeRefusal(null, "missing x-ciris-key-id", 401) })
         val vm = vm(fake)
         vm.probeIdentityAndStatus()
         vm.setWatchlistGroupKeyId(GROUP)

@@ -1,17 +1,15 @@
 package ai.ciris.mobile.shared.ui.screens
 
-import ai.ciris.mobile.shared.api.NodeRefusal
-import ai.ciris.mobile.shared.api.brokeBecause
-import ai.ciris.mobile.shared.api.refusedBecause
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.platform.TestAutomation
+import ai.ciris.mobile.shared.platform.rememberInputSinks
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.ui.components.AnnounceDecisionCard
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
+import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
-import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
-import ai.ciris.mobile.shared.viewmodels.FedIdAdd
 import ai.ciris.mobile.shared.viewmodels.FederationIdentitySetupState
 import ai.ciris.mobile.shared.viewmodels.NodeSwitcherViewModel
 import androidx.compose.foundation.layout.Arrangement
@@ -39,7 +37,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -47,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
-import kotlinx.coroutines.flow.first
 
 /**
  * **Add Federation ID (catch-up flow)** — the guided path for an EXISTING logged-in
@@ -69,9 +65,9 @@ import kotlinx.coroutines.flow.first
  *     there, and this screen points at it rather than issuing a second write it
  *     cannot read back (CSD-086 §3).
  *  3. Confirm — three facts, two buttons (CC: re-rooting the node on a new
- *     fed-ID signs an owner binding) — then run the upgrade (mint → re-root →
- *     optional announce). On success the screen leaves via [onDone] and the
- *     node-management surface says so; what did not land is said here ([FedIdAdd]).
+ *     fed-ID is a supersede, not an undo) — then run the upgrade (mint → re-root →
+ *     optional announce). On success the screen leaves via [onDone]; the
+ *     success/soft-failure notice is surfaced by the node-management surface.
  *
  * A device that already HAS a fed-ID ([NodeSwitcherViewModel.ownerHasFedId] true)
  * is told so and offered no form: a second mint would collide.
@@ -98,13 +94,14 @@ fun AddFederationIdScreen(
     /** Navigate away after a successful upgrade (typically back to Manage Nodes). */
     onDone: () -> Unit,
 ) {
-    val add by viewModel.fedIdAdd.collectAsState()
-    val inProgress = add == FedIdAdd.Running
+    val inProgress by viewModel.upgradeInProgress.collectAsState()
+    val error by viewModel.error.collectAsState()
     val ownerHasFedId by viewModel.ownerHasFedId.collectAsState()
 
     var label by remember { mutableStateOf("") }
     var announce by remember { mutableStateOf(false) }
-    // The confirm is open: three facts before anything is made or signed.
+    var submitted by remember { mutableStateOf(false) }
+    // The confirm is open: three facts before a supersede nobody can undo here.
     var confirming by remember { mutableStateOf(false) }
 
     // Label validation mirrors the first-run wizard: a name is REQUIRED and must not
@@ -116,12 +113,32 @@ fun AddFederationIdScreen(
     val alreadyHasFedId = ownerHasFedId == true
     val canConfirm = !labelHasError && !inProgress && !alreadyHasFedId
 
-    // Each visit starts with nothing said, and leaves when all that was asked for went through.
-    val leave by rememberUpdatedState(onDone)
-    LaunchedEffect(Unit) {
-        viewModel.enterAddFedId()
-        viewModel.fedIdAdd.first { it == FedIdAdd.Done }
-        leave()
+    // Test automation: route /input requests into the label field (the pattern
+    // SetupScreen/LoginScreen/InteractScreen use — without this, /input on
+    // input_fed_label "succeeds" but the Compose state never updates).
+    val textInputRequest by TestAutomation.textInputRequests.collectAsState()
+    // The tags the dispatch below handles. Registration lives HERE, on the
+    // line after the collector, so it cannot be forgotten separately —
+    // check_ui_drivable.py fails the build if a dispatched tag is missing.
+    rememberInputSinks("input_fed_label")
+    LaunchedEffect(textInputRequest) {
+        textInputRequest?.let { request ->
+            if (request.testTag == "input_fed_label") {
+                label = if (request.clearFirst) request.text else label + request.text
+                TestAutomation.clearTextInputRequest()
+            }
+        }
+    }
+
+    // Leave on a clean completion; re-arm for retry if the upgrade errored.
+    LaunchedEffect(submitted, inProgress, error) {
+        if (submitted && !inProgress) {
+            if (error == null) {
+                onDone()
+            } else {
+                submitted = false
+            }
+        }
     }
 
     Scaffold(
@@ -130,17 +147,17 @@ fun AddFederationIdScreen(
                 title = {
                     Text(l10nOr("mobile.add_fedid_title", "Add Federation ID"))
                 },
-                // The shell has no back for this page, which is under no destination: it returns to where it was
-                // called from, so its own is drawn everywhere.
-                flowNavigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testableClickable("btn_add_fedid_back") { onBack() },
-                    ) {
-                        Icon(
-                            imageVector = CIRISIcons.arrowBack,
-                            contentDescription = localizedString("mobile.common_back"),
-                        )
+                navigationIcon = {
+                    if (!LocalIsCompactWindow.current) {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.testableClickable("btn_add_fedid_back") { onBack() },
+                        ) {
+                            Icon(
+                                imageVector = CIRISIcons.arrowBack,
+                                contentDescription = localizedString("mobile.common_back"),
+                            )
+                        }
                     }
                 },
             )
@@ -154,15 +171,11 @@ fun AddFederationIdScreen(
                 .testableVerticalScroll(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // ── The ID is added and the announce did not land ────────────────
-            (add as? FedIdAdd.NotAnnounced)?.let { NotAnnounced(it.refusal) }
-
             // ── The EMPTY state: nothing to add ──────────────────────────────
             // Login hides the door when a fed-ID exists; the ManageNodes entry
             // and the catch-up effect do not, and a form here would mint a
             // second identity for a device that has one (CSD-086 §2).
-            // Not while this page's own ID is being added: the list says so before the chain has ended.
-            if (alreadyHasFedId && !inProgress) {
+            if (alreadyHasFedId) {
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     shape = RoundedCornerShape(8.dp),
@@ -195,7 +208,6 @@ fun AddFederationIdScreen(
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            rememberTextInputDriver("input_fed_label", label, enabled = !inProgress) { label = it }
             OutlinedTextField(
                 value = label,
                 onValueChange = { label = it },
@@ -244,8 +256,6 @@ fun AddFederationIdScreen(
                 onTraceOptInChange = {},
                 showTraceOptIn = false,
                 costTestTag = "txt_fedid_join_cost",
-                // What is signed is the answer the confirm stated.
-                enabled = !inProgress,
             )
             Text(
                 text = localizedString("mobile.add_fedid_traces_elsewhere", mapOf("me" to localizedString("nav.destination.me"), "data" to localizedString("nav.surface.data"))),
@@ -254,22 +264,32 @@ fun AddFederationIdScreen(
                 modifier = Modifier.testable("txt_fedid_traces_elsewhere"),
             )
 
-            // ── The ID was not added, or it isn't known; the button is re-armed ──
-            (add as? FedIdAdd.NotAdded)?.let { a ->
-                if (a.refusal != null) Said("txt_fedid_error", refusedText(a.refusal), refused = true)
-                else Said("txt_fedid_unknown", localizedString("mobile.add_fedid_no_answer"), refused = false)
+            // ── Errors: the node's own refusal, and the button re-armed ──────
+            error?.let { msg ->
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth().testable("txt_fedid_error", msg),
+                ) {
+                    Text(
+                        text = msg,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(10.dp),
+                    )
+                }
             }
 
             // ── Step 3: confirm ──────────────────────────────────────────────
-            // The button opens the three-fact confirm; while it is greyed the
-            // keyboard cannot start it and a /click is refused.
+            // The button opens the three-fact confirm; the guard lives inside
+            // the lambda so a /click on a disabled button is a no-op.
             val onReview = { if (canConfirm) confirming = true }
             Button(
                 onClick = onReview,
                 enabled = canConfirm,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testableClickable("btn_add_fedid_confirm", enabled = canConfirm) { onReview() },
+                    .testableClickable("btn_add_fedid_confirm") { onReview() },
             ) {
                 if (inProgress) {
                     CircularProgressIndicator(
@@ -291,7 +311,7 @@ fun AddFederationIdScreen(
                 ConfirmFact(
                     localizedString("mobile.add_fedid_fact_changes"),
                     localizedString(
-                        if (announce) "mobile.add_fedid_change_announced" else "mobile.add_fedid_change_private",
+                        if (announce) "mobile.add_fedid_fact_changes_announced" else "mobile.add_fedid_fact_changes_private",
                     ),
                 ),
                 ConfirmFact(
@@ -302,49 +322,13 @@ fun AddFederationIdScreen(
             confirmLabel = l10nOr("mobile.add_fedid_confirm", "Add Federation ID"),
             onConfirm = {
                 confirming = false
-                if (canConfirm) viewModel.upgradeToFedId(label = labelTrimmed, announce = announce)
+                if (canConfirm) {
+                    submitted = true
+                    viewModel.upgradeToFedId(label = labelTrimmed, announce = announce)
+                }
             },
             onDismiss = { confirming = false },
             tagPrefix = "fedid",
-            note = if (announce) localizedString("mobile.announce_take_back") else null,
         )
     }
 }
-
-/** What the last confirm came to, when not all of it landed. */
-@Composable
-private fun Said(tag: String, text: String, refused: Boolean) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        color = if (refused) scheme.errorContainer else scheme.surfaceVariant,
-        shape = RoundedCornerShape(8.dp),
-        modifier = Modifier.fillMaxWidth().testable(tag, text),
-    ) {
-        Text(
-            text = text,
-            fontSize = 12.sp,
-            color = if (refused) scheme.onErrorContainer else scheme.onSurfaceVariant,
-            modifier = Modifier.padding(10.dp),
-        )
-    }
-}
-
-/** The ID is there; whether this device is announced is refused or not known. Then where to see it, and to try again. */
-@Composable
-private fun NotAnnounced(refusal: NodeRefusal?) {
-    val later = localizedString(
-        "mobile.add_fedid_announce_later",
-        mapOf("people" to localizedString("nav.tab.people"), "share" to localizedString("mobile.contact_code_open")),
-    )
-    if (refusal != null) {
-        Said("txt_fedid_notice", listOf(localizedString("mobile.add_fedid_added"), reachRefusal(refusal.reasonId), later).joinToString(" "), refused = false)
-    } else {
-        Said("txt_fedid_notice_unknown", listOf(localizedString("mobile.add_fedid_added"), localizedString("mobile.add_fedid_announce_no_answer"), later).joinToString(" "), refused = false)
-    }
-}
-
-/** Why the ID was not added: the sentence for the device's reason, else what its status says. Never its own English. */
-@Composable
-private fun refusedText(refusal: NodeRefusal): String = localizedString(
-    refusedBecause(refusal, carriedSession = false) ?: brokeBecause(refusal) ?: "mobile.setup_apply_refused",
-)

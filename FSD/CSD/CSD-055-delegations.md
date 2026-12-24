@@ -413,7 +413,7 @@ acts:
   # screen's own values do not survive the trip (they are `remember`ed in it), so the return is a new visit.
   - {id: choose, present: "offer_pane and mode = existing", effect: [{leave: true}], was: btn_delegation_choose_identity}
   # Generate offer code, one button whose act is the mode's (two writes because they send different things).
-  # Disabled with no words today (gap `disabled-reasons-unsaid`).
+  # Disabled with no words today (gap `disabled-reasons-unsaid`), and pressable while disabled (gap `disabled-pressable`).
   - id: create
     present: "offer_pane and mode = create"
     enabled: "label != blank"
@@ -641,9 +641,15 @@ entry in the same commit.
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DelegationsViewModel.kt
   open_while: 'if \(name\.isEmpty\(\)\) \{\s*\n\s*_error\.value = ai\.ciris\.mobile\.shared\.localization\.LocalizationHelper\.getString\("mobile\.delegations_label_required"\)'
+- id: disabled-pressable
+  card: 'a disabled control cannot be pressed (Generate with no label or key, Approve and Refuse with no code, every control while an act is out)'
+  code: 'each of them passes `enabled` to its Button, Switch or FilterChip and not to testableClickable, which then adds a clickable that is always enabled (TestAutomation.kt:340-353): the press runs the act anyway, and the view model''s own checks are what stop an empty one'
+  issue: 'CIRISClient#732'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DelegationsScreen.kt
+  open_while: 'testableClickable\("btn_delegation_create"\) \{ onCreate\(\) \}'
 - id: disabled-reasons-unsaid
   card: 'a disabled Generate says why (mobile.delegations_label_required in mode create; in mode existing a sentence the bundle does not hold yet, mobile.community_add_key_needed standing in), and a disabled Approve or Refuse says mobile.delegations_code_required'
-  code: 'the buttons are greyed with no words'
+  code: 'the buttons are greyed with no words; the sentences are drawn only by the view model after a press'
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DelegationsScreen.kt
   open_until: 'mobile\.delegations_code_required'

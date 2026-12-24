@@ -5,7 +5,6 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.viewmodels.BootstrapPhase
@@ -38,7 +37,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -52,7 +50,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
-import ai.ciris.mobile.shared.ui.primitives.saysChosen
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
 /**
@@ -89,6 +86,7 @@ fun ClaimNodeScreen(
     // The person's own age band, read on entry BEFORE anything is typed or sent (CIRISClient#357). A minor band
     // on record draws the refusal in place of the form; until the read has answered, the form is not drawn.
     val claimAge by viewModel.claimAge.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.readClaimAge() }
     val cohortScopes by viewModel.cohortScopes.collectAsState()
 
     var codeInput by remember { mutableStateOf("") }
@@ -103,8 +101,8 @@ fun ClaimNodeScreen(
     // NodeCode and a one-time PIN into. Checking on entry means the operator
     // learns that before making a trip to the target node for its PIN file, rather than
     // after -- see docs/FSD-remote-first-run-claim.md A2.
-    val signerReady by viewModel.localSignerReady.collectAsState()
-    androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.enterClaim() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.checkLocalSigner() }
+    val signerMissing = bootstrap.localSignerReady == false
 
     // While the connect-or-claim pipeline is running we disable the button.
     val inFlight = bootstrap.inProgress || bootstrap.claimInProgress
@@ -119,7 +117,7 @@ fun ClaimNodeScreen(
                     if (!LocalIsCompactWindow.current) {
                         IconButton(
                             onClick = onBack,
-                            modifier = Modifier.testableWithHandler("btn_claim_node_back") { onBack() },
+                            modifier = Modifier.testable("btn_claim_node_back"),
                         ) {
                             Icon(
                                 imageVector = CIRISIcons.arrowBack,
@@ -157,7 +155,7 @@ fun ClaimNodeScreen(
                 return@Column
             }
 
-            if (signerReady == false) {
+            if (signerMissing) {
                 Spacer(Modifier.height(16.dp))
                 Card(
                     modifier = Modifier.fillMaxWidth().testable("card_claim_no_signer"),
@@ -181,7 +179,7 @@ fun ClaimNodeScreen(
             // ── NodeCode field (paste / QR forms; dashed CIRIS-V1-… accepted) ──
             // Each field drives through the same setter a keystroke uses, and
             // refuses /input while a claim is in flight, as the keyboard does.
-            rememberTextInputDriver("input_claim_node_code", codeInput, enabled = !inFlight) { codeInput = it }
+            rememberTextInputDriver("field_claim_node_code", codeInput, enabled = !inFlight) { codeInput = it }
             OutlinedTextField(
                 value = codeInput,
                 onValueChange = { codeInput = it },
@@ -191,13 +189,13 @@ fun ClaimNodeScreen(
                 enabled = !inFlight,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testable("input_claim_node_code", codeInput),
+                    .testable("field_claim_node_code", codeInput),
             )
 
             Spacer(Modifier.height(12.dp))
 
             // ── Claim PIN field (one-time PIN from the node's claim_pin file) ─────────
-            rememberTextInputDriver("input_claim_node_pin", pinInput, enabled = !inFlight, sensitive = true) { pinInput = it }
+            rememberTextInputDriver("field_claim_node_pin", pinInput, enabled = !inFlight) { pinInput = it }
             OutlinedTextField(
                 value = pinInput,
                 onValueChange = { pinInput = it },
@@ -207,13 +205,13 @@ fun ClaimNodeScreen(
                 enabled = !inFlight,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testable("input_claim_node_pin"),
+                    .testable("field_claim_node_pin", pinInput),
             )
 
             Spacer(Modifier.height(12.dp))
 
             // ── Display name bound to the founder's federation identity ────────
-            rememberTextInputDriver("input_claim_node_displayname", displayNameInput, enabled = !inFlight) { displayNameInput = it }
+            rememberTextInputDriver("field_claim_node_displayname", displayNameInput, enabled = !inFlight) { displayNameInput = it }
             OutlinedTextField(
                 value = displayNameInput,
                 onValueChange = { displayNameInput = it },
@@ -223,7 +221,7 @@ fun ClaimNodeScreen(
                 enabled = !inFlight,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testable("input_claim_node_displayname", displayNameInput),
+                    .testable("field_claim_node_displayname", displayNameInput),
             )
 
             Spacer(Modifier.height(16.dp))
@@ -242,9 +240,9 @@ fun ClaimNodeScreen(
             Spacer(Modifier.height(20.dp))
 
             // ── Claim button: connectByNodeCode → (PINNED) → claimAdmin ───────
-            // One predicate for the button and /click. Off until this device's own node has said that it can sign.
-            val filledIn = codeInput.isNotBlank() && pinInput.isNotBlank()
-            val canSubmit = !inFlight && signerReady == true && filledIn && !claimed
+            // One predicate for the button and /click.
+            val canSubmit = !inFlight && !signerMissing &&
+                codeInput.isNotBlank() && pinInput.isNotBlank() && !claimed
             Button(
                 onClick = {
                     viewModel.clearBootstrap()
@@ -278,42 +276,22 @@ fun ClaimNodeScreen(
                 )
             }
 
-            // Why Claim is off, where nothing else on the page says it: the card above speaks for a node that isn't
-            // running, the button for a claim that is out.
-            ai.ciris.mobile.shared.ui.primitives.OffReason("btn_claim_node_submit", off = signerReady == null)
-            if (signerReady == true && !filledIn && !inFlight && !claimed) {
-                val needs = localizedString("mobile.claim_node_needs_code_and_pin")
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = needs,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("btn_claim_node_submit__reason", needs),
-                )
-            }
-
             // Once the node is identity-pinned, chain the admin claim. Driven
             // off VM state so it survives recomposition and never double-fires
             // (claimAdmin/connectByNodeCode both guard on their in-progress
             // flags). We trigger only on the PINNED→not-yet-claimed edge.
-            // The view model is asked as it is NOW: on opening, the page has
-            // just been put back to its start, and a node that another page or
-            // the last visit left pinned was not pressed here.
             androidx.compose.runtime.LaunchedEffect(
                 bootstrap.phase,
                 pinned?.id,
             ) {
-                val now = viewModel.bootstrap.value
-                val target = now.pinnedProfile
-                if (target != null &&
-                    now.phase == BootstrapPhase.PINNED &&
-                    !now.isAdminClaimed &&
-                    !now.claimInProgress &&
-                    now.claimNoAnswer == null &&
-                    now.claimError == null
+                if (pinned != null &&
+                    bootstrap.phase == BootstrapPhase.PINNED &&
+                    !claimed &&
+                    !bootstrap.claimInProgress &&
+                    bootstrap.claimError == null
                 ) {
                     viewModel.claimAdmin(
-                        profile = target,
+                        profile = pinned,
                         claimPin = pinInput.trim(),
                         cohortScope = cohortScope,
                     )
@@ -382,45 +360,33 @@ fun ClaimNodeScreen(
 
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val claimAnother = {
-                        // Claim a second node (A then B). Reset the form +
-                        // bootstrap so this screen is fresh for node B.
-                        codeInput = ""
-                        pinInput = ""
-                        viewModel.clearBootstrap()
-                        onClaimedAnother()
-                    }
-                    val toConsent = {
-                        viewModel.clearBootstrap()
-                        onProceedToConsent()
-                    }
                     OutlinedButton(
-                        onClick = claimAnother,
+                        onClick = {
+                            // Claim a second node (A then B). Reset the form +
+                            // bootstrap so this screen is fresh for node B.
+                            codeInput = ""
+                            pinInput = ""
+                            viewModel.clearBootstrap()
+                            onClaimedAnother()
+                        },
                         modifier = Modifier
                             .weight(1f)
-                            .testableClickable("btn_claim_node_another") { claimAnother() },
+                            .testableClickable("btn_claim_node_another") {},
                     ) {
                         Text(localizedString("mobile.claim_node_claim_another"))
                     }
                     Button(
-                        onClick = toConsent,
+                        onClick = {
+                            viewModel.clearBootstrap()
+                            onProceedToConsent()
+                        },
                         modifier = Modifier
                             .weight(1f)
-                            .testableClickable("btn_claim_node_to_consent") { toConsent() },
+                            .testableClickable("btn_claim_node_to_consent") {},
                     ) {
                         Text(localizedString("mobile.claim_node_to_consent"))
                     }
                 }
-            } else if (bootstrap.claimNoAnswer != null) {
-                // No answer is not a no: what this device's own list says about it now (CIRISClient#680).
-                val found = bootstrap.claimNoAnswer!!
-                Spacer(Modifier.height(16.dp))
-                ResultCard(
-                    title = localizedString("mobile.child_safety_no_answer_title"),
-                    body = localizedString(found.messageKey),
-                    success = found == ai.ciris.mobile.shared.viewmodels.ClaimAfterNoAnswer.YOURS,
-                    bodyTag = "txt_claim_node_claim_error",
-                )
             } else if (bootstrap.claimError != null) {
                 Spacer(Modifier.height(16.dp))
                 ResultCard(
@@ -503,15 +469,13 @@ private fun CohortScopeSelector(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 2.dp)
-                    .saysChosen(isSel)
-                    .testableClickable("radio_cohort_$value", enabled = enabled) {
-                        onSelect(value)
+                    .testableClickable("radio_cohort_$value") {
+                        if (enabled) onSelect(value)
                     },
             ) {
                 RadioButton(
                     selected = isSel,
-                    onClick = null, // The row is the button.
-                    modifier = Modifier.minimumInteractiveComponentSize(),
+                    onClick = { if (enabled) onSelect(value) },
                     enabled = enabled,
                 )
                 Spacer(Modifier.width(4.dp))
@@ -530,7 +494,7 @@ private fun CohortScopeSelector(
             TextButton(
                 onClick = { advanced = !advanced },
                 enabled = enabled,
-                modifier = Modifier.testableClickable("btn_cohort_advanced", enabled = enabled) { advanced = !advanced },
+                modifier = Modifier.testableClickable("btn_cohort_advanced") { if (enabled) advanced = !advanced },
             ) {
                 Text(localizedString(if (advanced) "mobile.claim_node_cohort_fewer" else "mobile.claim_node_cohort_more"))
             }

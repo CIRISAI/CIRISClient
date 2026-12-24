@@ -355,15 +355,11 @@ Inv_L4_cpu_honest_number ==
     (((st.r_overview = "ok") /\ (st.c_overview_answer = "read")) /\ ((st.r_overview = "ok") /\ (st.c_overview_answer = "read"))) => (st.r_overview = "ok")
 Inv_L4_memory_honest_number ==
     (((st.r_overview = "ok") /\ (st.c_overview_answer = "read")) /\ ((st.r_overview = "ok") /\ (st.c_overview_answer = "read"))) => (st.r_overview = "ok")
-Inv_L4_disk_honest_number ==
-    (((st.r_overview = "ok") /\ (st.c_overview_answer = "read")) /\ ((st.r_overview = "ok") /\ (st.c_overview_answer = "read"))) => (st.r_overview = "ok")
 Inv_L4_messages_honest_number ==
     (((st.r_overview = "ok") /\ (st.c_overview_answer = "read")) /\ ((st.r_overview = "ok") /\ (st.c_overview_answer = "read"))) => (st.r_overview = "ok")
 Inv_L4_tasks_honest_number ==
     (((st.r_overview = "ok") /\ (st.c_overview_answer = "read")) /\ ((st.r_overview = "ok") /\ (st.c_overview_answer = "read"))) => (st.r_overview = "ok")
 Inv_L4_errors_honest_number ==
-    (((st.r_overview = "ok") /\ (st.c_overview_answer = "read")) /\ ((st.r_overview = "ok") /\ (st.c_overview_answer = "read"))) => (st.r_overview = "ok")
-Inv_L4_tokens_24h_honest_number ==
     (((st.r_overview = "ok") /\ (st.c_overview_answer = "read")) /\ ((st.r_overview = "ok") /\ (st.c_overview_answer = "read"))) => (st.r_overview = "ok")
 Inv_L2_destinations_exactly_one_state ==
     TRUE =>

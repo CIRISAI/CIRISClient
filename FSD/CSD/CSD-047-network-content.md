@@ -40,7 +40,7 @@ fields:
     use: emit
     type: string
     example: "ciris-node-9f21ab"
-    renders: "one pick row per peer, filtered by input_peer_search (drivable). A search that matches no peer says so in their place (network.content.peer.no_match)"
+    renders: "one pick row per peer, filtered by input_peer_search (drivable)"
     tag: "peer_pick_row_{keyId}"
   - ceg: x_private:content_digest
     use: read
@@ -52,7 +52,7 @@ fields:
     use: display-only
     type: string
     example: "hello"
-    renders: "the result card: content id, size, when it was fetched (by this device's clock), and a text preview when the bytes decode"
+    renders: "the result card: content id, size, fetched-at, and a text preview when the bytes decode"
     tag: card_content_result
 ```
 
@@ -65,12 +65,9 @@ holder directory is now the `custody:ack:v1` claim at the content's scope (CC
 
 ```yaml csd:states
 populated: {tag: card_content_result, renders: "the result card. Only a 0.5.x node can send it: no node on 0.6 or later serves the fetch (section 2.1)"}
-empty:     {tag: empty_content_peers, renders: "'No peers available. Add peers first.' (network.content.peer.empty) on the pick step: a read that returned zero peers"}
-loading:   {tag: state_federation_content_peer_list__loading, renders: "CircularProgressIndicator in place of the peers, in the first read and in every refresh; the fetch button shows its own spinner while a fetch is in flight, and nothing is drawn under the form"}
-error:     {tag: federation_content_peers_error, renders: "'Couldn't read this' (mobile.state_read_failed, mobile.state_read_failed_body), the read-failure block in place of the peer list: no answer, a 5xx, a 404, or a body that does not decode. A fetch that failed so is said under the form, text_content_fetch_error: 'Couldn't read this' and 'Nothing was fetched. Press Fetch to try again.' (network.content.error.not_fetched), since the fetch step has no refresh"}
-refused:   {tag: state_federation_content_result__refused, renders: "why there are no bytes, under the form. The peer doesn't hold them (CONTENT_MISS, network.content.error.not_found), or it didn't answer (FETCH_FAILED, network.content.error.not_answered); or the owner gate's 401 or 403: auth.not_signed_in, auth.session_expired or auth.not_the_owner. The gate's answer to the peer read draws the same sentence in place of the peers, state_federation_content_peer_list__refused"}
-not_on_this_node: {tag: state_federation_content_result__not_on_this_node, renders: "'This device can't fetch content by its ID.' (network.content.error.not_on_this_device), under the form: the bare 404 every node on 0.6 or later answers a fetch with (section 2.1)"}
-idle:      {tag: state_federation_content_peer_list__idle, renders: "before the screen's first ask. The peers are asked as the screen opens, so nothing rests here. The fetch step before a fetch draws nothing under the form"}
+empty:     {tag: empty_content_peers, renders: "'No peers' on the pick step: a read that returned zero peers. The code's branch is also the one drawn before the first read is out (section 2.2)"}
+loading:   {renders: "CircularProgressIndicator on the pick step while no peer is held; the fetch button shows its own spinner while a fetch is in flight"}
+error:     {tag: federation_content_peers_error, renders: "the read-failure block in place of the peer list. Every answer to a fetch but a 200 is text_content_fetch_error under the form, worded from the exception text, so the bare 404 every node on 0.6 or later answers reads 'Content not found at this peer' (section 2.2)"}
 ```
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
@@ -110,24 +107,21 @@ with an AI assistant it refuses a node that does not name
 2026-12-05. So `fetched`, `refused` and `declined` are reachable only on a 0.5.x
 node with no AI assistant, fetching from a peer on that line. The client calls
 the route on every node without asking the edition (gap
-`content-route-not-served`), and draws the 404 as a fact about this device,
-never as a miss at the peer: "This device can't fetch content by its ID."
+`content-route-not-served`), and draws the 404 as "Content not found at this
+peer. Try a different peer." (gap `absent-route-drawn-as-miss`).
 
 ```yaml csd:inputs
 local:
   # Which step is drawn (NetworkContentViewModel._step). Picking a row opens the fetch step; the back arrow and
   # "Change peer" return to the pick step. The screen's own: leaving it drops the view model (`remember`).
   step: {type: enum, values: [pick, fetch]}
-  # The text in the pick step's search box, blank or filled; which peers it matches is text content (CSD5 section 6,
-  # item 4). Kept across the two steps, as the view model keeps it.
-  search: {type: text}
   # The digest typed on the fetch step. The model keeps blank or filled, and filled stands for what the view model
   # accepts, 64 hex characters (validateContentId); a malformed digest is text content (CSD5 section 6, item 4).
   # Kept across the two steps, as the view model keeps it.
   content_id: {type: text}
 reads:
   # GET /v1/federation/peers at the node's own address with the session's bearer (`listFederationPeers`,
-  # CIRISApiClient.kt:1819-1848). The node's on every install (CIRISServer v0.7.5 routes.tsv:127; no AI assistant
+  # CIRISApiClient.kt:1749-1775). The node's on every install (CIRISServer v0.7.5 routes.tsv:127; no AI assistant
   # serves it). The operator gate stands in front of it (src/federation_peers.rs:750-760, src/auth/operator_gate.rs:35-47):
   # a caller on the node's own host passes, any other needs the owner's session.
   #   listed  200 {peers: [LocalPeerState], total} (src/federation_peers.rs:506-518): the admitted keys and the peers
@@ -138,7 +132,7 @@ reads:
   #           `refused` and nothing is keyed on it.
   # A 503 (`store: ...`, or the self identity unresolved, :128-137, :435) carries no id: it is `failed`, as are a
   # timeout and a body that does not decode. A 404 cannot come from a supported node: the route is served on 0.5.x
-  # and on every edition-2 node, so one is `failed` too.
+  # and on every edition-2 node.
   peers:
     via: {verb: GET, path: /v1/federation/peers}
     of: []
@@ -150,7 +144,7 @@ reads:
       # Peers come with a 200 only.
       - "peers.answer = listed or not peers.rows"
   # POST /v1/federation/content/{content_id} {peer_key_id, timeout_ms} at the node's own address (`fetchFederationContent`,
-  # CIRISApiClient.kt:3646-3676), with the picked peer's key and the slider's timeout (1 to 30 s).
+  # CIRISApiClient.kt:3524-3554), with the picked peer's key and the slider's timeout (1 to 30 s).
   #   not_served  every node on 0.6 or later (CIRISServer v0.7.5): a 404 with no reason id. No route and no body on a
   #               node with no AI assistant; with one, src/compose.rs:1612-1626 passes it to the AI assistant (CIRISAgent
   #               v3.0.13), whose catch-all routes/node_proxy.py:218-287 sends it back with x-ciris-forwarded-by still on
@@ -168,7 +162,7 @@ reads:
   # The node's 400s cannot be reached from this screen: the digest is checked as 64 hex before Fetch is enabled
   # (INVALID_CONTENT_ID, :607-620), the peer key is a row's (:625-627), the slider sends 1 000 to 30 000 ms, inside the
   # node's 1..=300000 (:628-633), and the body is the two fields deny_unknown_fields allows (:567-575, :621-624).
-  # The gate's 503 (`store: ...`), the client's own 30 s timeout (federationHttpClient, CIRISApiClient.kt:1524-1534) and
+  # The gate's 503 (`store: ...`), the client's own 30 s timeout (federationHttpClient, CIRISApiClient.kt:1489-1497) and
   # a body that does not decode are `failed`.
   content:
     via: {verb: POST, path: "/v1/federation/content/{content_id}"}
@@ -185,8 +179,8 @@ kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkContentScreen.kt
 instances:
   - {id: page, primitive: CardShell, was: screen_federation_content}
-  # The pick step. The search narrows the rows drawn (peersMatching) and asks nothing.
-  - {id: search, primitive: Field, var: search, present: "step = pick", was: input_peer_search}
+  # The pick step. The search narrows the rows drawn (filteredPeers) and asks nothing: the model does not follow it.
+  - {id: search, primitive: Field, untracked: true, present: "step = pick", was: input_peer_search}
   - id: peer_list
     primitive: StateBlock
     of: peers
@@ -199,10 +193,8 @@ instances:
       empty:     "peers = ok and peers.answer = listed and not peers.rows"
       populated: has_peers
     was: {error: [federation_content_peers_error, federation_content_peers_not_on_this_node], empty: empty_content_peers, populated: "peer_pick_row_${peer.keyId}"}
-    was_why: "ReadFailureBlock has a second tag, for a route the device does not serve. Every supported node serves this one, so a 404 is a read that failed (Reading.servedEverywhere) and the second tag is never drawn"
+    was_why: "a failed read is one state; ReadFailureBlock draws a 404 in a second block, federation_content_peers_not_on_this_node, and every supported node serves this route, so a 404 here is the same failed read"
   - {id: peer, primitive: ItemRow, of: peers, per: peer, present: "step = pick and has_peers", was: "row_federation_content_peer.${peer.keyId}"}
-  # The device listed peers and the search leaves none of them (network.content.peer.no_match), in place of the rows.
-  - {id: no_match, primitive: FieldRow, of: peers, present: "step = pick and has_peers and search != blank"}
   # The fetch step: the picked peer, the digest, the timeout, and what the fetch answered.
   - {id: picked, primitive: FieldRow, present: "step = fetch"}
   - {id: content_id, primitive: Field, var: content_id, present: "step = fetch", on_change: [{drop: [content]}], was: input_content_id}
@@ -233,9 +225,7 @@ acts:
   # Back to the pick step: the top bar's arrow, and "Change peer" beside the picked peer. Neither asks anything.
   - {id: back, present: "step = fetch", effect: [{set: {step: pick}}]}
   - {id: change, present: "step = fetch", effect: [{set: {step: pick}}]}
-  # Fetch: a read, so one step and no sheet. Disabled until the digest is 64 hex characters, and while a fetch is out;
-  # the line under it says which (`reason:` for the first, blank included; network.content.fetch.waiting for the second,
-  # since an act holds one key here).
+  # Fetch: a read, so one step and no sheet. Disabled until the digest is 64 hex characters, and while a fetch is out.
   - {id: fetch, present: "step = fetch", enabled: "content_id != blank and content != pending", reason: network.content.fetch.invalid_id, effect: [{ask: content}], was: btn_content_fetch}
 ```
 
@@ -245,27 +235,25 @@ peer list is in one state at a time, and its `empty` waits for a 200 that lists
 nobody. A row is drawn only from an answer that listed peers, and picking one
 is the only way to the fetch step, which then draws the peer, the digest, the
 timeout and the fetch's block. Fetch is enabled while the digest is filled (64
-hex characters) and no fetch is out; the line under it says why when it is not:
-the digest line while the field does not hold 64 hex characters, blank included,
-and "Asking the peer. Wait for its answer." while a fetch is out. The fetch's
+hex characters) and no fetch is out; its reason is the digest line, which is
+true of a digest that is not 64 hex and not of a fetch in flight, for which
+the bundle has no line (gap `fetch-reason`). The fetch's
 answer is about the digest and the peer it was asked for: editing the digest or
 picking a peer lets it go, and a fetch still out when that happens is not
 drawn. On a node on 0.6 or later the block can only reach `loading`, then
-`not_on_this_node` ("This device can't fetch content by its ID.") or `error`. On
-a 0.5.x node it reaches `populated` (the result card), `refused` (the peer does
-not hold the bytes, keyed `CONTENT_MISS`, or did not answer, keyed
-`FETCH_FAILED`) and the owner gate's 401 or 403, drawn in the same state with a
-sentence of its own.
+`not_on_this_node` ("This device can't fetch content by its digest"; the bundle
+has no such sentence, §2.2) or `error`. On a 0.5.x node it reaches `populated`
+(the result card), `refused` (the peer does not hold the bytes, keyed
+`CONTENT_MISS`, or did not answer, keyed `FETCH_FAILED`) and the owner gate's
+401 or 403, drawn in the same state with a sentence of its own.
 
-**What the model does not follow** (`CSD5.md` §6). Whether a search leaves any
-row: `no_match` is present in the model whenever the search box holds text over
-a listed list. The timeout's value. More than one peer: a `per:` instance is
-checked for one, and the key in the tag keeps two apart. Whether the digest is
-64 hex: filled stands for it. What the result card draws of the bytes (the
-content type, which 0.5.x always sends as `null` and the card draws as a dash;
-the size; when it was fetched, by this device's clock; a preview of the first 200 bytes as text or hex,
-and a dash for a payload that is not base64). The way out is the shell's
-(CSD-149), not this card's.
+**What the model does not follow** (`CSD5.md` §6). The search text and the
+timeout's value. More than one peer: a `per:` instance is checked for one, and
+the key in the tag keeps two apart. Whether the digest is 64 hex: filled stands
+for it. What the result card draws of the bytes (the content type, which 0.5.x
+always sends as `null` and the card draws as a dash; the size; when it was
+fetched; a preview of the first 200 bytes as text or hex). The way out is the
+shell's (CSD-149), not this card's.
 
 **Tags.** This card renames nothing in the Kotlin; `was:` records what the
 screen has today, so the five-platform flow keeps driving it. The flow drives
@@ -278,18 +266,17 @@ screen has today, so the five-platform flow keeps driving it. The flow drives
 |---|---|
 | `screen_federation_content` | `card_federation_content_page` |
 | `input_peer_search` | `input_federation_content_search` |
-| `federation_content_peers_error` | `state_federation_content_peer_list__error` |
+| `federation_content_peers_error`, `federation_content_peers_not_on_this_node` | `state_federation_content_peer_list__error` |
 | `empty_content_peers` | `state_federation_content_peer_list__empty` |
 | `peer_pick_row_${peer.keyId}` | `btn_federation_content_pick.<peer>` |
 | `input_content_id` | `input_federation_content_content_id` |
 | `btn_content_fetch` | `btn_federation_content_fetch` |
-| `text_content_fetch_error` | `state_federation_content_result__error` |
+| `text_content_fetch_error` | `state_federation_content_result__error` (and, drawn under it today, `__refused` and `__not_on_this_node`) |
 | `card_content_result` | `state_federation_content_result__populated` |
 
-The blocks' other bodies carry their derived names. Not in the Kotlin today:
-`state_federation_content_result__idle` and `__loading`, which draw nothing
-under the form (the button says that a fetch is out). `entry` is not a control
-and draws nothing. A rename touches `testing/flows/csd-047-network-content.yaml`.
+Not in the Kotlin today: the two blocks' other bodies, but for
+`state_federation_content_peer_list__loading`. `entry` is not a control and draws nothing. A
+rename touches `testing/flows/csd-047-network-content.yaml`.
 
 ### 2.2 Where the code is behind the card
 
@@ -306,20 +293,60 @@ a gap means deleting its entry in the same commit.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'client\.post\("\$LOCAL_NODE_URL/v1/federation/content/\$contentId"\)'
   blocked_on: 'CIRISServer: mount POST /v1/federation/content/{content_id} on edition 2, or say it will not return (FSD/SERVER_0_6_REV22_FEDERATION_SURFACE.md section 7 lists fetch_content under "Server, later"; no issue filed yet)'
+- id: absent-route-drawn-as-miss
+  card: 'a bare 404 to the fetch is not_on_this_node: this device cannot fetch content by its digest (a sentence the bundle does not hold), never a miss at the peer'
+  code: 'mapError draws every failure whose message contains "404" as network.content.error.not_found, "Content not found at this peer. Try a different peer.", so on every node on 0.6 or later every fetch tells the person the peer lacks the bytes and to try another'
+  issue: 'CIRISClient#717'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkContentScreen.kt
+  open_while: '"404" in raw -> localizedString\("network\.content\.error\.not_found"\)'
+- id: fetch-answers-from-exception-text
+  card: 'the fetch''s answers are told apart by what the node sent: refused keyed on `error` (CONTENT_MISS: the peer does not hold these bytes; FETCH_FAILED: the peer did not answer or could not be reached), declined (the owner gate''s 401 or 403: this device''s session is not the owner''s), failed (mobile.state_read_failed)'
+  code: 'the page is given only the exception''s message; mapError substring-matches "404" and "503" over it, so a 64-hex digest that contains either draws not_found or edge_unavailable whatever the status. A 503 draws "Edge unavailable." (network.content.error.edge_unavailable, the name of an internal part), and a 401, a 403, a timeout or no answer draws the raw English exception text. The client keeps status, `error` and body now (AnsweredError); the page does not read them'
+  issue: 'CIRISClient#699'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkContentScreen.kt
+  open_while: '"404" in raw'
+- id: content-answer-outlives-its-question
+  card: 'the fetch''s answer is about the digest and the peer it was asked for: editing the digest or picking a peer lets go of the result, the error and a fetch still out, whose answer is then not drawn (CSD/5 L11)'
+  code: 'setContentId keeps _result and _error; selectPeer clears _result but not _error, so the last peer''s failure is drawn under the new peer; and nothing cancels a fetch in flight, whose answer lands under the digest or peer that replaced it'
+  issue: 'CIRISClient#717'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/federation/NetworkContentViewModel.kt
+  open_while: 'fun setContentId\(s: String\) \{\s*_contentIdInput\.value = s\.trim\(\)\s*_contentIdError\.value ='
+- id: fetch-keeps-old-result
+  card: 'while a fetch is out the block is loading, and after a failure or a refusal only the error is drawn: nothing of an earlier answer is drawn as this one''s (CSD/5 L3)'
+  code: 'fetch() does not clear _result and runApi sets only _error, so the last result card stays drawn while a new fetch is out and under that fetch''s failure (ErrorPanel, then ResultPanel)'
+  issue: 'CIRISClient#717'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkContentScreen.kt
+  open_while: 'ErrorPanel\(message = mapError\(vmError \?: ""\)\)\s*\}\s*result\?\.let \{ ResultPanel\(it\) \}'
+- id: one-error-for-two-reads
+  card: 'each read draws its own failure in its own block: the peer list''s on the pick step, the fetch''s on the fetch step'
+  code: 'both reads write the base view model''s one _error: a fetch''s failure is drawn on the pick step as an untagged banner above the list (error?.takeUnless { listUnread }), and a peer-list refresh that failed while peers were held is drawn on the fetch step as text_content_fetch_error before any fetch'
+  issue: 'CIRISClient#717'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkContentScreen.kt
+  open_while: 'error\?\.takeUnless \{ listUnread \}'
+- id: peer-list-state-from-list
+  card: 'the peer list''s state follows its read: idle before the first ask, loading while one is out, error after a failure, empty only for a 200 that listed nobody (CSD/5 L3)'
+  code: 'the block is chosen from peers.isEmpty(), loading and readFailure: with no peers held, the empty sentence is also the branch before the first read is out; with peers held, a refresh keeps the old rows drawn while it is out and after it fails, with the failure as an untagged banner above them'
+  issue: 'CIRISClient#717'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkContentScreen.kt
+  open_while: 'val listUnread = peers\.isEmpty\(\) && readFailure != null'
+- id: fetch-reason
+  card: 'Fetch, while disabled, says why: the digest line (network.content.fetch.invalid_id) while the field does not hold 64 hex characters, blank included, and a line of its own while a fetch is out (a sentence the bundle does not hold; the model carries one reason key, the digest line, which is not true of a fetch in flight)'
+  code: 'the line is drawn only under a digest that is filled and malformed; with the field blank the disabled button says nothing, and while a fetch is out it shows a spinner and no words (the bundle has no sentence of this screen''s for a fetch in flight)'
+  issue: 'CIRISClient#717'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkContentScreen.kt
+  open_while: 'if \(cidError != null\) \{\s*Text\(localizedString\("network\.content\.fetch\.invalid_id"\)\)'
 ```
 
-**The sentences.** `network.content.error.not_on_this_device` for the fetch's
-`not_on_this_node` (`mobile.state_not_on_this_node` says the route belongs to an
-AI assistant, which is not true of this one). `network.content.error.not_found`
-for `CONTENT_MISS` and `network.content.error.not_answered` for `FETCH_FAILED`.
-`auth.not_signed_in`, `auth.session_expired` or `auth.not_the_owner` for the owner
-gate's 401 or 403, on either read. `network.content.fetch.invalid_id` and
-`network.content.fetch.waiting` for Fetch's reason, `network.content.peer.empty`
-for the empty list and `network.content.peer.no_match` for a search that matches
-no peer. `mobile.state_read_failed` for `error`, and under it what can be done:
-`mobile.state_read_failed_body` ("Try refreshing.") on the pick step, which has a
-refresh, and `network.content.error.not_fetched` on the fetch step, which has
-none.
+**Sentences the bundle does not hold.** The fetch's `not_on_this_node` (this
+device can't fetch content by its digest; `mobile.state_not_on_this_node` says
+the route belongs to an AI assistant, which is not true of this one). The
+`FETCH_FAILED` refusal (the peer did not answer in time, or could not be
+reached), to replace "Edge unavailable.". The owner gate's 401 or 403, on either
+read (this device's session is not the owner's). A line for a fetch in flight.
+Strings that exist and fit: `network.content.error.not_found` for `CONTENT_MISS`,
+`network.content.fetch.invalid_id` for Fetch's reason, `network.content.peer.empty`
+for the empty list, `mobile.state_read_failed` and `mobile.state_read_failed_body`
+for `error`.
 
 ## 3. Contracts (who)
 
@@ -329,8 +356,8 @@ serves. The earlier rows were verified against CIRISServer 0.5.217.
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the peers to pick from | `GET /v1/federation/peers` (v0.7.5 `src/federation_peers.rs:506-518`, behind the operator gate `:750-760`) | CIRISServer | live on every node — `listFederationPeers` (`CIRISApiClient.kt:1819`, node URL) |
-| the fetch | `POST /v1/federation/content/{content_id} {peer_key_id, timeout_ms}` → 200 `{data: {content_id, content_type, payload_base64, size_bytes, fetched_at}}`; 400 `INVALID_CONTENT_ID` / `peer_key_id must not be empty` / `timeout_ms must be in 1..=300000`; 404 `{error: CONTENT_MISS, content_id, peer_key_id, reason}`; 503 `{error: FETCH_FAILED, detail}`; **owner session required**, checked first (v0.5.255 `src/federation_surface.rs:581-690`, mounted `:933-936`, `deny_unknown_fields`) | CIRISServer | 0.5.x: live — `fetchFederationContent` (`CIRISApiClient.kt:3646`, node URL) into `FederationContentResponse`. **0.6 and later: not mounted** (v0.7.5 `routes.tsv` lacks it; `capabilities()` drops `fetch_content`, `src/federation_surface.rs:36-52`). CIRISAgent v3.0.13 serves no `/v1/federation` route and sends the prefix back to the node, so with or without an AI assistant the answer is a 404 with no reason id: no body without one, the plain text "no such route on this node or its brain" with one (§2.1). 0.6: pending (CIRISServer) — gap `content-route-not-served` |
+| the peers to pick from | `GET /v1/federation/peers` (v0.7.5 `src/federation_peers.rs:506-518`, behind the operator gate `:750-760`) | CIRISServer | live on every node — `listFederationPeers` (`CIRISApiClient.kt:1749`, node URL) |
+| the fetch | `POST /v1/federation/content/{content_id} {peer_key_id, timeout_ms}` → 200 `{data: {content_id, content_type, payload_base64, size_bytes, fetched_at}}`; 400 `INVALID_CONTENT_ID` / `peer_key_id must not be empty` / `timeout_ms must be in 1..=300000`; 404 `{error: CONTENT_MISS, content_id, peer_key_id, reason}`; 503 `{error: FETCH_FAILED, detail}`; **owner session required**, checked first (v0.5.255 `src/federation_surface.rs:581-690`, mounted `:933-936`, `deny_unknown_fields`) | CIRISServer | 0.5.x: live — `fetchFederationContent` (`CIRISApiClient.kt:3524`, node URL) into `FederationContentResponse`. **0.6 and later: not mounted** (v0.7.5 `routes.tsv` lacks it; `capabilities()` drops `fetch_content`, `src/federation_surface.rs:36-52`). CIRISAgent v3.0.13 serves no `/v1/federation` route and sends the prefix back to the node, so with or without an AI assistant the answer is a 404 with no reason id: no body without one, the plain text "no such route on this node or its brain" with one (§2.1). 0.6: pending (CIRISServer) — gap `content-route-not-served` |
 | a directory of what a peer holds | — | CIRISServer | **missing**: CIRISServer#651 (the "directory half"); CC 5.2 makes it structurally invisible, so this is a product question, not a route |
 
 ## 4. Flow (how)
@@ -369,7 +396,8 @@ expect:
 **Platforms.** All five, as the node's owner. A real fetch needs a 0.5.x node
 with no AI assistant and a second node on that line holding a known digest; no node on 0.6 or later serves the
 fetch (§2.1), so on today's mesh the only fetch answer a flow can see is the
-bare 404 (`not_on_this_node`, "This device can't fetch content by its ID.").
+bare 404 (`not_on_this_node`), drawn today as "Content not found at this peer"
+(gap `absent-route-drawn-as-miss`).
 
 **Observed and read from source.** Observed on a node: the steps the flow
 drives, on node v0.5.217 (the peer list, a pick, the digest step, a bad digest
@@ -382,29 +410,21 @@ Run 36775704425 was on the 0.5 mesh, retired on 2026-12-05, and evidence from
 the earlier mesh does not count for v62 (`AGENTS.md`, "End to end"): this
 card's running proof on an edition-2 node is a run still to be cited.
 
-**Unit tests.** `NetworkContentPageTest` (desktop) opens the screen on a device
-that answers over a socket: the peers in every state, a refresh that failed
-included; a search that matches nobody; each answer to a fetch in its own state
-and words; the preview of what was fetched; nothing of an earlier answer once
-the digest or the peer changed or another fetch is out; and the line that says
-why Fetch is off. `NetworkContentFetchTest`: one tap is one request.
-
-**Not tested here.** The timeout slider.
+**Not tested here.** The timeout slider; the payload preview's decoding.
 
 ## 6. Delta — card vs API vs CC
 
 * **Every field is drivable — fixed.** The digest field, the fetch button and
   the search field carry tags and input sinks, so a flow can fetch.
-* **The fetch's state spans the fetch — fixed.** It is out until the fetch
-  returns, so the button shows a fetch in flight.
-* **Error is not empty on the pick step — fixed.** Each of the two reads draws
-  its own failure, in its own block.
+* **The fetch flag spans the fetch — fixed.** `fetching` is true until the
+  fetch returns, so the button shows a fetch in flight.
+* **Error is not empty on the pick step — fixed.**
 * **Who signs.** On 0.5.x the route requires the owner session; the card is
   reached under it. The act is a read that puts down no row, so no ConfirmSheet
   (§2.1).
 * **0.6 and later serve no fetch.** CIRISServer v0.7.5 does not mount the route
   and no AI assistant serves it, so every fetch is a bare 404; the client calls
-  it without asking the edition (§2.1; gap `content-route-not-served`) and says
-  that this device can't fetch content by its ID. Whether the tile should be
-  offered on such a node is the hub's question (CSD-051).
-* **What still stands between the app and the card** is §2.2, one entry each.
+  it without asking the edition and draws the 404 as a miss at the peer
+  (§2.1; gaps `content-route-not-served`, `absent-route-drawn-as-miss`). Whether
+  the tile should be offered on such a node is the hub's question (CSD-051).
+* **What the code still does other than the card** is §2.2, one entry each.

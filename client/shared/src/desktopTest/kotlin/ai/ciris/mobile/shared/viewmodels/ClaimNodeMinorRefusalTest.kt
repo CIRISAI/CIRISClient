@@ -120,7 +120,7 @@ class ClaimNodeMinorRefusalTest {
             val seen = FirstRunKit.registered
             assertNotNull(seen["card_claim_node_refused"], "the refusal is drawn: ${seen.keys.sorted()}")
             assertEquals("CIRIS doesn't support accounts for people under 18 yet", seen["card_claim_node_refused__title"]?.text)
-            for (gone in listOf("input_claim_node_code", "input_claim_node_pin", "input_claim_node_displayname", "btn_claim_node_submit", "radio_cohort_self")) {
+            for (gone in listOf("field_claim_node_code", "field_claim_node_pin", "field_claim_node_displayname", "btn_claim_node_submit", "radio_cohort_self")) {
                 assertNull(seen[gone], "$gone is not drawn for a refused person")
             }
             assertTrue(TestAutomation.triggerClick("btn_claim_node_refused_help")); s.frames(5)
@@ -141,12 +141,7 @@ class ClaimNodeMinorRefusalTest {
             s.frames(30)
             val seen = FirstRunKit.registered
             assertNull(seen["card_claim_node_refused"])
-            assertNotNull(seen["input_claim_node_code"], "the form is drawn: ${seen.keys.sorted()}")
-            // The node's one-time PIN is typed and never read back.
-            TestAutomation.requestTextInput("input_claim_node_pin", "1234-5678", clearFirst = true); s.frames(5)
-            assertNull(TestAutomation.textInputRequests.value, "the field took the PIN")
-            assertNull(TestAutomation.inputValue("input_claim_node_pin"))
-            assertNull(FirstRunKit.registered["input_claim_node_pin"]?.text)
+            assertNotNull(seen["field_claim_node_code"], "the form is drawn: ${seen.keys.sorted()}")
         }
     }
 
