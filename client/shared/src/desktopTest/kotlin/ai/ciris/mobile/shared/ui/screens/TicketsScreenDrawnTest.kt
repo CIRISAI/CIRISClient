@@ -246,11 +246,16 @@ class TicketsScreenDrawnTest {
             assertTrue("is stopped" in said, "with the reason it gave: $said")
             assertTrue(isInside("txt_tickets_create_declined", "card_tickets_create_form"), "in the form, not behind it")
         }
-        page(listed.copy(createResult = NotDone.NotKnown)) {
+        page(listed.copy(createResultOnPage = NotDone.NotKnown)) {
             assertEquals(
                 "It isn't known whether this request was made. Look for it in the list below before you make it again.",
                 text("txt_tickets_create_unknown"),
             )
+        }
+        // A new form begins without what a request from another one came to: the page behind it says that.
+        page(listed.copy(createFor = access, createResultOnPage = NotDone.Declined())) {
+            assertTrue(has("card_tickets_create_form") && has("txt_tickets_create_declined"))
+            assertTrue(!isInside("txt_tickets_create_declined", "card_tickets_create_form"), "on the page, not in the form")
         }
     }
 

@@ -167,10 +167,8 @@ fun SchedulerScreen(
             state.cancelResult?.let { cancel ->
                 item { CancelNotDoneLine(cancel) }
             }
-            if (!state.showCreateDialog) {
-                state.createResult?.let { result ->
-                    item { CreateNotDoneLine(result) }
-                }
+            state.createResultOnPage?.let { result ->
+                item { CreateNotDoneLine(result) }
             }
 
             // Task list. A read that is out or failed says so and draws no row; the

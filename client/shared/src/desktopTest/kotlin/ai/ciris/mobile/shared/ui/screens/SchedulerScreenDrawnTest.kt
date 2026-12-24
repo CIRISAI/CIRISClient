@@ -202,12 +202,13 @@ class SchedulerScreenDrawnTest {
     @Test
     fun what_a_create_came_to_is_said_in_the_form_or_on_the_page_where_the_form_is_gone() {
         for (form in listOf(true, false)) {
-            page(listed.copy(showCreateDialog = form, createResult = NotDone.Declined())) {
+            fun of(result: NotDone) = listed.copy(showCreateDialog = form).let { if (form) it.copy(createResult = result) else it.copy(createResultOnPage = result) }
+            page(of(NotDone.Declined())) {
                 assertEquals("The AI assistant didn't accept this task. It wasn't created.", text("txt_scheduler_create_declined"))
                 assertEquals(form, has("card_scheduler_create_form"))
                 if (form) assertTrue(isInside("txt_scheduler_create_declined", "card_scheduler_create_form"), "in the form, not behind it")
             }
-            page(listed.copy(showCreateDialog = form, createResult = NotDone.NotKnown)) {
+            page(of(NotDone.NotKnown)) {
                 assertEquals(
                     "It isn't known whether this task was created. Look for it in the list before you create it again.",
                     text("txt_scheduler_create_unknown"),
@@ -216,6 +217,14 @@ class SchedulerScreenDrawnTest {
             }
         }
     }
+
+    /** Nothing was sent from this form, so it says nothing of a task that was sent from another. */
+    @Test
+    fun a_new_form_begins_without_what_another_ones_create_came_to() =
+        page(listed.copy(showCreateDialog = true, createResultOnPage = NotDone.NotKnown)) {
+            assertTrue(has("card_scheduler_create_form") && has("txt_scheduler_create_unknown"))
+            assertTrue(!isInside("txt_scheduler_create_unknown", "card_scheduler_create_form"), "on the page, not in the form")
+        }
 
     private val form = "card_scheduler_create_form"
     private val declined = "txt_scheduler_create_declined"
