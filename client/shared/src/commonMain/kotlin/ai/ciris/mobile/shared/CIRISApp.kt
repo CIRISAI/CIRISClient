@@ -3081,8 +3081,7 @@ private fun CIRISAppSession(
                 val deferrals by wiseAuthorityViewModel.deferrals.collectAsState()
                 val isWALoading by wiseAuthorityViewModel.isLoading.collectAsState()
                 val isResolving by wiseAuthorityViewModel.isResolving.collectAsState()
-                val waError by wiseAuthorityViewModel.error.collectAsState()
-                val waSuccess by wiseAuthorityViewModel.successMessage.collectAsState()
+                val approvalsReads by wiseAuthorityViewModel.reads.collectAsState()
                 val approvals by wiseAuthorityViewModel.approvals.collectAsState()
                 val budgetCapability by wiseAuthorityViewModel.budgetCapability.collectAsState()
                 val selectedBudgetState by wiseAuthorityViewModel.selectedBudgetState.collectAsState()
@@ -3101,27 +3100,17 @@ private fun CIRISAppSession(
                         "status=${waStatus?.serviceHealthy}, deferrals=${deferrals.size}, " +
                         "isLoading=$isWALoading, isResolving=$isResolving")
 
-                // Log status/error messages
-                LaunchedEffect(waError) {
-                    if (waError != null) {
-                        PlatformLogger.w("CIRISApp", "[Screen.WiseAuthority] Error: $waError")
-                    }
-                }
-                LaunchedEffect(waSuccess) {
-                    if (waSuccess != null) {
-                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Success: $waSuccess")
-                        wiseAuthorityViewModel.clearSuccess()
-                    }
-                }
-
                 val waAlertsBlocked by wiseAuthorityViewModel.notificationsBlocked.collectAsState()
                 val deferralMeta by wiseAuthorityViewModel.deferralMeta.collectAsState()
                 val identityOutcome by wiseAuthorityViewModel.identityOutcome.collectAsState()
+                val proposalDecision by wiseAuthorityViewModel.proposalDecision.collectAsState()
                 WiseAuthorityScreen(
                     waStatus = waStatus,
                     deferrals = deferrals,
+                    reads = approvalsReads,
                     deferralMeta = deferralMeta,
                     identityOutcome = identityOutcome,
+                    proposalDecision = proposalDecision,
                     onResolveIdentity = { deferralId, resolution, guidance, subject ->
                         PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Resolving identity deferral: $deferralId -> $resolution")
                         wiseAuthorityViewModel.resolveIdentityDeferral(deferralId, resolution, guidance, subject)
@@ -3137,10 +3126,6 @@ private fun CIRISAppSession(
                     onRefresh = {
                         PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] User triggered refresh")
                         wiseAuthorityViewModel.refresh()
-                    },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Navigating back to Interact")
-                        currentScreen = Screen.Interact
                     },
                     approvals = approvals,
                     budgetCapability = budgetCapability,

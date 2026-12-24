@@ -887,6 +887,14 @@ class CIRISApiClient internal constructor(
     private suspend fun answered(response: ai.ciris.api.infrastructure.HttpResponse<*>, message: String): AnsweredError =
         answered(response.response, message)
 
+    /** [answered] for a decision: the AI assistant nests its reason id and its words deeper than the node ([agentRefusal]). */
+    private suspend fun decisionAnswered(response: io.ktor.client.statement.HttpResponse, message: String): AnsweredError {
+        val raw = runCatching { response.bodyAsText() }.getOrDefault("")
+        val status = response.status.value
+        return AnsweredError(message, agentRefusal(status, raw), heldKindOf(status, raw),
+            carriedSession = response.request.headers[HttpHeaders.Authorization] != null)
+    }
+
     private fun authHeader(): String? {
         if (accessToken != null && !sessionMayGoTo(baseUrl)) {
             logDebug("authHeader", "Session kept with the node that issued it; not sent to $baseUrl")
@@ -11906,15 +11914,9 @@ class CIRISApiClient internal constructor(
     suspend fun getWAStatus(): WAStatusData {
         val method = "getWAStatus"
         // AGENT-only: the WA (Wise Authority) status endpoint is 404 on a bare
-        // node. Report an inactive WA service.
-        if (nodeSkip(method)) return WAStatusData(
-            serviceHealthy = false,
-            activeWAs = 0,
-            pendingDeferrals = 0,
-            deferrals24h = 0,
-            averageResolutionTimeMinutes = 0.0,
-            timestamp = null,
-        )
+        // node. Nothing is asked, and nothing is answered for it: "Offline, 0
+        // pending" would be a claim nobody made (CSD-041).
+        if (nodeSkip(method)) throw RouteNotOnThisHost("/v1/wa/status")
         logInfo(method, "Fetching WA status")
 
         return try {
@@ -11986,7 +11988,9 @@ class CIRISApiClient internal constructor(
      * routed to the human key on this node (CIRISServer issue filed alongside this
      * change). A client that had learned never to ask would then keep not asking
      * after the server started answering, and the bug would come back as silence
-     * instead of noise. So the call stays, and the ABSENCE is what gets handled.
+     * instead of noise. So the call stays, and the ABSENCE is what gets handled:
+     * it is thrown as [RouteNotOnThisHost], so the page can say that this device
+     * cannot answer the question instead of "nobody needs you" (CSD-041).
      *
      * WIDER THAN `ApprovalsApi.UNSUPPORTED_ENDPOINT_STATUSES` ({404, 405, 501}),
      * and it is exactly the router-level set. 502 and 503 USED to be in it, so a
@@ -12034,12 +12038,12 @@ class CIRISApiClient internal constructor(
                     deferralsUnservedLogged = true
                     logInfo(
                         method,
-                        "deferrals are not served at this address (HTTP ${response.status}) — " +
-                            "treating as none, and still polling so this recovers by itself " +
+                        "deferrals are not served at this address (HTTP ${response.status}); " +
+                            "still polling so this recovers by itself " +
                             "when the node starts serving them. Silenced until it does.",
                     )
                 }
-                return ai.ciris.mobile.shared.approvals.DeferralList(emptyList())
+                throw RouteNotOnThisHost("/v1/wa/deferrals")
             }
 
             if (!response.success) {
@@ -12084,6 +12088,8 @@ class CIRISApiClient internal constructor(
                 ai.ciris.mobile.shared.approvals.DeferralListMeta.NONE
             }
             ai.ciris.mobile.shared.approvals.DeferralList(deferrals, meta)
+        } catch (e: RouteNotOnThisHost) {
+            throw e // said once, above
         } catch (e: Exception) {
             logException(method, e)
             throw e
@@ -12108,7 +12114,7 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
-                throw answered(response, "API error: HTTP ${response.status}")
+                throw decisionAnswered(response.response, "API error: HTTP ${response.status}")
             }
 
             val body = response.body()
@@ -15014,8 +15020,9 @@ class CIRISApiClient internal constructor(
      * refuse it (`blocked` → `cancelled`). Granting a budget does neither —
      * approving money and starting work are separate decisions.
      *
-     * @return true on success; false when the server refused (the caller
-     *   surfaces a message rather than throwing into a poll loop).
+     * @return what came of it; [TicketUpdateOutcome.UNKNOWN][ai.ciris.mobile.shared.approvals.TicketUpdateOutcome.UNKNOWN]
+     *   when nobody answered, which is not a no. Any other refusal (the owner's stop, an ended session) is thrown
+     *   as the [AnsweredError] that says why.
      */
     suspend fun updateTicketStatus(
         ticketId: String,
@@ -15043,12 +15050,17 @@ class CIRISApiClient internal constructor(
             when {
                 code in 200..299 -> ai.ciris.mobile.shared.approvals.TicketUpdateOutcome.OK
                 code == 403 -> ai.ciris.mobile.shared.approvals.TicketUpdateOutcome.NOT_ALLOWED
-                code == 409 -> ai.ciris.mobile.shared.approvals.TicketUpdateOutcome.CHANGED
-                else -> ai.ciris.mobile.shared.approvals.TicketUpdateOutcome.FAILED
+                code == 409 || code == 404 -> ai.ciris.mobile.shared.approvals.TicketUpdateOutcome.CHANGED
+                code >= 500 -> ai.ciris.mobile.shared.approvals.TicketUpdateOutcome.UNKNOWN
+                else -> throw decisionAnswered(response, "API error: HTTP $code")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: AnsweredError) {
+            throw e
         } catch (e: Exception) {
             logException(method, e, "ticketId=$ticketId status=$status")
-            ai.ciris.mobile.shared.approvals.TicketUpdateOutcome.FAILED
+            ai.ciris.mobile.shared.approvals.TicketUpdateOutcome.UNKNOWN
         } finally {
             client.close()
         }
@@ -15106,33 +15118,47 @@ class CIRISApiClient internal constructor(
             logDebug(method, "Response: status=$statusCode")
 
             if (statusCode !in 200..299) {
+                val refusal = agentRefusal(statusCode, bodyText)
+                if (noAnswerFor(statusCode, refusal.reasonId)) {
+                    logError(method, "Grant not known: status=$statusCode")
+                    return ai.ciris.mobile.shared.approvals.BudgetGrantOutcome(
+                        ok = false,
+                        error = ai.ciris.mobile.shared.approvals.BudgetGrantError.NO_ANSWER
+                    )
+                }
                 val error = ai.ciris.mobile.shared.approvals.BudgetApprovalSeam
                     .classifyHttpError(statusCode, bodyText)
                 logError(method, "Grant refused: status=$statusCode error=$error")
                 return ai.ciris.mobile.shared.approvals.BudgetGrantOutcome(
                     ok = false,
                     error = error,
-                    message = extractDetail(bodyText)
+                    // A 403 here is about the account's role, which its own sentence says.
+                    reason = refusedBecause(
+                        refusal, heldKindOf(statusCode, bodyText),
+                        carriedSession = response.request.headers[HttpHeaders.Authorization] != null,
+                    ).takeUnless { it == RefusedText.NOT_THE_OWNER },
+                    message = refusal.detail
                 )
             }
 
             val root = Json.parseToJsonElement(bodyText).jsonObject
             val data = root["data"]?.jsonObject ?: root
             val granted = ai.ciris.mobile.shared.approvals.BudgetApprovalSeam.parseGrantResponse(data)
+                // A yes this app cannot read: it is not known what was granted.
                 ?: return ai.ciris.mobile.shared.approvals.BudgetGrantOutcome(
                     ok = false,
-                    error = ai.ciris.mobile.shared.approvals.BudgetGrantError.UNKNOWN,
-                    message = "Server accepted the grant but returned an unrecognized body"
+                    error = ai.ciris.mobile.shared.approvals.BudgetGrantError.NO_ANSWER
                 )
 
             logInfo(method, "Budget granted: ${granted.grantedAmount} ${granted.grantedCurrency}, signed=${granted.signed}")
             ai.ciris.mobile.shared.approvals.BudgetGrantOutcome(ok = true, granted = granted)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             logException(method, e, "ticketId=$ticketId")
             ai.ciris.mobile.shared.approvals.BudgetGrantOutcome(
                 ok = false,
-                error = ai.ciris.mobile.shared.approvals.BudgetGrantError.UNKNOWN,
-                message = e.message
+                error = ai.ciris.mobile.shared.approvals.BudgetGrantError.NO_ANSWER
             )
         } finally {
             client.close()
@@ -15194,14 +15220,6 @@ class CIRISApiClient internal constructor(
         } finally {
             client.close()
         }
-    }
-
-    /** Pull FastAPI's `detail` out of an error body, when it is a plain string. */
-    private fun extractDetail(body: String?): String? {
-        if (body.isNullOrBlank()) return null
-        return runCatching {
-            Json.parseToJsonElement(body).jsonObject["detail"]?.jsonPrimitive?.contentOrNull
-        }.getOrNull()
     }
 
     /**
