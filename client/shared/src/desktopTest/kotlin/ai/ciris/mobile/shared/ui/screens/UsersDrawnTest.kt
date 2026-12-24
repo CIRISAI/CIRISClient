@@ -51,9 +51,9 @@ class UsersDrawnTest {
     }
 
     /** The page's tags and their texts; [act] presses, and what it did stands in [pressed]. */
-    private fun draw(state: UsersScreenState, act: FirstRunKit.Scene.() -> Unit = {}): Map<String, String?> {
+    private fun draw(state: UsersScreenState, width: Int = 500, act: FirstRunKit.Scene.() -> Unit = {}): Map<String, String?> {
         FirstRunKit.registered.clear()
-        return FirstRunKit.Scene(500, 1000, 1f) {
+        return FirstRunKit.Scene(width, 1000, 1f) {
             FirstRunKit.Themed {
                 UsersScreen(
                     state = state, onRefresh = { pressed += "refresh" }, onQueryChange = { pressed += "edit $it" }, onSearch = { pressed += "search $it" },
@@ -104,6 +104,19 @@ class UsersDrawnTest {
         assertEquals("1 user", draw(listed.copy(users = listOf(bob), pagination = UsersPagination(1, 20, 1, 1)))["stat_users_total"])
         draw(listed) { TestAutomation.triggerClick("btn_users_open.bob"); frames(2) }
         assertEquals(listOf("open bob"), pressed)
+    }
+
+    /** Side by side they were squeezed on a phone: the last chip had no width left, and made the row a page high. */
+    @Test
+    fun onAPhoneTheChipsOfARowWrap() {
+        draw(listed, width = 360) {
+            for (chip in listOf("auth_type", "api_role", "wa_role")) {
+                val box = FirstRunKit.registered.getValue("chip_users_user_$chip.ada")
+                assertTrue(box.w > 40 && box.h < 30, "$chip: $box")
+            }
+            val row = FirstRunKit.registered.getValue("row_users_user.ada")
+            assertTrue(row.h < 140, "$row")
+        }
     }
 
     @Test

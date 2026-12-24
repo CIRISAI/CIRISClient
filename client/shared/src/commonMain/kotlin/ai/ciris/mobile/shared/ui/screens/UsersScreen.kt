@@ -436,6 +436,7 @@ private fun FilterChipsRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UserListItem(
     user: UserSummary,
@@ -480,9 +481,10 @@ private fun UserListItem(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Row(
+                // They wrap: three chips in words are wider than a phone.
+                androidx.compose.foundation.layout.FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     // Auth type badge
                     val signsInBy = authTypeWord(user.authType)
