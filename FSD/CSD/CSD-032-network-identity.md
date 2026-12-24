@@ -278,7 +278,7 @@ acts:
   - {id: read_owner, present: "aggregate in [ok, failed] and owner = idle", effect: [{ask: owner}]}
   # The top bar's refresh: asks the four again, in the same order. Disabled while any is out, and it says
   # why.
-  - {id: refresh, enabled: "not busy", reason: mobile.state_loading, effect: [{ask: identity}, {drop: [code, aggregate, owner]}], was: btn_federation_identity_refresh}
+  - {id: refresh, enabled: "not busy", reason: mobile.state_loading, effect: [{ask: identity}, {drop: [code, aggregate, owner]}], slots: [reason], was: {root: btn_federation_identity_refresh, reason: btn_federation_identity_refresh__reason}}
   # The "?" beside a key opens or closes it in full.
   - {id: expand, present: has_key, effect: [{toggle: expanded}], was: btn_node_key_expand}
   # Copy the header's first key; copy the code. Beside a value only.

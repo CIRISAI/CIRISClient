@@ -343,7 +343,8 @@ acts:
     present: form
     enabled: "apply != pending"
     reason: mobile.settings_saving
-    was: btn_radio_apply
+    slots: [reason]
+    was: {root: btn_radio_apply, reason: btn_radio_apply__reason}
     effect: [{set: {apply_note: none}}, {open: apply_sheet}]
 ```
 

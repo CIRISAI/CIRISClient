@@ -297,7 +297,7 @@ acts:
   - {id: entry, present: "peers = idle", effect: [{ask: peers}]}
   # The top bar's refresh glyph. Disabled while the read is out.
   - {id: refresh, present: "not adding", enabled: "peers != pending", reason: mobile.state_loading,
-     effect: [{ask: peers}], was: btn_federation_peers_refresh}
+     slots: [reason], effect: [{ask: peers}], was: {root: btn_federation_peers_refresh, reason: btn_federation_peers_refresh__reason}}
   # A row's tap opens the peer (Screen.NetworkPeerDetail, CSD-104).
   - {id: open_peer, per: peer, present: "has_rows and not adding", effect: [{leave: true}], was: "btn_network_peers_open_peer.${peer.keyId}"}
   # The floating "Add peer" button.
@@ -309,7 +309,8 @@ acts:
     reason: network.peers.add_peer_paste_label
     # Clears the error line (askAddPeer) and opens the confirm, which alone sends the code.
     effect: [{set: {add_error: none}}, {open: add_confirm}]
-    was: btn_add_peer_submit
+    slots: [reason]
+    was: {root: btn_add_peer_submit, reason: btn_add_peer_submit__reason}
   - {id: add_cancel, present: adding, effect: [{set: {adding: false}}], was: btn_add_peer_cancel}
   # Scan QR reads no code today: a line in the sheet says scanning is not built.
   - {id: scan_qr, present: adding, effect: [{set: {scan_said: true}}], was: btn_scan_qr}

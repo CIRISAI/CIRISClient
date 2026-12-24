@@ -324,6 +324,10 @@ instances:
     was: {error: federation_id_card_error, not_on_this_node: federation_id_card_not_on_this_node}
   # The card itself: the keys, or "Identity initializing…" for the 503.
   - {id: federation_id_card, primitive: CardShell, of: aggregate, present: "aggregate = ok and aggregate.kind in [held, initializing]", was: federation_id_card}
+  # In it: the key other devices reach this one by, or "Identity initializing…"; the key id under it; a chip for each use a key was answered for.
+  - {id: federation_key, primitive: FieldRow, of: aggregate, present: "aggregate = ok and aggregate.kind in [held, initializing]", was: federation_id_key}
+  - {id: federation_key_id, primitive: FieldRow, of: aggregate, present: "aggregate = ok and aggregate.kind = held", was: txt_federation_id_key_id}
+  - {id: federation_key_use, primitive: Chip, of: aggregate, per: use, present: "aggregate = ok and aggregate.kind = held", was: "chip_federation_id_$tag"}
   - id: mode
     primitive: StateBlock
     of: agent_mode
@@ -378,6 +382,8 @@ acts:
   # NetworkViewModel.loadFederationIdentity asks the aggregate after the identity read ends (not a button).
   - {id: read_aggregate, present: "identity in [ok, failed] and aggregate = idle", effect: [{ask: aggregate}]}
   - {id: open_hub, present: "deciding = none", effect: [{leave: true}], was: btn_netops_open_hub}
+  # Every key of the card with its use, onto the clipboard. The device is asked nothing.
+  - {id: copy_federation_id, present: "aggregate = ok and aggregate.kind = held", effect: [], was: federation_id_copy}
   - id: fold_read
     present: "deciding = none"
     enabled: "subject != blank and fold != pending"

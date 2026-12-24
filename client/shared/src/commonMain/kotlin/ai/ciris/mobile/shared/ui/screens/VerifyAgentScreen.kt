@@ -106,11 +106,12 @@ fun VerifyAgentCapabilityNotice(
                     else -> "mobile.verify_absent_cannot"
                 }
             )
+            val line = "state_verify_declared__" + declaredState(state)
             Text(
                 text = said,
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testable("state_verify_declared__${declaredState(state)}", said),
+                modifier = Modifier.testable(line, said),
             )
             // EVERY non-PRESENT state gets a retry. I first withheld it from
             // ABSENT and UNDECLARED, reasoning that pressing again cannot change

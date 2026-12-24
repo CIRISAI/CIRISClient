@@ -3522,7 +3522,7 @@ def _parse_helpers(src: str, file: Path | None = None) -> list[dict]:
         enc = [n for n, s, e in spans if s <= m.start() < e]
         decls.append({"name": name, "file": file, "params": params, "strs": strs, "defaults": defaults,
                       "req": req, "fn_last": fn_last, "ext": bool(m.group(1).strip()), "obj": enc[-1] if enc else None,
-                      "span": (m.start(), end), "body": body, "tag": set(), "slot": set(), "tmpl": [],
+                      "span": (m.start(), end), "body": body, "tag": set(), "slot": set(), "tmpl": [], "handed": set(),
                       "calls": None, "unfilled": set(), "filled": set()})
     return decls
 
@@ -3665,6 +3665,24 @@ def _flow(index: dict[str, list[dict]], only: list[dict] | None = None) -> None:
                 changed = True
         return changed
 
+    def hand_on(d, c, b):
+        """A parameter of `d` handed on whole for a slot of `c`: what `c` builds from it, a call of `d` builds too
+        (`RefreshAction(tagPrefix)` hands it to `OffReason`, which draws `${tagPrefix}__reason`)."""
+        changed = False
+        for _, slots, raw in list(c["tmpl"]):
+            to = {q: "${" + b[q][0] + "}" if b[q][0] in d["strs"] else _fill_value(b[q][0]) for q in slots if q in b}
+            if len(to) < len(slots) or not all(v and _slots(v) <= d["strs"] for v in to.values()):
+                continue
+            new = re.sub(r"\$\{(\w+)\}|\$(\w+)", lambda m: to.get(m.group(1) or m.group(2), m.group(0)), raw)
+            t, got = _normalise(new, None), tuple(sorted(set().union(*(_slots(v) for v in to.values()))))
+            if got and TAGCHARS.match(t) and (t, got) not in [x[:2] for x in d["tmpl"]]:
+                d["tmpl"].append((t, got, new))
+                d["slot"] |= set(got)
+                if "tagPrefix" in slots or raw in c["handed"]:
+                    d["handed"].add(new)          # still the shared part's own tag, so not counted as this page's prefix
+                changed = True
+        return changed
+
     for _ in range(10):
         changed = False
         for decls in index.values():
@@ -3682,6 +3700,8 @@ def _flow(index: dict[str, list[dict]], only: list[dict] | None = None) -> None:
                     for i, (name, expr, at) in enumerate(args):
                         if all((name if name is not None else c["params"][i]) in c["tag"] for c, _ in fit):
                             changed |= take(d, expr, True)
+                    if len(fit) == 1 and fit[0][0]["tmpl"]:
+                        changed |= hand_on(d, *fit[0])
         if not changed:
             break
     _fillstate(index, only)
@@ -3919,8 +3939,10 @@ def kotlin_tag_refs(path: Path, objects: dict[str, list[dict]] | None = None, he
             lit = {p: v for p, (e, _) in b.items() if (v := _fill_value(e)) is not None}
             for _, _, rawt in d["tmpl"]:
                 tag, done = _fill(rawt, lit)
+                if done and "$" in tag and helper_template(tag, m.start()):
+                    continue                          # this function hands its own parameter on: its calls fill it
                 if done:                              # a `tagPrefix` fill is owned by construction: not counted
-                    add(tag, counted="tagPrefix" not in done)
+                    add(tag, counted="tagPrefix" not in done and rawt not in d["handed"])
     # A String default of a tag parameter is a tag of the file that declares it; of a slot parameter, it fills the template.
     for d in own_decls:
         for p in d["tag"]:
@@ -6475,6 +6497,14 @@ def self_test(tlc: str | None = None) -> int:
     lo = reads('fun Lower(sym: String) { Box(Modifier.testable("row_lw_${sym.lowercase()}")) }\nfun m() { Lower("ABC") }\n')
     says("a `${p.lowercase()}` slot is filled with the lowercase value, not the raw one",
          "row_lw_abc" in lo.tags and "row_lw_ABC" not in lo.tags)
+    ho = reads('fun Why(tagPrefix: String) { Text("", Modifier.testable("${tagPrefix}__reason")) }\n'
+               'fun Again(tagPrefix: String) { Why(tagPrefix)\n Box(Modifier.testable(tagPrefix)) }\nfun m() { Again("btn_ho") }\n')
+    says("a prefix that one shared part hands on to another gives the tags of both (`btn_ho`, `btn_ho__reason`)",
+         {"btn_ho", "btn_ho__reason"} <= ho.tags)
+    hb = reads('fun Why(tagPrefix: String) { Text("", Modifier.testable("${tagPrefix}__reason")) }\n'
+               'fun Step(tag: String) { Why(tagPrefix = "${tag}_minus") }\nfun m() { Step("viz_hb") }\n')
+    says("a prefix built from the part's own parameter is followed to the call (`viz_hb_minus__reason`)",
+         "viz_hb_minus__reason" in hb.tags and not any("$" in x for x in hb.tags))
     tf = reads('fun Take(sym: String) { Box(Modifier.testable("row_tk_${sym.take(2)}")) }\nfun m() { Take("ABCD") }\n')
     says("any other transformed slot (`${p.take(2)}`) is not filled, the template is kept",
          "row_tk_ABCD" not in tf.tags and "row_tk_AB" not in tf.tags and "row_tk_$sym" in tf.tags)

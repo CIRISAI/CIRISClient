@@ -236,16 +236,26 @@ acts:
   # A step's -, one step down (ten for the motes, a hundred milliseconds for a mote's birth), and its +, one step up.
   - id: step_down
     per: setting
-    was: [viz_settings_minOpenings_minus, viz_settings_maxOpenings_minus, viz_settings_maxMemoryMotes_minus,
-          viz_settings_moteBirthMs_minus, viz_settings_memoryLoadWindowHours_minus]
+    # At the end of its range the step is off, and why stands under the row (mobile.viz_settings_at_lowest). The values
+    # themselves are not in the model.
+    slots: [reason]
+    was:
+      root: [viz_settings_minOpenings_minus, viz_settings_maxOpenings_minus, viz_settings_maxMemoryMotes_minus,
+             viz_settings_moteBirthMs_minus, viz_settings_memoryLoadWindowHours_minus]
+      reason: [viz_settings_minOpenings_minus__reason, viz_settings_maxOpenings_minus__reason, viz_settings_maxMemoryMotes_minus__reason,
+               viz_settings_moteBirthMs_minus__reason, viz_settings_memoryLoadWindowHours_minus__reason]
     effect:
       - issue: save
         on_ok:   [{set: {unsaved: false}}]
         on_fail: [{set: {unsaved: true}}]
   - id: step_up
     per: setting
-    was: [viz_settings_minOpenings_plus, viz_settings_maxOpenings_plus, viz_settings_maxMemoryMotes_plus,
-          viz_settings_moteBirthMs_plus, viz_settings_memoryLoadWindowHours_plus]
+    slots: [reason]                       # mobile.viz_settings_at_highest
+    was:
+      root: [viz_settings_minOpenings_plus, viz_settings_maxOpenings_plus, viz_settings_maxMemoryMotes_plus,
+             viz_settings_moteBirthMs_plus, viz_settings_memoryLoadWindowHours_plus]
+      reason: [viz_settings_minOpenings_plus__reason, viz_settings_maxOpenings_plus__reason, viz_settings_maxMemoryMotes_plus__reason,
+               viz_settings_moteBirthMs_plus__reason, viz_settings_memoryLoadWindowHours_plus__reason]
     effect:
       - issue: save
         on_ok:   [{set: {unsaved: false}}]
