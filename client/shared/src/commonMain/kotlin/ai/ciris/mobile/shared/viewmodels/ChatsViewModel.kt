@@ -11,6 +11,7 @@ import ai.ciris.mobile.shared.models.federation.CommunityRoom
 import ai.ciris.mobile.shared.models.federation.Contact
 import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.models.federation.oneChatOf
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.nav.CohortScope
 import androidx.lifecycle.ViewModel
@@ -260,8 +261,7 @@ object ChatsList {
         mountable && e is RouteNotOnThisHost -> ChatsRead.NotMounted
         mountable && e is NodeRefusal && e.statusCode == 404 && e.reasonId == null -> ChatsRead.NotMounted
         e is NodeRefusal && e.reasonId != null -> ChatsRead.Refused(e.reasonId, e.detail)
-        e is NodeRefusal -> ChatsRead.Failed(e.detail)
-        // The exception is in the log (`ask`): its text is no sentence for the person.
+        // The exception is in the log (`ask`), with whatever the node wrote under a bare status: neither is a sentence for the person.
         else -> ChatsRead.Failed(null)
     }
 }
@@ -349,11 +349,52 @@ class ChatsViewModel(
     private val _removeResult = MutableStateFlow<ChatRemove>(ChatRemove.None)
     val removeResult: StateFlow<ChatRemove> = _removeResult.asStateFlow()
 
-    /** The person pressed Remove on a room the node calls unfinished. Never called for them, and never for another room. */
+    /** The reads whose rows are still the answer before the last one asked for: [quiet] got none. */
+    private val missed = mutableSetOf<Any>()
+    private val _notRefreshed = MutableStateFlow(false)
+    /** The list reads itself, and its last such read brought nothing: what is drawn may be out of date, and the list says so. */
+    val notRefreshed: StateFlow<Boolean> = _notRefreshed.asStateFlow()
+
+    private fun refreshed(into: Any, yes: Boolean) {
+        if (yes) missed -= into else missed += into
+        _notRefreshed.value = missed.isNotEmpty()
+    }
+
+    /** Advanced by [beginVisit]: what the last visit's press came to is not said in this one. */
+    private var visit = 0L
+
+    /**
+     * Chats opened. What the person picked, opened or was told on the last visit is that visit's (CIRISClient#701): the
+     * list starts at All, New chat closed and with no line about a press. A write still out goes on. Then everything is read.
+     */
+    fun enter() {
+        beginVisit()
+        _filter.value = null
+        _removeResult.value = ChatRemove.None
+        refresh()
+    }
+
+    /**
+     * A page that asks for a person's chat through here opened, Chats or People. What a press came to on the last one,
+     * the line on the row or a question that stood open, is that visit's (CIRISClient#701). A write still out goes on.
+     */
+    fun beginVisit() {
+        visit++
+        looking?.cancel()
+        _lookedAt.value = null
+        _otherDeviceSilent.value = false
+        closeNewChat()
+    }
+
+    /**
+     * The person pressed Remove on a room the node calls unfinished: a way out, one step (CC 4.5.13). Never called for
+     * them, and never for another room.
+     */
     fun removeUnfinished(communityId: String) {
         val listed = (_rooms.value as? ChatsRead.Ok)?.value.orEmpty()
         if (_removing.value != null || listed.none { it.communityId == communityId && it.unfinishedChat }) return
         val at = epoch
+        val v = visit
         _removing.value = communityId
         _removeResult.value = ChatRemove.None
         viewModelScope.launch {
@@ -367,13 +408,14 @@ class ChatsViewModel(
             }
             if (at != epoch) return@launch
             _removing.value = null
-            _removeResult.value = result
+            if (v == visit) _removeResult.value = result
             askRooms()
         }
     }
 
-    private val _starting = MutableStateFlow(false)
-    val starting: StateFlow<Boolean> = _starting.asStateFlow()
+    private val _starting = MutableStateFlow<Set<String>>(emptySet())
+    /** The people a start is out for, by key: their sheet says so and takes no second press. One for someone else doesn't wait for it. */
+    val starting: StateFlow<Set<String>> = _starting.asStateFlow()
 
     private val _startResult = MutableStateFlow<ChatStart>(ChatStart.None)
     val startResult: StateFlow<ChatStart> = _startResult.asStateFlow()
@@ -382,13 +424,13 @@ class ChatsViewModel(
     fun refresh() {
         askRooms()
         ask(_notes) { api.notes() }
-        if (hasAgent()) ask(_agent) { api.agentHistory() } else _agent.value = ChatsRead.NotAsked
+        if (hasAgent()) ask(_agent) { api.agentHistory() } else { _agent.value = ChatsRead.NotAsked; refreshed(_agent, true) }
         val at = epoch
         val turn = askedAgain(_names)
         naming = viewModelScope.launch {
             val list = try { api.contacts() } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                PlatformLogger.i(log, "[contacts] names unavailable: ${e.message}")
+                PlatformLogger.i(log, "[contacts] names unavailable: ${errorForLog(e)}")
                 return@launch
             }
             if (at == epoch && turn == asked(_names)) { _names.value = list; _namesRead.value = true; countLists() }
@@ -400,8 +442,8 @@ class ChatsViewModel(
     /**
      * The list reading itself again while it is on screen ([POLL_MS] after the last quiet read answered; the node has
      * no push for a new chat or a new name). A quiet read: the rows stay while it is out, its answer replaces them, and
-     * one that fails changes nothing, so a blip does not blank the list. A read the person asked for ([refresh]) is
-     * not overtaken. One at a time: while a quiet read is out this returns that one, and the caller waits for it.
+     * one that fails keeps them and says so ([notRefreshed]), so a blip does not blank the list and a list that went
+     * stale is not taken for a fresh one. A read the person asked for ([refresh]) is not overtaken. One at a time: while a quiet read is out this returns that one, and the caller waits for it.
      *
      * The rooms and their names only. The notes and the AI assistant's conversation are [pollBeside]'s, so an
      * assistant that does not answer never holds back a new chat.
@@ -443,20 +485,23 @@ class ChatsViewModel(
         if (into.value is ChatsRead.Loading || into.value is ChatsRead.NotAsked) return
         val value = try { read() } catch (e: Exception) {
             if (e is CancellationException) throw e
+            // A read that had failed already says so in its own line; only rows that are drawn can be out of date.
+            if (at == epoch && turn == asked(into) && into.value is ChatsRead.Ok) refreshed(into, false)
             return
         }
         // Asked by the person since, even if already answered: that answer is the newer one.
-        if (at == epoch && turn == asked(into)) { into.value = ChatsRead.Ok(value); if (into === _rooms) countLists() }
+        if (at == epoch && turn == asked(into)) { into.value = ChatsRead.Ok(value); refreshed(into, true); if (into === _rooms) countLists() }
     }
 
     private fun <T> ask(into: MutableStateFlow<ChatsRead<T>>, mountable: Boolean = false, read: suspend () -> T) {
         val at = epoch
         val turn = askedAgain(into)
         into.value = ChatsRead.Loading
+        refreshed(into, true)
         viewModelScope.launch {
             val next: ChatsRead<T> = try { ChatsRead.Ok(read()) } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                PlatformLogger.w(log, "[read] ${e.message}")
+                PlatformLogger.w(log, "[read] ${errorForLog(e)}")
                 ChatsList.failure(e, mountable)
             }
             if (at == epoch && turn == asked(into)) { into.value = next; if (into === _rooms) countLists() }
@@ -566,7 +611,7 @@ class ChatsViewModel(
         while (instead == null) {
             pace.pause(lookMs)
             val found = api.find(contact.keyId)
-            if (at != epoch || _confirming.value != contact || _starting.value) return
+            if (at != epoch || _confirming.value != contact || contact.keyId in _starting.value) return
             val silent = found.state == ChatWithPerson.GETTING_CHATS && found.catchingUp?.reachable == false
             when {
                 found.state in OPENS && found.communityId != null -> {
@@ -589,35 +634,36 @@ class ChatsViewModel(
 
     /**
      * The sheet's confirm: found the chat with the person it names. On the node's yes the list closes New chat and
-     * [onStarted] leaves for the chat. A refusal stays on the list with its reason; no answer says so and reads the
-     * rooms again.
+     * [onStarted] leaves for the chat. Where the sheet was put away meanwhile, or Chats opened again, nobody is taken
+     * there: the rooms are read again, and the chat is in the list. A refusal stays on the list with its reason; no
+     * answer says so and reads the rooms again. Neither is said in a later visit.
      */
     fun confirmStart(onNot: () -> Unit = {}, onStarted: (Contact, ChatCommunity) -> Unit) {
         val contact = _confirming.value ?: return
-        if (_starting.value) return
+        if (contact.keyId in _starting.value) return
         val at = epoch
-        _starting.value = true
+        val v = visit
+        _starting.value += contact.keyId
         viewModelScope.launch {
             try {
                 val made = api.startChat(contact.keyId)
                 if (at != epoch) return@launch
-                closeNewChat()
-                _confirming.value = null
-                onStarted(contact, made)
+                val stands = _confirming.value == contact
+                if (stands) { closeNewChat(); onStarted(contact, made) } else askRooms()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 if (at != epoch) return@launch
-                _confirming.value = null
-                if (e is NodeRefusal && e.reasonId != null) {
-                    _startResult.value = ChatStart.Refused(e.reasonId, e.detail)
-                } else {
-                    PlatformLogger.w(log, "[startChat] no answer: ${e.message}")
-                    _startResult.value = ChatStart.NotKnown(contact)
+                val no = (e as? NodeRefusal)?.takeIf { it.reasonId != null }
+                if (no == null) {
+                    PlatformLogger.w(log, "[startChat] no answer: ${errorForLog(e)}")
                     askRooms()
                 }
+                if (v != visit) return@launch
+                if (_confirming.value == contact) _confirming.value = null
+                _startResult.value = if (no != null) ChatStart.Refused(no.reasonId, no.detail) else ChatStart.NotKnown(contact)
                 onNot()
             } finally {
-                if (at == epoch) _starting.value = false
+                if (at == epoch) _starting.value -= contact.keyId
             }
         }
     }
@@ -644,9 +690,11 @@ class ChatsViewModel(
         _names.value = emptyList()
         _namesRead.value = false
         _filter.value = null
-        _starting.value = false
+        _starting.value = emptySet()
         _removing.value = null
         _removeResult.value = ChatRemove.None
+        missed.clear()
+        _notRefreshed.value = false
         looking?.cancel()
         _lookedAt.value = null
         _otherDeviceSilent.value = false

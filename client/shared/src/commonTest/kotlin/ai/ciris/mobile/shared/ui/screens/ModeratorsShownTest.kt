@@ -56,6 +56,6 @@ class ModeratorsShownTest {
         assertEquals(emptyList(), foundMembers(NodeEdition.UNKNOWN, false, chosen))
         assertEquals(emptyList(), foundMembers(NodeEdition.EDITION_1, true, chosen))
         assertEquals(chosen.toList(), foundMembers(NodeEdition.EDITION_1, false, chosen))
-        assertEquals(chosen.toList(), foundMembers(NodeEdition.EDITION_2, false, chosen))
+        assertEquals(emptyList(), foundMembers(NodeEdition.EDITION_2, false, chosen), "edition 2 seats the founder alone, whatever is known of its invitations")
     }
 }

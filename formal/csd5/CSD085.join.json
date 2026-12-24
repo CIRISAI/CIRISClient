@@ -7,7 +7,7 @@
  "card": "CSD-085",
  "surface": "claim_node",
  "registry_draft": 7,
- "distinct_states": 5056,
+ "distinct_states": 4048,
  "context": [],
  "locals": {
   "node_code": {
@@ -133,12 +133,13 @@
      "id": "claim_node",
      "primitive": "Action",
      "tags": {
-      "root": "btn_claim_node_claim_node"
+      "root": "btn_claim_node_claim_node",
+      "reason": "btn_claim_node_claim_node__reason"
      },
      "shows": [],
      "sent_from": "action",
      "present": "open",
-     "enabled": "signer = ok and claim != pending",
+     "enabled": "signer = ok and claim != pending and node_code != blank and pin != blank",
      "per": null
     }
    ],

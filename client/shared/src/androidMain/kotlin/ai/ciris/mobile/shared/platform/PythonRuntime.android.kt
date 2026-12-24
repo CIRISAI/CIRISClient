@@ -2,7 +2,9 @@ package ai.ciris.mobile.shared.platform
 
 import ai.ciris.mobile.shared.backend.FirstAnswer
 import ai.ciris.mobile.shared.backend.FirstStart
+import ai.ciris.mobile.shared.backend.StartFailure
 import ai.ciris.mobile.shared.backend.awaitFirstAnswer
+import ai.ciris.mobile.shared.backend.silent
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -107,7 +109,7 @@ actual class PythonRuntime : PythonRuntimeProtocol {
                     try {
                         process.destroy()
                     } catch (e: Exception) {
-                        Log.w(TAG, "Failed to destroy logcat process: ${e.message}")
+                        Log.w(TAG, "Failed to destroy logcat process: ${errorForLog(e)}")
                     }
                     logcatProcess = null
                 }
@@ -282,8 +284,8 @@ actual class PythonRuntime : PythonRuntimeProtocol {
                 serverStarted = true
                 Result.success(serverUrl)
             }
-            is FirstAnswer.Ended -> Result.failure(Exception(answer.why))
-            FirstAnswer.Silent -> Result.failure(Exception("Server not responding at $serverUrl after ${FirstStart.LIMIT_SECONDS}s"))
+            is FirstAnswer.Ended -> Result.failure(StartFailure.Ended(answer.why))
+            FirstAnswer.Silent -> Result.failure(silent(serverUrl))
         }
     }
 
@@ -355,7 +357,7 @@ actual class PythonRuntime : PythonRuntimeProtocol {
 
             Result.success(isReady || servicesDisabled)
         } catch (e: Exception) {
-            Log.d(TAG, "[checkHealth] Exception: ${e.message}")
+            Log.d(TAG, "[checkHealth] Exception: ${errorForLog(e)}")
             Result.success(false)
         }
     }
@@ -392,7 +394,7 @@ actual class PythonRuntime : PythonRuntimeProtocol {
             val pin = File(home, "claim_pin").takeIf { it.exists() }?.readText()?.trim()
             pin?.takeIf { it.isNotEmpty() }
         } catch (e: Exception) {
-            Log.w(TAG, "Could not read claim_pin: ${e.message}")
+            Log.w(TAG, "Could not read claim_pin: ${errorForLog(e)}")
             null
         }
     }
@@ -400,6 +402,8 @@ actual class PythonRuntime : PythonRuntimeProtocol {
     actual override fun shutdown() {
         serverStarted = false
     }
+
+    override val shutdownEndsNode: Boolean get() = false
 
     actual override fun isInitialized(): Boolean {
         return pythonInitialized
@@ -488,7 +492,7 @@ actual class PythonRuntime : PythonRuntimeProtocol {
             Result.failure(Exception("Not implemented - call from MainActivity"))
         } catch (e: Exception) {
             serverStartedByThisProcess = false  // Clear flag on exception
-            Log.e(TAG, "Failed to start server: ${e.message}", e)
+            Log.e(TAG, "Failed to start server: ${errorForLog(e)}")
             onStatus?.invoke("❌ Failed to start CIRIS: ${e.message}")
             Result.failure(e)
         }
@@ -515,7 +519,7 @@ actual class PythonRuntime : PythonRuntimeProtocol {
                 Log.i(TAG, "Injected OPENAI_API_KEY from config")
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to inject Python config: ${e.message}")
+            Log.e(TAG, "Failed to inject Python config: ${errorForLog(e)}")
         }
     }
 
@@ -652,7 +656,7 @@ actual class PythonRuntime : PythonRuntimeProtocol {
                     }
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "[SmartStartup] Local-shutdown failed: ${e.message}")
+                Log.e(TAG, "[SmartStartup] Local-shutdown failed: ${errorForLog(e)}")
                 break  // Fall through to auth
             }
         }
@@ -694,7 +698,7 @@ actual class PythonRuntime : PythonRuntimeProtocol {
                     "{}"
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to read response body: ${e.message}")
+                Log.w(TAG, "Failed to read response body: ${errorForLog(e)}")
                 "{}"
             }
             connection.disconnect()
@@ -702,7 +706,7 @@ actual class PythonRuntime : PythonRuntimeProtocol {
             val shutdownResponse = parseShutdownResponse(responseBody)
             Pair(responseCode, shutdownResponse)
         } catch (e: Exception) {
-            Log.w(TAG, "HTTP POST failed: ${e.message}")
+            Log.w(TAG, "HTTP POST failed: ${errorForLog(e)}")
             Pair(0, ShutdownResponse("error", e.message, null, null, null, null, null))
         }
     }
@@ -726,7 +730,7 @@ actual class PythonRuntime : PythonRuntimeProtocol {
                     obj.getDouble("resume_timeout_seconds") else null
             )
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to parse JSON response: ${e.message}")
+            Log.w(TAG, "Failed to parse JSON response: ${errorForLog(e)}")
             ShutdownResponse("unknown", null, null, null, null, null, null)
         }
     }
@@ -769,7 +773,7 @@ actual class PythonRuntime : PythonRuntimeProtocol {
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "[SmartStartup] ✗ Auth shutdown exception: ${e.message}")
+            Log.e(TAG, "[SmartStartup] ✗ Auth shutdown exception: ${errorForLog(e)}")
             onStatus?.invoke("Shutdown error: ${e.message}")
             false
         }
@@ -798,7 +802,7 @@ actual class PythonRuntime : PythonRuntimeProtocol {
             connection.disconnect()
             responseCode
         } catch (e: Exception) {
-            Log.w(TAG, "HTTP POST with auth failed: ${e.message}")
+            Log.w(TAG, "HTTP POST with auth failed: ${errorForLog(e)}")
             0
         }
     }

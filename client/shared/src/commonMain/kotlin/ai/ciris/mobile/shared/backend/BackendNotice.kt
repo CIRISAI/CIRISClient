@@ -114,6 +114,8 @@ fun noticeFor(state: BackendState): BackendNotice = when (state) {
             is DeathEvidence.Observed -> e.detail
             is DeathEvidence.Refused -> "nothing is listening on the local port"
             is DeathEvidence.BudgetExpired -> "no response within ${e.budgetMs / 1000}s"
+            // They know why.
+            is DeathEvidence.StoppedByPerson -> null
         },
         action = BackendAction.Retry,
         isError = true,

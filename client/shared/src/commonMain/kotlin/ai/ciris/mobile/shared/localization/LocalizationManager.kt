@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.localization
 
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.SecureStorage
 import ai.ciris.mobile.shared.viewmodels.SUPPORTED_LANGUAGES
@@ -335,7 +336,7 @@ class LocalizationManager(
                 null
             }
         } catch (e: Exception) {
-            PlatformLogger.e(TAG, "Error loading localization for $languageCode: ${e.message}")
+            PlatformLogger.e(TAG, "Error loading localization for $languageCode: ${errorForLog(e)}")
             null
         }
     }

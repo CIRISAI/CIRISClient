@@ -1,15 +1,22 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.NodeRefusal
+import ai.ciris.mobile.shared.api.bundleHas
+import ai.ciris.mobile.shared.api.sentenceKeyFor
 import ai.ciris.mobile.shared.models.federation.FederationPeerDetailResponse
 import ai.ciris.mobile.shared.models.federation.FederationPeerSASResponse
 import ai.ciris.mobile.shared.models.federation.FederationPeerSASUpdateResponse
 import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.models.federation.PeerAppearance
+import ai.ciris.mobile.shared.models.federation.PeerTrustAnswer
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,11 +25,11 @@ import kotlinx.coroutines.launch
 /**
  * Drives the Network → Peer Detail sub-screen.
  *
- * Lives as long as the screen does — recreated for each visited keyId.
+ * One per keyId, kept while the app runs: it outlives the screen, so [load] begins every opening as a new visit.
  *
  * Owns the per-peer detail card, the SAS verification ceremony (CSD-104), and
- * the local-only appearance editor draft. Trust changes and appearance saves
- * round-trip through the API and reload the detail on success.
+ * the local-only appearance editor draft. A trust change or an appearance save is answered
+ * with the peer as the device has it, and that is drawn.
  */
 class NetworkPeerDetailViewModel(
     apiClient: CIRISApiClient,
@@ -74,18 +81,14 @@ class NetworkPeerDetailViewModel(
     private val _recordedMismatch = MutableStateFlow(false)
     val recordedMismatch: StateFlow<Boolean> = _recordedMismatch.asStateFlow()
 
-    /**
-     * A write got no answer (timeout, 5xx, dropped connection): the node may or
-     * may not have applied it. Drawn as "not known", never as a refusal, and the
-     * peer is re-read so the screen shows what the node says.
-     */
-    private val _writeNoAnswer = MutableStateFlow(false)
-    val writeNoAnswer: StateFlow<Boolean> = _writeNoAnswer.asStateFlow()
+    private val _writeNote = MutableStateFlow<PeerWriteNote?>(null)
+
+    /** What came of a trust change or an appearance save that did not simply go through: the banner's sentence (CSD-104 `banner`). */
+    val writeNote: StateFlow<PeerWriteNote?> = _writeNote.asStateFlow()
 
     /** Put the banner away, whichever sentence it says (CSD-104 `banner_dismiss`). */
     fun dismissBanner() {
-        _error.value = null
-        _writeNoAnswer.value = false
+        _writeNote.value = null
     }
 
     // ─── Trust state ────────────────────────────────────────────────────────
@@ -106,31 +109,56 @@ class NetworkPeerDetailViewModel(
 
     // ─── Actions ────────────────────────────────────────────────────────────
 
+    /** Counts the visits: what a change of an earlier one came to is not said in this one. */
+    private var visit = 0
+
+    /** The read that is out: the peer, then the code. A newer one takes its place. */
+    private var reading: Job? = null
+
+    /**
+     * The screen opened: a new visit (CIRISClient#701). Nothing of the last one is drawn, an open question and the
+     * mismatch's warning included, and the peer is asked. A change still on its way is not stopped.
+     */
     fun load() {
+        visit += 1
+        _lastOutcome.value = null
+        _recordedMismatch.value = false
+        _appearanceExpanded.value = false
         refresh()
     }
 
     fun refresh() {
-        viewModelScope.launch {
-            _loading.value = true
-            // A retry starts clean: the error it shows is the one this read produces.
-            dismissBanner()
+        // A retry starts clean: what it shows is what this read produces.
+        dismissBanner()
+        ask()
+    }
+
+    /**
+     * Read the peer, then its code. The last answer goes first: while this is out nothing of it stands as current, and
+     * a read that fails is the page's own state, never a line over the old peer (CSD-104, CSD/5 L3). A question about the
+     * peer that is open goes with it; the look the person is writing stays.
+     */
+    private fun ask() {
+        reading?.cancel()
+        _loading.value = true
+        _detail.value = null
+        _detailFailure.value = null
+        _sasRead.value = SasRead.Loading
+        _pendingOutcome.value = null
+        _pendingTrust.value = null
+        reading = viewModelScope.launch {
             try {
                 val resp = peers.getFederationPeer(keyId)
                 _detail.value = resp
-                _detailFailure.value = null
-                _appearanceDraft.value = resp.peer.appearance ?: PeerAppearance()
+                if (!_appearanceExpanded.value) _appearanceDraft.value = resp.peer.appearance ?: PeerAppearance()
+            } catch (e: CancellationException) {
+                // Another read has begun: what is drawn is that one's.
+                throw e
             } catch (e: Exception) {
-                PlatformLogger.e(tag, "getFederationPeer failed: ${e.message}", e)
-                if (_detail.value == null) {
-                    _detailFailure.value = peerDetailFailureOf(e)
-                } else {
-                    // A refresh over a loaded peer keeps what was read and says it failed.
-                    _error.value = e.message ?: e::class.simpleName
-                }
-            } finally {
-                _loading.value = false
+                PlatformLogger.e(tag, "getFederationPeer failed: ${errorForLog(e)}")
+                _detailFailure.value = peerDetailFailureOf(e)
             }
+            _loading.value = false
             loadSas()
         }
     }
@@ -146,10 +174,29 @@ class NetworkPeerDetailViewModel(
         _sasRead.value = SasRead.Loading
         _sasRead.value = try {
             SasRead.Ready(peers.getFederationPeerSAS(keyId))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            PlatformLogger.e(tag, "getFederationPeerSAS failed: ${e.message}", e)
+            PlatformLogger.e(tag, "getFederationPeerSAS failed: ${errorForLog(e)}")
             sasReadFailureOf(e)
         }
+    }
+
+    /** The code again, after an answer about it was written. A read that is out may be older than the answer: all of it is asked again. */
+    private fun askSas() {
+        if (reading?.isActive == true) ask()
+        else reading = viewModelScope.launch { loadSas() }
+    }
+
+    /** The device's answer to a change is its newest word on the peer. A read that is out may be older, and is asked again. */
+    private fun took(peer: LocalPeerState) {
+        if (_loading.value) ask() else _detail.value = _detail.value?.copy(peer = peer)
+    }
+
+    /** A change of the visit [asked] that did not simply go through: said while that visit lasts, and read again where the sentence says how the peer stands now. */
+    private fun notTaken(note: PeerWriteNote, asked: Int) {
+        if (note.readsAgain) ask()
+        if (asked == visit) _writeNote.value = note
     }
 
     /**
@@ -179,24 +226,20 @@ class NetworkPeerDetailViewModel(
 
     private fun setTrust(target: PeerTrustState) {
         if (_writeInFlight.value) return
+        val asked = visit
+        _writeInFlight.value = true
+        dismissBanner()
         viewModelScope.launch {
-            _writeInFlight.value = true
-            _error.value = null
-            _writeNoAnswer.value = false
             try {
-                val updated = peers.setFederationPeerTrust(keyId, target)
-                PlatformLogger.i(tag, "trust set → ${target.wire} for $keyId")
-                // Patch the local detail with the updated peer state.
-                _detail.value = _detail.value?.copy(peer = updated)
+                val answer = peers.setFederationPeerTrust(keyId, target)
+                PlatformLogger.i(tag, "trust set → ${target.wire}, kept=${answer.labelKept}")
+                took(answer.peer)
+                if (!answer.labelKept && asked == visit) _writeNote.value = PeerWriteNote.LABEL_NOT_KEPT
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                val msg = e.message ?: e::class.simpleName ?: "unknown error"
-                PlatformLogger.e(tag, "setFederationPeerTrust failed: $msg", e)
-                if (isNoAnswer(e)) {
-                    _writeNoAnswer.value = true
-                    rereadPeerAfterNoAnswer(refreshDraft = false)
-                } else {
-                    _error.value = msg
-                }
+                PlatformLogger.e(tag, "setFederationPeerTrust failed: ${errorForLog(e)}")
+                notTaken(peerWriteNoteOf(e, oneRow = false), asked)
             } finally {
                 _writeInFlight.value = false
             }
@@ -220,42 +263,29 @@ class NetworkPeerDetailViewModel(
         val outcome = _pendingOutcome.value ?: return
         _pendingOutcome.value = null
         if (_writeInFlight.value) return
+        // As the sheet was read: a peer that is blocked stays so.
+        val trust = _detail.value?.peer?.trust
+        val asked = visit
+        _writeInFlight.value = true
         viewModelScope.launch {
-            _writeInFlight.value = true
             try {
-                val result = recordSasOutcome(outcome, currentTrust = _detail.value?.peer?.trust) { write ->
+                val result = recordSasOutcome(outcome, currentTrust = trust) { write ->
                     when (write) {
                         is PeerWrite.Sas -> peers.setFederationPeerSASVerified(keyId, write.verified)
-                        is PeerWrite.Trust -> {
-                            val updated = peers.setFederationPeerTrust(keyId, write.trust)
-                            _detail.value = _detail.value?.copy(peer = updated)
-                        }
+                        is PeerWrite.Trust -> took(peers.setFederationPeerTrust(keyId, write.trust).peer)
                     }
                 }
-                PlatformLogger.i(tag, "SAS outcome ${outcome.name} for $keyId → $result")
-                _lastOutcome.value = result
-                _recordedMismatch.value = mismatchWarningAfter(_recordedMismatch.value, result)
+                PlatformLogger.i(tag, "SAS outcome ${outcome.name} → ${(result as? SasOutcomeResult.Refused)?.reason ?: "recorded"}")
+                if (asked == visit) {
+                    _lastOutcome.value = result
+                    _recordedMismatch.value = mismatchWarningAfter(_recordedMismatch.value, result)
+                }
             } finally {
                 _writeInFlight.value = false
             }
-            loadSas()
+            askSas()
         }
     }
-
-    /** Read the peer again after a write that got no answer, and show what the node says. */
-    private suspend fun rereadPeerAfterNoAnswer(refreshDraft: Boolean) {
-        try {
-            val resp = peers.getFederationPeer(keyId)
-            _detail.value = resp
-            _detailFailure.value = null
-            if (refreshDraft) _appearanceDraft.value = resp.peer.appearance ?: PeerAppearance()
-        } catch (e: Exception) {
-            // The re-read failed too: the screen keeps what it had and still says it is not known.
-            PlatformLogger.e(tag, "re-read after no answer failed: ${e.message}", e)
-        }
-    }
-
-    private suspend fun rereadAppearanceAfterNoAnswer() = rereadPeerAfterNoAnswer(refreshDraft = true)
 
     fun toggleAppearanceExpanded() {
         _appearanceExpanded.value = !_appearanceExpanded.value
@@ -269,30 +299,60 @@ class NetworkPeerDetailViewModel(
         // Same single write flag as trust and outcomes: the node's PUTs read-modify-write
         // the whole sideband row, so an overlapping save could write back the old trust.
         if (_writeInFlight.value) return
+        val asked = visit
+        _writeInFlight.value = true
+        _appearanceSaving.value = true
+        dismissBanner()
         viewModelScope.launch {
-            _writeInFlight.value = true
-            _appearanceSaving.value = true
-            _error.value = null
-            _writeNoAnswer.value = false
             try {
                 val updated = peers.setFederationPeerAppearance(keyId, _appearanceDraft.value)
-                PlatformLogger.i(tag, "appearance saved for $keyId")
-                _detail.value = _detail.value?.copy(peer = updated)
-                _appearanceExpanded.value = false
+                PlatformLogger.i(tag, "appearance saved")
+                took(updated)
+                if (asked == visit) _appearanceExpanded.value = false
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                val msg = e.message ?: e::class.simpleName ?: "unknown error"
-                PlatformLogger.e(tag, "setFederationPeerAppearance failed: $msg", e)
-                if (isNoAnswer(e)) {
-                    _writeNoAnswer.value = true
-                    rereadAppearanceAfterNoAnswer()
-                } else {
-                    _error.value = ai.ciris.mobile.shared.api.declinedBecause(e) ?: msg
-                }
+                PlatformLogger.e(tag, "setFederationPeerAppearance failed: ${errorForLog(e)}")
+                notTaken(peerWriteNoteOf(e, oneRow = true), asked)
             } finally {
                 _appearanceSaving.value = false
                 _writeInFlight.value = false
             }
         }
+    }
+}
+
+/**
+ * What the banner says of a trust change or an appearance save that did not simply go through (CSD-104 section 2): the
+ * bundle's sentence. [readsAgain]: the sentence says how the peer stands now, so it is asked.
+ */
+data class PeerWriteNote(val textKey: String, val readsAgain: Boolean = false) {
+    companion object {
+        val NO_ANSWER = PeerWriteNote("network.peer_detail.write_no_answer", readsAgain = true)
+        val NOT_OWNER = PeerWriteNote("network.peer_detail.write_not_owner")
+        val NOT_IN_DIRECTORY = PeerWriteNote("network.peer_detail.write_not_in_directory")
+        val FAILED = PeerWriteNote("network.peer_detail.write_failed", readsAgain = true)
+
+        /** Answered, and the word that was chosen is not kept. The answer itself says how the peer stands. */
+        val LABEL_NOT_KEPT = PeerWriteNote("network.peer_detail.label_not_kept")
+    }
+}
+
+/**
+ * The sentence for a change that failed, by remedy: the device's own reason where the bundle has a sentence for it, then
+ * whose session it is, then the key. No answer, or a 5xx, leaves it unknown whether the change was made (CSD/5 L3): a
+ * trust change is several steps on the device. [oneRow]: the change is a single row, so the device's own error, in its
+ * own words, is a plain "not saved".
+ */
+fun peerWriteNoteOf(e: Throwable, oneRow: Boolean, known: (String) -> Boolean = ::bundleHas): PeerWriteNote {
+    val no = (e as? AnsweredError)?.refusal ?: e as? NodeRefusal ?: return PeerWriteNote.NO_ANSWER
+    val reason = no.reasonId?.let(::sentenceKeyFor)
+    return when {
+        reason != null && known(reason) -> PeerWriteNote(reason)
+        no.statusCode == 401 || no.statusCode == 403 -> PeerWriteNote.NOT_OWNER
+        no.statusCode == 404 && (no.detail in KEY_NOT_IN_DIRECTORY || no.reasonId in KEY_NOT_IN_DIRECTORY) -> PeerWriteNote.NOT_IN_DIRECTORY
+        isNoAnswer(no) && !(oneRow && no.detail != null) -> PeerWriteNote.NO_ANSWER
+        else -> PeerWriteNote.FAILED
     }
 }
 
@@ -307,7 +367,9 @@ sealed interface PeerDetailFailure {
 
     /** A 401 or 403: only this device's owner sees its peers. An answer, never a failed read. [textKey] says why. */
     data class Refused(val textKey: String) : PeerDetailFailure
-    data class Failed(val detail: String?) : PeerDetailFailure
+
+    /** No answer, or one that says it failed. What was thrown names the key and the status, so it goes to the log alone. */
+    data object Failed : PeerDetailFailure
 }
 
 fun peerDetailFailureOf(e: Throwable): PeerDetailFailure {
@@ -317,7 +379,7 @@ fun peerDetailFailureOf(e: Throwable): PeerDetailFailure {
     if (status == 404) return PeerDetailFailure.NotFound
     return when (val f = ai.ciris.mobile.shared.ui.screens.ReadFailure.of(e)) {
         is ai.ciris.mobile.shared.ui.screens.ReadFailure.Refused -> PeerDetailFailure.Refused(f.textKey)
-        else -> PeerDetailFailure.Failed(e.message ?: e::class.simpleName)
+        else -> PeerDetailFailure.Failed
     }
 }
 
@@ -345,10 +407,11 @@ private val KEY_NOT_IN_DIRECTORY = setOf("PEER_SAS_UNAVAILABLE", "PEER_NOT_FOUND
 fun sasReadFailureOf(e: Throwable): SasRead {
     val refusal = e as? NodeRefusal
     return when {
-        refusal == null -> SasRead.Failed(e.message ?: e::class.simpleName)
+        refusal == null -> SasRead.Failed(null)
         refusal.statusCode == 404 && refusal.detail in KEY_NOT_IN_DIRECTORY -> SasRead.NotInDirectory
         refusal.statusCode == 404 && refusal.detail == null && refusal.reasonId == null -> SasRead.RouteAbsent(refusal.message)
-        else -> SasRead.Failed(refusal.detail ?: refusal.message)
+        // What the device wrote under a bare status is in the log: it is no sentence for a person.
+        else -> SasRead.Failed(null)
     }
 }
 
@@ -441,7 +504,7 @@ interface PeerSidebandApi {
     suspend fun getFederationPeer(keyId: String): FederationPeerDetailResponse
     suspend fun getFederationPeerSAS(keyId: String): FederationPeerSASResponse
     suspend fun setFederationPeerSASVerified(keyId: String, verified: Boolean): FederationPeerSASUpdateResponse
-    suspend fun setFederationPeerTrust(keyId: String, trust: PeerTrustState): LocalPeerState
+    suspend fun setFederationPeerTrust(keyId: String, trust: PeerTrustState): PeerTrustAnswer
     suspend fun setFederationPeerAppearance(keyId: String, appearance: PeerAppearance): LocalPeerState
 
     companion object {

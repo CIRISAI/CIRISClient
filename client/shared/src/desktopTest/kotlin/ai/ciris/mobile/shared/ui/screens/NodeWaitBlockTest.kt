@@ -36,6 +36,7 @@ class NodeWaitBlockTest {
         }
     }
 
+    // csd-case: CSD-080 gate=failed
     @Test
     fun the_gate_error_names_what_failed_and_its_retry_is_drivable() {
         var retried = 0
@@ -86,6 +87,7 @@ class NodeWaitBlockTest {
         }
     }
 
+    // csd-case: CSD-080 node=failed
     @Test
     fun timed_out_is_an_error_with_a_retry_a_driver_can_press() {
         var retried = 0

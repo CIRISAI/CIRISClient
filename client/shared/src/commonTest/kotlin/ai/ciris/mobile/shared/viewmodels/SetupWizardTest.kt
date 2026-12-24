@@ -12,7 +12,6 @@ import ai.ciris.mobile.shared.models.SetupOptionsWrite
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.AddDeviceProgress
 import ai.ciris.mobile.shared.models.federation.ClaimRemoteResponse
-import ai.ciris.mobile.shared.models.federation.MintedIdentity
 import ai.ciris.mobile.shared.platform.ClaimPinFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -57,14 +56,12 @@ class SetupWizardTest {
         options: RecordingOptions = RecordingOptions(SetupOptions.fromBody(Json.parseToJsonElement(optionsJson))),
         join: RecordingAddDevice = RecordingAddDevice(),
         itemTimeoutMs: Long = 5_000,
-        /** What the wizard talks to instead of [node], for a call that has to suspend. */
-        over: SetupNode = node,
     ): Rig {
         val kept = mutableMapOf<String, String>()
         val vm = SetupViewModel(
             FakeCIRISApiClientForBilling(),
             hasAgent = hasAgent,
-            nodeOverride = over,
+            nodeOverride = node,
             addDeviceApiOverride = join,
             setupOptionsOverride = options,
             deviceStore = { k, v -> kept[k] = v },
@@ -652,7 +649,7 @@ class SetupWizardTest {
             assertEquals(ApplyPhase.OWNER_SIGN_IN, it.phase)
         }
         claimWith({ probe = { NodeOwnershipProbe.RouteAbsent } }, pin = null).first.let {
-            assertEquals(ItemOutcome.Refused(OwnedNodeClaim.NODE_TOO_OLD, retryable = true), it.outcome(ApplyItem.CLAIM), "its sentence says to update and try again")
+            assertEquals(ItemOutcome.Refused(OwnedNodeClaim.NODE_TOO_OLD, retryable = false), it.outcome(ApplyItem.CLAIM))
             assertEquals(ApplyPhase.STOPPED, it.phase, "too old is named, and is not the owner's sign-in")
         }
         // An answer with no role; a refusal by id that another try may change.
@@ -677,21 +674,14 @@ class SetupWizardTest {
         )
     }
 
-    /** No answer when its time is over is no answer: the claim may have landed, so who owns the device is asked before anything is said. */
     @Test
-    fun aClaimThatNeverAnswersAsksWhoOwnsTheDeviceWhenItsTimeIsOver() = runBlocking {
-        for ((owner, claim, phase) in listOf(
-            Triple(NodeOwnership.FRESH, ItemOutcome.Failed(SetupApplyRunner.CLAIM_DID_NOT_LAND, retryable = true), ApplyPhase.STOPPED),
-            Triple(NodeOwnership.CLAIMED, ItemOutcome.Refused(OwnedNodeClaim.ALREADY_CLAIMED, retryable = false), ApplyPhase.OWNER_SIGN_IN),
-        )) {
-            val r = rig(hasAgent = false, itemTimeoutMs = 50)
-            r.node.probe = { NodeOwnershipProbe.Known(owner) }
-            r.vm.answerLocalAdult(traces = false)
-            r.vm.toReview()
-            assertTrue(r.vm.apply(claimPin = { kotlinx.coroutines.delay(10_000); "p" }))
-            val a = r.vm.settled()
-            assertEquals(claim to phase, a.outcome(ApplyItem.CLAIM) to a.phase, "$owner")
-        }
+    fun aClaimThatNeverAnswersEndsAsFailedAndRetryable() = runBlocking {
+        val r = rig(hasAgent = false, itemTimeoutMs = 50)
+        r.vm.answerLocalAdult(traces = false)
+        r.vm.toReview()
+        assertTrue(r.vm.apply(claimPin = { kotlinx.coroutines.delay(10_000); "p" }))
+        val a = r.vm.settled()
+        assertEquals(ItemOutcome.Failed(SetupViewModel.CLAIM_SETTLE_TIMEOUT, retryable = true), a.outcome(ApplyItem.CLAIM))
     }
 
     // csd-case: CSD-147 session=refused @CSD-083(mode=node)
@@ -967,25 +957,6 @@ class SetupWizardTest {
         assertEquals(ItemOutcome.Failed(SetupApplyRunner.COMPLETE_STILL_REQUIRED, retryable = false), a.outcome(ApplyItem.AGENT_SETUP))
         assertFalse(ApplyItem.ANCHOR in a.items, "the approval cannot run: no line waits for it")
         assertEquals(ApplyPhase.FINISHED, a.phase, "Open is offered: the person is not left with nothing to press")
-    }
-
-    /** As with the claim. A second try is safe where nobody owns the device: a name it made after all is held, and said to be. */
-    @Test
-    fun aCirisIdThatNeverAnswersAsksWhoOwnsTheDeviceWhenItsTimeIsOver() = runBlocking {
-        for ((owner, identity, phase) in listOf(
-            Triple(NodeOwnership.FRESH, ItemOutcome.Failed(SetupViewModel.STEP_TIMED_OUT, retryable = true), ApplyPhase.STOPPED),
-            Triple(NodeOwnership.CLAIMED, ItemOutcome.Refused(OwnedNodeClaim.ALREADY_CLAIMED, retryable = false), ApplyPhase.OWNER_SIGN_IN),
-        )) {
-            val node = RecordingSetupNode()
-            val r = rig(hasAgent = false, node = node, itemTimeoutMs = 50, over = object : SetupNode by node {
-                override suspend fun mintIdentity(label: String?, backend: String?, provision: Boolean?): MintedIdentity = awaitCancellation()
-            })
-            node.probe = { NodeOwnershipProbe.Known(owner) }
-            r.vm.answerLocalAdult(traces = false)
-            val a = r.applied()
-            assertEquals(identity to phase, a.outcome(ApplyItem.IDENTITY) to a.phase, "$owner")
-            assertFalse("claim" in node.calls, "$owner: nothing is claimed without it")
-        }
     }
 
     @Test

@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.federation.YubiKeyProbe
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -233,7 +234,7 @@ class AccordCeremonyViewModel(
                     )
                     true
                 } catch (e: Exception) {
-                    PlatformLogger.w(TAG, "[provisionCurrent ${slot.label}] register deferred (saved to outbox): ${e.message}")
+                    PlatformLogger.w(TAG, "[provisionCurrent ${slot.label}] register deferred (saved to outbox): ${errorForLog(e)}")
                     false
                 }
                 _provisioned.value = _provisioned.value + ProvisionedKey(slot, name, res.keyId, usb)
@@ -245,7 +246,7 @@ class AccordCeremonyViewModel(
                 }
                 advanceSlot()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[provisionCurrent ${slot.label}] ${e.message}")
+                PlatformLogger.w(TAG, "[provisionCurrent ${slot.label}] ${errorForLog(e)}")
                 _error.value = plainLanguageError(e.message.orEmpty())
             } finally {
                 _busy.value = false
@@ -283,7 +284,7 @@ class AccordCeremonyViewModel(
                 _currentCosignIndex.value = 0
                 _notice.value = "All 6 keys registered. Now each primary holder re-inserts to cosign."
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[buildEnvelope] ${e.message}")
+                PlatformLogger.w(TAG, "[buildEnvelope] ${errorForLog(e)}")
                 _error.value = "Couldn't build the genesis envelope: ${e.message}"
             } finally {
                 _busy.value = false
@@ -332,7 +333,7 @@ class AccordCeremonyViewModel(
                 _notice.value = "${primary.slot.label} (${primary.holderName}) cosigned."
                 advanceCosign()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[cosignCurrent ${primary.slot.label}] ${e.message}")
+                PlatformLogger.w(TAG, "[cosignCurrent ${primary.slot.label}] ${errorForLog(e)}")
                 _error.value = plainLanguageError(e.message.orEmpty())
             } finally {
                 _busy.value = false
@@ -383,7 +384,7 @@ class AccordCeremonyViewModel(
                 _phase.value = Phase.DONE
                 _notice.value = res.message
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[assemble] ${e.message}")
+                PlatformLogger.w(TAG, "[assemble] ${errorForLog(e)}")
                 _error.value = plainLanguageError(e.message.orEmpty())
             } finally {
                 _busy.value = false

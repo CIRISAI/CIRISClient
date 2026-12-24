@@ -941,7 +941,7 @@ val CIRISMaterialIcons.Filled.Hub: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path {
+            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
                 moveTo(8.4f, 18.2f)
                 curveTo(8.78f, 18.7f, 9f, 19.32f, 9f, 20f)
                 curveToRelative(0f, 1.66f, -1.34f, 3f, -3f, 3f)
@@ -1135,7 +1135,7 @@ val CIRISMaterialIcons.Filled.Inventory2: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path {
+            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
                 moveTo(20f, 2f)
                 horizontalLineTo(4f)
                 curveTo(3f, 2f, 2f, 2.9f, 2f, 4f)
@@ -1244,7 +1244,7 @@ val CIRISMaterialIcons.Filled.ContentCopy: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path {
+            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
                 moveTo(16f, 1f)
                 horizontalLineTo(4f)
                 curveToRelative(-1.1f, 0f, -2f, 0.9f, -2f, 2f)

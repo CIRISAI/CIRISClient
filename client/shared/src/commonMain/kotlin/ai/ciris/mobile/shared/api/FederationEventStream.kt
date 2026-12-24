@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.api
 
 import ai.ciris.mobile.shared.models.federation.FederationChannel
 import ai.ciris.mobile.shared.models.federation.FederationEventEnvelope
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
@@ -189,7 +190,7 @@ class FederationEventStream(
         val data = try {
             jsonParser.parseToJsonElement(dataJson).jsonObject
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "SSE parse error: ${e.message}, raw=${dataJson.take(120)}")
+            PlatformLogger.w(TAG, "SSE parse error: ${errorForLog(e)}, raw=${dataJson.length} characters")
             return null
         }
 
@@ -198,7 +199,7 @@ class FederationEventStream(
             "federation_event" -> try {
                 jsonParser.decodeFromString(FederationEventEnvelope.serializer(), dataJson)
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "federation_event decode failed: ${e.message}")
+                PlatformLogger.w(TAG, "federation_event decode failed: ${errorForLog(e)}")
                 null
             }
 

@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.AdapterDetailsData
+import ai.ciris.mobile.shared.models.collectedSummary
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableResting
@@ -10,6 +11,8 @@ import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import ai.ciris.mobile.shared.utils.DisplayNames
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
+import ai.ciris.mobile.shared.ui.primitives.ListState
+import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -60,10 +63,10 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun AdaptersScreen(
     adapters: List<AdapterItem>,
-    isConnected: Boolean,
+    /** The list was asked for and has not answered. */
     isLoading: Boolean,
     expandedAdapterIds: Set<String>,
-    adapterDetails: Map<String, AdapterDetailsData>,
+    adapterDetails: Map<String, AdapterDetailRead>,
     onReloadAdapter: (String) -> Unit,
     onRemoveAdapter: (String) -> Unit,
     onToggleExpanded: (String) -> Unit,
@@ -82,6 +85,10 @@ fun AdaptersScreen(
      * on this host, or the read failed. Never drawn as "No adapters yet" (CSD-020 §2).
      */
     listFailure: ReadFailure? = null,
+    /** A reload or a removal is out. */
+    isActing: Boolean = false,
+    /** What the last reload or removal came to, when it was not done. */
+    actNote: AdapterActNote? = null,
 ) {
     var showRemoveDialog by remember { mutableStateOf<AdapterItem?>(null) }
     var showAddMenu by remember { mutableStateOf(false) }
@@ -91,7 +98,7 @@ fun AdaptersScreen(
             ScreenTopBar(
                 title = { Text(localizedString("mobile.nav_adapters")) },
                 actions = {
-                    RefreshAction("btn_adapters_refresh", reading = isLoading, onRefresh = onRefresh)
+                    RefreshAction("btn_adapters_refresh", reading = isLoading || isActing, onRefresh = onRefresh)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -122,48 +129,11 @@ fun AdaptersScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Status header
-            AdapterStatusHeader(
-                isConnected = isConnected,
-                adapterCount = adapters.size
-            )
+            AdaptersCount(adapters.size.takeIf { !isLoading && listFailure == null })
+            actNote?.let { AdapterActLine(it) }
 
             // Adapter list — four bodies, and a failed read is never the empty one.
-            when (adaptersBody(adapters.size, isLoading, listFailure)) {
-                AdaptersBody.FAILED -> {
-                    ReadFailureBlock(listFailure!!, tagPrefix = "adapters", refusedTag = "state_adapters_list__refused", modifier = Modifier.fillMaxWidth())
-                    connectorsSection?.invoke()
-                }
-                AdaptersBody.EMPTY -> {
-                    // Empty state — the agent was asked and has none.
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .testable("adapters_empty")
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(32.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = localizedString("mobile.adapter_no_adapters"),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = localizedString("mobile.adapter_tap_add"),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    connectorsSection?.invoke()
-                }
+            when (val body = adaptersBody(adapters.size, isLoading, listFailure)) {
                 AdaptersBody.LOADING -> Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -173,28 +143,37 @@ fun AdaptersScreen(
                 ) {
                     CircularProgressIndicator()
                 }
-                AdaptersBody.LIST -> {
+                else -> {
                     // A poll that failed after a good read: the list stays, and
                     // the failure is said above it rather than hidden.
-                    listFailure?.let { ReadFailureBlock(it, tagPrefix = "adapters_refresh", refusedTag = "state_adapters_list__refused", inline = true) }
+                    listFailure?.takeIf { body == AdaptersBody.LIST }
+                        ?.let { ReadFailureBlock(it, tagPrefix = "adapters_refresh", refusedTag = "state_adapters_list__refused", inline = true) }
+                    // One list for every answer: the connectors stand under it, and all of them can be scrolled to.
                     LazyColumn(
                         // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
                         state = rememberTestableLazyListState(name = "adapters_list"),
-                        modifier = Modifier.fillMaxWidth().testable("adapters_list"),
+                        modifier = Modifier.fillMaxWidth().then(if (body == AdaptersBody.LIST) Modifier.testable("adapters_list") else Modifier),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        items(adapters) { adapter ->
-                            AdapterCard(
-                                modifier = Modifier.testable("row_adapters_adapter.${adapter.id}"),
-                                adapter = adapter,
-                                isExpanded = adapter.id in expandedAdapterIds,
-                                details = adapterDetails[adapter.id],
-                                onToggleExpand = { onToggleExpanded(adapter.id) },
-                                onReload = { onReloadAdapter(adapter.id) },
-                                onRemove = { showRemoveDialog = adapter },
-                                onEditConfig = { onEditConfig(adapter.type.lowercase()) },
-                                onReauth = { onReauthAdapter(adapter.type.lowercase(), adapter.authStepId) }
-                            )
+                        when (body) {
+                            AdaptersBody.LIST -> items(adapters) { adapter ->
+                                AdapterCard(
+                                    modifier = Modifier.testable("row_adapters_adapter.${adapter.id}"),
+                                    adapter = adapter,
+                                    isExpanded = adapter.id in expandedAdapterIds,
+                                    details = adapterDetails[adapter.id],
+                                    onToggleExpand = { onToggleExpanded(adapter.id) },
+                                    onReload = { onReloadAdapter(adapter.id) },
+                                    onRemove = { showRemoveDialog = adapter },
+                                    onEditConfig = { onEditConfig(adapter.type.lowercase()) },
+                                    onReauth = { onReauthAdapter(adapter.type.lowercase(), adapter.authStepId) }
+                                )
+                            }
+                            // The agent was asked and has none.
+                            AdaptersBody.EMPTY -> item { NoAdaptersCard() }
+                            else -> item {
+                                ReadFailureBlock(listFailure!!, tagPrefix = "adapters", refusedTag = "state_adapters_list__refused", modifier = Modifier.fillMaxWidth())
+                            }
                         }
                         connectorsSection?.let { section -> item { section() } }
                     }
@@ -366,14 +345,12 @@ fun AdaptersScreen(
     }
 }
 
+/** How many adapters the AI assistant listed: a dash while it is asked, and after a read that brought no list. */
 @Composable
-private fun AdapterStatusHeader(
-    isConnected: Boolean,
-    adapterCount: Int,
-    modifier: Modifier = Modifier
-) {
+private fun AdaptersCount(listed: Int?) {
+    val count = listed?.toString() ?: NOT_READ
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant
         )
@@ -385,29 +362,60 @@ private fun AdapterStatusHeader(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(12.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (isConnected) SemanticColors.Default.success else SemanticColors.Default.error
-                        )
-                )
-                Text(
-                    text = localizedString(if (isConnected) "mobile.interact_connected" else "mobile.interact_disconnected"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = if (isConnected) SemanticColors.Default.success else SemanticColors.Default.error
-                )
-            }
-
             Text(
-                text = "$adapterCount ${localizedString("mobile.nav_adapters").lowercase()}",
-                modifier = Modifier.testable("stat_adapters_count", "$adapterCount"),
+                text = localizedString("mobile.nav_adapters"),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = count,
+                modifier = Modifier.testable("stat_adapters_count", count),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/** What the last reload or removal came to: it stays until the next one or a refresh. */
+@Composable
+private fun AdapterActLine(note: AdapterActNote) {
+    val named = mapOf("name" to note.adapter)
+    val unknown = localizedString("mobile.invites_no_answer")
+    when (note.act) {
+        AdapterAct.RELOAD -> NotDoneLine(
+            note.came, localizedString("mobile.adapter_reload_declined", named), unknown,
+            declinedTag = "txt_adapters_reload_declined", unknownTag = "txt_adapters_reload_unknown",
+        )
+        AdapterAct.REMOVE -> NotDoneLine(
+            note.came, localizedString("mobile.adapter_remove_declined", named), unknown,
+            declinedTag = "txt_adapters_remove_declined", unknownTag = "txt_adapters_remove_unknown",
+        )
+    }
+}
+
+@Composable
+private fun NoAdaptersCard() {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testable("adapters_empty")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = localizedString("mobile.adapter_no_adapters"),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = localizedString("mobile.adapter_tap_add"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -420,7 +428,7 @@ private fun AdapterStatusHeader(
 private fun AdapterCard(
     adapter: AdapterItem,
     isExpanded: Boolean,
-    details: AdapterDetailsData?,
+    details: AdapterDetailRead?,
     onToggleExpand: () -> Unit,
     onReload: () -> Unit,
     onRemove: () -> Unit,
@@ -489,7 +497,13 @@ private fun AdapterCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val stateWord = if (adapter.needsReauth) "Re-auth needed" else DisplayNames.humanizeStatus(adapter.status)
+                    val stateWord = localizedString(
+                        when {
+                            adapter.needsReauth -> "mobile.adapter_sign_in_needed"
+                            adapter.isHealthy -> "mobile.adapter_state_running"
+                            else -> "mobile.adapter_state_stopped"
+                        }
+                    )
                     Text(
                         text = stateWord,
                         modifier = Modifier.testableResting("chip_adapters_adapter_state.$key", stateWord),
@@ -502,7 +516,7 @@ private fun AdapterCard(
                     )
                     Icon(
                         imageVector = CIRISIcons.arrowDown,
-                        contentDescription = if (isExpanded) localizedString("mobile.interact_close") else localizedString("mobile.interact_attach_file"),
+                        contentDescription = localizedString(if (isExpanded) "mobile.common_collapse" else "mobile.common_expand"),
                         modifier = Modifier.rotate(rotationAngle),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -511,10 +525,13 @@ private fun AdapterCard(
 
             // Re-authentication warning banner
             if (adapter.needsReauth) {
+                val needed = localizedString("mobile.adapter_reauth_required")
+                // The adapter says why in its own words, which are not in the person's language.
+                val why = adapter.reauthReason?.let { localizedString("mobile.adapter_own_words", mapOf("words" to it)) }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testable("txt_adapters_reauth_needed.$key", adapter.reauthReason)
+                        .testable("txt_adapters_reauth_needed.$key", listOfNotNull(needed, why).joinToString("\n"))
                         .background(MaterialTheme.colorScheme.errorContainer)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -522,14 +539,14 @@ private fun AdapterCard(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = localizedString("mobile.adapter_reauth_required"),
+                            text = needed,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
-                        adapter.reauthReason?.let { reason ->
+                        why?.let {
                             Text(
-                                text = reason,
+                                text = it,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
                             )
@@ -595,148 +612,7 @@ private fun AdapterCard(
                         }
                     }
 
-                    val configMap = details?.configParams?.toDisplayMap() ?: emptyMap()
-                    if (configMap.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            configMap.entries.forEach { (key, value) ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = DisplayNames.humanizeConfigKey(key),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = if (value.length > 30) value.take(27) + "..." else value,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        Text(
-                            text = localizedString("mobile.adapter_no_config"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    HorizontalDivider()
-
-                    // Services section
-                    Text(
-                        text = localizedString("mobile.adapter_services"),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Medium
-                    )
-                    // Filter out empty/blank service names to avoid empty chips
-                    val services = (details?.servicesRegistered ?: emptyList())
-                        .filter { it.isNotBlank() }
-                    if (services.isNotEmpty()) {
-                        // Use FlowRow for natural wrapping of chips
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth().testable("txt_adapters_services.$key", services.joinToString(",")),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            services.forEach { service ->
-                                SuggestionChip(
-                                    onClick = {},
-                                    label = {
-                                        Text(
-                                            text = DisplayNames.humanizeServiceName(service),
-                                            style = MaterialTheme.typography.labelSmall
-                                        )
-                                    }
-                                )
-                            }
-                        }
-                    } else {
-                        val none = localizedString("mobile.common_none")
-                        Text(
-                            text = none,
-                            modifier = Modifier.testable("txt_adapters_services_none.$key", none),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    HorizontalDivider()
-
-                    // Tools section
-                    Text(
-                        text = localizedString("mobile.adapter_tools"),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Medium
-                    )
-                    val tools = details?.tools ?: emptyList()
-                    if (tools.isNotEmpty()) {
-                        Column(
-                            modifier = Modifier.testable("txt_adapters_tools.$key", tools.joinToString(",") { it.name }),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            tools.forEach { tool ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = tool.name,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Text(
-                                        text = tool.description,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        val none = localizedString("mobile.common_none")
-                        Text(
-                            text = none,
-                            modifier = Modifier.testable("txt_adapters_tools_none.$key", none),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    // Metrics section (if available)
-                    details?.metrics?.let { metrics ->
-                        HorizontalDivider()
-                        Text(
-                            text = localizedString("mobile.adapter_metrics"),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth().testable("stat_adapters_activity.$key"),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            MetricChip(
-                                label = "${metrics.messagesProcessed} msgs",
-                                color = MaterialTheme.colorScheme.surfaceVariant
-                            )
-                            MetricChip(
-                                label = "${metrics.errorsCount} errors",
-                                color = if (metrics.errorsCount > 0)
-                                    MaterialTheme.colorScheme.errorContainer
-                                else
-                                    MaterialTheme.colorScheme.surfaceVariant
-                            )
-                            MetricChip(
-                                label = DisplayNames.formatUptime(metrics.uptimeSeconds),
-                                color = MaterialTheme.colorScheme.surfaceVariant
-                            )
-                        }
-                    }
+                    AdapterDetail(key, details)
                 }
             }
 
@@ -797,6 +673,204 @@ private fun AdapterCard(
     }
 }
 
+/**
+ * What the open row says about its adapter: the configuration, the services, the tools and the counts of the last answer, or
+ * why there is none. "None" and "No configuration" are the AI assistant's words, never this app's for a read that is out.
+ */
+@Composable
+private fun AdapterDetail(key: String, read: AdapterDetailRead?) {
+    Column(
+        modifier = Modifier.fillMaxWidth().testable("state_adapters_detail.$key", read.stateWord()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        when (read) {
+            null -> Unit
+            AdapterDetailRead.Pending -> StateBlock(ListState.Loading, tag = "state_adapters_detail__loading.$key", inline = true)
+            AdapterDetailRead.Gone ->
+                StateBlock(ListState.Empty(localizedString("mobile.adapter_not_found")), tag = "state_adapters_detail__gone.$key", inline = true)
+            is AdapterDetailRead.NotRead -> StateBlock(
+                read.failure.listState(
+                    notOnThisNode = localizedString("mobile.state_not_on_this_node"),
+                    failedTitle = localizedString("mobile.state_read_failed"),
+                    failedBody = localizedString("mobile.state_read_failed_body"),
+                    said = (read.failure as? ReadFailure.Refused)?.let { localizedString(it.textKey) }.orEmpty(),
+                ),
+                tag = if (read.failure is ReadFailure.Refused) "state_adapters_detail__refused.$key" else "state_adapters_detail__error.$key",
+                inline = true,
+            )
+            is AdapterDetailRead.Read -> Column(
+                modifier = Modifier.fillMaxWidth().testable("state_adapters_detail__populated.$key"),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                AdapterFacts(key, read.details)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AdapterFacts(key: String, details: AdapterDetailsData) {
+    // The AI assistant masks what it knows to be a secret; whatever is named like one is masked here as well.
+    val config = collectedSummary(details.configParams?.toDisplayMap().orEmpty(), emptySet())
+    if (config.isNotEmpty()) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            config.forEach { (name, value) ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = DisplayNames.humanizeConfigKey(name),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = if (value.length > 30) value.take(27) + "..." else value.ifEmpty { "—" },
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
+    } else {
+        Text(
+            text = localizedString("mobile.adapter_no_config"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
+    HorizontalDivider()
+
+    // Services section
+    Text(
+        text = localizedString("mobile.adapter_services"),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Medium
+    )
+    // Filter out empty/blank service names to avoid empty chips
+    val services = details.servicesRegistered.filter { it.isNotBlank() }
+    if (services.isNotEmpty()) {
+        // Use FlowRow for natural wrapping of chips
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().testable("txt_adapters_services.$key", services.joinToString(",")),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            services.forEach { service ->
+                SuggestionChip(
+                    onClick = {},
+                    label = {
+                        Text(
+                            text = DisplayNames.humanizeServiceName(service),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                )
+            }
+        }
+    } else {
+        val none = localizedString("mobile.common_none")
+        Text(
+            text = none,
+            modifier = Modifier.testable("txt_adapters_services_none.$key", none),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
+    HorizontalDivider()
+
+    // Tools section
+    Text(
+        text = localizedString("mobile.adapter_tools"),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Medium
+    )
+    val tools = details.tools.orEmpty()
+    if (tools.isNotEmpty()) {
+        Column(
+            modifier = Modifier.testable("txt_adapters_tools.$key", tools.joinToString(",") { it.name }),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            tools.forEach { tool ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = tool.name,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = tool.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    } else {
+        val none = localizedString("mobile.common_none")
+        Text(
+            text = none,
+            modifier = Modifier.testable("txt_adapters_tools_none.$key", none),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
+    // Metrics section (if available)
+    details.metrics?.let { metrics ->
+        HorizontalDivider()
+        Text(
+            text = localizedString("mobile.adapter_metrics"),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Medium
+        )
+        val messages = localizedString("mobile.adapter_messages_count", mapOf("count" to "${metrics.messagesProcessed}"))
+        val errors = localizedString("mobile.adapter_errors_count", mapOf("count" to "${metrics.errorsCount}"))
+        val runsFor = "${localizedString("mobile.system_uptime")} · ${durationWords(metrics.uptimeSeconds.toLong())}"
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().testable("stat_adapters_activity.$key", listOf(messages, errors, runsFor).joinToString("\n")),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            MetricChip(
+                label = messages,
+                color = MaterialTheme.colorScheme.surfaceVariant
+            )
+            MetricChip(
+                label = errors,
+                color = if (metrics.errorsCount > 0)
+                    MaterialTheme.colorScheme.errorContainer
+                else
+                    MaterialTheme.colorScheme.surfaceVariant
+            )
+            MetricChip(
+                label = runsFor,
+                color = MaterialTheme.colorScheme.surfaceVariant
+            )
+        }
+    }
+}
+
+/** A length of time in the largest unit there are two of. */
+@Composable
+private fun durationWords(seconds: Long): String {
+    val (unit, n) = when {
+        seconds >= 2 * 86_400 -> "surfaces.common.duration_days" to seconds / 86_400
+        seconds >= 2 * 3_600 -> "surfaces.common.duration_hours" to seconds / 3_600
+        seconds >= 2 * 60 -> "mobile.setup_privacy_unit_minutes" to seconds / 60
+        else -> "mobile.setup_privacy_unit_seconds" to seconds
+    }
+    return localizedString(unit, "n", n.toString())
+}
+
 @Composable
 private fun MetricChip(
     label: String,
@@ -833,6 +907,30 @@ data class AdapterItem(
     val hasAuthStep: Boolean = false,
     val authStepId: String? = null
 )
+
+/** What the open row holds about its adapter; a row that was not opened on this visit holds nothing. */
+sealed interface AdapterDetailRead {
+    data object Pending : AdapterDetailRead
+    data class Read(val details: AdapterDetailsData) : AdapterDetailRead
+
+    /** The adapter left after it was listed. */
+    data object Gone : AdapterDetailRead
+    data class NotRead(val failure: ReadFailure) : AdapterDetailRead
+}
+
+/** What the row's own tag says (CSD-020 `detail`). */
+fun AdapterDetailRead?.stateWord(): String = when (this) {
+    null -> "idle"
+    AdapterDetailRead.Pending -> "loading"
+    is AdapterDetailRead.Read -> "populated"
+    AdapterDetailRead.Gone -> "gone"
+    is AdapterDetailRead.NotRead -> if (failure is ReadFailure.Refused) "refused" else "error"
+}
+
+enum class AdapterAct { RELOAD, REMOVE }
+
+/** A reload or a removal of [adapter] that was not done, as far as this app knows. */
+data class AdapterActNote(val act: AdapterAct, val adapter: String, val came: NotDone)
 
 /** What the adapter list's body is. Pure, so "a failed read is not an empty list" is testable without Compose (CSD-020 §2). */
 enum class AdaptersBody { LOADING, FAILED, EMPTY, LIST }

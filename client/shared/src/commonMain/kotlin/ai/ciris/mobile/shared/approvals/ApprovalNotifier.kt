@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.approvals
 
 import ai.ciris.mobile.shared.localization.LocalizationHelper
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.ScheduledTaskNotifications
 import ai.ciris.mobile.shared.platform.SecureStorage
@@ -172,7 +173,7 @@ class ApprovalNotifier(
         val seen = loadNotified()
         if (seen.remove(id)) {
             runCatching { store.persist(seen) }
-                .onFailure { PlatformLogger.w(TAG, "[forget] persist failed: ${it.message}") }
+                .onFailure { PlatformLogger.w(TAG, "[forget] persist failed: ${errorForLog(it)}") }
         }
     }
 
@@ -183,7 +184,7 @@ class ApprovalNotifier(
     private suspend fun loadNotified(): LinkedHashSet<String> {
         notified?.let { return it }
         val loaded = runCatching { store.load() }
-            .onFailure { PlatformLogger.w(TAG, "[loadNotified] load failed, starting empty: ${it.message}") }
+            .onFailure { PlatformLogger.w(TAG, "[loadNotified] load failed, starting empty: ${errorForLog(it)}") }
             .getOrDefault(emptySet())
         return LinkedHashSet(loaded).also { notified = it }
     }
@@ -214,12 +215,12 @@ class ApprovalNotifier(
             // cap bounds garbage, never truth.
         }
         runCatching { store.persist(seen) }
-            .onFailure { PlatformLogger.w(TAG, "[remember] persist failed: ${it.message}") }
+            .onFailure { PlatformLogger.w(TAG, "[remember] persist failed: ${errorForLog(it)}") }
     }
 
     private fun safeHasPermission(): Boolean =
         runCatching { sink.hasPermission() }
-            .onFailure { PlatformLogger.w(TAG, "[hasPermission] threw, treating as denied: ${it.message}") }
+            .onFailure { PlatformLogger.w(TAG, "[hasPermission] threw, treating as denied: ${errorForLog(it)}") }
             .getOrDefault(false)
 
     private fun emit(id: String, title: String, body: String) {
@@ -228,7 +229,7 @@ class ApprovalNotifier(
                 // Deliberately swallowed: the badge + card remain the surface of
                 // record, and an unavailable notification channel must never
                 // propagate into the polling loop or the screen.
-                PlatformLogger.w(TAG, "[emit] notification failed for $id: ${it.message}")
+                PlatformLogger.w(TAG, "[emit] notification failed for $id: ${errorForLog(it)}")
             }
     }
 
