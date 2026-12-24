@@ -10,6 +10,7 @@ import ai.ciris.mobile.shared.models.surfaces.CommonsScrubSig
 import ai.ciris.mobile.shared.models.surfaces.CommonsStanding
 import ai.ciris.mobile.shared.models.surfaces.CommonsWriteResult
 import ai.ciris.mobile.shared.models.surfaces.objectionIds
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -266,7 +267,7 @@ class CommonsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[readStanding] ${e.message}", e)
+                PlatformLogger.e(TAG, "[readStanding] ${errorForLog(e)}")
                 if (token == readToken) _error.value = surfaceFailure(e, "commons standing read failed")
             } finally {
                 if (token == readToken) _loading.value = false
@@ -296,7 +297,7 @@ class CommonsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[$name] ${e.message}", e)
+                PlatformLogger.e(TAG, "[$name] ${errorForLog(e)}")
                 _writeError.value = surfaceFailure(e, "$name failed")
             } finally {
                 _busy.value = false
@@ -385,7 +386,7 @@ class CommonsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[dismissDryRun] ${e.message}", e)
+                PlatformLogger.e(TAG, "[dismissDryRun] ${errorForLog(e)}")
                 if (token == draftToken) _writeError.value = surfaceFailure(e, "dismissal dry run failed")
             } finally {
                 _busy.value = false

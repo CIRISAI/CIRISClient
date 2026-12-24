@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.CatalogueSource
 import ai.ciris.mobile.shared.models.LadderRung
 import ai.ciris.mobile.shared.models.dutyMenu
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
@@ -279,7 +280,7 @@ class DutyConferralViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[yubikey] ${e.message}")
+                PlatformLogger.w(TAG, "[yubikey] ${errorForLog(e)}")
                 ai.ciris.mobile.shared.models.federation.YubiKeyProbe.Failed(ReadFailure.of(e))
             }
         }
@@ -333,7 +334,7 @@ class DutyConferralViewModel(
             if (edition.invoke() == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1) {
                 runCatching { apiClient.getAccordHolders() }
                     .onSuccess { r -> _holders.value = r?.holders.orEmpty() }
-                    .onFailure { PlatformLogger.w(TAG, "[load] holder registry unreadable: ${it.message}") }
+                    .onFailure { PlatformLogger.w(TAG, "[load] holder registry unreadable: ${errorForLog(it)}") }
             }
             // Prefill only — never clobber something the operator already typed.
             if (_subjectKeyId.value.isBlank()) {
@@ -360,7 +361,7 @@ class DutyConferralViewModel(
                 _duties.value = _duties.value.filter { it in served }.toSet()
             }
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[vocabulary] ${e.message}")
+            PlatformLogger.w(TAG, "[vocabulary] ${errorForLog(e)}")
             _dutySource.value = e.toCatalogueSource()
         }
         try {
@@ -372,7 +373,7 @@ class DutyConferralViewModel(
                 _ladderSource.value = CatalogueSource.Node
             }
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[operations] ${e.message}")
+            PlatformLogger.w(TAG, "[operations] ${errorForLog(e)}")
             _ladderSource.value = e.toCatalogueSource()
         }
     }
@@ -482,7 +483,7 @@ class DutyConferralViewModel(
                 )
                 applyResult(result)
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[propose] ${e.message}")
+                PlatformLogger.w(TAG, "[propose] ${errorForLog(e)}")
                 _error.value = friendly(e, "Couldn't propose the duty conferral")
             } finally {
                 _inProgress.value = false
@@ -520,7 +521,7 @@ class DutyConferralViewModel(
                 )
                 applyResult(result)
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[cosign] ${e.message}")
+                PlatformLogger.w(TAG, "[cosign] ${errorForLog(e)}")
                 _error.value = friendly(e, "Couldn't cosign the duty conferral")
             } finally {
                 _inProgress.value = false

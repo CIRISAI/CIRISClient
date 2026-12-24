@@ -18,6 +18,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -454,6 +455,7 @@ private fun AdapterCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 72.dp)  // Minimum touch target height
+                    .clickable { onToggleExpand() }
                     .testableClickable("btn_adapters_expand.$key") { onToggleExpand() }
                     .padding(20.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,

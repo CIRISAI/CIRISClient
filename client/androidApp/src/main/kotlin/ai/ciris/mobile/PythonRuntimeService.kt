@@ -1,6 +1,7 @@
 package ai.ciris.mobile
 
 import ai.ciris.mobile.shared.backend.FirstStart
+import ai.ciris.mobile.shared.platform.errorForLog
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -147,7 +148,7 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
                 lastStartupError = null
                 updateNotification("CIRIS running")
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to start Python runtime", e)
+                Log.e(TAG, "Failed to start Python runtime: ${errorForLog(e)}")
                 // Keep the reason where something can reach it, not only in a
                 // notification the user cannot correlate with a login screen.
                 lastStartupError = e.message?.takeIf { it.isNotBlank() }
@@ -284,7 +285,7 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
             serverStarted = true
             Log.i(TAG, "CIRIS server started (node read API on :4243)")
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to start CIRIS server", e)
+            Log.e(TAG, "Failed to start CIRIS server: ${errorForLog(e)}")
             throw e
         }
     }
@@ -334,7 +335,7 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
             connection.disconnect()
             Log.i(TAG, "[SmartStartup] local-shutdown response: $responseCode")
         } catch (e: Exception) {
-            Log.w(TAG, "[SmartStartup] Failed to send shutdown: ${e.message}")
+            Log.w(TAG, "[SmartStartup] Failed to send shutdown: ${errorForLog(e)}")
         }
     }
 
@@ -363,7 +364,7 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
             multicastLock = lock
             Log.i(TAG, "Multicast lock acquired (held=${lock.isHeld}) - mDNS/RNS LAN discovery enabled")
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to acquire multicast lock: ${e.message}")
+            Log.w(TAG, "Failed to acquire multicast lock: ${errorForLog(e)}")
         }
     }
 
@@ -377,7 +378,7 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
                 }
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to release multicast lock: ${e.message}")
+            Log.w(TAG, "Failed to release multicast lock: ${errorForLog(e)}")
         } finally {
             multicastLock = null
         }

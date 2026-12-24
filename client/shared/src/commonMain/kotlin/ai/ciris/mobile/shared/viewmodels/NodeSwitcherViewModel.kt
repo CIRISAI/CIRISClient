@@ -8,6 +8,7 @@ import ai.ciris.mobile.shared.models.ClientMode
 import ai.ciris.mobile.shared.models.NodeProfile
 import ai.ciris.mobile.shared.models.brainUnconfiguredFrom
 import ai.ciris.mobile.shared.models.clientModeFrom
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.readTextFile
 import ai.ciris.mobile.shared.platform.util.DecodedNodeCode
@@ -169,7 +170,7 @@ class NodeSwitcherViewModel(
         val owned = try {
             apiClient.getOwnedNodes().also { _ownedNodesRead.value = OwnedNodesRead.Read }
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[reload] owned-nodes unavailable (${e.message}) — local node only")
+            PlatformLogger.w(TAG, "[reload] owned-nodes unavailable (${errorForLog(e)}) — local node only")
             _ownedNodesRead.value = switcherReadFailed(e)
             null
         }
@@ -294,7 +295,7 @@ class NodeSwitcherViewModel(
         PlatformLogger.i(
             TAG,
             "[forgetWipedNode] key=${wiped.keyId ?: "<unknown>"} @ ${wiped.baseUrl} — " +
-                "node list now ${_profiles.value.size}: " + _profiles.value.joinToString { it.name },
+                "node list now ${_profiles.value.size}: " + _profiles.value.joinToString { it.id },
         )
     }
 
@@ -371,7 +372,7 @@ class NodeSwitcherViewModel(
                         _profiles.value.joinToString { "${it.id}(local=${it.isLocal}, active=${it.id == profile.id})" },
                 )
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[switchTo] Failed: ${e.message}", e)
+                PlatformLogger.e(TAG, "[switchTo] Failed: ${errorForLog(e)}")
                 _error.value = "Could not switch to ${profile.name}: ${e.message}"
             } finally {
                 _isSwitching.value = false
@@ -452,7 +453,7 @@ class NodeSwitcherViewModel(
                     "brainUnconfigured=$brainUnconfigured)",
             )
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[switchTo] mode probe failed for $baseUrl (${e.message}) — keeping the previous gate")
+            PlatformLogger.w(TAG, "[switchTo] mode probe failed for $baseUrl (${errorForLog(e)}) — keeping the previous gate")
         }
     }
 
@@ -505,7 +506,7 @@ class NodeSwitcherViewModel(
         val parsed = try {
             NODE_LIST_JSON.decodeFromString<ExportedNodeList>(json)
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[importNodeListJson] parse failed: ${e.message}")
+            PlatformLogger.w(TAG, "[importNodeListJson] parse failed: ${errorForLog(e)}")
             _error.value = "That file isn't a valid CIRIS node list: ${e.message}"
             return 0
         }
@@ -633,7 +634,7 @@ class NodeSwitcherViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.e(TAG, "[upgradeToFedId] failed: ${e.message}", e)
+            PlatformLogger.e(TAG, "[upgradeToFedId] failed: ${errorForLog(e)}")
             val refusal = refusalOrNoAnswer(e)
             // No answer: the ID may be there all the same, so this device's list is asked.
             if (refusal == null) reload()
@@ -656,7 +657,7 @@ class NodeSwitcherViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[upgradeToFedId] federation announce failed (non-fatal): ${e.message}")
+                PlatformLogger.w(TAG, "[upgradeToFedId] federation announce failed (non-fatal): ${errorForLog(e)}")
                 reload()
                 return FedIdAdd.NotAnnounced(refusalOrNoAnswer(e))
             }
@@ -741,7 +742,7 @@ class NodeSwitcherViewModel(
             val decoded = try {
                 NodeCodeCodec.decode(code)
             } catch (e: NodeCodeException) {
-                PlatformLogger.w(TAG, "[connectByNodeCode] decode failed: ${e.message}")
+                PlatformLogger.w(TAG, "[connectByNodeCode] decode failed: ${errorForLog(e)}")
                 _bootstrap.value = NodeBootstrapState(error = "That is not a valid node code: ${e.message}")
                 return@launch
             }
@@ -796,7 +797,7 @@ class NodeSwitcherViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[connectByNodeCode] connect/pin failed: ${e.message}", e)
+                PlatformLogger.e(TAG, "[connectByNodeCode] connect/pin failed: ${errorForLog(e)}")
                 _bootstrap.value = NodeBootstrapState(
                     decoded = decoded,
                     error = "Could not reach or verify the node at $baseUrl: ${e.message}",
@@ -909,7 +910,7 @@ class NodeSwitcherViewModel(
                 // A cancelled scope is not a failed claim.
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[claimAdmin] failed: ${e.message}", e)
+                PlatformLogger.e(TAG, "[claimAdmin] failed: ${errorForLog(e)}")
                 // An answer is a NodeRefusal with an id, or a 4xx. Anything else (no answer at all, or a 5xx that names no
                 // reason) doesn't say whether the claim landed: this device's own list is asked (CIRISClient#680).
                 val refusal = e as? ai.ciris.mobile.shared.api.NodeRefusal

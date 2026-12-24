@@ -9,8 +9,6 @@ import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.primitives.RefreshAction
-import ai.ciris.mobile.shared.ui.primitives.StatusChip
-import ai.ciris.mobile.shared.ui.primitives.WholeWordTiles
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.Reading
 import ai.ciris.mobile.shared.viewmodels.ToolsScreenState
@@ -40,7 +38,6 @@ import androidx.compose.ui.text.font.FontFamily
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -322,20 +319,22 @@ private fun ToolsStatsCard(
             containerColor = MaterialTheme.colorScheme.primaryContainer
         )
     ) {
-        WholeWordTiles(
-            gap = 16.dp,
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             StatColumn(
                 label = localizedString("mobile.tools_total"),
                 value = total,
+                color = SemanticColors.Default.success,
                 modifier = Modifier.testable("stat_tools_total", total)
             )
             StatColumn(
                 label = localizedString("mobile.tools_providers"),
                 value = providers,
+                color = SemanticColors.Default.info,
                 modifier = Modifier.testable("stat_tools_providers", providers)
             )
         }
@@ -346,6 +345,7 @@ private fun ToolsStatsCard(
 private fun StatColumn(
     label: String,
     value: String,
+    color: Color,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -356,13 +356,12 @@ private fun StatColumn(
             text = value,
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onPrimaryContainer
+            color = color
         )
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            textAlign = TextAlign.Center
+            color = MaterialTheme.colorScheme.onPrimaryContainer
         )
     }
 }
@@ -434,7 +433,18 @@ private fun ToolCard(
                 ) {
                     // Category Badge
                     val category = tool.category.ifBlank { NOT_READ }
-                    StatusChip(category, categoryColor, Modifier.testableResting("chip_tools_tool_category.${tool.name}", category))
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = categoryColor.copy(alpha = 0.15f),
+                        modifier = Modifier.testableResting("chip_tools_tool_category.${tool.name}", category)
+                    ) {
+                        Text(
+                            text = category,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = categoryColor,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
 
                     // Expand Icon
                     Icon(
@@ -480,6 +490,7 @@ private fun ToolCard(
                             Text(
                                 text = cost,
                                 style = MaterialTheme.typography.bodyMedium,
+                                color = SemanticColors.Default.warning,
                                 modifier = Modifier.testable("stat_tools_tool_cost.${tool.name}", cost)
                             )
                         }

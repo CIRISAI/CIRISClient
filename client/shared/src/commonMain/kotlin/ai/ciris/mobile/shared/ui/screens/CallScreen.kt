@@ -43,7 +43,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /**
@@ -126,7 +125,7 @@ fun CallScreen(
         },
         topBar = {
             ScreenTopBar(
-                title = { Text(roomLabel.ifBlank { localizedString("mobile.call_title") }, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                title = { Text(roomLabel.ifBlank { localizedString("mobile.call_title") }) },
                 navigationIcon = {
                     if (!LocalIsCompactWindow.current) {
                         IconButton(

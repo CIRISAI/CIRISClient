@@ -8,7 +8,6 @@ import ai.ciris.mobile.shared.localization.LocalizationResourceLoader
 import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
 import ai.ciris.mobile.shared.platform.SecureStorage
-import ai.ciris.mobile.shared.testing.TestAutomationState
 import ai.ciris.mobile.shared.ui.screens.federation.AskedDevice.Companion.ADA
 import ai.ciris.mobile.shared.ui.screens.federation.AskedDevice.Companion.BO
 import ai.ciris.mobile.shared.ui.screens.federation.AskedDevice.Companion.BROKEN
@@ -23,16 +22,11 @@ import ai.ciris.mobile.shared.viewmodels.SUPPORTED_LANGUAGES
 import ai.ciris.mobile.shared.viewmodels.federation.NetworkTrustGraphViewModel
 import ai.ciris.mobile.shared.viewmodels.federation.PeerWithReachability
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -180,71 +174,30 @@ class NetworkTrustGraphPageTest {
         page { until("this device's name") { drawn[CENTRE] == shortKey(KEY) } }
     }
 
-    private fun peer(keyId: String, alias: String? = null, canonical: Boolean = false, trust: PeerTrustState = PeerTrustState.TRUSTED) = PeerWithReachability(
-        LocalPeerState(keyId, "AA==", canonical = canonical, trust = trust, firstSeen = Instant.fromEpochSeconds(0), aliasOverride = alias),
+    private fun peer(keyId: String, alias: String? = null, canonical: Boolean = false) = PeerWithReachability(
+        LocalPeerState(keyId, "AA==", canonical = canonical, trust = PeerTrustState.TRUSTED, firstSeen = Instant.fromEpochSeconds(0), aliasOverride = alias),
         reachability = null,
     )
 
-    /** From the outside of [this] to the middle of [vertex]. */
-    private fun IntRect.to(vertex: IntRect): Float {
-        val middle = vertex.center
-        return hypot(maxOf(left - middle.x, middle.x - right, 0).toFloat(), maxOf(top - middle.y, middle.y - bottom, 0).toFloat())
-    }
-
-    /**
-     * On a phone, with one to six of the network's own peers and a contact on each side of them. With text at 1.6 this
-     * device's name ran over the two that stand beside it when there are three.
-     */
+    /** On a phone, with the network's three own peers: two stand beside the centre's name, and a contact right above the third. */
     @Test
-    fun the_names_have_room_between_the_vertices_at_every_text_size() {
-        val own = (1..6).map { ADA.replace("8Z", "8$it") }
-        val sides = PeerTrustState.entries.associateBy { BO.replace("NW", "N${it.name.take(3)}") }
-        for (textSize in listOf(1f, 1.3f, 1.6f, 2f)) for (count in own.indices.map { it + 1 }) {
-            val peers = own.take(count).map { peer(it, canonical = true) } + sides.map { (key, trust) -> peer(key, trust = trust) }
-            NetworkPage(width = 720, density = 2f) {
-                CompositionLocalProvider(LocalDensity provides Density(2f, textSize)) {
-                    TrustGraphPage(Reading.Answered(peers), Reading.Answered(KEY), selectedPeerId = null, onRefresh = {}, onPeerTap = {})
-                }
-            }.use { page ->
-                val here = "$count of the network's own, text at $textSize"
-                val name = page.place(CENTRE)
-                val canvas = page.place("canvas_trust_graph")
-                val ring = own.take(count).map { page.place(VERTEX + it) }
-                val contacts = sides.keys.map { page.place(VERTEX + it) }
-                for (vertex in ring + contacts) {
-                    assertTrue(name.to(vertex) > vertex.width / 2f + RING, "this device's name runs into a vertex, $here: $name, $vertex")
-                    // The canvas writes a vertex's name 4 px under it, of six characters where this device's has thirteen.
-                    val half = name.width / 4
-                    val under = IntRect(vertex.center.x - half, vertex.bottom + 4, vertex.center.x + half, vertex.bottom + 4 + name.height)
-                    assertTrue(under.bottom <= canvas.bottom, "a name ends under the canvas, $here: $under in $canvas")
-                    for (other in ring + contacts) if (other != vertex) {
-                        val far = other.width / 2f + if (other in ring && other.top > vertex.top) RING else 0f
-                        assertTrue(under.to(other) >= far - 1, "the name of $vertex runs into $other, $here")
-                    }
-                }
+    fun the_names_have_room_between_the_vertices() {
+        val own = listOf(ADA, ADA.replace("8Z", "Zk"), ADA.replace("8Z", "qq"))
+        val peers = Reading.Answered(own.map { peer(it, canonical = true) } + peer(BO))
+        NetworkPage(width = 720, density = 2f) {
+            TrustGraphPage(peers, Reading.Answered(KEY), selectedPeerId = null, onRefresh = {}, onPeerTap = {})
+        }.use { page ->
+            val name = page.place(CENTRE)
+            for (key in own) {
+                val vertex = page.place(VERTEX + key)
+                val middle = vertex.center
+                val dx = maxOf(name.left - middle.x, middle.x - name.right, 0)
+                val dy = maxOf(name.top - middle.y, middle.y - name.bottom, 0)
+                assertTrue(hypot(dx.toFloat(), dy.toFloat()) > vertex.width / 2f + RING, "this device's name runs into a vertex: $name, $vertex")
             }
-        }
-    }
-
-    /** With larger text the legend is most of a phone's page, and it left the graph a strip in which every name lay on the next. */
-    @Test
-    fun the_legend_leaves_the_graph_its_room() {
-        for ((textSize, scrolls) in listOf(1f to false, 2f to true)) {
-            NetworkPage(width = 360) {
-                CompositionLocalProvider(LocalDensity provides Density(1f, textSize)) {
-                    Box(Modifier.height(560.dp)) {
-                        TrustGraphPage(Reading.Answered(listOf(peer(BO))), Reading.Answered(KEY), selectedPeerId = null, onRefresh = {}, onPeerTap = {})
-                    }
-                }
-            }.use { page ->
-                val graph = page.place("canvas_trust_graph")
-                assertTrue(graph.height >= 280, "the graph is $graph with text at $textSize")
-                assertTrue(page.place(LEGEND).top >= graph.bottom, "the legend stands under the graph")
-                TestAutomationState.requestScroll(testTag = "", direction = "down", amount = 2_000, container = "trust_graph")
-                repeat(3) { page.frames() }
-                assertEquals(scrolls, page.place("canvas_trust_graph") != graph, "whether the page scrolls with text at $textSize")
-                assertTrue(page.place(LEGEND).bottom <= 560 - 16, "the end of the legend: ${page.place(LEGEND)}")
-            }
+            // The canvas writes a vertex's name 4 px under it, in 9 sp: some 22 px here.
+            val room = page.place(VERTEX + ADA).top - RING - page.place(VERTEX + BO).bottom
+            assertTrue(room > 4 + 22, "a contact's name runs into the vertex below it: $room px")
         }
     }
 

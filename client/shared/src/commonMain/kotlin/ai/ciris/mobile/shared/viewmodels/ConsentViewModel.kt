@@ -10,6 +10,7 @@ import ai.ciris.mobile.shared.models.PartnershipHistoryDto
 import ai.ciris.mobile.shared.models.PartnershipOptionsDto
 import ai.ciris.mobile.shared.models.PartnershipQueue
 import ai.ciris.mobile.shared.models.partnershipQueueOf
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.ui.screens.ConsentAuditEntryData
@@ -252,7 +253,7 @@ class ConsentViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError(method, "Failed to load consent data: ${e::class.simpleName}: ${e.message}")
+                logError(method, "Failed to load consent data: ${errorForLog(e)}")
                 ConsentScreenData(readFailure = ReadFailure.of(e))
             }
             if (!current(epoch) || ask != recordAsk) return@launchInSession
@@ -351,7 +352,7 @@ class ConsentViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logWarn("readRecordFromApi", "Failed to load $what: ${e::class.simpleName}: ${e.message}")
+            logWarn("readRecordFromApi", "Failed to load $what: ${errorForLog(e)}")
             SideRead(null, ReadFailure.of(e).servedEverywhere())
         }
 
@@ -385,7 +386,7 @@ class ConsentViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError(method, "Not done: ${e::class.simpleName}: ${e.message}")
+                logError(method, "Not done: ${errorForLog(e)}")
                 if (e is AnsweredError && e.status in 400..499) ConsentWriteOutcome.Refused(declinedBecause(e)) else ConsentWriteOutcome.NotKnown
             }
             if (!current(epoch)) return@launchInSession
@@ -454,7 +455,7 @@ class ConsentViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    logWarn(method, "Partnership status not read, asked again: ${e.message}")
+                    logWarn(method, "Partnership status not read, asked again: ${errorForLog(e)}")
                     PartnershipAnswer.PENDING
                 }
                 if (!current(epoch)) break
