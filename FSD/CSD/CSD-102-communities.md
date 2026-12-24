@@ -485,7 +485,7 @@ instances:
       gone:             "detail = ok and detail.kind = not_found"
       not_on_this_node: "detail = ok and detail.kind = not_mounted"
       populated:        loaded
-    was: {loading: community_detail_loading, error: community_detail_error, refused: community_detail_error, gone: community_detail_not_found, not_on_this_node: community_detail_not_on_this_node}
+    was: {loading: community_detail_loading, error: community_detail_error, refused: community_detail_error, gone: community_detail_not_found, not_on_this_node: community_detail_not_on_this_node, populated: txt_community_name}
   - {id: detail_name, primitive: FieldRow, of: detail, present: loaded, was: txt_community_name}
   - {id: detail_rule, primitive: FieldRow, of: detail, present: "loaded and not edition_two", was: txt_community_protocol}
   # Edition 2: the node's own rule in words (the threshold is the kernel's and the client keeps none).

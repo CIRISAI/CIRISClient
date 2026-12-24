@@ -1,10 +1,11 @@
 """leg ver base tp: a home with things in it, for card_cases.py. Each thing of testing/gate/case_overlays/given.yaml is made on real nodes, over their own
-routes: A is set up in the app; S (the relay's owner) and B to E are people on nodes nobody looks at. The home is kept as RUNROOT/<leg>/home.tgz and put
+routes: A is set up in the app; S (the relay's owner), B to E, H, I and J are people on nodes nobody looks at, and M is a second node of A's own. The home is kept as RUNROOT/<leg>/home.tgz and put
 back before each run, because a case that the node says yes to uses a thing up. ids.json in it: what the rows of each thing carry in their tags.
 A device with the AI assistant is kept as it was set up; what its pages list is made at every start (`assistants_things`), as a restart forgets some of it."""
 from legs import *
 import base64, tarfile
-HOLDS = ("contact", "chat", "message", "group", "note", "file", "request_sent", "request_waiting", "request_in", "invite", "chat_invite", "device", "peer")
+HOLDS = ("contact", "chat", "message", "group", "note", "file", "request_sent", "request_waiting", "request_in", "request_ignored", "invite", "chat_invite", "unfinished_chat", "contact_new",
+         "device", "second_node", "setting", "peer")
 
 def kept(leg): return R / os.environ.get("RUNROOT", "run") / leg / "home.tgz"
 def device(leg, ver, base, tp): return Dev(leg, "a", base + 4, tp, ver=ver, dial=[f"127.0.0.1:{base}"])
@@ -23,7 +24,11 @@ def accept(d, wait=90):
 def make(leg, ver, base, tp):
     s, a = Dev(leg, "s", base, ver=ver), device(leg, ver, base, tp)
     b, c, e, g = (Dev(leg, n, base + 4 * (i + 2), ver=ver, dial=[f"127.0.0.1:{base}"]) for i, n in enumerate("bcde"))
-    for d in (s, b, c, e, g):
+    h, i, j, m = (Dev(leg, n, base + 4 * k, ver=ver, dial=[f"127.0.0.1:{base}"]) for k, n in zip((6, 7, 8, 9), "hijm"))
+    code = {}
+    for d in (h, j):   # a person who is never there, and one who is only a contact: their codes are all that is needed
+        settle(d); d.node_up(); d.claim_cli(); code[d] = code_of(d)["code"]; d.node_down()
+    for d in (s, b, c, e, g, i):
         settle(d); d.node_up(); d.claim_cli()
     settle(a)
     if reopen(a) == "Setup" and a.setup("new_id") != 0: raise SystemExit("the first run did not finish")
@@ -38,22 +43,36 @@ def make(leg, ver, base, tp):
     # a stranger who asks, and invites; and somebody who has not answered yet
     ava = code_of(a)["code"]; me = take(c, "stranger's contact", "POST", "/v1/contacts", {"key_id": ava})["key_id"]; take(c, "stranger's request", "POST", "/v1/chat", {"key_id": me, "connect_request": True})
     theirs = take(c, "stranger's group", "POST", "/v1/communities", {"name": "Choir"})["community_id"]; take(c, "stranger's invitation", "POST", f"/v1/communities/{theirs}/members", {"key_id": me})
+    take(i, "second stranger's contact", "POST", "/v1/contacts", {"key_id": ava}); ian = i.c["person"]
     sam = take(a, "contact who has not answered", "POST", "/v1/contacts", {"key_id": code_of(s)["code"]})["key_id"]; take(a, "request sent", "POST", "/v1/chat", {"key_id": sam, "connect_request": True})
     erin = take(a, "contact who invites", "POST", "/v1/contacts", {"key_id": code_of(e)["code"]})["key_id"]; take(e, "their contact", "POST", "/v1/contacts", {"key_id": ava}); take(e, "their invitation to a chat", "POST", "/v1/chat", {"key_id": me, "connect_request": True})
     eve = take(a, "contact who goes away", "POST", "/v1/contacts", {"key_id": code_of(g)["code"]})["key_id"]
+    # a contact and nothing more; a chat nobody came to, its request cancelled
+    rows = lambda path, key: (a.api("GET", path)[1] or {}).get(key) or []
+    jan = take(a, "contact and nothing more", "POST", "/v1/contacts", {"key_id": code[j]})["key_id"]; hal = take(a, "contact who is never there", "POST", "/v1/contacts", {"key_id": code[h]})["key_id"]
+    alone = take(a, "chat nobody comes to", "POST", "/v1/chat", {"key_id": hal, "connect_request": True})["community_id"]
+    for r in [r["request_id"] for r in rows("/v1/contacts/connect-requests", "requests") if r.get("key_id") == hal]: take(a, "its request cancelled", "DELETE", f"/v1/contacts/connect-requests/{r}")
+    a.say(f"unfinished chat: {[c.get('unfinished_chat') for c in rows('/v1/communities', 'communities') if c.get('community_id') == alone]}")
+    # a second node of this person's own, not made known; and a setting nothing reads
+    settle(m); m.node_up(); pin = until("the second node's PIN", lambda: (http("GET", m.url + "/v1/setup/status")[1].get("data") or {}).get("claim_pin_file"), 90)
+    take(a, "second node", "POST", "/v1/setup/claim-remote", {"node_code": http("GET", m.url + "/v1/federation/node-code")[1]["code"], "claim_pin": Path(pin).read_text().strip(), "cohort_scope": "self", "target_url": m.url})
+    take(a, "setting", "PUT", "/v1/config/aaa.case_secret", {"value": "one", "reason": "a test home's own setting"})
     seen = until("the messages, the request and the invitations are here", lambda: len((a.api("GET", f"/v1/chat/{room}/messages")[1] or {}).get("messages", [])) >= 2 and len((a.api("GET", "/v1/self/invites")[1] or {}).get("invites", [])) >= 3, 120, 2, soft=True)
-    a.say(f"everything arrived: {bool(seen)}"); [d.node_down() for d in (g, b, c, e, s)]
+    unwanted = until("the second stranger's request", lambda: [r["grant_attestation_id"] for r in rows("/v1/contacts/requests", "requests") if r.get("requester_key_id") == ian], 240, 2)[0]
+    take(a, "request ignored", "POST", f"/v1/contacts/requests/{unwanted}/ignore", {})
+    a.say(f"everything arrived: {bool(seen)}"); [d.node_down() for d in (g, b, c, e, i, m, s)]
     take(a, "request that cannot leave", "POST", "/v1/chat", {"key_id": eve, "connect_request": True}); a.keep("filled", {p: a.api("GET", p) for p in (*READS, "/v1/contacts/requests", "/v1/notes", "/v1/drive", "/v1/self/nodes", f"/v1/chat/{room}/messages")})
     for place in ("people", "chats", "files", "me"): a.tap(f"destination_{place}"); time.sleep(3); a.still(f"filled-{place}")
-    rows = lambda path, key: (a.api("GET", path)[1] or {}).get(key) or []
     first = lambda path, key, by, whose, what: [str(r[what]) for r in rows(path, key) if r.get(by) == whose and r.get(what)]
     waits = lambda who: first("/v1/contacts/connect-requests", "requests", "key_id", who, "request_id")
-    ids = {"contact": [ben], "chat": [room], "group": [group], "message": [m["attestation_id"] for m in rows(f"/v1/chat/{room}/messages", "messages")], "note": [n["attestation_id"] for n in rows("/v1/notes", "notes")],
+    ids = {"contact": [ben], "chat": [room], "group": [group], "message": [m["attestation_id"] for m in rows(f"/v1/chat/{room}/messages", "messages") if m.get("mine")], "note": [n["attestation_id"] for n in rows("/v1/notes", "notes")],
            "file": [x["attestation_id"] for x in [*rows("/v1/drive", "files"), *rows(f"/v1/chat/{group}/files", "files")]], "request_sent": [sam, *waits(sam)], "request_waiting": [eve, *waits(eve)],
            "request_in": [r["grant_attestation_id"] for r in rows("/v1/contacts/requests", "requests")], "invite": [i["proposal_id"] for i in rows("/v1/self/invites", "invites") if not i.get("is_pair_room")],
-           "chat_invite": [erin, *first("/v1/self/invites", "invites", "chat_with", erin, "proposal_id")]}
+           "chat_invite": [erin, *first("/v1/self/invites", "invites", "chat_with", erin, "proposal_id")], "request_ignored": [unwanted, ian], "contact_new": [jan], "unfinished_chat": [alone, hal],
+           "second_node": [n["key_id"] for n in rows("/v1/setup/owned-nodes", "nodes") if not n.get("is_self")], "setting": ["aaa.case_secret"]}
     # the three ways the app writes an id into a tag: as it is, in small letters and underscores (InviteTags.slug), after its last colon (CommunityTags.slug)
-    ids = {k: sorted({x for i in v for x in (i, re.sub("[^a-z0-9]+", "_", i.lower()).strip("_"), i.rsplit(":", 1)[-1])}, key=len, reverse=True) for k, v in ids.items() if v}
+    # (of two that are as long, the id as it is comes first: it is the one a row is walked to by)
+    ids = {k: sorted(dict.fromkeys(x for i in v for x in (i, re.sub("[^a-z0-9]+", "_", i.lower()).strip("_"), i.rsplit(":", 1)[-1])), key=len, reverse=True) for k, v in ids.items() if v}
     (a.dir / "ids.json").write_text(json.dumps(a.keep("ids", ids), indent=1)); a.say(f"ids of {', '.join(ids)}"); keep(a); return a
 
 def keep(a):

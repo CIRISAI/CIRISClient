@@ -707,7 +707,7 @@ instances:
   - id: pending
     primitive: StateBlock
     of: roster
-    was: {empty: txt_accord_pending_empty, error: txt_accord_pending_error, not_on_this_node: txt_accord_pending_not_on_node}
+    was: {empty: txt_accord_pending_empty, error: txt_accord_pending_error, not_on_this_node: txt_accord_pending_not_on_node, populated: "txt_invocation_binding_${inv.invocationId}"}
     states:
       idle:             "roster = idle"
       loading:          "roster = pending"

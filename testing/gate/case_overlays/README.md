@@ -69,12 +69,14 @@ opened_by: {press: [btn_contact_code_open], close: [btn_contact_code_close]}   #
   `body:`); `reasons:` the ids the server really sends there. The case then looks for the id's sentence on the screen, not only for a
   line. `keyed_on: none` is a server that says no in a sentence and sends no id: then the refusal must be drawn, and `words:` are
   looked for only where they are given.
+- `by_id:` beside `reasons:` where the server says one of the ids otherwise than the rest:
+  `{status: 403, keyed_on: reason_id, reasons: [a.b, c.d], by_id: {c.d: {status: 404}}}` (`status:`, `body:`, `words:`).
 - **The way to a control is found from the card**: what has to be opened, picked or typed first, up to four steps. Nothing is written
   for it here. A case that says `the card shows no way to it` lacks a row (`given:`), a state (`first:`), or the card lacks an act.
 - **A write whose card names kinds of answers** (`answers: [user, node]`) has a case per kind. Say when the node gives which: an
   `example:` per kind (`{user: "...", node: "..."}`), `done: {user: {real: <thing>}}`, or an answer said by the proxy per kind.
 - **Whose row**: where a control stands in a row and `given:` names the thing, the run presses the row of that very thing (the home
-  says its ids), not the first one on the page.
+  says its ids), not the first one on the page. A yes that the node really gives is asked for on that row and on no other.
 - `then_press:` only while the gap that says so stands in the card.
 - Nothing the card says is changed here. A card that is wrong is corrected in the card; a card and an app that disagree are a gap.
 

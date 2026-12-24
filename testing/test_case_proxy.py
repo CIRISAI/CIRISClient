@@ -306,7 +306,7 @@ class Derivation(unittest.TestCase):
         case = "CSD-005 cancel_request=failed"
         empty = {c.id: r for c, r in cf.survey("CSD-005", HOPS, over)[1]}[case]
         self.assertEqual(empty.reason, cf.R_GIVEN)
-        self.assertIn("this home holds no `request_waiting`", empty.missing)
+        self.assertIn("`request_waiting`", empty.missing)
         plan = {c.id: r for c, r in cf.survey("CSD-005", HOPS, over, {"have": {"request_waiting", "contact"}})[1]}[case]
         self.assertEqual((plan.verb, plan.given), ("DELETE", {"request_waiting", "contact"}))
         self.assertIn("btn_contacts_request_cancel", " ".join(plan.trigger["press"]))

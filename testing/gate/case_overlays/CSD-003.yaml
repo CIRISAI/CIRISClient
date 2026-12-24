@@ -18,6 +18,7 @@ merge:
       holders:
         answers:
           listed:      {real: device, carries: {kind: listed, any: true, m: false}}       # three, from the shipped root; edition 2 sends no m
+          nobody:      {status: 200, body: {holders: []}, carries: {kind: listed, any: false, m: false}}     # a node before its genesis: persist ask/accord_root.rs:443
           not_mounted: {status: 404, carries: {kind: not_mounted, any: false, m: false}}  # a 0.6 node before 0.7.5
           not_judged:  {status: 503, keyed_on: reason_id, reasons: [accord.holders_not_judged], carries: {kind: refused, any: false, m: false}}    # accord_invoke.rs:191
       halt:                                 # accord_halt_status.rs:260-287 (held row), 325-358 (disk latch), 384-405. Said to the app only: nothing is halted

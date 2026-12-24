@@ -1,0 +1,36 @@
+# No press opens the hub this card names as its page; what it holds for one group is on that group's page, opened from the group's
+# row on People (the card's section 1; CommunitiesScreens.kt:980-1030, :1314). The cases are run there. Line numbers of
+# communities.rs are ciris-server 0.7.8's.
+#
+# `via: local` below says "not on this page": no answer is said for it, and its cases stay owed.
+#   rooms               the list of all groups: People draws its own (CSD-005), this page the states of CSD-103
+#   found, found_node   "New group" is on People and on Chats
+#   dissolve            only a server of edition 1 serves it
+# role, cosign and assemble are edition 1's too; no group is named for them. `edition` and `support` are drawn nowhere by themselves.
+about: {circle: community}                    # the home's group is a community room
+given:
+  member: group
+  /v1/communities/{community_id}: group
+  /v1/communities/{community_id}/leave: group
+merge:
+  surface: {screen: CommunityRoster}
+  inputs:
+    local:
+      opened: {init: true}                    # the page opens with its group picked (CommunitiesScreens.kt:994)
+    reads:
+      rooms: {via: local}
+      detail:
+        answers:
+          # the founder holds the duty `moderate`, and `removal` is on the row (`voices_needed` null)
+          loaded:      {real: group, carries: {kind: loaded, mods: some, voices: sent}}
+          # the app has a sentence of its own for it (CommunitiesScreens.kt:696), not the reason id's
+          not_found:   {status: 404, body: {error: "no such room", reason_id: community.not_found}, carries: {kind: not_found, mods: not_sent, voices: unsent}}   # communities.rs:277
+          refused:     {status: 403, keyed_on: reason_id, reasons: [community.delegation_denied], carries: {kind: refused, mods: not_sent, voices: unsent}}   # communities.rs:56
+          not_mounted: {status: 404, body: {}, carries: {kind: not_mounted, mods: not_sent, voices: unsent}}   # a server without the route
+    writes:
+      found: {via: local}
+      found_node: {via: local}
+      dissolve: {via: local}
+      leave:
+        then_press: [btn_community_leave_confirm]                                               # gap `leave-confirmed`
+        refused: {status: 404, keyed_on: reason_id, reasons: [community.not_found]}             # communities.rs:853-858

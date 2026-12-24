@@ -480,10 +480,10 @@ def _view_for(card: Card, env: dict, touched: set[str], before: dict | None = No
     expect, one_of, forbid, indistinct = [], [], [], []
     for inst in m.instances:
         if inst["primitive"] == "StateBlock":
-            states = inst.get("_states", {})
-            if not any(csd5.guard_names(g) & touched for g in states.values()):
+            states, here = inst.get("_states", {}), ev(inst["_present"], env)
+            if not any(csd5.guard_names(g) & touched for g in (inst["_present"], *states.values())):
                 continue
-            vals = {st: ev(g, env) for st, g in states.items()}
+            vals = {st: here if here is not True and v is not False else v for st, v in ((st, ev(g, env)) for st, g in states.items())}
             yes = [st for st, v in vals.items() if v is True]
             maybe = [st for st, v in vals.items() if v is None]
             target = None
@@ -519,7 +519,7 @@ def _view_for(card: Card, env: dict, touched: set[str], before: dict | None = No
     for inst in m.instances:
         if inst["primitive"] == "StateBlock":
             for st, g in inst.get("_states", {}).items():
-                if ev(g, env) is not False:
+                if ev(g, env) is not False and ev(inst["_present"], env) is not False:
                     there.update({p: f"{inst['id']} in state `{st}`" for p in _state_check(card, inst, st).patterns})
         elif ev(inst["_present"], env) is not False and not _by_itself(card, inst):
             there.update({p: f"{inst['primitive']} {inst['id']}" for p in _patterns(m, inst)})
@@ -792,6 +792,9 @@ def _wire(answer: dict, case: Case):
         rid = (answer.get("reasons") or ["csd.case.refused"])[0]
         if ":" in case.outcome:
             rid = case.outcome.split(":", 1)[1]
+        own = (answer.get("by_id") or {}).get(rid) or {}       # where the server says this one id otherwise than the rest
+        answer = {**answer, **own}
+        status, body = int(answer.get("status") or 200), answer.get("body")
         *into, last = str(answer["keyed_on"]).split(".")
         said = {last: rid, **({} if isinstance(body, dict) else {k: REFUSAL_WORDS for k in ("detail", "error") if k not in (last, *into)})}
         for k in reversed(into):
@@ -942,6 +945,7 @@ def derive(card: Card, case: Case, hops: dict | None = None) -> Plan | Underivab
         if len(named) > 1:                                    # each is a run of its write's own; the first that can be run shows the value
             first = None
             for w, b, k in named:
+                k = k or (case.outcome.partition(":")[2] if b == "on_refused" else "")     # the reason the case is about
                 got = derive(card, Case(case.id, case.card, w, "write", word[b] + (f":{k}" if k else ""), case.source), hops)
                 if isinstance(got, Plan):
                     got.case = case
@@ -1046,6 +1050,7 @@ def derive(card: Card, case: Case, hops: dict | None = None) -> Plan | Underivab
                                and any(isinstance(e, dict) and (set((e.get("set") or {})) | {e.get("toggle")}) & need for e in a.get("effect") or [])
                                and ev(guard_inst["_present"], _alive(m, _pressed(m, a["id"], env))) is not False]
     plan.trigger["openers"] += [_patterns(m, a) for f in more.get("first") or [] for a in m.instances if a["id"] == f and a["primitive"] == "Action"]
+    plan.trigger["opener_per"] = {_patterns(m, a)[0]: a["per"] for a in m.instances if a["primitive"] == "Action" and a.get("per") and _patterns(m, a)}
     # more than one press away, or behind something typed or picked: the way there, step by step
     way = _way(card, guard_inst, env)
     if way is None and not plan.trigger["openers"] and ev(guard_inst["_present"], env) is False:
@@ -1274,7 +1279,8 @@ def freeze_case(card: Card, case: Case, r, hops: dict, debt: Underivable | None,
             probes.append({"id": f"pick-{inst['var']}", "act": {"do": "click", "tags": tags, "card_act": f"{inst['var']} = {option[0]}", "unless": first}})
     if "issue" in trig:
         if trig.get("openers"):
-            probes.append({"id": "reveal", "act": {"do": "ensure", "present": first, "by_clicking": trig["openers"]}})
+            whose = next((t for o in trig["openers"] for t in [_whose(card, o, trig["opener_per"].get(o[0]), of)] if t), {})
+            probes.append({"id": "reveal", "act": {"do": "ensure", "present": first, "by_clicking": trig["openers"], **whose}})
         for name, pats, option in p.picks:
             probes.append({"id": f"pick-{name}", "act": {"do": "click", "tags": pats, "card_act": f"{name} = {option}"}})
         for name, pats, text in p.fills:
@@ -1495,8 +1501,9 @@ class Live:
             out = {**self.tree(), **out}
         return out, False
 
-    def look_for(self, patterns: list[str], timeout: float, thing: str | None = None) -> str | None:
-        """A control a person would find by scrolling: waited for where the page stands, then looked for from its top down."""
+    def look_for(self, patterns: list[str], timeout: float, thing: str | None = None, no_other: bool = False) -> str | None:
+        """A control a person would find by scrolling: waited for where the page stands, then looked for from its top down.
+        `no_other`: the press reaches the node, so where the thing's own row is not on the page there is nothing to press."""
         ids = self.ids.get(thing or "", ())
         right = lambda t: t and (not ids or any(i in t for i in ids))  # noqa: E731
         t = self.wait_tag(patterns, timeout, thing)
@@ -1511,6 +1518,8 @@ class Live:
                 break
         if right(got := self.find(patterns, thing=thing)) or t is None:
             return got
+        if no_other:
+            return None
         self.scroll("up", PAGE_TOP)                           # no row of the thing is on the page: any row that offers it, as a person would
         return self.look_for(patterns, 0.0)
 
@@ -1585,6 +1594,7 @@ def drive_case(case: dict, live: Live) -> dict:
         return obs
 
     setup, armed = case["setup"], case["armed"]
+    real = case["order"] != "read" and armed["answer"].get("kind") == "pass"
     away = setup.get("leave_first")
     # a fresh composition of the screen: leave it and come back, with nothing armed
     err = (live.go(away["screen"], away["reach"]) if away else None) or live.go(setup["screen"], setup["reach"])
@@ -1610,7 +1620,7 @@ def drive_case(case: dict, live: Live) -> dict:
                     continue
                 did = "nothing to click"
                 for opener in act["by_clicking"]:
-                    t = live.look_for(opener, 0.0, act.get("thing"))
+                    t = live.look_for(opener, 0.0, act.get("thing"), real)
                     if t and not live.press(t):
                         did = f"clicked {t}"
                         if live.wait_tag(act["present"], 4.0):
@@ -1627,12 +1637,13 @@ def drive_case(case: dict, live: Live) -> dict:
                     return stop(f"probe `{probe['id']}`: `{t}` could not be typed into: {live.helper.last_error[-160:]}")
                 note(probe["id"], f"typed into {t}")
             elif act["do"] == "click":
-                t = live.look_for(act["tags"], 6.0, act.get("thing"))
+                t = live.look_for(act["tags"], 6.0, act.get("thing"), real)
                 if not t and act.get("unless") and live.find(act["unless"]):
                     note(probe["id"], "no such choice, and what it leads to is there")
                     continue
                 if not t:
-                    return stop(f"probe `{probe['id']}`: no tag matching {act['tags']} is on the page to press ({act.get('card_act')})")
+                    whose = f", in the row of the `{act['thing']}` this home holds" if real and act.get("thing") and live.ids.get(act["thing"]) else ""
+                    return stop(f"probe `{probe['id']}`: no tag matching {act['tags']} is on the page to press{whose} ({act.get('card_act')})")
                 if why := live.press(t):                      # recorded, not judged
                     return stop(f"probe `{probe['id']}`: `{t}` could not be pressed: {why[-160:]}")
                 if probe["id"] != "act":
