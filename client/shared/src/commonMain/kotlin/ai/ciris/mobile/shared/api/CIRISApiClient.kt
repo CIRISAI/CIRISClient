@@ -15276,7 +15276,7 @@ class CIRISApiClient internal constructor(
         notes: String? = null
     ): TicketData {
         val method = "createTicket"
-        logInfo(method, "Creating ticket: sop=$sop, email=$email")
+        logInfo(method, "Creating ticket: sop=$sop")
 
         return try {
             val request = ai.ciris.api.models.CreateTicketRequest(
@@ -18904,31 +18904,7 @@ data class SOPMetadataData(
     val priorityDefault: Int,
     val description: String,
     val stageCount: Int
-) {
-    /**
-     * Human-friendly display name for the SOP.
-     */
-    val displayName: String
-        get() = when (sop) {
-            "DSAR_ACCESS" -> "Data Access Request"
-            "DSAR_DELETE" -> "Data Deletion Request"
-            "DSAR_EXPORT" -> "Data Export Request"
-            "DSAR_RECTIFY" -> "Data Rectification Request"
-            else -> sop.replace("_", " ")
-        }
-
-    /**
-     * Short description of the GDPR article.
-     */
-    val gdprArticle: String?
-        get() = when (sop) {
-            "DSAR_ACCESS" -> "GDPR Article 15"
-            "DSAR_DELETE" -> "GDPR Article 17"
-            "DSAR_EXPORT" -> "GDPR Article 20"
-            "DSAR_RECTIFY" -> "GDPR Article 16"
-            else -> null
-        }
-}
+)
 
 // ===== Tools Data Models =====
 

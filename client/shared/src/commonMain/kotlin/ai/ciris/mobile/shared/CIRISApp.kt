@@ -5025,7 +5025,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Tickets] Ticket selected: ${ticket?.ticketId}")
                         ticketsViewModel.selectTicket(ticket)
                     },
-                    onNavigateBack = { currentScreen = Screen.Interact },
                     onShowCreateDialog = { sop ->
                         PlatformLogger.i("CIRISApp", "[Screen.Tickets] Show create dialog for SOP: $sop")
                         ticketsViewModel.showCreateTicketDialog(sop)
@@ -5035,7 +5034,7 @@ private fun CIRISAppSession(
                         ticketsViewModel.hideCreateTicketDialog()
                     },
                     onCreateTicket = { sop, email, userIdentifier, notes ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Tickets] Create ticket: sop=$sop, email=$email")
+                        PlatformLogger.i("CIRISApp", "[Screen.Tickets] Create ticket: sop=$sop")
                         ticketsViewModel.createTicket(sop, email, userIdentifier, notes)
                     }
                 )
