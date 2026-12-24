@@ -49,10 +49,10 @@ class AuditDrawnTest {
     private fun FirstRunKit.Scene.press(tag: String) { TestAutomation.triggerClick(tag); frames(4) }
 
     /** The page's tags and their texts; [act] presses, and what it did stands in [pressed]. */
-    private fun draw(state: AuditScreenState, act: FirstRunKit.Scene.() -> Unit = {}): Map<String, String?> {
+    private fun draw(state: AuditScreenState, width: Int = 500, act: FirstRunKit.Scene.() -> Unit = {}): Map<String, String?> {
         FirstRunKit.registered.clear()
         given = mutableStateOf(state)
-        return FirstRunKit.Scene(500, 1000, 1f) {
+        return FirstRunKit.Scene(width, 1000, 1f) {
             FirstRunKit.Themed {
                 AuditScreen(
                     auditState = given.value, onRefresh = { pressed += "refresh" }, onLoadMore = { pressed += "more" },
@@ -118,7 +118,7 @@ class AuditDrawnTest {
             assertFalse("audit_error" in drawn || "state_audit_list__refused" in drawn || "audit_not_on_this_node" in drawn, word)
             assertEquals(word != "loading", "btn_audit_load_more" in drawn, "Load More while the next page is $word")
             when (word) {
-                "error" -> assertTrue(drawn["state_audit_next_page__error"].orEmpty().startsWith(en.getString("audit_next_page_failed")))
+                "error" -> assertEquals(en.getString("audit_next_page_failed"), drawn["state_audit_next_page__error"], "a sentence, and not what was thrown")
                 "refused" -> assertEquals(en.getString(RefusedText.TOO_MANY_REQUESTS), drawn["state_audit_next_page__refused"])
             }
         }
@@ -172,5 +172,19 @@ class AuditDrawnTest {
         assertEquals("Erfolgreich" to "Fehlgeschlagen", drawn["chip_audit_entry_outcome.a"] to drawn["chip_audit_entry_outcome.b"])
         assertEquals("Beschreibung: Said hello\nParameter:\n  channel: api", drawn["txt_audit_details.a"])
         assertEquals("2026-09-04 20:02", drawn["txt_audit_when.a"], "11:02 on the wire's clock")
+    }
+
+    /** Side by side they were squeezed on a phone, one letter to a line. */
+    @Test
+    fun onAPhoneTheChipsOfAFilterWrap() {
+        runBlocking { en.preloadLanguages(listOf("de")) }
+        en.setTemporaryLanguage("de")
+        draw(listed, width = 360) {
+            press("btn_audit_toggle_filters")
+            for (chip in listOf("severity_warning", "severity_error", "outcome_success", "outcome_failure")) {
+                val box = FirstRunKit.registered.getValue("btn_filter_$chip")
+                assertTrue(box.h < 60, "$chip: $box")
+            }
+        }
     }
 }

@@ -237,7 +237,8 @@ private fun auditNextPageState(state: AuditScreenState): String = when {
 @Composable
 private fun NextPageFailure(failure: ReadFailure) {
     val why = (failure as? ReadFailure.Refused)?.textKey ?: (failure as? ReadFailure.Failed)?.because
-    val block = failure.listState(
+    // What the read threw stays in the log: the block has a sentence of its own.
+    val block = (if (failure is ReadFailure.Failed) failure.copy(detail = null) else failure).listState(
         notOnThisNode = localizedString("mobile.audit_not_on_this_node"),
         failedTitle = localizedString("audit_next_page_failed"),
         failedBody = null,
@@ -250,6 +251,7 @@ private fun NextPageFailure(failure: ReadFailure) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AuditFiltersSection(
     filter: AuditFilter,
@@ -269,15 +271,14 @@ private fun AuditFiltersSection(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Severity filter
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
                     text = localizedString("filter_severity"),
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.width(70.dp)
+                    modifier = Modifier.width(70.dp).align(Alignment.CenterVertically)
                 )
                 FilterChip(
                     selected = filter.severity == null,
@@ -306,15 +307,14 @@ private fun AuditFiltersSection(
             }
 
             // Outcome filter
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
                     text = localizedString("filter_outcome"),
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.width(70.dp)
+                    modifier = Modifier.width(70.dp).align(Alignment.CenterVertically)
                 )
                 FilterChip(
                     selected = filter.outcome == null,
