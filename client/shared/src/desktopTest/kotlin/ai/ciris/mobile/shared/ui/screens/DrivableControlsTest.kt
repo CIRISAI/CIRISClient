@@ -170,7 +170,6 @@ class DrivableControlsTest {
                 isResolving = out.value,
                 onResolveDeferral = { id, decision, why -> ran += "$id $decision: $why" },
                 onRefresh = {},
-                onNavigateBack = {},
             )
         }) {
             // Every way to press, in the open dialog with its reason written, while one decision is on its way or none is.

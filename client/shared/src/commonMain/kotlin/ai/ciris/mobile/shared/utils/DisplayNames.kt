@@ -99,27 +99,6 @@ object DisplayNames {
         "degraded" to "Degraded"
     )
 
-    // Strategy label mappings
-    private val strategyLabels = mapOf(
-        "fallback" to "Backup",
-        "primary" to "Primary",
-        "round_robin" to "Load Balanced",
-        "random" to "Random",
-        "weighted" to "Weighted"
-    )
-
-    // Category label mappings
-    private val categoryLabels = mapOf(
-        "unknown" to "Adapter Services",
-        "graph" to "Graph Services",
-        "infrastructure" to "Infrastructure",
-        "lifecycle" to "Lifecycle",
-        "governance" to "Governance",
-        "runtime" to "Runtime",
-        "tools" to "Tools",
-        "adapters" to "Adapters"
-    )
-
     /**
      * Convert a service class name to a human-friendly display name.
      * Examples:
@@ -154,23 +133,6 @@ object DisplayNames {
     fun humanizeStatus(status: String): String {
         return statusLabels[status.lowercase()]
             ?: status.replaceFirstChar { it.uppercase() }
-    }
-
-    /**
-     * Convert a strategy string to a human-friendly label.
-     */
-    fun humanizeStrategy(strategy: String): String {
-        return strategyLabels[strategy.lowercase()]
-            ?: strategy.replaceFirstChar { it.uppercase() }
-    }
-
-    /**
-     * Convert a category name to a human-friendly label.
-     * Specifically handles "UNKNOWN" -> "Adapter Services"
-     */
-    fun humanizeCategory(category: String): String {
-        return categoryLabels[category.lowercase()]
-            ?: category.replaceFirstChar { it.uppercase() }
     }
 
     /**

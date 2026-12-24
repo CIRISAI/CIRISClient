@@ -580,8 +580,7 @@ private fun DiscoveryStepContent(
         ai.ciris.mobile.shared.platform.PlatformLogger.i(
             "DiscoveryStepContent",
             "=== RENDER STATE === items=${discoveredItems.size}, " +
-            "executed=$discoveryExecuted, isLoading=$isLoading" +
-            if (discoveredItems.isNotEmpty()) ", first=${discoveredItems[0].label}, value=${discoveredItems[0].value}" else ""
+            "executed=$discoveryExecuted, isLoading=$isLoading"
         )
     }
 

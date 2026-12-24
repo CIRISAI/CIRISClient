@@ -5,7 +5,6 @@ import ai.ciris.mobile.shared.viewmodels.LlmReadState
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.LocalInferenceCapability
-import ai.ciris.mobile.shared.platform.getOAuthProviderName
 import ai.ciris.mobile.shared.platform.probeLocalInferenceCapability
 import ai.ciris.mobile.shared.platform.rememberInputSinks
 import ai.ciris.mobile.shared.platform.testable
@@ -901,8 +900,7 @@ private fun RegisteredProvidersContent(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
-                    val provider = getOAuthProviderName()
-                    val proxyLine = localizedString("mobile.settings_proxy_desc", "provider", provider)
+                    val proxyLine = localizedString("mobile.settings_proxy_desc")
                     Text(
                         text = proxyLine,
                         modifier = Modifier.testable("txt_llm_settings_proxy_line", proxyLine),
@@ -1614,9 +1612,8 @@ private fun CirisProxyContent() {
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
-                val provider = getOAuthProviderName()
                 Text(
-                    text = localizedString("mobile.settings_proxy_desc", "provider", provider),
+                    text = localizedString("mobile.settings_proxy_desc"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                 )

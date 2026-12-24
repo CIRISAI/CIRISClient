@@ -18,15 +18,13 @@ class CellVizStateTest {
     // =========================================================================
 
     @Test
-    fun `DEFAULT is neutral — all factors 1 0 and preFetch true`() {
+    fun `DEFAULT is neutral — all factors 1 0`() {
         val s = CellVizState.DEFAULT
         assertEquals(1f, s.c)
         assertEquals(1f, s.iInt)
         assertEquals(1f, s.r)
         assertEquals(1f, s.iInc)
         assertEquals(1f, s.s)
-        assertEquals(1f, s.compositeScore)
-        assertTrue(s.isPreFetch, "DEFAULT must flag pre-fetch so UI can distinguish 'never fetched' from 'all 1.0'")
     }
 
     @Test
@@ -47,21 +45,12 @@ class CellVizStateTest {
     fun `sanitized clamps all factors into unit interval`() {
         val s = CellVizState(
             c = 1.3f, iInt = -0.2f, r = 2f, iInc = -5f, s = 0.7f,
-            compositeScore = -1f, fragilityIndex = -3f,
         ).sanitized()
         assertEquals(1f, s.c)
         assertEquals(0f, s.iInt)
         assertEquals(1f, s.r)
         assertEquals(0f, s.iInc)
         assertEquals(0.7f, s.s)
-        assertEquals(0f, s.compositeScore)
-        assertEquals(0f, s.fragilityIndex)  // never negative, unbounded above
-    }
-
-    @Test
-    fun `sanitized allows fragilityIndex above 1 — unbounded upward`() {
-        val s = CellVizState(fragilityIndex = 5.5f).sanitized()
-        assertEquals(5.5f, s.fragilityIndex)
     }
 
     // =========================================================================
@@ -140,8 +129,6 @@ class CellVizStateTest {
         // Shape taken from the live /scoring/capacity/Ally payload.
         val ally = CellVizState(
             c = 1.0f, iInt = 0.9697f, r = 1.0f, iInc = 0.9253f, s = 1.0f,
-            compositeScore = 0.8972f, fragilityIndex = 1.1133f,
-            category = "high_capacity", isPreFetch = false,
         )
         val dials = derivedDials(ally)
         // High-capacity cell should look almost-but-not-quite NEUTRAL.
@@ -157,8 +144,6 @@ class CellVizStateTest {
         // Scout fixtures: R=0.4375 due to drift penalty. Other factors healthy.
         val scout = CellVizState(
             c = 1.0f, iInt = 0.9702f, r = 0.4375f, iInc = 0.8938f, s = 1.0f,
-            compositeScore = 0.3794f, fragilityIndex = 2.629f,
-            category = "moderate", isPreFetch = false,
         )
         val dials = derivedDials(scout)
         // Breath should be noticeably dampened — that's the whole point of

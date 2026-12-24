@@ -1,8 +1,9 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.api.AnsweredError
+import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.api.RouteNotOnThisHost
 import ai.ciris.mobile.shared.ui.primitives.ListState
-import ai.ciris.mobile.shared.ui.screens.graph.CellVizState
 import ai.ciris.mobile.shared.ui.screens.graph.GraphBody
 import ai.ciris.mobile.shared.ui.screens.graph.GraphDisplayState
 import ai.ciris.mobile.shared.ui.screens.graph.graphBody
@@ -12,7 +13,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -48,18 +48,26 @@ class HonestEmptyVsErrorTest {
 
     @Test
     fun graph_memory_a_failed_read_is_not_also_empty() {
-        assertEquals(GraphBody.FAILED, graphBody(GraphDisplayState(error = "Failed to load graph: 500")))
-        assertEquals(GraphBody.EMPTY, graphBody(GraphDisplayState()))
-        assertEquals(GraphBody.LOADING, graphBody(GraphDisplayState(isLoading = true)))
+        assertEquals(GraphBody.FAILED, graphBody(GraphDisplayState(asked = true, failure = ReadFailure.Failed("API error: HTTP 500"))))
+        assertEquals(GraphBody.IDLE, graphBody(GraphDisplayState()), "nobody has asked yet")
+        assertEquals(GraphBody.EMPTY, graphBody(GraphDisplayState(asked = true)))
+        assertEquals(GraphBody.LOADING, graphBody(GraphDisplayState(asked = true, isLoading = true)))
     }
 
     // ── Memory (CSD-027) and Logs (CSD-029) ──────────────────────────────────
 
+    /** What the device says of itself is no read that failed, and a 404 without a reason is one: every device serves the routes. */
     @Test
-    fun memory_a_refused_query_is_not_no_memories() {
-        assertFalse(memoryShowsEmpty(MemoryScreenState(asked = true, error = "Failed to load memory data: 403")))
-        assertFalse(memoryShowsEmpty(MemoryScreenState()), "nobody has asked yet")
-        assertTrue(memoryShowsEmpty(MemoryScreenState(asked = true)))
+    fun memory_a_failure_is_named_as_the_cards_name_it() {
+        fun word(e: Throwable) = memoryFailureWord(memoryFailure(e))
+        fun answered(status: Int, reason: String?) =
+            AnsweredError("API error: HTTP $status", NodeRefusal(reasonId = reason, detail = null, statusCode = status))
+        assertEquals("error", word(RuntimeException("API error: HTTP 404")))
+        assertEquals("error", word(answered(404, null)))
+        assertEquals("error", word(RuntimeException("Connection refused")))
+        assertEquals("refused", word(answered(403, null)))
+        assertEquals("unknown", memoryFailureWord(ReadFailure.Failed("x", because = "memory.graph_unreadable")))
+        assertEquals("error", memoryFailureWord(ReadFailure.Failed("x", because = "some.other_reason")))
     }
 
     @Test
@@ -76,20 +84,5 @@ class HonestEmptyVsErrorTest {
         assertIs<ReadFailure.NotOnThisNode>(state.loadFailure)
         assertNull(state.error, "the save-error slot is the form's, not the read's")
         assertFalse(state.isLoading)
-    }
-
-    // ── Health & Reputation (CSD-044) ────────────────────────────────────────
-
-    @Test
-    fun health_factors_nobody_read_are_not_one_point_zero_zero() {
-        // Pre-fetch: CellVizState.DEFAULT holds 1.0 in every factor.
-        assertNull(factorReading(CellVizState(), 1f), "the hero says — pre-fetch; the rows said 1.00")
-        // Fetched, but local-only: the factors are still the defaults.
-        val localOnly = CellVizState(isPreFetch = false, federationDataPresent = false)
-        assertNull(factorReading(localOnly, localOnly.c))
-        // Read from the federation: drawn.
-        val read = CellVizState(isPreFetch = false, federationDataPresent = true, c = 0.5f)
-        assertEquals("0.50", factorReading(read, read.c))
-        assertNotEquals(null, factorReading(read, read.s))
     }
 }

@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * NO SECRET IN A LOG LINE. The app's logs can be downloaded and sent (CSD-034), so a log call that writes a setting's
+ * NO SECRET IN A LOG LINE, AND NOBODY'S WORDS. The app's logs can be downloaded and sent (CSD-034), so a log call that writes a setting's
  * value, a token or any part of one, or an Authorization header gives it to whoever reads the file. The Config screen
  * logged `Update config: $key=$value` for every edit; a session token's first eight and last four characters were
  * logged at sign-in; one read logged its whole Authorization header.
@@ -38,6 +38,20 @@ class LogSecretsScanTest {
                 """(?!\s*(?:!=|==|\(|::)|\??\.(?:length|size|isNullOrBlank|isNullOrEmpty|isNotEmpty|isEmpty|isBlank|isNotBlank)\b)""",
         )
 
+        /**
+         * What a person typed, wrote, reads or is called, and an answer written whole. The start of every message to
+         * the AI assistant and of its reply stood in this file, every search, the picked place and the address of the
+         * signed-in account; a refused form (422) comes back whole, with the password typed into it. A log line says
+         * how long it was; `answerForLog` says what a refusal named.
+         */
+        val PERSONAL = Regex(
+            """\$\{?\s*(?!phase\b)(?:\w+\??\.)*(query|search|e?mail|username|displayName|locationDisplay|agentResponse|raw|rawBody|body|errorBody|responseBody|responseText|goalDescription|triggerPrompt)\b""" +
+                """(?!\s*(?:!=|==|\())(?!\??\.(?!take\b))""",
+        )
+
+        /** The beginning of a text. Ids are cut to 24 characters at most; an exception's message, a stack trace and the console's own lines are the app's. */
+        val BEGINNING = Regex("""(?<!\bline)(?<!\bmessage\?)(?<!\(\))\.take(?:Last)?\(\s*(?:[3-9]\d|\d{3,})\s*\)""")
+
         fun violations(text: String): List<String> {
             val out = mutableListOf<String>()
             for (m in CALL.findAll(text)) {
@@ -52,6 +66,8 @@ class LogSecretsScanTest {
                     KEY_VALUE.containsMatchIn(args) -> "a setting's value"
                     AUTH_HEADER.containsMatchIn(args) -> "the Authorization header"
                     SECRET.containsMatchIn(args) -> "a secret (${SECRET.find(args)!!.groupValues[1]})"
+                    PERSONAL.containsMatchIn(args) -> "what somebody typed, wrote or is called, or a whole answer (${PERSONAL.find(args)!!.groupValues[1]})"
+                    BEGINNING.containsMatchIn(args) -> "the beginning of a text"
                     else -> null
                 }
                 if (why != null) {
@@ -76,6 +92,13 @@ class LogSecretsScanTest {
             """println("Authorization: ${'$'}header")""",
             """KMPFileLogger.log("INFO", TAG, "token=${'$'}accessToken")""",
             """logRequest(id, "opened with ${'$'}accessToken")""",
+            """logInfo(method, "Sending message: '${'$'}{message.take(50)}...'")""",
+            """PlatformLogger.i("CIRISApp", "[Screen.Users] Search: ${'$'}query")""",
+            """logInfo(method, "Filter changed: search=${'$'}{newFilter.search}, authType=x")""",
+            """PlatformLogger.i(TAG, "Google Sign-In successful: ${'$'}{account.email}")""",
+            """logError(method, "Client error (HTTP 422): ${'$'}responseBody")""",
+            """logError(method, "body=${'$'}{raw.take(200)}")""",
+            """logDebug(method, "Response body: ${'$'}body")""",
         )
         for (line in caught) assertEquals(1, violations(line).size, "not caught: $line")
         val allowed = listOf(
@@ -85,6 +108,11 @@ class LogSecretsScanTest {
             """PlatformLogger.i("CIRISApp", "[Screen.Config] Update config: ${'$'}key (value not logged)")""",
             """logInfo(method, "Environmental: tokens=${'$'}tokensLastHour/hr")""",
             """logInfo(method, "LLM Config: apiKeySet=${'$'}{data.llmApiKeySet}")""",
+            """logInfo(method, "Search (${'$'}{query.length} characters)")""",
+            """logError(method, "Client error: ${'$'}{answerForLog(responseBody)}")""",
+            """logInfo(method, "Impact: helped=${'$'}{body.usersHelped}, mail=${'$'}{email != null}")""",
+            """logInfo(method, "added ${'$'}{keyId.take(16)}")""",
+            """logWarn(method, "no answer: ${'$'}{e.message?.take(80)}")""",
         )
         for (line in allowed) assertEquals(emptyList(), violations(line), "a false alarm: $line")
     }
@@ -100,6 +128,6 @@ class LogSecretsScanTest {
         val calls = files.sumOf { f -> CALL.findAll(f.readText()).count() }
         assertTrue(calls > 1000, "the scan found only $calls log calls: its pattern has gone blind")
         val wrong = files.flatMap { f -> violations(f.readText()).map { "${f.path}:$it" } }
-        if (wrong.isNotEmpty()) fail("log lines that write a secret (log its presence or its length instead):\n" + wrong.joinToString("\n"))
+        if (wrong.isNotEmpty()) fail("log lines that write a secret, a person's words or a whole answer (log its presence, its length or answerForLog instead):\n" + wrong.joinToString("\n"))
     }
 }
