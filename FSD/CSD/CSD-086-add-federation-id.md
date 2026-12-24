@@ -123,8 +123,8 @@ fields:
   - ceg: x_private:fedid_confirm
     use: display-only
     type: "list[string]"
-    example: ["eric-moore-v1", "You get a federation ID under this name…", "This device, on your owner session…"]
-    renders: "the three-fact confirm before the upgrade — who (the label, mono), what changes (the ID, this device recorded as the person's, the sign-in as it was, and who can see it: nobody else, or everyone in the federation), who signs (the node on your owner session; the app holds no keys). Announcing adds a note: it can't be taken back on its own. sheet_fedid, fedid_fact_1..3, fedid_note, btn_fedid_confirm, btn_fedid_cancel"
+    example: ["eric-moore-v1", "You get a federation ID under this name…", "This device, while you're signed in as its owner…"]
+    renders: "the three-fact confirm before the upgrade — who (the label, mono), what changes (the ID, this device recorded as the person's, the sign-in as it was, and who can see it: nobody else, or everyone in the federation), who signs (this device, while its owner is signed in; the app holds no keys). Announcing adds a note: it can't be taken back on its own. sheet_fedid, fedid_fact_1..3, fedid_note, btn_fedid_confirm, btn_fedid_cancel"
     tag: sheet_fedid
   - ceg: x_private:upgrade_error
     use: display-only
