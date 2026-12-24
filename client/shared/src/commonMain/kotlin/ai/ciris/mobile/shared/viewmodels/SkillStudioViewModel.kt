@@ -438,7 +438,7 @@ class SkillStudioViewModel(
             val came = try {
                 val response = apiClient.importSkill(checked.markdown, autoLoad = true)
                 if (!response.success) throw RuntimeActionDeclined(response.message)
-                log("INFO", "importAsAdapter", "Import succeeded: ${response.moduleName}, loaded=${response.autoLoaded}")
+                log("INFO", "importAsAdapter", "Import succeeded, loaded=${response.autoLoaded}")
                 SkillStudioScreenState.ImportSuccess(
                     moduleName = response.moduleName,
                     toolsCreated = response.toolsCreated,

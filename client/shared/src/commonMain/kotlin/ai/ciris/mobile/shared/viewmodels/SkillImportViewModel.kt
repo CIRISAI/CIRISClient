@@ -189,7 +189,7 @@ class SkillImportViewModel(
         scanJob = viewModelScope.launch {
             _scan.value = try {
                 val preview = apiClient.previewSkillImport(text, address.ifBlank { null })
-                PlatformLogger.i("SkillImportVM", "Preview: ${preview.name} v${preview.version}")
+                PlatformLogger.i("SkillImportVM", "Preview: v${preview.version}")
                 SkillScan.Answered(preview, text, address)
             } catch (e: Exception) {
                 val failure = scanFailure(e)
