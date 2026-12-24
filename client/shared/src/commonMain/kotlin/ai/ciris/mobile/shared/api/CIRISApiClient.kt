@@ -10423,6 +10423,7 @@ class CIRISApiClient internal constructor(
         return try {
             // Use auth/attestation endpoint for cached attestation (fast, no network calls)
             // Falls back to setup/verify-status only during first-run setup with Play Integrity
+            var deviceAnswer = false
             val response = if (playIntegrityToken != null && playIntegrityNonce != null) {
                 // Full attestation with Play Integrity - use setup endpoint (first-run only)
                 client.get("$baseUrl/v1/setup/verify-status?mode=full&play_integrity_token=$playIntegrityToken&play_integrity_nonce=$playIntegrityNonce")
@@ -10439,17 +10440,19 @@ class CIRISApiClient internal constructor(
                 // new path is not asked again until the mode or the address changes. `refresh` rides on both.
                 val q = if (refresh) "?refresh=true" else ""
                 val system = "$baseUrl/v1/system/verify-status$q"
-                if (isNodeMode() || agentVerifyStatusAbsent) client.get(system)
+                // This device speaking for itself: its answer carries no level of the AI assistant's (CSD-052).
+                suspend fun askDevice() = client.get(system).also { deviceAnswer = true }
+                if (isNodeMode() || agentVerifyStatusAbsent) askDevice()
                 else {
                     val fromAssistant = client.get("$baseUrl$AGENT_VERIFY_STATUS_PATH$q")
                     when {
                         fromAssistant.status == HttpStatusCode.NotFound -> {
                             agentVerifyStatusAbsent = true
                             logInfo(method, "$AGENT_VERIFY_STATUS_PATH: 404 (an assistant before 3.1); reading the node's $SYSTEM_VERIFY_STATUS_PATH")
-                            client.get(system)
+                            askDevice()
                         }
                         // Not probed yet: whether an assistant is here is not known, so a refusal is not taken as its answer.
-                        clientMode == null && fromAssistant.status != HttpStatusCode.OK -> client.get(system)
+                        clientMode == null && fromAssistant.status != HttpStatusCode.OK -> askDevice()
                         else -> fromAssistant
                     }
                 }
@@ -10488,6 +10491,7 @@ class CIRISApiClient internal constructor(
                 verifyVersion = (data["verify_version"] as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotBlank() }?.content,
                 manifest = ai.ciris.mobile.shared.viewmodels.SoftwareManifest.parse(data["manifest"]),
                 agentManifest = ai.ciris.mobile.shared.viewmodels.SoftwareManifest.parse(data["agent_manifest"]),
+                deviceAnswer = deviceAnswer,
                 agentVersion = (data["agent_version"] as? JsonPrimitive)?.content,
                 hardwareType = (data["hardware_type"] as? JsonPrimitive)?.content,
                 keyStatus = (data["key_status"] as? JsonPrimitive)?.content ?: "none",
