@@ -1,4 +1,4 @@
-"""leg ver base tp [filled] [record] [CSD-NNN ...]: every case the cards themselves say enough about, on a real node and the real app.
+"""leg ver base tp [filled] [record] [CSD-NNN[:case] ...]: every case the cards themselves say enough about, on a real node and the real app.
 `ver` that starts with "agent" is an installed AI assistant instead: the same app on a device that has one, in a closed room (base is then not used).
 
 `filled`: on a home with people, chats, notes and files in it (filled_home.py; made once per leg), and only the cases that need one of those.
@@ -7,7 +7,8 @@ A case is run in the first of three rounds that can run it: a new home, a filled
 against what is known (testing/gate/case_results.json, and `cases:` in the cards' gaps): exit 1 when something is new. `record` writes it down.
 One route at a time is answered by the case proxy the way the case says (no answer, a refusal, an answer held back);
 everything else is the node's own. The expectation comes from the card and nowhere else (testing/gate/case_flows.py).
-Default: every CSD/5 card. The homes stay, so a second run of the same leg skips the setup.
+The pages before sign-in come last: each of their cases signs in for real and out again through the app.
+Default: every CSD/5 card; `CSD-081:result=failed` is that one case. The homes stay, so a second run of the same leg skips the setup.
 Evidence: cases.jsonl (frozen before the run), obs.jsonl (what was drawn), verdicts.jsonl, and the table printed last."""
 from rig import *
 from collections import Counter
@@ -19,7 +20,8 @@ import filled_home as fh
 SKIP = {"CSD-056 renew_result=unknown", "CSD-056 renew=done"}
 leg, ver, base, tp = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
 os.chdir(W)                                                     # the generator reads the cards from the repository's root
-words = {"filled", "record"} & set(sys.argv[5:]); filled = "filled" in words; ids = [x for x in sys.argv[5:] if x not in words] or list(json.loads((W / "packaging/csd5/cases.json").read_text())["counts"])
+words = {"filled", "record"} & set(sys.argv[5:]); filled = "filled" in words; named = [x for x in sys.argv[5:] if x not in words]; only = {x.replace(":", " ", 1) for x in named if ":" in x}
+ids = list(dict.fromkeys(x.split(":")[0] for x in named)) or list(json.loads((W / "packaging/csd5/cases.json").read_text())["counts"])
 mode = "agent" if ver.startswith("agent") else "node"; kind = "filled" if filled else mode
 if mode == "agent":
     closed_room(); a = WithAssistant(leg, "a", tp, ver); settle(a)
@@ -37,15 +39,17 @@ else:
     a.login(); close_all(a); a.node_up()
 listen, control = base + 60, base + 61
 never, beside = [], {}; px = cf.hold_passes(CaseProxy(a.url, listen, control), never, beside).start()
+def again(): a.app_down(); a.app_up(node_url=f"http://127.0.0.1:{listen}")
+run_words = {"user": lambda: a.user, "password": lambda: PASSWORD, "session": a.login, "here": lambda: f"http://localhost:{listen}"}   # `here`: the same address, spelled the other way
 try:
     reopen(a, node_url=f"http://127.0.0.1:{listen}"); a.login()
     frozen, own = cf.round_cases(kind, ids, lambda build: nav_map.hops_for(has_agent=build == "agent"))
     never += {tuple(n) for c in frozen for n in c["never"] or []}; beside.update({c["case_id"]: c["armed"]["beside"] for c in frozen if c["derivable"] and c["armed"].get("beside")})
-    cases, digest = [c for c in frozen if c["case_id"] in own - SKIP], cf.write_frozen(frozen, a.ev / "cases.jsonl")
+    cases, digest = [c for c in frozen if c["case_id"] in own - SKIP and (c["case_id"] in only or c["unit_id"] not in {x.split()[0] for x in only})], cf.write_frozen(frozen, a.ev / "cases.jsonl")
     kept = {c["case_id"] for c in cases}; kept |= {c["same_run_as"] for c in cases if c["same_run_as"]}
     a.say(f"{len(frozen)} cases on {len(ids)} cards, {len(cases)} derivable, {sum(not c['same_run_as'] for c in cases)} runs")
     t0 = time.monotonic()
-    cf.drive([c for c in frozen if c["case_id"] in kept], digest, cf.Live(a.d, Control(f"http://127.0.0.1:{control}"), ids=fh.ids_of(a)), a.ev / "obs.jsonl",
+    cf.drive([c for c in frozen if c["case_id"] in kept], digest, cf.Live(a.d, Control(f"http://127.0.0.1:{control}"), ids=fh.ids_of(a), sign_in=lambda: sign_in_again(a), restart=again, words=run_words), a.ev / "obs.jsonl",
              {"platform": "desktop", "artifact": Path(JAR).name, "node_version": (http("GET", a.url + "/health")[1] or {}).get("version", ""), "stale_cards": []}, log=lambda s: print(s, flush=True))
     a.say(f"driven in {time.monotonic() - t0:.0f} s")
     _, seen = cf.read_observations(a.ev / "obs.jsonl", digest)

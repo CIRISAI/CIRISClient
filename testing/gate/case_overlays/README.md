@@ -42,6 +42,9 @@ merge:
           held:      {route: "GET /v1/contacts/connect-requests", status: 200, body: {...}, carries: {held: true}}   # said for one of `also:`
         failed: all                             # only where the page falls back to the `also:` requests: then none of them is answered
         needs: request_in                       # only where the page asks it on a home that holds such a thing and on no other
+        own: {offered: true}                    # what the node of a run says by itself, where nothing in the home decides it
+      here_only:
+        here: "the app reads its own record as the page opens"   # a `via: local` read: only its answer is run, nothing is answered for
     writes:
       remove:
         refused: {status: 409, keyed_on: reason_id, reasons: [contacts.not_yours]}
@@ -49,13 +52,18 @@ merge:
         sent_by: opener                         # the other way round: the card asks first and the app sends at once; name the gap
         needs: request_sent                     # its control is drawn only where the home holds such a thing; its row is the one pressed
         first: [device_open]                    # acts pressed for real before anything is armed, when the control is not there yet
-        never: "it opens a sign-in page"        # no run lets it through to the node, whatever is armed
+        never: "it erases this device"          # no run lets it through to the node, whatever is armed; a `via: local` one is not run
+        comes_by: "GET /v1/auth/oauth/handoff"  # its answer comes over another request, which the card names (a sign-in in the browser)
+        takes: 210                              # how many seconds the app goes on asking before it says that no answer came
+        here: "to the address the app is set to"   # a `via: local` write the run may really press: only its `done` is run
         done: {status: 200, body: {...}}        # what the server says for `done`, said by the proxy, where a run can't have the node's own yes
         route: "POST /v1/system/runtime/pause"  # where several members share one `via:` with a name in it
     local:
       add_key: {example: "..."}                 # a value the real node takes
       group_key: {filled_by: group}             # on a home that holds one, the way in has filled the field already
 opened_by: {press: [btn_contact_code_open], close: [btn_contact_code_close]}   # the presses that open this part of the page
+words: {status: {idle: DISCONNECTED, error: ERROR}}     # a StateBlock whose one old tag says its state as a text: the text per state
+never: {"GET /v1/auth/oauth/google/login": "it leads to a provider's own page"}   # a route no run lets through, whatever is armed
 ```
 
 - **The node's own answer first** (`real:`, `absent:`). A written body (`status:`, `body:`) is for what a healthy home can't be
@@ -78,10 +86,17 @@ opened_by: {press: [btn_contact_code_open], close: [btn_contact_code_close]}   #
 - **Whose row**: where a control stands in a row and `given:` names the thing, the run presses the row of that very thing (the home
   says its ids), not the first one on the page. A yes that the node really gives is asked for on that row and on no other.
 - `then_press:` only while the gap that says so stands in the card.
+- **The run's own words** in an `example:` or a `body:`: `<user>` and `<password>` of the home's owner, `<session>` (a real one),
+  `<here>` (the address the app is set to). They are put in as the case runs and stand in no file.
+- **A page a person sees signed out** (`signed_out: true` in `reach.yaml`): its cases come after all others, and each begins with a
+  real sign-in and a sign-out through the app, so nothing an earlier case left is on the page. No other case leaves its page that way.
+- `quiet: true` on a read runs an outcome that the card says only by what is *not* drawn, and judges it with the rest of the page: what
+  stood there before stands there still, and an empty page is not a right one. Without it such a case stays the card's debt.
 - Nothing the card says is changed here. A card that is wrong is corrected in the card; a card and an app that disagree are a gap.
 
 Two files here belong to no card. `given.yaml` lists what a filled home holds; `testing/realnode/filled_home.py` makes each of them
-on real nodes. `reach.yaml` lists the pages that open from another page, one press deeper than the shell's own walk.
+on real nodes. `reach.yaml` lists the pages that open from another page, one press deeper than the shell's own walk, and the pages
+before sign-in.
 
 ## `destinations/`: where a run can be dialled TO
 
