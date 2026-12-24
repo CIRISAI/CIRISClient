@@ -4700,7 +4700,6 @@ private fun CIRISAppSession(
             Screen.System -> {
                 val systemData by systemViewModel.systemData.collectAsState()
                 val isSystemLoading by systemViewModel.isLoading.collectAsState()
-                val systemError by systemViewModel.error.collectAsState()
                 // The operator surface (GET /v1/node/state) — CIRISServer#369/#370.
                 val nodeStateReadout by systemViewModel.nodeState.collectAsState()
 
@@ -4724,12 +4723,6 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(systemError) {
-                    systemError?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.System] System error: $error")
-                    }
-                }
-
                 PlatformLogger.d("CIRISApp", "[Screen.System] Rendering system screen: " +
                         "health=${systemData.health}, agent=${systemData.agentAttached}, isLoading=$isSystemLoading")
 
@@ -4742,6 +4735,7 @@ private fun CIRISAppSession(
                             )
                         }
                     } else null,
+                    noAssistant = clientMode?.isNode == true,
                     systemData = systemData,
                     isLoading = isSystemLoading,
                     // CSD-024/025: one runtime control, and it is Runtime's.

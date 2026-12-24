@@ -173,7 +173,7 @@ class RuntimeGroupReviewTest {
             val vm = SystemViewModel(client).also { made += it }
             vm.setAgentAttached(true)
             vm.loadSystemData()
-            awaitThat("agent half read") { vm.systemData.value.agentAttached && vm.systemData.value.health != null }
+            awaitThat("agent half read") { !vm.systemData.value.channelsLoading }
             assertNotNull(vm.systemData.value.channelsFailure, "a 500 drew as an empty channel list")
             assertNotNull(vm.systemData.value.agentReadFailure, "telemetry 404 must be said, not drawn as zeros")
             assertEquals("WORK", vm.systemData.value.cognitiveState)
