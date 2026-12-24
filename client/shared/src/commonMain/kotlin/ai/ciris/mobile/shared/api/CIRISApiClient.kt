@@ -1781,6 +1781,32 @@ class CIRISApiClient internal constructor(
     }
 
     /**
+     * This device's own key id, as ``GET /v1/federation/identity`` names it; null when the answer says that the device has
+     * none it can read. Nothing else of the answer is asked for, so one without the peer counts, which only the device's
+     * operator is sent, names the key like any other (CSD-046, CSD-051).
+     */
+    suspend fun getFederationSignerKeyId(): String? {
+        val method = "getFederationSignerKeyId"
+        logDebug(method, "GET $LOCAL_NODE_URL/v1/federation/identity")
+        val client = federationHttpClient()
+        return try {
+            val response = client.get("$LOCAL_NODE_URL/v1/federation/identity") {
+                authHeader()?.let { header("Authorization", it) }
+            }
+            if (!response.status.isSuccess()) {
+                throw answered(response, "Federation identity fetch failed: ${response.status}")
+            }
+            val named = decodeFederationEnvelope(response.bodyAsText(), JsonObject.serializer()).getValue("signer_key_id")
+            named.jsonPrimitive.contentOrNull?.takeIf { it.isNotBlank() }
+        } catch (e: Exception) {
+            logException(method, e, "url=$LOCAL_NODE_URL")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
      * List local peers (canonical + organic). Optional filters:
      *  - [canonicalOnly]: restrict to canonical (rock-solid) peers.
      *  - [trust]: restrict to one [PeerTrustState] vocabulary value.

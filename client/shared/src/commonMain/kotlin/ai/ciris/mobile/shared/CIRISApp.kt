@@ -639,8 +639,8 @@ private fun CIRISAppSession(
             is Screen.NetworkQueue,
             is Screen.NetworkDiagnostics,
             is Screen.NetworkContent -> Screen.LayerGlobalCommons
-            // Peer detail (parameterised) goes back to the peer list, not the hub
-            is Screen.NetworkPeerDetail -> Screen.NetworkPeers
+            // Peer detail (parameterised) goes back to where the peer was opened, the list or the graph, not the hub
+            is Screen.NetworkPeerDetail -> (currentScreen as Screen.NetworkPeerDetail).from
 
             // Contacts goes back to the picker source (Delegations) or home
             is Screen.Contacts -> {
@@ -5241,7 +5241,7 @@ private fun CIRISAppSession(
             // same peer list in the same three tiers (canonical / trusted / the rest).
             Screen.NetworkTrustGraph -> ai.ciris.mobile.shared.ui.screens.federation.NetworkTrustGraphScreen(
                 apiClient = apiClient,
-                onPeerClick = { keyId -> currentScreen = Screen.NetworkPeerDetail(keyId) },
+                onPeerClick = { keyId -> currentScreen = Screen.NetworkPeerDetail(keyId, from = Screen.NetworkTrustGraph) },
                 onIssueClick = { url -> uriHandler.openUri(url) },
             )
             Screen.NetworkPeers -> ai.ciris.mobile.shared.ui.screens.federation.NetworkPeersScreen(
@@ -6533,7 +6533,7 @@ private fun CIRISAppSession(
                     Screen.NetworkIdentity, Screen.NetworkTrustGraph, Screen.NetworkPeers,
                     Screen.NetworkInterfaces, Screen.NetworkPaths, Screen.NetworkAnnounces, Screen.NetworkQueue,
                     Screen.NetworkDiagnostics, Screen.NetworkContent -> Screen.LayerGlobalCommons
-                    is Screen.NetworkPeerDetail -> Screen.NetworkPeers
+                    is Screen.NetworkPeerDetail -> (currentScreen as Screen.NetworkPeerDetail).from
                     is Screen.UserChat -> (currentScreen as Screen.UserChat).from ?: Screen.Contacts
                     is Screen.Call -> (currentScreen as Screen.Call).room
                     is Screen.RemoteNode -> Screen.MyDevices
@@ -7618,8 +7618,9 @@ internal sealed class Screen {
      * Parameterised peer-detail route (2.9.4 T-E-UI Batch A). The only
      * federation sub-screen that takes runtime state; rendered via the
      * existing `is Screen.NetworkPeerDetail` arm in the `when` dispatch.
+     * [from] is the page the peer was opened on, the list or the trust graph: back returns to it.
      */
-    data class NetworkPeerDetail(val keyId: String) : Screen()
+    data class NetworkPeerDetail(val keyId: String, val from: Screen = NetworkPeers) : Screen()
 
     // 2.9.4 — 5 CEG 0.6 cohort-scope layer hubs (Identities · Trust · Policies).
     // Phase A: each renders LayerHubScreen with the appropriate CohortScope.
