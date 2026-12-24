@@ -103,6 +103,7 @@ fun ReadFailure.listState(notOnThisNode: String, failedTitle: String, failedBody
  * come, and one that comes all the same is then drawn under `<tagPrefix>_error`.
  * [namedTag] is for a card that keeps a failure whose cause the device named
  * ([ReadFailure.Failed.because]) apart from one without a cause (`…__unknown`).
+ * [failedBody] is for a page that can't be refreshed: what a person can do there after a failed read.
  */
 @Composable
 fun ReadFailureBlock(
@@ -113,6 +114,7 @@ fun ReadFailureBlock(
     notOnThisNode: String = localizedString("mobile.state_not_on_this_node"),
     inline: Boolean = false,
     namedTag: String? = null,
+    failedBody: String = localizedString("mobile.state_read_failed_body"),
 ) {
     val tag = when (failure) {
         is ReadFailure.NotOnThisNode -> "${tagPrefix}_not_on_this_node"
@@ -124,7 +126,7 @@ fun ReadFailureBlock(
         state = failure.listState(
             notOnThisNode = notOnThisNode,
             failedTitle = localizedString("mobile.state_read_failed"),
-            failedBody = localizedString("mobile.state_read_failed_body"),
+            failedBody = failedBody,
             said = reason?.let { localizedString(it) }.orEmpty(),
         ),
         tag = tag,
