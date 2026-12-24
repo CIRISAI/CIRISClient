@@ -13,6 +13,7 @@ import ai.ciris.mobile.shared.models.federation.ClaimedSessionGrant
 import ai.ciris.mobile.shared.models.federation.KeysetInspection
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
+import ai.ciris.mobile.shared.ui.primitives.PageThread
 import ai.ciris.mobile.shared.viewmodels.AgeAnswer
 import ai.ciris.mobile.shared.viewmodels.ApplyItem
 import ai.ciris.mobile.shared.viewmodels.FakeCIRISApiClientForBilling
@@ -92,17 +93,22 @@ internal class ReadableScene(width: Int, height: Int, content: @Composable () ->
             override fun onLayoutChange(semanticsOwner: SemanticsOwner, semanticsNodeId: Int) = Unit
         }
     }
-    private val scene = CanvasLayersComposeScene(
-        density = Density(1f),
-        size = IntSize(width, height),
-        composeSceneContext = object : ComposeSceneContext { override val platformContext: PlatformContext get() = platform },
-    ).also { it.setContent(content) }
+    private val scene = PageThread.run {
+        CanvasLayersComposeScene(
+            density = Density(1f),
+            size = IntSize(width, height),
+            coroutineContext = PageThread,
+            composeSceneContext = object : ComposeSceneContext { override val platformContext: PlatformContext get() = platform },
+        ).also { it.setContent(content) }
+    }
     private var at = 0L
 
     /** Draw on, about 16 ms of the page's own clock a frame. */
     fun frames(n: Int) = repeat(n) {
-        surface.canvas.clear(0)
-        scene.render(surface.canvas.asComposeCanvas(), at)
+        PageThread.run {
+            surface.canvas.clear(0)
+            scene.render(surface.canvas.asComposeCanvas(), at)
+        }
         at += 16_000_000L
     }
 
@@ -126,7 +132,7 @@ internal class ReadableScene(width: Int, height: Int, content: @Composable () ->
     }
 
     override fun close() {
-        scene.close()
+        PageThread.run { scene.close() }
         surface.close()
     }
 }

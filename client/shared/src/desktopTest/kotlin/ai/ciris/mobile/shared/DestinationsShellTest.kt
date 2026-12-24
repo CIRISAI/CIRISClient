@@ -3,8 +3,7 @@ package ai.ciris.mobile.shared
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.testing.UxVariants
 import ai.ciris.mobile.shared.ui.nav.NavSurface
-import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.use
+import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test

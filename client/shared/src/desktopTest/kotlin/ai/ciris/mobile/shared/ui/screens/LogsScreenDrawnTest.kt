@@ -2,10 +2,9 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.api.LogOrigin
 import ai.ciris.mobile.shared.platform.TestAutomation
+import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import ai.ciris.mobile.shared.viewmodels.LocalCause
 import ai.ciris.mobile.shared.viewmodels.LogsDownloadState
-import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.use
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
