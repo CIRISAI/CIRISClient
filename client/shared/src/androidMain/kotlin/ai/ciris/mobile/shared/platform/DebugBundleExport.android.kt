@@ -52,7 +52,7 @@ private fun exportFailed(step: String, e: Throwable? = null): String? {
     ai.ciris.mobile.shared.platform.PlatformLogger.w(
         "DebugBundleExport",
         "[writeToDownloads] $step failed on API ${Build.VERSION.SDK_INT} (${Build.MANUFACTURER} ${Build.MODEL})" +
-            (e?.let { ": ${errorForLog(it)}" } ?: ""),
+            (e?.let { ": ${it::class.simpleName}: ${it.message}" } ?: ""),
     )
     return null
 }
@@ -184,7 +184,7 @@ actual fun shareFile(fileName: String, mediaType: String, bytes: ByteArray): Boo
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         })
         true
-    }.getOrElse { shareFailed(errorForLog(it)); false }
+    }.getOrElse { shareFailed("${it::class.simpleName}: ${it.message}"); false }
 }
 
 /** A phone has no folder to open: the saved file is in Downloads, and Share is the next act. */

@@ -52,7 +52,7 @@ fields:
     use: read
     type: "enum[local,identity,environment,community]"
     example: "community"
-    renders: "Shared with a community — memory_scope_community: the scope in words, on each row and on the opened memory"
+    renders: "Shared with a community — memory_scope_community. Today this is a coloured chip (ColorTheme.kt:183–186) and nothing else."
     tag: "chip_memory_recent_scope.*"
   - ceg: x_private:memory_cohort_scope
     use: display-only
@@ -91,14 +91,14 @@ fields:
 ```yaml csd:states
 populated: {tag: memory_list}
 empty:     {tag: memory_empty, renders: "memory_no_memories + memory_no_memories_desc + memory_try_graph — 'Nothing here yet' and a nudge toward the graph view"}
-loading:   {tag: memory_loading, renders: "a spinner in place of the list, and the totals an em dash until they are counted"}
-error:     {tag: state_memory_recent__error, renders: "'Couldn't read this' and its second line (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock, in place of the list: no answer, or a reply that cannot be read, never the exception's text"}
+loading:   {tag: memory_loading, renders: "the frame with a progress affordance and no sentence (MemoryViewModel sets isLoading before both reads)"}
+error:     {tag: memory_error, renders: "the error card (`memory_error`, drawing `MemoryScreenState.error`), alone: `memoryShowsEmpty` draws memory_no_memories only after a read that succeeded. Its words are one English sentence from the view model, whatever the node answered (gap answers-one-error)"}
 ```
 
 **The §2.2 failure this card was written for is closed**: a refused read is
-no longer drawn as an empty memory. "No memories" is drawn only for a list that
-came back with nothing in it, and each answer that is not a list is a state of
-its own (§2.1).
+no longer drawn as an empty memory (`memoryShowsEmpty`, MemoryScreen.kt). What
+is left is that every answer that is not a list is the same English sentence
+(`answers-one-error`).
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
@@ -146,9 +146,7 @@ reads:
       - "stats.answer = counted or not stats.types"
   # GET /v1/memory/timeline?hours=24&scope=&type= (CIRISApiClient.getMemoryTimeline; src/memory_api.rs,
   # get_timeline): the memories of the scope, or of all four, last changed within the range, at most 1,000 a scope
-  # (500 before CIRISServer 0.7.7), newest first; `truncated: true` in the answer when some were left out. Each scope
-  # is cut by itself, so of a cut list the client draws the newest 1,000 of them all, which has no hole in it
-  # (api/MemoryWire.kt, memoryListOf), and says that there are more.
+  # (500 before CIRISServer 0.7.7), newest first; `truncated: true` in the answer when some were left out.
   #   listed: 200 {data: {memories: [node], edges, start_time, end_time, total, buckets}}.
   #   declined: 403 {error: "federation peer sideband writes require the owner (SYSTEM_ADMIN) role"} from the gate
   #     (src/federation_peers.rs, require_owner_session): signed in, not as the owner. A sentence and no id
@@ -164,15 +162,12 @@ reads:
       answer: {type: enum, values: [listed, declined, not_kept, unreadable]}
       # At least one memory is listed.
       rows: {type: bool, facet: data}
-      # The device holds more memories of the range than are listed (`truncated`; one before 0.7.7 does not say).
-      cut: {type: bool, facet: data}
       # A listed memory is marked as made by the AI assistant (CC 3.4.14 R1, R2). No member of the node's answer
       # carries it today (WireNode: id, type, scope, attributes, version, updated_by, updated_at; section 6 asks).
       generated: {type: bool, facet: data}
     where:
       - "timeline.answer = listed or not timeline.rows"
       - "timeline.rows or not timeline.generated"
-      - "timeline.rows or not timeline.cut"
   # POST /v1/memory/query {query, scope, type, limit: 50} (CIRISApiClient.queryMemory), asked by Search. With no
   # AI assistant folded the node answers it itself, behind the same gate (src/memory_api.rs, write_without_brain ->
   # query_memory: a case-insensitive part of `attributes.content`, over the newest 500 memories of each scope).
@@ -239,7 +234,7 @@ instances:
   - {id: search, primitive: Field, var: query, on_change: [{drop: [results]}]}
   # The filter panel (MemoryFiltersSection). A filter takes effect at once: the recent list is asked again over it,
   # and a search's answer taken over the old scope or type is let go (L11).
-  - {id: scope, primitive: Choice, var: scope, present: filters_open, on_change: [{ask: timeline}, {drop: [results]}], was: [chip_memory_scope_all, "chip_memory_scope_${scope.value}"]}
+  - {id: scope, primitive: Choice, var: scope, present: filters_open, on_change: [{ask: timeline}, {drop: [results]}], was: "chip_memory_scope_${scope.value}"}
   - {id: node_type, primitive: Choice, var: type_filter, present: filters_open, on_change: [{ask: timeline}, {drop: [results]}], was: [chip_memory_node_type_all, "chip_memory_node_type_$type"]}
   - {id: time_range, primitive: Choice, var: range, present: filters_open, on_change: [{ask: timeline}], was: "chip_memory_time_range_${hours}h"}
   # The recent list, drawn while no search was asked and no memory is open.
@@ -259,9 +254,7 @@ instances:
       unknown:          "timeline = ok and timeline.answer = unreadable"
       empty:            "recent_listed and not timeline.rows"
       populated:        "recent_listed and timeline.rows"
-    was: {loading: memory_loading, empty: memory_empty, populated: memory_list}
-  # The list is not the whole of the range: the newest of it are listed, and there are more (CIRISClient#627).
-  - {id: recent_cut, primitive: FieldRow, of: timeline, present: "recent_rows and timeline.cut"}
+    was: {loading: memory_loading, error: memory_error, empty: memory_empty, populated: memory_list}
   # One memory of the recent list (MemoryNodeCard): its type, its scope, the start of its words and when it last
   # changed.
   - {id: recent_memory, primitive: ItemRow, of: timeline, per: memory, present: recent_rows, was: "memory_row_${node.id}"}
@@ -288,14 +281,14 @@ instances:
       # Nothing matches: said as that, and never drawn as the recent list.
       empty:            "found_listed and not results.rows"
       populated:        "found_listed and results.rows"
-    was: {populated: memory_list}
+    was: {error: memory_error, populated: memory_list}
   - {id: found_memory, primitive: ItemRow, of: results, per: memory, present: found_rows, was: "memory_row_${node.id}"}
   - {id: found_type, primitive: Chip, of: results, per: memory, present: found_rows, was: "chip_memory_found_type.${node.id}"}
   - {id: found_scope, primitive: Chip, of: results, per: memory, present: found_rows, was: "chip_memory_found_scope.${node.id}"}
   - {id: found_words, primitive: FieldRow, of: results, per: memory, present: found_rows, was: "txt_memory_found_words.${node.id}"}
   - {id: found_changed, primitive: FieldRow, of: results, per: memory, present: found_rows, was: "txt_memory_found_changed.${node.id}"}
   - {id: found_origin, primitive: Chip, of: results, per: memory, present: "found_rows and results.generated"}
-  # One memory, opened (OpenedMemoryCard), in place of the lists.
+  # One memory, opened (NodeDetailsCard), in place of the lists.
   - id: opened
     primitive: StateBlock
     of: detail
@@ -309,6 +302,7 @@ instances:
       not_on_this_node: "detail = ok and (detail.answer = missing or detail.answer = not_kept)"
       unknown:          "detail = ok and detail.answer = unreadable"
       populated:        opened_found
+    was: {error: memory_error}
   # Its id, type and scope, when it was made and when it last changed, and its attributes. A value the node did not
   # send is drawn as not sent: the node sends no time a memory was made (section 6).
   - {id: opened_id, primitive: FieldRow, of: detail, present: opened_found}
@@ -323,10 +317,9 @@ instances:
 ```yaml csd:acts
 acts:
   # Not a press: the screen asks the totals and the recent list each time it opens (CIRISApp.kt, Screen.Memory ->
-  # startPolling, which starts the visit with nothing searched, opened or picked; stopPolling on leaving lets go of
-  # what is still out).
+  # startPolling -> loadInitialData; stopPolling on leaving lets the next opening ask again).
   - {id: entry, present: "stats = idle", effect: [{ask: stats}, {ask: timeline}]}
-  - {id: refresh, slots: [reason], enabled: "stats != pending and timeline != pending", reason: mobile.common_loading, effect: [{ask: stats}, {ask: timeline}]}
+  - {id: refresh, enabled: "stats != pending and timeline != pending", reason: mobile.common_loading, effect: [{ask: stats}, {ask: timeline}]}
   - {id: toggle_filters, effect: [{toggle: filters_open}]}
   # Search asks the node for the memories whose words hold what was typed, in the scope and type picked.
   - {id: search, present: "query != blank", effect: [{ask: results}]}
@@ -341,8 +334,21 @@ acts:
 **Reading the blocks.** The screen asks the totals and the recent list each
 time it opens, and again on Refresh, which is off while either read is out and
 says why ("Loading...", `mobile.common_loading`). The search, the open memory
-and the filter panel start empty, closed and shut each time, and the filters at
-their first picks. The screen draws no back of its own: the shell's arrow leaves.
+and the filter panel start empty, closed and shut each time.
+
+*The back arrow is a draft.* The fence below is not checked by the gate, which
+reads only the `id:` it names. The screen draws no back arrow inside the shell.
+`MemoryScreen` passes one, `btn_memory_back`, as `ScreenTopBar`'s
+`navigationIcon`, and `ScreenTopBar` drops `navigationIcon` inside the shell
+(`LocalInsideShell`). The shell wraps every signed-in screen, Memory included
+(CIRISApp.kt, `showSidebar`), and its own arrow leaves. So the Kotlin's button
+is never drawn. The fence names it so that its tag is accounted for. Deleting
+the button closes gap `back-never-drawn`; then delete the fence too.
+
+```yaml csd5-draft
+acts:
+  - {id: back, effect: [{leave: true}]}
+```
 
 **Where the code differs.** Each entry below is a reading of the client's
 source today, not observed on a node.
@@ -354,6 +360,60 @@ source today, not observed on a node.
   issue: 'CIRISClient#741'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt
   open_until: 'chip_memory_(recent|found|opened)_origin'
+- id: back-never-drawn
+  card: 'the screen draws no back of its own: inside the shell the shell''s arrow leaves'
+  code: 'MemoryScreen passes btn_memory_back as ScreenTopBar''s navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn'
+  issue: 'CIRISClient#734'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt
+  open_while: 'testableClickable\("btn_memory_back"\)'
+- id: answers-one-error
+  card: 'each answer that is not a list is its own state, in the person''s language: signed in but not as the owner (refused, auth.not_the_owner), the owner''s stop (refused, notice.stop.text), no memory graph on this device (not_on_this_node), the graph could not be read (unknown); only a reply that cannot be read is error'
+  code: 'every failure of the four reads is caught as an exception and becomes one English sentence written in MemoryViewModel (Failed to load timeline:, Search failed:, Failed to load node:, then the exception''s message), drawn in memory_error; the reason id the node sends is not read'
+  issue: 'CIRISClient#699'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/MemoryViewModel.kt
+  open_while: 'error = "Failed to load timeline: \$\{e\.message\}"'
+- id: stats-failure-hidden
+  card: 'the totals draw an em dash until the node answered with them, and for any answer that is not a count (L4)'
+  code: 'fetchStats swallows a failure (Don''t fail the whole load for stats failure) and the screen draws MemoryStatsCard only when stats is held, so a failed count draws nothing, and a failed Refresh keeps the last count drawn as if it were current'
+  issue: 'CIRISClient#708'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt
+  open_while: 'if \(memoryState\.stats != null\) \{'
+- id: search-empty-shows-recent
+  card: 'a search''s answer is drawn in place of the recent list: loading while it is out, and a search that matches nothing says so (found, empty), never the recent list'
+  code: 'the screen draws search results only when there are some (searchResults.isNotEmpty()); a search that matched nothing, or is still out (isSearching is set, and only the tag state_memory_found reads it), draws the recent list under it, so it reads as the search''s answer'
+  issue: 'CIRISClient#708'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt
+  open_while: '\} else if \(memoryState\.searchResults\.isNotEmpty\(\)\) \{'
+- id: search-kept-across-visits
+  card: 'the search, the open memory and the filter panel start empty, closed and shut each time the screen opens'
+  code: 'the words searched, what they found, the open memory and the filter live in the app''s view model, and stopPolling() resets nothing but its start flag: a second visit opens on the last visit''s search, memory and filter'
+  issue: 'CIRISClient#701'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/MemoryViewModel.kt
+  open_while: 'logInfo\(method, "Stopping memory polling"\)\s*dataLoadStarted = false[^\n]*\s*\}'
+- id: edit-keeps-results
+  card: 'editing the search text lets go of the last search''s answer (L11): it answered another question'
+  code: 'the field''s onValueChange only sets searchQuery; the results of the earlier text stay drawn under the new text until Search or clear is pressed'
+  issue: 'CIRISClient#708'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt
+  open_while: 'onValueChange = \{ searchQuery = it \}'
+- id: open-draws-no-state
+  card: 'opening a memory draws its block in place of the lists: loading while it is out, then the memory, or that no memory with this id is on this device (memory.node_not_found), or why it was not read'
+  code: 'selectNode sets isLoading, which the screen draws only when both lists are empty, so a press draws nothing until the answer; a failure, a 404 included, is the English sentence above the list it was opened from'
+  issue: 'CIRISClient#702'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/MemoryViewModel.kt
+  open_while: 'error = "Failed to load node: \$\{e\.message\}"'
+- id: created-is-updated
+  card: 'when a memory was made is drawn only from what the node sent, and as not sent where it sent none'
+  code: 'getMemoryTimeline, queryMemory and getMemoryNode fill createdAt from the node''s updated_at, so the time a memory last changed is drawn as the time it was made'
+  issue: 'CIRISClient#708'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'createdAt = node\.updatedAt\?\.toString\(\)'
+- id: refresh-off-no-reason
+  card: 'Refresh is off while the totals or the recent list is out, and says why (mobile.common_loading, L5)'
+  code: 'the IconButton is disabled on isLoading, which opening a memory also sets, and draws no reason'
+  issue: 'CIRISClient#700'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt
+  open_until: 'mobile\.common_loading'
 ```
 
 ## 3. Contracts (who)
@@ -384,8 +444,8 @@ Search for a string nothing matches.
 
 ```yaml
 expect:
-  visible: [state_memory_found__empty]
-  absent: [memory_list]
+  state: empty
+  visible: [memory_empty]
 ```
 
 Clear it (`btn_memory_clear_search`) → the list again.
@@ -399,16 +459,18 @@ expect:
 
 Switch to the graph (`btn_memory_switch_graph`) → CSD-028.
 
-Point the app at a device that someone else owns.
+Point the app at a node that refuses the query.
 
 ```yaml
 expect:
-  visible: [state_memory_recent__refused]
+  state: error
+  visible: [memory_error]
   absent: [memory_empty]
 ```
 
-`MemoryPageTest` answers each read over a socket and `MemoryDrawnTest` draws each
-state; none of it was observed on a device.
+Read in source, not observed: the last block passes today (`memoryShowsEmpty`),
+with an English sentence in the card (`answers-one-error`). The search block
+fails wherever the recent list holds a memory (`search-empty-shows-recent`).
 
 ## 5. QA plan
 
@@ -425,16 +487,17 @@ holding claim (`custody:ack:v1`) and the screen does not read that as a defect.
 1. **Wrong build flag — closed.** `Memory` was in `agentOnly` though every
    route it calls is served by `CIRISServer`; it is now offered without an AI
    assistant, in the grid and under More › This device (§2).
-2. **The error state is drawn — closed**, and each answer that is not a list is
-   a state of its own, in the person's language (§2.1).
+2. **The error state is drawn — closed**, as one English sentence whatever the
+   node answered (`answers-one-error`).
 3. **Tags.** The controls are tagged, and so now are the totals, the list, its
    states, each row and its parts, and the opened memory (`memory_list`,
-   `memory_loading`, `memory_empty`, `memory_row_*`, `item_memory_node_*`, the
-   filter chips; §2.1).
+   `memory_loading`, `memory_empty`, `memory_error`, `memory_row_*`,
+   `item_memory_node_*`, the filter chips; §2.1). `btn_memory_back` is never
+   drawn (`back-never-drawn`).
 4. **CC conflict — the substantive one.** The screen's `scope` and the CC
    envelope's `cohort_scope` are different axes (CC 2.3.3 names three:
    visibility, revocability, delivery) and the screen shows only the first,
-   in words. **Ask (CIRISServer): return the CC 2.1 envelope fields —
+   as a colour. **Ask (CIRISServer): return the CC 2.1 envelope fields —
    `cohort_scope`, `community_id` / `family_id`, `subject_key_ids` — on
    `/v1/memory/query` and `/v1/memory/{node_id}`,** so a person can see who
    else can read a memory before they decide it is harmless.
@@ -457,14 +520,15 @@ are EnvironmentInfo's alone.
 **Checked, no change needed:** stats match field for field on both hosts; the
 query parameters are right; the 168 h cap matches the longest range.
 
-**Closed:** the screen draws no back arrow, the shell's leaves (CSD-149 §2.1). A
-memory's `created_at` is drawn where the node sent one and as unknown where it
-did not, never as its `updated_at`. A read that was refused and a memory that is
-not there are two states (§2.1).
+**Closed:** the back arrow goes to This node (a bare node has no Interact).
 
 **Still open**
-- `consent_stream` / `expires_at` (TEMPORARY vs PARTNERED) are dropped.
+- `createdAt` is filled from `updated_at` although `attributes.created_at` is
+  parsed; `consent_stream` / `expires_at` (TEMPORARY vs PARTNERED) are dropped.
   Client-side.
-- A search asks for 50 memories, and the answer does not say when there are more.
+- Node ids with `/` (`node/identity`) cannot be opened on a node: the node's
+  `{node_id}` is one segment. Node search is exact-match on `content`. Both
+  `blocked_by: CIRISServer#661` (memory reads).
+- 403 vs 404 on a node read both render as "HTTP …".
 
 **Stage:** building → building.

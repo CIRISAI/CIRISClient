@@ -69,7 +69,7 @@ actual fun openUrlInBrowser(url: String): Boolean {
         ctx.startActivity(intent)
         true
     } catch (e: Exception) {
-        Log.e("Platform", "Failed to open ${url.substringBefore('?')}: ${e::class.simpleName}")
+        Log.e("Platform", "Failed to open URL: $url", e)
         false
     }
 }
@@ -90,7 +90,7 @@ actual fun getAppVersion(): String {
         val packageInfo = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
         packageInfo.versionName.also { cachedVersionName = it } ?: ANDROID_VERSION_FALLBACK
     } catch (e: PackageManager.NameNotFoundException) {
-        Log.e("Platform", "Failed to get version name: ${errorForLog(e)}")
+        Log.e("Platform", "Failed to get version name", e)
         ANDROID_VERSION_FALLBACK
     }
 }
@@ -112,7 +112,7 @@ actual fun getAppBuildNumber(): String {
         }
         code.also { cachedVersionCode = it }
     } catch (e: PackageManager.NameNotFoundException) {
-        Log.e("Platform", "Failed to get version code: ${errorForLog(e)}")
+        Log.e("Platform", "Failed to get version code", e)
         "0"
     }
 }

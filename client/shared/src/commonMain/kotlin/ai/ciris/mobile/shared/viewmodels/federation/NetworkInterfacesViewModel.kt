@@ -3,8 +3,6 @@ package ai.ciris.mobile.shared.viewmodels.federation
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.federation.FederationMetricsResponse
 import ai.ciris.mobile.shared.viewmodels.BaseFederationViewModel
-import ai.ciris.mobile.shared.viewmodels.Reading
-import ai.ciris.mobile.shared.viewmodels.readingOf
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import ai.ciris.mobile.shared.platform.PollPace
@@ -22,19 +20,19 @@ import kotlinx.coroutines.launch
  * render without re-iterating every render pass.
  *
  * - [bytesIn] / [bytesOut]: cumulative session totals from
- *   ``transport_bytes_in_total`` / ``transport_bytes_out_total``; ``null``
- *   where that family does not name the transport, which is not zero.
- * - [reachRatio] / [peerCount]: derived from the ``peer_reachability_ratio``
- *   sub-keys that end in the transport identifier
- *   (``"{peer_key_id}:{transport}"``); both ``null`` where none does.
+ *   ``transport_bytes_in_total`` / ``transport_bytes_out_total``.
+ * - [reachRatio] / [peerCount]: derived from ``peer_reachability_ratio``
+ *   sub-keys that match the transport identifier (typically formatted
+ *   ``"{peer_key_id}|{transport}"``). When no measurement exists yet, both
+ *   are ``null`` — the UI renders "Not yet measured".
  * - [rssiDbm] / [snrDb]: radio-only metrics surfaced by RNode-style
  *   transports; the families ``rssi_dbm`` and ``snr_db`` are open-ended
  *   and may not be present on every release of Edge. Nullable by design.
  */
 data class TransportRow(
     val id: String,
-    val bytesIn: Long?,
-    val bytesOut: Long?,
+    val bytesIn: Long,
+    val bytesOut: Long,
     val reachRatio: Double?,
     val peerCount: Int?,
     val rssiDbm: Double? = null,
@@ -59,9 +57,8 @@ enum class TransportStatus { ACTIVE, DEGRADED, IDLE, UNKNOWN }
  *
  * - Transport identifiers come from the union of ``transport_bytes_in``,
  *   ``transport_bytes_out`` and ``peer_reachability_ratio`` sub-keys.
- *   The node keys reachability ``"{peer_key_id}:{medium}"``; see
- *   [collateTransports]. A device on 0.6 or later names no transport in any
- *   of them, and then there is no row; see [transportsIn].
+ *   The node keys reachability ``"{peer_key_id}:{medium}"``
+ *   (federation_surface.rs:222); see [collateTransports].
  * - Reachability ratio is averaged across all per-peer samples for that
  *   transport; peer count is the sample count.
  * - RSSI / SNR families are sub-keyed by transport identifier directly
@@ -73,25 +70,36 @@ class NetworkInterfacesViewModel(
 
     override val tag: String = "NetworkInterfacesVM"
 
-    private val _transports = MutableStateFlow<Reading<List<TransportRow>?>>(Reading.Idle)
+    private val _metrics = MutableStateFlow<FederationMetricsResponse?>(null)
+    val metrics: StateFlow<FederationMetricsResponse?> = _metrics.asStateFlow()
 
-    /** What the device said of its transports, as [transportsIn] reads it: null where it counts nothing for each of them. */
-    val transports: StateFlow<Reading<List<TransportRow>?>> = _transports.asStateFlow()
+    private val _transportRows = MutableStateFlow<List<TransportRow>>(emptyList())
+    val transportRows: StateFlow<List<TransportRow>> = _transportRows.asStateFlow()
 
     private var autoRefreshJob: Job? = null
 
-    /** The person's own refresh is a read like the first: the one that is out is given up, and nothing earlier stays drawn. */
-    fun refreshNow() = startAutoRefresh()
+    /** Fire a single fetch and project. Safe to call before/after auto-refresh. */
+    fun refreshNow() {
+        viewModelScope.launch {
+            runRead("getFederationMetrics") { apiClient.getFederationMetrics() }?.let { snapshot ->
+                _metrics.value = snapshot
+                _transportRows.value = collateTransports(snapshot)
+            }
+        }
+    }
 
-    /** Ask, and ask again every 10 s. A previous job is cancelled, so one read is out at a time. */
+    /** Start polling every 10 s. Idempotent — a previous job is cancelled. */
     fun startAutoRefresh(intervalMs: Long = 10_000L) {
         autoRefreshJob?.cancel()
-        _transports.value = Reading.Pending
         autoRefreshJob = viewModelScope.launch {
             val pace = PollPace()
             while (isActive) {
-                // A timed read keeps what is drawn until it has ended.
-                _transports.value = readingOf { transportsIn(apiClient.getFederationMetrics()) }.servedEverywhere()
+                runRead("getFederationMetrics:auto") {
+                    apiClient.getFederationMetrics()
+                }?.let { snapshot ->
+                    _metrics.value = snapshot
+                    _transportRows.value = collateTransports(snapshot)
+                }
                 pace.pause(intervalMs)
             }
         }
@@ -110,10 +118,6 @@ class NetworkInterfacesViewModel(
 
     // ─── Aggregation helpers ─────────────────────────────────────────────────
 
-    /** The rows of an answer; null where it counts nothing for each transport, so that no key in it is one's name. */
-    internal fun transportsIn(snapshot: FederationMetricsResponse): List<TransportRow>? =
-        if (snapshot.namesTransports()) collateTransports(snapshot) else null
-
     /**
      * Collate per-transport rows. Visible for testing.
      *
@@ -127,8 +131,8 @@ class NetworkInterfacesViewModel(
         val reach = snapshot.peerReachabilityRatio
 
         // Build a transport → list-of-ratios index from the reachability map.
-        // The NODE keys it `"<peer_key>:<medium>"`; the retired agent route
-        // used `|`.
+        // The NODE keys it `"<peer_key>:<medium>"` (CIRISServer
+        // src/federation_surface.rs:222); the retired agent route used `|`.
         // Reading only `|` made every peer:medium pair its own "transport"
         // row (CSD-048). A key ending in a transport id we already know from
         // the byte counters resolves to it, so a transport id that itself
@@ -145,8 +149,8 @@ class NetworkInterfacesViewModel(
             val ratios = reachByTransport[id].orEmpty()
             TransportRow(
                 id = id,
-                bytesIn = bytesIn[id],
-                bytesOut = bytesOut[id],
+                bytesIn = bytesIn[id] ?: 0L,
+                bytesOut = bytesOut[id] ?: 0L,
                 reachRatio = if (ratios.isEmpty()) null else ratios.average(),
                 peerCount = if (ratios.isEmpty()) null else ratios.size,
                 // RSSI / SNR are not exposed as typed families on
@@ -168,14 +172,10 @@ class NetworkInterfacesViewModel(
     }
 
     /** Coarse activity bucket — used by the card-header status dot. */
-    fun statusOf(row: TransportRow): TransportStatus {
-        // A byte figure that was not sent adds nothing to the word (CSD-048 §6.3, question 2, is about the word itself).
-        val moved = listOfNotNull(row.bytesIn, row.bytesOut).any { it > 0L }
-        return when {
-            !moved && row.reachRatio == null -> TransportStatus.UNKNOWN
-            row.reachRatio != null && row.reachRatio < 0.5 -> TransportStatus.DEGRADED
-            moved -> TransportStatus.ACTIVE
-            else -> TransportStatus.IDLE
-        }
+    fun statusOf(row: TransportRow): TransportStatus = when {
+        row.bytesIn == 0L && row.bytesOut == 0L && row.reachRatio == null -> TransportStatus.UNKNOWN
+        row.reachRatio != null && row.reachRatio < 0.5 -> TransportStatus.DEGRADED
+        row.bytesIn > 0L || row.bytesOut > 0L -> TransportStatus.ACTIVE
+        else -> TransportStatus.IDLE
     }
 }

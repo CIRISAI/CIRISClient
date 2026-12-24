@@ -1,6 +1,8 @@
 package ai.ciris.mobile.shared
 
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.ui.nav.NavSurface
+import ai.ciris.mobile.shared.ui.nav.servesCommons
 
 /**
  * THE FIVE DESTINATIONS OF THE SHELL (CSD-149 §2.2), in the frame's order.
@@ -36,7 +38,7 @@ internal fun destinationOf(screen: Screen): ShellDestination? = when (screen) {
 
     // People: contacts, and each group's page with its members and its moderation.
     Screen.Contacts, Screen.LayerFamily, Screen.LayerGlobalCommunities, Screen.LayerAffiliations,
-    Screen.HouseholdMembers, is Screen.CommunityRoster, is Screen.AffiliationsRoster, Screen.Moderation,
+    Screen.HouseholdMembers, Screen.CommunityRoster, Screen.AffiliationsRoster, Screen.Moderation,
     -> ShellDestination.PEOPLE
 
     is Screen.Files -> ShellDestination.FILES
@@ -126,9 +128,12 @@ internal enum class ShellEntry(
     /** The entry's id in [Screen.MePage] and [Screen.MorePage]: its tag without `nav_me_` / `nav_more_`. */
     val id: String get() = tag.substringAfter("nav_${destination.id}_")
 
-    /** Its cards on this build: an agent-only card only where an AI assistant is attached (§2.11, rule 3). */
-    fun cards(hasAgent: Boolean): List<NavSurface> =
-        surfaces.filter { hasAgent || !isAgentOnly(it) }
+    /**
+     * Its cards on this build: an agent-only card only where an AI assistant is attached (§2.11, rule 3), and Commons only
+     * on a device of an [edition] that serves its routes (CSD-070 §3).
+     */
+    fun cards(hasAgent: Boolean, edition: NodeEdition = NodeEdition.UNKNOWN): List<NavSurface> =
+        surfaces.filter { (hasAgent || !isAgentOnly(it)) && (it != NavSurface.Commons || servesCommons(edition)) }
 
     /** Is [surface] drawn here only where an AI assistant is attached? */
     fun isAgentOnly(surface: NavSurface): Boolean = surface in surfaces && (agentOnly == null || surface in agentOnly)
@@ -191,35 +196,6 @@ internal fun destinationsBack(screen: Screen, hasAgent: Boolean): Screen? {
     val opened = openEntry(entry, hasAgent)
     return if (opened == screen) firstPage(destination) else opened
 }
-
-/**
- * Where back goes from the connection screen, by its arrow and by the system's alike (CSD-084): to where a person can
- * act. Without a session that is Login, whose chip opened it; with one, [home], never the AI assistant's conversation.
- */
-internal fun serverConnectionBack(hasSession: Boolean, home: Screen): Screen = if (hasSession) home else Screen.Login
-
-/**
- * The page a person opened Interface from (CSD-026). Two doors lead there, its row on Me › Preferences and the
- * Visualization card on Settings, and back goes through the one that was used. Held by the process, as the route itself
- * is ([ScreenResume]): a recreated screen goes back there too.
- */
-internal object InterfaceDoor {
-    var from: Screen? = null
-        private set
-
-    /** Told every screen shown. Interface itself opened nothing, nor did the Startup every composition begins on. */
-    fun shown(screen: Screen) {
-        if (screen != Screen.VizSettings && screen != Screen.Startup) from = screen
-    }
-}
-
-/**
- * Where back goes from Interface, by the shell's arrow and by the system's alike (CSD-026): to Settings where its card
- * opened the page, else to the page the shell draws its row on ([destinationsBack]).
- */
-internal fun interfaceBack(openedFrom: Screen?, hasAgent: Boolean): Screen =
-    if (openedFrom == Screen.Settings) Screen.Settings
-    else destinationsBack(Screen.VizSettings, hasAgent) ?: firstPage(ShellDestination.ME)
 
 /**
  * The rows [screen] draws as its last when it is the page an entry opens on (§2.11, "An entry that opens on one card's

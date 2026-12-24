@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.backend
 
-import ai.ciris.mobile.shared.platform.wordsForLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -49,8 +48,6 @@ class BackendSupervisor(
     private val mayRevive: () -> Boolean = { true },
     /** A restart someone asked for is under way ([BackendHold]): judge nothing and start nothing until it ends. */
     private val heldBack: () -> Boolean = { BackendHold.active() },
-    /** Held because a person stopped it, not for a restart: it is down, and nothing is waking it. */
-    private val stoppedByPerson: () -> Boolean = { BackendHold.stoppedByPerson },
 ) {
 
     private val _state = MutableStateFlow<BackendState>(BackendState.Thawing(0, policy.thawBudgetMs))
@@ -148,14 +145,11 @@ class BackendSupervisor(
         countedAt?.let { startAwakeMs += FirstStart.counted(t - it) }
         countedAt = t
 
-        // A person's Stop is this device's: another device's node is watched all the same.
-        val stopped = stoppedByPerson()
-        if (heldBack() && !(stopped && ownership() == Ownership.REMOTE)) {
-            if (!wasHeld) log("a restart or a stop was asked for — holding back until it ends")
+        if (heldBack()) {
+            if (!wasHeld) log("a restart was asked for — holding back until it ends")
             wasHeld = true
             liveSince = null
             openThaw(policy.bootBudgetMs)
-            if (stopped) _state.value = BackendState.Down(DeathEvidence.StoppedByPerson)
             return
         }
         if (wasHeld) {
@@ -288,7 +282,7 @@ class BackendSupervisor(
 
         result.onFailure { e ->
             lastError = e.message ?: e::class.simpleName ?: "revive failed"
-            log("revive attempt $attempt failed: ${wordsForLog(lastError)}")
+            log("revive attempt $attempt failed: $lastError")
             if (e is HomeInUseException) attempts = policy.maxAttempts
             if (attempts >= policy.maxAttempts) {
                 _state.value = BackendState.GaveUp(attempts, lastError)
@@ -307,9 +301,8 @@ class BackendSupervisor(
         }
     }
 
-    /** Clear the crash-loop guard after a human intervenes. What a person stopped, a person starts again: here too. */
+    /** Clear the crash-loop guard after a human intervenes. */
     fun retryNow() {
-        if (stoppedByPerson()) BackendHold.release()
         attempts = 0
         nextReviveAt = 0
         lastError = ""

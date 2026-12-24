@@ -159,7 +159,7 @@ actual object ScheduledTaskNotifications {
                 notificationId = notification.taskId.hashCode()
             )
         } catch (e: Exception) {
-            PlatformLogger.e("ScheduledTaskNotifications", "Failed to schedule notification: ${errorForLog(e)}")
+            PlatformLogger.e("ScheduledTaskNotifications", "Failed to schedule notification: ${e.message}")
             ScheduleResult(success = false, error = e.message)
         }
     }
@@ -238,8 +238,8 @@ actual object ScheduledTaskNotifications {
             icon = { trayIcon?.let { i -> { t: String, m: String -> i.displayMessage(t, m, TrayIcon.MessageType.INFO) } } },
             title = title,
             message = message,
-            // No tray on this desktop, or one that would not take the notice. Its words are a person's or the AI assistant's, so not here.
-            missing = { PlatformLogger.i("ScheduledTaskNotifications", "a notice was not shown: no tray took it") },
+            // No tray on this desktop, or one that would not take the notice: the console has it.
+            missing = { PlatformLogger.i("ScheduledTaskNotifications", "[$title] $message") },
         )
     }
 

@@ -6,13 +6,9 @@ import ai.ciris.mobile.shared.models.surfaces.MeshConfigHistory
 import ai.ciris.mobile.shared.models.surfaces.MeshConfigRead
 import ai.ciris.mobile.shared.models.surfaces.MeshConfigReliefRequest
 import ai.ciris.mobile.shared.models.surfaces.MeshConfigWriteResult
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
-import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,8 +31,7 @@ import kotlinx.coroutines.launch
  * [read] going `null` and [read] carrying `standing = "unreadable"` with
  * `settings = null` are two different states, and neither is "nothing is set".
  * The surface answers 503 with a full body on the unreadable arm, so the normal
- * path is the second one; [readFailure] only carries a read that brought no
- * answer.
+ * path is the second one; [error] only carries a transport failure.
  */
 class MeshConfigViewModel(
     private val apiClient: CIRISApiClient,
@@ -58,11 +53,7 @@ class MeshConfigViewModel(
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
-    /** Why the plane's last read brought no answer. A refused or unreadable plane is an ANSWER. */
-    private val _readFailure = MutableStateFlow<ReadFailure?>(null)
-    val readFailure: StateFlow<ReadFailure?> = _readFailure.asStateFlow()
-
-    /** The history or a write brought no answer: the bundle's sentence that says so. */
+    /** A TRANSPORT failure only. A refused or unreadable plane is an ANSWER. */
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
@@ -74,29 +65,25 @@ class MeshConfigViewModel(
     private val _notServed = MutableStateFlow(false)
     val notServed: StateFlow<Boolean> = _notServed.asStateFlow()
 
-    private var reading: Job? = null
-
-    /** Read the effective values, the registry, the TTLs and the consumption labels. The last asked is the one that answers. */
+    /** Read the effective values, the registry, the TTLs and the consumption labels. */
     fun refresh() {
-        reading?.cancel()
         _loading.value = true
-        _readFailure.value = null
-        _notServed.value = false
-        reading = viewModelScope.launch {
+        viewModelScope.launch {
             try {
                 _read.value = apiClient.getMeshConfig()
                 _error.value = null
+                _notServed.value = false
             } catch (e: ai.ciris.mobile.shared.api.RouteNotOnThisHost) {
                 _read.value = null
                 _history.value = null
                 _error.value = null
                 _notServed.value = true
             } catch (e: Exception) {
-                ensureActive()
-                PlatformLogger.e(TAG, "[refresh] ${errorForLog(e)}")
-                _readFailure.value = ReadFailure.of(e).withoutDetail()
+                PlatformLogger.e(TAG, "[refresh] ${e.message}", e)
+                _error.value = surfaceFailure(e, "mesh-config read failed")
+            } finally {
+                _loading.value = false
             }
-            _loading.value = false
         }
     }
 
@@ -106,15 +93,11 @@ class MeshConfigViewModel(
             try {
                 _history.value = apiClient.getMeshConfigHistory(limit = limit)
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[loadHistory] ${errorForLog(e)}")
-                _error.value = unansweredKey(e, "mobile.state_read_failed")
+                PlatformLogger.e(TAG, "[loadHistory] ${e.message}", e)
+                _error.value = surfaceFailure(e, "mesh-config history read failed")
             }
         }
     }
-
-    /** What is said when the surface did not answer in its own shape, which is how it says no. */
-    private fun unansweredKey(e: Exception, otherwise: String): String =
-        if (e is ai.ciris.mobile.shared.api.RouteNotOnThisHost) "mobile.chat_moderation_not_on_this_node" else otherwise
 
     fun clearWriteResult() {
         _writeResult.value = null
@@ -149,8 +132,8 @@ class MeshConfigViewModel(
                 )
                 if (!dryRun) refresh()
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[submitDurable] ${errorForLog(e)}")
-                _error.value = unansweredKey(e, "mobile.data_act_no_answer")
+                PlatformLogger.e(TAG, "[submitDurable] ${e.message}", e)
+                _error.value = surfaceFailure(e, "durable submit failed")
             } finally {
                 _busy.value = false
             }
@@ -185,8 +168,8 @@ class MeshConfigViewModel(
                 )
                 refresh()
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[submitRelief] ${errorForLog(e)}")
-                _error.value = unansweredKey(e, "mobile.data_act_no_answer")
+                PlatformLogger.e(TAG, "[submitRelief] ${e.message}", e)
+                _error.value = surfaceFailure(e, "relief submit failed")
             } finally {
                 _busy.value = false
             }

@@ -26,9 +26,6 @@ interface AddDeviceOwnerApi {
 
     /** `POST /v1/self/add-device/{link}/deny`. */
     suspend fun deny(link: Long): DenyAddDeviceResponse
-
-    /** `GET /v1/self/age`: the age band on record for the person signed in here. Null where it can't be asked. Never logged. */
-    suspend fun ageOnRecord(): String? = null
 }
 
 /**
@@ -51,5 +48,4 @@ class ClientAddDeviceOwner(
     override suspend fun close() = client.closeAddDevice(nodeUrl())
     override suspend fun confirm(link: Long) = client.confirmAddDevice(link, nodeUrl())
     override suspend fun deny(link: Long) = client.denyAddDevice(link, nodeUrl())
-    override suspend fun ageOnRecord(): String? = client.getAgeSelf(nodeUrl())
 }

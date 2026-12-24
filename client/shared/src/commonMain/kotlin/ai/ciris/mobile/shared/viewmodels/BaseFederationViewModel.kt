@@ -1,7 +1,6 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
@@ -69,7 +68,7 @@ abstract class BaseFederationViewModel(
         val msg = e.message ?: e::class.simpleName ?: "unknown error"
         _error.value = msg
         _readFailure.value = ReadFailure.of(e)
-        PlatformLogger.e(tag, "[$operation] ${errorForLog(e)}")
+        PlatformLogger.e(tag, "[$operation] $msg", e)
         null
     } finally {
         _loading.value = false
@@ -100,7 +99,7 @@ abstract class BaseFederationViewModel(
     } catch (e: Exception) {
         val msg = e.message ?: e::class.simpleName ?: "unknown error"
         _error.value = msg
-        PlatformLogger.e(tag, "[$operation] ${errorForLog(e)}")
+        PlatformLogger.e(tag, "[$operation] $msg", e)
         null
     } finally {
         _loading.value = false

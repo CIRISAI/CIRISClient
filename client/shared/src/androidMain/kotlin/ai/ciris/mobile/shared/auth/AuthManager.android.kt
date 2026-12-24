@@ -6,8 +6,6 @@ import ai.ciris.mobile.shared.models.GoogleAuthRequest
 import ai.ciris.mobile.shared.models.AuthResponse
 import ai.ciris.mobile.shared.models.TokenData
 import ai.ciris.mobile.shared.models.UserInfo
-import ai.ciris.mobile.shared.platform.answerForLog
-import ai.ciris.mobile.shared.platform.errorForLog
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
@@ -118,7 +116,7 @@ actual class AuthManager {
                     Log.i(TAG, "No previous auth state found")
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Error initializing auth state: ${errorForLog(e)}")
+                Log.e(TAG, "Error initializing auth state: ${e.message}", e)
                 _authState.value = AuthState.Unauthenticated
             }
         }
@@ -135,7 +133,7 @@ actual class AuthManager {
     ): Result<AuthResponse> = withContext(Dispatchers.IO) {
         try {
             _authState.value = AuthState.Loading
-            Log.i(TAG, "Signing in with a name and a password")
+            Log.i(TAG, "Authenticating user: $username")
 
             val url = URL("$serverUrl/v1/auth/login")
             val conn = url.openConnection() as HttpURLConnection
@@ -197,16 +195,16 @@ actual class AuthManager {
                 // Update auth state
                 _authState.value = AuthState.Authenticated(accessToken, user)
 
-                Log.i(TAG, "Login successful, role: ${user.role}")
+                Log.i(TAG, "Login successful for user: ${user.user_id}, role: ${user.role}")
                 Result.success(authResponse)
             } else {
                 val error = conn.errorStream?.bufferedReader()?.use { it.readText() }
-                Log.e(TAG, "Auth failed: $responseCode ${answerForLog(error.orEmpty())}")
+                Log.e(TAG, "Auth failed: $responseCode - $error")
                 _authState.value = AuthState.Error("Authentication failed: $responseCode")
                 Result.failure(Exception("Authentication failed: $responseCode - $error"))
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Auth error: ${errorForLog(e)}")
+            Log.e(TAG, "Auth error: ${e.message}", e)
             _authState.value = AuthState.Error("Authentication error: ${e.message}", e)
             Result.failure(e)
         }
@@ -284,13 +282,13 @@ actual class AuthManager {
                 Result.success(authResponse)
             } else {
                 val error = connection.errorStream?.bufferedReader()?.use { it.readText() }
-                Log.e(TAG, "Token exchange failed: $responseCode ${answerForLog(error.orEmpty())}")
+                Log.e(TAG, "Token exchange failed: $responseCode - $error")
                 _authState.value = AuthState.Error("Token exchange failed: $responseCode")
                 connection.disconnect()
                 Result.failure(Exception("Token exchange failed: $responseCode - $error"))
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Token exchange error: ${errorForLog(e)}")
+            Log.e(TAG, "Token exchange error: ${e.message}", e)
             _authState.value = AuthState.Error("Token exchange error: ${e.message}", e)
             Result.failure(e)
         }
@@ -315,7 +313,7 @@ actual class AuthManager {
             Log.i(TAG, "Logout successful - all tokens cleared")
             Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "Logout error: ${errorForLog(e)}")
+            Log.e(TAG, "Logout error: ${e.message}", e)
             Result.failure(e)
         }
     }
@@ -370,7 +368,7 @@ actual class AuthManager {
                 Result.failure(Exception("Refresh token not yet implemented"))
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Token refresh error: ${errorForLog(e)}")
+            Log.e(TAG, "Token refresh error: ${e.message}", e)
             Result.failure(e)
         }
     }
@@ -394,7 +392,7 @@ actual class AuthManager {
             Log.i(TAG, "Saved access token (role: ${tokenData.role})")
             Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "Error saving access token: ${errorForLog(e)}")
+            Log.e(TAG, "Error saving access token: ${e.message}", e)
             Result.failure(e)
         }
     }
@@ -409,7 +407,7 @@ actual class AuthManager {
             Log.i(TAG, "Deleted access token")
             Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "Error deleting access token: ${errorForLog(e)}")
+            Log.e(TAG, "Error deleting access token: ${e.message}", e)
             Result.failure(e)
         }
     }
@@ -440,7 +438,7 @@ actual class AuthManager {
                 null
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Error reading token data: ${errorForLog(e)}")
+            Log.e(TAG, "Error reading token data: ${e.message}", e)
             null
         }
     }

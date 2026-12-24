@@ -7,7 +7,7 @@
  "card": "CSD-037",
  "surface": "identity_management",
  "registry_draft": 7,
- "distinct_states": 630,
+ "distinct_states": 811,
  "context": [],
  "locals": {
   "keyed": {
@@ -117,8 +117,7 @@
      "id": "label_save",
      "primitive": "Action",
      "tags": {
-      "root": "btn_identity_management_label_save",
-      "reason": "btn_identity_management_label_save__reason"
+      "root": "btn_identity_management_label_save"
      },
      "shows": [],
      "sent_from": "action",

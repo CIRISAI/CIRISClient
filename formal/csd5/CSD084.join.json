@@ -7,7 +7,7 @@
  "card": "CSD-084",
  "surface": "server",
  "registry_draft": 7,
- "distinct_states": 734,
+ "distinct_states": 594,
  "context": [],
  "locals": {
   "address": {
@@ -32,7 +32,7 @@
   },
   "error_closed": {
    "type": "bool",
-   "lives_while": "health != ok"
+   "lives_while": "health = failed or act_failed"
   }
  },
  "reads": {
@@ -101,8 +101,7 @@
      "id": "connect",
      "primitive": "Action",
      "tags": {
-      "root": "btn_server_connect",
-      "reason": "btn_server_connect__reason"
+      "root": "btn_server_connect"
      },
      "shows": [],
      "sent_from": "action",
@@ -128,8 +127,7 @@
      "id": "connect_recent",
      "primitive": "Action",
      "tags": {
-      "root": "btn_server_connect_recent.<connection>",
-      "reason": "btn_server_connect_recent__reason.<connection>"
+      "root": "btn_server_connect_recent.<connection>"
      },
      "shows": [],
      "sent_from": "action",
@@ -155,8 +153,7 @@
      "id": "disconnect",
      "primitive": "Action",
      "tags": {
-      "root": "btn_server_disconnect",
-      "reason": "btn_server_disconnect__reason"
+      "root": "btn_server_disconnect"
      },
      "shows": [],
      "sent_from": "action",
@@ -208,8 +205,7 @@
      "id": "restart",
      "primitive": "Action",
      "tags": {
-      "root": "btn_server_restart",
-      "reason": "btn_server_restart__reason"
+      "root": "btn_server_restart"
      },
      "shows": [],
      "sent_from": "action",
@@ -235,8 +231,7 @@
      "id": "stop",
      "primitive": "Action",
      "tags": {
-      "root": "btn_server_stop",
-      "reason": "btn_server_stop__reason"
+      "root": "btn_server_stop"
      },
      "shows": [],
      "sent_from": "action",
@@ -385,16 +380,6 @@
    "present": "setting = ok and not setting.any",
    "tags": {
     "root": "txt_server_no_recent"
-   }
-  },
-  {
-   "id": "recent_unread",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "setting = failed",
-   "tags": {
-    "root": "txt_server_recent_unread"
    }
   }
  ]

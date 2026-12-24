@@ -22,8 +22,8 @@ package ai.ciris.mobile.shared.platform
 object CrashReport {
 
     /**
-     * Class, what [errorForLog] says, every cause, every suppressed throwable,
-     * then the full stack ([framesForLog]). kotlinx.coroutines attaches a `DiagnosticCoroutineContextException`
+     * Class, message, every cause, every suppressed throwable, then the full
+     * stack. kotlinx.coroutines attaches a `DiagnosticCoroutineContextException`
      * as a suppressed exception naming the coroutine's context — the dispatcher
      * and job of the coroutine that threw — which is the clue #50 needs, so the
      * suppressed list is spelled out rather than left to the stack dump.
@@ -45,7 +45,7 @@ object CrashReport {
         // with no visited set: a loop runs it out of heap (OutOfMemoryError on
         // iosSimulatorArm64, PR #200), inside the hook, before abort(). The
         // JVM stops on its own; this has to hold on both.
-        append(if (loops(throwable)) STACK_OMITTED_CYCLE else framesForLog(throwable))
+        append(if (loops(throwable)) STACK_OMITTED_CYCLE else throwable.stackTraceToString())
     }
 
     /**
@@ -53,7 +53,7 @@ object CrashReport {
      * [root] revisits a throwable on its own path, or is too large to trust
      * ([MAX_GRAPH] nodes) — either way, too risky to dump.
      */
-    internal fun loops(root: Throwable): Boolean {
+    private fun loops(root: Throwable): Boolean {
         val onPath = mutableSetOf<Throwable>()
         val done = mutableSetOf<Throwable>()
         fun visit(t: Throwable): Boolean {
@@ -81,7 +81,7 @@ object CrashReport {
         log: (String) -> Unit,
     ): String {
         val report = runCatching { format(throwable) }
-            .getOrElse { "UNHANDLED ${describe(throwable)} (report formatting failed: ${errorForLog(it)})" }
+            .getOrElse { "UNHANDLED ${describe(throwable)} (report formatting failed: $it)" }
         runCatching { write(report) }
         runCatching { log(report) }
         return report
@@ -96,8 +96,9 @@ object CrashReport {
 
     // simpleName, not qualifiedName: commonMain also compiles to wasmJs, where
     // qualifiedName is unsupported. The stack dump that follows opens with
-    // the qualified name on Kotlin/Native.
-    private fun describe(t: Throwable): String = errorForLog(t)
+    // Throwable.toString(), which carries the qualified name on Kotlin/Native.
+    private fun describe(t: Throwable): String =
+        "${t::class.simpleName ?: "Throwable"}: ${t.message}"
 
     private const val MAX_CAUSES = 16
     private const val MAX_GRAPH = 256

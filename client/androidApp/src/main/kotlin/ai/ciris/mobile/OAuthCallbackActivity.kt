@@ -1,6 +1,5 @@
 package ai.ciris.mobile
 
-import ai.ciris.mobile.shared.platform.wordsForLog
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
@@ -29,14 +28,14 @@ class OAuthCallbackActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         val uri = intent?.data
         if (uri != null) {
-            Log.i(TAG, "OAuth callback received") // never the address: it carries the sign-in code
+            Log.i(TAG, "OAuth callback received: $uri")
 
             // Extract auth code or token from URI
             val code = uri.getQueryParameter("code")
             val error = uri.getQueryParameter("error")
 
             if (error != null) {
-                Log.e(TAG, "OAuth error: ${wordsForLog(error)}")
+                Log.e(TAG, "OAuth error: $error")
             } else if (code != null) {
                 Log.i(TAG, "OAuth code received")
                 // TODO: Exchange code for token via API

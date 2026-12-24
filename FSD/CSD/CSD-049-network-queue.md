@@ -55,7 +55,7 @@ fields:
     use: display-only
     type: int
     example: 3
-    renders: "Queued: 3 — or '—' when the node sent no number: always on a node on 0.6 or later, which serves null and names it in `unsourced`"
+    renders: "Queued: 3 — or '—' when the node sent no number: before the first snapshot is read, and always on a node on 0.6 or later, which serves null and names it in `unsourced`"
     tag: text_queue_depth
   - ceg: x_private:envelopes_sent_total
     use: display-only
@@ -73,7 +73,7 @@ fields:
     use: display-only
     type: int
     example: 0
-    renders: "Send failures: 0, warning-toned when > 0; not drawn without an answer"
+    renders: "Send failures: 0, warning-toned when > 0; '—' when not read"
     tag: text_send_failures
   - ceg: x_private:carriage_standing
     use: display-only
@@ -104,10 +104,10 @@ fields:
 ```yaml csd:states
 populated: {tag: text_queue_depth, renders: "the page: the three top figures, the replication card, the two failure counts and the throughput card"}
 empty:     {tag: text_replication_not_reported, renders: "'This device does not report replication yet … not the same as nothing moving' — the replication card on a node that sends no replication standing (every node on 0.6 or later, and a 0.5.x node older than the plane fields); the counters above still render"}
-loading:   {tag: state_federation_queue_snapshot__loading, renders: "a read is out: the first, and every refresh. The read every 5 s leaves what is drawn until it has ended (section 2.2, poll-keeps-answer)"}
-error:     {tag: federation_queue_error, renders: "the read-failure block in place of the whole page: 'Couldn't read this' (mobile.state_read_failed, mobile.state_read_failed_body), for no answer, a 404 or a 5xx, or a body that does not decode. No figure of an earlier answer stays beside it"}
-refused:   {tag: state_federation_queue_snapshot__refused, renders: "the operator gate's 401 or 403, to a caller that is off the node's host and holds no owner session: auth.not_signed_in, auth.session_expired or auth.not_the_owner (section 3.3)"}
-idle:      {tag: state_federation_queue_snapshot__idle, renders: "before the screen's first ask. The read is asked as the screen opens, so nothing rests here; no figure and no dash is drawn"}
+loading:   {tag: state_federation_queue_snapshot__loading, renders: "a read is out and no snapshot is held"}
+error:     {tag: federation_queue_error, renders: "the read-failure block in place of the whole page when no snapshot was ever read: 'Couldn't read this'. A 404 is drawn today as federation_queue_not_on_this_node, a second block (section 2.2). A later poll that fails keeps the last reading beneath an untagged card holding the exception's text (section 2.2)"}
+refused:   {tag: "proposed:state_federation_queue_snapshot__refused", renders: "the operator gate's 401 or 403, to a caller that is off the node's host and holds no owner session. Not built: drawn today as the error block (section 2.2)"}
+idle:      {tag: "proposed:state_federation_queue_snapshot__idle", renders: "before the screen's first ask. The read is asked as the screen opens; the code draws the whole page, dashes and the not-reported line, in that first frame (section 2.2)"}
 ```
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
@@ -137,7 +137,7 @@ The queue depth is a Metric that shows a number only when the node sent one
 (L4, carried in part from CIRISConstitution `manifests/choice_item.cddl`,
 `fact.provenance`, and `manifests/view.cddl`, `kind`: a `not_sent` fact is not
 a value); otherwise it keeps its place and draws the not-read glyph, an em dash
-(`NOT_READ`, `ui/screens/ReadFailure.kt:69`). The replication card draws the two
+(`NOT_READ`, `ui/screens/ReadFailure.kt:54`). The replication card draws the two
 standings, by token, and the served and applied totals when the node sent a
 standing, and the line that the node does not report replication when it sent
 neither. That is what the code does, and it is the card's ruling for a 0.5.x
@@ -156,8 +156,8 @@ from").
 ```yaml csd:inputs
 reads:
   # GET /v1/federation/metrics at the node's own address, with the session's bearer when there is one
-  # (`getFederationMetrics`, CIRISApiClient.kt:3572-3594), called at NetworkQueueViewModel.kt:62 (the open, the refresh,
-  # and the poll every 5 s: one loop). The route is the node's (CIRISServer v0.7.5 routes.tsv:123; `/v1/federation` is a
+  # (`getFederationMetrics`, CIRISApiClient.kt:3450-3471), called at NetworkQueueViewModel.kt:58 (the open and the refresh)
+  # and :66-68 (the poll, every 5 s). The route is the node's (CIRISServer v0.7.5 routes.tsv:123; `/v1/federation` is a
   # node prefix no brain proxies, src/federation_surface.rs:19-20), so a device with an AI assistant and one without get
   # the same answers. The operator gate stands in front of it (src/federation_surface.rs:104-115,
   # src/auth/operator_gate.rs:35-47): a caller on the node's own host passes with no session
@@ -208,7 +208,7 @@ instances:
       refused:   "snapshot = ok and snapshot.answer = denied"
       populated: has
     was: {error: [federation_queue_error, federation_queue_not_on_this_node]}
-    was_why: "ReadFailureBlock has a second tag, for a route the device does not serve. Every supported node serves this one, so a 404 is a read that failed (Reading.servedEverywhere) and the second tag is never drawn"
+    was_why: "a failed read is one state; the code draws a 404 in a second block, federation_queue_not_on_this_node, and every supported node serves this route, so a 404 here is the same failed read"
   # The top row. The depth shows a number only when the node sent one (L4); the two counts are the sums of their
   # families, which every answer holds.
   - {id: depth, primitive: Metric, of: snapshot, present: has, shown: "has and snapshot.depth", sent: snapshot.depth, was: text_queue_depth}
@@ -247,15 +247,14 @@ follows whether the node sent a standing. The gate's refusal is its own state,
 not a failed read. The way back out is the shell's (CSD-149), not this card's.
 
 **What the model does not follow** (`CSD5.md` §6). Time: the 5 s between two
-polls. The words of a sentence, the format of a figure, the warning tone of a
-failure count above zero, and the proportions of the sent and received bar. A
-standing's token beyond sent or not: the screen
+polls, and two reads in flight at once. The words of a sentence, the format of
+a figure, the warning tone of a failure count above zero, and the proportions
+of the sent and received bar. A standing's token beyond sent or not: the screen
 draws a known token in words and an unknown one as sent. Each standing apart:
 the model has one fact for both, and the code draws the body when either is
 sent and "—" for the other. Asking again drops the answer first, so between
-two answers of the 5 s read the model draws `loading`; the code does so for the
-person's refresh and keeps the page for a timed read, and there the code is
-right (§2.2, `poll-keeps-answer`). Past its
+two answers of the 5 s read the model draws `loading`; the code keeps the page,
+and for a timed read the code is right (§2.2, `poll-keeps-answer`). Past its
 background grace the app holds every request until it is visible again
 (`AppVisibilityGate`, `CIRISApiClient.kt`), so the 5 s read does not leave then.
 
@@ -266,7 +265,7 @@ screen has today.
 |---|---|
 | `screen_federation_queue` | `card_federation_queue_page` |
 | `btn_federation_queue_refresh` | the same |
-| `federation_queue_error` | `state_federation_queue_snapshot__error` |
+| `federation_queue_error`, `federation_queue_not_on_this_node` | `state_federation_queue_snapshot__error` |
 | `text_queue_depth`, `text_envelopes_sent`, `text_envelopes_received` | `stat_federation_queue_depth`, `stat_federation_queue_sent`, `stat_federation_queue_received` |
 | `card_queue_replication` | `card_federation_queue_replication` |
 | `text_replication_not_reported` | `txt_federation_queue_not_reported` |
@@ -274,8 +273,8 @@ screen has today.
 | `text_replication_served`, `text_replication_applied` | `stat_federation_queue_served`, `stat_federation_queue_applied` |
 | `text_send_failures`, `text_verify_failures` | `stat_federation_queue_send_failures`, `stat_federation_queue_verify_failures` |
 
-Not in the Kotlin today: the block's `__populated` body, whose figures carry
-tags of their own. `entry` and `poll` are not controls and draw nothing.
+Not in the Kotlin today: the block's `__idle`, `__refused` and `__populated`
+bodies. `entry` and `poll` are not controls and draw nothing.
 
 A rename touches the draft flow and two other repositories' tag lists, which
 name these tags: CIRISAgent
@@ -290,12 +289,48 @@ when an entry's pattern stops holding, so closing a gap means deleting its
 entry in the same commit.
 
 ```yaml csd:code_gaps
+- id: bare-404-drawn-as-not-on-this-node
+  card: 'a 404 with no reason id on this route is a failed read and draws the error state: every supported node serves the route'
+  code: 'ReadFailure.of reads the 404 in the exception''s message as an absent route, and ReadFailureBlock draws federation_queue_not_on_this_node with mobile.state_not_on_this_node, which says the thing belongs to an AI assistant and this device runs without one; that is not true of a route the node serves'
+  issue: 'CIRISClient#717'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkQueueScreen.kt
+  open_while: 'tagPrefix = "federation_queue"'
+- id: page-drawn-before-the-first-read
+  card: 'before the first read is asked the block is idle, and no figure, no dash and no not-reported line is drawn as the answer (CSD/5 L3)'
+  code: 'with no snapshot, no read in flight and no failure the screen draws the whole page, which is the first frame, before refreshNow has set the loading flag: every figure as —, the replication card''s line that this device does not report replication, and the bar''s legend as Sent: 0 and Received: 0'
+  issue: 'CIRISClient#717'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkQueueScreen.kt
+  open_until: 'state_federation_queue_snapshot__idle'
+- id: legend-draws-unread-as-zero
+  card: 'a count nobody read is never drawn as 0 (section 1)'
+  code: 'SentReceivedBar is given the two counts with ?: 0L, so its legend draws Sent: 0 and Received: 0 whenever no snapshot is held and the page is drawn'
+  issue: 'CIRISClient#717'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkQueueScreen.kt
+  open_while: 'sent = vm\.envelopesSent \?: 0L'
+- id: failed-reread-keeps-counters
+  card: 'a read that fails draws the error state and no figure (CSD/5 L3, whose named break is the last answer left on screen under an error). For a timed read that fails, section 6.3 question 2 is open; exception text over old figures is neither answer'
+  code: 'after a failed poll or refresh the last snapshot stays drawn, with the exception''s English in an untagged card above it (the error banner); the next read clears that text when it starts, so on a node that keeps failing it goes and comes back every 5 s'
+  issue: 'CIRISClient#717'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkQueueScreen.kt
+  open_while: 'error\?\.let \{ msg ->'
+- id: refresh-keeps-counters
+  card: 'the person''s refresh is a read like the first: while it is out the block is loading, and no figure of the earlier answer is drawn as the answer (CSD/5 L3)'
+  code: 'refreshNow goes straight to the read and keeps the snapshot, and the screen draws its progress indicator only while no snapshot is held, so after a press of refresh the old figures stay and nothing says a read is out'
+  issue: 'CIRISClient#717'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/federation/NetworkQueueViewModel.kt
+  open_while: 'fun refreshNow\(\) \{\s+viewModelScope\.launch \{\s+runRead\("getFederationMetrics"\)'
 - id: poll-keeps-answer
   card: 'the 5 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the figures go and the block is loading on every timed read'
-  code: 'the timed read keeps the snapshot while it is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, CIRISConstitution#284). Build the code''s behaviour, not the flicker. A timed read that fails draws the error state and no figure, as the model has it (section 6.3 question 2)'
+  code: 'the timed read keeps the snapshot while it is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, CIRISConstitution#284). Build the code''s behaviour, not the flicker. What a timed read that fails leaves on screen is the gap failed-reread-keeps-counters'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/federation/NetworkQueueViewModel.kt
-  open_while: 'while \(isActive\) \{\s*// A timed read keeps[^\n]*\n\s*_metrics\.value = readingOf \{'
+  open_while: 'runRead\("getFederationMetrics:auto"\)'
   blocked_on: 'CIRISConstitution#284: a timed read that keeps its answer cannot be written in CSD/5 yet'
+- id: two-reads-at-open
+  card: 'the screen asks once when it is composed'
+  code: 'the composition calls refreshNow and startAutoRefresh together and the loop reads at once, so two reads go out at open, and the first to end clears the loading flag while the other is still out'
+  issue: 'CIRISClient#717'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkQueueScreen.kt
+  open_while: 'vm\.refreshNow\(\)\s+vm\.startAutoRefresh'
 ```
 
 ## 3. Contracts (who)
@@ -308,9 +343,9 @@ earlier reading at CIRISServer 0.5.217, not read again for this pass.
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the snapshot | `GET /v1/federation/metrics` → `{data: {envelopes_sent_total, envelopes_received_total, send_failures_total, verify_failures_total, durable_queue_depth, durable_enqueued_total, transport_bytes_in_total, transport_bytes_out_total, peer_reachability_ratio, inline_text_subscriber_count, replication_envelopes_served_total, replication_applied_total, mesh_started, edge_version, unsourced, plane_note, metrics_totals, host, persist_ask, replication_sessions}}` | CIRISServer: `src/federation_surface.rs:104-115` (the router, behind `require_operator`), `:183-185` (the handler), `:190-258` (the body); `routes.tsv:123`. A node prefix no brain proxies (`:19-20`) | live: `getFederationMetrics` (`CIRISApiClient.kt:3572-3594`, the node's address), polled every 5 s |
+| the snapshot | `GET /v1/federation/metrics` → `{data: {envelopes_sent_total, envelopes_received_total, send_failures_total, verify_failures_total, durable_queue_depth, durable_enqueued_total, transport_bytes_in_total, transport_bytes_out_total, peer_reachability_ratio, inline_text_subscriber_count, replication_envelopes_served_total, replication_applied_total, mesh_started, edge_version, unsourced, plane_note, metrics_totals, host, persist_ask, replication_sessions}}` | CIRISServer: `src/federation_surface.rs:104-115` (the router, behind `require_operator`), `:183-185` (the handler), `:190-258` (the body); `routes.tsv:123`. A node prefix no brain proxies (`:19-20`) | live: `getFederationMetrics` (`CIRISApiClient.kt:3450-3471`, the node's address), polled every 5 s |
 | the standing vocabularies | `carriage_standing` ∈ `unreadable|not_exercised|idle|moving|withholding`; `receive_standing` ∈ `unreadable|not_exercised|idle|converged|applying|refusing` (`src/operator_surface.rs:391-421`, `:486-525` at 0.5.217) | CIRISServer | 0.5.x only. Not served on 0.6 or later (the server's `FSD/SERVER_0_6_REV22_FEDERATION_SURFACE.md` §2 and §7: "not served on 0.6 and stay null") |
-| the fields the screen does not draw | `withholds_by_reason`, `apply_refusals_by_kind`, `replication_round_routing`, `bootstrap_door_outcomes`, `blob_route_refusals` (0.5.x); `mesh_started`, `unsourced`, `metrics_totals`, `host`, `persist_ask`, `replication_sessions` (0.6 or later) | CIRISServer | not modelled. The 0.5 maps belong to the diagnostics tile (`Screen.NetworkDiagnostics`, no CSD in this group); of the 0.6 members the client's model of the answer holds `metrics_totals` alone, by which the Interfaces tile tells the two shapes apart (`models/federation/FederationMetrics.kt`, CSD-048 §3.2) |
+| the fields the screen does not draw | `withholds_by_reason`, `apply_refusals_by_kind`, `replication_round_routing`, `bootstrap_door_outcomes`, `blob_route_refusals` (0.5.x); `mesh_started`, `unsourced`, `metrics_totals`, `host`, `persist_ask`, `replication_sessions` (0.6 or later) | CIRISServer | not modelled. The 0.5 maps belong to the diagnostics tile (`Screen.NetworkDiagnostics`, no CSD in this group); the client's model of the answer has no field for the 0.6 members (`models/federation/FederationMetrics.kt`) |
 
 The route is the node's on both lines, below the oldest node the app supports;
 on the 0.6 line it came back at rev 22 (the server's FSD, §1-§2), before any
@@ -354,8 +389,9 @@ and gets one of:
 None carries a reason id (`err`, `:114-116`; CIRISServer#1053), and the 403's
 sentence is about sideband writes on a read of metrics. CSD-048 §3.3 and §6.4
 set out the same gate, the ids the server gives these answers at its other
-owner gates, and the ask; this card shares them. The route has no 423 and no
-429: no owner's stop and no rate limiter stands in front of it at v0.7.5.
+owner gates, and the ask; this card shares them. Every one of these is drawn
+today as a failed read (§2.2). The route has no 423 and no 429: no owner's stop
+and no rate limiter stands in front of it at v0.7.5.
 
 ## 4. Flow (how)
 
@@ -422,19 +458,18 @@ follows the gate's bodies (§3.3). The 0.5.x shape, the standings and their
 vocabularies are this card's earlier reading at 0.5.217 and were not read
 again.
 
-**Unit tests.** `NetworkFiguresPageTest` (desktop) opens this screen, and the
-Interfaces screen (CSD-048), on a device that answers over a socket: an answer in
-the 0.7.8 shape with its depth drawn "—", one read at open, no figure while a
-refresh is out and after it failed, a 404 and the gate's refusals, and a timed
-read that leaves the answer standing until it has ended.
+**Unit tests.** `NetworkScreensHonestyTest` (commonTest) holds, on a probe of
+the base view model every Network screen shares, that a failed primary read is
+recorded and a later success clears it. No test gives this view model an answer
+in the 0.6 shape, a refusal, or a read that fails while a snapshot is held.
 
 ## 6. Delta — card vs API vs CC
 
 * **Every field the card draws is read — fixed** (§3), including the subscriber
   count under the key the node sends (not drawn on this screen).
-* **No zeros where nothing was read — fixed.** No figure is drawn before an
-  answer, the legend under the sent and received bar included; a queue depth the
-  node did not send is `—`.
+* **No zeros where nothing was read — fixed for the figures, not for the
+  bar's legend.** Every figure is null until read and drawn as `—`; the legend
+  under the sent and received bar draws 0 (§2.2, `legend-draws-unread-as-zero`).
 * **The plane that carries records is shown — on a 0.5.x node.** The card
   shows carriage and receive standings and the replication totals, with the
   node's caveat that the application counters say nothing about them. No node
@@ -452,7 +487,7 @@ and the note under the totals ("The two standings here do") need new words.
 ### 6.2 Defects outside the model
 
 The view model is made with `remember { NetworkQueueViewModel(apiClient) }`
-(`NetworkQueueScreen.kt:70`): a fresh one each visit, so each visit starts
+(`NetworkQueueScreen.kt:66`): a fresh one each visit, so each visit starts
 idle, as the model has it. It is owned by no `ViewModelStore`, so `onCleared`
 never runs; the composition's `onDispose` stops the poll, which is what
 matters. The `onIssueClick` parameter is taken and never used.
@@ -472,8 +507,8 @@ matters. The `onIssueClick` parameter is taken and never used.
    report carriage and receive standings. Until then this card draws what the
    code draws: "—" for the depth and the not-reported line.
 2. **What a timed read leaves on screen.** CSD-048 §6.3 question 3, the same
-   for this screen: as modelled, and as the code does, a timed read that fails
-   draws the error state and no figure; the other answers are written there.
+   for this screen: as modelled a timed read that fails draws the error state
+   and no figure; the code keeps the last figures under the exception's text.
    Decides: CIRISConstitution for the grammar and StateBlock's `freshness`
    slot (CIRISConstitution#284); the client lead for what this screen draws
    meanwhile.

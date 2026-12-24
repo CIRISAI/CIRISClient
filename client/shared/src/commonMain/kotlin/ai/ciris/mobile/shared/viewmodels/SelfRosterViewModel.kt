@@ -6,7 +6,6 @@ import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.ROSTER_W_SELF_DEFAULT_SECS
 import ai.ciris.mobile.shared.models.federation.RosterProposal
 import ai.ciris.mobile.shared.models.federation.RosterStanding
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -64,13 +63,7 @@ enum class RosterSettledHow {
 }
 
 /** A change that was open while this card watched it and no longer is. */
-data class RosterSettled(
-    val proposal: RosterProposal,
-    val how: RosterSettledHow,
-    val reason: String? = null,
-    /** The node said that this removal let go of its device, which erases itself. */
-    val released: Boolean = false,
-)
+data class RosterSettled(val proposal: RosterProposal, val how: RosterSettledHow, val reason: String? = null)
 
 /**
  * The self-key roster card (CSD-095). Every field is as of [fetchedAtMs].
@@ -146,16 +139,6 @@ internal fun settledHow(p: RosterProposal, last: RosterStanding?, roster: List<S
         last?.decision?.outcome == "refused" -> RosterSettled(p, RosterSettledHow.REFUSED, last.decision.reason)
         else -> RosterSettled(p, RosterSettledHow.CLOSED)
     }
-}
-
-/**
- * [history] after a read whose `released_nodes` are [releasedNodes]; [before] is what it was. That list names nodes and not
- * changes, so nothing is said unless there is one for each removal that this read shows done and the one before did not.
- */
-internal fun withReleased(history: List<RosterSettled>, before: List<RosterSettled>, releasedNodes: List<String>): List<RosterSettled> {
-    val landed = history.filter { it !in before && it.proposal.kind == "evict" && it.how == RosterSettledHow.LANDED }
-    if (releasedNodes.isEmpty() || landed.size != releasedNodes.size) return history
-    return history.map { if (it in landed) it.copy(released = true) else it }
 }
 
 class SelfRosterViewModel(
@@ -236,13 +219,9 @@ class SelfRosterViewModel(
                     // A change filed CLOSED is looked at again on every read: the node's
                     // roster can lag the open set by a moment (T10, CIRISServer#802), so
                     // the read that saw it leave may not show it landed yet.
-                    history = withReleased(
-                        gone + s.history.map { h ->
-                            if (h.how == RosterSettledHow.CLOSED && rosterShows(h.proposal, r.roster)) h.copy(how = RosterSettledHow.LANDED, reason = null) else h
-                        },
-                        before = s.history,
-                        releasedNodes = r.releasedNodes,
-                    ),
+                    history = gone + s.history.map { h ->
+                        if (h.how == RosterSettledHow.CLOSED && rosterShows(h.proposal, r.roster)) h.copy(how = RosterSettledHow.LANDED, reason = null) else h
+                    },
                 )
             }
         } catch (e: CancellationException) {
@@ -259,7 +238,7 @@ class SelfRosterViewModel(
                 )
             }
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "list failed: ${errorForLog(e)}");
+            PlatformLogger.w(TAG, "list failed: ${e.message}");
             { s -> s.copy(loaded = true, loading = false, refusal = null, readFailed = true) }
         }
         _state.value = if (epoch == started) apply(_state.value) else _state.value.copy(loading = false)
@@ -286,7 +265,7 @@ class SelfRosterViewModel(
     }
 
     fun askObject(s: RosterStanding) {
-        _state.value = _state.value.copy(confirming = RosterAnswerConfirm(s, assent = false), answerRefusal = null, answerUnknown = false, lastAnswer = null)
+        _state.value = _state.value.copy(confirming = RosterAnswerConfirm(s, assent = false), answerRefusal = null, lastAnswer = null)
     }
 
     fun dismissConfirm() {
@@ -317,8 +296,6 @@ class SelfRosterViewModel(
                 epoch++
                 val s = _state.value
                 val after = r.proposal
-                // The device of the removal this agreement landed is let go of, whatever roster this card still holds.
-                val released = c.assent && c.standing.proposal.kind == "evict" && r.releasedNodes.size == 1
                 _state.value = s.copy(
                     working = null,
                     answered = s.answered + (id to c.assent),
@@ -329,8 +306,7 @@ class SelfRosterViewModel(
                     // roster this card holds decides, and a CLOSED entry is looked at
                     // again on every read until the roster shows it (see read()).
                     history = if (r.settled && s.history.none { it.proposal.id == id }) {
-                        val how = settledHow(c.standing.proposal, after ?: c.standing, s.roster)
-                        listOf(if (released) how.copy(how = RosterSettledHow.LANDED, reason = null, released = true) else how) + s.history
+                        listOf(settledHow(c.standing.proposal, after ?: c.standing, s.roster)) + s.history
                     } else s.history,
                 )
             } catch (e: CancellationException) {
