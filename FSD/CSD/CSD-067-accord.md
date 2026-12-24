@@ -141,6 +141,12 @@ owner: CIRISClient
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'v1/accord/final-genesis'
   blocked_on: 'O1, O2'
+- id: cosign-offered-where-it-cannot-land
+  card: 'Co-sign is offered on an invocation only when the device can take another holder''s voice for it'
+  code: 'every pending invocation offers it. Server 0.7.8 lists a resumption short of voices among them (GET /v1/accord/invocations) and has no route that takes a second voice, so the press can only fail there'
+  issue: 'CIRISClient#721'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/Attestation.kt
+  open_while: 'AttOp\.Cosign -> att\.status == AttStatus\.Pending &&'
 ```
 
 **Model.** What this card draws and offers, cited from CIRISConstitution's formal model (pinned in `packaging/model/`) and held to it by `packaging/check_csd_model.py`: a modelled state the card leaves out, or a signer, policy or confirm that differs, fails CI.

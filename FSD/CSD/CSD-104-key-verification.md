@@ -410,7 +410,9 @@ acts:
    the first refusal and says what landed (the partial sentence). The model has
    one write, `record_mismatch`, and the same refusal and failure branches. The
    run is unit-tested (`NetworkPeerDetailSasTest`), not walked.
-3. **What a write's answer says.** After a trust write the screen replaces the
+3. **What a write's answer says.** A 200 that names `block.label_kept: false`
+   (0.7.8, a person's id) changed whether the peer is refused and kept no label,
+   and that is said (gap `label-not-kept-unsaid`). After a trust write the screen replaces the
    peer with the node's answer, so the selected trust follows the write. The model
    keeps the trust the read carried.
 4. **Which remedy.** A refused answer is drawn by remedy (owner, key, route,
@@ -502,6 +504,25 @@ different screen. Left open (§3.2, question 3).
   issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NetworkPeerDetailViewModel.kt
   open_while: '^\s*_error\.value = msg\s*$'
+- id: label-not-kept-unsaid
+  card: 'a trust change the device answers without keeping the label says so (section 2.1, 3)'
+  code: 'server 0.7.8 answers a trust change on a person''s id, which holds a `:`, with 200 and `block.label_kept: false`: blocking and unblocking work, no other label is kept. Nothing in the app reads the member, so the page draws the old label again and says nothing'
+  issue: 'CIRISClient#718'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_until: 'label_kept'
+- id: look-not-kept-for-a-persons-id
+  card: 'an icon and a colour chosen for a peer are kept'
+  code: 'for an id that holds a `:` the server cannot name the config row and answers PUT /v1/federation/peers/{key_id}/appearance with 500 (src/federation_peers.rs store_sideband at 0.7.8), so the page says that the save failed'
+  issue: 'CIRISClient#718'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
+  open_while: 'onSaveAppearance|saveAppearance'
+  blocked_on: 'CIRISServer: the look of a peer whose id holds a colon has no place to be kept'
+- id: back-never-drawn
+  card: 'the screen draws no back of its own: inside the shell the shell''s arrow leaves'
+  code: 'NetworkPeerDetailScreen passes btn_peer_detail_back as ScreenTopBar''s navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn'
+  issue: 'CIRISClient#734'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
+  open_while: '"btn_peer_detail_back"'
 ```
 
 ## 3. Contracts (who)

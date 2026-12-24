@@ -837,6 +837,12 @@ as a failure.
   issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
   open_while: '"Delete System Provider\?"|"Disable CIRIS Services\?"|"No providers registered"'
+- id: no-models-drawn-as-failed
+  card: 'a provider that answered and named no model is said as that (`check.models: none`)'
+  code: 'the check reads an empty list as a failed one, whatever the source says'
+  issue: 'CIRISClient#706'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/LlmConfigCheck.kt
+  open_while: 'listed\.models\.isEmpty\(\) -> CheckState\.FAILED'
 ```
 
 The code's confirm in front of the Advanced switch, as the model would hold it were it ruled for. It is not gated:

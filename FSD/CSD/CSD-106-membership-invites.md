@@ -176,7 +176,7 @@ fields:
     use: display-only
     type: timestamp
     example: "2026-10-15T00:00:00+00:00"
-    renders: "'Until {date}' in the inbox and 'expires {date}' on a pending roster row, from the proposal's signed expires_at (14 days by default, at most 30; on 0.6 the inbox row's date is the node's display default, arrival plus 14 days, not the signed proposal's, §2.2). The client never judges expiry on its own clock: the node's `state` says expired"
+    renders: "'Until {date}' in the inbox and 'expires {date}' on a pending roster row, from the proposal's signed expires_at (14 days by default, at most 30; on 0.6 the inbox row's date is the held proposal's own expiry, else arrival plus 7 days, §2.2). The client never judges expiry on its own clock: the node's `state` says expired"
     tag: "invitation_expires_*"
   - ceg: x_private:membership_invite_withdraw
     use: emit
@@ -621,7 +621,8 @@ node.** The exact shapes are §3.2.
   voice: in a private room (the default) a room key, not the person, so "Who
   invites you" names a short key unless a contact holds that key. A pair room's
   row also carries `chat_with` (the opener's person key), `superseded` and
-  `private`, and `contact_requests` is an empty list. **Open (CIRISServer):**
+  `private`, and `contact_requests` lists the people waiting for an answer
+  (empty before 0.6.5). **Open (CIRISServer):**
   whether a group invitation will carry the inviting person's key.
 * **Two clocks, and the sheet comes before both.** Read from CIRISServer
   e06b8e71 (`src/communities.rs` `invite`, `src/rooms.rs` `INVITE_TTL_S` /
@@ -762,6 +763,12 @@ node.** The exact shapes are §3.2.
   issue: 'CIRISClient#733'
   where: client/desktopApp/src/main/resources/localization/en.json
   open_while: 'an invitation that lasts 14 days'
+- id: one-roster-tag-for-every-room
+  card: 'the state of a room''s invitations is that room''s: with several rooms on the page each says its own'
+  code: 'the page that lists every room draws one container per room, all with the one tag state_layer_family_roster, so a test reads the first room''s state for all of them'
+  issue: 'CIRISClient#719'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InvitesScreens.kt
+  open_while: 'testable\(InviteTags\.ROSTER_STATE, rosterInvitesState\(read\)\)'
 ```
 
 ## 3. Contracts (who)
@@ -825,7 +832,7 @@ marked) answers: 401 `auth.owner_gate.missing_bearer`, 401 `auth.owner_gate.inva
 `community.author_signer_unavailable`.
 
 * **R1 `GET /v1/self/invites`.** No request. 200 `{invitee_key_id, invites: [{proposal_id, group_kind, group_id, group_name, is_pair_room, chat_with, superseded, private, role, proposer_key_id, proposed_at, expires_at}], contact_requests}`.
-  `proposal_id` and `group_id` are both the room's id; `group_kind` is always `"community"`; `role` is always null; `proposer_key_id` is the inviting voice (a room key in a private room, the person in a public one); `chat_with` (the opener's person key) is set on a pair room's row only; `superseded` is true on a pair invitation that lost a both-opened race; since 0.7.7 a row also has `claims_to_be` (the person a pair invitation names) and `inviter_proven` (true, false, or null while that isn't known), and `chat_with` and `superseded` are set only where it is true (`src/membership_invites.rs:147-161`); `proposed_at` is the arrival time, `expires_at` that plus 14 days; there is no `tier`. `contact_requests` is `[]`. Refusals: the owner gate, `membership.delegate_may_not_answer`, `membership.author_signer_unavailable`, 503 `chat.store_unavailable` ("The inbox is not readable.").
+  `proposal_id` and `group_id` are both the room's id; `group_kind` is always `"community"`; `role` is always null; `proposer_key_id` is the inviting voice (a room key in a private room, the person in a public one); `chat_with` (the opener's person key) is set on a pair room's row only; `superseded` is true on a pair invitation that lost a both-opened race; since 0.7.7 a row also has `claims_to_be` (the person a pair invitation names) and `inviter_proven` (true, false, or null while that isn't known), and `chat_with` and `superseded` are set only where it is true (`src/membership_invites.rs:147-161`); `proposed_at` is the arrival time, `expires_at` the held proposal's own expiry, else the arrival plus 7 days; there is no `tier`. `contact_requests` holds the people waiting for an answer (since 0.6.5), as `GET /v1/contacts/requests` lists them. Refusals: the owner gate, `membership.delegate_may_not_answer`, `membership.author_signer_unavailable`, 503 `chat.store_unavailable` ("The inbox is not readable.").
 * **R2 `POST /v1/self/invites/{proposal_id}/accept` and `…/decline`.** `{proposal_id}` is the room id. No body. 200 `{state: "accepted"|"declined", proposal_id, reply_id, group_kind: "community", group_id, awaiting}`; `awaiting` is `"the group's widening"` on accept and null on decline. Refusals: the owner gate, `membership.delegate_may_not_answer`, `membership.author_signer_unavailable`, 404 `membership.invite_not_found`, 409 `rooms.person_record_not_held`, 400 `membership.binding_key_malformed`, 413 `mailbox.envelope_invalid`, 503 `membership.no_mesh`, 503 `membership.mailbox_unavailable`, 502 `chat.write_failed`, 503 `chat.store_unavailable`.
 * **R3 `POST /v1/communities/{id}/invites`** (and `…/members`). Request `{key_id, role?, introduction?: [hex]}`; `introduction` is the invitee's `rows_hex` from R6. 202 `{state: "invited", proposal_id, group_kind: "community", group_id, invitee_key_id, role, expires_at}`: `proposal_id` is the envelope's id, `role` is echoed, `expires_at` is two hours out. Refusals: the owner gate, `community.delegate_may_not_author`, `community.author_signer_unavailable`, 400 `community.malformed`, 404 `community.not_found`, 400 `membership.invitee_malformed`, 409 `membership.invitee_has_no_binding_key`, 400 `membership.binding_key_malformed`, 413 `mailbox.envelope_invalid`, 503 `membership.no_mesh`, 503 `membership.mailbox_unavailable`, 409 `rooms.person_record_not_held`, 502 `chat.write_failed`, 503 `chat.store_unavailable`. Since 0.7.7 also 409 `community.already_member` and 403 `community.not_a_contact` (`src/communities.rs:577-595`); an older 0.6 node tests neither. An id the bundle has no sentence for draws the generic line (`mobile.community_act_failed`) with the node's detail (`RefusalLine`, `CommunitiesScreens.kt`).
 * **R4 `GET /v1/communities/{id}/invites`.** 200 `{community_id, invites: []}`, always empty: an invitation is an envelope the inviter's node does not keep. Refusals: the owner gate, 403 `community.delegation_denied`, 404 `community.not_found`.

@@ -817,7 +817,8 @@ acts:
   # row (`look`), and those are drafted below. A press here never invites.
   - {id: chat, per: contact, present: "has_rows and not invited", effect: [{leave: true}], was: "btn_contacts_chat_$keyId"}
   - {id: chat_accept, per: contact, present: invited, effect: [{open: accept}], was: "btn_contacts_chat_accept_$keyId"}
-  # Cancel a request the node keeps, while nothing has left. The list and its lines are read again.
+  # Cancel a request the node keeps, while nothing has left. The list and its lines are read again, and one that was
+  # refused or got no answer says so on the row (gap `refused-cancel-says-nothing`).
   - id: request_cancel
     per: contact
     present: "has_rows and contacts.flagged"
@@ -992,7 +993,7 @@ requests 503 (observed 2026-12-02). Anything the client does not do is a code ga
 | contact requests, `GET /v1/contacts/requests` (CSD-109's section) | answers 503 `contacts.store_unavailable` with an error that contains `contacts.awaits_persist`. Drawn as not on this node, never as an error. The client reads it so: a 503 whose reason or detail contains `awaits_persist` is `ContactRequestsRead.NotOnThisNode` (`ContactRequestsViewModel.load`) |
 | sharing my code, "add me" (CSD-092's card) | the person's code, `GET /v1/self/contact-code`: 200 after a claim, format `fedcode-e2`; it can embed only this node on 0.6. This is the only route that answers a person's code (CIRISServer, 2026-12-05). The `contact_code`, `contact_qr_payload` and `contact_code_unavailable` members of the node-code answer (`GET /v1/federation/node-code`; V4, CIRISServer 844c0a74) name a NODE, for adding a device and for claiming, never for "add me": pasted into People's add they answer `kind: node`. The candidate answered 404 on `GET /v1/self/node-code` (observed 2026-12-04) and 200 on `GET /v1/federation/node-code` (the 0.5 node code) |
 | declining any invitation, a community's or a pair room's | one step (CC 4.5.13). The row is a `membership:{stage}` attest at stage `decline`, `refs.answers` the proposal row, signed by the person the proposal names (CIRISServer 0.6). The pinned cell answers by stage, and at stage `decline` it is one step |
-| the invitations to talk, `GET /v1/self/invites` | served (`membership_invites.rs`, merged into the chat router). Answers `{invitee_key_id, invites: [{proposal_id (the room id), group_kind: "community", group_id (the room id), group_name, is_pair_room, chat_with, superseded, private, role: null, proposer_key_id, proposed_at, expires_at}], contact_requests: []}`. A pair room is `is_pair_room: true`, matched to the contact whose `key_id` equals `chat_with` (a 0.6 row has no `chat_community_id`); a `superseded` one is not shown. Reading it needs the person's signing pen: 403 `membership.author_signer_unavailable` / `membership.delegate_may_not_answer`, 503 with the rooms' reason |
+| the invitations to talk, `GET /v1/self/invites` | served (`membership_invites.rs`, merged into the chat router). Answers `{invitee_key_id, invites: [{proposal_id (the room id), group_kind: "community", group_id (the room id), group_name, is_pair_room, chat_with, superseded, private, role: null, proposer_key_id, proposed_at, expires_at}], contact_requests: [the people waiting for an answer, since 0.6.5; empty before]}`. A pair room is `is_pair_room: true`, matched to the contact whose `key_id` equals `chat_with` (a 0.6 row has no `chat_community_id`); a `superseded` one is not shown. Reading it needs the person's signing pen: 403 `membership.author_signer_unavailable` / `membership.delegate_may_not_answer`, 503 with the rooms' reason |
 | accept an invitation to talk | `POST /v1/self/invites/{proposal_id}/accept` (CSD-091 §2.3.1) |
 | decline it, `POST /v1/self/invites/{proposal_id}/decline` | 200 `{state: "declined", proposal_id, reply_id, group_kind, group_id, awaiting: null}`; signs a `membership:decline` row, `refs.answers` the proposal, by the person (`rooms.rs`). Refusals: 404 `membership.invite_not_found`, 403 `membership.delegate_may_not_answer`, 403 `membership.author_signer_unavailable`, 502 `chat.write_failed`, 503 `chat.store_unavailable`, and the four `auth.owner_gate.*`. English is in the bundle except, to check, `chat.write_failed` and `chat.store_unavailable` |
 | the receipt on a row (`grant`) | 0.6 has no grant. On any edition other than 1 the receipt does not name a consent: "What it is" reads "A contact kept on this device only. Nothing was signed.", and "Who sent it", "Who can see it" and the rule read "This was not provided." |
@@ -1275,6 +1276,24 @@ commit that closes it.
   issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
   open_while: 'viewModel\.invitationOf\(c\.keyId\)\?\.let \{ openRoom\(c, it\.groupId, it\.proposalId\) \} \?: onOpenChat\(c\)'
+- id: refused-cancel-says-nothing
+  card: 'a Cancel the device refused, or that got no answer, says so on the row'
+  code: 'ContactOpens.act writes the failure to the log and reads the list again; the row offers Cancel as before and nothing says that it did not work'
+  issue: 'CIRISClient#718'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactOpens.kt
+  open_while: '\$what failed: '
+- id: owner-refusal-speaks-of-roles
+  card: 'who may not see the contacts reads why, in words a person knows'
+  code: 'the sentence of auth.owner_gate.not_owner is the server''s: "contacts and chat are owner (SYSTEM_ADMIN) surfaces", and three more speak of SYSTEM_ADMIN (admin, commons_surface and mesh_config .refusal.not_owner)'
+  issue: 'CIRISClient#718'
+  where: client/shared/src/desktopMain/resources/localization/en.json
+  open_while: 'contacts and chat are owner \(SYSTEM_ADMIN\) surfaces'
+- id: add-hint-names-only-the-code
+  card: 'the add takes a contact code, and since server 0.6.6 a federation ID, which the device looks up (section 2.1)'
+  code: 'on a server from 0.6 on the line over the field names the contact code only (mobile.contacts_add_hint_person), so nobody learns that a federation ID works too'
+  issue: 'CIRISClient#718'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
+  open_while: 'if \(edition2\) "mobile\.contacts_add_hint_person" else "mobile\.contacts_add_hint"'
 ```
 
 **Open questions.**

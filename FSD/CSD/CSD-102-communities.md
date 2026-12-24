@@ -265,7 +265,8 @@ closed).
   at all, or a 5xx (the node failed part way, so the change may have been made),
   is `unknown_result`, which says it is not known whether the change was made,
   with the node's reason id under it when it sent one; a change that did apply
-  says `applied`. A bare empty 404 on a write is not a refusal and not an
+  says `applied`, in the person's words for the act and never the wire's (gap
+  `done-line-names-the-wires-word`). A bare empty 404 on a write is not a refusal and not an
   unknown: it says this node does not serve that act. A 409
   `community.quorum_pending` is a held change, drawn by the held card.
 
@@ -726,6 +727,12 @@ the right behaviour. When a gap closes, its entry is deleted in the same commit.
   issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
   open_while: 'body = s\("community_read_failed_body"\)'
+- id: done-line-names-the-wires-word
+  card: 'the line after a change names what was done in the person''s language (`applied`)'
+  code: 'only founding has a sentence of its own; every other act is put into "Done: {op}." as the wire''s word, so leaving reads "Done: leave." in all 29 languages'
+  issue: 'CIRISClient#719'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CommunitiesScreens.kt
+  open_while: 's\("community_applied", "op", op\)'
 ```
 
 ## 3. Contracts (who)

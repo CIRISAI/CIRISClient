@@ -802,6 +802,12 @@ holding, so closing a gap means deleting its entry in the same commit.
   issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SkillStudioViewModel.kt
   open_while: 'val toolIndex = dialogState\.toolIndex\s*if \(toolIndex in draft\.tools\.indices\)'
+- id: type-of-an-input-cannot-be-chosen
+  card: 'the type of an input is chosen from a list in the form for an input (param_type)'
+  code: 'the field draws an arrow and a list that nothing opens: showTypeMenu is never set to true, so every input stays of the type it was made with'
+  issue: 'CIRISClient#706'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/SkillStudioDialogs.kt
+  open_until: 'showTypeMenu = (true|!showTypeMenu|it)'
 ```
 
 ## 3. Contracts (who)

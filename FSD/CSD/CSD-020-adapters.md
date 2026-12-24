@@ -1343,6 +1343,12 @@ entry in the same commit.
   issue: 'CIRISClient#629'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: '(?s)fun (?:submitWizardStep\([^)]*\)|initiateOAuthStep\(\)) \{(?:(?!_wizardLoading|viewModelScope\.launch).)*viewModelScope\.launch'
+- id: sign-in-again-draws-the-types
+  card: 'while a sign-in for a connector that is already set up starts, and after it was refused or got no answer, the wizard says that and nothing else'
+  code: 'the dialog knows only whether a session is open, so it draws the list of adapter types ("Add adapter") under a sign-in that is starting or did not start, and a press there begins another adapter'
+  issue: 'CIRISClient#707'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AdapterWizardDialog.kt
+  open_until: '[Rr]eauth'
 ```
 
 ## 3. Contracts (who)

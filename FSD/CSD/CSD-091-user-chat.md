@@ -1080,6 +1080,12 @@ formal model (pinned in `packaging/model/`) and held to it by
   issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/chat/UserChat.kt
   open_until: 'val reaction'
+- id: back-never-drawn
+  card: 'the screen draws no back of its own: inside the shell the shell''s arrow leaves'
+  code: 'ChatScreen passes btn_chat_back as ScreenTopBar''s navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn'
+  issue: 'CIRISClient#734'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
+  open_while: '"btn_chat_back"'
 ```
 
 ## 3. Contracts (who)

@@ -77,6 +77,18 @@ owner: CIRISClient
   issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SafetyViewModel.kt
   open_while: 'No federation identity on this device yet\.'
+- id: second-look-has-no-line
+  card: 'after a rung that got no answer, the selection is asked again and the page says how that read stands (`held_rows_line`)'
+  code: 'the second look (AdminLadderViewModel.noAnswerAfterCommit) puts its answer in the preview''s place without a word: no line says that it is out, and one that failed is written to the log only'
+  issue: 'CIRISClient#722'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdminLadderViewModel.kt
+  open_while: '"re-read after a no-answer commit failed:'
+- id: back-never-drawn
+  card: 'the screen draws no back of its own: inside the shell the shell''s arrow leaves'
+  code: 'ModerationScreen passes btn_moderation_back as ScreenTopBar''s navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn'
+  issue: 'CIRISClient#734'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
+  open_while: '"btn_moderation_back"'
 ```
 
 **Model.** What this card draws and offers, cited from CIRISConstitution's formal model (pinned in `packaging/model/`) and held to it by `packaging/check_csd_model.py`: a modelled state the card leaves out, or a signer, policy or confirm that differs, fails CI.

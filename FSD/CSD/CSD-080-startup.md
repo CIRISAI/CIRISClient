@@ -709,7 +709,7 @@ node refuses it, the remember token (`POST /v1/auth/remember/session`, its new
 token kept, its session adopted); only then Login. The rule, its gate
 (`signin-state` `owner_signin.remember`; never a version string) and its tests
 are CSD-081 §4.2's; Startup only calls `StaySignedIn.launchSession` before its
-existing check. 0.6: pending (CIRISServer#992).
+existing check. Served since 0.6.11 (CIRISServer#992).
 
 **A session is handed on once it has settled (CIRISClient#455).** Where the
 launch renews the stored session (`POST /v1/auth/refresh`, which revokes the

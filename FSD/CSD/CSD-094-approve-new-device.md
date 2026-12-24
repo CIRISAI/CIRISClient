@@ -495,7 +495,9 @@ share sheet itself (Android's chooser, iOS's activity sheet) is not run by any t
 
 **The CSD/5 model (§2.1).** `check_csd5.py` walks the card's states and finds no law
 broken. It leaves out what it cannot see (CSD5 §6): the Kotlin tie, the 3 s read's
-timing, and what an answer says beyond done, refused or unanswered. Read from source, not
+timing, what an answer says beyond done, refused or unanswered, and that Share is drawn
+only where the platform has a share sheet (`rememberTextShare`; a card has no key for the
+platform, CIRISClient#735). Read from source, not
 observed on a node: every `where:` clause and all of §3.
 
 **A real run** is CSD-093 §5's: two nodes, A claimed and signed in on this client, B

@@ -32,8 +32,9 @@ outcome (§2) exists at all.
 
 **A withdrawal is always signed by the person, never the node.** On 0.5.x that
 holds for `POST /v1/federation/peering/revoke` and `DELETE /v1/contacts/{key_id}`
-alike. On 0.6 the DELETE withdraws no grant (it removes the node's contact records,
-§3), and only the POST withdraws.
+alike. On 0.6 the DELETE withdraws no grant; since 0.7.7 it signs, as the person,
+the withdrawals of the rows that introduced them to that contact (§3), before that it
+only removes the node's contact records.
 There is one limit, and the screen must carry it: grants the node
 wrote before the person re-signed them cannot be withdrawn and stay live. On 0.5.x the
 route lists them as `remaining_grants`; on 0.6 the only signal is the 409
@@ -205,7 +206,9 @@ Where the card and the Kotlin differ, the blocks say what the card means and
 **The screen does not read the node's edition, and need not.** Every route it
 calls answers the same members on a 0.5.x node and on a 0.6 node
 (`edition` 2 on `GET /v1/federation/conformance`), apart from three things the
-Kotlin already tolerates and §2.3 lists. So no guard here names `edition`, and
+Kotlin already tolerates and §2.3 lists, and apart from the set-up itself: from 0.6 on
+`POST /v1/federation/peering` answers 501 `federation.peering_not_in_0_6`, so nothing is set up
+there and the page should not offer it (gap `set-up-the-server-no-longer-does`). So no guard here names `edition`, and
 the model is one model for both.
 
 ```yaml csd:inputs
@@ -452,6 +455,12 @@ modelled here. CSD-039 needs to change; this card does not edit it.
   issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ConsentObjectsViewModel.kt
   open_while: 'failed before grants: [\s\S]{0,420}?message = "mobile\.manage_consent_msg_no_answer"'
+- id: set-up-the-server-no-longer-does
+  card: 'on a server that does not link two devices this way, Set up is not offered, and the page says what to do instead (section 2.1)'
+  code: 'Set up is offered on every server. From 0.6 on POST /v1/federation/peering always answers 501 federation.peering_not_in_0_6, whose sentence the bundle has; the press does not get that far, because the other device is built without an address (baseUrl = "") and the first read of its key record fails'
+  issue: 'CIRISClient#727'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ConsentObjectsViewModel.kt
+  open_while: 'baseUrl = "", pinnedKeyId = on\.keyId'
 ```
 
 **Old tags.** Every tag on this screen is a literal at its call, and the table in
@@ -495,7 +504,7 @@ not modelled. A node pair whose node B has no reachable address (§3) still draw
 | each node's key record | `GET /v1/federation/self-key-record` | CIRISServer | live (`src/federation_admin.rs`), node-only. **0.6: served, same route** (unauthenticated by design) |
 | grant a direction | `POST /v1/federation/peering` → `grant_attestation_id` | CIRISServer | live (`src/federation_admin.rs`), node-only. The response carries no `granted` member; `PeeringResponse.isGranted` reads the id (#112). **0.6: served, same request and response** (`peer_key_id`, `peer_key_record`, `attestation_prefixes`; answers `peer_key_id`, `grant_attestation_id`, `grant_content_hash`, `freshly_emitted`, `attestation_prefixes`, `reconciler_note`, `negotiated_ceg_wire_version`, `conformance`). The response also carries `peer_transit_route`, and the request accepts optional `peer_transport_destination`, `ceg_wire_version` and `wire_vocabulary_sha256`. **The node narrows the prefixes it was sent** and echoes what landed in `attestation_prefixes`: it leaves out `trace:` unless the owner has chosen to share traces (`drop_unchosen_traces`, `src/peer.rs`; that choice is CSD-039's), and the client never draws the answered prefixes (gap `answered-prefixes-not-drawn`). Refusals there carry an `error` string and **no `reason_id`**: 401 (no or an invalid session), 403 (no owner-binding, or not owner, or the node's conformance level does not claim the peering roles), 409 (incompatible peer wire), 400 (malformed, a peer key registration the admission gate rejected, or `peer_key_id` differs from the record's), 403 with a `delegation_denied` envelope `{error, denied_by, verb, goal, detail}` for a delegate without the peer verb, 403 with a `conformance_level` envelope `{error, required, declared, missing, detail}`, 500 (the grant could not be emitted), 503 (store unreadable) |
 | **withdraw a grant** | `POST /v1/federation/peering/revoke {attestation_id}` → `{attestation_id, withdraws, peer_key_ids, cohort_scope, remaining_grants}` | CIRISServer | **live** since ciris-server 0.5.218 (CIRISServer#657). Signed as the person. 409 `consent.grant_not_owner_authored {grants}` is the same fact with nothing withdrawn and is read as `remaining_grants`, not as an error. **0.6: served** (`src/contacts_chat.rs` `revoke_grant`; read from source, not run). Same request. 200 answers `{attestation_id, peer_key_ids, withdraws, cohort_scope}` with **no `remaining_grants`**. Refusals, each with a `reason_id`: 401 `auth.owner_gate.missing_bearer` / `invalid_session`, 403 `auth.owner_gate.not_owner`, 503 `auth.owner_gate.store_unavailable`, 503 `auth.owner_gate.no_self_identity`, 403 `auth.owner_gate.node_unowned`, 403 `consent.delegation_denied` (a delegate without the peer verb), 400 `consent.malformed_body`, 503 `consent.store_unavailable`, 404 `consent.grant_not_live` (not a live grant of this node, a withdrawn one included), 409 `consent.grant_not_owner_authored {grants}` (the node wrote it before the person signed), 403 `consent.delegate_may_not_withdraw`, 403 `consent.author_signer_unavailable` (the node cannot wield the owner's key), 500 `consent.withdraw_failed`. The client picks nothing by edition here: one reading serves both. |
-| un-contact a person | `DELETE /v1/contacts/{key_id}` | CIRISServer | live since 0.5.218 (#657; the client side is #112); the People side is CSD-005. **0.6: served, and it withdraws no grant**: it removes the node's dial-hint records for the key (a person's identity removes each of their nodes) and answers `{key_id, removed: [node ids]}`, with no `remaining_grants` (`src/contacts_chat.rs` `remove_contact`, 0.6 rev 18). It is CSD-005's row, and CSD-005 owns reading it (the client's `RemoveContactResponse` expects `withdrawn` and `remaining_grants`) |
+| un-contact a person | `DELETE /v1/contacts/{key_id}` | CIRISServer | live since 0.5.218 (#657; the client side is #112); the People side is CSD-005. **0.6: served, and it withdraws no grant**: it removes the node's dial-hint records for the key (a person's identity removes each of their nodes) and answers `{key_id, removed: [node ids]}`, with no `remaining_grants` (`src/contacts_chat.rs` `remove_contact`, 0.6 rev 18). Since 0.7.7 it also signs the withdrawals of the bindings and occurrences addressed to that contact, and answers `rows_withdrawn` and who signed. It is CSD-005's row, and CSD-005 owns reading it (the client's `RemoveContactResponse` expects `withdrawn` and `remaining_grants`) |
 | the grant's envelope (attester, `for_key_id`, scope, dimension) | not requested by the client; `grant_receipt` exists node-side (`src/peer.rs:1525`) | CIRISServer + CIRISClient | **unconfirmed** — blocks `building` for `text_consent_attester` and `text_consent_for_key`. CIRISServer#616. |
 | a read of node A's peering grants | none | CIRISServer | **missing.** Revoke names a grant by id and the node lists none, so the control works only on a grant set up here in this session. |
 | the traces opt-in | — (was `GET`/`PUT /v1/my-data/accord-settings`, CIRISAgent) | CIRISAgent, via **CSD-039** | **not this card's.** The Data card reads it back, so it owns the write; `btn_open_data_sharing` opens it. One door, not three: on a node-only build a switch here would be drawn over a 404. |

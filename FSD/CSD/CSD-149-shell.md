@@ -289,8 +289,7 @@ registry draft 6 as L6 (`a6405c2c`); the pin, draft 7, keeps it unchanged.
    its cell reads there: one step when its row is placed at `self` or the
    cell says one step, a sheet when its row widens or has no way back. A
    ConfirmSheet is never put in front of a write the rule leaves to one step,
-   so a note to self, and an add that signs no row and can be undone, take
-   one step.
+   so a note to self takes one step.
    * **A pick places a row and decides nothing else.** A `DestinationPicker`
      chooses the scope a row is placed at, with its group. A pick never
      decides where a write is entered and is never the confirm; a pill on a
@@ -311,8 +310,9 @@ registry draft 6 as L6 (`a6405c2c`); the pin, draft 7, keeps it unchanged.
      both `always`, so it is confirmed whatever was picked. That sheet is
      where this section's "who will see it" is said. Whether the conversation
      exists is known only from a read that was answered (L3, L8).
-   * **Adding a contact by code takes one step.** On 0.6 it signs no row and
-     can be undone.
+   * **Adding a contact by code meets a sheet.** On 0.6 it signs, as the
+     person, the rows that introduce their devices to the one who is added
+     (CSD-005 §2.1), and removing the contact doesn't take back what was seen.
    * **Adding a file from Files** has two outcomes. Opened in the room, the
      add is entered on the room and takes one step. Started on the list, it
      is entered at `self`, whether a picker or a row names the room: one step
