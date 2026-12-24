@@ -371,19 +371,19 @@ def test_the_iphones_runtime_starts_without_the_last_launchs_count():
 # ── A node that ANSWERS is not a node that is OWNED (Android leg) ────────────
 #
 # Run 36600766576: the Android leg's node was fresh (the desktop leg's seeded
-# node had been stopped, as the workflow intends), the client's
-# `checkFirstRunStatus` took its NODE-only branch, and that branch returned
-# "setup complete" the moment the node answered `/health` — the #48 shortcut,
-# written for the run-without-AI hand-off, where the node HAD been claimed.
-# Login rendered with isFirstRun=false, "Local login" opened a password form
-# for an owner that did not exist, and the session fixture called it "did not
-# reach Setup". Desktop never saw it because its ActiveBackend was still the
-# agent pin at that point, so it took the /v1/setup/status path and got FRESH.
+# node had been stopped, as the workflow intends), and the client's first-run
+# check answered "setup complete" the moment the node answered `/health` — the
+# #48 shortcut, written for the run-without-AI hand-off, where the node HAD been
+# claimed. Login rendered with isFirstRun=false, "Local login" opened a password
+# form for an owner that did not exist, and the session fixture called it "did
+# not reach Setup".
 #
-# Pinned at the source: the NODE-only branch must ask the node whether it has
-# an owner (`probeNodeOwnership` / `nodeHasOwner`) before it may answer false.
+# The check is one question with four answers now (`FirstRunCheck.kt`), proved
+# where it runs (`FirstRunCheckTest`, `SignInWireTest`). Pinned at the source: it
+# decides on the node's two stores and never on the node answering, and the
+# launch has no check of its own beside it.
 
-CIRISAPP = SHARED / "commonMain" / "kotlin" / "ai" / "ciris" / "mobile" / "shared" / "CIRISApp.kt"
+FIRST_RUN_CHECK = CIRISAPP.parent / "viewmodels" / "FirstRunCheck.kt"
 
 
 def _block(src: str, open_brace: int) -> str:
@@ -398,28 +398,17 @@ def _block(src: str, open_brace: int) -> str:
     return src[open_brace:]
 
 
-def _node_only_branch_of_first_run_check() -> str:
+def test_the_first_run_check_asks_both_stores_of_the_node_before_it_says_first_run():
+    src = FIRST_RUN_CHECK.read_text(encoding="utf-8")
+    body = _block(src, src.index("{", src.index("suspend fun askOwnerOnce(")))
+    first_run = body.index("OwnerAnswer.FirstRun")
+    for store in ("reads.setupRequired()", "reads.owner()"):
+        assert 0 <= body.find(store) < first_run, f"a first run is said before {store} was asked"
+    for shortcut in ("isNodeReachable(", "getNodeHealth(", "/health"):
+        assert shortcut not in src, f"{shortcut}: a node that answers was once taken for one that has an owner"
+
+
+def test_the_launch_asks_that_check_and_nothing_of_its_own():
     src = CIRISAPP.read_text(encoding="utf-8")
-    start = src.index("private suspend fun checkFirstRunStatus(")
-    body = _block(src, src.index("{", src.index(")", start)))
-    # The function opens with `val nodeUrl = if (ActiveBackend.endpoint == …)`,
-    # which is the same test on a different question; the branch wanted is the
-    # one that decides on the node answering.
-    blocks = [_block(body, m.end() - 1)
-              for m in re.finditer(r"if \(ActiveBackend\.endpoint == NODE_ONLY_ENDPOINT\) \{", body)]
-    deciding = [b for b in blocks if "isNodeReachable(" in b]
-    assert deciding, "checkFirstRunStatus has no NODE-only branch that decides on the node answering (did it move?)"
-    return deciding[0]
-
-
-def test_the_node_only_first_run_check_asks_the_node_whether_it_is_owned():
-    branch = _node_only_branch_of_first_run_check()
-    asks = re.search(r"probeNodeOwnership\(|nodeHasOwner\(", branch)
-    first_false = re.search(r"return false", branch)
-    assert asks, "the NODE-only branch never asks whether the node has an owner: a fresh node is called configured"
-    assert first_false and asks.start() < first_false.start(), (
-        "the NODE-only branch answers 'configured' before asking whether the node has an owner"
-    )
-    assert re.search(r"NodeOwnership\.FRESH[^\n]*\n[^\n]*\n?[^\n]*return true|FRESH.*?return true", branch, re.S), (
-        "a FRESH node must be a first run (return true) on the NODE-only branch"
-    )
+    assert re.search(r"= askOwner\(NodeOwnerReads\(", src), "the launch does not ask FirstRunCheck.kt whether this device has an owner"
+    assert ".getOwnedNodes(" not in src, "the launch reads who owns the node itself, beside FirstRunCheck.kt"

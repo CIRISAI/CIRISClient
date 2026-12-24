@@ -1,5 +1,10 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.auth.LoginOutcome
+import ai.ciris.mobile.shared.auth.LoginProgress
+import ai.ciris.mobile.shared.auth.OwnerSaid
+import ai.ciris.mobile.shared.localization.Words
+import ai.ciris.mobile.shared.localization.drawn
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.platform.PlatformLogger
@@ -21,7 +26,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
-import ai.ciris.mobile.shared.ui.theme.SemanticColors
+import ai.ciris.mobile.shared.ui.theme.PaperTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -34,6 +39,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -68,7 +74,6 @@ private object LoginColors {
     val Primary = Color(0xFF667eea)     // ciris_primary
     val Accent = Color(0xFF00d4aa)      // ciris_accent
     val White = Color.White
-    val Error = SemanticColors.Default.error  // Use semantic error color
 }
 
 @Composable
@@ -76,33 +81,26 @@ fun LoginScreen(
     onGoogleSignIn: () -> Unit,
     onLocalLogin: () -> Unit,
     onLocalLoginSubmit: (username: String, password: String) -> Unit = { _, _ -> },
-    onPrivacyPolicy: () -> Unit = {
-        PlatformLogger.i("LoginScreen", "[onPrivacyPolicy] Privacy policy link clicked - opening https://ciris.ai/privacy")
-    },
+    /** Opens [PRIVACY_POLICY_URL] in the browser; the screen stays. */
+    onPrivacyPolicy: () -> Unit = {},
     onServerSettings: () -> Unit = {},
     onChooseDifferentAccount: () -> Unit = {},
     onResetSetup: () -> Unit = {},
     connectionStatus: ConnectionStatus = ConnectionStatus.DISCONNECTED,
-    isLoading: Boolean = false,
-    statusMessage: String? = null,
-    errorMessage: String? = null,
-    // 2.9.2 personal-install owner hint (see GET /v1/auth/owner-hint).
-    // null on multi-tenant servers or pre-setup devices — caller treats
-    // null as "render no hint" and the screen omits the row.
-    ownerHint: ai.ciris.mobile.shared.models.OwnerHint? = null,
-    // 2.9.2 personal-install observer-blocked recovery flag. When the
-    // last sign-in attempt failed with the 403
-    // auth_personal_install_observer_blocked code, CIRISApp sets this
-    // and we render the structured recovery dialog instead of the
-    // small red error line.
-    observerBlocked: Boolean = false,
+    // The sign-in that is out: only its progress is drawn, neither the buttons nor the form. Null: none is.
+    progress: LoginProgress? = null,
+    // What the last sign-in, or the last erase, left. Null: nothing.
+    outcome: LoginOutcome? = null,
+    // Who owns this device, as its node says without a session (GET /v1/auth/owner-hint). Null: the node has not
+    // answered, and nothing is said. A node that answered is always quoted, one that names nobody too.
+    ownerSaid: OwnerSaid? = null,
     showLocalLoginForm: Boolean = false,
     isFirstRun: Boolean = true,
     // Whether this deployment actually has Google OAuth credentials wired
     // (node's /v1/auth/oauth/providers lists "google"; the PKCE secret is baked
     // by CI). When false the Google button renders GREYED/disabled instead of
-    // offering a sign-in that can only fail with redirect_uri_mismatch. Defaults
-    // true so callers that don't (yet) probe providers keep the button live.
+    // offering a sign-in that can only fail with redirect_uri_mismatch. False only
+    // when the node ANSWERED and does not list it: a read that failed is not a no.
     googleOAuthAvailable: Boolean = true,
     // NODE VENDOR DRIFT #25 (restored after the 2.9.28 re-vendor dropped it):
     // true when setup JUST completed and the node restarted — the banner below
@@ -137,7 +135,6 @@ fun LoginScreen(
     readHalted: suspend () -> Boolean = { false },
     modifier: Modifier = Modifier
 ) {
-    var marketingOptIn by remember { mutableStateOf(false) }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showLoginForm by remember { mutableStateOf(showLocalLoginForm) }
@@ -162,7 +159,6 @@ fun LoginScreen(
     val signinProvider = localizedString("mobile.login_signin_provider", "provider", providerName)
     val localLoginText = localizedString("mobile.login_local")
     val hostedInfo = localizedString("mobile.login_ciris_hosted_info", "provider", providerName)
-    val marketingText = localizedString("mobile.login_marketing_optin")
     val privacyText = localizedString("mobile.login_privacy")
     val footerText = localizedString("mobile.login_footer")
 
@@ -279,7 +275,7 @@ fun LoginScreen(
                 // long-lived identity is the primary way in. Only once the probe
                 // has landed, and never while a login is in flight, so it does
                 // not compete with the progress indicator.
-                if (!isLoading && federationProbed) {
+                if (progress == null && federationProbed) {
                     Spacer(modifier = Modifier.height(16.dp))
                     FederationIdentitySection(
                         keyId = federationIdentityKeyId,
@@ -288,24 +284,53 @@ fun LoginScreen(
                     Spacer(modifier = Modifier.height(20.dp))
                 }
 
-                if (isLoading) {
+                if (progress != null) {
                     // Progress indicator
                     CircularProgressIndicator(
                         color = LoginColors.White,
                         modifier = Modifier.size(48.dp)
                     )
-
-                    if (statusMessage != null) {
+                    val said = progress.words.drawn()
+                    // Where no browser opens, this line is the address to open by hand: it can be selected and copied.
+                    SelectionContainer {
                         Text(
-                            text = statusMessage,
+                            text = said,
                             color = LoginColors.White.copy(alpha = 0.9f),
                             fontSize = 14.sp,
-                            // The name and password are sent from the form, a provider's sign-in from the buttons.
-                            modifier = Modifier.padding(top = 16.dp)
-                                .testable(if (showLoginForm) "txt_login_signing_in" else "txt_login_waiting", statusMessage)
+                            textAlign = TextAlign.Center,
+                            // Which sign-in it is, and not which part of the screen was open: this may be a later visit.
+                            modifier = Modifier.width(280.dp).padding(top = 16.dp)
+                                .testable(if (progress.withPassword) "txt_login_signing_in" else "txt_login_waiting", said)
                         )
                     }
-                } else if (showLoginForm) {
+                    return@Column
+                }
+
+                // THE BACKEND SPEAKS FOR ITSELF, ABOVE THE LOGIN ERRORS.
+                //
+                // This spot showed "Cannot connect to server. Please check
+                // your connection." for every failure, including a local
+                // backend the app had stopped itself. A user read it as a
+                // login problem — which is the natural reading, because an
+                // unreachable backend surfaces HERE — restarted their phone
+                // and asked why their Google account no longer worked.
+                //
+                // The banner renders BackendSupervisor's state, where every
+                // case is required by the compiler to carry a true message
+                // and a working action. It shows nothing when the backend is
+                // healthy, and nothing at all when no supervisor is
+                // installed: an un-instrumented build must not invent a
+                // status (CIRISClient#28-adjacent, and the Esu thread).
+                if (!showLoginForm) ai.ciris.mobile.shared.ui.components.BackendBannerCentered()
+
+                // WHO OWNS THIS DEVICE, beside whatever the last sign-in left, over the form as over the buttons: it is
+                // the whole difference between a wrong door and a broken lock (CSD-081 section 1). The recovery card
+                // names the owner itself.
+                val recoveryCard = !showLoginForm && (outcome as? LoginOutcome.Refused)?.wrongAccount == true
+                if (ownerSaid != null && !recoveryCard) OwnerLine(ownerSaid)
+                if (outcome != null) OutcomeLine(outcome)
+
+                if (showLoginForm) {
                     // Local Login form - show username/password fields.
                     // `isDesktopMode` deliberately NOT part of this condition: it
                     // short-circuited desktop straight here, making the OAuth branch
@@ -325,88 +350,26 @@ fun LoginScreen(
                         // because the form was the only screen there and there was
                         // nothing to go back TO; with OAuth buttons present there is.
                         onBack = { showLoginForm = false },
-                        errorMessage = errorMessage,
                         focusManager = focusManager
                     )
                 } else {
                     // Mobile mode - show OAuth buttons
 
-                    // 2.9.2/2.9.3 — Personal-install observer-blocked recovery
-                    // card. Surfaces when the *last* sign-in attempt failed
-                    // with 403 auth_personal_install_observer_blocked. The
-                    // card renders even when ownerHint is null: bugged
-                    // installs (CIRISAgent#794 — config-complete with no
-                    // SYSTEM_ADMIN) return owner_hint=null AND 403 on every
-                    // sign-in, and the pre-2.9.3 gate of `&& ownerHint != null`
-                    // meant the user saw nothing happen. Card body falls back
-                    // to login_wrong_account_body_generic when there's no
-                    // hint to display.
-                    // THE BACKEND SPEAKS FOR ITSELF, ABOVE THE LOGIN ERRORS.
-                    //
-                    // This spot showed "Cannot connect to server. Please check
-                    // your connection." for every failure, including a local
-                    // backend the app had stopped itself. A user read it as a
-                    // login problem — which is the natural reading, because an
-                    // unreachable backend surfaces HERE — restarted their phone
-                    // and asked why their Google account no longer worked.
-                    //
-                    // The banner renders BackendSupervisor's state, where every
-                    // case is required by the compiler to carry a true message
-                    // and a working action. It shows nothing when the backend is
-                    // healthy, and nothing at all when no supervisor is
-                    // installed: an un-instrumented build must not invent a
-                    // status (CIRISClient#28-adjacent, and the Esu thread).
-                    ai.ciris.mobile.shared.ui.components.BackendBannerCentered()
-
-                    if (observerBlocked) {
-                        ObserverBlockedRecoveryCard(
-                            ownerHint = ownerHint,
+                    // "Wrong account", who owns this device, and two ways out: for the one refusal that has a remedy.
+                    // Drawn under the refusal's own line, also when the node names no owner: the person needs the ways
+                    // out all the more.
+                    if (recoveryCard) {
+                        WrongAccountCard(
+                            ownerSaid = ownerSaid,
                             onChooseDifferentAccount = onChooseDifferentAccount,
                             onEraseEverything = { showResetConfirm = true },
                         )
                         Spacer(modifier = Modifier.height(16.dp))
-                    } else if (errorMessage != null) {
-                        // Error message for OAuth failures (Google/Apple sign-in errors)
-                        val displayError = when {
-                            errorMessage.contains("12500", ignoreCase = true) ->
-                                localizedString("mobile.login_error_google_config")
-                            errorMessage.contains("10:", ignoreCase = true) ->
-                                localizedString("mobile.login_error_google_config")
-                            errorMessage.contains("7:", ignoreCase = true) ->
-                                localizedString("mobile.login_error_connection")
-                            errorMessage.contains("timeout", ignoreCase = true) ||
-                            errorMessage.contains("connect", ignoreCase = true) ->
-                                localizedString("mobile.login_error_connection")
-                            errorMessage.contains("cancel", ignoreCase = true) ->
-                                localizedString("mobile.login_error_cancelled")
-                            else -> errorMessage.take(100)
-                        }
-                        Text(
-                            text = displayError,
-                            color = LoginColors.Error,
-                            fontSize = 14.sp,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .width(280.dp)
-                                .padding(bottom = 16.dp)
-                                .testable("txt_oauth_error")
-                        )
-                    } else if (ownerHint != null) {
-                        // Steady-state hint above the sign-in buttons — no
-                        // failed attempt yet, just letting the user confirm
-                        // which Google account this device is paired with.
-                        OwnerHintRow(
-                            ownerHint = ownerHint,
-                            modifier = Modifier
-                                .width(280.dp)
-                                .padding(bottom = 12.dp)
-                                .testable("txt_owner_hint")
-                        )
                     }
                     // Said BEFORE the attempt, from the node's own predicate
                     // (signin-state), not inferred from the provider list and
                     // the owner hint: "a new account would be refused here".
-                    if (errorMessage == null && !observerBlocked) {
+                    if (outcome == null) {
                         newIdentityOutcome?.let { o ->
                             val line = preAttemptLineKey(o)?.let { localizedString(it) }
                             line?.let {
@@ -549,39 +512,12 @@ fun LoginScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Marketing checkbox - compact layout for small screens
-                    Row(
-                        modifier = Modifier.width(280.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Checkbox(
-                            checked = marketingOptIn,
-                            onCheckedChange = { marketingOptIn = it },
-                            colors = CheckboxDefaults.colors(
-                                checkedColor = LoginColors.White,
-                                uncheckedColor = LoginColors.White.copy(alpha = 0.8f),
-                                checkmarkColor = LoginColors.Primary
-                            ),
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = marketingText,
-                            color = LoginColors.White.copy(alpha = 0.8f),
-                            fontSize = 11.sp,
-                            lineHeight = 14.sp,
-                            modifier = Modifier.padding(start = 8.dp, top = 2.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
                     // Privacy link + 2.9.3 always-on Erase everything escape hatch.
-                    // The button was previously only inside the
-                    // ObserverBlockedRecoveryCard, which doesn't render on a
-                    // bugged install (#794). Putting it in the footer means
-                    // there's an always-reachable recovery affordance for any
-                    // future "totally stuck" state without relying on the
-                    // observer-blocked render path.
+                    // The button was previously only inside the recovery card,
+                    // which doesn't render on a bugged install (#794). Putting it
+                    // in the footer means there's an always-reachable recovery
+                    // affordance for any future "totally stuck" state without
+                    // relying on that card.
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -648,12 +584,11 @@ fun LoginScreen(
                     // cannot sign in cannot reach Settings or the logs screen either, so if
                     // it is not here it is nowhere.
                     //
-                    // The error rendered above is truncated to 100 chars to fit; the bundle
-                    // carries the whole thing.
+                    // What the screen says goes along with the log, which has what was behind it.
                     DebugLogsBlock(
                         extra = mapOf(
                             "screen" to "login",
-                            "error (full)" to (errorMessage ?: "(none on screen)"),
+                            "error (full)" to (outcome?.now() ?: "(none on screen)"),
                         ),
                         modifier = Modifier
                             .width(280.dp)
@@ -710,6 +645,7 @@ internal fun EraseEverythingDialog(
     val halted by androidx.compose.runtime.produceState(false) { value = readHalted() }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.testable("sheet_login_reset"),
         title = {
             val title = localizedString("mobile.data_erase_all_confirm")
             Text(title, modifier = Modifier.testable("txt_erase_dialog_title", title))
@@ -749,7 +685,6 @@ private fun LocalLoginForm(
     onPasswordChange: (String) -> Unit,
     onSubmit: () -> Unit,
     onBack: (() -> Unit)?,
-    errorMessage: String?,
     focusManager: androidx.compose.ui.focus.FocusManager
 ) {
     // Localized strings
@@ -767,27 +702,6 @@ private fun LocalLoginForm(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.width(280.dp)
     ) {
-        // Error message — show user-friendly text, not raw exceptions
-        if (errorMessage != null) {
-            val displayError = when {
-                errorMessage.contains("Invalid credentials", ignoreCase = true) ||
-                errorMessage.contains("LoginResponse", ignoreCase = true) ||
-                errorMessage.contains("missing at path", ignoreCase = true) ->
-                    localizedString("mobile.login_error_invalid_credentials")
-                errorMessage.contains("timeout", ignoreCase = true) ||
-                errorMessage.contains("connect", ignoreCase = true) ->
-                    localizedString("mobile.login_error_connection")
-                else -> errorMessage.take(100)
-            }
-            Text(
-                text = displayError,
-                color = LoginColors.Error,
-                fontSize = 14.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(bottom = 16.dp).testable("txt_login_refusal", displayError)
-            )
-        }
-
         // Username field
         OutlinedTextField(
             value = username,
@@ -957,64 +871,65 @@ private fun ConnectionStatusBadge(
 }
 
 
-// ---------------------------------------------------------------------------
-// 2.9.2 — Personal-install owner-hint UI
-// ---------------------------------------------------------------------------
+// ─── Who owns this device, and what the last sign-in left (CSD-081 section 2.1) ───────────────────────────────────────
 //
-// Two surfaces, driven by the same OwnerHint data class:
-//
-//   1) OwnerHintRow — small steady-state line above the sign-in buttons
-//      ("Last signed in as Eric — eri***@gmail.com"). Tells the user
-//      which account they paired the device with so they don't pick the
-//      wrong one in Google's account chooser.
-//
-//   2) ObserverBlockedRecoveryCard — full recovery card shown after a
-//      sign-in attempt failed with 403 auth_personal_install_observer_-
-//      blocked. Pairs the hint with primary "Choose different account"
-//      and secondary "Erase everything" buttons.
-//
-// Privacy: every field rendered here was returned by the server's
-// /v1/auth/owner-hint endpoint, which only ever serialises a masked
-// email + first name on the personal-install code path. We never
-// concatenate or de-mask client-side.
+// Privacy: what is said of the owner was returned by the node's /v1/auth/owner-hint, which only ever serialises a masked
+// email and a first name. We never concatenate or de-mask client-side.
 
+/** Who [said] this device belongs to: its owner by name and masked email, either alone, or that it does not say. */
 @Composable
-private fun OwnerHintRow(
-    ownerHint: ai.ciris.mobile.shared.models.OwnerHint,
-    modifier: Modifier = Modifier
-) {
-    val hintLine = buildOwnerHintLine(ownerHint)
-    if (hintLine.isBlank()) return
+private fun OwnerLine(said: OwnerSaid) {
+    val line = ownerLine(said).drawn()
     Text(
-        text = hintLine,
+        text = line,
         color = LoginColors.White.copy(alpha = 0.7f),
         fontSize = 12.sp,
         textAlign = TextAlign.Center,
         lineHeight = 16.sp,
-        modifier = modifier
+        modifier = Modifier.width(280.dp).padding(bottom = 12.dp).testable("txt_owner_hint", line),
     )
 }
 
+/**
+ * One outcome, one line: whole, as the sentence it names, under a name that says which outcome it is. On a light panel:
+ * red on this page's own violet-blue stood at 1.3 to 1, and this is the sentence that says why nobody is signed in.
+ */
 @Composable
-private fun ObserverBlockedRecoveryCard(
-    // 2.9.3 — nullable. On a bugged install (no SYSTEM_ADMIN) the
-    // server returns owner_hint=null, but the user still needs the
-    // recovery card to render so they can act. Body falls back to
-    // login_wrong_account_body_generic when hint is unavailable.
-    ownerHint: ai.ciris.mobile.shared.models.OwnerHint?,
+private fun OutcomeLine(outcome: LoginOutcome) {
+    val line = outcome.words?.drawn() ?: outcome.now()
+    val tag = when (outcome) {
+        is LoginOutcome.Refused -> "txt_login_refusal"
+        is LoginOutcome.NoAnswer -> "txt_login_no_answer"
+        LoginOutcome.NotLinked -> "txt_login_not_linked"
+        is LoginOutcome.ResetFailed -> "txt_login_reset_failed"
+    }
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = PaperTokens.raised,
+        modifier = Modifier.padding(bottom = 16.dp).width(280.dp).testable(tag, line),
+    ) {
+        Text(
+            text = line,
+            color = PaperTokens.danger,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(12.dp),
+        )
+    }
+}
+
+/** The recovery card: whose device this is, and two ways out. Also where the node named nobody, or did not answer. */
+@Composable
+private fun WrongAccountCard(
+    ownerSaid: OwnerSaid?,
     onChooseDifferentAccount: () -> Unit,
     /** Opens the same confirm as the footer link; never erases at once. */
     onEraseEverything: () -> Unit,
 ) {
     val title = localizedString("mobile.login_wrong_account_title")
-    val ownerString = if (ownerHint != null) {
-        buildOwnerHintLine(ownerHint).ifBlank {
-            localizedString("mobile.login_wrong_account_body_generic")
-        }
-    } else {
-        localizedString("mobile.login_wrong_account_body_generic")
-    }
-    val body = localizedString("mobile.login_wrong_account_ways_out", "owner", ownerString)
+    val whose = ownerSaid?.takeIf { ownerNamed(it.hint) != null }?.let { ownerLine(it).drawn() }
+        ?: localizedString("mobile.login_wrong_account_body_generic")
+    val body = localizedString("mobile.login_wrong_account_ways_out", "owner", whose)
     val chooseAccountLabel = localizedString("mobile.login_choose_different_account")
     val eraseLabel = localizedString("mobile.data_erase_all")
 
@@ -1085,27 +1000,21 @@ private fun ObserverBlockedRecoveryCard(
 }
 
 /**
- * Build the single hint line we render in both UI variants. Falls back
- * gracefully when only one of (name, masked email) is present so the
- * local-login owner (name only, no email) still gets a usable line.
- *
- *   "Eric (eri***@gmail.com)"   — typical OAuth owner
- *   "eri***@gmail.com"          — OAuth owner with no display name
- *   "Eric"                      — local-login (password) owner
- *   "" (blank)                  — no usable identity data — caller skips render
+ * The owner as the node names them, or null where it names nobody: "Eric (eri***@gmail.com)" for most, the masked email
+ * alone where the provider gave no name, the name alone for an owner with a password.
  */
-@Composable
-internal fun buildOwnerHintLine(ownerHint: ai.ciris.mobile.shared.models.OwnerHint): String {
-    val name = ownerHint.first_name?.trim()?.takeIf { it.isNotEmpty() }?.let { ai.ciris.mobile.shared.ceg.friendlyNameOrNull(it) }
-    val email = ownerHint.masked_email?.trim()?.takeIf { it.isNotEmpty() }
-    val ownerString = when {
-        name != null && email != null -> "$name ($email)"
-        email != null -> email
-        name != null -> name
-        else -> return ""
-    }
-    return localizedString("mobile.login_owner_hint", "owner", ownerString)
+internal fun ownerNamed(hint: ai.ciris.mobile.shared.models.OwnerHint?): String? {
+    val name = hint?.first_name?.trim()?.takeIf { it.isNotEmpty() }?.let { ai.ciris.mobile.shared.ceg.friendlyNameOrNull(it) }
+    val email = hint?.masked_email?.trim()?.takeIf { it.isNotEmpty() }
+    return if (name != null && email != null) "$name ($email)" else name ?: email
 }
+
+/** Who this device belongs to, once its node has answered. It may name nobody: that is said, and never left blank. */
+internal fun ownerLine(said: OwnerSaid): Words =
+    ownerNamed(said.hint)?.let { Words("mobile.login_owner", mapOf("owner" to it)) } ?: Words("mobile.login_owner_unnamed")
+
+/** The privacy policy the footer's link opens. */
+const val PRIVACY_POLICY_URL = "https://ciris.ai/privacy"
 
 /**
  * Offers to CREATE a federation identity when this device has none. There is

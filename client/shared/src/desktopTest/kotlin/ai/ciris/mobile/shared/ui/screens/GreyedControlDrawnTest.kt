@@ -61,6 +61,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.nio.file.Files
@@ -416,7 +417,9 @@ class GreyedControlDrawnTest {
         "http://no-node.test:1", null,
         object : HttpClientEngineBase("never-answers") {
             override val config = HttpClientEngineConfig()
-            override val dispatcher: CoroutineDispatcher = Dispatchers.Unconfined
+            // Its clock stands still. The ten seconds the app gives a request passed while a test walked over the page on a
+            // slow machine: the page was free again, and an Enter on it counted as a second one.
+            override val dispatcher: CoroutineDispatcher = UnconfinedTestDispatcher()
             override val supportedCapabilities: Set<HttpClientEngineCapability<*>> = setOf(HttpTimeoutCapability)
 
             @OptIn(InternalAPI::class)
