@@ -510,7 +510,7 @@ private fun BusFigures(bus: LlmBusStatus) {
     ) {
         StatusItem(
             label = localizedString("mobile.system_uptime"),
-            value = bus.uptimeDisplay,
+            value = shortTime(bus.uptimeSeconds.toLong()),
             modifier = Modifier.weight(1f)
         )
         Box(modifier = Modifier.weight(1f)) {
@@ -2617,7 +2617,7 @@ private fun AuthenticationContent(
             // Token details
             InfoRow(localizedString("mobile.settings_token_id"), info.tokenIdShort)
 
-            if (info.expiresAt != null) {
+            if (info.secondsLeft != null) {
                 val expiryColor = if (info.isExpired) semantic.error else semantic.success
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -2629,7 +2629,7 @@ private fun AuthenticationContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )
                     Text(
-                        text = if (info.isExpired) localizedString("mobile.settings_token_expired") else info.expiresAt,
+                        text = if (info.isExpired) localizedString("mobile.settings_token_expired") else shortTime(info.secondsLeft),
                         style = MaterialTheme.typography.bodySmall,
                         color = expiryColor,
                         fontWeight = if (info.isExpired) FontWeight.Bold else FontWeight.Normal
@@ -2683,10 +2683,20 @@ private fun AuthenticationContent(
 // Helper Types and Functions
 // ============================================================================
 
+/** A time in its largest whole unit, in the bundle's words. */
+@Composable
+private fun shortTime(seconds: Long): String = when {
+    seconds < 60 -> localizedString("surfaces.common.duration_seconds", "n", seconds.toString())
+    seconds < 3600 -> localizedString("surfaces.common.duration_minutes", "n", (seconds / 60).toString())
+    seconds < 86400 -> localizedString("surfaces.common.duration_hours", "n", (seconds / 3600).toString())
+    else -> localizedString("surfaces.common.duration_days", "n", (seconds / 86400).toString())
+}
+
 private data class TokenDisplayInfo(
     val tokenIdShort: String,
     val isJwt: Boolean,
-    val expiresAt: String?,
+    /** How long the session still goes on, by its token; null when that doesn't say. */
+    val secondsLeft: Long?,
     val isExpired: Boolean,
     val issuer: String?,
     val hasSigningKeyIssue: Boolean
@@ -2700,7 +2710,7 @@ private fun parseTokenForDisplay(token: String): TokenDisplayInfo {
         return TokenDisplayInfo(
             tokenIdShort = "${token.take(10)}...${token.takeLast(4)}",
             isJwt = false,
-            expiresAt = null,
+            secondsLeft = null,
             isExpired = false,
             issuer = "CIRIS",
             hasSigningKeyIssue = false
@@ -2732,21 +2742,10 @@ private fun parseTokenForDisplay(token: String): TokenDisplayInfo {
         val now = kotlinx.datetime.Clock.System.now().epochSeconds
         val isExpired = expTimestamp != null && expTimestamp < now
 
-        val expiresAt = expTimestamp?.let {
-            val remaining = it - now
-            when {
-                remaining < 0 -> "Expired ${-remaining / 60}m ago"
-                remaining < 60 -> "${remaining}s"
-                remaining < 3600 -> "${remaining / 60}m"
-                remaining < 86400 -> "${remaining / 3600}h"
-                else -> "${remaining / 86400}d"
-            }
-        }
-
         return TokenDisplayInfo(
             tokenIdShort = "${token.take(20)}...${token.takeLast(10)}",
             isJwt = true,
-            expiresAt = expiresAt,
+            secondsLeft = expTimestamp?.let { it - now },
             isExpired = isExpired,
             issuer = issuer?.let {
                 when {
@@ -2761,7 +2760,7 @@ private fun parseTokenForDisplay(token: String): TokenDisplayInfo {
         return TokenDisplayInfo(
             tokenIdShort = "${token.take(20)}...",
             isJwt = true,
-            expiresAt = null,
+            secondsLeft = null,
             isExpired = false,
             issuer = null,
             hasSigningKeyIssue = false

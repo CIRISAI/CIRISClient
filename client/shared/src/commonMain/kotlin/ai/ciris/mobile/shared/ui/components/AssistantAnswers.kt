@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.ui.components
 
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.listState
@@ -26,17 +27,21 @@ private fun ReadFailure.reasonKey(): String? = when (this) {
     is ReadFailure.NotOnThisNode -> null
 }
 
-/** A read that gave nothing, on a page whose card has ONE state for all of that (`__error`), with its reason in it. */
+/**
+ * A read that gave nothing, on a page whose card has ONE state for all of that (`__error`), with its reason in it. What the
+ * failure itself says is English and names a status code: that is for the log, where the view model puts it.
+ */
 @Composable
 fun NotAnsweredBlock(failure: ReadFailure, tag: String, modifier: Modifier = Modifier) {
     val reason = failure.reasonKey()
+    val state = failure.servedEverywhere().listState(
+        notOnThisNode = "",
+        failedTitle = localizedString("mobile.state_read_failed"),
+        failedBody = localizedString("mobile.state_read_failed_body"),
+        said = reason?.let { localizedString(it) }.orEmpty(),
+    )
     StateBlock(
-        state = failure.servedEverywhere().listState(
-            notOnThisNode = "",
-            failedTitle = localizedString("mobile.state_read_failed"),
-            failedBody = localizedString("mobile.state_read_failed_body"),
-            said = reason?.let { localizedString(it) }.orEmpty(),
-        ),
+        state = if (state is ListState.Error) state.copy(detail = null) else state,
         tag = tag,
         modifier = modifier,
         inline = true,

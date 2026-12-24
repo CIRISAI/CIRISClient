@@ -774,7 +774,9 @@ instances:
 
 Nothing on this card was seen on a node for its CSD/5 blocks. No flow drives this screen (section 4 is unwritten),
 no answer was kept and no run was recorded. The page is drawn and pressed over scripted answers in
-`LlmSettingsPageTest`, with the real client and both view models. Every answer, refusal and `where:` above was read in source: CIRISServer
+`LlmSettingsPageTest`, with the real client and both view models, and `LlmSettingsWordsTest` draws every part and
+every question of it with a bundle that has no Latin letter: a word that is left is written in code. Every answer,
+refusal and `where:` above was read in source: CIRISServer
 v0.7.5 (`d8beb4f8`; `src/auth/session.rs` `owner_hint`, `src/compose.rs` the brain fallback, `src/proxy.rs`),
 CIRISAgent v3.0.13 (`ciris_engine/logic/adapters/api/routes/system/llm_routes.py`, `routes/system/adapters.py`,
 `routes/setup/config.py`, `routes/setup/llm_routes.py`, `routes/setup/llm_validation.py`,
@@ -910,8 +912,8 @@ probe; it is driven only on desktop, where a stub server can be stood up.
 
 **Not tested here.** A real provider key (CI has none); `btn_llm_settings_check` is
 driven against a stub. The circuit breaker cannot be opened on demand without
-a failing provider, so `txt_llm_settings_breaker` is asserted only in a unit test over the
-bus-status decode.
+a failing provider, so `txt_llm_settings_breaker` is asserted over a scripted answer only
+(`LlmSettingsPageTest`).
 
 **Read from source, not observed on a node.** Every `where:`, every answer and every outcome of §2.1 (§2.3).
 A flow that drives §4 on a real node is what moves them from read to seen.

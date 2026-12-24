@@ -1,9 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.localization.LocalLocalization
-import ai.ciris.mobile.shared.localization.LocalizationHelper
-import ai.ciris.mobile.shared.localization.LocalizationManager
-import ai.ciris.mobile.shared.localization.LocalizationResourceLoader
 import ai.ciris.mobile.shared.models.DraftProblem
 import ai.ciris.mobile.shared.models.EnvVarRequirement
 import ai.ciris.mobile.shared.models.ParameterType
@@ -12,27 +9,16 @@ import ai.ciris.mobile.shared.models.SecurityReport
 import ai.ciris.mobile.shared.models.SkillDraft
 import ai.ciris.mobile.shared.models.ToolDefinition
 import ai.ciris.mobile.shared.models.ToolParameter
-import ai.ciris.mobile.shared.platform.SecureStorage
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.viewmodels.AssistantSaid
 import ai.ciris.mobile.shared.viewmodels.PreviewTab
 import ai.ciris.mobile.shared.viewmodels.SkillStudioDialogState
 import ai.ciris.mobile.shared.viewmodels.SkillStudioScreenState
 import androidx.compose.runtime.CompositionLocalProvider
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import java.io.File
-import java.util.UUID
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 /**
  * **Every word of the Skill Studio is the bundle's** (CSD-015; CIRISClient#706). It is drawn here with a bundle in which no
@@ -40,41 +26,15 @@ import kotlin.test.assertTrue
  * and is English for everybody.
  */
 class SkillStudioWordsTest {
-    private val home = File(System.getProperty("java.io.tmpdir"), "ciris-skill-words-${UUID.randomUUID()}")
-    private val before = LocalizationHelper.getManager()
-    private lateinit var marked: LocalizationManager
+    private lateinit var bundle: NoLatinBundle
 
-    @BeforeTest fun arm() {
-        FirstRunKit.arm()
-        val english = SkillStudioWordsTest::class.java.classLoader.getResource("localization/en.json")!!.readText()
-        home.mkdirs()
-        File(home, "en.json").writeText(marked(Json.parseToJsonElement(english)).toString())
-        FirstRunKit.english // read before the loader is pointed elsewhere, because it is kept for every other test
-        LocalizationResourceLoader.init(home)
-        marked = LocalizationManager(CoroutineScope(Dispatchers.Default), SecureStorage(), LocalizationResourceLoader()).also { runBlocking { it.initialize() } }
-        LocalizationResourceLoader.init(File(home, "none"))
-        LocalizationHelper.setManager(marked)
-    }
-    @AfterTest fun disarm() {
-        FirstRunKit.disarm()
-        LocalizationHelper.setManager(before)
-        home.deleteRecursively()
-    }
-
-    private val latin = Regex("[A-Za-z]")
-    private fun marked(e: JsonElement): JsonElement = when (e) {
-        is JsonObject -> JsonObject(e.mapValues { marked(it.value) })
-        is JsonPrimitive -> if (!e.isString) e else JsonPrimitive(
-            // What a sentence is filled with keeps its name
-            Regex("""\{\w+\}|[^{]+|\{""").findAll(e.content).joinToString("") { if (it.value.startsWith("{") && it.value.endsWith("}")) it.value else latin.replace(it.value, "ж") },
-        )
-        else -> e
-    }
+    @BeforeTest fun arm() { FirstRunKit.arm(); bundle = NoLatinBundle() }
+    @AfterTest fun disarm() { FirstRunKit.disarm(); bundle.close() }
 
     private fun words(state: SkillStudioScreenState, dialog: SkillStudioDialogState = SkillStudioDialogState.None): List<String> =
         SkillsScene(520, 4200) {
             FirstRunKit.Themed {
-                CompositionLocalProvider(LocalLocalization provides marked) {
+                CompositionLocalProvider(LocalLocalization provides bundle.manager) {
                     SkillStudioScreen(
                         state = state, dialogState = dialog,
                         onNavigateBack = {}, onCreateNew = {}, onShowPreview = {}, onBackToEditing = {}, onImport = {}, onValidateAndImport = {},
@@ -128,10 +88,8 @@ class SkillStudioWordsTest {
             "a no" to words(SkillStudioScreenState.ImportNotDone(full, AssistantSaid.Declined(why = null))),
             "no answer" to words(SkillStudioScreenState.ImportNotDone(full, AssistantSaid.Unknown)),
         )
-        assertTrue(drawn.values.all { said -> said.any { "ж" in it } }, "a page nobody drew: ${drawn.filterValues { said -> said.none { "ж" in it } }.keys}")
-        // The file's name is one in every language.
-        val written = drawn.mapValues { (_, said) -> said.filter { latin.containsMatchIn(it.replace("SKILL.md", "")) }.distinct() }.filterValues { it.isNotEmpty() }
-        assertEquals(emptyMap(), written, "English written in code")
+        assertEquals(emptySet(), bundle.notDrawn(drawn), "a page nobody drew")
+        assertEquals(emptyMap(), bundle.writtenInCode(drawn, content = listOf("SKILL.md")), "English written in code")
     }
 
     @Test

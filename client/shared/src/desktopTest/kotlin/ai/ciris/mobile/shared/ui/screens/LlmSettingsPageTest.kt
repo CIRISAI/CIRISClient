@@ -84,7 +84,7 @@ class LlmSettingsPageTest {
         config, """{"data":{"llm_provider":"openai","llm_model":"m","llm_base_url":"https://proxy1.ciris-services-1.ai/v1","llm_api_key_set":true}}""",
     )
 
-    private inner class Page(val scene: FirstRunKit.Scene, val storage: SecureStorage) {
+    private inner class Page(val scene: SkillsScene, val storage: SecureStorage) {
         fun until(what: String, holds: () -> Boolean) {
             val end = System.currentTimeMillis() + 15_000
             while (!holds()) {
@@ -121,7 +121,7 @@ class LlmSettingsPageTest {
         val storage = SecureStorage(home, home) { prefs }
         val settings = SettingsViewModel(storage, api, EnvFileUpdater(home)).also { made += it }
         val llm = LLMSettingsViewModel(api).also { made += it }
-        FirstRunKit.Scene(520, 6000, 1f) {
+        SkillsScene(520, 6000) {
             FirstRunKit.Themed { LLMSettingsScreen(settings, llm, api, storage, onNavigateBack = {}) }
         }.use { Page(it, storage).check() }
     }
@@ -287,7 +287,7 @@ class LlmSettingsPageTest {
         val api = CIRISApiClient(agent.url, "tok")
         val storage = SecureStorage(home, home) { prefs }
         val settings = SettingsViewModel(storage, api, EnvFileUpdater(home)).also { made += it }
-        FirstRunKit.Scene(520, 4000, 1f) {
+        SkillsScene(520, 4000) {
             FirstRunKit.Themed { SettingsScreen(settings, api, storage, onNavigateBack = {}, onLogout = {}, onResetSetup = {}) }
         }.use { scene ->
             Page(scene, storage).run {
